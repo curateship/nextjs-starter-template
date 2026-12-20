@@ -17,6 +17,8 @@ editor opens ([remembered-view.md](remembered-view.md)).
   would cut at (Tyler, 5 Dec 2026: "when I hover over the clip timeline, I
   want live preview where it gets cut. Basically the cut tool acts like the
   drag playhead"). It follows over the ruler and the gaps between clips too.
+- **The playhead's line can't be dragged while the tool is on.** The line is
+  always under the pointer then, so it would take the click meant to cut.
 - **It stays where the pointer leaves it**, as after a drag. A video playing
   pauses while the playhead follows, and plays on from there once the pointer
   leaves the timeline or the tool is turned off.

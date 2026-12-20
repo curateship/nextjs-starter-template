@@ -1844,6 +1844,7 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
     <div ref={containerRef} className="grid h-full w-full place-items-center">
       <div
         ref={stageRef}
+        data-player-frame
         className="relative overflow-hidden rounded-md bg-black"
         style={{ width: stageWidth, height: stageHeight }}
       >

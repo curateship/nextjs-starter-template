@@ -17,8 +17,8 @@ import { formatClock } from "@/lib/video/timeline-utils"
  * consistent"; tools-panel.md). The heading is the arrow back to the list and
  * the tool's name, and at most one thing at its right end that fits at the
  * panel's narrowest: Trim clips' count and Clip preview's Play (Tyler, 19 Dec
- * 2026, from his pictures of the two). The main step of Captions, Tighten and Ads is there
- * too, with its words (`mainAction`; Tyler, 20 Dec 2026, from his pictures of them). Any other
+ * 2026, from his pictures of the two). The main step of Captions, Tighten, Ads, Another language and
+ * Description is there too, with its words (`mainAction`; Tyler, 20 Dec 2026, from his pictures of them). Any other
  * tool's main step is a `ToolRunButton` at the foot of its card, never a footer (Tyler, 8 Dec 2026: "There's still footer
  * buttons that should be icons in the panel headers instead", then "the
  * icons in header need text too. also if it doesnt belong in the header then
@@ -32,6 +32,7 @@ export function ToolPanelFrame({
   action,
   mainAction,
   mainNote,
+  longName = false,
   children,
 }: {
   title: React.ReactNode
@@ -48,6 +49,11 @@ export function ToolPanelFrame({
   mainAction?: React.ReactNode
   /** The main step's price on a line under it, until the heading has room for a `ToolRunButton` to carry it. */
   mainNote?: React.ReactNode
+  /**
+   * The name and the main step are too long to share the heading as early as the others do: the step goes up from
+   * 20rem instead of 18rem, and its note keeps its own line at every width.
+   */
+  longName?: boolean
   children: React.ReactNode
 }) {
   return (
@@ -65,13 +71,25 @@ export function ToolPanelFrame({
         {mainAction ? (
           <div
             // Over the heading's right end: 12px in from its edges, as the heading's own buttons are.
-            className="px-3.75 pt-3.75 @[18rem]/tool-heading:absolute @[18rem]/tool-heading:top-3 @[18rem]/tool-heading:right-3 @[18rem]/tool-heading:p-0"
+            className={cn(
+              "px-3.75 pt-3.75",
+              longName
+                ? "@[20rem]/tool-heading:absolute @[20rem]/tool-heading:top-3 @[20rem]/tool-heading:right-3 @[20rem]/tool-heading:p-0"
+                : "@[18rem]/tool-heading:absolute @[18rem]/tool-heading:top-3 @[18rem]/tool-heading:right-3 @[18rem]/tool-heading:p-0"
+            )}
           >
             {mainAction}
           </div>
         ) : null}
         {mainNote ? (
-          <p className="px-3.75 pt-1.5 text-center text-xs text-muted-foreground @[18rem]/tool-heading:text-right @[21rem]/tool-heading:hidden">
+          <p
+            className={cn(
+              "px-3.75 pt-1.5 text-center text-xs text-muted-foreground",
+              longName
+                ? "@[20rem]/tool-heading:text-right"
+                : "@[18rem]/tool-heading:text-right @[21rem]/tool-heading:hidden"
+            )}
+          >
             {mainNote}
           </p>
         ) : null}
@@ -208,6 +226,7 @@ export function ToolRunButton({
   Icon,
   running,
   runningLabel,
+  timeAlone = false,
   onPress,
 }: {
   /** What a press does, for example "Make them · about 3¢". */
@@ -221,6 +240,8 @@ export function ToolRunButton({
   running: boolean
   /** What it is doing, for example "Listening…". */
   runningLabel: string
+  /** While it runs, only the time is drawn and the words are read out, for a frame whose `mainNote` says them. */
+  timeAlone?: boolean
   onPress: () => void
 }) {
   const ms = useRunningFor(running)
@@ -228,7 +249,8 @@ export function ToolRunButton({
     <Button type="button" className="w-full" disabled={running} onClick={onPress}>
       {running ? <Loader2Icon className="animate-spin" /> : Icon ? <Icon /> : null}
       <span className="min-w-0 truncate tabular-nums">
-        {running ? `${runningLabel} ${formatClock(ms ?? 0)}` : label}
+        {running && timeAlone ? <span className="sr-only">{runningLabel} </span> : null}
+        {running ? (timeAlone ? formatClock(ms ?? 0) : `${runningLabel} ${formatClock(ms ?? 0)}`) : label}
         {!running && price ? <span className="hidden font-normal opacity-70 @[21rem]/tool-heading:inline">{` · ${price}`}</span> : null}
       </span>
     </Button>

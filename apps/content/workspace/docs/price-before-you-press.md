@@ -41,8 +41,9 @@ nothing said so (Tyler, picking "AI buttons always show their price").
 - **Another language, "Translate":** writing down the talking, unless it is
   kept or already in the window, plus translating it, plus translating the
   video's subtitles when it has any ([subtitles.md](subtitles.md)). "Read it
-  aloud" carries the voice's price, worked out from the real translation.
-- **Description, "Write with AI":** "Write with AI · about 1¢", the saved
+  aloud" carries the voice's price, worked out from the real translation. In
+  the panel the price is on the line under the heading.
+- **Description, "Write with AI":** "about 1¢" under the heading, the saved
   writer's price for up to 6,000 characters of what is said and about 400
   tokens a section back ([youtube-description.md](youtube-description.md)).
 

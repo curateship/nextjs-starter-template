@@ -1,18 +1,13 @@
 import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import {
-  Loader2Icon,
-  SparklesIcon,
-  FileTextIcon,
-} from "lucide-react"
+import { ClockIcon, Loader2Icon, SparklesIcon } from "lucide-react"
 
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
-import { ToolCard } from "@/components/video-editor/tool-panel-frame"
-import { Label } from "@/components/ui/label"
+import { ToolBody, ToolPanelFrame, ToolRunButton } from "@/components/video-editor/tool-panel-frame"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { useEditorDurationMs, useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
@@ -30,7 +25,7 @@ import type { YoutubeTemplateRow } from "@/lib/api/social/youtube"
 import { useLoad } from "@/lib/hooks/use-load"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
-import { withEstimate, writerCostCents } from "@/lib/video/ai-estimates"
+import { formatAiEstimate, writerCostCents } from "@/lib/video/ai-estimates"
 import type { PlaybackClock } from "@/lib/video/playback-clock"
 import {
   DESCRIPTION_SAID_CHARS,
@@ -57,14 +52,16 @@ const NO_TEMPLATE = "none"
  * with Insert, and no pin adds a line of its own (Tyler, 5 Dec 2026: "why is
  * this still here").
  */
-export function SubtitlesDescription() {
+export function SubtitlesDescription({ back }: { back: Back }) {
   const { videoId } = useEditorRuntime()
   // Read once per video, so going back to the tab shows the words at once
   // (Tyler, 5 Dec 2026: "why does it need to load every time I open the tab").
   const [known] = React.useState(() => knownWords.get(videoId))
-  if (known !== undefined) return <DescriptionEditor key={videoId} videoId={videoId} savedWords={known} />
-  return <FirstRead key={videoId} videoId={videoId} />
+  if (known !== undefined) return <DescriptionEditor key={videoId} videoId={videoId} savedWords={known} back={back} />
+  return <FirstRead key={videoId} videoId={videoId} back={back} />
 }
+
+type Back = { label: string; onClick: () => void }
 
 /** The words as last read or typed, per video, kept while the page is open. */
 const knownWords = new Map<string, string>()
@@ -155,23 +152,29 @@ export function readTemplatesAhead(projectId: string) {
   if (!knownTemplates.has(projectId)) readTemplates(projectId).catch(() => undefined)
 }
 
-function FirstRead({ videoId }: { videoId: string }) {
+function FirstRead({ videoId, back }: { videoId: string; back: Back }) {
   const read = useLoad(
     () => readDescriptionAhead(videoId),
     (error) => getDescriptionErrorMessage(error, "The description could not be read. Try again."),
     { keys: [videoId] }
   )
-  if (read.error && read.data === null) return <ErrorRow message={read.error} onRetry={read.retry} />
-  if (read.data === null) return <Loader2Icon className="mx-auto size-4 animate-spin text-muted-foreground" aria-label="Reading the description" />
-  return <DescriptionEditor videoId={videoId} savedWords={read.data} />
+  if (read.data !== null) return <DescriptionEditor videoId={videoId} savedWords={read.data} back={back} />
+  return (
+    <ToolPanelFrame back={back} title="Description">
+      <ToolBody>
+        {read.error ? (
+          <ErrorRow message={read.error} onRetry={read.retry} />
+        ) : (
+          <Loader2Icon className="mx-auto size-4 animate-spin text-muted-foreground" aria-label="Reading the description" />
+        )}
+      </ToolBody>
+    </ToolPanelFrame>
+  )
 }
 
-function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWords: string }) {
-  const { projectId, clock } = useEditorRuntime()
+function DescriptionEditor({ videoId, savedWords, back }: { videoId: string; savedWords: string; back: Back }) {
   const guest = useProjectGuest() !== null
-  const subtitles = useEditorSelector((state) => state.subtitles)
   const [words, setWords] = React.useState(savedWords)
-  const box = React.useRef<HTMLTextAreaElement>(null)
   const save = useDescriptionSave(videoId, words)
   // A change made elsewhere (the Clip preview's Timestamps) lands in what is typed.
   React.useEffect(() => {
@@ -182,63 +185,95 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
     }
   }, [videoId])
 
+  const typing = { back, words, onWords: setWords, onLeave: save.flush }
+  // A guest has no templates and no AI, so neither is asked for.
+  return guest ? <DescriptionLayout {...typing} /> : <WithTemplates videoId={videoId} {...typing} />
+}
+
+type Typing = {
+  back: Back
+  words: string
+  onWords: React.Dispatch<React.SetStateAction<string>>
+  /** The box was left, so the words are saved at once. */
+  onLeave: () => void
+}
+
+/**
+ * The tool as Tyler drew it (20 Dec 2026, "revamp discription tool ui"): Write
+ * with AI in the heading, then one box holding the words, how long they are,
+ * and a bar with the template, Insert and Copy.
+ */
+function DescriptionLayout({
+  back,
+  words,
+  onWords,
+  onLeave,
+  mainAction,
+  mainNote,
+  template,
+}: Typing & {
+  mainAction?: React.ReactNode
+  mainNote?: React.ReactNode
+  /** The Template dropdown, at the left of the box's bar. */
+  template?: React.ReactNode
+}) {
+  const { clock } = useEditorRuntime()
+  const box = React.useRef<HTMLTextAreaElement>(null)
   const count = descriptionCount(words)
   const videoMs = useEditorDurationMs()
   // YouTube's rules for the times, checked as they are typed (timestamps.md).
   const problems = React.useMemo(() => checkTimestamps(words, videoMs), [words, videoMs])
   const { copied, flash } = useCopiedFlash()
-  const subtitleChars = subtitles.reduce((sum, line) => sum + line.text.length + 1, 0)
 
   return (
-    // The Description panel's one section, so no card round it.
-    <ToolCard
-      solo
-      icon={<FileTextIcon />}
-      id="tools-description-words"
-      title="YouTube description"
-      description="It saves as you type. Insert puts the playhead's time where you are typing."
-    >
-      {guest ? null : (
-        <TemplatePicker videoId={videoId} projectId={projectId} words={words} onWords={setWords} subtitleChars={subtitleChars} />
-      )}
-      <div className="grid gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label htmlFor="video-description-words">Description</Label>
-          <InsertTimeButton clock={clock} box={box} words={words} onWords={setWords} />
+    <ToolPanelFrame back={back} title="Description" longName mainAction={mainAction} mainNote={mainNote}>
+      <ToolBody>
+        <div className="min-w-0 rounded-xl border bg-card has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-ring/50">
+          <Textarea
+            ref={box}
+            id="video-description-words"
+            aria-label="Description"
+            value={words}
+            maxLength={VIDEO_DESCRIPTION_STORE_MAX}
+            // The box round it draws the outline and the focus ring.
+            className="min-h-72 resize-none border-0 px-4 pt-4 pb-2 shadow-none focus-visible:ring-0 dark:bg-transparent"
+            placeholder="What the video gives the viewer, in a few short lines."
+            onChange={(event) => onWords(event.target.value)}
+            // A click on a time such as "1:44" moves the playhead there (Tyler, 5 Dec 2026:
+            // "is it possible to click on the timestamp and it select on the timeline?").
+            onClick={(event) => {
+              const box = event.currentTarget
+              if (box.selectionStart !== box.selectionEnd) return
+              const atMs = timeUnderCursor(box.value, box.selectionStart)
+              if (atMs !== null) clock.seek(atMs)
+            }}
+            onBlur={onLeave}
+          />
+          <p className={cn("px-4 pb-2.5 text-right text-xs tabular-nums", count.over ? "font-medium text-destructive" : "text-muted-foreground")}>
+            {count.over
+              ? descriptionCountWords(count)
+              : `${count.characters.toLocaleString("en-US")} / ${count.max.toLocaleString("en-US")}`}
+          </p>
+          <div className="flex flex-wrap items-center gap-1 border-t p-1.5">
+            {template}
+            <div className="ml-auto flex flex-wrap items-center">
+              <InsertTimeButton clock={clock} box={box} words={words} onWords={onWords} />
+              {/* Nothing to copy until something is typed (Polish/08 Part 16). */}
+              {words.trim() ? (
+                <Button type="button" variant="ghost" className="text-left" onClick={() => void copyDescription(words.trim()).then((done) => done && flash())}>
+                  <CopyLabel label="Copy" copied={copied} />
+                </Button>
+              ) : null}
+            </div>
+          </div>
         </div>
-        <Textarea
-          ref={box}
-          id="video-description-words"
-          value={words}
-          maxLength={VIDEO_DESCRIPTION_STORE_MAX}
-          className="min-h-56"
-          placeholder="What the video gives the viewer, in a few short lines."
-          onChange={(event) => setWords(event.target.value)}
-          // A click on a time such as "1:44" moves the playhead there (Tyler, 5 Dec 2026:
-          // "is it possible to click on the timestamp and it select on the timeline?").
-          onClick={(event) => {
-            const box = event.currentTarget
-            if (box.selectionStart !== box.selectionEnd) return
-            const atMs = timeUnderCursor(box.value, box.selectionStart)
-            if (atMs !== null) clock.seek(atMs)
-          }}
-          onBlur={save.flush}
-        />
         {problems.length ? <TimestampProblems problems={problems} onSeek={(ms) => clock.seek(ms)} /> : null}
         <WordsToAvoidNote text={words} />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className={cn("text-sm tabular-nums", count.over ? "font-medium text-destructive" : "text-muted-foreground")}>
-          {descriptionCountWords(count)}
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Saves as you type. Insert adds the playhead's time where you're typing.
         </p>
-        {/* Nothing to copy until something is typed (Polish/08 Part 16). */}
-        {words.trim() ? (
-          <Button type="button" variant="outline" size="sm" onClick={() => void copyDescription(words.trim()).then((done) => done && flash())}>
-            <CopyLabel label="Copy" copied={copied} />
-          </Button>
-        ) : null}
-      </div>
-    </ToolCard>
+      </ToolBody>
+    </ToolPanelFrame>
   )
 }
 
@@ -335,8 +370,8 @@ function InsertTimeButton({
   return (
     <Button
       type="button"
-      variant="outline"
-      size="sm"
+      variant="ghost"
+      className="tabular-nums"
       // Pressed with the mouse, the box keeps its cursor.
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => {
@@ -350,26 +385,18 @@ function InsertTimeButton({
         })
       }}
     >
+      <ClockIcon />
       Insert {time}
     </Button>
   )
 }
 
 /** The project's templates, No template first, and Write with AI for the picked one's "AI writes it" sections (Part 18). */
-function TemplatePicker({
-  videoId,
-  projectId,
-  words,
-  onWords,
-  subtitleChars,
-}: {
-  videoId: string
-  projectId: string
-  words: string
-  onWords: (words: string) => void
-  /** How many characters the subtitles hold, for Write with AI's price. */
-  subtitleChars: number
-}) {
+function WithTemplates({ videoId, ...typing }: Typing & { videoId: string }) {
+  const { words, onWords } = typing
+  const { projectId } = useEditorRuntime()
+  // How many characters the subtitles hold, for Write with AI's price.
+  const subtitleChars = useEditorSelector((state) => state.subtitles.reduce((sum, line) => sum + line.text.length + 1, 0))
   // Shown at once from the last read, then read again quietly, so a template
   // made in Promo meanwhile still turns up (Tyler, 5 Dec 2026: "why does this
   // needs to load everytime?").
@@ -421,7 +448,8 @@ function TemplatePicker({
         videoId,
         waiting.map((section) => ({ name: section.name, note: section.text }))
       )
-      onWords(fillAiSections(words, written))
+      // Into the words as they are now, so what was typed meanwhile stays.
+      onWords((typed) => fillAiSections(typed, written))
     } catch (error) {
       showErrorToast(getDescriptionErrorMessage(error, "The description could not be written. Try again."))
     } finally {
@@ -429,39 +457,44 @@ function TemplatePicker({
     }
   }
 
-  if (!templates.length) return null
   return (
-    <div className="grid gap-2">
-      <Label htmlFor="video-description-template">Template</Label>
-      <Select
-        value={picked?.id ?? NO_TEMPLATE}
-        onValueChange={(next) => {
-          if (next === NO_TEMPLATE) return setPickedId(NO_TEMPLATE)
-          const template = templates.find((one) => one.id === next)
-          if (!template) return
-          // Words already typed are asked about before they go.
-          if (words.trim()) setAsking(template)
-          else use(template)
-        }}
-      >
-        <SelectTrigger id="video-description-template" className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={NO_TEMPLATE}>No template</SelectItem>
-          {templates.map((template) => (
-            <SelectItem key={template.id} value={template.id}>
-              {template.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {aiSections.length ? (
-        <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={writing} onClick={() => void write()}>
-          {writing ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-          {writing ? "Writing…" : withEstimate("Write with AI", cents)}
-        </Button>
-      ) : null}
+    <>
+      <DescriptionLayout
+        {...typing}
+        mainAction={
+          aiSections.length ? (
+            <ToolRunButton label="Write with AI" Icon={SparklesIcon} running={writing} runningLabel="Writing…" onPress={() => void write()} />
+          ) : null
+        }
+        mainNote={aiSections.length && cents !== null ? formatAiEstimate(cents) : null}
+        template={
+          templates.length ? (
+            <Select
+              value={picked?.id ?? NO_TEMPLATE}
+              onValueChange={(next) => {
+                if (next === NO_TEMPLATE) return setPickedId(NO_TEMPLATE)
+                const template = templates.find((one) => one.id === next)
+                if (!template) return
+                // Words already typed are asked about before they go.
+                if (words.trim()) setAsking(template)
+                else use(template)
+              }}
+            >
+              <SelectTrigger aria-label="Template" className="max-w-full min-w-0 border-transparent bg-muted font-medium hover:bg-muted/80 dark:bg-muted dark:hover:bg-muted/80">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_TEMPLATE}>No template</SelectItem>
+                {templates.map((template) => (
+                  <SelectItem key={template.id} value={template.id}>
+                    {template.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null
+        }
+      />
       <ConfirmDialog
         open={asking !== null}
         onOpenChange={(next) => {
@@ -476,6 +509,6 @@ function TemplatePicker({
           setAsking(null)
         }}
       />
-    </div>
+    </>
   )
 }

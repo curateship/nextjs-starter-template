@@ -137,6 +137,12 @@ const FRAME_CELL_PX = 48
 const ZOOM_MIN = MIN_PX_PER_SECOND
 const ZOOM_MAX = MAX_PX_PER_SECOND
 const ZOOM_STEP = 1.25
+// Wheel events further apart than this belong to separate swipes.
+const SWIPE_GAP_MS = 150
+// The playhead's line is 2 pixels wide, so the strip that takes hold of it
+// reaches 3 past each side. Any wider would cover the trim handles of two
+// clips cut at the playhead.
+const PLAYHEAD_GRAB_PX = 8
 function clampZoom(pxPerSecond: number) {
   return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, pxPerSecond))
 }
@@ -825,11 +831,13 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
 }
 
 /**
- * A pinch on a trackpad, or the wheel with Cmd held, zooms the timeline and
- * keeps the second under the pointer where it is (Polish/14 Part 10). A Mac
- * sends a pinch as the wheel with Control held, so that zooms too; a plain
- * two-finger scroll still scrolls. The listener is added by hand because
- * React's own wheel listener cannot stop the browser zooming the whole page.
+ * The mouse wheel, a two-finger swipe up or down, or a pinch zooms the
+ * timeline and keeps the second under the pointer where it is (Tyler, 20 Dec
+ * 2026: "use the mouse wheel to zoom in and out the timeline"; editor-keys.md).
+ * A Mac sends a pinch as the wheel with Control held. Sideways still scrolls,
+ * as does the wheel over the track names, which is how lanes out of view are
+ * reached. The listener is added by hand because React's own wheel listener
+ * cannot stop the browser scrolling or zooming the whole page.
  */
 function useWheelZoom(
   scrollRef: React.RefObject<HTMLDivElement | null>,
@@ -840,6 +848,8 @@ function useWheelZoom(
   const ppsRef = React.useRef(pps)
   // The second to hold under the pointer, until the new zoom is drawn.
   const anchorRef = React.useRef<{ ms: number; offsetPx: number; fromPps: number; toPps: number } | null>(null)
+  // The swipe under way: one that starts sideways never zooms on a wobble, nor the other way round.
+  const swipeRef = React.useRef({ at: -Infinity, sideways: false })
 
   useEffectBeforePaint(() => {
     ppsRef.current = pps
@@ -854,16 +864,27 @@ function useWheelZoom(
     const scroll = scrollRef.current
     if (!scroll) return
     function onWheel(event: WheelEvent) {
-      if (!event.ctrlKey && !event.metaKey) return
+      if (!scroll) return
+      const offsetPx = event.clientX - scroll.getBoundingClientRect().left
+      const pinch = event.ctrlKey || event.metaKey
+      if (!pinch) {
+        const swipe = swipeRef.current
+        if (event.timeStamp - swipe.at > SWIPE_GAP_MS) {
+          swipe.sideways = Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+        }
+        swipe.at = event.timeStamp
+        // With a button held, something is being dragged, and a new zoom would move it from under the pointer.
+        if (swipe.sideways || event.shiftKey || event.buttons !== 0 || offsetPx < GUTTER) return
+      }
       event.preventDefault()
       const pending = anchorRef.current
       const from = pending?.toPps ?? ppsRef.current
-      // A pinch sends small steps and a mouse wheel big ones: one notch zooms
-      // about as much as the Zoom in button.
-      const delta = Math.max(-25, Math.min(25, event.deltaY))
-      const to = clampZoom(from * Math.exp(-delta * 0.01))
-      if (to === from || !scroll) return
-      const offsetPx = event.clientX - scroll.getBoundingClientRect().left
+      // A pinch sends small steps, a swipe or a wheel big ones. Either way one
+      // event zooms at most about as much as the Zoom in button.
+      const [most, share] = pinch ? [25, 0.01] : [60, 0.004]
+      const delta = Math.max(-most, Math.min(most, event.deltaY))
+      const to = clampZoom(from * Math.exp(-delta * share))
+      if (to === from) return
       anchorRef.current = {
         ms: pending?.ms ?? pxToMs(scroll.scrollLeft + offsetPx - GUTTER, from),
         offsetPx,
@@ -2393,13 +2414,17 @@ function MarkBands({ clock, pps }: { clock: PlaybackClock; pps: number }) {
   )
 }
 
-// The playhead and its knob, moved straight from the clock so the timeline
-// never re-renders per frame.
+// The playhead, moved straight from the clock so the timeline never re-renders
+// per frame. Its head and its whole line drag it (Tyler, 20 Dec 2026: "drag by
+// hovering at anywhere on the playhead").
 function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
+  const cutMode = useEditorSelector((state) => state.cutMode)
   const lineRef = React.useRef<HTMLDivElement>(null)
   const knobRef = React.useRef<HTMLDivElement>(null)
+  const stripRef = React.useRef<HTMLDivElement>(null)
   const labelRef = React.useRef<HTMLSpanElement>(null)
-  const dragging = React.useRef<{ pointerId: number; lastMs: number } | null>(
+  // `grabPx` is how far from the line it was pressed, kept so a press alone never moves it.
+  const dragging = React.useRef<{ pointerId: number; lastMs: number; grabPx: number } | null>(
     null
   )
 
@@ -2414,6 +2439,8 @@ function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
       const width = label.offsetWidth
       const rightEdge = scroll.scrollLeft + scroll.clientWidth - 4
       label.style.left = `${x + 12 + width > rightEdge ? x - 12 - width : x + 12}px`
+      // Beside the ruler, which stays put while the lanes scroll up and down.
+      label.style.top = `${scroll.scrollTop}px`
     },
     [clock]
   )
@@ -2423,11 +2450,26 @@ function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
       const x = GUTTER + msToPx(clock.getTime(), pps)
       if (lineRef.current) lineRef.current.style.left = `${x}px`
       if (knobRef.current) knobRef.current.style.left = `${x - 10}px`
+      const strip = stripRef.current
+      if (strip) {
+        strip.style.left = `${x + 1 - PLAYHEAD_GRAB_PX / 2}px`
+        // Scrolled behind the track names, it lets their buttons be pressed.
+        // Never mid-drag, which hiding it would end.
+        if (!dragging.current) {
+          strip.style.display = scroll && x < scroll.scrollLeft + GUTTER ? "none" : "block"
+        }
+      }
       paintLabel(x)
     }
+    const scroll = knobRef.current?.parentElement?.parentElement
     paint()
-    return clock.subscribe(paint)
-  }, [clock, paintLabel, pps])
+    scroll?.addEventListener("scroll", paint, { passive: true })
+    const unsubscribe = clock.subscribe(paint)
+    return () => {
+      scroll?.removeEventListener("scroll", paint)
+      unsubscribe()
+    }
+  }, [clock, cutMode, paintLabel, pps])
 
   function showLabel(shown: boolean) {
     if (!labelRef.current) return
@@ -2439,27 +2481,32 @@ function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
     if (event.button !== 0) return
     event.stopPropagation()
     const timeMs = clock.getTime()
-    dragging.current = { pointerId: event.pointerId, lastMs: timeMs }
+    dragging.current = {
+      pointerId: event.pointerId,
+      lastMs: timeMs,
+      grabPx: event.clientX - originX() - msToPx(timeMs, pps),
+    }
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
     clock.beginScrub(timeMs)
     showLabel(true)
   }
-  function timeAtPointer(clientX: number) {
-    const inner = knobRef.current?.parentElement
-    if (!inner) return clock.getTime()
-    const originX = inner.getBoundingClientRect().left + GUTTER
-    return Math.max(0, pxToMs(clientX - originX, pps))
+  // Where 0:00 is on screen.
+  function originX() {
+    return (knobRef.current?.parentElement?.getBoundingClientRect().left ?? 0) + GUTTER
+  }
+  function timeAtPointer(clientX: number, grabPx: number) {
+    return Math.max(0, pxToMs(clientX - grabPx - originX(), pps))
   }
   function move(event: React.PointerEvent) {
     const active = dragging.current
     if (!active || active.pointerId !== event.pointerId) return
-    active.lastMs = timeAtPointer(event.clientX)
+    active.lastMs = timeAtPointer(event.clientX, active.grabPx)
     clock.updateScrub(active.lastMs)
   }
   function up(event: React.PointerEvent) {
     const active = dragging.current
     if (!active || active.pointerId !== event.pointerId) return
-    active.lastMs = timeAtPointer(event.clientX)
+    active.lastMs = timeAtPointer(event.clientX, active.grabPx)
     dragging.current = null
     showLabel(false)
     clock.endScrub(active.lastMs)
@@ -2477,6 +2524,14 @@ function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
     dragging.current = null
     showLabel(false)
     clock.endScrub(active.lastMs)
+  }
+
+  const drag = {
+    onPointerDown: down,
+    onPointerMove: move,
+    onPointerUp: up,
+    onPointerCancel: cancel,
+    onLostPointerCapture: cancel,
   }
 
   return (
@@ -2508,14 +2563,28 @@ function ClockPlayhead({ clock, pps }: { clock: PlaybackClock; pps: number }) {
           }}
         />
       </div>
+      {/* The whole line drags too. Over the clips, a picked one included, and under the transition diamonds.
+          Gone with the cut tool on, when the playhead follows the pointer and would take every cut's press. */}
+      {cutMode ? null : (
+        <div
+          ref={stripRef}
+          data-playhead-line
+          {...drag}
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            width: PLAYHEAD_GRAB_PX,
+            zIndex: 4,
+            cursor: "grab",
+            touchAction: "none",
+          }}
+        />
+      )}
       {/* No tooltip: "Drag playhead" said what the shape already does (Polish/14 Part 31). */}
       <div
         ref={knobRef}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={cancel}
-        onLostPointerCapture={cancel}
+        {...drag}
         style={{
           position: "absolute",
           top: -3,

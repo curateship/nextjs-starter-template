@@ -72,9 +72,20 @@ export function StudioStage({ endScreen = false }: { endScreen?: boolean }) {
   // The picture's box, which Full screen fills the screen with (Polish/14 Part 32).
   const pictureRef = React.useRef<HTMLDivElement>(null)
 
+  // A press on the empty part round the picture lets go of the picked clips (Tyler, 20 Dec 2026: "Clicking
+  // anywhere on the empty part outside the player"). The picture, Play and the bar keep them, and so does an
+  // open list of the bar's, which React reports here although it is drawn outside.
+  function letGoOutsidePicture(event: React.PointerEvent<HTMLElement>) {
+    const pressed = event.target as Element
+    if (event.button !== 0 || !event.currentTarget.contains(pressed)) return
+    if (pressed.closest("[data-player-frame], [data-stage-play], [data-keeps-media-preview]")) return
+    store.dispatch({ type: "SELECT_CLIP", clipId: null })
+  }
+
   return (
     <main
       data-screen-label="Preview stage"
+      onPointerDown={letGoOutsidePicture}
       style={{
         position: "relative",
         flex: 1,

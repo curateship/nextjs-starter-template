@@ -70,12 +70,29 @@ each button's `aria-keyshortcuts`. The `keys` prop of `Hint`
 
 ## On the timeline
 
-- **Pinch on a trackpad, or Cmd and the wheel,** zooms the timeline and keeps
-  the moment under the pointer where it is. The page itself does not zoom. A
-  plain two-finger scroll still scrolls.
+- **The mouse wheel zooms** the timeline in and out and keeps the moment under
+  the pointer where it is (Tyler, 20 Dec 2026: "I want to be able to use the
+  mouse wheel to zoom in and out the timeline"). Wheel up goes closer. A
+  two-finger swipe up or down zooms too, because a browser cannot tell it from
+  a wheel (Tyler picked "Zoom too", 20 Dec 2026). A pinch, or Cmd and the
+  wheel, still zooms, and the page itself never does.
+- **Sideways scrolls:** a two-finger swipe sideways, or Shift and the wheel. A
+  swipe that starts sideways stays sideways, so a wobble in it never zooms.
+- **Over the track names** on the left, the wheel scrolls the tracks up and
+  down. That and the scrollbar reach tracks that do not fit.
+- **While the mouse button is held** the wheel does not zoom, so a clip or a
+  box being dragged stays under the pointer.
 - **While the video plays, the timeline turns the page** when the playhead
   reaches the right edge, so the playhead stays in view at any zoom.
-  Scrolling sideways by hand stops this until the next Play.
+  Scrolling sideways by hand, or zooming with the wheel, stops this until the
+  next Play.
+- **The playhead drags from anywhere on it**, its head or its line, over the
+  clips too (Tyler, 20 Dec 2026: "drag by hovering at anywhere on the
+  playhead"). The pointer turns into a hand within 3 pixels of the line. A
+  click on the line without dragging moves nothing, and the picked clips stay
+  picked. Two places leave the line alone: with the cut tool on, where it
+  would take every cut's click (cut-tool.md), and where the line is scrolled
+  behind the track names.
 - **Dragging the playhead** shows its time, with the frame, beside its head.
   Near the right edge the time sits on the left of the head instead.
 - **Trimming a clip's edge** shows the frame at that edge in the picture: the
@@ -102,6 +119,13 @@ arrows still play and step. The bar under the picture stays behind, because
 its menus open outside the picture and could not show over it. A browser
 that cannot put a box full screen, as on an iPhone, gets no button, and
 neither does a phone, where the bar has no room for it (as with Guides).
+
+## Letting go of the picked clips
+
+A click on the empty part round the picture lets go of the picked clips
+(Tyler, 20 Dec 2026: "Clicking anywhere on the empty part outside the
+player"), as Escape and a click on empty lane space do. The picture, its Play
+button, the bar under it and the right panel keep them picked.
 
 ## Several clips picked
 
@@ -178,10 +202,12 @@ same red cloud. The times are in one place, `SAVE_RETRY_AFTER_MS` in
 - `src/components/video-editor/editor-provider.tsx`: the leave warning and
   the save that tries again.
 - `src/components/video-editor/studio-stage.tsx`: the time box, the frame in
-  the paused time and Full screen.
-- `src/components/video-editor/studio-timeline.tsx`: pinch zoom, following
-  the playhead, the playhead's time, the trim frame, the live length, lane
-  numbers and the full clip name.
+  the paused time, Full screen and the click round the picture
+  (`letGoOutsidePicture`).
+- `src/components/video-editor/studio-timeline.tsx`: the wheel's zoom
+  (`useWheelZoom`), following the playhead, dragging it by its line
+  (`ClockPlayhead`), its time, the trim frame, the live length, lane numbers
+  and the full clip name.
 - `DROP_LAST_STEP` in `editor-store.ts` drops the undo step a resize started
   when Escape ends it.
 - `formatClipLength`, `formatClockWithFrame` and `parseTypedTime` in

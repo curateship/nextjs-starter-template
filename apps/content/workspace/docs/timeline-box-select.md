@@ -31,7 +31,8 @@ then tried a clickable prototype and picked these three answers:
   already picked. Without either, the box replaces them.
 - **Reaching further:** held near any edge of the timeline, the box scrolls
   it, faster the closer it is to the edge.
-- **Dropping the picks:** Escape, or a click on empty lane space.
+- **Dropping the picks:** Escape, a click on empty lane space, or a click on
+  the empty part round the picture (editor-keys.md).
 - **The inspector** shows the last clip picked, as after a Shift-click, and
   says so at its top: "Changes go to DJI_0005 only. 5 clips picked." Its
   cards change that one clip (editor-keys.md, "Several clips picked").
@@ -44,6 +45,7 @@ The box only starts on the lanes. In these places a drag moves the playhead,
 as it did before:
 
 - the ruler;
+- the playhead's own line, 3 pixels either side of it (editor-keys.md);
 - the subtitle lane;
 - the lanes with the cut tool on, where the playhead follows the pointer
   ([cut-tool.md](cut-tool.md));

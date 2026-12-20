@@ -20,7 +20,6 @@ import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header
 import { useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { ReviewTool } from "@/components/video-editor/review-tool"
-import { ToolPanelFrame } from "@/components/video-editor/tool-panel-frame"
 import { SectionLabel } from "@/components/video-editor/section-label"
 import { AdsPanel } from "@/components/video-editor/studio-ads-panel"
 import { SubtitlesPanel } from "@/components/video-editor/studio-subtitles-panel"
@@ -176,9 +175,7 @@ export function ToolsPanel({
         </div>
       ) : null}
       <div className={shows("description")}>
-        <ToolPanelFrame back={back} title="Description">
-          <SubtitlesDescription />
-        </ToolPanelFrame>
+        <SubtitlesDescription back={back} />
       </div>
       {guest ? null : (
         <>

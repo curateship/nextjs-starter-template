@@ -47,12 +47,17 @@ vi.mock("@/components/video-editor/clip-preview-tool", () => ({
   ClipPreviewTool: () => <div data-testid="clip-preview-tool" />,
 }))
 vi.mock("@/components/video-editor/fix-words-dialog", () => ({ FixWordsDialog: () => null }))
-const descriptions = vi.hoisted(() => ({ saved: [] as string[], words: "How I fixed the shelf." }))
+const descriptions = vi.hoisted(() => ({
+  saved: [] as string[],
+  words: "How I fixed the shelf.",
+  templates: [] as { id: string; name: string; sections: { kind: "ai" | "fixed"; name: string; text: string }[] }[],
+  write: async (): Promise<{ name: string; text: string }[]> => [],
+}))
 vi.mock("@/lib/api/video/video-description", () => ({
   loadDescription: async () => descriptions.words,
-  loadDescriptionTemplates: async () => [],
+  loadDescriptionTemplates: async () => descriptions.templates,
   saveDescription: async (_videoId: string, words: string) => void descriptions.saved.push(words),
-  writeDescriptionParts: async () => [],
+  writeDescriptionParts: () => descriptions.write(),
   getDescriptionErrorMessage: () => "The description could not be saved. Try again.",
 }))
 vi.mock("@/components/video-templates/template-store", () => ({ useWriter: () => null }))
@@ -376,6 +381,34 @@ describe("the Description tab", () => {
     await mount({ first: "description", videoId: "video-empty" })
     expect(document.getElementById("video-description-words")).toBeTruthy()
     expect(buttonNamed("Copy")).toBeUndefined()
+  })
+
+  it("has Write with AI in the heading once a template needs it, and keeps what was typed while it wrote", async () => {
+    descriptions.words = "[Hook]\n\nThanks for watching."
+    descriptions.templates = [{ id: "t1", name: "Template 1", sections: [{ kind: "ai", name: "Hook", text: "" }, { kind: "fixed", name: "End", text: "Thanks for watching." }] }]
+    localStorage.clear()
+    await mount({ first: "description", videoId: "video-template" })
+    // No template picked yet, so there is nothing for the AI to write.
+    expect(buttonNamed("Write with AI")).toBeUndefined()
+    const trigger = showing('[aria-label="Template"]')[0]!
+    expect(trigger.textContent).toBe("No template")
+    await act(async () => trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent === "Template 1")!
+    await act(async () => option.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    // Words already typed are asked about first.
+    await act(async () => [...document.querySelectorAll<HTMLElement>("button")].find((one) => one.textContent === "Replace")!.click())
+    await settle()
+
+    const write = buttonNamed("Write with AI")!
+    expect(write.closest("[data-side-panel-body]")).toBeNull()
+    let land: (written: { name: string; text: string }[]) => void = () => undefined
+    descriptions.write = () => new Promise((resolve) => (land = resolve))
+    await act(async () => write.click())
+    const box = document.getElementById("video-description-words") as HTMLTextAreaElement
+    await act(async () => type(box, `${box.value} See you soon.`))
+    await act(async () => land([{ name: "Hook", text: "A shelf that holds." }]))
+    expect(box.value).toBe("A shelf that holds.\n\nThanks for watching. See you soon.")
+    descriptions.templates = []
   })
 })
 

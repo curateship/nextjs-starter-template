@@ -4,7 +4,7 @@ The Tools panel's "Another language" tile translates what is said in the
 open video. Since 8 Dec 2026 it opens in the panel, not a window (Tyler:
 "Captions, tightens and another language opens in the panel instead of
 modal"), with a Find a language box over the list, the ticked languages at its
-top, and its buttons at the foot of the panel. A run keeps going if you go
+top, and the button for its next step in the panel's heading. A run keeps going if you go
 back to the list or to another panel, and the tile counts its time
 ([tools-panel.md](tools-panel.md)). The right panel's Another language opens
 Tools on it; on a phone, where the editor draws no left panel, it still opens
@@ -22,8 +22,9 @@ recording anything again, and several languages can be made in one press
    `src/lib/video/translate.ts`). Anything that can be captioned can also be
    read aloud. Spanish is ticked when the window opens. Ticking one language
    works on this project, as below; ticking more makes copies.
-2. **Press Translate.** The button says what it will cost, for example
-   "Translate · about 3¢" ([price-before-you-press.md](price-before-you-press.md)).
+2. **Press Translate.** What it will cost is on the line under the panel's
+   heading, for example "about 3¢", and on the button itself in the window a
+   phone opens ([price-before-you-press.md](price-before-you-press.md)).
    The window first writes down the talking the same way the Captions tool
    does. It uses the same clip, the longest one with sound on a lane that
    isn't muted, and the recording's kept words when it has them
@@ -64,7 +65,7 @@ changed.
    to about $0.12." It is a guess
    from the talking until the lines are in. Writing the talking down is paid
    once for all of them.
-2. **Translate into 3 languages** writes the talking down once and translates
+2. **Translate all 3** (Translate into 3 languages in a phone's window) writes the talking down once and translates
    it into each, one after another. A language that fails is named in the
    message; the rest are kept, and the button then offers that one again.
 3. **Read each one.** Every language has a tab holding its lines, each under

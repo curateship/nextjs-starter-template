@@ -64,7 +64,7 @@ import {
   createInitialEditorState,
 } from "@/components/video-editor/editor-store"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { TranslateDialog } from "@/components/video-editor/translate-dialog"
+import { TranslateDialog, TranslateTool } from "@/components/video-editor/translate-dialog"
 import { PlaybackClock } from "@/lib/video/playback-clock"
 import { unreadLanguagesMessage } from "@/lib/video/translate"
 
@@ -96,7 +96,19 @@ async function settle() {
   }
 }
 
-async function openWindow() {
+const AVAILABLE = {
+  words: true,
+  voice: true,
+  openai: true,
+  anthropic: false,
+  defaults: {},
+  transcriber: "whisper",
+  writer: "openai",
+} as const
+
+async function openWindow(
+  tool = <TranslateDialog open onOpenChange={() => undefined} available={AVAILABLE} />
+) {
   const store = createEditorStore(
     createInitialEditorState({
       aspect: "9:16",
@@ -138,19 +150,7 @@ async function openWindow() {
           setVideoName: () => undefined,
         }}
       >
-        <TranslateDialog
-          open
-          onOpenChange={() => undefined}
-          available={{
-            words: true,
-            voice: true,
-            openai: true,
-            anthropic: false,
-            defaults: {},
-            transcriber: "whisper",
-            writer: "openai",
-          }}
-        />
+        {tool}
       </EditorContext.Provider>
       </TooltipProvider>
     )
@@ -291,5 +291,54 @@ describe("Another language", () => {
       startMs: 1000,
       text: "hola, corregido",
     })
+  })
+})
+
+describe("Another language in the Tools panel", () => {
+  const openPanel = (onDone = vi.fn()) =>
+    openWindow(
+      <TranslateTool
+        back={{ label: "Back to Tools", onClick: () => undefined }}
+        shown
+        onDone={onDone}
+        onRunning={() => undefined}
+        available={AVAILABLE}
+      />
+    )
+  /** The one button for the next step is in the heading, and nowhere in the cards under it. */
+  function expectInHeading(name: RegExp) {
+    const body = document.querySelector("[data-side-panel-body]")!
+    expect(body.contains(button(name))).toBe(false)
+    expect([...body.querySelectorAll("button")].some((each) => name.test(each.textContent ?? ""))).toBe(false)
+  }
+
+  it("has Translate in the heading, then Read it aloud in its place", async () => {
+    await openPanel()
+    expectInHeading(/^Translate$/)
+    await translate(/^Translate$/)
+    expectInHeading(/^Read it aloud$/)
+    expect(() => button(/^Translate$/)).toThrow()
+    expect(button(/^Add as captions$/)).toBeTruthy()
+  })
+
+  it("goes from Translate all to Make all to Done in the heading", async () => {
+    const onDone = vi.fn()
+    await openPanel(onDone)
+    await tick("Hindi")
+    expectInHeading(/^Translate all 2$/)
+    await translate(/^Translate all 2$/)
+    expectInHeading(/^Make all 2$/)
+
+    // One more language ticked: the button is for that one, and the line under the heading names it.
+    await tick("French")
+    expectInHeading(/^Translate rest$/)
+    expect(document.body.textContent).toContain("Into French")
+    await tick("French")
+
+    await openTab("Hindi")
+    await press(button(/^Make all 2$/))
+    expectInHeading(/^Done$/)
+    await press(button(/^Done$/))
+    expect(onDone).toHaveBeenCalled()
   })
 })

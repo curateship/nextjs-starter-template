@@ -271,3 +271,103 @@ describe("a box drawn on the timeline", () => {
     expect(store.getSnapshot().state.selectedClipIds).toEqual(["b"])
   })
 })
+
+describe("the playhead's line (Misc 6)", () => {
+  const line = () => document.querySelector<HTMLElement>("[data-playhead-line]")
+
+  it("drags the playhead from over the clips, and keeps what is picked", async () => {
+    const { store, clock } = await mount()
+    await act(async () => {
+      clock.seek(20_000)
+      store.dispatch({ type: "SELECT_CLIP", clipId: "a" })
+    })
+    // Taken hold of 3 pixels right of the line: it moves as far as the pointer does.
+    await act(async () => {
+      pointer(line()!, "pointerdown", xAt(20) + 3, yIn(1))
+      pointer(line()!, "pointermove", xAt(30) + 3, yIn(1))
+      pointer(line()!, "pointerup", xAt(30) + 3, yIn(1))
+    })
+    expect(clock.getTime()).toBe(30_000)
+    expect(store.getSnapshot().state.selectedClipIds).toEqual(["a"])
+  })
+
+  it("stays where it is when pressed without dragging", async () => {
+    const { clock } = await mount()
+    await act(async () => clock.seek(20_000))
+    await act(async () => {
+      pointer(line()!, "pointerdown", xAt(20) + 4, yIn(0))
+      pointer(line()!, "pointerup", xAt(20) + 4, yIn(0))
+    })
+    expect(clock.getTime()).toBe(20_000)
+  })
+
+  it("lets the cut tool's presses through", async () => {
+    const { store } = await mount()
+    expect(line()).not.toBeNull()
+    await act(async () => store.dispatch({ type: "SET_CUT_MODE", on: true }))
+    expect(line()).toBeNull()
+  })
+
+  it("steps aside while scrolled behind the track names", async () => {
+    const { clock } = await mount()
+    await act(async () => clock.seek(5_000))
+    const scroll = document.querySelector<HTMLElement>("[data-timeline-drop]")!
+    await act(async () => {
+      scroll.scrollLeft = 100
+      scroll.dispatchEvent(new Event("scroll"))
+    })
+    expect(line()!.style.display).toBe("none")
+    await act(async () => {
+      scroll.scrollLeft = 0
+      scroll.dispatchEvent(new Event("scroll"))
+    })
+    expect(line()!.style.display).toBe("block")
+  })
+})
+
+describe("the mouse wheel over the timeline (Misc 6)", () => {
+  const zoom = (store: Awaited<ReturnType<typeof mount>>["store"]) => store.getSnapshot().state.pxPerSecond
+  async function wheel(extra: WheelEventInit) {
+    const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, clientX: xAt(20), clientY: yIn(0), ...extra })
+    await act(async () => void lane(0).dispatchEvent(event))
+    return event
+  }
+
+  it("zooms in and out, around the second under the pointer", async () => {
+    const { store } = await mount()
+    const event = await wheel({ deltaY: -60 })
+    const zoomed = zoom(store)
+    expect(zoomed).toBeCloseTo(10 * Math.exp(0.24), 5)
+    expect(event.defaultPrevented).toBe(true)
+    // 20 seconds is still 200 pixels past the track names.
+    const scroll = document.querySelector<HTMLElement>("[data-timeline-drop]")!
+    expect(scroll.scrollLeft).toBeCloseTo(20 * zoomed - 200, 0)
+    await wheel({ deltaY: 60 })
+    expect(zoom(store)).toBeCloseTo(10, 5)
+  })
+
+  it.each([
+    ["sideways", { deltaX: 40, deltaY: 5 }],
+    ["with Shift", { deltaY: 40, shiftKey: true }],
+    ["with a button held", { deltaY: 40, buttons: 1 }],
+    ["over the track names", { deltaY: 40, clientX: GUTTER - 10 }],
+  ])("scrolls as before %s", async (_, extra) => {
+    const { store } = await mount()
+    const event = await wheel(extra)
+    expect(zoom(store)).toBe(10)
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it("does not zoom on a wobble in a sideways swipe", async () => {
+    const { store } = await mount()
+    await wheel({ deltaX: 40, deltaY: 5 })
+    await wheel({ deltaX: 2, deltaY: 6 })
+    expect(zoom(store)).toBe(10)
+  })
+
+  it("still zooms on a pinch over the track names", async () => {
+    const { store } = await mount()
+    await wheel({ deltaY: -10, ctrlKey: true, clientX: GUTTER - 10 })
+    expect(zoom(store)).toBeGreaterThan(10)
+  })
+})

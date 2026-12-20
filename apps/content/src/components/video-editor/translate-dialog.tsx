@@ -60,6 +60,7 @@ import { useSavedTranscripts } from "@/components/video-editor/use-saved-transcr
 import { TimeSoFar } from "@/components/video-assets/time-so-far"
 import type { TranscriberId, WriterId } from "@/lib/video/ai-choices"
 import {
+  formatAiEstimate,
   translateCostCents,
   voiceCostCents,
   withEstimate,
@@ -700,9 +701,10 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
       : progress.language
     : null
 
-  // The panel's main step, with its words, at the foot of the card it belongs to (Polish/11 Part 14): Translate
-  // under the languages, Read it aloud or Make all under the voice, Done under what was made. The window keeps
-  // its footer.
+  // The panel's main step sits in the heading (Tyler, 20 Dec 2026: "move the translate button here"), and it is the
+  // next step: Translate, then Read it aloud or Make all, then Done. Its words are short enough to fit beside the
+  // name, so the line under the heading says the price, and what it is doing while it runs. The window keeps its
+  // footer.
   const runningLabel =
     busy === "speaking"
       ? "Reading…"
@@ -713,41 +715,32 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
           : progressWord
             ? `Translating ${progressWord}…`
             : "Translating…"
-  const panelAction = outcomes ? (
-    <ToolRunButton label="Done" Icon={CheckIcon} running={busy !== null} runningLabel={runningLabel} onPress={close} />
-  ) : actOn ? (
-    <ToolRunButton
-      label={withEstimate("Read it aloud", readAloudCents)}
-      Icon={MicIcon}
-      running={busy !== null}
-      runningLabel={runningLabel}
-      onPress={() => void speak()}
-    />
-  ) : translated && !missing.length && several ? (
-    <ToolRunButton
-      label={`Make all ${picked.length} · about ${formatCents(makeAllCents)}`}
-      Icon={LanguagesIcon}
-      running={busy !== null}
-      runningLabel={runningLabel}
-      onPress={() => void makeAll(picked)}
-    />
-  ) : (
-    <ToolRunButton
-      label={withEstimate(translateLabel(picked, missing, translated), translateCents)}
-      Icon={LanguagesIcon}
-      running={busy !== null}
-      runningLabel={runningLabel}
-      onPress={() => void translate()}
-    />
-  )
-
-  const actionIn: "into" | "voice" | "made" | null = !inPanel
-    ? null
-    : outcomes
-      ? "made"
-      : actOn || (translated && !missing.length && several)
-        ? "voice"
-        : "into"
+  const step: { label: string; note: string | null; onPress: () => void } = outcomes
+    ? { label: "Done", note: null, onPress: close }
+    : actOn
+      ? {
+          label: "Read it aloud",
+          note: readAloudCents === null ? null : formatAiEstimate(readAloudCents),
+          onPress: () => void speak(),
+        }
+      : translated && !missing.length && several
+        ? {
+            label: `Make all ${picked.length}`,
+            note: `about ${formatCents(makeAllCents)}`,
+            onPress: () => void makeAll(picked),
+          }
+        : {
+            label: !several ? "Translate" : translated ? "Translate rest" : `Translate all ${picked.length}`,
+            // Once some are translated, it names the ones this click is for.
+            note:
+              [
+                translated && missing.length ? `Into ${listLanguages(missing)}` : null,
+                translateCents === null ? null : formatAiEstimate(translateCents),
+              ]
+                .filter(Boolean)
+                .join(" · ") || null,
+            onPress: () => void translate(),
+          }
 
   // In the panel, a section shown alone has no card round it (ToolCard's solo).
   const intoAlone = !(several && activeTab) && !(!several && lines && onScreen) && !translated
@@ -758,7 +751,6 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
               <MadeCard
                 solo={inPanel}
                 outcomes={outcomes}
-                done={actionIn === "made" ? panelAction : null}
                 retry={
                   // The window has this in its footer; the panel has no footer (Polish/11 Part 14).
                   inPanel && failedLanguages.length ? (
@@ -842,7 +834,6 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                         />
                       </>
                     )}
-                    {actionIn === "into" ? panelAction : null}
                   </Section>
 
                 {several && activeTab ? (
@@ -905,7 +896,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                         disabled={busy !== null}
                         onEdit={editSubtitleLine}
                       />
-                      {/* In the panel the heading's icon reads it aloud, and this is the other way to use it. */}
+                      {/* In the panel the heading's button reads it aloud, and this is the other way to use it. */}
                       {inPanel && actOn ? (
                         <Button
                           type="button"
@@ -977,7 +968,6 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                           {ELEVENLABS_KEY_MISSING_MESSAGE}.
                         </p>
                       )}
-                      {actionIn === "voice" ? panelAction : null}
                     </Section>
                 ) : null}
               </>
@@ -1096,6 +1086,17 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
             </>
           }
           back={frame.back}
+          longName
+          mainAction={
+            <ToolRunButton
+              label={step.label}
+              running={busy !== null}
+              runningLabel={runningLabel}
+              timeAlone
+              onPress={step.onPress}
+            />
+          }
+          mainNote={busy === null ? step.note : runningLabel}
         >
           {outcomes || intoAlone ? body : <ToolBody>{body}</ToolBody>}
         </ToolPanelFrame>
@@ -1262,15 +1263,12 @@ function Section({
 function MadeCard({
   outcomes,
   retry,
-  done,
   solo,
 }: {
   /** In the panel, where it is the only section. */
   solo: boolean
   outcomes: Outcome[]
   retry?: React.ReactNode
-  /** The panel's Done, last in the card. */
-  done?: React.ReactNode
 }) {
   return (
     <ToolCard solo={solo} icon={<FilmIcon />} id="tools-translate-made" title="Made" description={<>
@@ -1304,7 +1302,6 @@ function MadeCard({
           )
         )}
         {retry}
-        {done}
       </ToolCard>
   )
 }

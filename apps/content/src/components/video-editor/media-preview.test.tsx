@@ -65,7 +65,11 @@ vi.mock("@/components/video-editor/use-link-imports", () => ({
 }))
 // The timeline's picture, which needs a real browser's video decoding.
 vi.mock("@/components/video-editor/editor-preview", () => ({
-  EditorPreview: () => <div data-testid="timeline-picture" />,
+  EditorPreview: () => (
+    <div data-testid="timeline-picture">
+      <div data-player-frame />
+    </div>
+  ),
 }))
 vi.mock("@/components/video-editor/project-guest", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/video-editor/project-guest")>()),
@@ -277,5 +281,26 @@ describe("a Media file in the player (Misc 5)", () => {
     files.media = [item({ id: "m1", original_name: "DJI_0005.MP4" })]
     await mountEditor()
     expect(byLabel("Play DJI_0005.MP4")).toBeNull()
+  })
+})
+
+describe("a press round the player (Misc 6)", () => {
+  it("lets go of the picked clips on the empty part, and keeps them on the picture, Play and the bar", async () => {
+    files.media = []
+    const { store } = await mountEditor()
+    const picks = () => store.getSnapshot().state.selectedClipIds
+    const pick = () => act(async () => store.dispatch({ type: "SELECT_CLIPS", clipIds: ["a", "b"] }))
+    const frame = document.querySelector("[data-player-frame]")!
+
+    for (const kept of [frame, document.querySelector("[data-stage-play]")!, byLabel("Shape")]) {
+      await pick()
+      await press(kept)
+      expect(picks()).toEqual(["a", "b"])
+    }
+    for (const empty of [frame.parentElement!, document.querySelector('[data-screen-label="Preview stage"]')!]) {
+      await pick()
+      await press(empty)
+      expect(picks()).toEqual([])
+    }
   })
 })

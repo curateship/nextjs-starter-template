@@ -22,8 +22,13 @@ Description card under This video, with Copy, and Edit opening Tools on its
 Description ([draft-panel.md](draft-panel.md)). They are still typed only in
 Tools.
 
-- **Description:** a box under that label (Tyler, 5 Dec 2026: label
-  "Words" should be renamed) that grows with its words, so only the panel
+- **The layout** follows Tyler's picture of 20 Dec 2026 ("revamp discription
+  tool ui"), top to bottom: Write with AI in the heading, then one outlined
+  box, then a small line saying it saves as you type and what Insert does.
+  The box holds the words, their count ("74 / 5,000"), and a bar with the
+  Template dropdown on the left and Insert and Copy on the right. In a narrow
+  panel the bar wraps onto more rows.
+- **The words** are typed in that box, which grows with them, so only the panel
   scrolls, saved 700ms after the last letter, when the box is
   left, and when the panel shuts. The words are kept per video in
   `video_project_videos.description` (drizzle/0290). A guest sent from Project
@@ -42,7 +47,7 @@ Tools.
 
 ## Limits
 
-- **5,000 characters,** YouTube's. Past it the count turns red and says
+- **5,000 characters,** YouTube's. Past it the count in the box turns red and says
   YouTube will refuse it. Copy still works. The video's Description card
   says the same in red, and nothing while it is under
   (`descriptionCountWords` in `src/lib/video/video-description.ts`).
@@ -52,7 +57,7 @@ Tools.
 
 ## Insert time at the cursor
 
-The tab has a button named after the playhead's time, such as "Insert 2:15".
+The box's bar has a button named after the playhead's time, such as "Insert 2:15".
 It puts "2:15" where the cursor is and leaves the cursor after it.
 
 ## Templates
@@ -63,6 +68,7 @@ name and sections in order, each Fixed words or AI writes it. There is no
 Timestamps section, since timestamps are typed.
 
 - **The Template dropdown** lists the project's templates, No template first.
+  It is left out while the project has none.
 - **Picking one** lays the words out in its order: fixed words copied in and each "AI writes
   it" section as its name in square brackets, such as "[Hook]". Words already
   typed are asked about before they go ("Replace the words?").
@@ -71,8 +77,10 @@ Timestamps section, since timestamps are typed.
   back to the Description shows the same template and its Write with AI, and
   never asks to replace the words just to get them back
   ([coming-back.md](coming-back.md)).
-- **Write with AI,** with its price on the button, fills each "[Name]" line
-  still in the words from what is said in the video. Tyler: "Write with AI
+- **Write with AI,** in the heading with its price on the line under it, fills
+  each "[Name]" line still in the words from what is said in the video. It
+  shows while the picked template has an "AI writes it" section, and what is
+  typed while it writes is kept. Tyler: "Write with AI
   button". It reads the subtitles when the video has them, and otherwise the
   kept words of its recordings ([saved-transcripts.md](saved-transcripts.md)),
   up to 6,000 characters. It never writes a recording down, so that costs

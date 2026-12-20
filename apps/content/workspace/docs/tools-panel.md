@@ -129,20 +129,30 @@ etcc..)".
   its name gives way to them ([subtitles.md](subtitles.md)). Every other
   tool's name always shows; Another language reads "Translate" until the
   panel is dragged wider.
-- **Captions, Tighten and Ads have their main button in the heading, with
-  its words,** as in Tyler's pictures of 20 Dec 2026 ("revamp the caption tool
-  ui", "revamp ads tool", "revamp tighten tool"): Write captions with its
-  price, Tighten it, and Add an ad. With its words no button fits beside the
+- **Captions, Tighten, Ads, Another language and Description have their main
+  button in the heading, with its words,** as in Tyler's pictures of 20 Dec
+  2026 ("revamp the caption tool ui", "revamp ads tool", "revamp tighten
+  tool", "revamp discription tool ui"): Write captions with its price, Tighten
+  it, Add an ad, and Write with AI
+  ([youtube-description.md](youtube-description.md)). Write with AI goes up at
+  320px with its price on the line under the heading, as Another language's
+  button does. With its words no button fits beside the
   name at the panel's narrowest, so until the panel is dragged wider the
   button has a row of its own under the heading. Captions' button goes up as
   soon as its words fit, and its price has a line of its own until there is
   room for both (Tyler, 20 Dec 2026: "the write caption button goes here"), so
   the price always shows.
+- **Another language's button is its next step** (Tyler, 20 Dec 2026: "move
+  the translate button here"): Translate, or Translate all 3 with several
+  ticked, then Read it aloud or Make all 3, then Done. One more language
+  ticked after that makes it Translate rest. Its name is the longest, so the
+  button joins it at 320px instead of 288px, and the line under the heading
+  stays at every width: the price, the languages still to translate, and while
+  it runs what it is doing, with the button counting the time.
 - **Every other button sits at the foot of the card it belongs to, with its
   words.** No footer and no icon-only buttons:
-  - Another language's Translate under Into, Read it aloud or Make all under
-    Read aloud in, Add as captions under the translated lines, and Done and
-    Try again under Made.
+  - Another language's Add as captions under the translated lines, and Try
+    again under Made.
   - Clip preview's Play under Clips.
   - Ads' Place ads beside Where, under the ad it places.
   - Transcript's Transcribe again last in its card, away from Cut and Fix,
@@ -163,7 +173,8 @@ etcc..)".
   as transcript, another language, trim clips, clips previuew, discription and
   templates", then "basically any panels that only has one section"). Its
   note and its contents sit straight on the panel, with no grey box, heading
-  or fold arrow: `ToolCard`'s `solo`. Subtitles, Transcript, Description, Trim
+  or fold arrow: `ToolCard`'s `solo`. The outline in Description is its typing
+  box, as Tyler drew it. Subtitles, Transcript, Description, Trim
   clips and Templates always have one section. Another language has one
   until a second shows: the Into list alone before anything is picked, and
   Made alone after Make all. Clip preview always has three, so it keeps
