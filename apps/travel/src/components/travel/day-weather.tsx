@@ -1,21 +1,10 @@
 import * as React from "react"
-import {
-  CalendarHeartIcon,
-  CloudDrizzleIcon,
-  CloudFogIcon,
-  CloudIcon,
-  CloudLightningIcon,
-  CloudRainIcon,
-  CloudSunIcon,
-  SnowflakeIcon,
-  SunIcon,
-  ThermometerSunIcon,
-  type LucideIcon,
-} from "lucide-react"
+import { CalendarHeartIcon, CloudRainIcon, ThermometerSunIcon } from "lucide-react"
 
 import { loadWeather } from "@/lib/api/travel/weather"
 import type { Spot } from "@/lib/travel/day-area"
 import { cardRainLine } from "@/lib/travel/rainy-day"
+import { WEATHER_ICON } from "@/lib/travel/weather-icons"
 import {
   rainLine,
   typicalLine,
@@ -24,19 +13,7 @@ import {
   type DayWeather,
   type TripWeather,
   type TypicalDay,
-  type WeatherKind,
 } from "@/lib/travel/weather"
-
-const ICON: Record<WeatherKind, LucideIcon> = {
-  clear: SunIcon,
-  "partly-cloudy": CloudSunIcon,
-  cloudy: CloudIcon,
-  fog: CloudFogIcon,
-  drizzle: CloudDrizzleIcon,
-  rain: CloudRainIcon,
-  snow: SnowflakeIcon,
-  storm: CloudLightningIcon,
-}
 
 const NO_WEATHER: TripWeather = { forecast: [], typical: [], holidays: [] }
 
@@ -94,7 +71,7 @@ export function useTripWeatherRead(trip: { id: string; startDate: string | null;
 
 /** "☀ 18° / 9°" under a day's heading, then "· 70% rain" when the chance is 30 out of 100 or more. */
 export function DayWeatherLine({ weather }: { weather: DayWeather }) {
-  const Icon = ICON[weather.kind]
+  const Icon = WEATHER_ICON[weather.kind]
   const rain = rainLine(weather)
   return (
     <span

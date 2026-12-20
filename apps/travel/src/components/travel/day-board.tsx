@@ -38,7 +38,7 @@ import { addTripDay, moveTripDay } from "@/lib/api/travel/days"
 import type { Activity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useBlankSpaceDoubleClick } from "@/lib/layout/panel-collapse"
-import { boardColumns, dayOfColumn, formatMinutes, draggedCards, gapsOf, placeCards, plannedMinutes } from "@/lib/travel/board"
+import { boardColumns, dayOfColumn, formatMinutes, draggedCards, gapsOf, placeCards, dayMinutes } from "@/lib/travel/board"
 import { dateOfDay, formatDayDate, todaysDay, weekday } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
@@ -364,7 +364,7 @@ export function DayBoard({
                     folded={!phone && folded.has(key)}
                     readOnly={readOnly}
                     // Every card on the day counts, whatever Filter is showing.
-                    planned={day === null ? null : plannedMinutes(all.filter((activity) => activity.day === day))}
+                    planned={day === null ? null : dayMinutes(all.filter((activity) => activity.day === day))}
                     fullWidth={phone}
                     count={total}
                     onFold={() => toggleFold(key)}

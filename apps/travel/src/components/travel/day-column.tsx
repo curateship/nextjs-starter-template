@@ -18,7 +18,6 @@ import { dayLabel } from "@/components/travel/new-activity"
 import { RemoveDaysDialog, type LostCards } from "@/components/travel/remove-days-dialog"
 import { useTrip } from "@/components/travel/trip-context"
 import { Button } from "@/components/ui/button"
-import { Meter } from "@/components/ui/meter"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { addTripDay, removeTripDay } from "@/lib/api/travel/days"
 import { saveDayInfo } from "@/lib/api/travel/trips"
@@ -88,8 +87,8 @@ export function DayColumn({
   onFillDay: () => void
   /** No signal: no menu, no moving the day, and its description shows but doesn't edit. */
   readOnly?: boolean
-  /** Minutes the day's timed cards fill, for How full each day is (Travel features 3, part 8). Null on Ideas. */
-  planned?: number | null
+  /** Minutes the day's timed cards fill, and how many of them are Done, for How full each day is (Travel features 3, part 8). Null on Ideas. */
+  planned?: { planned: number; done: number } | null
   addButton: React.ReactNode
   children: React.ReactNode
 }) {
@@ -190,7 +189,7 @@ export function DayColumn({
         {addButton}
         {day !== null && !readOnly ? <DayMenu day={day} count={count} onCopyDay={onCopyDay} dayDone={dayDone} onMarkDone={onMarkDone} onBestOrder={onBestOrder} onFillDay={onFillDay} /> : null}
       </div>
-      {day !== null && planned !== null ? <DayFullness label={label} minutes={planned} /> : null}
+      {day !== null && planned !== null ? <DayFullness label={label} minutes={planned.planned} done={planned.done} /> : null}
       {children}
     </section>
   )
@@ -228,16 +227,46 @@ export function FarDay({
 /**
  * How full the day is (Travel features 3, part 8; Tyler, 5 Nov 2026: "12
  * hours, warn past it"): a thin bar of the timed cards' hours against 12,
- * in the warning colour past 12. The hours show on hover.
+ * in the warning colour past 12. The hours on Done cards are green from the
+ * left (task "Misc 3": "When a task is completed change part of this bar to
+ * green"). Past 12 hours the bar is full and the green is its share of the
+ * whole day. The hours show on hover.
  */
-function DayFullness({ label, minutes }: { label: string; minutes: number }) {
+function DayFullness({ label, minutes, done }: { label: string; minutes: number; done: number }) {
   const over = minutes > FULL_DAY_MINUTES
-  const text = minutes ? `${formatMinutes(minutes)} of 12h planned${over ? ", more than 12 hours" : ""}` : "Nothing timed yet"
+  const whole = Math.max(minutes, FULL_DAY_MINUTES)
+  const text = minutes
+    ? `${formatMinutes(minutes)} of 12h planned${over ? ", more than 12 hours" : ""}${done ? `, ${formatMinutes(done)} done` : ""}`
+    : "Nothing timed yet"
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <div className="-mt-1 px-1 py-1" tabIndex={0} aria-label={`${label}: ${text}`}>
-          <Meter value={minutes} max={FULL_DAY_MINUTES} size="sm" tone={over ? "warning" : "muted"} label={`${label} planned`} valueText={text} />
+          {/* The shell's Meter draws one share; this bar needs two, so it is drawn here in the Meter's own look. */}
+          <div
+            role="meter"
+            aria-label={`${label} planned`}
+            aria-valuenow={Math.min(minutes, FULL_DAY_MINUTES)}
+            aria-valuemin={0}
+            aria-valuemax={FULL_DAY_MINUTES}
+            aria-valuetext={text}
+            className="relative h-1 w-full overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className={cn(
+                "absolute inset-y-0 left-0 rounded-full transition-[width] motion-reduce:transition-none",
+                over ? "bg-amber-500 dark:bg-amber-400" : "bg-muted-foreground/40"
+              )}
+              style={{ width: `${(minutes / whole) * 100}%` }}
+            />
+            {done ? (
+              <div
+                data-day-done=""
+                className="absolute inset-y-0 left-0 rounded-full bg-emerald-500 transition-[width] motion-reduce:transition-none dark:bg-emerald-400"
+                style={{ width: `${(Math.min(done, minutes) / whole) * 100}%` }}
+              />
+            ) : null}
+          </div>
         </div>
       </TooltipTrigger>
       <TooltipContent>{text}</TooltipContent>

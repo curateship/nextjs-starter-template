@@ -37,8 +37,10 @@ const MAX_PHOTOS = 30
  * "+" opens the media library straight away to add one (Tyler, 6 Nov 2026:
  * "this didnt need to open a dropdown. Just open it straight to the media
  * picker"), and Unsplash, when it is set up, is its own button beside it. The
- * row shows once the card has a picture, which is set from the card's ⋮ menu
- * or by a pick.
+ * row sits under the activity's details and always shows, a lone "+" on a card
+ * with no photos: it is where the card's picture is set, since the Picture
+ * line went (task "Misc 3": "The thumbnail and the + square act as a place to
+ * click to add image"). The first photo added is the card's picture.
  */
 export function ActivityPhotosRow({ activity }: { activity: Activity }) {
   const { page, typesById, refresh, readOnly } = useTrip()
@@ -51,7 +53,8 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
-  if (!photos.length) return null
+  // With no signal there is nothing to add, so a card with no photos shows no row.
+  if (!photos.length && readOnly) return null
   // Shown in place of a photo that no longer loads.
   const icon = <ActivityTypeIcon type={typeOf(activity, typesById)} />
   const ids = photos.map((photo, index) => `${index}:${photo.url}`)
@@ -170,15 +173,13 @@ function PhotoThumb({
             className="size-full object-cover"
             fallback={<span className="flex size-full items-center justify-center">{icon}</span>}
           />
-          {/* Drawn inside the photo and over it: the row sits against the panel's header, where a ring round the
-              outside lost its top edge (Tyler, 19 Dec 2026: "Fix the cut off"). */}
+          {/* The keyboard ring, drawn inside the photo and over it so the panel never cuts it off. The card's
+              picture has no ring of its own (Tyler, 20 Dec 2026: "remove the black border"); its hover hint says
+              which it is. */}
           <span
             aria-hidden
             data-photo-ring=""
-            className={cn(
-              "pointer-events-none absolute inset-0 rounded-[inherit] group-focus-visible/thumb:ring-2 group-focus-visible/thumb:ring-ring group-focus-visible/thumb:ring-inset",
-              first && "ring-2 ring-primary ring-inset"
-            )}
+            className="pointer-events-none absolute inset-0 rounded-[inherit] group-focus-visible/thumb:ring-2 group-focus-visible/thumb:ring-ring group-focus-visible/thumb:ring-inset"
           />
         </button>
       </TooltipTrigger>

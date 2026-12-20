@@ -75,17 +75,17 @@ export const HOLIDAY_WARNING = "Holiday, may be shut"
 export type TripWeather = { forecast: DayWeather[]; typical: TypicalDay[]; holidays: DayHoliday[] }
 
 /**
- * The weather row's summary in an activity's ⋮ menu (Tyler, 4 Nov 2026: "put
- * it in the 3 dot dropdown right panel"): "18° / 9° · 70% rain", "Usually
- * 24° / 15°", or the holiday's name alone. Null when the day has none of them.
+ * The Weather row in an open activity's details (Tyler, 4 Nov 2026: "put it
+ * in the 3 dot dropdown right panel", then task "Misc 3", drawn as "9° / 0° ·
+ * rain 5 of 30 days"): the high and low first, then the rest in grey. The
+ * forecast gives "70% rain" when the chance is 30 out of 100 or more; a day
+ * past the forecast gives how many of the 30 days around it usually had rain.
+ * Null when the day has neither.
  */
-export function outlookSummary(weather: TripWeather, day: number) {
+export function weatherRow(weather: TripWeather, day: number): { kind: WeatherKind | null; main: string; more: string | null } | null {
   const forecast = weather.forecast.find((item) => item.day === day)
-  if (forecast) {
-    const rain = rainLine(forecast)
-    return `${forecast.high}° / ${forecast.low}°${rain ? ` · ${rain}` : ""}`
-  }
+  if (forecast) return { kind: forecast.kind, main: `${forecast.high}° / ${forecast.low}°`, more: rainLine(forecast) }
   const typical = weather.typical.find((item) => item.day === day)
-  if (typical) return `Usually ${typical.high}° / ${typical.low}°`
-  return weather.holidays.find((item) => item.day === day)?.name ?? null
+  if (typical) return { kind: null, main: `${typical.high}° / ${typical.low}°`, more: `rain ${typical.rainDays} of 30 days` }
+  return null
 }

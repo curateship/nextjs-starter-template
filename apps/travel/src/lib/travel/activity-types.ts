@@ -34,6 +34,19 @@ export const TYPE_COLOR_TEXT: Record<TypeColor, string> = {
   pink: "text-pink-500",
 }
 
+/** The type's chip in an open activity's details (task "Misc 3"): a light wash of its colour behind its name. */
+export const TYPE_COLOR_CHIP: Record<TypeColor, string> = {
+  slate: "bg-slate-500/15 text-slate-700 dark:text-slate-300",
+  red: "bg-red-500/15 text-red-700 dark:text-red-300",
+  orange: "bg-orange-500/15 text-orange-700 dark:text-orange-300",
+  amber: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  green: "bg-green-600/15 text-green-700 dark:text-green-300",
+  teal: "bg-teal-500/15 text-teal-700 dark:text-teal-300",
+  blue: "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+  violet: "bg-violet-500/15 text-violet-700 dark:text-violet-300",
+  pink: "bg-pink-500/15 text-pink-700 dark:text-pink-300",
+}
+
 /** The thin bar down a card's left side and the hotel strip's fill. */
 export const TYPE_COLOR_BAR: Record<TypeColor, string> = {
   slate: "bg-slate-500",

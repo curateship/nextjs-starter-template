@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { CheckIcon, CircleCheckIcon, CircleIcon, HistoryIcon, SquareMousePointerIcon } from "lucide-react"
 
+import { ActivityDetails, ActivityTitle } from "@/components/travel/activity-details"
 import { ActivityMenu } from "@/components/travel/activity-menu"
 import { ActivityNotes } from "@/components/travel/activity-notes"
 import { useBoardActions } from "@/components/travel/board-actions"
@@ -19,11 +20,12 @@ import { PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/travel/panel-gutter"
 import { cn } from "@/lib/utils"
 
 /**
- * The open activity, in the right panel. Only its notes show, in the shell's
- * editor with its toolbar over selected words, as a task's notes do in
- * Project (Tyler, 2 Nov 2026: "The only thing I want to see is the tiptap
- * editor like in project task"). Everything else about it, and Delete, is in
- * the ⋮ menu in the header as grouped rows, and Done is in the footer.
+ * The open activity, in the right panel: its name written in place in the
+ * header, its details one per line (task "Misc 3": "Move all these out of the 2 dot
+ * dropdown into the right panel", then "revamp ui"), its row of photos, then
+ * its notes in the shell's editor with its toolbar over selected words, as a
+ * task's notes do in Project. Add tips, Duplicate and
+ * Delete are in the ⋮ in the header, and Done is in the footer.
  *
  * It has no ×: the first activity opens on arrival and another opens when
  * its card is clicked (UI standard, "The right panel has no × and is never
@@ -66,13 +68,16 @@ function OpenActivity({ activity }: { activity: Activity }) {
       <DashboardCardTitleHeader
         className={cn("relative", banner && "border-b-transparent")}
         icon={<ActivityTypeIcon type={typeOf(activity, typesById)} />}
-        title={activity.title}
+        title={<ActivityTitle key={activity.id} activity={activity} />}
         action={readOnly ? undefined : <ActivityMenu activity={activity} onNotesChanged={() => setNotesRound((was) => was + 1)} />}
       />
       <ScrollArea className="relative min-h-0 flex-1" viewportClassName="h-full">
         <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER)}>
-          <ActivityPhotosRow activity={activity} />
+          {/* Task "Misc 3": the details as lines above the notes (Tyler, 20 Dec 2026: "Above the notes"), then the
+              row of photos at their foot, where the Picture line was. The name is written in place in the header. */}
           <BeenHereLine activityId={activity.id} />
+          <ActivityDetails activity={activity} />
+          <ActivityPhotosRow activity={activity} />
           <ActivityNotes key={`${activity.id}:${notesRound}`} activity={activity} />
           {/* A credited picture says whose it is wherever it shows, as its licence asks. */}
           {banner && activity.photoCredit ? <PhotoCreditLine credit={activity.photoCredit} /> : null}
