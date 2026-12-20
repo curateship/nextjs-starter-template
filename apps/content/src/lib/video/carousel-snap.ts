@@ -176,25 +176,30 @@ function snapAxis(
 
 /**
  * Snaps a box being moved. `thresholdX` and `thresholdY` are the pull as a
- * fraction of the slide; 0 switches snapping off, as holding Alt does.
+ * fraction of the slide; 0 switches snapping off, as holding Alt does. The box
+ * is kept on the slide unless `mayHangOff`, as a thumbnail's layers may.
  */
 export function snapMove({
   box,
   others,
   thresholdX,
   thresholdY,
+  mayHangOff = false,
 }: {
   box: SnapBox
   others: SnapBox[]
   thresholdX: number
   thresholdY: number
+  mayHangOff?: boolean
 }): SnapResult {
   const x = snapAxis(box, others, "x", thresholdX)
   const y = snapAxis(box, others, "y", thresholdY)
+  const left = box.x + x.shift
+  const top = box.y + y.shift
   const moved = {
     ...box,
-    x: clamp(box.x + x.shift, 1 - box.width),
-    y: clamp(box.y + y.shift, 1 - box.height),
+    x: mayHangOff ? left : clamp(left, 1 - box.width),
+    y: mayHangOff ? top : clamp(top, 1 - box.height),
   }
   return {
     box: moved,

@@ -52,6 +52,8 @@ export function snapGroupMove({
     others,
     thresholdX: snapThreshold(boardPx.width),
     thresholdY: snapThreshold(boardPx.height),
+    // Kept on the board, a layer hanging off it jumped back inside at every line it passed.
+    mayHangOff: true,
   })
   const onX = result.lines.some((line) => line.axis === "x") || result.gaps.some((gap) => gap.axis === "x")
   const onY = result.lines.some((line) => line.axis === "y") || result.gaps.some((gap) => gap.axis === "y")

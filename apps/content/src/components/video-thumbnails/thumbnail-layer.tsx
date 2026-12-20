@@ -1,6 +1,8 @@
 import * as React from "react"
 
 import { SlideLayerContent } from "@/components/carousel-studio/slide-layer"
+// Without it Anton and three more faces are drawn in a stand-in, at other widths than the download's.
+import "@/components/video-editor/text-fonts.css"
 import {
   asCarouselItem,
   layerEffectFilter,

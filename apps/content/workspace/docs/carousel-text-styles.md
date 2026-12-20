@@ -69,7 +69,8 @@ A card under Text, also on slide numbers.
   font size past its words, and may reach past the layer's edge, as on the
   canvas.
 - **An outline, or bold's line, at the layer's edge** reaches past it by half
-  its width, as on the canvas. Words past the layer are still cut. Until
+  its width, as on the canvas. Words past the layer are still cut
+  on a slide, but not on a thumbnail (thumbnails.md, "The words' frame"). Until
   5 Dec 2026 the cut was at the box itself, which left a thumbnail download's
   outline flat along the layer's top and left (Tyler: "The text got cut off
   on download thumbnail"). The same drawing makes carousel exports and every

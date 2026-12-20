@@ -90,6 +90,7 @@ import {
   withTextStyle,
   THUMBNAIL_SHAPE_KINDS,
   THUMBNAIL_SHAPE_LABELS_BY_KIND,
+  THUMBNAIL_SIZES,
   type ThumbnailShapeKind,
   OUTLINE_WIDTH_MAX,
   SHADOW_BLUR_MAX,
@@ -106,6 +107,8 @@ import {
   type ThumbnailShapeLayer,
   type ThumbnailText,
 } from "@/lib/video/thumbnails"
+import { fitWordsBox } from "@/lib/video/thumbnail-words-box"
+import { measureWordsOnPage } from "@/components/video-thumbnails/words-ruler"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
@@ -463,7 +466,7 @@ function TallCoverButton() {
               projectId: open.project_id,
               videoId: open.video_id,
               shape: "tall",
-              layers: tallFromWide(design.layers),
+              layers: tallFromWide(design.layers, (layer) => fitWordsBox(layer, THUMBNAIL_SIZES.tall, measureWordsOnPage)),
               backgroundColor: design.backgroundColor,
               title: open.title,
               sourceThumbnailId: open.id,

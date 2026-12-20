@@ -14,6 +14,8 @@ import {
 import { slidePicture } from "@/server/video/carousel-export"
 import { requireTextFontFiles } from "@/server/video/text-font-files"
 import { loadResvg } from "@/server/video/text-measure"
+import { fittedWords } from "@/server/video/thumbnail-words"
+import { TEXT_FONTS } from "@/lib/video/text-fonts"
 import { thumbnailSvg, youtubeReadyJpeg } from "@/server/video/thumbnail-export"
 
 /**
@@ -50,6 +52,28 @@ async function cutOut() {
 function pictureLayer(extra: Partial<ThumbnailPicture>): ThumbnailPicture {
   return { id: "p", type: "image", mediaId: "cut", url: "x", fit: "contain", x: 0.25, y: 0, width: 0.5, height: 1, zIndex: 1, ...extra }
 }
+
+describe("words in a box that hugs them", () => {
+  it.each(TEXT_FONTS.map((font) => font.id))("draws the same as in a roomy box, nothing wrapped or cut off: %s", async (fontId) => {
+    // The tail of a "g" and the dots of an "Ü" reach past a line's own height in the tall faces.
+    const roomy = { ...newTextLayer("wide", []), fontId, text: "BIG Ügly jogs", x: 0.05, y: 0.3 }
+    const hugged = fittedWords(roomy, "wide")
+    expect(hugged.width).toBeLessThan(0.8)
+    expect(hugged.height).toBeCloseTo((1.16 * 120) / 720, 6)
+    const before = await draw({ shape: "wide", backgroundColor: "#000000", layers: [roomy] })
+    const after = await draw({ shape: "wide", backgroundColor: "#000000", layers: [hugged] })
+    expect(after.data.equals(before.data)).toBe(true)
+  })
+
+  it("wraps long words on the same lines as at nine tenths of the board", async () => {
+    const roomy = { ...newTextLayer("wide", []), text: "I QUIT MY JOB TO WALK EVERY STREET IN TORONTO", x: 0.05, y: 0.05 }
+    const hugged = fittedWords(roomy, "wide")
+    expect(hugged.height).toBeGreaterThan(roomy.fontSize * 1.16 * 2 / 720 - 0.001)
+    const before = await draw({ shape: "wide", backgroundColor: "#000000", layers: [roomy] })
+    const after = await draw({ shape: "wide", backgroundColor: "#000000", layers: [hugged] })
+    expect(after.data.equals(before.data)).toBe(true)
+  })
+})
 
 describe("drawing a thumbnail", () => {
   it("puts an outline round a cut-out, past its own edge", async () => {

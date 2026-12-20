@@ -177,7 +177,8 @@ type PixelBox = { x: number; y: number; width: number; height: number }
  * One layer of a slide as SVG, in a frame of `size` pixels. `key` keeps its
  * clip paths and gradients apart from every other layer's in `definitions`.
  * The Thumbnail board draws its own frames through this too
- * (thumbnail-export.ts).
+ * (thumbnail-export.ts), with `cutWords` off: its board shows words that reach
+ * past their box, such as the tail of a "g" under a box that hugs them.
  */
 export function slideItemSvg(
   item: CarouselSlide["items"][number],
@@ -185,11 +186,12 @@ export function slideItemSvg(
   place: SlidePlace,
   media: ReadonlyMap<string, SlidePicture>,
   key: string,
-  definitions: string[]
+  definitions: string[],
+  cutWords = true
 ) {
   const box = itemBox(item, size)
   if (item.type === "text") {
-    return wordsLayer(item, item.text, item.marks ?? [], box, key, definitions)
+    return wordsLayer(item, item.text, item.marks ?? [], box, key, definitions, cutWords)
   }
   if (item.type === "slide-number") {
     const words = slideNumberText(place.index, place.count)
@@ -225,7 +227,8 @@ function wordsLayer(
   marks: CarouselTextMark[],
   box: PixelBox,
   index: string,
-  definitions: string[]
+  definitions: string[],
+  cutWords = true
 ) {
   const font = requireTextFont(item.fontId)
   const fontSize = item.fontSize
@@ -241,16 +244,6 @@ function wordsLayer(
   const boldStroke = BOLD_STROKE_EM * fontSize
   const outline =
     item.outlineColor && item.outlineWidth ? item.outlineWidth * 2 : 0
-  // Words past the layer are cut, as on the canvas, but an outline or a bold
-  // line round letters at its edge reaches past it by half its width, and the
-  // canvas shows that part. Cut at the box it made the outline flat on the
-  // layer's top and left in a download (Tyler, 5 Dec 2026: "The text got cut
-  // off on download thumbnail").
-  const reach = (outline + (marks.some((mark) => mark.style === "bold") ? boldStroke : 0)) / 2
-  const clipId = `text-clip-${index}`
-  definitions.push(
-    `<clipPath id="${clipId}"><rect x="${box.x - reach}" y="${box.y - reach}" width="${box.width + reach * 2}" height="${box.height + reach * 2}"/></clipPath>`
-  )
 
   const boxes: string[] = []
   const outlined: string[] = []
@@ -304,6 +297,19 @@ function wordsLayer(
   const outlineText = outline
     ? `<text ${textAttributes} fill="${item.outlineColor}" stroke="${item.outlineColor}" stroke-linejoin="round">${outlined.join("")}</text>`
     : ""
+  const letters = `${outlineText}<text ${textAttributes} fill="${item.color}">${filled.join("")}</text>`
+  // Bottom first: the layer's box, the highlights, the outline, the letters.
+  if (!cutWords) return `${background}${boxes.join("")}${letters}`
+  // Words past the layer are cut, as on the canvas, but an outline or a bold
+  // line round letters at its edge reaches past it by half its width, and the
+  // canvas shows that part. Cut at the box it made the outline flat on the
+  // layer's top and left in a download (Tyler, 5 Dec 2026: "The text got cut
+  // off on download thumbnail").
+  const reach = (outline + (marks.some((mark) => mark.style === "bold") ? boldStroke : 0)) / 2
+  const clipId = `text-clip-${index}`
+  definitions.push(
+    `<clipPath id="${clipId}"><rect x="${box.x - reach}" y="${box.y - reach}" width="${box.width + reach * 2}" height="${box.height + reach * 2}"/></clipPath>`
+  )
   // A highlight's box reaches a little past its words, so it may reach a
   // little past the layer too, as it does on the canvas.
   const boxesClipId = `highlight-clip-${index}`
@@ -315,8 +321,8 @@ function wordsLayer(
   const highlights = boxes.length
     ? `<g clip-path="url(#${boxesClipId})">${boxes.join("")}</g>`
     : ""
-  // Bottom first: the layer's box, the highlights, the outline, the letters.
-  return `${background}${highlights}<g clip-path="url(#${clipId})">${outlineText}<text ${textAttributes} fill="${item.color}">${filled.join("")}</text></g>`
+  // In the same order, each cut at the layer.
+  return `${background}${highlights}<g clip-path="url(#${clipId})">${letters}</g>`
 }
 
 function mediaLayer(

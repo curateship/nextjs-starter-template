@@ -123,6 +123,11 @@ describe("a thumbnail made from a frame", () => {
     expect(fromBar.layers.map((layer) => layer.type)).toEqual(["image"])
     const fromNew = await thumbnails.createThumbnail({ owner: user.id, videoId, shape: "wide", frameAtMs: 1_000, database })
     expect(fromNew.layers.map((layer) => layer.type)).toEqual(["image", "text"])
+    // Its frame hugs "BIG WORDS", about 485 of the board's 1280 pixels and one line tall, and is kept that way.
+    const [, bigWords] = fromNew.layers
+    expect(bigWords.width * 1280).toBeGreaterThan(480)
+    expect(bigWords.width * 1280).toBeLessThan(505)
+    expect(bigWords.height * 720).toBeCloseTo(139.2, 3)
   })
 })
 

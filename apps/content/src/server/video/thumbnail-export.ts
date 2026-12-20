@@ -41,7 +41,7 @@ export function thumbnailSvg(
       const key = `t${index}`
       const item = asCarouselItem(layer)
       const drawn = item
-        ? slideItemSvg(item, size, ONE_SLIDE, media, key, definitions)
+        ? slideItemSvg(item, size, ONE_SLIDE, media, key, definitions, false)
         : layer.type === "shape"
           ? thumbnailShapeMarkup(layer, size)
           : ""

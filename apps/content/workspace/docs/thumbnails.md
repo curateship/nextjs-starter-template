@@ -214,8 +214,35 @@ pick one. The board's keys, undo,
 snapping and tilting are under [The board's tools](#the-boards-tools).
 
 - **Moving and resizing:** drag a layer on the board, and drag its corner dot
-  to resize it. The blue outline is the layer's box, not its words: the
-  corner dot makes the box bigger or smaller, and words keep their size.
+  to resize it.
+- **The words' frame** (Tyler, 19 Dec 2026: "Shouldnt it be around the same
+  size as the text?"): the blue outline round a words layer hugs its words.
+  It is fitted again whenever the words, font, size or spacing change, by
+  typing, a slider or a saved style. The words stay where they are: the left
+  edge holds for Left, the middle for Middle and the right edge for Right.
+  Line up therefore only shows on words with more than one line.
+  - **Always whole:** a picked layer's frame and dots lie over every layer on
+    the board, so the words' own outline or a layer on top never hides part of
+    them (Tyler, 19 Dec 2026: "got cut off here").
+  - **Long words** widen the frame up to 90% of the board, then wrap.
+  - **The corner dot** on words sets how wide they run before they wrap, and
+    that width is kept from then on (`sizing: "own"`). The height always
+    follows the words, and the words keep their size.
+  - **Layers from before 19 Dec 2026** keep the frame they had until their
+    words, font, size or spacing is next changed. Words already wrapping in
+    it keep its width; a loose frame closes round them.
+  - **How it is measured:** the browser lays the words out on the page
+    (`words-ruler.ts`) and fits again once a typeface has arrived. The server
+    measures with the download's own drawing for a new thumbnail, Three ideas
+    and Other languages (`thumbnail-words.ts`). The frame has a few pixels
+    spare, so all of them break lines in the same places. Copy a style keeps
+    the copied layout's widths.
+  - **The typefaces** are loaded wherever a thumbnail is drawn
+    (`thumbnail-layer.tsx`). Until 19 Dec 2026 the editor opened on its own
+    never loaded Anton, Fredoka, Instrument Serif or Geist Mono, so the board
+    showed a stand-in, such as Impact for Anton, and the download the real one.
+  - **The download** never cuts words off at the frame, as the board doesn't,
+    so the tail of a "g" under a snug frame is drawn whole.
 - **Typing on the board (Tyler, 26 Nov 2026: "double click on the text let
   me edit the text inline"):** double-clicking a words layer opens a typing
   box over it with every word selected. The box is laid out exactly as the
@@ -319,7 +346,10 @@ before them while words are typed on the board.
   screen, the carousel's own pull (`carousel-snap.ts`). A line shows across
   the board while it holds, and equal gaps between layers show too. Holding
   Cmd or Ctrl while dragging lets go of the snap. Hidden and locked layers
-  are not snapped to. The corner dot snaps the corner the same way.
+  are not snapped to. The corner dot snaps the corner the same way. A layer
+  hanging off the board snaps where it is and is never pulled back inside, so
+  it stays within those 6 pixels of the hand in every direction (`mayHangOff`
+  in `snapMove`). A carousel layer is kept on its slide instead.
 - **YouTube's covered spots** (Tyler, 9 Dec 2026: on from the start, and
   remembered): each place YouTube draws over a thumbnail, with its name, so
   words are kept out of it. On a wide thumbnail they are drawn as YouTube
@@ -684,6 +714,10 @@ picture, which no real run has been measured against yet.
   Shift's 15-degree steps, arrow ends, the arrow keys, and pasting with new
   ids up to the layer limit. The drawing tests also cover arrow ends, the
   four new shapes, a tilt, a flip, a shade and picked yellow words.
+- **The words' frame** (`thumbnail-words-box.test.ts`): hugging, wrapping at
+  90%, holding the words still at every line-up and tilt, a width set by hand,
+  and older layers left alone. The drawing tests check every typeface
+  downloads the same in a snug frame as in a roomy one.
 - **AI, with the models stood in for** (`thumbnail-ai.test.ts`): 4 tries make
   4 versions with only the picture changed, a cut-out fits its box, titles
   that repeat the thumbnail are dropped, the check keeps its version, a video

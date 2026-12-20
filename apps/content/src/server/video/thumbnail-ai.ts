@@ -33,6 +33,7 @@ import {
   type ThumbnailIdea,
 } from "@/lib/video/thumbnail-ai"
 import { db } from "@/server/db"
+import { fittedWords, refittedWords } from "@/server/video/thumbnail-words"
 import { runAiCall } from "@/server/ai/usage"
 import { customShellMedia } from "@/server/schema"
 import { generateImage } from "@/server/video/asset-factories/images"
@@ -348,7 +349,7 @@ export async function makeIdea({
   return Promise.all(
     made.map((picture) => {
       const base = fullPictureLayer({ mediaId: picture.media_id, url: picture.url, name: picture.name })
-      const text = withTextLook(newTextLayer(shape, [base], idea.words), "accent")
+      const text = withTextLook(fittedWords(newTextLayer(shape, [base], idea.words), shape), "accent")
       return createThumbnail({ owner, videoId, shape, layers: [base, text] })
     })
   )
@@ -596,6 +597,8 @@ export async function copyStyle({
     let layer: ThumbnailText = {
       ...newTextLayer(shape, layers, sample),
       ...box,
+      // The copied layout's own width, so words put in it wrap where the original's did.
+      sizing: "own",
       color: text.color,
       fontSize: Math.max(24, Math.min(220, Math.round((box.height * frame.height) / text.lines / 1.2))),
       outlineColor: text.outline ? "#000000" : undefined,
@@ -674,6 +677,6 @@ export async function translateThumbnail({
     videoId: copy.id,
     shape: row.shape,
     backgroundColor: row.backgroundColor,
-    layers: translated,
+    layers: refittedWords(layers, translated, row.shape),
   })
 }

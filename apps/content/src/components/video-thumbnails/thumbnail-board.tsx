@@ -28,6 +28,7 @@ import {
   type Box,
 } from "@/lib/video/thumbnail-board-moves"
 import { requireTextFont } from "@/lib/video/text-fonts"
+import { resizedWordsBox } from "@/lib/video/thumbnail-words-box"
 import {
   carryMarks,
   fullPictureLayer,
@@ -287,18 +288,29 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
       }
       setGuides({ lines: snapped.lines, gaps: snapped.gaps })
     } else if (drag.mode === "resize" && layer) {
+      const words = layer.type === "text"
       const resized = layer.rotation
         ? { box: resizeFromCorner(drag.starts[0], layer.rotation, dx, dy, frame), lines: [] }
         : snapCornerResize({
             start: drag.starts[0],
             dx,
-            dy,
+            dy: words ? 0 : dy,
             others: design.layers.filter((one) => one.id !== layer.id && !one.hidden && !one.locked),
             boardPx: { width: rect.width, height: rect.height },
             free: event.metaKey || event.ctrlKey,
           })
-      patches.set(layer.id, resized.box)
-      setGuides({ lines: resized.lines, gaps: [] })
+      if (words) {
+        // The hand sets how wide words run before they wrap; their height follows them (thumbnail-words-box.ts).
+        const start = drag.starts[0]
+        patches.set(layer.id, {
+          ...resizedWordsBox(start, { width: resized.box.width, height: start.height }, frame, layer.rotation),
+          sizing: "own",
+        })
+        setGuides({ lines: resized.lines.filter((line) => line.axis === "x"), gaps: [] })
+      } else {
+        patches.set(layer.id, resized.box)
+        setGuides({ lines: resized.lines, gaps: [] })
+      }
     } else if (drag.mode === "tilt" && layer) {
       const pointX = (event.clientX - rect.left) / rect.width
       const pointY = (event.clientY - rect.top) / rect.height
@@ -471,8 +483,6 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
       >
         {sorted.map((layer) => {
           const picked = selectedLayerIds.includes(layer.id)
-          const handles = picked && selectedLayerIds.length === 1 && !layer.locked && layer.id !== editingId
-          const isArrow = layer.type === "shape" && layer.shape === "arrow"
           return (
             <div
               key={layer.id}
@@ -486,8 +496,8 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
               className={cn(
                 "absolute",
                 layer.id === editingId ? "cursor-text" : layer.locked ? "cursor-default" : "cursor-move",
-                // An arrow shows its two end dots instead of its box.
-                picked && !(isArrow && handles) ? "outline-2 outline-offset-0 outline-sky-400" : "hover:outline-1 hover:outline-white/60"
+                // Drawn after the words, whose own outline would cover it. A picked layer's frame is LayerFrame's.
+                !picked && "after:pointer-events-none after:absolute after:inset-0 hover:after:outline-1 hover:after:outline-white/60"
               )}
               style={{
                 left: `${layer.x * 100}%`,
@@ -506,30 +516,6 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
               {beforeAfter?.layerId === layer.id && layer.type === "image" ? (
                 <BoardCompare beforeUrl={beforeAfter.beforeUrl} fit={layer.fit} onDone={() => setBeforeAfter(null)} />
               ) : null}
-              {handles && !isArrow ? (
-                <>
-                  <span
-                    role="presentation"
-                    data-thumbnail-handle="resize"
-                    onPointerDown={(event) => down(event, layer, "resize")}
-                    className="absolute -right-1.5 -bottom-1.5 size-3 cursor-nwse-resize rounded-full border-2 border-white bg-sky-500"
-                  />
-                  {/* The turn dot above the middle; Shift keeps to steps of 15 degrees (Tilt a layer).
-                      A layer at the board's top edge has it just inside, where the board does not cut it off. */}
-                  {layer.y * frame.height * scale >= TILT_DOT_ROOM_PX ? (
-                    <span aria-hidden className="pointer-events-none absolute -top-5 left-1/2 h-5 w-px bg-sky-400" />
-                  ) : null}
-                  <span
-                    role="presentation"
-                    data-thumbnail-handle="tilt"
-                    onPointerDown={(event) => down(event, layer, "tilt")}
-                    className={cn(
-                      "absolute left-1/2 size-3 -translate-x-1/2 cursor-grab rounded-full border-2 border-sky-500 bg-white",
-                      layer.y * frame.height * scale >= TILT_DOT_ROOM_PX ? "-top-6" : "top-2"
-                    )}
-                  />
-                </>
-              ) : null}
             </div>
           )
         })}
@@ -537,6 +523,19 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
         {/* An arrow's two ends, each pulled anywhere on the board (Point an arrow anywhere). */}
         {arrow && arrow.type === "shape" ? <ArrowEndDots arrow={arrow} onPress={(event, end) => down(event, arrow, end)} /> : null}
         {covered === "on" ? <CoveredSpots shape={design.shape} boardHeightPx={frame.height * scale} /> : null}
+        {sorted
+          // An arrow picked alone shows its two end dots instead of its box.
+          .filter((layer) => selectedLayerIds.includes(layer.id) && layer !== arrow)
+          .map((layer) => (
+            <LayerFrame
+              key={layer.id}
+              layer={layer}
+              boardHeightPx={frame.height * scale}
+              onPress={
+                selectedLayerIds.length === 1 && !layer.locked && layer.id !== editingId ? (event, mode) => down(event, layer, mode) : undefined
+              }
+            />
+          ))}
         <BoardGuides lines={guides.lines} gaps={guides.gaps} />
       </div>
       <BoardTools
@@ -558,6 +557,60 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
             : undefined
         }
       />
+    </div>
+  )
+}
+
+/**
+ * A picked layer's blue frame, with its corner and turn dots when it is the
+ * one picked. It lies over every layer, so neither the words' own outline nor
+ * a layer above it hides part of it; presses go through all but the dots.
+ */
+function LayerFrame({
+  layer,
+  boardHeightPx,
+  onPress,
+}: {
+  layer: ThumbnailLayer
+  boardHeightPx: number
+  /** None while several are picked, or the layer is locked or being typed into: then there are no dots. */
+  onPress?: (event: React.PointerEvent, mode: "resize" | "tilt") => void
+}) {
+  // A layer at the board's top edge has the turn dot just inside, where the board does not cut it off.
+  const dotAbove = layer.y * boardHeightPx >= TILT_DOT_ROOM_PX
+  return (
+    <div
+      data-thumbnail-frame={layer.id}
+      className="pointer-events-none absolute z-[1001] outline-2 outline-offset-0 outline-sky-400"
+      style={{
+        left: `${layer.x * 100}%`,
+        top: `${layer.y * 100}%`,
+        width: `${layer.width * 100}%`,
+        height: `${layer.height * 100}%`,
+        ...(layer.rotation ? { transform: `rotate(${layer.rotation}deg)` } : {}),
+      }}
+    >
+      {onPress ? (
+        <>
+          <span
+            role="presentation"
+            data-thumbnail-handle="resize"
+            onPointerDown={(event) => onPress(event, "resize")}
+            className="pointer-events-auto absolute -right-1.5 -bottom-1.5 size-3 cursor-nwse-resize rounded-full border-2 border-white bg-sky-500"
+          />
+          {/* The turn dot above the middle; Shift keeps to steps of 15 degrees (Tilt a layer). */}
+          {dotAbove ? <span aria-hidden className="absolute -top-5 left-1/2 h-5 w-px bg-sky-400" /> : null}
+          <span
+            role="presentation"
+            data-thumbnail-handle="tilt"
+            onPointerDown={(event) => onPress(event, "tilt")}
+            className={cn(
+              "pointer-events-auto absolute left-1/2 size-3 -translate-x-1/2 cursor-grab rounded-full border-2 border-sky-500 bg-white",
+              dotAbove ? "-top-6" : "top-2"
+            )}
+          />
+        </>
+      ) : null}
     </div>
   )
 }

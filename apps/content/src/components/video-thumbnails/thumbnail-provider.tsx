@@ -25,7 +25,9 @@ import { GUEST_ENDED_MESSAGE, useProjectGuest } from "@/components/video-editor/
 import type { ImageModelId } from "@/lib/video/asset-factories"
 import { PICTURE_EDIT_MODEL } from "@/lib/video/picture-edits"
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
-import { THUMBNAIL_CONFLICT_MESSAGE, THUMBNAIL_NOT_FOUND_MESSAGE } from "@/lib/video/thumbnails"
+import { measureWordsOnPage, wordsFontsLoading } from "@/components/video-thumbnails/words-ruler"
+import { fitWordsBox, refitWords, sizedAlike } from "@/lib/video/thumbnail-words-box"
+import { THUMBNAIL_CONFLICT_MESSAGE, THUMBNAIL_NOT_FOUND_MESSAGE, THUMBNAIL_SIZES, type ThumbnailText } from "@/lib/video/thumbnails"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 
@@ -295,12 +297,24 @@ export function ThumbnailsProvider({
     }))
   }, [])
 
+  // Fits boxes measured before their typeface had arrived once more, when it has; not an undo step of its own.
+  const fitAgain = React.useRef<(thumbnailId: string, layerIds: Set<string>) => void>(() => undefined)
+
   const change = React.useCallback<ThumbnailsValue["change"]>(
     (next, options) => {
       const base = designRef.current
       if (!open || !base) return
-      const updated = next(base)
-      if (updated === base) return
+      const changed = next(base)
+      if (changed === base) return
+      // Every words layer the change touched has its box fitted to its words again (The words' frame).
+      const layers = refitWords(base.layers, changed.layers, THUMBNAIL_SIZES[open.shape], measureWordsOnPage)
+      const updated = layers === changed.layers ? changed : { ...changed, layers }
+      const words = layers.filter(
+        (layer): layer is ThumbnailText =>
+          layer.type === "text" && !!layer.sizing && !base.layers.some((was) => was.id === layer.id && was.type === "text" && sizedAlike(was, layer))
+      )
+      const thumbnailId = open.id
+      void wordsFontsLoading(words)?.then(() => fitAgain.current(thumbnailId, new Set(words.map((layer) => layer.id))))
       if (!options?.transient) {
         const at = Date.now()
         if (at - lastStepAt.current > ONE_STEP_WITHIN_MS) record(open.id, base)
@@ -310,6 +324,17 @@ export function ThumbnailsProvider({
     },
     [open, record, show]
   )
+
+  React.useEffect(() => {
+    fitAgain.current = (thumbnailId, layerIds) => {
+      const current = designRef.current
+      if (!open || open.id !== thumbnailId || !current) return
+      const layers = current.layers.map((layer) =>
+        layer.type === "text" && layerIds.has(layer.id) ? fitWordsBox(layer, THUMBNAIL_SIZES[open.shape], measureWordsOnPage) : layer
+      )
+      if (layers.some((layer, index) => layer !== current.layers[index])) show(open.id, { ...current, layers })
+    }
+  }, [open, show])
 
   const beginStep = React.useCallback(() => {
     dragBefore.current = designRef.current

@@ -104,6 +104,11 @@ export const SHADOW_STRENGTH_MAX = 3
 const thumbnailTextSchema = carouselTextItemSchema
   .extend({
     ...boxSchema,
+    /**
+     * How the box is sized (thumbnail-words-box.ts): round its words, or at a
+     * width set by hand. Neither on a layer made before boxes were fitted.
+     */
+    sizing: z.enum(["words", "own"]).optional(),
     shadow: z.literal(true).optional(),
     shadowColor: colorSchema.optional(),
     shadowOpacity: z.number().min(0).max(SHADOW_STRENGTH_MAX).optional(),
@@ -265,6 +270,7 @@ export function readThumbnailLayers(value: unknown): ThumbnailLayer[] {
 export function asCarouselItem(layer: ThumbnailLayer): CarouselSlideItem | null {
   if (layer.type === "text") {
     const {
+      sizing: _sizing,
       shadow: _shadow,
       shadowColor: _color,
       shadowOpacity: _opacity,
@@ -588,7 +594,10 @@ export function withoutTextLook(layer: ThumbnailText, look: TextLook): Thumbnail
   return { ...layer, marks: marks.length ? marks : undefined }
 }
 
-/** A new text layer: big white words near the bottom of the board. */
+/**
+ * A new text layer: big white words near the bottom of the board. Its box is
+ * a starting size; whoever adds it fits it to the words (thumbnail-words-box.ts).
+ */
 export function newTextLayer(shape: ThumbnailShape, layers: ThumbnailLayer[], text = "BIG WORDS"): ThumbnailText {
   const tall = shape === "tall"
   return {
@@ -605,6 +614,7 @@ export function newTextLayer(shape: ThumbnailShape, layers: ThumbnailLayer[], te
     y: tall ? 0.6 : 0.55,
     width: 0.9,
     height: tall ? 0.25 : 0.4,
+    sizing: "words",
     zIndex: topZ(layers),
   }
 }
@@ -681,13 +691,23 @@ export function fillSpots(
  * smaller one keeps its size and its place across; words keep their size and
  * stack down the middle in the order they ran; a shade keeps its share of the
  * board; a shape keeps its size and sits by the words. Nothing is tilted
- * differently. The result needs small moves, not a rebuild.
+ * differently. The result needs small moves, not a rebuild. `fitWords` fits a
+ * words layer's box on the tall board, where long words wrap sooner.
  */
-export function tallFromWide(layers: ThumbnailLayer[]): ThumbnailLayer[] {
+export function tallFromWide(
+  wideLayers: ThumbnailLayer[],
+  fitWords: (layer: ThumbnailText) => ThumbnailText = (layer) => layer
+): ThumbnailLayer[] {
   const wide = THUMBNAIL_SIZES.wide
   const tall = THUMBNAIL_SIZES.tall
   const across = wide.width / tall.width
   const down = wide.height / tall.height
+  // A words box is fitted at its tall size, then said in the wide board's shares like every other layer.
+  const layers = wideLayers.map((layer) => {
+    if (layer.type !== "text") return layer
+    const fitted = fitWords({ ...layer, width: Math.min(0.96, layer.width * across), height: layer.height * down })
+    return { ...layer, width: fitted.width / across, height: fitted.height / down }
+  })
   // The words and shapes, top to bottom as they were, stacked round the middle with a small gap.
   const stacked = layers
     .filter((layer) => layer.type === "text" || layer.type === "shape")

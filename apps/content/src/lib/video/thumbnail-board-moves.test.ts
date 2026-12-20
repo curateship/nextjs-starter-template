@@ -45,6 +45,31 @@ describe("snap lines", () => {
     expect(box.x + moved.shiftX).toBeCloseTo(0.85, 6)
   })
 
+  it.each([
+    ["right", 1, 0],
+    ["left", -1, 0],
+    ["down", 0, 1],
+    ["up", 0, -1],
+  ])("keeps a layer dragged %s off the board within the snap's pull of the hand", (_name, across, down) => {
+    const box = { x: 0.05, y: 0.3, width: 0.9, height: 0.4 }
+    const others = [{ x: 0.6, y: 0.7, width: 0.2, height: 0.1 }]
+    for (let px = 0; px <= 900; px += 1) {
+      const dx = (across * px) / BOARD.width
+      const dy = (down * px) / BOARD.height
+      const moved = snapGroupMove({ starts: [box], dx, dy, others, boardPx: BOARD, free: false })
+      expect(Math.abs(moved.shiftX - dx) * BOARD.width).toBeLessThanOrEqual(6.001)
+      expect(Math.abs(moved.shiftY - dy) * BOARD.height).toBeLessThanOrEqual(6.001)
+    }
+  })
+
+  it("snaps a layer hanging off the right edge to another layer, where the line is drawn", () => {
+    const box = { x: 0.1, y: 0.1, width: 0.6, height: 0.2 }
+    const other = { x: 0.6, y: 0.6, width: 0.2, height: 0.2 }
+    const moved = snapGroupMove({ starts: [box], dx: 0.503, dy: 0, others: [other], boardPx: BOARD, free: false })
+    expect(box.x + moved.shiftX).toBeCloseTo(0.6, 6)
+    expect(moved.lines).toContainEqual({ axis: "x", at: 0.6 })
+  })
+
   it("snaps a straight layer's corner to another layer's edge while resizing", () => {
     const other = { x: 0.6, y: 0.6, width: 0.2, height: 0.2 }
     const result = snapCornerResize({ start: { x: 0.1, y: 0.1, width: 0.3, height: 0.3 }, dx: 0.198, dy: 0, others: [other], boardPx: BOARD, free: false })

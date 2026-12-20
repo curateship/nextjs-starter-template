@@ -40,6 +40,7 @@ import {
 import { refuseArchivedVideo } from "@/server/video/archived-guard"
 import { getOwnedVideo, requireOwnedProjectId } from "@/server/video/project-videos"
 import { renderTimelineFrame } from "@/server/video/render"
+import { fittedWords } from "@/server/video/thumbnail-words"
 import { mediaStillInUse } from "@/server/video/media-in-use"
 import {
   videoProjectMedia,
@@ -335,7 +336,7 @@ export async function createThumbnail({
       }
     } else {
       const picture = frame ? [fullPictureLayer(frame, 0)] : []
-      design.layers = pictureOnly && frame ? picture : [...picture, newTextLayer(shape, picture)]
+      design.layers = pictureOnly && frame ? picture : [...picture, fittedWords(newTextLayer(shape, picture), shape)]
     }
   }
   const source = sourceThumbnailId ? await getOwnedThumbnail(owner, sourceThumbnailId, database) : null
