@@ -107,8 +107,6 @@ phones' section card's, the Viral breakdown's and the phone screen's.
 - **Clips getting ready:** "2 clips are still getting ready to scrub." while
   any video file on the saved timeline is still being prepared. The panel
   reads again every ten seconds until none are.
-- **Made by a flow:** the flow's name and **Open the run**, which opens the
-  run on the project's Flow tab. A guest gets the name only.
 
 **The cards, in order:**
 
@@ -117,7 +115,11 @@ phones' section card's, the Viral breakdown's and the phone screen's.
    editor only, since the editor's Frame rate card sits below), Edited ("2
    hours ago by Sam" when someone else made the last change), and Template
    when the video was made from one that still exists. The template's name
-   opens the editor's Templates panel. **Size** is the biggest file the
+   opens the editor's Templates panel. **Flow** when a flow's run made the
+   video: the flow's name, which opens the run on the project's Flow tab; a
+   guest gets the name only. It was a line over the cards, "Made by the flow
+   … Open the run", until Tyler, 20 Dec 2026: "put this in the video card".
+   **Size** is the biggest file the
    video can be exported at: 3840 × 2160 for a wide video when a clip on its
    saved timeline was filmed in 4K, Best's 1920 × 1080 otherwise, and each
    shape's own pair the same way (`videoSizeText`, [4k-export.md](4k-export.md)).

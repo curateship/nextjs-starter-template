@@ -118,15 +118,17 @@ export function EditorDraftCards({
       {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : null}
       {shown ? (
         <>
-          {/* Where it stands is in the header, beside the video's name. */}
-          <DraftStandingLines
-            exports={shown.exports}
-            wentOut={shown.wentOut}
-            preparing={shown.preparing}
-            fromRun={shown.fromRun}
-            projectId={projectId}
-            standing={false}
-          />
+          {/* Where it stands is in the header, beside the video's name. The clips still getting ready get the room
+              a project's Content panel gives them, 15px under the tabs and 12px over the first card, and none when
+              there are none (Tyler, 20 Dec 2026: "fix the ui here", of a line touching the tabs). */}
+          <div className="pt-3.75 pb-3 empty:hidden">
+            <DraftStandingLines
+              exports={shown.exports}
+              wentOut={shown.wentOut}
+              preparing={shown.preparing}
+              standing={false}
+            />
+          </div>
           <VideoDraftCards
             details={shown}
             live={{

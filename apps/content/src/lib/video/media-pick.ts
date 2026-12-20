@@ -10,18 +10,20 @@ export const MEDIA_TYPE_LABELS: Record<MediaType, string> = { video: "Videos", i
 
 /**
  * What the dropdown's button reads: "All media", "This video", "Videos",
- * "Videos, Sounds · Rain walk". Types first, then the Show row unless it is
- * All files.
+ * "Rain walk · Videos, Sounds". The Show row comes first unless it is All
+ * files, then the types: a narrow panel cuts the end of the words, and
+ * "Videos · …" said nothing about where the files came from (Tyler,
+ * 20 Dec 2026: "doesnt say anything useful").
  */
 export function describeMediaPick(value: MediaFilterValue, collections: MediaCollectionSummary[]) {
   const parts: string[] = []
-  if (value.types.length) parts.push(value.types.map((type) => MEDIA_TYPE_LABELS[type]).join(", "))
   if (value.collection === THIS_VIDEO) parts.push("This video")
   else if (value.collection === "uncollected") parts.push("Uncollected")
   else if (value.collection !== "all") {
     const name = collections.find((collection) => collection.id === value.collection)?.name
     if (name) parts.push(name)
   }
+  if (value.types.length) parts.push(value.types.map((type) => MEDIA_TYPE_LABELS[type]).join(", "))
   return parts.length ? parts.join(" · ") : "All media"
 }
 

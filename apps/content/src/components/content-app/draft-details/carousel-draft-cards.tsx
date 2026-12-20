@@ -52,7 +52,7 @@ export function CarouselDraftCards({
  * again each time a save lands, and blank until the first read arrives, as
  * every editor side panel is.
  */
-export function EditorCarouselCards({ carouselId, projectId, saveStatus }: { carouselId: string; projectId: string; saveStatus: string }) {
+export function EditorCarouselCards({ carouselId, saveStatus }: { carouselId: string; saveStatus: string }) {
   const [saves, setSaves] = React.useState(0)
   const lastStatus = React.useRef(saveStatus)
   React.useEffect(() => {
@@ -68,7 +68,7 @@ export function EditorCarouselCards({ carouselId, projectId, saveStatus }: { car
       {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : null}
       {shown ? (
         <>
-          <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} projectId={projectId} />
+          <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} />
           <CarouselDraftCards details={shown} onChanged={details.retry} />
         </>
       ) : null}

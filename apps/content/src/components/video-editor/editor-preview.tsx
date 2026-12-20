@@ -85,7 +85,7 @@ import { frameShapeCss } from "@/lib/video/clip-frame-shape"
 import { clipLook, lookCurveTables, lookMatrixValues } from "@/lib/video/film-looks"
 import {
   isSocialClip,
-  SOCIAL_PLACING_MS,
+  socialPreviewMs,
   socialStickerMarkup,
 } from "@/lib/video/social-stickers"
 import {
@@ -1116,7 +1116,7 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
             ? socialStickerMarkup(
                 clip,
                 shapeFrame,
-                placing ? SOCIAL_PLACING_MS : intoMs,
+                socialPreviewMs(intoMs, playing, clipId === selectedRef.current),
                 clip.pictureUrl ?? null
               )
             : isTimerClip(clip)

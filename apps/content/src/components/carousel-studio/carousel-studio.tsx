@@ -1310,7 +1310,6 @@ export function CarouselBuilderPage({
   selectedSlide ? (
     <CarouselInspector
       carouselId={document.id}
-      projectId={project.id}
       saveStatus={saveStatus}
       slide={selectedSlide}
       isFirstSlide={slideIndex === 0}
@@ -4193,7 +4192,6 @@ function SnapGuides({ lines, gaps }: { lines: SnapLine[]; gaps: SnapGap[] }) {
 
 function CarouselInspector({
   carouselId,
-  projectId,
   saveStatus,
   slide,
   isFirstSlide,
@@ -4229,7 +4227,6 @@ function CarouselInspector({
   onDeletePicked: () => void
   onMovePicked: (direction: 1 | -1) => void
   carouselId: string
-  projectId: string
   saveStatus: SaveStatus
 }) {
   const title =
@@ -4307,7 +4304,7 @@ function CarouselInspector({
           )}
 
           {/* With nothing picked, the carousel's own cards follow the Slide card, as on its project's Content tab (draft-panel.md). */}
-          {!selectedCount ? <EditorCarouselCards carouselId={carouselId} projectId={projectId} saveStatus={saveStatus} /> : null}
+          {!selectedCount ? <EditorCarouselCards carouselId={carouselId} saveStatus={saveStatus} /> : null}
 
           {selectedCount ? (
             <LayerControls

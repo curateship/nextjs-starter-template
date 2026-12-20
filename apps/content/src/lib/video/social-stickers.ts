@@ -440,6 +440,19 @@ export function socialMovingMs(clip: SocialClip) {
 export const SOCIAL_PLACING_MS = CAPTION_ANIM_ENTRANCE_MS
 
 /**
+ * The moment of the sticker the preview draws. Playing, the true moment.
+ * Picked and paused, just after it has arrived. Paused and not picked, the
+ * true moment, but never inside its arrival: Pop starts a sticker 35% bigger,
+ * and a sticker lands at the playhead, so letting go of one drew it bigger
+ * than it was placed (Tyler, 20 Dec 2026: "keep expanding if I unselect
+ * it"). The arrival plays when the video plays.
+ */
+export function socialPreviewMs(intoMs: number, playing: boolean, picked: boolean) {
+  if (playing) return intoMs
+  return picked ? SOCIAL_PLACING_MS : Math.max(intoMs, SOCIAL_PLACING_MS)
+}
+
+/**
  * The sticker at `atMs` into its clip, as SVG markup in the frame's pixels,
  * without the SVG around it. `picture` is the picture's address or bytes.
  */

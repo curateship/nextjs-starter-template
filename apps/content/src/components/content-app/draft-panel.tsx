@@ -331,7 +331,7 @@ function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDelete
       top={
         <>
           {shown ? (
-            <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} preparing={shown.preparing} fromRun={shown.fromRun} projectId={projectId} />
+            <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} preparing={shown.preparing} />
           ) : null}
           {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : !shown ? <LoadingRow label="Reading the video…" /> : null}
         </>
@@ -409,7 +409,7 @@ function CarouselPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDel
       top={
         <>
           <CarouselSlides projectId={projectId} carouselId={draft.id} updatedAt={draft.updatedAt} />
-          {shown ? <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} projectId={projectId} /> : null}
+          {shown ? <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} /> : null}
           {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : null}
         </>
       }

@@ -72,6 +72,11 @@ then one still for the rest. Lines are cut by an estimate of the letters'
 width, not by measuring, so both ends break them in the same places. While a
 sticker is picked and the video is paused, the preview shows it just after it
 has arrived, so the Subscribe button reads "Subscribe" and has no cursor.
+Paused and not picked, it shows the moment at the playhead, except inside its
+arrival, where it shows it arrived too: Pop starts a sticker 35% bigger, and
+a new sticker lands with the playhead on its first frame, so letting go of it
+used to make it jump bigger (Tyler, 20 Dec 2026: "keep expanding if I
+unselect it"). The arrival plays when the video plays (`socialPreviewMs`).
 
 ## Where it lives
 

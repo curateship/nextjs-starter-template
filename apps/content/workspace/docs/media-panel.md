@@ -40,9 +40,13 @@ menu with saved views and Clear filters, which the carousel editor's Image
 panel still has ([carousel-pictures.md](carousel-pictures.md)).
 
 - **Its button says what shows:** "All media", "This video", "Videos",
-  "Videos, Sounds · Rain walk". "This video" was "This video only", cut to
+  "Rain walk · Videos, Sounds". "This video" was "This video only", cut to
   "This vid…", until 19 Dec 2026. Long words shorten with "…". It is always
   there, so a pick with no files can be changed back.
+- **The Show row comes first on the button, then the types**, so a narrow
+  panel cuts the types and keeps where the files come from. Until 20 Dec 2026
+  the types came first and the button read "Videos · …" (Tyler: "doesnt say
+  anything useful").
 - **Select** is the icon after it once there are files to tick, named in its
   tooltip, as the Videos tab's select is. While selecting, the same icon is
   Select all, "Select the 30 shown" or Clear all.

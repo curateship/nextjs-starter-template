@@ -9,7 +9,6 @@ import {
   PencilIcon,
   SendIcon,
   SubtitlesIcon,
-  WorkflowIcon,
 } from "lucide-react"
 
 import { CARD_BUTTON, CardNote, DraftCard, FactRows } from "@/components/content-app/draft-details/draft-card"
@@ -76,52 +75,31 @@ export type LiveVideo = {
 }
 
 /**
- * Where the draft stands, and what is still on its way (Parts 11 and 20), with
- * the flow that made it (Part 1). Drawn above the cards in both places; the
- * editor leaves out where it stands (`standing={false}`), because its header
- * says that beside the video's name.
+ * Where the draft stands, and what is still on its way (Parts 11 and 20).
+ * Drawn above the cards in both places; the editor leaves out where it stands
+ * (`standing={false}`), because its header says that beside the video's name.
+ * The flow that made it is a row of the Video card.
  */
 export function DraftStandingLines({
   exports,
   wentOut,
   preparing,
-  fromRun,
-  projectId,
   standing = true,
 }: {
   exports: DraftExports
   wentOut: DraftArchiveCopy[]
   preparing?: number
-  fromRun?: { runId: string; flowName: string } | null
-  projectId: string
   standing?: boolean
 }) {
   const { guest } = useDraftPlace()
   const said = standing ? standingWords(exports, wentOut, guest) : null
-  if (!said && !preparing && !fromRun) return null
+  if (!said && !preparing) return null
   return (
     <div className="grid gap-1">
       {said ? <p className="text-sm font-medium">{said}</p> : null}
       {preparing ? (
         <p className="text-sm text-muted-foreground">
           {preparing === 1 ? "1 clip is still getting ready to scrub." : `${preparing} clips are still getting ready to scrub.`}
-        </p>
-      ) : null}
-      {fromRun ? (
-        <p className="flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
-          Made by the flow {fromRun.flowName}.
-          {/* The run that made it, on the project's Flow tab, to make a step again (Tyler, 28 Nov 2026). A guest has no Flow tab. */}
-          {guest ? null : (
-            <Link
-              to="/admin/projects/$projectId"
-              params={{ projectId }}
-              search={{ pane: "flow", run: fromRun.runId }}
-              className="inline-flex items-center gap-1 text-foreground underline-offset-2 hover:underline"
-            >
-              <WorkflowIcon className="size-3.5" />
-              Open the run
-            </Link>
-          )}
         </p>
       ) : null}
     </div>
@@ -304,7 +282,7 @@ export function SubtitlesCard({
  * it spent on AI, in the one card (Tyler, 3 Dec 2026: "these 2 cards should
  * share the "This video" card").
  */
-function ThisVideoCard({
+export function ThisVideoCard({
   details,
   live,
   sounds,
@@ -336,6 +314,26 @@ function ThisVideoCard({
     ...(frameRate ? ([["Frame rate", frameRate]] as [string, React.ReactNode][]) : []),
     ["Edited", edited],
   ]
+  // The flow that made it, in the card rather than over the cards (Tyler, 20 Dec 2026: "put this in the video
+  // card"). Its name opens the run on the project's Flow tab, to make a step again (Tyler, 28 Nov 2026). A guest
+  // has no Flow tab, so the name is all they see.
+  if (details.fromRun) {
+    rows.push([
+      "Flow",
+      guest ? (
+        details.fromRun.flowName
+      ) : (
+        <Link
+          to="/admin/projects/$projectId"
+          params={{ projectId: details.projectId }}
+          search={{ pane: "flow", run: details.fromRun.runId }}
+          className="truncate underline-offset-2 hover:text-foreground hover:underline"
+        >
+          {details.fromRun.flowName}
+        </Link>
+      ),
+    ])
+  }
   if (details.template) {
     rows.push([
       "Template",

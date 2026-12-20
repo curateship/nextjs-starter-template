@@ -20,11 +20,11 @@ afterEach(() => {
 const rainWalk = { id: "c1", name: "Rain walk", item_count: 3 } as MediaCollectionSummary
 
 describe("what the Media dropdown's button reads", () => {
-  it("names the types, then the Show row unless it is All files", () => {
+  it("names the Show row unless it is All files, then the types", () => {
     expect(describeMediaPick({ types: [], collection: "all" }, [rainWalk])).toBe("All media")
     expect(describeMediaPick({ types: [], collection: "video" }, [rainWalk])).toBe("This video")
     expect(describeMediaPick({ types: ["video"], collection: "all" }, [rainWalk])).toBe("Videos")
-    expect(describeMediaPick({ types: ["video", "audio"], collection: "c1" }, [rainWalk])).toBe("Videos, Sounds · Rain walk")
+    expect(describeMediaPick({ types: ["video", "audio"], collection: "c1" }, [rainWalk])).toBe("Rain walk · Videos, Sounds")
   })
 })
 

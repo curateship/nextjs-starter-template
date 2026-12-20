@@ -7,6 +7,8 @@ import {
   socialExportWindows,
   socialMovingMs,
   socialNaturalSize,
+  socialPreviewMs,
+  SOCIAL_PLACING_MS,
   socialStickerMarkup,
   subscribeCursor,
   SUBSCRIBE_PRESS_MS,
@@ -155,6 +157,16 @@ describe("entrances", () => {
   it("draws Pop across its quarter second, then still", () => {
     const windows = socialExportWindows(sticker({ animation: "pop" }), 30)
     expect(windows.at(-1)?.fromMs).toBe(240)
+  })
+
+  it("shows a paused sticker arrived, picked or not, so letting go of it does not grow it", () => {
+    // On its first frame, where a new sticker lands: Pop would draw it 35% bigger.
+    expect(socialPreviewMs(0, false, true)).toBe(SOCIAL_PLACING_MS)
+    expect(socialPreviewMs(0, false, false)).toBe(SOCIAL_PLACING_MS)
+    // Past its arrival, an unpicked one is drawn at the playhead, cursor and all.
+    expect(socialPreviewMs(800, false, false)).toBe(800)
+    // Playing, every moment as it is, the arrival too.
+    expect(socialPreviewMs(0, true, true)).toBe(0)
   })
 })
 

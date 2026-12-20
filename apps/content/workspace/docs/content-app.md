@@ -437,7 +437,7 @@ them.
   header, a popover of the flows that starts a run here at once. A run's
   steps open in place of the table, and their arrow comes back to it
   ([flow.md](flow.md#where-it-is)). A video a run saved here has
-  its right panel say which flow made it, with Open the run
+  its Video card name the flow that made it, the name opening the run
   ([draft-panel.md](draft-panel.md)). Its card had a "From <flow>" link
   under it until 16 Dec 2026 (Tyler: "remove this").
 - **One header:** the project's controls with the tabs, then the list's own
