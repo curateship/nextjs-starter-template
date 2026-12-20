@@ -8,6 +8,7 @@ import { useEditorStandingWords } from "@/components/content-app/draft-details/e
 import { useEditorRuntime, useEditorSelector, useEditorVideoName } from "@/components/video-editor/editor-store"
 import { NewVideoPopover } from "@/components/video-editor/new-video-popover"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
+import { useProjectSettings } from "@/components/video-editor/project-settings-context"
 import { useEditorBack } from "@/components/content-app/editor-back"
 import { archivedVideoPlace } from "@/lib/content-app/archived-place"
 import { getProjectErrorMessage, listProjects } from "@/lib/api/video/projects"
@@ -45,6 +46,7 @@ export function VideosPanel() {
   const openAspect = useEditorSelector((state) => state.aspect)
   const guest = useProjectGuest() !== null
   const back = useEditorBack()
+  const { project } = useProjectSettings()
   const navigate = useNavigate()
   // A finished export changes where the open video stands, and the list reads itself again (Polish/13 Part 1).
   // The first words read for a video are not a change, so opening one doesn't read the list twice.
@@ -68,6 +70,8 @@ export function VideosPanel() {
     one: "video",
     many: "videos",
     title: "Videos",
+    // Tyler, 20 Dec 2026: the heading "should be changed to "Projectname videos"". Videos in no project have none.
+    owner: back?.noProject ? undefined : (back?.name ?? project.name),
     icon: <ListVideoIcon className="size-4" />,
     projectId,
     openId: videoId,

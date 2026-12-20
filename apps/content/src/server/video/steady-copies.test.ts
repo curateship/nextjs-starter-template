@@ -15,6 +15,8 @@ import {
   steadyCopiesForRender,
   SteadyFailure,
   steadyFailure,
+  steadyFfmpeg,
+  steadySmoothing,
 } from "@/server/video/steady-copies"
 
 let client: PGlite
@@ -64,6 +66,25 @@ const PART = { fromMs: 55_000, toMs: 65_000 }
 function clipOf(mediaId: string, trimStartMs = 60_000) {
   return { id: `clip-${trimStartMs}`, mediaId, trimStartMs, durationMs: 3000, sourceDurationMs: 1_200_000 }
 }
+
+describe("the steadying itself", () => {
+  it("smooths over half a second either side, whatever the frame rate", () => {
+    expect([steadySmoothing(60_000 / 1001), steadySmoothing(30), steadySmoothing(24), steadySmoothing(null)]).toEqual([30, 15, 12, 15])
+  })
+
+  it("uses an ffmpeg that has vidstab, and none rather than deshake", async () => {
+    const plain = " .. deshake  V->V  Stabilize shaky video."
+    const full = `${plain}\n .. vidstabdetect  V->V  Pass 1`
+    expect(await steadyFfmpeg(async () => full)).toBe("ffmpeg")
+    expect(await steadyFfmpeg(async (command) => (command === "ffmpeg" ? plain : full))).toContain("ffmpeg-full")
+    expect(
+      await steadyFfmpeg(async (command) => {
+        if (command !== "ffmpeg") throw new Error("ffmpeg is not installed")
+        return plain
+      })
+    ).toBeNull()
+  })
+})
 
 describe("a steadied copy of part of a video", () => {
   it("is queued once for a part, the first time it is asked for", async () => {

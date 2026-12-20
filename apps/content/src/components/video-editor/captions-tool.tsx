@@ -1,10 +1,5 @@
 import * as React from "react"
 import { keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import {
-  CaptionsIcon,
-  PaletteIcon,
-  SparklesIcon,
-} from "lucide-react"
 
 import {
   getAiToolErrorMessage,
@@ -12,9 +7,9 @@ import {
   type AiToolsAvailability,
 } from "@/lib/api/video/ai-tools"
 import { AiChoiceField } from "@/components/video-editor/ai-choice-field"
-import { CaptionLookFields } from "@/components/video-editor/caption-look-fields"
+import { CaptionLookSample, CaptionStyleFields, CaptionTimingFields } from "@/components/video-editor/caption-look-fields"
 import { useShowCaptionSample } from "@/components/video-editor/caption-sample"
-import { ToolCard, ToolPanelFrame, ToolRunButton } from "@/components/video-editor/tool-panel-frame"
+import { OUTLINED_CARD_X, OutlinedCard, ToolBody, ToolPanelFrame, ToolRunButton } from "@/components/video-editor/tool-panel-frame"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { captionTextClips, type CaptionLook } from "@/lib/video/caption-look"
 import { findCaptionSource } from "@/lib/video/captions"
@@ -27,15 +22,21 @@ import {
 import { useSavedTranscripts } from "@/components/video-editor/use-saved-transcripts"
 import { sourceSpanMs } from "@/lib/video/clip-playback"
 import { TRANSCRIBERS, type TranscriberId } from "@/lib/video/ai-choices"
-import { captionsCostCents, withEstimate } from "@/lib/video/ai-estimates"
+import { captionsCostCents, formatAiEstimate } from "@/lib/video/ai-estimates"
 import { hasSavedWords } from "@/lib/video/transcripts"
+import { cn } from "@/lib/utils"
 
 /** The words the sample over the picture says while a look is picked. */
 const SAMPLE_WORDS = "Your captions look like this"
 
+const TRANSCRIPTION_NOTE =
+  "Chosen once for every tool that does this job. The first time, the whole recording is written down and kept, so captioning again costs nothing. Undo takes them all back off."
+
 /**
  * Writing the captions, and how they should look when they land: Tools →
- * Captions, in the panel (tools-panel.md).
+ * Captions, in the panel (tools-panel.md), laid out as in Tyler's picture of
+ * 20 Dec 2026: Write captions in the heading, a small sample, then three
+ * white cards.
  *
  * The look follows the one saved on Settings → Captions until it is changed
  * here, and a change here is for this run only. Any of it can still be
@@ -134,41 +135,59 @@ export function CaptionsTool({
     }
   }
 
+  const price = priceCents === null ? null : formatAiEstimate(priceCents)
+  const body = cn("grid grid-cols-[minmax(0,1fr)] gap-4 py-4", OUTLINED_CARD_X)
   return (
     <ToolPanelFrame
       title="Captions"
       back={back}
-    >
-      <ToolCard icon={<SparklesIcon />} id="tools-captions-who-does-it" title="Who does it" description={<>
-            Undo takes them all back off. The first time, the whole recording is written down and kept,
-            so captioning it again costs nothing.
-          </>}>
-          <AiChoiceField
-            kind="transcriber"
-            available={available}
-            onChanged={(id) => setPickedTranscriber(id as TranscriberId)}
-          />
-        </ToolCard>
-
-      <ToolCard icon={<PaletteIcon />} id="tools-captions-how-they-look" title="How they look" description={<>
-            Starts from the look saved in Settings, Captions. Changes here
-            are for this time only, and show on the picture as you make them.
-          </>}>
-          <CaptionLookFields
-            idPrefix="captions"
-            look={look}
-            onChange={setLook}
-            safeBoxes={placement.safeBoxes}
-            aspect={placement.aspect}
-          />
+      mainAction={
         <ToolRunButton
-          label={withEstimate("Write them", priceCents)}
-          Icon={CaptionsIcon}
+          label="Write captions"
+          price={price}
           running={writing}
           runningLabel="Listening…"
           onPress={() => void write()}
         />
-        </ToolCard>
+      }
+      mainNote={writing ? null : price}
+    >
+      <ToolBody>
+        <div className="rounded-xl bg-muted/50 py-4">
+          <CaptionLookSample look={look} safeBoxes={placement.safeBoxes} aspect={placement.aspect} />
+        </div>
+
+        <OutlinedCard title="Transcription">
+          <div className={body}>
+            {available && !available.transcriber ? (
+              <p className="text-sm text-muted-foreground">
+                Writing captions needs an OpenAI or a Gemini key. Add one in Settings → AI.
+              </p>
+            ) : available ? (
+              <AiChoiceField
+                kind="transcriber"
+                available={available}
+                note={TRANSCRIPTION_NOTE}
+                onChanged={(id) => setPickedTranscriber(id as TranscriberId)}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">{TRANSCRIPTION_NOTE}</p>
+            )}
+          </div>
+        </OutlinedCard>
+
+        <OutlinedCard title="Look" foot="Starts from Settings → Captions. Changes here are for these captions only.">
+          <div className={body}>
+            <CaptionStyleFields idPrefix="captions" look={look} onChange={setLook} inTool />
+          </div>
+        </OutlinedCard>
+
+        <OutlinedCard title="Timing and position">
+          <div className={body}>
+            <CaptionTimingFields idPrefix="captions" look={look} onChange={setLook} aspect={placement.aspect} inTool />
+          </div>
+        </OutlinedCard>
+      </ToolBody>
     </ToolPanelFrame>
   )
 }

@@ -39,6 +39,7 @@ import {
 } from "@/lib/api/video/stickers"
 import type { VideoMediaItem } from "@/lib/api/video/media"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 import { STICKER_PICTURE_SCALE } from "@/lib/video/clip-size"
 import {
@@ -52,6 +53,7 @@ import {
 } from "@/lib/video/timeline-utils"
 import { Hint } from "@/components/video-assets/hint"
 import { useEditorRuntime } from "@/components/video-editor/editor-store"
+import { GREY_TILE_BUTTON } from "@/components/video-editor/grey-tile"
 
 /**
  * The stickers in the Elements panel (Text in the carousel editor): the person's own list, one press from the
@@ -98,7 +100,7 @@ export function StickerShelf(adding: StickerAddingProps) {
     })
   }
 
-  return <StickerList onPlace={place} {...adding} />
+  return <StickerList grey onPlace={place} {...adding} />
 }
 
 /** Which add window the header's + has open: an emoji, a picture, or none. */
@@ -144,10 +146,13 @@ export function StickerAddMenu({ onPick }: { onPick: (adding: "emoji" | "image")
  * clip in the video editor, a layer in the carousel editor.
  */
 export function StickerList({
+  grey = false,
   onPlace,
   adding,
   onAddingChange,
 }: StickerAddingProps & {
+  /** Grey tiles straight on the panel, four a row, as the Elements panel's others; else white ones on a grey card. */
+  grey?: boolean
   onPlace: (sticker: Sticker) => void
 }) {
   const [stickers, setStickers] = React.useState<Sticker[] | null>(null)
@@ -198,7 +203,12 @@ export function StickerList({
       {stickers.length ? (
         // As many 40px tiles as fit, not always four: four in the narrowest panel at 1280 cut every emoji
         // to 15px of its 23 (polish batch 15).
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-[9px]">
+        <ul
+          className={cn(
+            "grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))]",
+            grey ? "gap-1.5 @[15rem]/elements:grid-cols-4" : "gap-[9px]"
+          )}
+        >
           {stickers.map((sticker) => {
             const key = stickerKey(sticker)
             const label =
@@ -206,9 +216,15 @@ export function StickerList({
             const tile = (
               <button
                 type="button"
-                className="st-hovcard grid aspect-square w-full cursor-pointer place-items-center overflow-hidden rounded-xl border"
-                // White, like the Elements panel's add buttons (Tyler, 5 Nov 2026).
-                style={{ background: "var(--background)", fontSize: 22 }}
+                className={cn(
+                  "grid w-full cursor-pointer place-items-center overflow-hidden text-[22px]",
+                  focusRing,
+                  grey && GREY_TILE_BUTTON,
+                  grey
+                    ? "aspect-square @[15rem]/elements:aspect-auto @[15rem]/elements:h-13.5"
+                    : "st-hovcard aspect-square rounded-xl border"
+                )}
+                style={grey ? undefined : { background: "var(--background)" }}
                 aria-label={`Add ${label}`}
                 onClick={() => onPlace(sticker)}
               >
@@ -219,7 +235,7 @@ export function StickerList({
                     src={sticker.url}
                     alt=""
                     loading="lazy"
-                    className="size-full object-contain p-1.5"
+                    className="size-full min-h-0 object-contain p-1.5"
                   />
                 )}
               </button>

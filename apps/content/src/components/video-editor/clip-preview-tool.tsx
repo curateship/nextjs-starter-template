@@ -15,9 +15,8 @@ import {
 
 import { useNavSensors, useSortableRow } from "@/components/settings/nav-editor-shared"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Hint } from "@/components/video-assets/hint"
-import { ToolPanelFrame } from "@/components/video-editor/tool-panel-frame"
+import { OUTLINED_CARD_X, OutlinedCard, ToolBody, ToolPanelFrame } from "@/components/video-editor/tool-panel-frame"
 import { useEditorRuntime, useEditorSelector, type EditorClip } from "@/components/video-editor/editor-store"
 import { TRIAL_ID, useClipPreviewActions } from "@/components/video-editor/use-clip-preview-actions"
 import { holdClipPreviewRecipe } from "@/components/video-editor/use-clip-preview-recipe"
@@ -103,92 +102,67 @@ export function ClipPreviewTool({ back }: { back: { label: string; onClick: () =
     // Play is in the heading, as in Tyler's picture of 19 Dec 2026: its icon alone while the panel is narrow, since
     // with its word it left the name no room (8 Dec 2026).
     <ToolPanelFrame back={back} title="Clip preview" action={<PlayPreviewButton endMs={preview.endMs} />}>
-      <div className="@container/clip-preview">
-        <div className="-mx-1 grid grid-cols-[minmax(0,1fr)] gap-3.75 pt-3.75 @[16rem]/clip-preview:mx-0">
-          {preview.pieces.length ? <PreviewBar preview={preview} /> : null}
-          <section className="grid gap-3 rounded-xl bg-muted/50 p-2 @[16rem]/clip-preview:p-4">
-            <div className="grid gap-1">
-              <h2 className="text-[15px] font-semibold">Add from playhead</h2>
-              <p className="text-sm text-muted-foreground">New clips go to the front of the video, after the ones already there.</p>
-            </div>
-            {/* Add clip drops to a row of its own in a narrow panel, with Replace beside the seconds. */}
-            <div className="flex flex-wrap gap-2">
-              <SecondsStepper seconds={seconds} onEnter={addNow} />
-              <Button
-                type="button"
-                className="order-last flex-[1_1_100%] @[19rem]/clip-preview:order-none @[19rem]/clip-preview:flex-1"
-                aria-label="Add clip"
-                aria-keyshortcuts="P"
-                onClick={addNow}
-              >
-                Add clip
-                <kbd aria-hidden className="rounded bg-primary-foreground/15 px-1.5 font-mono text-xs leading-5">
-                  P
-                </kbd>
+      <ToolBody>
+        {preview.pieces.length ? <PreviewBar preview={preview} /> : null}
+        <section className="grid gap-3 rounded-xl bg-muted/50 p-2 @[16rem]/tool-body:p-4">
+          <div className="grid gap-1">
+            <h2 className="text-[15px] font-semibold">Add from playhead</h2>
+            <p className="text-sm text-muted-foreground">New clips go to the front of the video, after the ones already there.</p>
+          </div>
+          {/* Add clip drops to a row of its own in a narrow panel, with Replace beside the seconds. */}
+          <div className="flex flex-wrap gap-2">
+            <SecondsStepper seconds={seconds} onEnter={addNow} />
+            <Button
+              type="button"
+              className="order-last flex-[1_1_100%] @[19rem]/tool-body:order-none @[19rem]/tool-body:flex-1"
+              aria-label="Add clip"
+              aria-keyshortcuts="P"
+              onClick={addNow}
+            >
+              Add clip
+              <kbd aria-hidden className="rounded bg-primary-foreground/15 px-1.5 font-mono text-xs leading-5">
+                P
+              </kbd>
+            </Button>
+            <Hint label="Replace the picked clip">
+              <Button type="button" variant="outline" size="icon" className="ml-auto" aria-label="Replace the picked clip" onClick={() => replace(picked)}>
+                <RefreshCwIcon />
               </Button>
-              <Hint label="Replace the picked clip">
-                <Button type="button" variant="outline" size="icon" className="ml-auto" aria-label="Replace the picked clip" onClick={() => replace(picked)}>
-                  <RefreshCwIcon />
-                </Button>
-              </Hint>
-            </div>
-          </section>
-          <PreviewList
-            preview={preview}
-            tracks={tracks}
-            pickedId={picked}
-            warnings={warnings}
-            onPick={(part) => {
-              dispatch({ type: "SELECT_CLIP", clipId: part.clip.id })
-              clock.seek(part.clip.startMs)
-            }}
-            onMove={(clipId, toIndex) => {
-              if (store.refuseIfLocked()) return
-              dispatch({ type: "CLIP_PREVIEW_MOVE", clipId, toIndex, recipe })
-            }}
-            onRemove={(part) => {
-              if (store.refuseIfLocked()) return
-              const atMs = clock.getTime()
-              const endMs = part.clip.startMs + part.clip.durationMs
-              dispatch({ type: "CLIP_PREVIEW_REMOVE", clipId: part.clip.id, recipe })
-              // The playhead stays on the same moment of the video, which moved up.
-              if (preview.pieces.includes(part) && atMs >= endMs) clock.seek(atMs - part.clip.durationMs)
-            }}
-          />
-          <RecipeSection
-            recipe={recipe}
-            tracks={tracks}
-            matches={matches}
-            onApply={() => dispatch({ type: "CLIP_PREVIEW_APPLY", recipe })}
-          />
-        </div>
-      </div>
+            </Hint>
+          </div>
+        </section>
+        <PreviewList
+          preview={preview}
+          tracks={tracks}
+          pickedId={picked}
+          warnings={warnings}
+          onPick={(part) => {
+            dispatch({ type: "SELECT_CLIP", clipId: part.clip.id })
+            clock.seek(part.clip.startMs)
+          }}
+          onMove={(clipId, toIndex) => {
+            if (store.refuseIfLocked()) return
+            dispatch({ type: "CLIP_PREVIEW_MOVE", clipId, toIndex, recipe })
+          }}
+          onRemove={(part) => {
+            if (store.refuseIfLocked()) return
+            const atMs = clock.getTime()
+            const endMs = part.clip.startMs + part.clip.durationMs
+            dispatch({ type: "CLIP_PREVIEW_REMOVE", clipId: part.clip.id, recipe })
+            // The playhead stays on the same moment of the video, which moved up.
+            if (preview.pieces.includes(part) && atMs >= endMs) clock.seek(atMs - part.clip.durationMs)
+          }}
+        />
+        <RecipeSection
+          recipe={recipe}
+          tracks={tracks}
+          matches={matches}
+          onApply={() => dispatch({ type: "CLIP_PREVIEW_APPLY", recipe })}
+        />
+      </ToolBody>
     </ToolPanelFrame>
   )
 }
-
-/**
- * One of the panel's two white cards, Clips and Recipe: an outline, the name
- * with something at its right end, and a line under them. Drawn from Tyler's
- * picture of 19 Dec 2026, so it has no icon and doesn't fold as a `ToolCard`
- * does. The outline is the shared Card's, so Settings → Styling → Spacing &
- * borders sets it. Its contents bring their own space at the sides (`BOX_X`).
- */
-function PreviewCard({ title, description, side, children }: { title: string; description?: string; side?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <Card className="min-w-0 gap-0 py-0">
-      <div className={cn("flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b py-3", BOX_X)}>
-        <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold">{title}</h2>
-          {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
-        </div>
-        {side}
-      </div>
-      {children}
-    </Card>
-  )
-}
-const BOX_X = "px-3 @[16rem]/clip-preview:px-4"
 
 /** Seconds a clip: typed, or stepped half a second at a time with − and +. */
 function SecondsStepper({ seconds, onEnter }: { seconds: ReturnType<typeof useSecondsBox>; onEnter: () => void }) {
@@ -213,7 +187,7 @@ function SecondsStepper({ seconds, onEnter }: { seconds: ReturnType<typeof useSe
           id="clip-preview-seconds"
           inputMode="decimal"
           aria-label="Seconds a clip"
-          className="w-7 bg-transparent text-right outline-none @[16rem]/clip-preview:w-8"
+          className="w-7 bg-transparent text-right outline-none @[16rem]/tool-body:w-8"
           value={seconds.text}
           aria-invalid={!seconds.valid || undefined}
           onChange={(event) => seconds.type(event.target.value)}
@@ -383,9 +357,10 @@ function RecipeSection({
     ["Slow zoom on each clip", recipe.zoom ? "On" : "Off"],
   ]
   return (
-    <PreviewCard
+    <OutlinedCard
       title="Recipe"
       description="The same for every video"
+      foot="Lives in Settings → YouTube"
       side={
         <Button asChild variant="secondary" size="sm">
           <Link to="/admin/settings/$tab" params={{ tab: "youtube" }} aria-label="Change the recipe">
@@ -394,14 +369,14 @@ function RecipeSection({
         </Button>
       }
     >
-      <div className={cn("grid gap-3 py-3", BOX_X)}>
-        <dl className="grid grid-cols-[minmax(0,1fr)] gap-y-2 text-sm @[16rem]/clip-preview:gap-y-3">
+      <div className={cn("grid gap-3 py-3", OUTLINED_CARD_X)}>
+        <dl className="grid grid-cols-[minmax(0,1fr)] gap-y-2 text-sm @[16rem]/tool-body:gap-y-3">
           {rows.map(([name, value]) => (
-            <div key={name} className="@[16rem]/clip-preview:flex @[16rem]/clip-preview:justify-between @[16rem]/clip-preview:gap-4">
+            <div key={name} className="@[16rem]/tool-body:flex @[16rem]/tool-body:justify-between @[16rem]/tool-body:gap-4">
               <dt className="text-muted-foreground">{name}</dt>
               <dd
                 className={cn(
-                  "min-w-0 break-words @[16rem]/clip-preview:text-right",
+                  "min-w-0 break-words @[16rem]/tool-body:text-right",
                   (value === "Off" || value === "None") && "text-muted-foreground"
                 )}
               >
@@ -422,8 +397,7 @@ function RecipeSection({
           </div>
         )}
       </div>
-      <p className={cn("bg-muted/50 py-2.5 text-xs text-muted-foreground", BOX_X)}>Lives in Settings → YouTube</p>
-    </PreviewCard>
+    </OutlinedCard>
   )
 }
 
@@ -456,7 +430,7 @@ function PreviewList({
   }
 
   return (
-    <PreviewCard
+    <OutlinedCard
       title="Clips"
       side={
         preview.pieces.length ? (
@@ -465,7 +439,7 @@ function PreviewList({
       }
     >
       {preview.pieces.length || preview.stray.length ? null : (
-        <p className={cn("py-3 text-sm text-muted-foreground", BOX_X)}>Move the playhead to a moment and press Add clip or P.</p>
+        <p className={cn("py-3 text-sm text-muted-foreground", OUTLINED_CARD_X)}>Move the playhead to a moment and press Add clip or P.</p>
       )}
       {preview.pieces.length ? (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
@@ -489,7 +463,7 @@ function PreviewList({
       ) : null}
       {preview.stray.length ? (
         <div className={cn(preview.pieces.length > 0 && "border-t")}>
-          <p className={cn("py-3 text-sm text-muted-foreground", BOX_X)}>
+          <p className={cn("py-3 text-sm text-muted-foreground", OUTLINED_CARD_X)}>
             Out of place: moved away from the start by hand. Drag it back on the timeline, or press × to take it out.
           </p>
           <ul className="divide-y border-t">
@@ -500,7 +474,7 @@ function PreviewList({
         </div>
       ) : null}
       {warnings.length ? (
-        <ul className={cn("grid gap-2 border-t py-3 text-sm", BOX_X)} aria-label="Preview warnings">
+        <ul className={cn("grid gap-2 border-t py-3 text-sm", OUTLINED_CARD_X)} aria-label="Preview warnings">
           {warnings.map((warning) => (
             <li key={warning.text} className="flex items-start gap-2">
               <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--warn)" aria-hidden />
@@ -509,12 +483,12 @@ function PreviewList({
           ))}
         </ul>
       ) : null}
-    </PreviewCard>
+    </OutlinedCard>
   )
 }
 
 /** A row, tight at the panel's narrowest so the picture, the time and × fit on one line. */
-const ROW = "flex items-center py-2 pr-0.5 pl-1 @[16rem]/clip-preview:gap-1 @[16rem]/clip-preview:pr-3 @[16rem]/clip-preview:pl-2"
+const ROW = "flex items-center py-2 pr-0.5 pl-1 @[16rem]/tool-body:gap-1 @[16rem]/tool-body:pr-3 @[16rem]/tool-body:pl-2"
 
 /** One clip of the preview: drag it by its handle, press it to pick it, × to take it out. */
 function PreviewRow({
@@ -543,17 +517,17 @@ function PreviewRow({
     >
       <button
         type="button"
-        className="flex h-8 w-3.5 shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing @[16rem]/clip-preview:w-5"
+        className="flex h-8 w-3.5 shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing @[16rem]/tool-body:w-5"
         aria-label={`Drag clip ${number} to a new place`}
         {...attributes}
         {...listeners}
       >
         <GripVerticalIcon className="size-4" />
       </button>
-      <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left @[16rem]/clip-preview:gap-3" onClick={onPick} aria-pressed={picked}>
+      <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left @[16rem]/tool-body:gap-3" onClick={onPick} aria-pressed={picked}>
         <ClipPicture clip={part.clip} number={number} />
         <span className="grid min-w-0">
-          <span className="text-xs font-medium tabular-nums @[16rem]/clip-preview:text-sm">
+          <span className="text-xs font-medium tabular-nums @[16rem]/tool-body:text-sm">
             <span className="sr-only">Clip {number}, </span>
             {from === null ? `From ${formatClock(part.clip.trimStartMs)} in its file` : `From ${formatClock(from)}`}
           </span>
@@ -571,7 +545,7 @@ function PreviewRow({
 function StrayRow({ part, picked, onPick, onRemove }: { part: PreviewPart; picked: boolean; onPick: () => void; onRemove: () => void }) {
   return (
     <li className={cn(ROW, "pl-4", picked && "bg-muted")}>
-      <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left @[16rem]/clip-preview:gap-3" onClick={onPick} aria-pressed={picked}>
+      <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left @[16rem]/tool-body:gap-3" onClick={onPick} aria-pressed={picked}>
         <ClipPicture clip={part.clip} />
         <span className="text-sm tabular-nums">At {formatClock(part.clip.startMs)}</span>
       </button>
@@ -583,8 +557,8 @@ function StrayRow({ part, picked, onPick, onRemove }: { part: PreviewPart; picke
 function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
     <Hint label="Take it out">
-      <Button type="button" variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground @[16rem]/clip-preview:size-7" aria-label={label} onClick={onRemove}>
-        <XIcon className="size-3 @[16rem]/clip-preview:size-4" />
+      <Button type="button" variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground @[16rem]/tool-body:size-7" aria-label={label} onClick={onRemove}>
+        <XIcon className="size-3 @[16rem]/tool-body:size-4" />
       </Button>
     </Hint>
   )
@@ -593,7 +567,7 @@ function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void
 /** The clip's first frame, from its own file at the moment it starts, with its place in the preview in the corner. */
 function ClipPicture({ clip, number }: { clip: EditorClip; number?: number }) {
   return (
-    <span className="relative h-7 w-10 shrink-0 overflow-hidden rounded-md bg-muted @[16rem]/clip-preview:h-11 @[16rem]/clip-preview:w-18" aria-hidden>
+    <span className="relative h-7 w-10 shrink-0 overflow-hidden rounded-md bg-muted @[16rem]/tool-body:h-11 @[16rem]/tool-body:w-18" aria-hidden>
       {clip.url ? (
         <video
           src={`${clip.url}#t=${(clip.trimStartMs / 1000).toFixed(2)}`}
@@ -604,7 +578,7 @@ function ClipPicture({ clip, number }: { clip: EditorClip; number?: number }) {
         />
       ) : null}
       {number === undefined ? null : (
-        <span className="absolute bottom-0.5 left-0.5 rounded-sm @[16rem]/clip-preview:bottom-1 @[16rem]/clip-preview:left-1 bg-black/70 px-1 text-[10px] leading-4 font-medium text-white tabular-nums">{number}</span>
+        <span className="absolute bottom-0.5 left-0.5 rounded-sm @[16rem]/tool-body:bottom-1 @[16rem]/tool-body:left-1 bg-black/70 px-1 text-[10px] leading-4 font-medium text-white tabular-nums">{number}</span>
       )}
     </span>
   )

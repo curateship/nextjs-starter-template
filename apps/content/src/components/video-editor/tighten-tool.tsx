@@ -1,11 +1,6 @@
 import * as React from "react"
 import { isBoolean, isStringList, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import {
-  ScanSearchIcon,
-  ScissorsIcon,
-  SearchIcon,
-  SlidersHorizontalIcon,
-} from "lucide-react"
+import { AudioLinesIcon, FilmIcon, ScanSearchIcon, ScissorsIcon } from "lucide-react"
 
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -17,7 +12,7 @@ import {
   type AiToolsAvailability,
 } from "@/lib/api/video/ai-tools"
 import { AiChoiceField } from "@/components/video-editor/ai-choice-field"
-import { ToolCard, ToolPanelFrame, ToolRunButton } from "@/components/video-editor/tool-panel-frame"
+import { OUTLINED_CARD_X, OutlinedCard, ToolBody, ToolPanelFrame, ToolRunButton } from "@/components/video-editor/tool-panel-frame"
 import { useTimesShown } from "@/components/video-editor/use-times-shown"
 import { formatClock } from "@/lib/video/timeline-utils"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -43,7 +38,10 @@ import {
 } from "@/components/video-editor/editor-store"
 
 /**
- * Tightening up a clip: Tools → Tighten, in the panel (tools-panel.md).
+ * Tightening up a clip: Tools → Tighten, in the panel (tools-panel.md), laid
+ * out as in Tyler's picture of 20 Dec 2026: its one step in the heading, the
+ * clip it works on, then two white cards. Once cuts are found to pick over,
+ * the step in the heading is to make them.
  *
  * It works on the clip you have picked, or the longest one with sound in it if
  * you have not picked anything — pressing a button should not need a step
@@ -88,6 +86,9 @@ export function TightenTool({
   })
   const clipName = useEditorSelector((state) =>
     clipId ? (findClip(state.tracks, clipId)?.clip.name ?? null) : null
+  )
+  const isSound = useEditorSelector((state) =>
+    clipId ? findClip(state.tracks, clipId)?.clip.kind === "audio" : false
   )
   // How you like to cut comes back each time (coming-back.md, polish batch 4).
   const owner = useKeptOwner()
@@ -160,107 +161,27 @@ export function TightenTool({
     onDone()
   }
 
+  const body = cn("grid grid-cols-[minmax(0,1fr)] gap-4 py-4", OUTLINED_CARD_X)
+  const ClipIcon = isSound ? AudioLinesIcon : FilmIcon
   return (
     <ToolPanelFrame
       title="Tighten"
       back={back}
-    >
-      {/* A column that never grows to its tabs' width, so they scroll in the panel instead. */}
-      <ToolCard
-        icon={<SearchIcon />}
-        id="tools-tighten-what-to-look-for"
-        title="What to look for"
-        description={clipName ? `Working on “${clipName}”. Undo puts it back.` : "Nothing on this timeline has sound in it."}
-      >
-          <Tabs
-            value={mode}
-            onValueChange={(next) => {
-              setMode(next as JumpCutMode)
-              setFound(null)
+      mainAction={
+        found?.cuts.length ? (
+          <ToolRunButton
+            label={`Make ${chosen.length} ${plural(chosen.length, "cut", "cuts")}`}
+            Icon={ScissorsIcon}
+            running={false}
+            runningLabel=""
+            onPress={() => {
+              // Never greyed while idle: it says what is missing instead (Polish/08 Part 13).
+              if (!chosen.length) return showErrorToast("Tick at least one cut.")
+              cut(found.clipId, chosen)
             }}
-          >
-            <PanelTabsList key={timesShown}>
-              <TabsTrigger value="dead-air">Dead air</TabsTrigger>
-              <DisabledReason
-                disabled={!canUseWords}
-                reason="Finding filler words needs a Gemini or OpenAI key. Add one on Settings, AI."
-              >
-                <TabsTrigger value="filler" disabled={!canUseWords}>
-                  Filler words
-                </TabsTrigger>
-              </DisabledReason>
-            </PanelTabsList>
-          </Tabs>
-
-          {mode === "dead-air" ? (
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-              <Label>How much to cut</Label>
-              <Tabs
-                value={sensitivity}
-                onValueChange={(next) => {
-                  setSensitivity(next as JumpCutSensitivity)
-                  setFound(null)
-                }}
-              >
-                <PanelTabsList key={timesShown}>
-                  {JUMP_CUT_SENSITIVITIES.map((option) => (
-                    <TabsTrigger key={option.id} value={option.id}>
-                      {option.label}
-                    </TabsTrigger>
-                  ))}
-                </PanelTabsList>
-              </Tabs>
-              <p className="text-sm text-muted-foreground">
-                {JUMP_CUT_SENSITIVITIES.find((option) => option.id === sensitivity)?.note}. Quiet bits are found by
-                listening to the sound, so this costs nothing.
-              </p>
-            </div>
-          ) : (
-            <div className="grid gap-2">
-              <Label>Which words</Label>
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {FILLER_WORD_OPTIONS.map((option) => (
-                  <label key={option.term} className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      checked={terms.includes(option.term)}
-                      onCheckedChange={() => {
-                        setTerms((current) =>
-                          current.includes(option.term)
-                            ? current.filter((term) => term !== option.term)
-                            : [...current, option.term]
-                        )
-                        setFound(null)
-                      }}
-                      aria-label={option.label}
-                    />
-                    {option.label}
-                  </label>
-                ))}
-              </div>
-              <p className="text-sm text-muted-foreground">
-                This one has to listen to what was said, so it comes off your AI budget.
-              </p>
-              <AiChoiceField kind="transcriber" available={available} />
-            </div>
-          )}
-        </ToolCard>
-
-      <ToolCard icon={<SlidersHorizontalIcon />} id="tools-tighten-how-to-do-it" title="How to do it">
-          <Tabs
-            value={straightAway ? "now" : "review"}
-            onValueChange={(next) => {
-              setStraightAway(next === "now")
-              setFound(null)
-            }}
-          >
-            <PanelTabsList key={timesShown}>
-              <TabsTrigger value="now">Just do it</TabsTrigger>
-              <TabsTrigger value="review">Show me first</TabsTrigger>
-            </PanelTabsList>
-          </Tabs>
-          {/* The step sits under the choices it uses (Polish/11 Part 14); once cuts are found, Make is in their card. */}
-          {found?.cuts.length ? null : (
-            <ToolRunButton
+          />
+        ) : (
+          <ToolRunButton
             label={straightAway ? "Tighten it" : "Look through it"}
             Icon={straightAway ? ScissorsIcon : ScanSearchIcon}
             running={looking}
@@ -270,74 +191,170 @@ export function TightenTool({
               void look()
             }}
           />
-          )}
-        </ToolCard>
+        )
+      }
+    >
+      <ToolBody>
+        {clipName ? (
+          <div className="grid gap-x-3 gap-y-0.5 px-1 text-sm text-muted-foreground @[16rem]/tool-body:flex @[16rem]/tool-body:items-center @[16rem]/tool-body:justify-between">
+            <p className="flex min-w-0 items-center gap-2">
+              <ClipIcon className="size-4 shrink-0" aria-hidden />
+              <span className="sr-only">Working on </span>
+              <span className="truncate">{clipName}</span>
+            </p>
+            <p className="shrink-0 text-xs">Undo puts it back</p>
+          </div>
+        ) : (
+          <p className="px-1 text-sm text-muted-foreground">Nothing on this timeline has sound in it.</p>
+        )}
 
-      {cuts ? (
-        <ToolCard
-          icon={<ScissorsIcon />}
-          id="tools-tighten-found"
-          title={cuts.length ? `${cuts.length} ${plural(cuts.length, "cut", "cuts")} found` : "Nothing to cut"}
-        >
-            {cuts.length ? (
-              cuts.map((cut) => (
-                <div key={cut.id} className="flex items-center justify-between gap-3 text-sm">
-                  <label className="flex min-w-0 items-center gap-2">
-                    <Checkbox
-                      checked={!keep.has(cut.id)}
-                      onCheckedChange={() =>
-                        setKeep((current) => {
-                          const next = new Set(current)
-                          if (next.has(cut.id)) next.delete(cut.id)
-                          else next.add(cut.id)
-                          return next
-                        })
-                      }
-                      aria-label={`Cut ${cut.reason} at ${formatClock(cut.timelineStartMs)}`}
-                    />
-                    <span className="truncate">{cut.reason}</span>
-                  </label>
-                  {/* The time takes the playhead there, as Review's rows do (Polish/11 Part 13). */}
-                  <button
-                    type="button"
-                    className={cn("shrink-0 rounded-sm text-muted-foreground tabular-nums underline-offset-2 hover:text-foreground hover:underline", focusRing)}
-                    aria-label={`Go to ${formatClock(cut.timelineStartMs)}`}
-                    onClick={() => clock.seek(cut.timelineStartMs)}
-                  >
-                    {formatClock(cut.timelineStartMs)} · {formatSeconds(cut.removedDurationMs)}
-                  </button>
-                </div>
-              ))
+        <OutlinedCard title="What to look for">
+          <div className={body}>
+            <Tabs
+              value={mode}
+              onValueChange={(next) => {
+                setMode(next as JumpCutMode)
+                setFound(null)
+              }}
+            >
+              <PanelTabsList key={timesShown}>
+                <TabsTrigger className="flex-1" value="dead-air">Dead air</TabsTrigger>
+                <DisabledReason
+                  disabled={!canUseWords}
+                  // Starts from the 24px of padding the other tab brings, so the two halves come out even.
+                  className="flex-[1_1_1.5rem]"
+                  reason="Finding filler words needs a Gemini or OpenAI key. Add one on Settings, AI."
+                >
+                  <TabsTrigger className="flex-1" value="filler" disabled={!canUseWords}>
+                    Filler words
+                  </TabsTrigger>
+                </DisabledReason>
+              </PanelTabsList>
+            </Tabs>
+
+            {mode === "dead-air" ? (
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+                <Label>How much to cut</Label>
+                <Tabs
+                  value={sensitivity}
+                  onValueChange={(next) => {
+                    setSensitivity(next as JumpCutSensitivity)
+                    setFound(null)
+                  }}
+                >
+                  <PanelTabsList key={timesShown}>
+                    {JUMP_CUT_SENSITIVITIES.map((option) => (
+                      <TabsTrigger className="flex-1" key={option.id} value={option.id}>
+                        {option.label}
+                      </TabsTrigger>
+                    ))}
+                  </PanelTabsList>
+                </Tabs>
+                <p className="text-sm text-muted-foreground">
+                  {JUMP_CUT_SENSITIVITIES.find((option) => option.id === sensitivity)?.note}. Free, since it only
+                  listens to the sound.
+                </p>
+              </div>
             ) : (
-              <p className="text-sm text-muted-foreground">Nothing in this clip is worth taking out.</p>
+              <div className="grid gap-2">
+                <Label>Which words</Label>
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                  {FILLER_WORD_OPTIONS.map((option) => (
+                    <label key={option.term} className="flex items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={terms.includes(option.term)}
+                        onCheckedChange={() => {
+                          setTerms((current) =>
+                            current.includes(option.term)
+                              ? current.filter((term) => term !== option.term)
+                              : [...current, option.term]
+                          )
+                          setFound(null)
+                        }}
+                        aria-label={option.label}
+                      />
+                      {option.label}
+                    </label>
+                  ))}
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  This one has to listen to what was said, so it comes off your AI budget.
+                </p>
+                <AiChoiceField kind="transcriber" available={available} />
+              </div>
             )}
-            {found?.cuts.length ? (
-              <ToolRunButton
-                label={`Make ${chosen.length} ${plural(chosen.length, "cut", "cuts")}`}
-                Icon={ScissorsIcon}
-                running={false}
-                runningLabel=""
-                onPress={() => {
-                  // Never greyed while idle: it says what is missing instead (Polish/08 Part 13).
-                  if (!chosen.length) return showErrorToast("Tick at least one cut.")
-                  cut(found.clipId, chosen)
-                }}
-              />
-            ) : null}
-          </ToolCard>
-      ) : null}
+          </div>
+        </OutlinedCard>
+
+        <OutlinedCard title="How to do it">
+          <div className={body}>
+            <Tabs
+              value={straightAway ? "now" : "review"}
+              onValueChange={(next) => {
+                setStraightAway(next === "now")
+                setFound(null)
+              }}
+            >
+              <PanelTabsList key={timesShown}>
+                <TabsTrigger className="flex-1" value="now">Just do it</TabsTrigger>
+                <TabsTrigger className="flex-1" value="review">Show me first</TabsTrigger>
+              </PanelTabsList>
+            </Tabs>
+          </div>
+        </OutlinedCard>
+
+        {cuts ? (
+          <OutlinedCard title={cuts.length ? `${cuts.length} ${plural(cuts.length, "cut", "cuts")} found` : "Nothing to cut"}>
+            <div className={body}>
+              {cuts.length ? (
+                cuts.map((cut) => (
+                  <div key={cut.id} className="flex items-center justify-between gap-3 text-sm">
+                    <label className="flex min-w-0 items-center gap-2">
+                      <Checkbox
+                        checked={!keep.has(cut.id)}
+                        onCheckedChange={() =>
+                          setKeep((current) => {
+                            const next = new Set(current)
+                            if (next.has(cut.id)) next.delete(cut.id)
+                            else next.add(cut.id)
+                            return next
+                          })
+                        }
+                        aria-label={`Cut ${cut.reason} at ${formatClock(cut.timelineStartMs)}`}
+                      />
+                      <span className="truncate">{cut.reason}</span>
+                    </label>
+                    {/* The time takes the playhead there, as Review's rows do (Polish/11 Part 13). */}
+                    <button
+                      type="button"
+                      className={cn("shrink-0 rounded-sm text-muted-foreground tabular-nums underline-offset-2 hover:text-foreground hover:underline", focusRing)}
+                      aria-label={`Go to ${formatClock(cut.timelineStartMs)}`}
+                      onClick={() => clock.seek(cut.timelineStartMs)}
+                    >
+                      {formatClock(cut.timelineStartMs)} · {formatSeconds(cut.removedDurationMs)}
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">Nothing in this clip is worth taking out.</p>
+              )}
+            </div>
+          </OutlinedCard>
+        ) : null}
+      </ToolBody>
     </ToolPanelFrame>
   )
 }
 
 /**
- * The tabs' row, which wraps onto a second row in a panel too narrow for all
+ * The tabs' row, its tabs sharing the card's width evenly (Tyler's picture, 20
+ * Dec 2026). It wraps onto a second row in a panel too narrow for all
  * of its words, each tab still its usual height, rather than running past the
  * panel's edge or hiding "Tight" behind a sideways scroll. The raised pill
  * follows the chosen tab onto either row (use-sliding-pill.ts).
  */
 function PanelTabsList({ children }: { children: React.ReactNode }) {
-  return <TabsList className="h-auto max-w-full flex-wrap justify-start">{children}</TabsList>
+  return <TabsList className="flex h-auto w-full flex-wrap">{children}</TabsList>
 }
 
 /** Only footage and sound can be listened to; a title has nothing to cut. */

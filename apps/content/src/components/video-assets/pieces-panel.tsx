@@ -20,6 +20,7 @@ import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-hea
 import { LoadMoreButton } from "@/components/shared/load-more-button"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { StatusChip } from "@/components/video-assets/status-chip"
+import { WholeOrHidden } from "@/components/video-editor/editor-panel-header"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -104,6 +105,8 @@ export type PiecesAdapter<T extends PieceItem> = {
   many: string
   /** The tab's title: "Videos" or "Carousels", and its rail icon. */
   title: string
+  /** Whose pieces these are, said before "videos" in the heading: "Strolling Toronto videos". Left out, the heading is the title. */
+  owner?: string
   icon: React.ReactNode
   /** The open project and the piece open in the editor. */
   projectId: string
@@ -341,11 +344,34 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
           Filter opens a popover to the right, over the stage, and is always drawn, so a filter that finds
           nothing can still be cleared. */}
       <DashboardCardTitleHeader
+        // A narrow panel keeps its room for the name: the icon steps aside first, then the count, as Media's do.
+        // Neither is ever cut; a long project name is what shortens.
+        className="@container/pieces-head @max-[19rem]/pieces-head:[&>:first-child]:hidden [&>h2+div]:shrink-0 @max-[12.5rem]/pieces-head:[&>h2+div:not(:last-child)]:hidden"
         icon={adapter.icon}
-        title={title}
-        meta={items?.length ? total.toLocaleString() : null}
+        title={
+          adapter.owner ? (
+            <>
+              <span className="flex gap-1 @max-[15.5rem]/pieces-head:hidden">
+                <span className="truncate">{adapter.owner}</span>
+                <span className="shrink-0">{many}</span>
+              </span>
+              <span className="hidden @max-[15.5rem]/pieces-head:block">
+                <WholeOrHidden>{title}</WholeOrHidden>
+              </span>
+            </>
+          ) : (
+            title
+          )
+        }
+        meta={
+          items?.length ? (
+            <span className="block rounded-full bg-muted px-2 leading-5 font-medium text-foreground tabular-nums">
+              {total.toLocaleString()}
+            </span>
+          ) : null
+        }
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 @max-[19rem]/pieces-head:gap-0">
             {/* Select sits where Search was, and Search is gone (Tyler, 17 Dec 2026: "remove search function
                 and replace that slot with mass select ... and remove the select text in the bottom"). */}
             {canChange && items?.length ? (

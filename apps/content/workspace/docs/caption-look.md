@@ -52,7 +52,8 @@ time.
 ## The standard look and the presets
 
 The Preset pick at the top fills in every field at once. Each field can still
-be changed after, and the pick then says "Your own, changed from a preset". A
+be changed after, and the pick then says "Your own, changed from a preset"
+("Your own" in the Captions tool, where the box is half as wide). A
 colour that draws nothing, such as the outline's colour with the outline off,
 does not count as a change. A
 preset never changes the platform, because that is about where the video is
@@ -80,10 +81,30 @@ written out by hand.
   editor only: never saved, never on the timeline, never in an export, and
   gone once Captions closes or another tool opens
   (`src/components/video-editor/caption-sample.ts`).
-- **Narrow places.** The fields sit beside the sample only where their own
-  box is wide enough (`@md/look`), not the window, and Preset and How they
-  arrive show the name alone, so nothing runs past the edge of the panel at
-  its narrowest.
+- **The Captions tool's layout** follows Tyler's picture of 20 Dec 2026
+  ("revamp the caption tool ui"), top to bottom: Write captions with its price
+  in the heading, the sample in a light grey box, then three white cards.
+  - **Transcription:** who writes it down, or which key to add when there is
+    none.
+  - **Look:** Preset and Font side by side, Size, Text colour, capitals,
+    outline and box.
+  - **Timing and position:** how they arrive, the lit word, words at a time,
+    how far down and Keep clear of.
+- **Text colour in the tool is five round swatches:** white, yellow, black,
+  light blue, and any other colour. The picture had the first four. The fifth
+  is there because a saved look can be any colour, and it shows that colour,
+  ringed, when it is none of the four.
+- **The Look card's foot says "these captions only".** The picture said "this
+  video only", but a change is forgotten once the captions are written, and
+  the next run starts from the saved look again.
+- **Settings and a template's own look** draw the same controls in their own
+  layout, with a colour box for each colour and info icons for the notes.
+- **The sample says "Said out loud today",** or fewer of those words when
+  Words at a time is fewer.
+- **Narrow places.** In Settings and templates the fields sit beside the sample only where their own
+  box is wide enough (`@md/look`), not the window. In the tool the sample is
+  always on top, and Preset and Font stack in a narrow panel. Preset and How
+  they arrive show the name alone, so nothing runs past the edge.
 - **Read a script with AI.** Its captions take the saved look. The window offers the
   entrance only.
 - **A saved voiceover** laid from the Voices panel, **a translation** from the

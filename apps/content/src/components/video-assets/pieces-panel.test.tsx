@@ -96,6 +96,14 @@ describe("the Videos and Carousels tab", () => {
     expect(rowNames()).toEqual([])
   })
 
+  it("says whose videos they are in its heading, and only Videos when they are in no project", async () => {
+    const said = () => [...document.querySelectorAll("h2 .truncate")].map((each) => each.parentElement?.textContent)
+    await mount({ ...adapter("project-5", loaded), owner: "Strolling Toronto" })
+    expect(said()).toEqual(["Strolling Torontovideos"])
+    await mount(adapter("project-5", loaded))
+    expect(document.querySelector("h2")?.textContent).toBe("Videos")
+  })
+
   it("draws its last list at once when the editor is drawn again for another piece", async () => {
     await mount(adapter("project-1", loaded))
     expect(rowNames()).toHaveLength(2)

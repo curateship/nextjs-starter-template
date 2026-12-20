@@ -35,10 +35,13 @@ import {
 export function AiChoiceField({
   kind,
   available,
+  note = "Chosen once. Every tool that does this job uses it from now on.",
   onChanged,
 }: {
   kind: "transcriber" | "writer"
   available: AiToolsAvailability | null
+  /** The line under the choice. */
+  note?: string
   /** So the window can show what it is about to use. */
   onChanged?: (id: string) => void
 }) {
@@ -122,7 +125,7 @@ export function AiChoiceField({
       <p className="text-sm text-muted-foreground">
         {lost && using
           ? `${lost.label} was chosen, but no ${AI_PROVIDER_NAMES[lost.provider]} key is saved any more, so ${using.label} is doing it. Add the key in Settings → AI to switch back.`
-          : "Chosen once. Every tool that does this job uses it from now on."}
+          : note}
       </p>
     </div>
   )

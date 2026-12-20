@@ -6,8 +6,9 @@ plays, so a viewer can see how much is left.
 ## Turning it on
 
 - **From the Elements panel:** the **Progress bar** button under Shapes switches
-  it on and clears the picked clip, so its settings show on the right.
-- **From the right-hand panel:** with no clip picked, the **Progress bar** card
+  it on, clears the picked clip and opens the right panel's Summary tab, so its
+  settings show on the right.
+- **From the right-hand panel:** with no clip picked, on the Summary tab, the **Progress bar** card
   has a switch, and the bar's settings once it is on.
 - **One per project:** a second press of the Elements panel button says the
   project already has one.

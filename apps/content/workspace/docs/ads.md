@@ -10,8 +10,12 @@ rules.
 It was a button on the left menu, after Sounds, until 8 Dec 2026, when Tyler
 moved it into Tools ("Move ads and subtitles into tools",
 [tools-panel.md](tools-panel.md)). The arrow in its heading goes back to the
-Tools list. With no ads on the shelf it shows an Add an ad button and one
-line: "No ads yet. Each one stays here for every video."
+Tools list. With no ads on the shelf it says "No ads yet. Each one stays
+here for every video."
+
+Its layout follows Tyler's picture of 20 Dec 2026 ("revamp ads tool"): Add an
+ad in the heading, then two white cards, Your ads with how many there are, and
+This video.
 
 A guest sent from Project does not get Ads, the same as Sounds.
 
@@ -65,8 +69,11 @@ option that drops down after clicking the ad" and "Put the add text add to the
   with AI. Under its line are Upload a sponsor clip (a video or sound file),
   From your media (the media library picker) and AI sponsor read.
 - **Pressing an ad on the shelf** drops its placing options down under it:
-  Where (Equal parts or Where viewers stay), Place ads, At the start and At the
-  end. How many times Place ads puts it in is set once for the video, in the
+  where it goes (Equal parts, Where viewers stay, At the start or At the end)
+  and Place ads beside that. The first ad's options are open on arrival, as in
+  the picture. At the start and At the end were buttons of their own until 20
+  Dec 2026. They are not remembered for next time, because each press adds one
+  more ad there. How many times Place ads puts it in is set once for the video, in the
   This video card (Tyler, 4 Nov 2026, put it in the ⋮; on 8 Dec 2026 the ⋮
   went: "therees not enough things to require this"). Pressing it again folds them away. Where is a picker rather
   than two tabs, because "Where viewers stay" alone is wider than the panel at
@@ -75,8 +82,9 @@ option that drops down after clicking the ad" and "Put the add text add to the
   timeline. It is about this video's ads: Ads in this video (how
   many Place ads puts in), the totals, the warning, Copy ad break times and Swap,
   then Take every ad off in red. It was the heading's ⋮ until 8 Dec 2026.
-- **Add an ad** is the Your ads card's button. It opens the menu the heading's
-  + used to (a text ad, a sponsor clip, one from your media, an AI read).
+- **Add an ad** is the heading's button, on a row of its own under the heading
+  until the panel is dragged wider. It opens the + menu above, over the video.
+  From 8 to 20 Dec 2026 it was the Your ads card's button.
 - **Each row** also drags onto the timeline, has a + to lay it at the playhead,
   and a bin to take it off the shelf. Taking it off keeps the file in the
   media library and leaves ads already in videos alone.
@@ -95,9 +103,9 @@ Press a shelf ad, say how many, then **Place ads**.
   of its spot, read off the captions' word times on the timeline. With no
   pause near, it at least moves to the end of the word it fell in. A video with
   no captions keeps the equal spots.
-- **How many** is the This video card's "Ads in this video" box. It starts on
-  what the length rules give the video (below), with "Settings suggests 2 for
-  a video this long." under it, and can be changed before pressing. A video
+- **How many** is the This video card's "Ads in this video", stepped with −
+  and + or typed. It starts on what the length rules give the video (below),
+  with "Settings suggests 2" under it, and can be changed before pressing. A video
   under the No ads under length is suggested 0, so the box goes down to 0, and
   Place ads with 0 places none and says "No ads to place."
 - **Where viewers stay** places the ads where people kept watching longest,
@@ -165,7 +173,7 @@ language copy can say it again.
 
 ## What the This video card reports
 
-- **In this video:** "3 ads, 1 min 30 of a 12 min video". Past the limit set in
+- **In this video:** "3 ads placed · 1:30 of ads · 12:00 video". Past the limit set in
   Settings it warns in red.
 - **Copy ad break times** copies where each ad that is not text starts, such as
   "3:02, 6:10, 9:05", for YouTube Studio's ad breaks. Under 8 minutes it adds

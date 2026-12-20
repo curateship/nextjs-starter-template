@@ -71,7 +71,8 @@ in `workspace/tasks/Polish/09-reopen-where-you-were-and-60-picks.md`.
 
 - **Video editor:** the zoom, the scroll, every clip picked and the playhead
   come back. The server keeps a copy, so another computer opens the video the
-  same way (`remembered-view.md`).
+  same way (`remembered-view.md`). The right panel's tab, Media or Summary,
+  comes back too, the same one in every video.
 - **Carousel editor:** the slide and the layer picked come back, and the zoom,
   per carousel (`carousel-studio.tsx`).
 - **Thumbnail editor:** the layers picked come back, per thumbnail

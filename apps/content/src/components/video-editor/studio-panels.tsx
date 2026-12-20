@@ -2,23 +2,24 @@ import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
+  ArrowUpRightIcon,
+  BellIcon,
   CheckCheckIcon,
+  CircleIcon,
   FilmIcon,
   FolderPlusIcon,
+  GripIcon,
   LinkIcon,
   ListChecksIcon,
   ListXIcon,
   Loader2,
-  PauseIcon,
-  PlayIcon,
   Plus,
   MessageCircleIcon,
-  Search,
   Shapes,
   SmartphoneIcon,
-  StickerIcon,
-  TypeIcon,
+  TimerIcon,
   Upload,
+  type LucideIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -42,21 +43,20 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { InspectorCard } from "@/components/shared/inspector-card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { EditorMediaContextMenu } from "@/components/shared/editor-media-context-menu"
 import { MusicPanel } from "@/components/video-editor/studio-music-panel"
 import { SoundsPanel } from "@/components/video-editor/studio-sounds-panel"
 import { VoiceoversPanel } from "@/components/video-editor/studio-voiceovers-panel"
+import { GREY_TILE_BUTTON } from "@/components/video-editor/grey-tile"
+import { PanelGroup } from "@/components/video-editor/panel-group"
+import { SoundsTabsHeader } from "@/components/video-editor/sounds-tabs"
 import {
-  SoundsTabContext,
+  SoundsActionsSlotContext,
   isSoundsTab,
   type SoundsTab,
 } from "@/lib/video/sounds-tabs"
-import { PreparationOverlay } from "@/components/video-editor/media-preparation-overlay"
 import { UploadingRow, WaitingUploadRow } from "@/components/video-editor/studio-upload-row"
 import { Tabs } from "@/components/ui/tabs"
 import { ToolsPanel, type ToolsView } from "@/components/video-editor/studio-tools-panel"
@@ -77,24 +77,18 @@ import {
 } from "@/lib/api/video/media"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { finishReveal, useRevealRequest, type RevealRequest } from "@/components/video-editor/media-reveal"
-import { OnTimelineMark, TileMarks } from "@/components/video-editor/studio-media-list"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
-import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
-import { formatFileSize } from "@/lib/format/format-bytes"
+import { focusRing } from "@/lib/layout/focus-ring"
 import { announceFilmstripRequeued } from "@/lib/video/filmstrips"
 import { mediaPreparation } from "@/lib/video/media-preparation"
-import { hdrNote } from "@/lib/video/hdr"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { type TextFontId } from "@/lib/video/text-fonts"
 import {
   DEFAULT_TEXT_DURATION_MS,
   editorId,
-  formatClock,
   MediaDurationError,
-  waveformDataUrl,
 } from "@/lib/video/timeline-utils"
-import { Card, CardContent } from "@/components/ui/card"
 import { buildMediaClip } from "@/components/video-editor/media-clip"
 import {
   StickerAddMenu,
@@ -129,8 +123,8 @@ import {
   useEditorStoreSelector,
   type EditorClip,
 } from "@/components/video-editor/editor-store"
-import { MediaLayoutSwitch, MediaListRow } from "@/components/video-editor/studio-media-list"
-import { useSoundPreview } from "@/components/video-editor/use-sound-preview"
+import { MediaFileTile } from "@/components/video-editor/media-file-tile"
+import { MediaLayoutButton } from "@/components/video-editor/studio-media-list"
 import { MEDIA_LAYOUT_KEY, MEDIA_LAYOUTS, MEDIA_ORDER_KEY, MEDIA_ORDERS, type MediaLayout } from "@/lib/video/media-layout"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { Hint } from "@/components/video-assets/hint"
@@ -142,6 +136,7 @@ import {
   DEFAULT_TIMER_LINE_WIDTH,
   newTimerPlacement,
 } from "@/lib/video/timer"
+import { useVideoPanelTab } from "@/lib/video/video-panel-tab"
 import {
   DEFAULT_SHAPE_COLOR,
   DEFAULT_SHAPE_DURATION_MS,
@@ -274,6 +269,7 @@ function SoundsRailPanel({
   tab: SoundsTab
   onTabChange: (tab: SoundsTab) => void
 }) {
+  const [slot, setSlot] = React.useState<HTMLDivElement | null>(null)
   return (
     <Tabs
       value={tab}
@@ -282,9 +278,12 @@ function SoundsRailPanel({
       }}
       className="h-full min-h-0 gap-0"
     >
-      <SoundsTabContext.Provider value={{ tab, onTabChange }}>
-        {tab === "music" ? <MusicPanel /> : tab === "sounds" ? <SoundsPanel /> : <VoiceoversPanel />}
-      </SoundsTabContext.Provider>
+      <SoundsTabsHeader tab={tab} onTabChange={onTabChange} slotRef={setSlot} />
+      <SoundsActionsSlotContext.Provider value={slot}>
+        <div className="min-h-0 flex-1">
+          {tab === "music" ? <MusicPanel /> : tab === "sounds" ? <SoundsPanel /> : <VoiceoversPanel />}
+        </div>
+      </SoundsActionsSlotContext.Provider>
     </Tabs>
   )
 }
@@ -302,11 +301,7 @@ function TextPanelFrame({ title }: { title: string }) {
         action={guest ? undefined : <StickerAddMenu onPick={setAdding} />}
       />
       <ScrollArea className="min-h-0 flex-1">
-        {/* The cards sit as the right panel's do: under the header, one on the next, out to the edges when
-            Styling's Panel cards are edge to edge (Tyler, 9 Dec 2026: "left panels too"). */}
-        <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER)}>
-          <TextPanel guest={guest} adding={adding} onAddingChange={setAdding} />
-        </div>
+        <TextPanel guest={guest} adding={adding} onAddingChange={setAdding} />
       </ScrollArea>
     </div>
   )
@@ -386,7 +381,6 @@ function MediaPanel() {
   const keptOwner = useKeptOwner()
   const [search, setSearch] = useKept(keptKey("media-search", keptOwner, projectId), "", isString)
   const [debounced, setDebounced] = React.useState("")
-  const [searchOpen, setSearchOpen] = React.useState(false)
   const shownKey = `${projectId}|${videoId}`
   const [kept] = React.useState(() => lastMediaShown.get(shownKey))
   const [items, setItems] = React.useState<VideoMediaItem[]>(kept?.items ?? [])
@@ -755,6 +749,31 @@ function MediaPanel() {
   // file, so it draws no outline here.
   const fromComputer = (event: React.DragEvent) => event.dataTransfer.types.includes("Files")
 
+  // Which files show, in one dropdown (media-panel.md): in the header, or on the line under it in a narrow panel.
+  const picker = (
+    <MediaPicker
+      value={mediaFilter}
+      onChange={setMediaFilter}
+      search={search}
+      onSearchChange={setSearch}
+      collections={collections}
+      counts={
+        counts && {
+          ...counts.by_collection,
+          [THIS_VIDEO]: counts.this_video,
+          all: counts.all,
+          uncollected: counts.uncollected,
+        }
+      }
+      guest={guest}
+      onRename={collectionActions.rename}
+      onDelete={collectionActions.remove}
+      onNew={() => setCreatingCollection(true)}
+      order={order}
+      onOrderChange={setOrder}
+    />
+  )
+
   return (
     <div
       className="relative flex h-full min-h-0 flex-col"
@@ -790,51 +809,28 @@ function MediaPanel() {
           Drop to upload
         </div>
       ) : null}
-      {/* At its narrowest the panel has room for its four buttons only, so the film icon, the word and the
-          count step aside below 204px, where they pushed + past the panel's edge (Polish/15 Part 1). */}
+      {/* Which files show, Select, the other look and +, all in the header, as in Tyler's picture of 20 Dec 2026
+          ("revamp the media header"). The film icon steps aside first when the room is short, then the dropdown
+          goes to a line of its own under the header. */}
       <EditorPanelHeader
-        className="@container/media-head @max-[12.75rem]/media-head:[&>:not(:last-child)]:hidden"
+        className="@container/media-head @max-[18.5rem]/media-head:[&>:first-child]:hidden"
         icon={<FilmIcon className="size-4" />}
         title="Media"
         meta={counts?.all ? counts.all.toLocaleString() : null}
         action={
-          <div className="flex items-center gap-2">
-            {/* Search sits in the header before the + (Tyler, 3 Dec 2026: "these 2 icons are in the wrong
-                place"). The filter that sat beside it went on 5 Dec 2026: the type is the dropdown over the
-                files, which holds the collections too (media-panel.md). */}
-            {/* A popover rather than a box under the button, so it moves
-                clear of the rail when the panel is narrow (the Voiceovers
-                panel's search). */}
-            <Popover open={searchOpen} onOpenChange={setSearchOpen}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Search media"
-                      aria-pressed={searchOpen}
-                    >
-                      <Search className={search ? "text-foreground" : undefined} />
-                    </Button>
-                  </PopoverTrigger>
-                </TooltipTrigger>
-                <TooltipContent>Search media</TooltipContent>
-              </Tooltip>
-              <PopoverContent align="end" className="w-60 p-2">
-                <Input
-                  autoFocus
-                  type="search"
-                  value={search}
-                  placeholder="Search media"
-                  aria-label="Search media"
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </PopoverContent>
-            </Popover>
-            {/* Grid or list, between search and + (Tyler, 5 Dec 2026, Misc 5). */}
-            <MediaLayoutSwitch layout={layout} onChange={setLayout} />
+          // Closer to the word in a narrow panel, where the header's usual gap pushed "Media" out.
+          <div className="flex items-center @max-[18.5rem]/media-head:-ml-2.5">
+            <div className="mr-1 max-w-29 min-w-0 @max-[16.5rem]/media-head:hidden @[24rem]/media-head:max-w-44">{picker}</div>
+            {/* Only the files loaded so far can be ticked, so it says how many when there are more (Polish/14 Part 23). */}
+            {guest || items.length === 0 ? null : (
+              <MediaSelectButton
+                selecting={selecting}
+                allTicked={selecting && selection.selectAllState(items.map((item) => item.id)) === true}
+                shownCount={more ? items.length : null}
+                onPress={() => (selecting ? selection.toggleVisible(items.map((item) => item.id)) : setSelecting(true))}
+              />
+            )}
+            <MediaLayoutButton layout={layout} onChange={setLayout} />
             {guest ? (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -901,42 +897,11 @@ function MediaPanel() {
         }
       />
 
+      <div className="@container/media-head px-3">
+        <div className="hidden pt-3 @max-[16.5rem]/media-head:grid">{picker}</div>
+      </div>
       <ScrollArea className="min-h-0 flex-1">
         <div className="p-3">
-        {/* Which files show, where "Clips · 8" was: one dropdown of types and collections
-            (media-panel.md, "Which files show"). Always here, so a pick with no files can be changed back. */}
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <MediaPicker
-            value={mediaFilter}
-            onChange={setMediaFilter}
-            collections={collections}
-            counts={
-              counts && {
-                ...counts.by_collection,
-                [THIS_VIDEO]: counts.this_video,
-                all: counts.all,
-                uncollected: counts.uncollected,
-              }
-            }
-            guest={guest}
-            onRename={collectionActions.rename}
-            onDelete={collectionActions.remove}
-            onNew={() => setCreatingCollection(true)}
-            order={order}
-            onOrderChange={setOrder}
-          />
-          {/* Select, then Select all or Clear all, is one icon at the line's end, as the Videos tab's select is: the
-              words ran past the panel's edge at its narrowest (Polish/15 Part 1). Only the files loaded so far can
-              be ticked, so it says how many when there are more (Polish/14 Part 23). */}
-          {guest || items.length === 0 ? null : (
-            <MediaSelectButton
-              selecting={selecting}
-              allTicked={selecting && selection.selectAllState(items.map((item) => item.id)) === true}
-              shownCount={more ? items.length : null}
-              onPress={() => (selecting ? selection.toggleVisible(items.map((item) => item.id)) : setSelecting(true))}
-            />
-          )}
-        </div>
         {editorUploads.length || waitingUploads.length ? (
           <div className="mb-3 grid grid-cols-1 gap-2">
             {editorUploads.map((upload) => (
@@ -1038,100 +1003,17 @@ function MediaPanel() {
                       outlineOffset: 2,
                     }}
                   >
-                    {layout === "list" ? (
-                      <MediaListRow
-                        item={item}
-                        picked={preview?.id === item.id}
-                        onTimeline={clipsByMedia.has(item.id)}
-                        soundActive={previewingId === item.id}
-                        onSoundActiveChange={setPreviewingId}
-                        {...dragHandlers(item)}
-                      />
-                    ) : item.file_type === "audio" ? (
-                      <AudioMediaCard
-                        item={item}
-                        active={previewingId === item.id}
-                        onActiveChange={setPreviewingId}
-                        {...dragHandlers(item)}
-                      />
-                    ) : item.file_type === "video" ? (
-                      <VideoMediaTile
-                        item={item}
-                        picked={preview?.id === item.id}
-                        onTimeline={clipsByMedia.has(item.id)}
-                        selecting={selecting}
-                        {...dragHandlers(item)}
-                      />
-                    ) : (
-                      <button
-                        type="button"
-                        className="st-hovlift @container"
-                        aria-label={item.original_name}
-                        aria-pressed={preview?.id === item.id}
-                        {...dragHandlers(item)}
-                        style={{
-                          position: "relative",
-                          display: "block",
-                          width: "100%",
-                          borderRadius: 11,
-                          overflow: "hidden",
-                          border: "1px solid var(--line)",
-                          cursor: "grab",
-                          background: "var(--panel)",
-                          padding: 0,
-                          touchAction: "none",
-                          ...pickedOutline(preview?.id === item.id),
-                        }}
-                      >
-                        <img
-                          src={item.url}
-                          alt=""
-                          loading="lazy"
-                          draggable={false}
-                          style={{ display: "block", width: "100%" }}
-                        />
-                        {/* The picture mark gives its corner to the in-use check. */}
-                        {clipsByMedia.has(item.id) ? null : <div
-                          style={{
-                            position: "absolute",
-                            left: 6,
-                            top: 6,
-                            height: 22,
-                            width: 22,
-                            display: "grid",
-                            placeItems: "center",
-                            background: "rgba(0,0,0,.5)",
-                            borderRadius: 7,
-                            color: "#fff",
-                            fontSize: 11,
-                          }}
-                        >
-                          ▣
-                        </div>}
-                        <TileMarks item={item} onTimeline={clipsByMedia.has(item.id)} selecting={selecting} />
-                      </button>
-                    )}
-                    {/* A video or picture tile has its length, size and in-use
-                        check on its corners (TileMarks). A sound card shows its
-                        size beside its length, and a row on its own line. */}
-                    {item.file_type === "audio" || layout === "list" || !item.hdr ? null : (
-                      // HDR phone footage, shown in normal colour (hdr-footage.md).
-                      <p className="mt-1 px-0.5 text-xs leading-tight text-muted-foreground">HDR</p>
-                    )}
-                    {layout !== "list" && item.file_type === "audio" && clipsByMedia.has(item.id) ? (
-                      <OnTimelineMark className="mt-0.5 block px-0.5" />
-                    ) : null}
-                    {/* Free up space deleted its original: only the 720p copy is left (free-up-space.md). */}
-                    {item.original_removed ? (
-                      <p className="mt-0.5 px-0.5 text-xs leading-tight text-muted-foreground">720p only</p>
-                    ) : null}
-                    {hdrNote(item.hdr, item.hdr_converted ?? false) ? (
-                      <p className="mt-0.5 px-0.5 text-xs leading-tight text-muted-foreground">{hdrNote(item.hdr, item.hdr_converted ?? false)}</p>
-                    ) : null}
-                    <PreparationNote
+                    <MediaFileTile
                       item={item}
+                      layout={layout}
+                      picked={preview?.id === item.id}
+                      onTimeline={clipsByMedia.has(item.id)}
+                      selecting={selecting}
+                      soundActive={previewingId === item.id}
+                      onSoundActiveChange={setPreviewingId}
                       retrying={retryingId === item.id}
                       onRetry={() => void retryPreparation(item)}
+                      {...dragHandlers(item)}
                     />
                     {selecting ? (
                       <SelectTileOverlay
@@ -1251,203 +1133,6 @@ function GuestOrMenu({
   return <EditorMediaContextMenu {...menu}>{children}</EditorMediaContextMenu>
 }
 
-/**
- * A line under a video tile after the worker gave up on its smooth copy or
- * its frames, with Try again. Under the tile rather than over it, as the
- * progress is: a Try again button over the tile would be a button inside a
- * button.
- */
-function PreparationNote({
-  item,
-  retrying,
-  onRetry,
-}: {
-  item: VideoMediaItem
-  retrying: boolean
-  onRetry: () => void
-}) {
-  if (mediaPreparation(item) !== "failed") return null
-  return (
-    <div role="status" className="mt-1.5 grid gap-1 px-0.5">
-      <p className="text-xs leading-tight font-medium text-foreground">
-        Couldn't get it ready. It still plays.
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        size="xs"
-        className="justify-self-start"
-        disabled={retrying}
-        aria-label={`Try getting ${item.original_name} ready again`}
-        onClick={onRetry}
-      >
-        {retrying ? <Loader2 className="animate-spin" /> : null}
-        Try again
-      </Button>
-    </div>
-  )
-}
-
-function AudioMediaCard({
-  item,
-  active,
-  onActiveChange,
-  ...pointerProps
-}: {
-  item: VideoMediaItem
-  active: boolean
-  onActiveChange: (mediaId: string | null) => void
-} & Pick<
-  React.ComponentProps<typeof Card>,
-  "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel"
->) {
-  const { audio, toggle: togglePreview, durationMs, progress } = useSoundPreview({ item, active, onActiveChange })
-
-  const waveformMask = waveformDataUrl("#000000")
-
-  return (
-    <Card
-      size="sm"
-      className="st-hovlift cursor-grab gap-3"
-      style={{ touchAction: "none" }}
-      {...pointerProps}
-    >
-      <CardContent className="grid gap-3">
-        <div className="relative h-14 min-w-0">
-          <Hint label={active ? "Pause preview" : "Play preview"}>
-            <Button
-              type="button"
-              size="icon-lg"
-              // Centred with margins, not a transform: the Button's own pressed
-              // nudge is a transform too, and would replace a centring one.
-              className="absolute inset-y-0 left-0 z-10 my-auto rounded-full"
-              aria-label={active ? `Pause ${item.original_name}` : `Play ${item.original_name}`}
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation()
-                void togglePreview()
-              }}
-            >
-              {active ? <PauseIcon /> : <PlayIcon />}
-            </Button>
-          </Hint>
-          <div className="absolute inset-0 overflow-hidden" aria-hidden>
-            <div
-              className="absolute inset-0 bg-muted-foreground/25"
-              style={{
-                maskImage: waveformMask,
-                WebkitMaskImage: waveformMask,
-                maskPosition: "center",
-                WebkitMaskPosition: "center",
-                maskRepeat: "no-repeat",
-                WebkitMaskRepeat: "no-repeat",
-                maskSize: "100% 100%",
-                WebkitMaskSize: "100% 100%",
-              }}
-            />
-            <div
-              className="absolute inset-y-0 left-0 bg-primary transition-[width]"
-              style={{
-                width: `${progress * 100}%`,
-                maskImage: waveformMask,
-                WebkitMaskImage: waveformMask,
-                maskPosition: "left center",
-                WebkitMaskPosition: "left center",
-                maskRepeat: "no-repeat",
-                WebkitMaskRepeat: "no-repeat",
-                maskSize:
-                  progress > 0 ? `${100 / progress}% 100%` : "100% 100%",
-                WebkitMaskSize:
-                  progress > 0 ? `${100 / progress}% 100%` : "100% 100%",
-              }}
-            />
-          </div>
-        </div>
-
-        <div className="min-w-0 text-left">
-          <Hint label={item.original_name}>
-            <span
-              className="line-clamp-2 text-xs leading-4 font-medium"
-            >
-              {item.original_name}
-            </span>
-          </Hint>
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            {durationMs ? formatClock(durationMs) : "-"} ·{" "}
-            {formatFileSize(item.file_size)}
-          </span>
-        </div>
-      </CardContent>
-
-      {audio}
-    </Card>
-  )
-}
-
-/**
- * A video in the Media panel. A click shows it in the player and plays it
- * there (media-preview.md); a drag puts it on the timeline. Its round play
- * button, which played it inside the tile, went on 5 Dec 2026 (Misc 5).
- */
-function VideoMediaTile({
-  item,
-  picked,
-  onTimeline,
-  selecting,
-  ...pressProps
-}: {
-  item: VideoMediaItem
-  /** Showing in the player now. */
-  picked: boolean
-  /** A clip on this video's timeline uses it. */
-  onTimeline: boolean
-  selecting: boolean
-} & Pick<
-  React.ComponentProps<"button">,
-  "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onClick"
->) {
-  return (
-    // The box the picture fills, which the progress sits in.
-    <div className="@container relative">
-      <button
-        type="button"
-        className="st-hovlift"
-        aria-label={item.original_name}
-        aria-pressed={picked}
-        {...pressProps}
-        style={{
-          position: "relative",
-          display: "block",
-          width: "100%",
-          borderRadius: 11,
-          overflow: "hidden",
-          border: "1px solid var(--line)",
-          cursor: "grab",
-          background: "var(--panel)",
-          padding: 0,
-          touchAction: "none",
-          ...pickedOutline(picked),
-        }}
-      >
-        <video
-          src={item.playback_url}
-          muted
-          playsInline
-          preload="metadata"
-          style={{ display: "block", width: "100%" }}
-        />
-      </button>
-      <TileMarks item={item} onTimeline={onTimeline} selecting={selecting} />
-      <PreparationOverlay item={item} />
-    </div>
-  )
-}
-
-/** The ring round the tile showing in the player; an outline, so the tile keeps its size. */
-function pickedOutline(picked: boolean): React.CSSProperties {
-  return picked ? { outline: "2px solid var(--ink)", outlineOffset: 2 } : {}
-}
-
 // ---------------------------------------------------------------- Text ------
 
 const TEXT_PRESETS: {
@@ -1462,7 +1147,7 @@ const TEXT_PRESETS: {
     fontId: "inter",
     fontSize: 110,
     y: 0.28,
-    preview: { fontWeight: 700, fontSize: 18 },
+    preview: { fontWeight: 800, fontSize: 20 },
   },
   {
     label: "Bold Caption",
@@ -1476,7 +1161,7 @@ const TEXT_PRESETS: {
     fontId: "inter",
     fontSize: 48,
     y: 0.82,
-    preview: { fontWeight: 500, fontSize: 13, color: "var(--ink2)" },
+    preview: { fontWeight: 400, fontSize: 13, color: "var(--ink2)" },
   },
 ]
 
@@ -1494,6 +1179,7 @@ function TextPanel({
   const aspect = useEditorSelector((state) => state.aspect)
   const inset = usePlatformInset()
   const profile = useStickerProfile()
+  const [, setVideoTab] = useVideoPanelTab()
 
   function addBlur() {
     dispatch({ type: "ADD_OVERLAY", clip: newBlurClip(), atMs: clock.getTime() })
@@ -1583,9 +1269,10 @@ function TextPanel({
     })
   }
 
-  // The bar belongs to the project, so its settings show with no clip picked.
+  // The bar belongs to the whole video, so its settings are on the right panel's Summary, with no clip picked.
   function addProgressBar() {
     dispatch({ type: "SELECT_CLIP", clipId: null })
+    setVideoTab("summary")
     if (progressBar) {
       toast("This project already has a progress bar. Its settings are on the right.")
       return
@@ -1618,115 +1305,109 @@ function TextPanel({
     })
   }
 
-  // Each section is its own grey card, the same card the inspector on the
-  // right uses, so it can be shut and stays shut (Tyler, 5 Nov 2026).
+  // No cards: a small name over each group of grey tiles, as in Tyler's picture of 20 Dec 2026.
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
-      <InspectorCard storageId="video-elements-styles" title="Styles" icon={<TypeIcon />}>
-      <div className="mt-3" style={ELEMENT_GRID}>
-        {TEXT_PRESETS.map((preset) => (
-          <button
-            key={preset.label}
-            type="button"
-            className="st-hovcard"
-            onClick={() =>
-              addText(preset.label, preset.fontId, preset.fontSize, preset.y)
-            }
-            style={ELEMENT_BUTTON}
-          >
-            <span style={preset.preview}>{preset.label}</span>
-            <Plus size={14} style={{ color: "var(--mut)" }} />
-          </button>
-        ))}
-      </div>
-      </InspectorCard>
-
-      <InspectorCard storageId="video-elements-shapes" title="Shapes" icon={<Shapes />}>
-      <div className="mt-3" style={ELEMENT_GRID}>
-        {[
-          ...SHAPE_KINDS.map((kind) => ({
-            key: kind,
-            label: SHAPE_LABELS[kind],
-            onClick: () => addShape(kind),
-          })),
-          { key: "timer", label: "Timer", onClick: addTimer },
-          { key: "blur", label: "Blur", onClick: addBlur },
-          { key: "progress", label: "Progress bar", onClick: addProgressBar },
-        ].map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            className="st-hovcard"
-            onClick={item.onClick}
-            style={ELEMENT_BUTTON}
-          >
-            <span style={{ fontWeight: 500, fontSize: 13, color: "var(--ink2)" }}>
-              {item.label}
-            </span>
-            <Plus size={14} style={{ color: "var(--mut)" }} />
-          </button>
-        ))}
-      </div>
-      </InspectorCard>
-
-      <InspectorCard storageId="video-elements-social" title="Social" icon={<MessageCircleIcon />}>
-      <div className="mt-3" style={ELEMENT_GRID}>
-        {SOCIAL_KINDS.map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            className="st-hovcard"
-            onClick={() => addSocial(kind)}
-            style={ELEMENT_BUTTON}
-          >
-            <span style={{ fontWeight: 500, fontSize: 13, color: "var(--ink2)" }}>
-              {SOCIAL_LABELS[kind]}
-            </span>
-            <Plus size={14} style={{ color: "var(--mut)" }} />
-          </button>
-        ))}
-      </div>
-      </InspectorCard>
-
-      {/* Stickers are the owner's own shelf, so a guest gets no card. */}
-      {guest ? null : (
-        <InspectorCard storageId="video-elements-stickers" title="Stickers" icon={<StickerIcon />}>
-          <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)]">
-            <StickerShelf adding={adding} onAddingChange={onAddingChange} />
+    <div className="@container/elements p-3.75">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+        <PanelGroup title="Text styles">
+          <div className="grid gap-1.5">
+            {TEXT_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                className={cn(ELEMENT_TILE, "flex items-center justify-between gap-2 px-3 py-2.5 text-left")}
+                onClick={() => addText(preset.label, preset.fontId, preset.fontSize, preset.y)}
+              >
+                <span style={preset.preview}>{preset.label}</span>
+                <Plus aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            ))}
           </div>
-        </InspectorCard>
-      )}
+        </PanelGroup>
+
+        <PanelGroup title="Shapes">
+          <ElementTiles
+            items={[
+              ...SHAPE_KINDS.map((kind) => ({
+                label: SHAPE_LABELS[kind],
+                Icon: SHAPE_ICONS[kind],
+                onClick: () => addShape(kind),
+              })),
+              { label: "Timer", Icon: TimerIcon, onClick: addTimer },
+              { label: "Blur", Icon: GripIcon, onClick: addBlur },
+              { label: "Progress bar", Icon: ProgressBarIcon, onClick: addProgressBar },
+            ]}
+          />
+        </PanelGroup>
+
+        <PanelGroup title="Social">
+          <ElementTiles
+            items={SOCIAL_KINDS.map((kind) => ({
+              // The clip keeps its whole name, "Subscribe button".
+              label: kind === "subscribe" ? "Subscribe" : SOCIAL_LABELS[kind],
+              Icon: SOCIAL_ICONS[kind],
+              onClick: () => addSocial(kind),
+            }))}
+          />
+        </PanelGroup>
+
+        {/* Stickers are the owner's own shelf, so a guest gets none. */}
+        {guest ? null : (
+          <PanelGroup title="Stickers">
+            <StickerShelf adding={adding} onAddingChange={onAddingChange} />
+          </PanelGroup>
+        )}
+      </div>
     </div>
   )
 }
 
-/** One column of add buttons inside an Elements card. */
-const ELEMENT_GRID: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr)",
-  gap: 8,
+/** A grey tile to press, which darkens under the pointer. */
+const ELEMENT_TILE = cn(GREY_TILE_BUTTON, focusRing)
+
+const SHAPE_ICONS: Record<ShapeKind, LucideIcon> = { arrow: ArrowUpRightIcon, circle: CircleIcon }
+const SOCIAL_ICONS: Record<SocialKind, LucideIcon> = {
+  comment: MessageCircleIcon,
+  subscribe: BellIcon,
+  "link-in-bio": LinkIcon,
+}
+
+/** Three tiles a row, an icon over its name. Two in the panel at its narrowest, where three cut the names. */
+function ElementTiles({
+  items,
+}: {
+  items: { label: string; Icon: React.ComponentType<{ className?: string }>; onClick: () => void }[]
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-1.5 @[15rem]/elements:grid-cols-3">
+      {items.map(({ label, Icon, onClick }) => (
+        <button
+          key={label}
+          type="button"
+          className={cn(ELEMENT_TILE, "grid min-h-18 content-center justify-items-center gap-2 px-1 py-2")}
+          onClick={onClick}
+        >
+          <Icon className="size-4.5" />
+          <span className="text-center text-xs leading-tight font-medium">{label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** A bar part filled, which the icon set has none of. */
+function ProgressBarIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden className={className}>
+      <rect x="1.5" y="8" width="21" height="8" rx="4" />
+      <path d="M6 12h6" strokeWidth={3.5} strokeLinecap="round" />
+    </svg>
+  )
 }
 
 /**
- * One add button. Tighter than before the cards, because the card's own
- * padding already takes room from a narrow panel.
- */
-const ELEMENT_BUTTON: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: 8,
-  padding: "10px 12px",
-  // White on the grey card, as the inspector's fields are (Tyler, 5 Nov 2026).
-  background: "var(--background)",
-  border: "1px solid var(--line)",
-  borderRadius: 10,
-  cursor: "pointer",
-}
-
-/**
- * Media's Select, then Select all or Clear all while selecting: one icon at the end of the line over the files,
- * as the Videos tab's select is. `shownCount` is set when more files are still to load, since only the loaded
+ * Media's Select, then Select all or Clear all while selecting: one icon in the header, as the Videos tab's
+ * select is. `shownCount` is set when more files are still to load, since only the loaded
  * ones can be ticked (Polish/14 Part 23).
  */
 function MediaSelectButton({

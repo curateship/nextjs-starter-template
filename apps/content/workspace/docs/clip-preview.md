@@ -105,8 +105,8 @@ Built to Tyler's picture of 19 Dec 2026 ("clips preview ui"), top to bottom:
   2026: "The clip preview belongs to youtube section").
 - **The bar:** "4 clips" on the left, "0:00–0:12" on the right, and under them
   a block for each clip, as wide as the clip is long. No clips, no bar.
-- **Its cards are drawn as in the picture,** not as the other tools' grey
-  folding ones: Add from playhead is a plain light grey box, and Clips and
+- **Its cards are drawn as in the picture,** not as most tools' grey
+  folding ones (Captions' are drawn like these too): Add from playhead is a plain light grey box, and Clips and
   Recipe are white with an outline. None has an icon or folds. Grey folding
   cards were tried first, and Tyler said on 20 Dec 2026 "clip previews ui is
   not changed".

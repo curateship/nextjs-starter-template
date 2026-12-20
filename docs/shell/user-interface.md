@@ -302,6 +302,10 @@ Both are segmented controls, and both move the same way, from
   than "AI". `getBoundingClientRect` is wrong here: a control inside a dialog is
   first measured while the dialog is still scaling up, and the rect would come
   back shrunk.
+- The pill is solid from its first frame and never fades in. Until 20 Dec 2026
+  it faded in while the chosen button's own background faded out, so a tab row
+  or an editor's rail blinked each time it was drawn (Tyler: "this voice tab
+  flickers", "this rail border flashes", "fix the flicker in shell too").
 - The first placement jumps, and only later moves slide. Without that, the pill
   flies in from the left edge every time a screen with tabs opens.
 - The server cannot measure anything, so until the browser has placed the pill

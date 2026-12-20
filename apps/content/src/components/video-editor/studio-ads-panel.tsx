@@ -1,6 +1,5 @@
 import * as React from "react"
 import { isString, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import {
   ChevronRightIcon,
   ClipboardCopyIcon,
@@ -8,6 +7,7 @@ import {
   ImagesIcon,
   Loader2Icon,
   MicIcon,
+  MinusIcon,
   PlusIcon,
   RepeatIcon,
   SparklesIcon,
@@ -15,8 +15,6 @@ import {
   TriangleAlertIcon,
   TypeIcon,
   UploadIcon,
-  ClapperboardIcon,
-  MegaphoneIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -25,9 +23,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { FoldingMenu, MenuAction, useOpenSections } from "@/components/shared/folding-menu"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Select,
   SelectContent,
@@ -37,7 +33,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Hint } from "@/components/video-assets/hint"
-import { ToolCard } from "@/components/video-editor/tool-panel-frame"
+import { OUTLINED_CARD_X, OutlinedCard, ToolBody, ToolPanelFrame } from "@/components/video-editor/tool-panel-frame"
 import { AdReadDialog } from "@/components/video-editor/ad-read-dialog"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
 import {
@@ -76,7 +72,6 @@ import {
   adLoad,
   adsOf,
   clipAdTemplate,
-  formatAdLength,
   layAd,
   lengthForPlacing,
   matchedVolume,
@@ -91,17 +86,17 @@ import {
   type AdTemplate,
   type TextAdLook,
 } from "@/lib/video/ads"
-import { editorId, loadMediaDurationMs } from "@/lib/video/timeline-utils"
+import { editorId, formatClock, loadMediaDurationMs } from "@/lib/video/timeline-utils"
 import { cn } from "@/lib/utils"
-import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 
 /**
  * The Ads panel (`workspace/docs/ads.md`): your ads shelf, placing an ad in
  * equal parts or where viewers stay, a text ad over the video, and what the
  * video's ads add up to. Everything it does to the timeline is one undo step.
+ * Laid out as in Tyler's picture of 20 Dec 2026.
  */
 
-type Busy = "place" | "start" | "end" | "swap" | "add" | "write" | "upload" | null
+type Busy = "place" | "swap" | "add" | "write" | "upload" | null
 
 const STANDARD_LOOK = "standard"
 
@@ -113,11 +108,14 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
   const [shelf, setShelf] = React.useState<AdsShelf | null>(null)
   const [loadFailed, setLoadFailed] = React.useState(false)
   const [refresh, setRefresh] = React.useState(0)
-  const [pickedId, setPickedId] = React.useState<string | null>(null)
+  // The ad whose placing options show: the first one until another is pressed, null once they are folded away.
+  const [pickedByHand, setPickedId] = React.useState<string | null | undefined>(undefined)
   const [countDraft, setCountDraft] = React.useState<string | null>(null)
   // Where ads go and the look picked are kept per person (coming-back.md).
   const owner = useKeptOwner()
   const [where, setWhere] = useKept<"equal" | "viewers">(keptKey("ads-where", owner), "equal", oneOf(["equal", "viewers"]))
+  // The very start or end is picked for this visit only: kept, each Place ad later on would add one more there.
+  const [edge, setEdge] = React.useState<"start" | "end" | null>(null)
   const [busy, setBusy] = React.useState<Busy>(null)
   const [removingId, setRemovingId] = React.useState<string | null>(null)
   const [words, setWords] = React.useState("")
@@ -167,6 +165,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
   }, [])
 
   const ads = shelf?.ads ?? []
+  const pickedId = pickedByHand === undefined ? (ads[0]?.id ?? null) : pickedByHand
   const picked = ads.find((ad) => ad.id === pickedId) ?? null
   const rules = shelf?.rules
   const placingMs = lengthForPlacing(tracks)
@@ -300,7 +299,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
 
   function placeAtEdge(edge: "start" | "end") {
     if (!picked) return
-    void run(edge, async () => {
+    void run("place", async () => {
       const template = await templateFor(picked)
       apply(placeAdAtEdge(store.getSnapshot().state.tracks, template, edge, editorId))
     })
@@ -314,6 +313,11 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
         swapAds(store.getSnapshot().state.tracks, from.id, template, editorId)
       )
     })
+  }
+
+  function stepCount(by: number) {
+    const now = Number.parseInt(count, 10)
+    setCountDraft(String(Math.min(MAX_ADS_PLACED, Math.max(0, (Number.isFinite(now) ? now : suggested) + by))))
   }
 
   function removeAll() {
@@ -362,7 +366,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
     setRemovingId(ad.id)
     try {
       await removeFromShelf(ad.id)
-      if (pickedId === ad.id) setPickedId(null)
+      if (pickedId === ad.id) setPickedId(undefined)
       await reloadShelf()
     } catch (error) {
       showErrorToast(getAdsErrorMessage(error))
@@ -453,51 +457,156 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
   // What drops down under the picked shelf ad (Tyler, 4 Nov 2026: "this
   // should be an option that drops down after clicking the ad").
   const placeOptions = (
-    <div className="grid gap-4">
-      {/* A picker rather than two tabs: "Where viewers stay" alone is wider
-          than the panel when it opens at its narrowest. */}
-      <div className="grid gap-2">
-        <Label htmlFor="ads-where">Where</Label>
-        <Select value={where} onValueChange={(value) => setWhere(value as typeof where)}>
-          <SelectTrigger id="ads-where" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="equal">Equal parts</SelectItem>
-            <SelectItem value="viewers">Where viewers stay</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={busy !== null} onClick={place}>
-          {busy === "place" ? <Loader2Icon className="animate-spin" /> : null}
-          Place ads
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy !== null}
-          onClick={() => placeAtEdge("start")}
-        >
-          At the start
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy !== null}
-          onClick={() => placeAtEdge("end")}
-        >
-          At the end
-        </Button>
-      </div>
+    <div className="flex flex-wrap gap-2">
+      {/* A picker rather than tabs: "Where viewers stay" alone is wider than the panel when it opens at its narrowest. */}
+      <Select
+        value={edge ?? where}
+        onValueChange={(value) => {
+          if (value === "start" || value === "end") return setEdge(value)
+          setEdge(null)
+          setWhere(value as typeof where)
+        }}
+      >
+        <SelectTrigger aria-label="Where" className="min-w-32 flex-1">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="equal">Equal parts</SelectItem>
+          <SelectItem value="viewers">Where viewers stay</SelectItem>
+          <SelectItem value="start">At the start</SelectItem>
+          <SelectItem value="end">At the end</SelectItem>
+        </SelectContent>
+      </Select>
+      <Button
+        type="button"
+        variant="secondary"
+        className="grow @[16rem]/tool-body:grow-0"
+        disabled={busy !== null}
+        onClick={() => (edge ? placeAtEdge(edge) : place())}
+      >
+        {busy === "place" ? <Loader2Icon className="animate-spin" /> : null}
+        {edge ? "Place ad" : "Place ads"}
+      </Button>
     </div>
   )
 
+  // Adds a text ad, a sponsor clip, one from the media library or an AI read (Tyler, 4 Nov 2026: "Put the add
+  // text add to the + dropdown"). It is the heading's button again since 20 Dec 2026, from his picture.
+  const addAnAd = (
+    <FoldingMenu
+      label="Add an ad"
+      open={addOpen}
+      onOpenChange={setAddOpen}
+      // Over the video, not the left menu (the UI standard, for a menu in a left panel).
+      align="start"
+      trigger={
+        <Button type="button" className="w-full" disabled={busy === "upload"}>
+          {busy === "upload" ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
+          Add an ad
+        </Button>
+      }
+    >
+      {/* Drawn like the actions under it, an icon and a name, and folds
+          open to the text ad's fields (Tyler, 4 Nov 2026: "fix ui"). */}
+      <Collapsible open={shown.has("text")} onOpenChange={() => toggle("text")}>
+        <CollapsibleTrigger asChild>
+          <Button type="button" variant="ghost" className="w-full justify-start text-[13px] font-normal">
+            <TypeIcon />
+            Text ad
+            <ChevronRightIcon
+              aria-hidden
+              className={cn(
+                "ml-auto text-muted-foreground transition-transform",
+                shown.has("text") && "rotate-90"
+              )}
+            />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="p-2 text-sm">
+        <div className="grid gap-4">
+          <div className="grid gap-2">
+            <Label htmlFor="ads-text">Words</Label>
+            <Textarea
+              id="ads-text"
+              rows={1}
+              maxLength={Math.max(TEXT_AD_MAX, AD_ABOUT_MAX)}
+              value={words}
+              placeholder="Try Brightly free for 30 days, code TYLER"
+              onChange={(event) => setWords(event.target.value)}
+            />
+            <LengthCounter length={words.length} max={Math.max(TEXT_AD_MAX, AD_ABOUT_MAX)} />
+            <p className="text-xs text-muted-foreground">
+              Along the bottom for 8 seconds. Or type a few words about the product and
+              press Write with AI.
+            </p>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="ads-look">Look</Label>
+            <div className="flex items-center gap-2">
+              <Select value={lookId} onValueChange={setLookId}>
+                <SelectTrigger id="ads-look" className="min-w-0 flex-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={STANDARD_LOOK}>Standard</SelectItem>
+                  {(shelf?.looks ?? []).map((saved) => (
+                    <SelectItem key={saved.id} value={saved.id}>
+                      {saved.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {lookId !== STANDARD_LOOK ? (
+                <Hint label="Forget this look">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Forget this look"
+                    onClick={() => void forgetLook(lookId)}
+                  >
+                    <Trash2Icon />
+                  </Button>
+                </Hint>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" onClick={() => closeAnd(textAdAtPlayhead)}>
+              Add at playhead
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy !== null}
+              onClick={saveTextToShelf}
+            >
+              Save to shelf
+            </Button>
+            <Button type="button" variant="outline" disabled={busy !== null} onClick={writeWithAi}>
+              {busy === "write" ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
+              {withEstimate("Write with AI", writeCents)}
+            </Button>
+          </div>
+        </div>
+        </CollapsibleContent>
+      </Collapsible>
+
+      <MenuAction icon={<UploadIcon />} onClick={() => closeThen(() => fileRef.current?.click())}>
+        Upload a sponsor clip
+      </MenuAction>
+      <MenuAction icon={<ImagesIcon />} onClick={() => closeThen(() => setPicking(true))}>
+        From your media
+      </MenuAction>
+      <MenuAction icon={<SparklesIcon />} onClick={() => closeThen(() => setReadOpen(true))}>
+        AI sponsor read
+      </MenuAction>
+    </FoldingMenu>
+  )
+
+  const body = cn("grid grid-cols-[minmax(0,1fr)] gap-4 py-4", OUTLINED_CARD_X)
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Nothing in the heading but the name: what the ⋮ held is the This video card (Tyler, 8 Dec 2026, of
-          the ⋮: "remove the 3 dot dropdown ui. therees not enough things to require this"). */}
-      <EditorPanelHeader back={back} title="Ads" />
       <input
         ref={fileRef}
         type="file"
@@ -509,251 +618,148 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
         }}
       />
 
-      <ScrollArea className="min-h-0 flex-1">
-        {/* Flush, as every tool's cards sit (tool-panel-frame.tsx; Tyler, 9 Dec 2026: "left panels too"). */}
-        <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER)}>
-          {/* The grey card every tool's groups are in (tool-panel-frame.tsx, Polish/11 Part 14). */}
-          <ToolCard
-            icon={<MegaphoneIcon />}
-            id="tools-ads-shelf"
-            title={`Your ads${shelf ? ` · ${ads.length}` : ""}`}
-            description={shelf !== null && !loadFailed && !ads.length ? "No ads yet. Each one stays here for every video." : undefined}
-          >
-            {loadFailed ? (
-              <ErrorRow
-                message="Your ads could not be loaded."
-                onRetry={() => setRefresh((n) => n + 1)}
-                className="py-4"
-              />
-            ) : shelf === null ? null : ads.length ? (
-              <ul className="grid gap-2">
-                {ads.map((ad) => (
-                  <AdRow
-                    key={ad.id}
-                    ad={ad}
-                    picked={ad.id === pickedId}
-                    busy={removingId === ad.id}
-                    dragProps={dragHandlers(ad)}
-                    onPick={() => setPickedId(ad.id === pickedId ? null : ad.id)}
-                    onAdd={() => addAt(ad, clock.getTime())}
-                    onRemove={() => void takeOff(ad)}
-                  >
-                    {placeOptions}
-                  </AdRow>
-                ))}
-              </ul>
-            ) : (
-              // With no ads, the card's note says so, and Add an ad sits under it (Polish/11 Part 12).
-              null
-            )}
-            {/* The + used to sit in the heading as an icon. With its words it does not fit beside the
-                arrow at the panel's narrowest, so it is the card's button (Tyler, 8 Dec 2026: "the icons in
-                header need text too. also if it doesnt belong in the header then put them in the card").
-                It adds a text ad, a sponsor clip, one from the media library or an AI read (Tyler, 4 Nov
-                2026: "Put the add text add to the + dropdown"). Placing drops down under the ad picked. */}
-            <FoldingMenu
-              label="Add an ad"
-              open={addOpen}
-              onOpenChange={setAddOpen}
-              trigger={
-                <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={busy === "upload"}>
-                  {busy === "upload" ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
-                  Add an ad
-                </Button>
-              }
-            >
-              {/* Drawn like the actions under it, an icon and a name, and folds
-                  open to the text ad's fields (Tyler, 4 Nov 2026: "fix ui"). */}
-              <Collapsible open={shown.has("text")} onOpenChange={() => toggle("text")}>
-                <CollapsibleTrigger asChild>
-                  <Button type="button" variant="ghost" className="w-full justify-start text-[13px] font-normal">
-                    <TypeIcon />
-                    Text ad
-                    <ChevronRightIcon
-                      aria-hidden
-                      className={cn(
-                        "ml-auto text-muted-foreground transition-transform",
-                        shown.has("text") && "rotate-90"
-                      )}
-                    />
-                  </Button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="p-2 text-sm">
-                <div className="grid gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="ads-text">Words</Label>
-                    <Textarea
-                      id="ads-text"
-                      rows={1}
-                      maxLength={Math.max(TEXT_AD_MAX, AD_ABOUT_MAX)}
-                      value={words}
-                      placeholder="Try Brightly free for 30 days, code TYLER"
-                      onChange={(event) => setWords(event.target.value)}
-                    />
-                    <LengthCounter length={words.length} max={Math.max(TEXT_AD_MAX, AD_ABOUT_MAX)} />
-                    <p className="text-xs text-muted-foreground">
-                      Along the bottom for 8 seconds. Or type a few words about the product and
-                      press Write with AI.
-                    </p>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="ads-look">Look</Label>
-                    <div className="flex items-center gap-2">
-                      <Select value={lookId} onValueChange={setLookId}>
-                        <SelectTrigger id="ads-look" className="min-w-0 flex-1">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={STANDARD_LOOK}>Standard</SelectItem>
-                          {(shelf?.looks ?? []).map((saved) => (
-                            <SelectItem key={saved.id} value={saved.id}>
-                              {saved.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {lookId !== STANDARD_LOOK ? (
-                        <Hint label="Forget this look">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Forget this look"
-                            onClick={() => void forgetLook(lookId)}
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </Hint>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" onClick={() => closeAnd(textAdAtPlayhead)}>
-                      Add at playhead
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={busy !== null}
-                      onClick={saveTextToShelf}
+      <ToolPanelFrame back={back} title="Ads" mainAction={addAnAd}>
+        <ToolBody>
+          <OutlinedCard title="Your ads" count={ads.length || undefined}>
+            <div className={body}>
+              {loadFailed ? (
+                <ErrorRow
+                  message="Your ads could not be loaded."
+                  onRetry={() => setRefresh((n) => n + 1)}
+                  className="py-4"
+                />
+              ) : shelf === null ? null : ads.length ? (
+                <ul className="grid gap-4">
+                  {ads.map((ad) => (
+                    <AdRow
+                      key={ad.id}
+                      ad={ad}
+                      picked={ad.id === pickedId}
+                      busy={removingId === ad.id}
+                      dragProps={dragHandlers(ad)}
+                      onPick={() => setPickedId(ad.id === pickedId ? null : ad.id)}
+                      onAdd={() => addAt(ad, clock.getTime())}
+                      onRemove={() => void takeOff(ad)}
                     >
-                      Save to shelf
-                    </Button>
-                    <Button type="button" variant="outline" disabled={busy !== null} onClick={writeWithAi}>
-                      {busy === "write" ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-                      {withEstimate("Write with AI", writeCents)}
-                    </Button>
-                  </div>
-                </div>
-                </CollapsibleContent>
-              </Collapsible>
-
-              <MenuAction icon={<UploadIcon />} onClick={() => closeThen(() => fileRef.current?.click())}>
-                Upload a sponsor clip
-              </MenuAction>
-              <MenuAction icon={<ImagesIcon />} onClick={() => closeThen(() => setPicking(true))}>
-                From your media
-              </MenuAction>
-              <MenuAction icon={<SparklesIcon />} onClick={() => closeThen(() => setReadOpen(true))}>
-                AI sponsor read
-              </MenuAction>
-            </FoldingMenu>
-          </ToolCard>
-          <ToolCard icon={<ClapperboardIcon />} id="tools-ads-this-video" title="This video">
-            {/* How many ads the video gets is about the video, not one ad (Tyler, 4 Nov 2026). Place ads on a
-                shelf ad uses it. */}
-<div className="grid gap-2">
-              <Label htmlFor="ads-count">Ads in this video</Label>
-              <Input
-                id="ads-count"
-                type="number"
-                min={0}
-                max={MAX_ADS_PLACED}
-                className="w-20"
-                value={count}
-                onChange={(event) => setCountDraft(event.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Settings suggests {suggested} for a video this long.
-              </p>
+                      {placeOptions}
+                    </AdRow>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">No ads yet. Each one stays here for every video.</p>
+              )}
             </div>
-{load.count ? (
-              <div className="grid gap-4">
-                <p>
-                  {load.count} {load.count === 1 ? "ad" : "ads"}, {formatAdLength(load.adMs)} of
-                  a {formatAdLength(load.videoMs)} video
-                </p>
-                {load.tooMany ? (
-                  <p className="flex items-start gap-2 text-destructive">
-                    <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-                    That is more than {rules?.limitPercent ?? 15} out of every 100 seconds, the
-                    limit in Settings.
+          </OutlinedCard>
+
+          <OutlinedCard title="This video">
+            <div className={body}>
+              {/* How many ads the video gets is about the video, not one ad (Tyler, 4 Nov 2026). Place ads on a
+                  shelf ad uses it. */}
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <div className="grid gap-1">
+                  <Label htmlFor="ads-count">Ads in this video</Label>
+                  <p className="text-xs text-muted-foreground">Settings suggests {suggested}</p>
+                </div>
+                <div className="flex h-8 shrink-0 items-center rounded-lg bg-muted focus-within:ring-3 focus-within:ring-ring/50">
+                  <Button type="button" variant="ghost" size="icon" aria-label="One ad fewer" onClick={() => stepCount(-1)}>
+                    <MinusIcon />
+                  </Button>
+                  <input
+                    id="ads-count"
+                    inputMode="numeric"
+                    className="w-8 bg-transparent text-center text-sm font-semibold tabular-nums outline-none"
+                    value={count}
+                    onChange={(event) => setCountDraft(event.target.value)}
+                  />
+                  <Button type="button" variant="ghost" size="icon" aria-label="One ad more" onClick={() => stepCount(1)}>
+                    <PlusIcon />
+                  </Button>
+                </div>
+              </div>
+              {load.count ? (
+                <>
+                  <p className="text-sm text-muted-foreground tabular-nums [&_b]:font-medium [&_b]:text-foreground">
+                    <b>
+                      {load.count} {load.count === 1 ? "ad" : "ads"}
+                    </b>{" "}
+                    placed · <b>{adTime(load.adMs)}</b> of ads · <b>{formatClock(load.videoMs)}</b> video
                   </p>
-                ) : null}
-                {breaks.times ? (
-                  <div className="grid gap-2">
-                    <Button type="button" variant="outline" className="justify-self-start" onClick={copyBreakTimes}>
-                      <ClipboardCopyIcon />
-                      Copy ad break times
-                    </Button>
-                    {breaks.tooShort ? (
-                      <p className="text-xs text-muted-foreground">
-                        YouTube only allows ad breaks in videos 8 minutes or longer.
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-                {picked && swappable.length ? (
-                  <div className="grid gap-2">
-                    <Label htmlFor="ads-swap">Swap for {picked.name}</Label>
-                    <div className="flex items-center gap-2">
-                      <Select value={swapFromId ?? ""} onValueChange={setSwapFromId}>
-                        <SelectTrigger id="ads-swap" className="min-w-0 flex-1">
-                          <SelectValue placeholder="Every ad of" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {swappable.map((ad) => (
-                            <SelectItem key={ad.id} value={ad.id}>
-                              Every {ad.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                  {load.tooMany ? (
+                    <p className="flex items-start gap-2 text-destructive">
+                      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
+                      That is more than {rules?.limitPercent ?? 15} out of every 100 seconds, the
+                      limit in Settings.
+                    </p>
+                  ) : null}
+                  {breaks.times ? (
+                    <div className="grid gap-2">
                       <Button
                         type="button"
                         variant="outline"
-                        disabled={busy !== null || !swapFrom}
-                        onClick={() =>
-                          closeAnd(() => {
-                            if (swapFrom) swapAdsFrom(swapFrom)
-                          })
-                        }
+                        // Its words take a second line at the panel's narrowest, where they are wider than the card.
+                        className="h-auto min-h-8 max-w-full justify-self-start py-1 text-left whitespace-normal"
+                        onClick={copyBreakTimes}
                       >
-                        {busy === "swap" ? <Loader2Icon className="animate-spin" /> : <RepeatIcon />}
-                        Swap
+                        <ClipboardCopyIcon />
+                        Copy ad break times
                       </Button>
+                      {breaks.tooShort ? (
+                        <p className="text-xs text-muted-foreground">
+                          YouTube only allows ad breaks in videos 8 minutes or longer.
+                        </p>
+                      ) : null}
                     </div>
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">None placed yet.</p>
-            )}
-            {load.count ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="justify-self-start text-destructive"
-                onClick={removeAll}
-              >
-                <Trash2Icon />
-                Take every ad off
-              </Button>
-            ) : null}
-          </ToolCard>
-        </div>
-      </ScrollArea>
+                  ) : null}
+                  {picked && swappable.length ? (
+                    <div className="grid gap-2">
+                      <Label htmlFor="ads-swap">Swap for {picked.name}</Label>
+                      <div className="flex items-center gap-2">
+                        <Select value={swapFromId ?? ""} onValueChange={setSwapFromId}>
+                          <SelectTrigger id="ads-swap" className="min-w-0 flex-1">
+                            <SelectValue placeholder="Every ad of" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {swappable.map((ad) => (
+                              <SelectItem key={ad.id} value={ad.id}>
+                                Every {ad.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={busy !== null || !swapFrom}
+                          onClick={() =>
+                            closeAnd(() => {
+                              if (swapFrom) swapAdsFrom(swapFrom)
+                            })
+                          }
+                        >
+                          {busy === "swap" ? <Loader2Icon className="animate-spin" /> : <RepeatIcon />}
+                          Swap
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    // Its icon lines up with the words above it.
+                    className="-ml-1 justify-self-start px-1 text-destructive hover:text-destructive"
+                    onClick={removeAll}
+                  >
+                    <Trash2Icon />
+                    Take every ad off
+                  </Button>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">None placed yet.</p>
+              )}
+            </div>
+          </OutlinedCard>
+        </ToolBody>
+      </ToolPanelFrame>
       {ghost}
 
       <AdReadDialog
@@ -766,6 +772,11 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
       <MediaPicker open={picking} onOpenChange={setPicking} onSelectMedia={addFromLibrary} />
     </div>
   )
+}
+
+/** "8 s" under a minute, "1:30" from a minute up. */
+function adTime(ms: number) {
+  return ms < 59_500 ? `${Math.round(ms / 1000)} s` : formatClock(ms)
 }
 
 function adKind(ad: ShelfAd) {
@@ -800,23 +811,26 @@ function AdRow({
 }) {
   const { Icon, label } = adKind(ad)
   return (
-    <li className={cn("grid rounded-lg border", picked && "border-primary")}>
+    <li className="grid grid-cols-[minmax(0,1fr)] gap-3">
       {/* The row picks the ad and drags it; the drag captures the pointer, so
         the click arrives on the row rather than on the name. */}
     <div
       {...dragProps}
       onClick={onPick}
-      className="grid cursor-grab touch-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1 p-1 select-none active:cursor-grabbing"
+      className="grid cursor-grab touch-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1 select-none active:cursor-grabbing"
     >
       <button
         type="button"
         aria-expanded={picked}
         aria-label={`Place ${ad.name}`}
-        className="flex min-w-0 items-center gap-2 rounded-md p-1 text-left"
+        className="flex min-w-0 items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <Icon className="size-4 shrink-0 text-muted-foreground" />
+        {/* Left out at the panel's narrowest, where the name needs its room. */}
+        <span className="hidden size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground @[16rem]/tool-body:grid">
+          <Icon className="size-4" />
+        </span>
         <span className="grid min-w-0">
-          <span className="truncate text-xs font-medium">{ad.name}</span>
+          <span className="truncate text-sm font-medium">{ad.name}</span>
           <span className="truncate text-xs text-muted-foreground">{label}</span>
         </span>
       </button>
@@ -852,7 +866,7 @@ function AdRow({
         </Button>
       </Hint>
     </div>
-    {picked && children ? <div className="border-t p-3">{children}</div> : null}
+    {picked ? children : null}
     </li>
   )
 }

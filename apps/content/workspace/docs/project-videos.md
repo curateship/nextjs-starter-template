@@ -66,7 +66,14 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   row is shaded.
 - **Clicking a row:** saves the open video's last edit, then opens the other
   one in the player.
-- **The header:** the rail's icon, the title and the count, then three
+- **The heading** is the project's name and "videos", such as "Strolling
+  Toronto videos" (Tyler, 20 Dec 2026: "should be changed to "Projectname
+  videos""). A long name is cut with "…" and "videos" stays whole. It is
+  "Videos" alone for videos in no project and in a narrow panel. As the panel
+  narrows the rail's icon steps aside first, then the count. The menu button still says Videos.
+- **The count** is in a grey pill (Tyler, 20 Dec 2026: "add a bg to the
+  amount"), here and in the Carousels tab.
+- **The header:** the rail's icon, the heading and the count, then three
   icons, 8px apart: Select, filter and +. Select (a list with ticks) turns on
   the tick boxes and is shaded while they are on; a second press turns them
   off. The list has no search (Tyler, 17 Dec 2026: "remove search function

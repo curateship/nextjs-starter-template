@@ -19,7 +19,7 @@ import { DISK_WAIT_MS, isDiskFullError } from "@/server/video/disk-space"
 import { FFMPEG_PROGRESS_ARGS, progressSeconds } from "@/server/video/ffmpeg"
 import { fileCache, type CachedFile } from "@/server/video/file-cache"
 import { inputArgs } from "@/server/video/render-sources"
-import { SteadyFailure, steadyFailure } from "@/server/video/steady-copies"
+import { STEADY_NO_TOOL_MESSAGE, SteadyFailure, steadyFailure, steadyFfmpeg, steadySmoothing } from "@/server/video/steady-copies"
 import { BIG_FILE_BYTES } from "@/server/video/sound-source"
 import { resolveProxyConcurrency } from "@/server/video/media-worker-config"
 import { projectThumbnailTick } from "@/server/video/project-thumbnails"
@@ -879,30 +879,18 @@ async function buildProxy(job: ClaimedJob, workDir: string) {
 }
 
 /**
- * Whether this server's ffmpeg has the two-pass steadying filters. Homebrew's
- * and some Alpine builds leave libvidstab out, and `deshake` is then used
- * instead (steady-shaky-footage.md). Asked once per process.
- */
-let vidstabAnswer: Promise<boolean> | null = null
-function hasVidstab() {
-  vidstabAnswer ??= runCommand("ffmpeg", ["-hide_banner", "-filters"], 30_000)
-    .then((filters) => /\bvidstabdetect\b/.test(filters))
-    .catch(() => false)
-  return vidstabAnswer
-}
-
-/**
  * A steadied copy of the part of a video a clip plays (steady-shaky-footage.md,
  * steady-span.ts), at most 1080 pixels on its shorter side, which is as big
  * as an export draws, with a keyframe every second so the editor can scrub
  * it. The part is read straight from storage, so a 20 minute 4K original is
  * never downloaded for a 3 second clip; a copy of the whole file, for a
- * looped clip, reads the file whole. With libvidstab it is two passes over
+ * looped clip, reads the file whole. It is two passes of libvidstab over
  * the same part: the first finds how the camera shook, the second takes that
- * out and grows the picture just enough to hide the moving edges. Without
- * it, `deshake` does both in one pass.
+ * out and grows the picture just enough to hide the moving edges.
  */
 async function buildSteadyCopy(job: ClaimedJob, workDir: string) {
+  const ffmpeg = await steadyFfmpeg((command) => runCommand(command, ["-hide_banner", "-filters"], 30_000))
+  if (!ffmpeg) throw new SteadyFailure(STEADY_NO_TOOL_MESSAGE)
   const part = (
     await db.execute(sql`select from_ms, to_ms from video_media_steady_copies where id = ${job.key}`)
   ).rows[0] as { from_ms: number | null; to_ms: number | null } | undefined
@@ -936,19 +924,15 @@ async function buildSteadyCopy(job: ClaimedJob, workDir: string) {
     const pass = async (args: string[]) => {
       const began = Date.now()
       try {
-        await runCommand("ffmpeg", args, timeoutMs)
+        await runCommand(ffmpeg, args, timeoutMs)
       } catch (error) {
         throw steadyFailure(error, timeoutMs, Date.now() - began)
       }
     }
     const transforms = join(workDir, "transforms.trf")
-    const vidstab = await hasVidstab()
-    if (vidstab) {
-      await pass(["-y", ...input, "-map", "0:v:0", "-vf", `vidstabdetect=shakiness=6:accuracy=12:result=${transforms}`, "-f", "null", "-"])
-    }
-    const steady = vidstab
-      ? `vidstabtransform=input=${transforms}:smoothing=15:optzoom=1,unsharp=5:5:0.8:3:3:0.4`
-      : "deshake"
+    const frameRate = await probeFrameRate(source.path).catch(() => null)
+    await pass(["-y", ...input, "-map", "0:v:0", "-vf", `vidstabdetect=shakiness=6:accuracy=12:result=${transforms}`, "-f", "null", "-"])
+    const steady = `vidstabtransform=input=${transforms}:smoothing=${steadySmoothing(frameRate)}:optzoom=1,unsharp=5:5:0.8:3:3:0.4`
     // Made from the original, so HDR footage is converted here too (hdr-footage.md).
     const toneMap = await toneMapFor(await probeHdr(source.path))
     const outputPath = join(workDir, "steady.mp4")

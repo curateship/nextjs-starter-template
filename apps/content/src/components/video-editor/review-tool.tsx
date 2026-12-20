@@ -1,5 +1,5 @@
 import * as React from "react"
-import { AudioLinesIcon, CheckIcon, Loader2Icon, PlayIcon, RotateCcw, ScanSearchIcon, ScissorsIcon, Volume1Icon, WavesIcon } from "lucide-react"
+import { AudioLinesIcon, CheckIcon, Loader2Icon, PlayIcon, RotateCcw, ScanSearchIcon, ScissorsIcon, Volume1Icon, Volume2Icon, WavesIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -12,13 +12,11 @@ import { useWalkEditSettings } from "@/components/video-editor/use-walk-edit-set
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { COVER_NO_ROOM, layCover, nextCover } from "@/lib/video/cover-music"
-import { countKinds, REVIEW_KIND_LABELS, rowsToCheck, toCheckWords, type ReviewKind, type ReviewRow } from "@/lib/video/review-list"
+import { countKinds, LOWERED_VOLUME, REVIEW_KIND_LABELS, rowsToCheck, toCheckWords, type ReviewKind, type ReviewRow } from "@/lib/video/review-list"
 import { asSentence } from "@/lib/video/as-sentence"
 import { sourceMsAt } from "@/lib/video/clip-playback"
 import { formatClock } from "@/lib/video/timeline-utils"
-
-/** How loud a loud burst plays after Lower: a quarter of its level, about 12 dB down. */
-const LOWERED_VOLUME = 0.25
+import type { SteadyCopyState } from "@/lib/api/video/steady-copies"
 
 /** The dot beside each kind. Music, Loud and Shaky are Tyler's picture of 19 Dec 2026. */
 const KIND_DOTS: Record<ReviewKind, string> = {
@@ -51,6 +49,15 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
   // The last row of the picked kind went (cut, or kept), so the list goes back to All.
   if (picked && !kinds.some(([kind]) => kind === picked)) setPicked(null)
   const shown = picked ? rows.filter((row) => row.kind === picked) : rows
+  const steadied = React.useMemo(
+    () => tracks.flatMap((track) => track.clips.filter((clip) => clip.kind === "video" && clip.steady && clip.mediaId)),
+    [tracks]
+  )
+  const steadyStates = useSteadyCopies(steadied)
+  const steadyOf = (row: ReviewRow) => {
+    const clip = row.steadied ? steadied.find((each) => each.id === row.clipId) : undefined
+    return clip ? (steadyStates.get(clipSteadyKey(clip))?.status ?? "preparing") : undefined
+  }
 
   function cut(row: ReviewRow) {
     if (store.refuseIfLocked()) return
@@ -66,7 +73,7 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
   }
   function change(row: ReviewRow, patch: { volume?: number; steady?: boolean }) {
     if (!row.clipId || store.refuseIfLocked()) return
-    dispatch({ type: "REVIEW_PATCH", clipId: row.clipId, startMs: row.startMs, endMs: row.endMs, patch, key: row.key })
+    dispatch({ type: "REVIEW_PATCH", clipId: row.clipId, startMs: row.startMs, endMs: row.endMs, patch })
   }
   function cover(row: ReviewRow) {
     const scan = files.find((file) => file.mediaId === clipFor(tracks, row)?.mediaId)?.state
@@ -103,7 +110,7 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
               </p>
             ) : null}
             <ScanStatus files={files} />
-            <SteadyStatus tracks={tracks} />
+            <SteadyStatus clips={steadied} states={steadyStates} listed={new Set(rows.flatMap((row) => (row.steadied && row.clipId ? [row.clipId] : [])))} />
             {rows.length ? (
               <>
                 <div role="group" aria-label="Which kinds" className="flex flex-wrap gap-2">
@@ -114,17 +121,24 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
                 </div>
                 {/* Out to the panel's edges, past the body's 15px, so each line runs the panel's whole width. */}
                 <ul className="-mx-3.75 border-t">
-                  {shown.map((row) => (
+                  {shown.map((row, index) => (
                     <ReviewRowItem
-                      key={row.key}
+                      // A find a cut runs through is a row for each piece, all with the find's one key.
+                      key={`${row.key}#${shown.slice(0, index).filter((before) => before.key === row.key).length}`}
                       row={row}
+                      steady={steadyOf(row)}
                       clip={clipFor(tracks, row)}
                       onPlay={() => play(row)}
                       onCut={() => cut(row)}
                       onKeep={() => keep(row)}
-                      onLower={(row.kind === "loud" || row.kind === "music") && row.clipId ? () => change(row, { volume: LOWERED_VOLUME }) : undefined}
-                      onCover={row.kind === "music" && row.clipId ? () => cover(row) : undefined}
-                      onSteady={row.kind === "shaky" && row.clipId ? () => change(row, { steady: true }) : undefined}
+                      onLower={
+                        (row.kind === "loud" || row.kind === "music") && row.clipId
+                          ? () => change(row, { volume: row.lowered ? 1 : LOWERED_VOLUME })
+                          : undefined
+                      }
+                      // A cover plays at its footage's level, so lowered music goes back to full volume first.
+                      onCover={row.kind === "music" && row.clipId && !row.lowered ? () => cover(row) : undefined}
+                      onSteady={row.kind === "shaky" && row.clipId ? () => change(row, { steady: row.steadied ? undefined : true }) : undefined}
                     />
                   ))}
                 </ul>
@@ -207,18 +221,13 @@ function ScanStatus({ files }: { files: FileScan[] }) {
 }
 
 /**
- * Steady on a row makes a steadied copy of that stretch, which takes a while. Each copy still being made, or that
- * failed, gets a line here, so the row going away is not the last word on it. A copy that is ready says nothing.
+ * The steadied copies that need a line of their own: each that failed, with why, and each still being made for a
+ * clip with no row saying so (kept, or steadied from its ⋮). A copy that is ready says nothing.
  */
-function SteadyStatus({ tracks }: { tracks: EditorTrack[] }) {
-  const steadied = React.useMemo(
-    () => tracks.flatMap((track) => track.clips.filter((clip) => clip.kind === "video" && clip.steady && clip.mediaId)),
-    [tracks]
-  )
-  const states = useSteadyCopies(steadied)
+function SteadyStatus({ clips, states, listed }: { clips: EditorClip[]; states: Map<string, SteadyCopyState>; listed: Set<string> }) {
   return (
     <>
-      {steadied.map((clip) => {
+      {clips.map((clip) => {
         const state = states.get(clipSteadyKey(clip))
         const where = `${formatClock(clip.startMs)} to ${formatClock(clip.startMs + clip.durationMs)}`
         if (state?.status === "failed") {
@@ -236,7 +245,7 @@ function SteadyStatus({ tracks }: { tracks: EditorTrack[] }) {
             </div>
           )
         }
-        if (state?.status === "ready") return null
+        if (state?.status === "ready" || listed.has(clip.id)) return null
         return (
           <p key={clip.id} className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
             <Loader2Icon className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden />
@@ -277,8 +286,16 @@ function Key({ children }: { children: string }) {
   )
 }
 
+/** What a steadied row says about its copy. */
+const STEADY_WORDS: Record<SteadyCopyState["status"], string> = {
+  preparing: "Steadying",
+  ready: "Steadied",
+  failed: "Not steady",
+}
+
 function ReviewRowItem({
   row,
+  steady,
   clip,
   onPlay,
   onCut,
@@ -288,6 +305,8 @@ function ReviewRowItem({
   onSteady,
 }: {
   row: ReviewRow
+  /** Where the row's steadied copy stands, with Steady on. */
+  steady?: SteadyCopyState["status"]
   clip: EditorClip | null
   onPlay: () => void
   onCut: () => void
@@ -305,7 +324,7 @@ function ReviewRowItem({
     <li className="flex flex-wrap items-center gap-2 border-b px-3.75 py-2.5 @[19rem]/review:flex-nowrap @[19rem]/review:gap-3">
       <button
         type="button"
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 @[19rem]/review:gap-3"
+        className="group/play flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 @[19rem]/review:gap-3"
         onClick={onPlay}
         aria-label={`Play ${label}, ${where}`}
       >
@@ -315,6 +334,14 @@ function ReviewRowItem({
             <span aria-hidden className={cn("size-2 shrink-0 rounded-full", KIND_DOTS[row.kind])} />
             {label}
             {row.covered ? <Badge variant="outline">Covered</Badge> : null}
+            {row.lowered ? <Badge variant="outline">Lowered</Badge> : null}
+            {steady ? (
+              <Badge variant="outline" role="status" className="px-1.5 @[19rem]/review:px-2">
+                {/* No room for the spinner beside the word in a narrow panel. */}
+                {steady === "preparing" ? <Loader2Icon className="hidden motion-safe:animate-spin @[19rem]/review:block" aria-hidden /> : null}
+                {STEADY_WORDS[steady]}
+              </Badge>
+            ) : null}
           </span>
           {/* The length drops under the times in a narrow panel rather than being cut. */}
           <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground tabular-nums">
@@ -322,16 +349,21 @@ function ReviewRowItem({
             <span className="hidden @[19rem]/review:inline">·</span>
             <span className="whitespace-nowrap">{seconds} s</span>
           </span>
+          {steady === "preparing" ? <span className="text-xs text-muted-foreground">Plays as shot until ready</span> : null}
         </span>
       </button>
       {/* One grey box of icons, named on hover. In a narrow panel it is a row of its own under the words. */}
       <div className="flex w-full shrink-0 justify-around rounded-lg bg-muted p-1 @[19rem]/review:w-auto">
         <RowAction name="Cut" where={where} icon={<ScissorsIcon />} onClick={onCut} />
-        {onLower ? <RowAction name="Lower" where={where} icon={<Volume1Icon />} onClick={onLower} /> : null}
+        {onLower ? (
+          <RowAction name={row.lowered ? "Full volume" : "Lower"} where={where} icon={row.lowered ? <Volume2Icon /> : <Volume1Icon />} onClick={onLower} />
+        ) : null}
         {onCover ? (
           <RowAction name={row.covered ? "Try another cover" : "Cover"} where={where} icon={<AudioLinesIcon />} onClick={onCover} />
         ) : null}
-        {onSteady ? <RowAction name="Steady" where={where} icon={<WavesIcon />} onClick={onSteady} /> : null}
+        {onSteady ? (
+          <RowAction name={row.steadied ? "Turn Steady off" : "Steady"} where={where} icon={row.steadied ? <RotateCcw /> : <WavesIcon />} onClick={onSteady} />
+        ) : null}
         <RowAction name="Keep" where={where} icon={<CheckIcon />} onClick={onKeep} />
       </div>
     </li>
@@ -356,9 +388,9 @@ function RowPicture({ clip, atMs }: { clip: EditorClip | null; atMs: number }) {
       {clip?.url ? (
         <video src={`${clip.url}#t=${(Math.max(0, fileMs) / 1000).toFixed(2)}`} muted playsInline preload="metadata" className="size-full object-cover" />
       ) : null}
-      {/* Clicking the row plays the stretch; the mark says so. */}
+      {/* Clicking the row plays the stretch; the mark says so while the pointer, or the keyboard, is on it. */}
       <span className="absolute inset-0 grid place-items-center">
-        <span className="grid size-5 place-items-center rounded-full bg-white/90 @[19rem]/review:size-6">
+        <span className="grid size-5 place-items-center rounded-full bg-white/90 opacity-0 transition-opacity group-hover/play:opacity-100 group-focus-visible/play:opacity-100 @[19rem]/review:size-6">
           <PlayIcon className="size-2.5 fill-black text-black" />
         </span>
       </span>

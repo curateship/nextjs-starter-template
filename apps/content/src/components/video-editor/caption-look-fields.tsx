@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
+import { Hint } from "@/components/video-assets/hint"
+import { cn } from "@/lib/utils"
 import {
   CAPTION_ANIM_ENTRANCE_MS,
   CAPTION_ANIMATIONS,
@@ -66,9 +68,30 @@ const OWN_LOOK = "own"
 /** The Select's value for keeping clear of no platform. */
 const NO_PLATFORM = "none"
 
+/** The text colours Tools → Captions offers at a press, from Tyler's picture of 20 Dec 2026. */
+const TEXT_COLOURS = [
+  { value: "#ffffff", label: "White" },
+  { value: "#facc15", label: "Yellow" },
+  { value: "#000000", label: "Black" },
+  { value: "#7dd3fc", label: "Light blue" },
+] as const
+
+type LookPartProps = {
+  idPrefix: string
+  look: CaptionLook
+  onChange: (look: CaptionLook) => void
+  /**
+   * Drawn for a card in Tools → Captions (Tyler's picture, 20 Dec 2026):
+   * Preset and Font share a row, a colour sits at its row's right end, and
+   * notes are lines rather than info icons. Read in a `@container/tool-body`.
+   */
+  inTool?: boolean
+}
+
 /**
- * The caption look's controls with a sample beside them, as the Captions
- * window and Settings → Captions show them.
+ * The caption look's controls with a sample beside them, as Settings →
+ * Captions and a template's own look show them. Tools → Captions lays the
+ * same parts out in cards of its own.
  */
 export function CaptionLookFields({
   idPrefix,
@@ -85,26 +108,104 @@ export function CaptionLookFields({
   /** The project's shape, when there is a project; the box is tall only. */
   aspect?: AspectRatio
 }) {
-  function patch(next: Partial<CaptionLook>) {
-    onChange({ ...look, ...next })
-  }
-
-  const preset = matchingCaptionPreset(look)
-  const outlined = look.strokeWidth > 0
-  const notTall = !!look.platform && !!aspect && aspect !== SAFE_BOX_ASPECT
-
   // Side by side only where the fields have the room, measured on the box they
-  // are in rather than the window: Tools → Captions is 156px wide in a wide
-  // window, and there the fields went under the sample's right edge (Polish/11 Part 3).
+  // are in rather than the window: a template's menu is narrow in a wide window.
   return (
     <div className="@container/look">
     <div className="flex flex-col gap-4 @md/look:flex-row @md/look:items-start">
       <CaptionLookSample look={look} safeBoxes={safeBoxes} aspect={aspect} />
       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4">
-        <div className="grid gap-2">
+        <CaptionStyleFields idPrefix={idPrefix} look={look} onChange={onChange} />
+        <CaptionTimingFields idPrefix={idPrefix} look={look} onChange={onChange} aspect={aspect} />
+      </div>
+    </div>
+    </div>
+  )
+}
+
+/** A colour: its label over the box, or beside it at the row's right end in Tools → Captions. */
+function ColourField({
+  id,
+  label,
+  value,
+  inTool,
+  onPick,
+}: {
+  id: string
+  label: string
+  value: string
+  inTool: boolean
+  onPick: (colour: string) => void
+}) {
+  return (
+    <div className={inTool ? "flex items-center justify-between gap-4" : "grid gap-2"}>
+      <Label htmlFor={id} className={cn(inTool && "leading-snug font-normal")}>{label}</Label>
+      <ColorSwatch id={id} value={value} className={cn(inTool && "shrink-0")} onChange={(event) => onPick(event.target.value)} />
+    </div>
+  )
+}
+
+/**
+ * The text colour as round swatches. The last one is any other colour, as the
+ * broadcast editor's colours have: without it a saved look in another colour
+ * would show nothing picked, and no other colour could be chosen.
+ */
+function TextColourField({ id, value, onPick }: { id: string; value: string; onPick: (colour: string) => void }) {
+  const picked = value.toLowerCase()
+  const other = !TEXT_COLOURS.some((colour) => colour.value === picked)
+  const round = "relative size-5 shrink-0 @[16rem]/tool-body:size-6 cursor-pointer rounded-full border ring-offset-2 ring-offset-card outline-none"
+  const ring = "ring-2 ring-foreground"
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <Label id={`${id}-label`}>Text colour</Label>
+      <div role="group" aria-labelledby={`${id}-label`} className="flex items-center gap-1.5 p-0.5 @[16rem]/tool-body:gap-2">
+        {TEXT_COLOURS.map((colour) => (
+          <button
+            key={colour.value}
+            type="button"
+            aria-label={colour.label}
+            aria-pressed={picked === colour.value}
+            className={cn(round, picked === colour.value ? ring : "focus-visible:ring-2 focus-visible:ring-ring/50")}
+            style={{ backgroundColor: colour.value }}
+            onClick={() => onPick(colour.value)}
+          />
+        ))}
+        <Hint label="Any other colour">
+          <label
+            className={cn(
+              round,
+              "overflow-hidden",
+              other ? ring : "bg-[conic-gradient(#f87171,#facc15,#4ade80,#38bdf8,#a78bfa,#f87171)] focus-within:ring-2 focus-within:ring-ring/50"
+            )}
+            style={other ? { backgroundColor: value } : undefined}
+          >
+            <input
+              type="color"
+              aria-label="Text colour, any other colour"
+              value={value}
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+              onChange={(event) => onPick(event.target.value)}
+            />
+          </label>
+        </Hint>
+      </div>
+    </div>
+  )
+}
+
+/** How the words are drawn: preset, font, size, colours, outline and box. Rows for a `grid gap-4`. */
+export function CaptionStyleFields({ idPrefix, look, onChange, inTool = false }: LookPartProps) {
+  const patch = (next: Partial<CaptionLook>) => onChange({ ...look, ...next })
+  const preset = matchingCaptionPreset(look)
+  const outlined = look.strokeWidth > 0
+  const rowLabel = cn(inTool && "leading-snug font-normal")
+  return (
+    <>
+        <div className={inTool ? "grid grid-cols-[minmax(0,1fr)] gap-4 @[16rem]/tool-body:grid-cols-2 @[16rem]/tool-body:gap-2" : "contents"}>
+        <div className="grid min-w-0 gap-2">
           <FieldLabel
             htmlFor={`${idPrefix}-preset`}
-            hint="Fills in every setting below. Each one can still be changed after."
+            hint={inTool ? undefined : "Fills in every setting below. Each one can still be changed after."}
           >
             Preset
           </FieldLabel>
@@ -119,7 +220,7 @@ export function CaptionLookFields({
               {/* The name only: a description would widen a phone's page. */}
               <SelectValue>
                 {CAPTION_PRESETS.find((option) => option.id === preset)
-                  ?.label ?? "Your own, changed from a preset"}
+                  ?.label ?? (inTool ? "Your own" : "Your own, changed from a preset")}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -137,7 +238,7 @@ export function CaptionLookFields({
           </Select>
         </div>
 
-        <div className="grid gap-2">
+        <div className="grid min-w-0 gap-2">
           <Label htmlFor={`${idPrefix}-font`}>Font</Label>
           <Select
             value={look.fontId}
@@ -162,6 +263,8 @@ export function CaptionLookFields({
           </Select>
         </div>
 
+        </div>
+
         <div className="grid gap-2">
           <div className="flex items-baseline justify-between gap-3">
             <Label htmlFor={`${idPrefix}-size`}>Size</Label>
@@ -179,17 +282,14 @@ export function CaptionLookFields({
           />
         </div>
 
-        <div className="grid gap-2">
-          <Label htmlFor={`${idPrefix}-colour`}>Colour</Label>
-          <ColorSwatch
-            id={`${idPrefix}-colour`}
-            value={look.color}
-            onChange={(event) => patch({ color: event.target.value })}
-          />
-        </div>
+        {inTool ? (
+          <TextColourField id={`${idPrefix}-colour`} value={look.color} onPick={(color) => patch({ color })} />
+        ) : (
+          <ColourField id={`${idPrefix}-colour`} label="Colour" value={look.color} inTool={false} onPick={(color) => patch({ color })} />
+        )}
 
         <div className="flex items-center justify-between gap-4">
-          <Label htmlFor={`${idPrefix}-capitals`}>All in capitals</Label>
+          <Label htmlFor={`${idPrefix}-capitals`} className={rowLabel}>All in capitals</Label>
           <Switch
             id={`${idPrefix}-capitals`}
             checked={look.capitals}
@@ -198,7 +298,7 @@ export function CaptionLookFields({
         </div>
 
         <div className="flex items-center justify-between gap-4">
-          <Label htmlFor={`${idPrefix}-outline`}>Outline round the letters</Label>
+          <Label htmlFor={`${idPrefix}-outline`} className={rowLabel}>Outline round the letters</Label>
           <Switch
             id={`${idPrefix}-outline`}
             checked={outlined}
@@ -209,14 +309,13 @@ export function CaptionLookFields({
         </div>
         {outlined ? (
           <>
-            <div className="grid gap-2">
-              <Label htmlFor={`${idPrefix}-outline-colour`}>Outline colour</Label>
-              <ColorSwatch
-                id={`${idPrefix}-outline-colour`}
-                value={look.strokeColor}
-                onChange={(event) => patch({ strokeColor: event.target.value })}
-              />
-            </div>
+            <ColourField
+              id={`${idPrefix}-outline-colour`}
+              label="Outline colour"
+              value={look.strokeColor}
+              inTool={inTool}
+              onPick={(strokeColor) => patch({ strokeColor })}
+            />
             <div className="grid gap-2">
               <div className="flex items-baseline justify-between gap-3">
                 <Label htmlFor={`${idPrefix}-outline-width`}>
@@ -239,7 +338,7 @@ export function CaptionLookFields({
         ) : null}
 
         <div className="flex items-center justify-between gap-4">
-          <Label htmlFor={`${idPrefix}-boxed`}>Box behind the words</Label>
+          <Label htmlFor={`${idPrefix}-boxed`} className={rowLabel}>Box behind the words</Label>
           <Switch
             id={`${idPrefix}-boxed`}
             checked={look.boxed}
@@ -247,16 +346,34 @@ export function CaptionLookFields({
           />
         </div>
         {look.boxed ? (
-          <div className="grid gap-2">
-            <Label htmlFor={`${idPrefix}-box-colour`}>Box colour</Label>
-            <ColorSwatch
-              id={`${idPrefix}-box-colour`}
-              value={look.boxColor}
-              onChange={(event) => patch({ boxColor: event.target.value })}
-            />
-          </div>
+          <ColourField
+            id={`${idPrefix}-box-colour`}
+            label="Box colour"
+            value={look.boxColor}
+            inTool={inTool}
+            onPick={(boxColor) => patch({ boxColor })}
+          />
         ) : null}
+    </>
+  )
+}
 
+/** When the words show and where they sit. Rows for a `grid gap-4`. */
+export function CaptionTimingFields({
+  idPrefix,
+  look,
+  onChange,
+  aspect,
+  inTool = false,
+}: LookPartProps & {
+  /** The project's shape, when there is a project; the box is tall only. */
+  aspect?: AspectRatio
+}) {
+  const patch = (next: Partial<CaptionLook>) => onChange({ ...look, ...next })
+  const notTall = !!look.platform && !!aspect && aspect !== SAFE_BOX_ASPECT
+  const rowLabel = cn(inTool && "leading-snug font-normal")
+  return (
+    <>
         <div className="grid gap-2">
           <Label htmlFor={`${idPrefix}-entrance`}>How they arrive</Label>
           <Select
@@ -282,7 +399,7 @@ export function CaptionLookFields({
         </div>
 
         <div className="flex items-center justify-between gap-4">
-          <Label htmlFor={`${idPrefix}-word-highlight`}>
+          <Label htmlFor={`${idPrefix}-word-highlight`} className={rowLabel}>
             Light up each word as it is said
           </Label>
           <Switch
@@ -292,23 +409,24 @@ export function CaptionLookFields({
           />
         </div>
         {look.wordHighlight ? (
-          <div className="grid gap-2">
-            <Label htmlFor={`${idPrefix}-word-colour`}>
-              Spoken word colour
-            </Label>
-            <ColorSwatch
-              id={`${idPrefix}-word-colour`}
-              value={look.wordColor}
-              onChange={(event) => patch({ wordColor: event.target.value })}
-            />
-          </div>
+          <ColourField
+            id={`${idPrefix}-word-colour`}
+            label="Spoken word colour"
+            value={look.wordColor}
+            inTool={inTool}
+            onPick={(wordColor) => patch({ wordColor })}
+          />
         ) : null}
 
         <div className="grid gap-2">
           <div className="flex items-baseline justify-between gap-3">
             <FieldLabel
               htmlFor={`${idPrefix}-words`}
-              hint="A caption is cut at its word times, so captions from a typed translation keep their own length."
+              hint={
+                inTool
+                  ? undefined
+                  : "A caption is cut at its word times, so captions from a typed translation keep their own length."
+              }
             >
               Words at a time
             </FieldLabel>
@@ -346,7 +464,11 @@ export function CaptionLookFields({
         <div className="grid gap-2">
           <FieldLabel
             htmlFor={`${idPrefix}-platform`}
-            hint="New captions stay inside the part of a tall frame this platform leaves clear of its own buttons and text. The numbers are on Settings, Captions."
+            hint={
+              inTool
+                ? undefined
+                : "New captions stay inside the part of a tall frame this platform leaves clear of its own buttons and text. The numbers are on Settings, Captions."
+            }
           >
             Keep clear of
           </FieldLabel>
@@ -362,7 +484,7 @@ export function CaptionLookFields({
             <SelectTrigger
               id={`${idPrefix}-platform`}
               className="w-full"
-              aria-describedby={notTall ? `${idPrefix}-platform-note` : undefined}
+              aria-describedby={notTall || inTool ? `${idPrefix}-platform-note` : undefined}
             >
               <SelectValue />
             </SelectTrigger>
@@ -383,18 +505,20 @@ export function CaptionLookFields({
               This project is {aspect}. Only tall 9:16 projects keep inside a
               platform&apos;s box, so these captions sit where they always do.
             </p>
+          ) : inTool ? (
+            <p id={`${idPrefix}-platform-note`} className="text-sm text-muted-foreground">
+              Keeps captions out from under a platform&apos;s buttons.
+            </p>
           ) : null}
         </div>
-      </div>
-    </div>
-    </div>
+    </>
   )
 }
 
 /** Tall, because captions are mostly made for phone-shaped video. */
 const SAMPLE_HEIGHT = 256
 const SAMPLE_WIDTH = (SAMPLE_HEIGHT * 9) / 16
-const SAMPLE_WORDS = "Said out loud"
+const SAMPLE_WORDS = "Said out loud today"
 
 /**
  * One caption on a small tall frame, drawn with the same rules the editor's
@@ -405,7 +529,7 @@ const SAMPLE_WORDS = "Said out loud"
  * It plays the entrance again whenever the entrance is changed, or when the
  * button asks.
  */
-function CaptionLookSample({
+export function CaptionLookSample({
   look,
   safeBoxes,
   aspect = SAFE_BOX_ASPECT,
@@ -421,13 +545,16 @@ function CaptionLookSample({
   const playsSeen = React.useRef(plays)
   const animated = isAnimatedCaption(look.animation)
   const scale = SAMPLE_HEIGHT / DESIGN_HEIGHT
-  const text = captionText(look, SAMPLE_WORDS)
+  // No more words than a caption will hold.
+  const text = captionText(look, SAMPLE_WORDS.split(" ").slice(0, look.wordsPerCaption).join(" "))
   const place = captionClipStyle({ look, safeBoxes, aspect }, text)
   const box =
     look.platform && aspect === SAFE_BOX_ASPECT
       ? safeBoxShares(safeBoxes[look.platform])
       : null
-  const [first, middle, last] = text.split(" ")
+  const words = text.split(" ")
+  // With word by word on, a word near the middle stands in for the one being said.
+  const lit = look.wordHighlight ? Math.floor((words.length - 1) / 2) : -1
 
   React.useEffect(() => {
     const element = wordsRef.current
@@ -465,14 +592,14 @@ function CaptionLookSample({
 
   return (
     <div className="grid justify-items-center gap-2">
-      {/* A plain mid grey stands in for the picture, so both white words and
+      {/* A plain dark grey stands in for the picture, so both white words and
           a black box show up on it. It is a drawing of a frame, not a
           surface of the app, which is why it does not follow the theme, and
           why the covered strips are a see-through black. */}
       <div
         aria-label="How a caption will look"
         role="img"
-        className="relative shrink-0 overflow-hidden rounded-lg bg-[#6b7280]"
+        className="relative shrink-0 overflow-hidden rounded-xl bg-[#52525b]"
         style={{ width: SAMPLE_WIDTH, height: SAMPLE_HEIGHT }}
       >
         {box ? (
@@ -514,15 +641,12 @@ function CaptionLookSample({
             textShadow: look.boxed ? undefined : "0 2px 12px rgba(0,0,0,0.45)",
           }}
         >
-          {/* With word by word on, the middle word stands in for the one
-              being said. */}
-          {first}{" "}
-          <span
-            style={look.wordHighlight ? { color: look.wordColor } : undefined}
-          >
-            {middle}
-          </span>{" "}
-          {last}
+          {words.map((word, index) => (
+            <React.Fragment key={index}>
+              {index ? " " : null}
+              <span style={index === lit ? { color: look.wordColor } : undefined}>{word}</span>
+            </React.Fragment>
+          ))}
         </div>
       </div>
       {animated ? (

@@ -28,8 +28,8 @@ describe("what the Media dropdown's button reads", () => {
   })
 })
 
-async function open(value: MediaFilterValue, guest = false) {
-  const calls = { change: vi.fn(), add: vi.fn(), order: vi.fn() }
+async function open(value: MediaFilterValue, guest = false, search = "") {
+  const calls = { change: vi.fn(), add: vi.fn(), order: vi.fn(), search: vi.fn() }
   const host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
@@ -38,6 +38,8 @@ async function open(value: MediaFilterValue, guest = false) {
       <MediaPicker
         value={value}
         onChange={calls.change}
+        search={search}
+        onSearchChange={calls.search}
         collections={guest ? [] : [rainWalk]}
         counts={{ video: 2, all: 8, uncollected: 5, c1: 3 }}
         guest={guest}
@@ -78,6 +80,18 @@ describe("the Media panel's one dropdown (5 Dec 2026)", () => {
 
     await act(async () => named("+ Add collection").click())
     expect(calls.add).toHaveBeenCalledTimes(1)
+  })
+
+  it("searches from the top of the menu, and says on its button what is searched for", async () => {
+    const calls = await open({ types: [], collection: "video" }, false, "rain")
+    expect(document.querySelector('button[aria-label^="Showing"]')?.textContent).toBe("This video · “rain”")
+    const box = document.querySelector<HTMLInputElement>('input[aria-label="Search media"]')!
+    expect(box.value).toBe("rain")
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box, "rainy")
+      box.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    expect(calls.search).toHaveBeenLastCalledWith("rainy")
   })
 
   it("offers Newest first and Filmed, the picked one checked (Polish/14 Part 28)", async () => {

@@ -55,19 +55,21 @@ here", pointing at the title.
   (Tyler: "put voices as first tab").
 - **The look:** words with a line under the one showing, sitting on the
   header's bottom edge, as the ⋮ menus' tabs are (Tyler, 3 Dec 2026: "these
-  tabs should be the bottom border style"). Too narrow for the three, the
-  header shows a picker holding them instead.
+  tabs should be the bottom border style").
 - **Which tab opens first:** Voices, the first of the three. The editor holds the
   tab picked, so going to Media and back keeps it (`studio-editor.tsx`,
   `soundsTab`).
 - **Each tab keeps its own buttons** at the header's right end: Music's +,
   Sounds' upload +, and Voices' search and +.
-- **A narrow panel shows a picker instead of the tabs.** The three tabs and
-  Voices' two buttons need about 280px. The left panel opens at its narrowest,
-  which on a 1440px screen leaves the header 108px, so below 280px the header
-  shows one Music, Sounds or Voices picker in the tabs' place. It is a
-  container query on the header (`sounds-tabs.tsx`), so it follows the panel's
-  own width, not the window's.
+- **The line slides from tab to tab,** because the header is one and stays
+  while the list under it changes (`SoundsTabsHeader`). Each tab puts its
+  buttons in it with `SoundsTabActions`. Until 20 Dec 2026 each tab drew its
+  own header, so a click redrew the tabs and the line jumped (Tyler: "clicking
+  on it does not have the smooth animation and it jitters").
+- **The tabs show at every width** (Tyler, 20 Dec 2026: "why did you chaned this
+  to dropdown? bring back tabs"). Where the panel has no room for the tabs and
+  the buttons side by side, the buttons go on a line under the header. From
+  4 Nov 2026 until then a narrow panel showed a dropdown in the tabs' place.
 - **The tab ids** are the old panels' ids (`music`, `sounds`, `voiceovers`,
   `src/lib/video/sounds-tabs.ts`), so a doc that says "the Music panel" or "the
   Voices panel" means that tab.
@@ -101,19 +103,18 @@ then Graphics from 4 Nov 2026, then Elements from 5 Nov 2026 (Tyler: 'Rename
 grahpics to "Elements"'). Its id stays `text`, because saved editor views name
 it.
 
-- **Each section is its own card:** Styles, Shapes, Social and Stickers, each
-  in the same grey card the inspector on the right uses (`InspectorCard`).
-  Tyler, 5 Nov 2026: "All the sections should be in its own cards."
-- **A card can be shut** with the arrow beside its name, and it stays shut
-  after a reload.
-- **The add buttons and the sticker tiles are white** on the grey card, like
-  the inspector's fields (Tyler, 5 Nov 2026: "bg should be white"). The
-  carousel editor's Text panel draws the same sticker tiles, so they are white
-  there too.
-- **The add buttons are tighter than before the cards:** 10px by 12px of
-  padding, 8px apart, so "Big Title" still fits on one line when the panel is
-  at its narrowest.
-- **A guest sent from Project** has no Stickers card, because stickers are the
+- **No cards.** A small name sits over each group: Text styles, Shapes,
+  Social and Stickers, drawn from Tyler's picture of 20 Dec 2026 ("revamp the
+  elements panel"). From 5 Nov 2026 each was a grey card that folded.
+- **Text styles** are three grey rows, each in its own look with a + at the
+  end.
+- **Shapes and Social** are grey tiles, an icon over a name, three a row.
+  Subscribe button reads "Subscribe" here; its clip keeps the whole name.
+- **Stickers** are grey tiles, four a row. The carousel editor's Text panel
+  draws the same list in white tiles on its grey card.
+- **At the panel's narrowest** the tiles go two a row and the stickers as many
+  as fit, so no name is cut.
+- **A guest sent from Project** has no Stickers, because stickers are the
   owner's own list.
 - **Where it lives:** `TextPanel` in `src/components/video-editor/studio-panels.tsx`.
 
@@ -325,13 +326,10 @@ frame arrives.
   so a narrow panel shows the icon alone and never a letter or two
   (`editor-panel-header.tsx`). The count gives way first, so the word stays
   while it fits alone: Trim clips' "9 to check" hid "Trim clips" with it
-  until 18 Dec 2026 (Polish/15 Part 2). Media's header, at the panel's
-  narrowest, has room for its four buttons only, so its icon steps aside
-  too ([media-panel.md](media-panel.md)). A tool card's own heading wraps to
+  until 18 Dec 2026 (Polish/15 Part 2). Media's film icon
+  steps aside in a narrow panel ([media-panel.md](media-panel.md)). A tool card's own heading wraps to
   a second line instead of being cut ("Add from playhead" in Clip preview,
-  Polish/15 Part 5). The Sounds panel's picker, shown when its
-  three tabs have no room, is the icon of the tab in view (a microphone for
-  Voices, a note for Music, a wave for Sounds), named in a tooltip. Until 5
+  Polish/15 Part 5). Until 5
   Dec 2026 they read "M", "Sl… 1 …", "I.." and "Voic".
 - **The right panel's heading** shows the kind of clip picked, such as
   "Video", in full, and the file's name beside it gives way first. It read

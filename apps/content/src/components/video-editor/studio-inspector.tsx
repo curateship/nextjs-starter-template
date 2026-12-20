@@ -2,7 +2,6 @@ import * as React from "react"
 import {
   Loader2Icon,
   RotateCcw,
-  ClapperboardIcon,
   SlidersHorizontal,
   ArrowRightToLineIcon,
   BlendIcon,
@@ -29,7 +28,9 @@ import {
   SwitchField,
 } from "@/components/broadcasts/inspector-fields"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
+import { DashboardCardHeader, DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
+import { DashboardTabs } from "@/components/shared/dashboard-tabs"
+import { VideoMediaTab } from "@/components/video-editor/video-media-tab"
 import { FractionSliderField } from "@/components/video-editor/inspector-fraction-field"
 import { Button } from "@/components/ui/button"
 import {
@@ -181,10 +182,10 @@ import {
   type FootageFrameRate,
 } from "@/lib/video/footage-frame-rate"
 import type { RenderFrameRate } from "@/lib/video/render"
+import { useVideoPanelTab, VIDEO_PANEL_TABS, type VideoPanelTab } from "@/lib/video/video-panel-tab"
 import {
   findClip,
   useEditorRuntime,
-  useEditorVideoName,
   useEditorSelector,
   type EditorClip,
 } from "@/components/video-editor/editor-store"
@@ -192,7 +193,8 @@ import { Hint } from "@/components/video-assets/hint"
 
 /**
  * The right-hand panel: what the selected clip is, and every setting on it.
- * With nothing selected it shows the video's stats and the AI budget instead.
+ * With nothing selected it is the video's own, in two tabs: Media, its files,
+ * and Summary, its cards.
  *
  * It is built from the app's own options-panel parts — the same cards, sliders,
  * colour rows and switches the newsletter editor uses — so a setting here looks
@@ -217,7 +219,6 @@ export function StudioInspector({
   onAnotherLanguage?: () => void
 }) {
   const guest = useProjectGuest() !== null
-  const videoName = useEditorVideoName()
   const clip = useEditorSelector((state) =>
     state.selectedClipId
       ? (findClip(state.tracks, state.selectedClipId)?.clip ?? null)
@@ -228,40 +229,54 @@ export function StudioInspector({
   // inspector panel to collapse and uncollapse all the cards at once"). The
   // shell's own button, as the page editor's panel uses it.
   const collapseAll = useInspectorCollapseAll()
+  const foldAll = (
+    <InspectorCollapseAllButton nextOpen={collapseAll.nextOpen} onPress={() => collapseAll.setAll(collapseAll.nextOpen)} />
+  )
+  // The tabs with no clip picked (Tyler, 20 Dec 2026: "remove the title and add 2 tabs here").
+  const [tab, setTab] = useVideoPanelTab()
 
   return (
     <div data-screen-label="Inspector" className="flex h-full min-h-0 flex-col">
-      <DashboardCardTitleHeader
-        // The kind of clip always reads in full: a long file name beside it is cut first.
-        className={clip ? "[&>h2]:shrink-0" : undefined}
-        // With nothing picked the panel is the video's own, named as it is on Content (draft-panel.md, Part 2).
-        icon={clip ? <SlidersHorizontal className="size-4" /> : <ClapperboardIcon className="size-4" />}
-        title={
-          clip
-            ? isBlurClip(clip)
+      {clip ? (
+        <DashboardCardTitleHeader
+          // The kind of clip always reads in full: a long file name beside it is cut first.
+          className="[&>h2]:shrink-0"
+          icon={<SlidersHorizontal className="size-4" />}
+          title={
+            isBlurClip(clip)
               ? "Blur"
               : isSocialClip(clip)
                 ? "Sticker"
                 : isTimerClip(clip)
                   ? "Timer"
                   : CLIP_KIND_LABEL[clip.kind]
-            : videoName
-        }
-        meta={clip ? clip.name : undefined}
-        action={
-          <div className="flex items-center gap-1">
-            <InspectorCollapseAllButton
-              nextOpen={collapseAll.nextOpen}
-              onPress={() => collapseAll.setAll(collapseAll.nextOpen)}
-            />
+          }
+          meta={clip.name}
+          action={
+            <div className="flex items-center gap-1">
+              {foldAll}
+              {/* A video, picture or sound clip's ⋮, last: its footage, Speed, Loop and Steady (clip-settings-menu.md). */}
+              {!isBlurClip(clip) && !isSocialClip(clip) && !isTimerClip(clip) ? <ClipSettingsMenu clip={clip} /> : null}
+            </div>
+          }
+        />
+      ) : (
+        // With nothing picked the panel is the video's own, in two tabs where its name was: the name is already in
+        // the editor's header (draft-panel.md).
+        <DashboardCardHeader>
+          {/* Underlined, as the editor's other tab rows are (sounds-tabs.tsx). */}
+          <DashboardTabs style="underline" value={tab} onValueChange={(next) => setTab(next as VideoPanelTab)} tabs={VIDEO_PANEL_TABS} />
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            {tab === "summary" ? foldAll : null}
             {/* The video's ⋮, last, as on Content. A guest renames and deletes nothing. */}
-            {!clip && !guest ? <EditorDraftMenu onAnotherLanguage={onAnotherLanguage} /> : null}
-            {/* A video, picture or sound clip's ⋮, last: its footage, Speed, Loop and Steady (clip-settings-menu.md). */}
-            {clip && !isBlurClip(clip) && !isSocialClip(clip) && !isTimerClip(clip) ? <ClipSettingsMenu clip={clip} /> : null}
+            {guest ? null : <EditorDraftMenu onAnotherLanguage={onAnotherLanguage} />}
           </div>
-        }
-      />
+        </DashboardCardHeader>
+      )}
 
+      {!clip && tab === "media" ? (
+        <VideoMediaTab />
+      ) : (
       <InspectorCollapseAllProvider signal={collapseAll.signal}>
       <ScrollArea className="min-h-0 flex-1">
         {/* The cards sit as a project's Content panel draws them: right under the header, one on the next, and out
@@ -303,6 +318,7 @@ export function StudioInspector({
         </div>
       </ScrollArea>
       </InspectorCollapseAllProvider>
+      )}
     </div>
   )
 }

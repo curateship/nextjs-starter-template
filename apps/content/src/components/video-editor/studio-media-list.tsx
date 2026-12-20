@@ -1,20 +1,14 @@
 import * as React from "react"
-import { CheckIcon, GridIcon, ListIcon, MusicIcon, PauseIcon, PlayIcon } from "lucide-react"
+import { CheckIcon, LayoutGridIcon, ListIcon, MusicIcon, PauseIcon, PlayIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import {
-  DashboardToolbarButton,
-  dashboardToolbarButtonActiveClassName,
-  dashboardToolbarButtonGroupClassName,
-  dashboardToolbarButtonGroupItemClassName,
-} from "@/components/shared/dashboard-toolbar"
+import { Hint } from "@/components/video-assets/hint"
 import { useSoundPreview } from "@/components/video-editor/use-sound-preview"
 import type { VideoMediaItem } from "@/lib/api/video/media"
 import { formatFileSize } from "@/lib/format/format-bytes"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
-import { lengthAndSize, MEDIA_LAYOUTS, mediaDayWords, type MediaLayout } from "@/lib/video/media-layout"
+import { lengthAndSize, mediaDayWords, type MediaLayout } from "@/lib/video/media-layout"
 import { mediaPreparation, preparationStep } from "@/lib/video/media-preparation"
 import { formatClock } from "@/lib/video/timeline-utils"
 
@@ -22,32 +16,18 @@ import { formatClock } from "@/lib/video/timeline-utils"
 const LAYOUT_LABELS: Record<MediaLayout, string> = { grid: "Show as a grid", list: "Show as a list" }
 
 /**
- * The two icons in the panel's header, between search and +: one rounded
- * control with a light grey line round it, List then Grid, the picked one
- * solid (Tyler, 5 Dec 2026, with a picture: "grid and list icons to look like
- * this"). Drawn as the admin Media page's own switch.
+ * The one icon in the panel's header for the look: it shows the other look,
+ * and a click switches to it (Tyler's picture of 20 Dec 2026). It was two
+ * icons side by side, List and Grid, from 5 Dec 2026.
  */
-export function MediaLayoutSwitch({ layout, onChange }: { layout: MediaLayout; onChange: (next: MediaLayout) => void }) {
+export function MediaLayoutButton({ layout, onChange }: { layout: MediaLayout; onChange: (next: MediaLayout) => void }) {
+  const other: MediaLayout = layout === "grid" ? "list" : "grid"
   return (
-    <div className={cn(dashboardToolbarButtonGroupClassName, "shrink-0 border-zinc-200/60 bg-background dark:border-zinc-700/60")}>
-      {MEDIA_LAYOUTS.map((each) => (
-        <Tooltip key={each}>
-          <TooltipTrigger asChild>
-            <DashboardToolbarButton
-              type="button"
-              variant={layout === each ? "default" : "ghost"}
-              className={cn(dashboardToolbarButtonGroupItemClassName, layout === each && dashboardToolbarButtonActiveClassName)}
-              aria-label={LAYOUT_LABELS[each]}
-              aria-pressed={layout === each}
-              onClick={() => onChange(each)}
-            >
-              {each === "grid" ? <GridIcon className="size-4" /> : <ListIcon className="size-4" />}
-            </DashboardToolbarButton>
-          </TooltipTrigger>
-          <TooltipContent>{LAYOUT_LABELS[each]}</TooltipContent>
-        </Tooltip>
-      ))}
-    </div>
+    <Hint label={LAYOUT_LABELS[other]}>
+      <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={LAYOUT_LABELS[other]} onClick={() => onChange(other)}>
+        {other === "grid" ? <LayoutGridIcon /> : <ListIcon />}
+      </Button>
+    </Hint>
   )
 }
 
@@ -62,6 +42,22 @@ export function OnTimelineMark({ className }: { className?: string }) {
 /** A label over a tile's picture: dark with white words in either theme, as the editor's other labels over a picture are. */
 const TILE_LABEL =
   "pointer-events-none absolute rounded bg-black/60 px-1 py-0.5 text-[11px] leading-none font-medium text-white tabular-nums backdrop-blur-md"
+
+/** The green check on a file the open video uses, on its picture's corner. */
+function OnTimelineCheck({ className }: { className: string }) {
+  return (
+    <span
+      role="img"
+      aria-label="On the timeline"
+      className={cn(
+        "pointer-events-none absolute grid size-5 place-items-center rounded-full bg-emerald-500 text-white shadow-sm",
+        className
+      )}
+    >
+      <CheckIcon aria-hidden className="size-3" strokeWidth={3} />
+    </span>
+  )
+}
 
 /**
  * The marks on a video or picture tile's corners (Tyler, 17 Dec 2026, with
@@ -83,13 +79,7 @@ export function TileMarks({
   return (
     <>
       {onTimeline ? (
-        <span
-          role="img"
-          aria-label="On the timeline"
-          className="pointer-events-none absolute top-1.5 left-1.5 grid size-5 place-items-center rounded-full bg-emerald-500 text-white shadow-sm"
-        >
-          <CheckIcon aria-hidden className="size-3" strokeWidth={3} />
-        </span>
+        <OnTimelineCheck className="top-1.5 left-1.5" />
       ) : null}
       {selecting ? null : (
         // The top left holds the check, or a picture's ▣ mark: on a tile too narrow for both, the size gives way.
@@ -105,8 +95,8 @@ export function TileMarks({
 }
 
 /**
- * One file as a row of the list look: a small picture, its name, and the day
- * it was recorded, its length and its size under it. A click shows a video or a picture
+ * One file as a row of the list look: a small picture, its name, and its
+ * length, its size and the day it was recorded under it. A click shows a video or a picture
  * in the player, a drag puts it on the timeline, and a sound has its play
  * button on its picture, as its card does.
  */
@@ -141,7 +131,7 @@ export function MediaListRow({
         )}
         style={{ touchAction: "none" }}
       >
-        <span className="flex h-9 w-14 shrink-0 items-center justify-center overflow-hidden rounded bg-muted">
+        <span className="relative flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
           {item.file_type === "video" ? (
             <video src={item.playback_url} muted playsInline preload="metadata" className="size-full object-cover" />
           ) : item.file_type === "image" ? (
@@ -149,14 +139,16 @@ export function MediaListRow({
           ) : (
             <MusicIcon aria-hidden className="size-4 text-muted-foreground" />
           )}
+          {onTimeline && item.file_type !== "audio" ? <OnTimelineCheck className="top-0.5 left-0.5 size-4.5" /> : null}
         </span>
         <span className="grid min-w-0 flex-1 gap-0.5">
           <span className="line-clamp-2 text-xs font-medium break-words">{item.original_name}</span>
           <span className="text-xs text-muted-foreground tabular-nums">
-            {mediaDayWords(item)} · {lengthAndSize(item)}
+            {lengthAndSize(item)} · {mediaDayWords(item)}
             {item.hdr ? " · HDR" : null}
           </span>
-          {onTimeline ? <OnTimelineMark /> : null}
+          {/* A sound's picture is its play button, so a sound says it in words. */}
+          {onTimeline && item.file_type === "audio" ? <OnTimelineMark /> : null}
           {preparing ? (
             <span role="status" className="text-xs text-muted-foreground tabular-nums">
               {preparing.percent === null ? preparing.text : `${preparing.text} - ${preparing.percent}%`}

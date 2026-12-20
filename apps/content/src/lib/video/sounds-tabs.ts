@@ -21,8 +21,5 @@ export function isSoundsTab(value: string): value is SoundsTab {
   return SOUNDS_TABS.some((tab) => tab.id === value)
 }
 
-/** Which tab the Sounds panel is on, for the picker its header shows when narrow. */
-export const SoundsTabContext = React.createContext<{
-  tab: SoundsTab
-  onTabChange: (tab: SoundsTab) => void
-} | null>(null)
+/** Where in the Sounds panel's header the open tab draws its own buttons. */
+export const SoundsActionsSlotContext = React.createContext<HTMLElement | null>(null)

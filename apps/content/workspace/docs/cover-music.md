@@ -19,7 +19,8 @@ otherwise.
   and never adds a second one.
 - **Keep** takes the row off the list and leaves the cover.
 - **Lower** on a covered row takes the cover off and plays the footage's own
-  sound, quieter.
+  sound, quieter. The row stays, marked Lowered, and offers Cover again once
+  **Full volume** is pressed, because a cover plays at its footage's level.
 - **Each press is one Undo step.**
 
 The stretch also loses its real sounds, such as a voice heard over the music.

@@ -29,9 +29,17 @@ The parts he picked are in `workspace/tasks/Content/06-one-draft-panel.md`.
   picked in one project's list, or in No project's, shows the same panel as
   on the Content tab (Tyler, 3 Dec 2026: "just have 2 panel share the same
   new one"). On the Projects dashboard its header ends in the hide button.
-- **Video editor:** with no clip picked, the right panel is the video's own.
-  Its header shows the video's icon and name instead of "Inspector". With a
-  clip picked it is the clip's settings, as before.
+- **Video editor:** with no clip picked, the right panel is the video's own,
+  in two tabs where its name was: Media and Summary (Tyler, 20 Dec 2026:
+  "remove the title and add 2 tabs here"). These cards are Summary. With a
+  clip picked the panel is the clip's settings, under the clip's name.
+  - **Media** shows the open video's own files: the same list as This video in
+    the left Media panel, in the same tiles ([media-panel.md](media-panel.md)).
+    A click shows one in the player, a drag puts it on the timeline. Uploading,
+    collections and deleting stay in the left panel.
+  - **Media shows first,** then whichever tab was picked last, in every video.
+  - **The video's name** is in the editor's own header. The ⋮ stays at the end
+    of both tabs. The button that folds every card shows on Summary only.
 - **Carousel editor:** with no layer picked, the carousel's cards follow the
   Slide card.
 - **Thumbnail editor:** with no layer picked, This thumbnail follows the Board
@@ -61,11 +69,18 @@ the editor and with a clip picked or not. They start right under the
 panel's title, one against the next, and reach the panel's edges when
 Settings → Styling → Panel cards is edge to edge (Tyler, 9 Dec 2026: "remove
 the gaps here in video editor right panel", then "left panels too"). On the
-left that is Elements, Templates, AI clip and every open tool, such as
+left that is Templates, AI clip and every open tool, such as
 Captions or Subtitles; Tools' own list is one list instead
 ([tools-panel.md](tools-panel.md)). The carousel editor's right panel sits
 the same way (Tyler: "carousel editors need fixing too"). Until then they
 sat 12 pixels in from every side, and 12 apart.
+
+**One line under the panel's title, not two.** With Styling's lines around
+the headings on, the first card draws a line above its own heading, right
+against the title's line (Tyler, 20 Dec 2026: "there's a double border
+here"). The shell hides the card's line there, in every side panel (the
+shell's `workspace/docs/settings/block-styling.md`). Over a cover photo, as
+on Content, the title has no line and the card's is the one that shows.
 
 **Every card has an icon** before its name, in both editors and on every
 other page of the app (Tyler, 9 Dec 2026: "left panel cards is missing

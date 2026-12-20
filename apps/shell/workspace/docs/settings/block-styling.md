@@ -139,6 +139,14 @@ as a block is: its heading on the card's grey, its rows in a tile under it.
   block's heading is `[data-fold-heading]` inside `[data-block-card]`, and
   the rule is scoped to `[data-side-panel-body]`, so blocks outside a side
   panel are left alone.
+- **One line under the panel's header, never two.** The first card or block
+  sits right under the header, so its own top line or border landed against
+  the header's (Tyler, 20 Dec 2026: "there's a double border here"). The
+  panel's body sits 1 pixel up, so the scrolling area cuts that line off. A
+  header over a cover photo has no line of its own, so there the card's line
+  stays. One rule in `theme.css` does it for every `[data-side-panel-body]`,
+  and it reads the header's `border-b-transparent` class to tell the two
+  apart, so a new covered header must hide its line with that class.
 - **Line shade**, 0 to 100% of the theme's grey text colour, greyed out
   while the lines are off: how dark the lines around the heading are. Unless
   changed they are the Divider lines colour, and the thumb sits at 18%. It

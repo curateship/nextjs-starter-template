@@ -7,14 +7,20 @@ voices".
 
 ## Using it
 
-- **The row** is laid out like a Music row: a play button, the name and
-  length, a + and, on your own sounds, a trash can. Tyler asked on 1 Nov 2026
-  for Sounds and Voices to "use the same ui as music".
-- **Hearing one:** the play button on each row. Only one plays at a time.
-- **Laying one:** the + lays it at the playhead on a new lane, or drag the row
+- **The look** is Tyler's picture of 20 Dec 2026 ("revamp the sounds tab ui"):
+  a small bold name over each group, and each sound a grey tile with no border.
+  Elements has the same names and tiles (`panel-group.tsx`).
+- **In a tile:** a white play button, the name over its length, a + and, on
+  your own sounds, a trash can.
+- **Two tiles a row** (Tyler, 20 Dec 2026: "its supposed to be 2 col per row"), or
+  one at the panel's narrowest, where two have no room for a name. A name too long for its
+  tile goes on two lines. Your own sounds are always one a row, because a file's
+  name is long.
+- **Hearing one:** the play button on each tile. Only one plays at a time.
+- **Laying one:** the + lays it at the playhead on a new lane, or drag the tile
   onto the timeline where it should play. Either way it lands as a sound clip
   at its own length, and pressing play never adds one.
-- **Lengths:** each row says how long the sound is, in tenths of a second.
+- **Lengths:** each tile says how long the sound is, in tenths of a second.
 
 ## The starter pack
 
@@ -43,7 +49,9 @@ the panel's plus menu: Upload a sound, or Make a sound with AI
 ([ai-sound-effects.md](ai-sound-effects.md)). They follow you into every
 project, the same as the music shelf.
 
-- **The trash can on a row** takes it off your sounds. The file stays in the media
+- **With none of your own,** one line says how to add one. The number beside the
+  name is how many you have.
+- **The trash can on a tile** takes it off your sounds. The file stays in the media
   library.
 - **Stored:** a mark on the file in `video_sound_effects` (migration 0144).
   Deleting the file removes the mark.

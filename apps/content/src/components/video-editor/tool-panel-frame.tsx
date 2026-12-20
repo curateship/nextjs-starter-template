@@ -3,10 +3,12 @@ import { Loader2Icon, type LucideIcon } from "lucide-react"
 
 import { InspectorCard } from "@/components/shared/inspector-card"
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useRunningFor } from "@/components/video-assets/use-time-so-far"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
+import { cn } from "@/lib/utils"
 import { formatClock } from "@/lib/video/timeline-utils"
 
 /**
@@ -15,18 +17,21 @@ import { formatClock } from "@/lib/video/timeline-utils"
  * consistent"; tools-panel.md). The heading is the arrow back to the list and
  * the tool's name, and at most one thing at its right end that fits at the
  * panel's narrowest: Trim clips' count and Clip preview's Play (Tyler, 19 Dec
- * 2026, from his pictures of the two). A tool's main step is a `ToolRunButton` at the foot
- * of its card, never a footer (Tyler, 8 Dec 2026: "There's still footer
+ * 2026, from his pictures of the two). The main step of Captions, Tighten and Ads is there
+ * too, with its words (`mainAction`; Tyler, 20 Dec 2026, from his pictures of them). Any other
+ * tool's main step is a `ToolRunButton` at the foot of its card, never a footer (Tyler, 8 Dec 2026: "There's still footer
  * buttons that should be icons in the panel headers instead", then "the
  * icons in header need text too. also if it doesnt belong in the header then
- * put them in the card"). The body is a column of `ToolCard`s, and nothing
- * sits loose outside one.
+ * put them in the card"). The body is a column of `ToolCard`s, or of
+ * `OutlinedCard`s in a `ToolBody` for the tools Tyler drew himself.
  */
 export function ToolPanelFrame({
   title,
   back,
   count,
   action,
+  mainAction,
+  mainNote,
   children,
 }: {
   title: React.ReactNode
@@ -35,11 +40,19 @@ export function ToolPanelFrame({
   count?: React.ReactNode
   /** One button at the heading's right end. It shows its icon alone until `@[17rem]/tool-heading`. */
   action?: React.ReactNode
+  /**
+   * The tool's main step with its words, at the heading's right end. While the panel is too narrow for both it and
+   * the name, it has a row of its own under the heading. It is drawn once and moved by CSS, so a button that opens
+   * a menu can be one.
+   */
+  mainAction?: React.ReactNode
+  /** The main step's price on a line under it, until the heading has room for a `ToolRunButton` to carry it. */
+  mainNote?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
     <>
-      <div className="@container/tool-heading shrink-0">
+      <div className="@container/tool-heading relative shrink-0">
         <EditorPanelHeader
           back={back}
           title={title}
@@ -49,6 +62,19 @@ export function ToolPanelFrame({
           // Closer together in a narrow panel, so "Clip preview" reads whole beside Play at the narrowest.
           className="@max-[17rem]/tool-heading:gap-1 @max-[17rem]/tool-heading:pl-2"
         />
+        {mainAction ? (
+          <div
+            // Over the heading's right end: 12px in from its edges, as the heading's own buttons are.
+            className="px-3.75 pt-3.75 @[18rem]/tool-heading:absolute @[18rem]/tool-heading:top-3 @[18rem]/tool-heading:right-3 @[18rem]/tool-heading:p-0"
+          >
+            {mainAction}
+          </div>
+        ) : null}
+        {mainNote ? (
+          <p className="px-3.75 pt-1.5 text-center text-xs text-muted-foreground @[18rem]/tool-heading:text-right @[21rem]/tool-heading:hidden">
+            {mainNote}
+          </p>
+        ) : null}
       </div>
       <ScrollArea className="min-h-0 flex-1">
         {/* Its cards sit as the rest of the editor's do: under the heading, one on the next, out to the panel's
@@ -110,6 +136,63 @@ export function ToolCard({
   )
 }
 
+/** The column an `OutlinedCard` tool's body is, a little wider than the gutter while the panel is narrow. */
+export function ToolBody({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="@container/tool-body">
+      <div className="-mx-1 grid grid-cols-[minmax(0,1fr)] gap-3.75 pt-3.75 @[16rem]/tool-body:mx-0">{children}</div>
+    </div>
+  )
+}
+
+/** The space at an `OutlinedCard`'s sides, for what goes inside it. Read inside a `@container/tool-body`. */
+export const OUTLINED_CARD_X = "px-3 @[16rem]/tool-body:px-4"
+
+/**
+ * A white card with an outline: its name with something at its right end, and
+ * a line under them. Drawn from Tyler's pictures of Clip preview (19 Dec 2026),
+ * Captions, Ads and Tighten (20 Dec 2026; Another language follows them), so it has no icon and doesn't fold
+ * as a `ToolCard` does. The outline is the shared Card's, so Settings → Styling →
+ * Spacing & borders sets it. Its contents bring their own space at the sides
+ * (`OUTLINED_CARD_X`).
+ */
+export function OutlinedCard({
+  title,
+  count,
+  description,
+  side,
+  foot,
+  children,
+}: {
+  title: string
+  /** How many things are in it, in a grey pill after the name. */
+  count?: number
+  description?: string
+  side?: React.ReactNode
+  /** One muted line on a grey band at the card's foot. */
+  foot?: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <Card className="min-w-0 gap-0 py-0">
+      <div className={cn("flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b py-3", OUTLINED_CARD_X)}>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h2 className="text-[15px] font-semibold">{title}</h2>
+            {count === undefined ? null : (
+              <span className="rounded-full bg-muted px-2 text-xs leading-5 font-medium tabular-nums">{count}</span>
+            )}
+          </div>
+          {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
+        </div>
+        {side}
+      </div>
+      {children}
+      {foot ? <p className={cn("bg-muted/50 py-2.5 text-xs text-muted-foreground", OUTLINED_CARD_X)}>{foot}</p> : null}
+    </Card>
+  )
+}
+
 /**
  * A tool's main step, with its words, at the foot of the card whose settings
  * it uses, as Clip preview's Add sits in its card (Tyler, 8 Dec 2026: "the
@@ -121,14 +204,20 @@ export function ToolCard({
  */
 export function ToolRunButton({
   label,
+  price,
   Icon,
   running,
   runningLabel,
   onPress,
 }: {
-  /** What a press does, for example "Write them · about 3¢". */
+  /** What a press does, for example "Make them · about 3¢". */
   label: string
-  Icon: LucideIcon
+  /**
+   * The price in quieter letters after the label, for example "about 3¢", when the label doesn't carry it. For a
+   * frame's `mainAction`: under 21rem it gives way to the frame's `mainNote`.
+   */
+  price?: string | null
+  Icon?: LucideIcon
   running: boolean
   /** What it is doing, for example "Listening…". */
   runningLabel: string
@@ -137,8 +226,11 @@ export function ToolRunButton({
   const ms = useRunningFor(running)
   return (
     <Button type="button" className="w-full" disabled={running} onClick={onPress}>
-      {running ? <Loader2Icon className="animate-spin" /> : <Icon />}
-      <span className="min-w-0 truncate">{running ? `${runningLabel} ${formatClock(ms ?? 0)}` : label}</span>
+      {running ? <Loader2Icon className="animate-spin" /> : Icon ? <Icon /> : null}
+      <span className="min-w-0 truncate tabular-nums">
+        {running ? `${runningLabel} ${formatClock(ms ?? 0)}` : label}
+        {!running && price ? <span className="hidden font-normal opacity-70 @[21rem]/tool-heading:inline">{` · ${price}`}</span> : null}
+      </span>
     </Button>
   )
 }

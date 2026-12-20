@@ -23,9 +23,7 @@ A copy covers the part of the file the clip plays, not the whole recording
 (`steady-span.ts`). Until 8 Dec 2026 it covered the whole file, and on a 20
 minute 4K walk that ran for hours: two such copies on the live site failed
 after three tries each, and one for a 3 second clip was still running after
-half an hour. Tyler asked for the part only. On a Mac, a 10 second part of
-an 8 minute 720p walk took about 15 seconds with `deshake`; a 4K part with
-vidstab's two passes will take longer, and hasn't been timed.
+half an hour. Tyler asked for the part only. A 4K part hasn't been timed.
 
 - **The part:** from 2 seconds before the clip (the longest blend into a clip
   plays that much footage before it, twice that at double speed) to 1 second
@@ -56,17 +54,37 @@ vidstab's two passes will take longer, and hasn't been timed.
 
 `buildSteadyCopy` in `src/server/video/media-workers.ts`:
 
-- **With libvidstab** (two passes): `vidstabdetect` works out how the camera
-  shook, then `vidstabtransform` takes the shake out with `smoothing=15` and
-  `optzoom=1`. That grows the picture just enough to hide the moving edges,
-  followed by a light `unsharp` to win back the softness the growing adds.
-- **Without libvidstab:** ffmpeg's built-in `deshake`, in one pass. It's
-  gentler and handles small jitters better than big swings.
-- **Which one runs:** the worker asks its own ffmpeg once (`ffmpeg -filters`)
-  and uses vidstab when it's there. Homebrew's ffmpeg on a Mac doesn't have
-  it, so local copies use `deshake`. Whether the live server's Alpine ffmpeg
-  has vidstab wasn't checked when this was built. The first live copy settles
-  it, and the worker picks the better one either way.
+- **Two passes of libvidstab:** `vidstabdetect` works out how the camera
+  shook, then `vidstabtransform` takes the shake out with `optzoom=1`. That
+  grows the picture just enough to hide the moving edges, followed by a light
+  `unsharp` to win back the softness the growing adds.
+- **Smoothed over half a second either side** (`steadySmoothing`), which takes
+  in a whole step. vidstab counts in frames, and until 20 Dec 2026 it was
+  always 15, only a quarter of a second on 60 a second footage.
+- **Never `deshake`.** ffmpeg's built-in one-pass filter was used where
+  libvidstab was missing, which is Homebrew's plain ffmpeg on a Mac. Tyler, 20
+  Dec 2026: "steady doesnt work. it actually made it worse". Now an ffmpeg
+  without libvidstab fails with a sentence saying so.
+- **On a Mac** it needs `brew install ffmpeg-full`, which the worker finds by
+  itself (`steadyFfmpeg`). The live server's Alpine ffmpeg has libvidstab.
+  Run `brew upgrade ffmpeg` straight after: the install updates libraries the
+  plain ffmpeg shares, and 8.1.1 would not start until it was updated too.
+
+Measured on 20 Dec 2026 on four parts of the Yonge Street walk (720p, 60 a
+second). Sway is how far the picture wanders from a smooth path, in pixels of a
+960 wide frame. Jerk is how much its movement changes from one frame to the next.
+
+| Part of the file | As shot | deshake | vidstab at 15 | vidstab at 30 |
+|---|---|---|---|---|
+| 4:30, sway | 3.3 | 4.5 | 2.7 | 2.1 |
+| 6:40, sway | 12.7 | 13.9 | 12.0 | 10.8 |
+| 1:30, sway | 25.7 | 25.4 | 24.7 | 23.2 |
+| 3:20, sway | 2.4 | 3.1 | 1.9 | 1.7 |
+| 4:30, jerk | 0.2 | 2.1 | 0.2 | 0.2 |
+
+The picture grows 1% to 6% at 30. Smoothing for longer grows it more, up to 22%
+at 90, and adds tilt. A big swing or a fast turn, as at 1:30, is only softened.
+
 - **Size and scrubbing:** at most 1080 pixels on the shorter side, which is
   as big as any export draws, at H.264 quality 20. It has a keyframe every
   second so the editor can scrub it, and the original's sound re-encoded
@@ -103,8 +121,8 @@ kind of job, with its whole reason.
   clip plays as shot." (`asSentence`, `src/lib/video/as-sentence.ts`), so a
   reason ending in a full stop never reads "ready..". A sign-in that ran out
   says "Please sign in again", never its code. Tools → Trim clips shows the
-  same, with the clip's times, for every steadied clip still being made or
-  failed ([review-list.md](review-list.md)).
+  same, with the clip's times, for every copy that failed, and a Shaky row
+  steadied there stays listed until Keep or Cut ([review-list.md](review-list.md)).
 
 ## Not included
 

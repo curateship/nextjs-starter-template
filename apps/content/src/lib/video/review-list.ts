@@ -31,7 +31,14 @@ export type ReviewRow = {
   markId?: string
   /** Music with street sound over it already (cover-music.ts). */
   covered?: boolean
+  /** A loud burst or music Lower has turned down. */
+  lowered?: boolean
+  /** Shake on footage with Steady on. Its copy may still be being made. */
+  steadied?: boolean
 }
+
+/** How loud a stretch plays after Lower: a quarter of its level, about 12 dB down. */
+export const LOWERED_VOLUME = 0.25
 
 /** What the row says the find is, short, for the list and the warning. */
 export const REVIEW_KIND_LABELS: Record<ReviewKind, string> = {
@@ -54,9 +61,9 @@ export function toCheckWords(count: number) {
   return `${count.toLocaleString()} to check`
 }
 
-/** The rows still waiting for an answer: music already covered is not (cover-music.md), though it stays listed until Keep. */
+/** The rows nothing has been done about: one covered, lowered or steadied is not, though it stays listed until Keep or Cut. */
 export function rowsToCheck(rows: ReviewRow[]) {
-  return rows.filter((row) => !row.covered)
+  return rows.filter((row) => !row.covered && !row.lowered && !row.steadied)
 }
 
 /** The order the list's kind buttons stand in, so a cut never moves them about. */
@@ -114,7 +121,19 @@ export function reviewRows({
         const endMs = Math.round(clip.startMs + clipMsAt(clip, to))
         if (endMs - startMs < SHORTEST_ROW_MS) continue
         const covered = find.kind === "music" && covers.some((cover) => cover.startMs < endMs && cover.startMs + cover.durationMs > startMs)
-        rows.push({ key, kind: find.kind, startMs, endMs, clipId: clip.id, ...(covered ? { covered } : {}) })
+        // Silent footage is muted or covered, not lowered.
+        const lowered = (find.kind === "loud" || find.kind === "music") && !!clip.volume && clip.volume <= LOWERED_VOLUME
+        const steadied = find.kind === "shaky" && !!clip.steady
+        rows.push({
+          key,
+          kind: find.kind,
+          startMs,
+          endMs,
+          clipId: clip.id,
+          ...(covered ? { covered } : {}),
+          ...(lowered ? { lowered } : {}),
+          ...(steadied ? { steadied } : {}),
+        })
       }
     }
   }

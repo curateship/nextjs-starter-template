@@ -159,6 +159,32 @@ export async function steadyCopiesForRender(
   return copies
 }
 
+export const STEADY_NO_TOOL_MESSAGE =
+  "the ffmpeg on this computer cannot steady video. On a Mac, install ffmpeg-full with Homebrew"
+
+/**
+ * The ffmpeg that can steady, or null when none can. Homebrew's plain ffmpeg
+ * has no libvidstab, and its ffmpeg-full, which has, is kept out of the path.
+ * There is no falling back to ffmpeg's own `deshake`: measured on a real walk
+ * (20 Dec 2026) it made every part shakier than it was shot.
+ */
+export async function steadyFfmpeg(filtersOf: (command: string) => Promise<string>): Promise<string | null> {
+  for (const command of ["ffmpeg", "/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg"]) {
+    const filters = await filtersOf(command).catch(() => "")
+    if (/\bvidstabdetect\b/.test(filters)) return command
+  }
+  return null
+}
+
+/**
+ * How many frames either side vidstab smooths over: half a second, which takes
+ * in a walker's whole step. It counts in frames, so a fixed 15 was half that
+ * on 60 a second footage.
+ */
+export function steadySmoothing(frameRate: number | null) {
+  return Math.round((frameRate && frameRate > 0 ? frameRate : 30) / 2)
+}
+
 /**
  * Why a steadied copy failed, in a few plain words the clip's Steady switch
  * shows ("The steadied copy could not be made: ..."): out of time when the

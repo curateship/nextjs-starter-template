@@ -49,7 +49,7 @@ import {
   type Voice,
 } from "@/lib/api/video/ai-tools"
 import { AiChoiceField } from "@/components/video-editor/ai-choice-field"
-import { ToolCard, ToolPanelFrame, ToolRunButton } from "@/components/video-editor/tool-panel-frame"
+import { OUTLINED_CARD_X, OutlinedCard, ToolBody, ToolCard, ToolPanelFrame, ToolRunButton } from "@/components/video-editor/tool-panel-frame"
 import { useTimesShown } from "@/components/video-editor/use-times-shown"
 import { useCaptionPlacement } from "@/components/video-editor/caption-settings-context"
 import {
@@ -66,6 +66,7 @@ import {
 } from "@/lib/video/ai-estimates"
 import { sourceSpanMs } from "@/lib/video/clip-playback"
 import { hasSavedWords } from "@/lib/video/transcripts"
+import { cn } from "@/lib/utils"
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { ELEVENLABS_KEY_MISSING_MESSAGE } from "@/lib/video/ai-providers"
@@ -775,7 +776,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
               />
             ) : (
               <>
-                <ToolCard solo={inPanel && intoAlone} icon={<LanguagesIcon />} id="tools-translate-into" title="Into" description={several
+                <Section inPanel={inPanel} solo={inPanel && intoAlone} icon={<LanguagesIcon />} id="tools-translate-into" title="Into" description={several
                         ? "Each language becomes a new video in this project, with its own voice, captions and export. This video stays as it is."
                         : "Tick more than one to make a copy of this video in each language at once."}>
                     <div className="grid gap-2">
@@ -842,10 +843,10 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                       </>
                     )}
                     {actionIn === "into" ? panelAction : null}
-                  </ToolCard>
+                  </Section>
 
                 {several && activeTab ? (
-                  <ToolCard icon={<BookOpenIcon />} id="tools-translate-read-each-one" title="Read each one" description={<>
+                  <Section inPanel={inPanel} icon={<BookOpenIcon />} id="tools-translate-read-each-one" title="Read each one" description={<>
                         Each line keeps the time of the one it came from. Make
                         all waits until every tab has been opened.
                       </>}>
@@ -884,11 +885,11 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                         disabled={busy !== null}
                         onEdit={editSubtitleLine}
                       />
-                    </ToolCard>
+                    </Section>
                 ) : null}
 
                 {!several && lines && onScreen ? (
-                  <ToolCard icon={<SubtitlesIcon />} id="tools-translate-lines" title={`In ${onScreen}, ${lines.length} ${plural(lines.length, "line", "lines")}`} description={<>
+                  <Section inPanel={inPanel} icon={<SubtitlesIcon />} id="tools-translate-lines" title={`In ${onScreen}, ${lines.length} ${plural(lines.length, "line", "lines")}`} description={<>
                         Each line keeps the time of the one it came from.
                         Correct any of them before using it.
                       </>}>
@@ -913,15 +914,16 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                           disabled={busy !== null}
                           onClick={addCaptions}
                         >
-                          <CaptionsIcon />
+                          {/* Steps aside at the panel's narrowest, where it pushed the words past the card. */}
+                          <CaptionsIcon className="@max-[16rem]/tool-body:hidden" />
                           Add as captions
                         </Button>
                       ) : null}
-                    </ToolCard>
+                    </Section>
                 ) : null}
 
                 {translated ? (
-                  <ToolCard icon={<MicIcon />} id="tools-translate-read-aloud-in" title="Read aloud in" description={<>
+                  <Section inPanel={inPanel} icon={<MicIcon />} id="tools-translate-read-aloud-in" title="Read aloud in" description={<>
                         {several
                           ? `One voice reads every language. On each copy it goes on a track of its own from where the talking starts, with its own captions, and the original is turned down to ${Math.round(TRANSLATE_ORIGINAL_VOLUME * 100)}%.`
                           : `The voice goes on a track of its own from where the talking starts, with its own captions. The original stays and is turned down to ${Math.round(TRANSLATE_ORIGINAL_VOLUME * 100)}%.`}
@@ -976,7 +978,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                         </p>
                       )}
                       {actionIn === "voice" ? panelAction : null}
-                    </ToolCard>
+                    </Section>
                 ) : null}
               </>
             )}
@@ -1095,7 +1097,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
           }
           back={frame.back}
         >
-          {body}
+          {outcomes || intoAlone ? body : <ToolBody>{body}</ToolBody>}
         </ToolPanelFrame>
       </>
     )
@@ -1227,6 +1229,33 @@ function TranslatedLines({
       </div>
     )
   })
+}
+
+/**
+ * One section of the tool: a white card in the panel, as Captions, Tighten and Ads have (Tyler, 20 Dec 2026), and the
+ * grey folding card in the window a phone opens.
+ */
+function Section({
+  inPanel,
+  description,
+  children,
+  ...card
+}: React.ComponentProps<typeof ToolCard> & { inPanel: boolean }) {
+  if (!inPanel || card.solo) {
+    return (
+      <ToolCard {...card} description={description}>
+        {children}
+      </ToolCard>
+    )
+  }
+  return (
+    <OutlinedCard title={card.title}>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-4 py-4", OUTLINED_CARD_X)}>
+        {description ? <p className="text-sm leading-relaxed text-muted-foreground">{description}</p> : null}
+        {children}
+      </div>
+    </OutlinedCard>
+  )
 }
 
 /** What Make all made: a link to each copy, and why any language was not. */

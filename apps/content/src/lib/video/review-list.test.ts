@@ -56,7 +56,7 @@ describe("the Review list", () => {
     expect(countKinds([])).toEqual([])
   })
 
-  it("splits a loud stretch off its clip and lowers only that piece, as one Undo step that keeps the find", () => {
+  it("splits a loud stretch off its clip and lowers only that piece, as one Undo step", () => {
     const tracks = footage([video("a", 0, 60_000, 0)])
     const lowered = patchClipStretch(tracks, "a", 20_000, 30_000, { volume: 0.25 }, (() => { let n = 0; return () => `p${++n}` })())
     expect(lowered[0].clips.map((clip) => [clip.startMs, clip.durationMs, clip.trimStartMs, clip.volume])).toEqual([
@@ -65,13 +65,13 @@ describe("the Review list", () => {
       [30_000, 30_000, 30_000, undefined],
     ])
     let state = createInitialEditorState({ aspect: "16:9", tracks })
-    state = editorReducer(state, { type: "REVIEW_PATCH", clipId: "a", startMs: 20_000, endMs: 30_000, patch: { steady: true }, key: "walk:shaky:20000" })
+    state = editorReducer(state, { type: "REVIEW_PATCH", clipId: "a", startMs: 20_000, endMs: 30_000, patch: { steady: true } })
     expect(state.tracks[0].clips).toHaveLength(3)
     expect(state.tracks[0].clips[1].steady).toBe(true)
-    expect(state.reviewKept).toEqual(["walk:shaky:20000"])
+    // Only Keep takes a find off the list.
+    expect(state.reviewKept).toEqual([])
     state = editorReducer(state, { type: "UNDO" })
     expect(state.tracks[0].clips).toHaveLength(1)
-    expect(state.reviewKept).toEqual([])
   })
 
   it("cuts every ticked stretch at once and closes the gaps, as one Undo step", () => {

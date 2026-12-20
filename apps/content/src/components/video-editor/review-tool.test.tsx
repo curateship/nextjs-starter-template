@@ -131,6 +131,49 @@ describe("Trim clips", () => {
     expect(button("Play Still, 0:20 to 0:28")).toBeDefined()
   })
 
+  it("keeps a row after Steady or Lower, marked as fixed, until Keep", async () => {
+    // A minute's scan that jolts from 0:20 to 0:28 and is loud from 0:50 to 0:54.
+    const flat = (value: number) => Array.from({ length: 120 }, () => value)
+    const jolt = flat(5)
+    for (let i = 40; i < 56; i++) jolt[i] = 90
+    const loud = flat(-30)
+    for (let i = 100; i < 108; i++) loud[i] = -2
+    server.scans[`media-${files + 1}`] = {
+      status: "ready",
+      metrics: { stepMs: 500, bright: flat(120), sharp: flat(200), spread: flat(50), change: flat(80), jolt, loud },
+    }
+    await mount()
+    const row = (kind: string) => [...document.querySelectorAll("li")].find((one) => one.textContent?.includes(kind))
+    const press = async (kind: string, name: string) => {
+      const found = [...row(kind)!.querySelectorAll("button")].find((one) => one.getAttribute("aria-label")?.startsWith(name))
+      await act(async () => found!.click())
+    }
+    expect(document.body.textContent).toContain("3 to check")
+
+    server.steady = { status: "ready", url: "https://files.example/steady.mp4", fromMs: null, toMs: null }
+    try {
+      await press("Shaky", "Steady")
+      expect(row("Shaky")!.textContent).toContain("Steadying")
+      expect(document.body.textContent).toContain("2 to check")
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 1_100)))
+      expect(row("Shaky")!.textContent).toContain("Steadied")
+      await press("Shaky", "Turn Steady off")
+      expect(row("Shaky")!.textContent).not.toContain("Stead")
+      expect(document.body.textContent).toContain("3 to check")
+      await press("Shaky", "Steady")
+    } finally {
+      server.steady = { status: "preparing" }
+    }
+
+    await press("Loud", "Lower")
+    expect(row("Loud")!.textContent).toContain("Lowered")
+    await press("Loud", "Full volume")
+    expect(row("Loud")!.textContent).not.toContain("Lowered")
+
+    await press("Shaky", "Keep")
+    expect(row("Shaky")).toBeUndefined()
+  })
+
   it("puts Scan back when the scan request fails, rather than saying Scanning beside the error", async () => {
     server.requestFails = true
     try {

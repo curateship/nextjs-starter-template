@@ -59,7 +59,7 @@ import {
 } from "@/lib/video/ai-music"
 import { withEstimate } from "@/lib/video/ai-estimates"
 import { Hint } from "@/components/video-assets/hint"
-import { SoundsTabsHeader } from "@/components/video-editor/sounds-tabs"
+import { SoundsTabActions } from "@/components/video-editor/sounds-tabs"
 import {
   timelineDurationMs,
   useEditorDurationMs,
@@ -190,49 +190,45 @@ export function MusicPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <SoundsTabsHeader
-        action={
-          <>
-            <DropdownMenu>
-              <Hint label="Add music" disabled={uploading}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    disabled={uploading}
-                    aria-label="Add music"
-                  >
-                    {uploading ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
-                  </Button>
-                </DropdownMenuTrigger>
-              </Hint>
-              <DropdownMenuContent align="end" className="w-52">
-                {/* After the menu has closed, so it does not take the window's focus with it. */}
-                <DropdownMenuItem onSelect={() => window.setTimeout(() => setMaking(true), 0)}>
-                  <WandSparklesIcon />
-                  Make music with AI
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
-                  <UploadIcon />
-                  Upload music
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="audio/*"
-              multiple
-              hidden
-              onChange={(event) => {
-                void handleUpload(event.target.files)
-                event.target.value = ""
-              }}
-            />
-          </>
-        }
-      />
+      <SoundsTabActions>
+        <DropdownMenu>
+          <Hint label="Add music" disabled={uploading}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={uploading}
+                aria-label="Add music"
+              >
+                {uploading ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
+              </Button>
+            </DropdownMenuTrigger>
+          </Hint>
+          <DropdownMenuContent align="end" className="w-52">
+            {/* After the menu has closed, so it does not take the window's focus with it. */}
+            <DropdownMenuItem onSelect={() => window.setTimeout(() => setMaking(true), 0)}>
+              <WandSparklesIcon />
+              Make music with AI
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
+              <UploadIcon />
+              Upload music
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="audio/*"
+          multiple
+          hidden
+          onChange={(event) => {
+            void handleUpload(event.target.files)
+            event.target.value = ""
+          }}
+        />
+      </SoundsTabActions>
 
       <ScrollArea className="min-h-0 flex-1">
         <div className="grid gap-3 p-3">

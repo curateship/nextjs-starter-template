@@ -315,9 +315,9 @@ export type EditorAction =
   // finds kept or marks taken away. Each press is one Undo step.
   | { type: "REVIEW_CUT"; stretches: { startMs: number; endMs: number }[]; markIds?: string[] }
   | { type: "REVIEW_KEEP"; keys: string[]; markIds: string[] }
-  // Lower (a loud burst) and Steady (shake): the find's stretch split off its
-  // clip and changed, and the find kept so it is not listed again.
-  | { type: "REVIEW_PATCH"; clipId: string; startMs: number; endMs: number; patch: { volume?: number; steady?: boolean }; key: string }
+  // Lower (a loud burst) and Steady (shake), on or off: the find's stretch
+  // split off its clip and changed. The find stays listed until Keep or Cut.
+  | { type: "REVIEW_PATCH"; clipId: string; startMs: number; endMs: number; patch: { volume?: number; steady?: boolean } }
   // Cover (a Music row): the stretch silenced, and street sound laid over it
   // in place of any cover it already had (cover-music.ts).
   | ({ type: "REVIEW_COVER"; pieces: CoverPiece[] } & CoveredStretch)
@@ -1843,7 +1843,6 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       if (tracks === state.tracks) return state
       return {
         ...pushUndo(state, tracks),
-        reviewKept: state.reviewKept.includes(action.key) ? state.reviewKept : [...state.reviewKept, action.key],
         selectedClipId: null,
         selectedClipIds: [],
       }

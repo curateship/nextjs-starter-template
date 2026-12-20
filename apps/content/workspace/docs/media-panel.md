@@ -5,32 +5,31 @@ covers which files show, the grid and the list, how files get in, and how
 they reach the timeline. A click on a file shows it in the player, which has
 its own doc in [media-preview.md](media-preview.md).
 Collections, the named groups the dropdown can show, have their own doc in
-[media-collections.md](media-collections.md).
+[media-collections.md](media-collections.md). The right panel's Media tab
+shows this video's files alone, in the same tiles
+([draft-panel.md](draft-panel.md)).
 
 ## The header
 
-The header names the panel, "Media", with how many files there are, then
-search, Grid, List and + at its end (Tyler, 3 Dec 2026: "these 2 icons are in
-the wrong place", pointing from the line under the header to the +; Grid and
-List went between search and + on 5 Dec 2026). In the panel at its
-narrowest the four buttons fill the header, so the film icon, the word and
-the count all step aside below 204px; before 18 Dec 2026 the icon stayed and
-pushed + past the panel's edge (Polish/15 Part 1). A wider panel shows the
-icon, then "Media" and the count. The
-word and the count each show whole or not at all, as every editor side
-panel's heading does ([editor-chrome.md](editor-chrome.md)).
+The header holds everything: the film icon, "Media" with how many files the
+project has, the dropdown of which files show, Select, the list or grid icon
+and + (Tyler's picture of 20 Dec 2026, "revamp the media header"). Until then
+the dropdown and Select had a line of their own under it, and search, Grid and
+List were buttons in it.
+
+- **In a narrower panel** the film icon steps aside first. At the narrowest the
+  dropdown goes on a line of its own under the header, so "Media" and the
+  buttons stay whole.
 
 ## Searching
 
-The magnifier at the top of the panel opens a search box in a pop-out, the
-same as the Voiceovers panel's. A pop-out moves itself clear of the left menu
-when the panel is narrow, which the box drawn under the button never did.
-Escape or a click anywhere else closes it, and the words stay until they are
-cleared.
+The search box is at the top of the dropdown. The words stay until they are
+cleared, and the dropdown's button shows them, "This video · “rain”", so a
+short list says why it is short.
 
 ## Which files show
 
-One dropdown over the files, where "Clips · 8" once was, holds every choice
+One grey dropdown in the header holds every choice
 (Tyler, 5 Dec 2026: "it should all be in a multi-select "All media"
 dropdown. I can select by collection in the bottom of the dropdown and at
 the footer of the dropdown add a "Add collection""). The code is
@@ -42,13 +41,11 @@ panel still has ([carousel-pictures.md](carousel-pictures.md)).
 
 - **Its button says what shows:** "All media", "This video", "Videos",
   "Videos, Sounds · Rain walk". "This video" was "This video only", cut to
-  "This vid…", until 19 Dec 2026. Select sits at the other end of its line once
-  there are files to tick, as an icon named in its tooltip, as the Videos
-  tab's select is; while selecting, the same icon is Select all, "Select the
-  30 shown" or Clear all. Its words ran past the panel's edge at its
-  narrowest until 18 Dec 2026 (Polish/15 Part 1). The dropdown shortens its
-  words with "…" to leave Select its room. It is always there, so a pick
-  with no files can be changed back.
+  "This vid…", until 19 Dec 2026. Long words shorten with "…". It is always
+  there, so a pick with no files can be changed back.
+- **Select** is the icon after it once there are files to tick, named in its
+  tooltip, as the Videos tab's select is. While selecting, the same icon is
+  Select all, "Select the 30 shown" or Clear all.
 - **Type** comes first: Videos, Images and Sounds, each a tick box, any
   number at once. None ticked shows every type, and ticking all three goes
   back to none.
@@ -95,20 +92,19 @@ panel still has ([carousel-pictures.md](carousel-pictures.md)).
 
 ## List or grid
 
-Two icons in the header switch the files between tiles and a list (Tyler,
-5 Dec 2026: "Add 2 icons to view media by list or grid. List view shows file
-name, date recorded and file size"). They are one rounded control with a
-light grey line round it, List then Grid, the picked one solid, drawn as the
-admin Media page's switch is (Tyler sent a picture of it: "grid and list
-icons to look like this"). This browser
-remembers the pick for every video (`editor-media-layout`); tiles to begin
-with. The code is `MediaLayoutSwitch` and `MediaListRow` in
+One icon in the header switches the files between tiles and a list: it shows
+the other look, and a click changes to it (Tyler's picture of 20 Dec 2026).
+From 5 Dec 2026 until then it was two icons side by side, List and Grid. This
+browser remembers the pick for every video (`editor-media-layout`); tiles to
+begin with. The code is `MediaLayoutButton` and `MediaListRow` in
 `src/components/video-editor/studio-media-list.tsx`.
 
 - **A row** has a small picture (a video's first frame, the picture itself,
   or a note icon for a sound), the file's name on up to two lines, and under
-  it the day, the length and the size: "Recorded Mar 3, 2026 · 4:12 · 1.42
-  GB".
+  it the length, the size and the day: "4:12 · 1.42 GB · Recorded Mar 3, 2026".
+  A file on this video's timeline has the green check on its picture's corner,
+  as its tile does. A sound says "On the timeline" in words, since its picture
+  is its play button.
 - **A video or picture tile** has its size in the top right corner and a
   video's length in the bottom right, each a small dark label on the picture
   (Tyler, 17 Dec 2026: "put the video lenght in bottom right, size top right").

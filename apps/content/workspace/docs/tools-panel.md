@@ -122,33 +122,41 @@ Ui should be the same as the cards on the right panel (collapsible, gray bg
 etcc..)".
 
 - **The heading is the arrow back and the tool's name,** with Subtitles' line
-  count and Trim clips' count beside it. No tool has a ⋮ there, and no
-  button with its words: with its words, any button left the name no room
-  at the panel's narrowest. Subtitles alone has icons there, Add line,
+  count and Trim clips' count beside it. No tool has a ⋮ there.
+  Subtitles alone has icons there, Add line,
   Upload a file, Download and Select, each named on hover (Tyler, 17 Dec
   2026: "move all the buttons as icons here"), so at the panel's narrowest
   its name gives way to them ([subtitles.md](subtitles.md)). Every other
   tool's name always shows; Another language reads "Translate" until the
   panel is dragged wider.
-- **Every button sits at the foot of the card it belongs to, with its
+- **Captions, Tighten and Ads have their main button in the heading, with
+  its words,** as in Tyler's pictures of 20 Dec 2026 ("revamp the caption tool
+  ui", "revamp ads tool", "revamp tighten tool"): Write captions with its
+  price, Tighten it, and Add an ad. With its words no button fits beside the
+  name at the panel's narrowest, so until the panel is dragged wider the
+  button has a row of its own under the heading. Captions' button goes up as
+  soon as its words fit, and its price has a line of its own until there is
+  room for both (Tyler, 20 Dec 2026: "the write caption button goes here"), so
+  the price always shows.
+- **Every other button sits at the foot of the card it belongs to, with its
   words.** No footer and no icon-only buttons:
-  - Captions' Write them under How they look.
-  - Tighten's Tighten it or Look through it under How to do it, and Make 3
-    cuts under the cuts found.
   - Another language's Translate under Into, Read it aloud or Make all under
     Read aloud in, Add as captions under the translated lines, and Done and
     Try again under Made.
   - Clip preview's Play under Clips.
-  - Ads' Add an ad (the old +, the same menu) under Your ads.
+  - Ads' Place ads beside Where, under the ad it places.
   - Transcript's Transcribe again last in its card, away from Cut and Fix,
     because it always pays.
 - **A main step's button is filled, full width,** with the price in its
   words, and while it runs it turns and counts the time so far, as the tool's
   tile does. Other buttons are outlined.
 - **Every group is a grey card that folds** (`ToolCard`, the shared
-  `InspectorCard`), and it remembers being shut. Clip preview is the one
-  exception: its cards follow Tyler's own picture
-  ([clip-preview.md](clip-preview.md)). What a tool used to say in a
+  `InspectorCard`), and it remembers being shut. Clip preview, Captions,
+  Tighten, Ads and Another language are the exceptions: their cards are white
+  with an outline (`OutlinedCard`) and don't fold, from Tyler's own pictures
+  of the first four
+  ([clip-preview.md](clip-preview.md), [caption-look.md](caption-look.md),
+  [ads.md](ads.md)). What a tool used to say in a
   paragraph at the top is its first card's note.
 - **A panel showing only one section has no card** (Tyler, 17 Dec 2026, of
   the Subtitles panel's Lines card: "subtitle tool panel dont need card. Same
@@ -176,16 +184,20 @@ etcc..)".
 ## Captions, Tighten and Another language
 
 - **Captions draws a sample line on the video,** "Your captions look like
-  this", at the place, size and look picked in How they look, and changes
+  this", at the place, size and look picked in the tool, and changes
   with them ([caption-look.md](caption-look.md)).
-- **Tighten follows the picked clip.** "Working on “Interview.mp4”" changes
+- **Tighten's one button is its next step:** Tighten it, or Look through it
+  with Show me first picked. Once cuts are found it reads Make 3 cuts, and
+  counts only the ticked ones.
+- **Tighten follows the picked clip.** The clip's name under the heading,
+  with "Undo puts it back" beside it, changes
   when another clip is clicked, and any cuts found for the last one are
   cleared. A look already running finishes on the clip it started on.
 - **Tighten's found cuts move the playhead.** In Show me first, a cut's time
   is a button that moves the playhead there, as Trim clips' rows do. The tick
   box still picks it.
-- **Tighten's choices wrap** onto a second row in a narrow panel rather than
-  running past its edge.
+- **Tighten's choices share the card's width evenly,** and wrap onto a second
+  row in a narrow panel rather than running past its edge.
 - **The tabs' raised pill lands in place** when Tighten or Another language
   comes back from the list. Kept drawn while hidden, the pill measured its tab
   as 0 by 0 and grew back from the corner over 300ms (Tyler: "the tab has a
@@ -219,7 +231,8 @@ etcc..)".
   sections and counts, and the nine places it opens.
 - `src/components/video-editor/tool-tile.tsx`: a tile.
 - `src/components/video-editor/tool-panel-frame.tsx`: `ToolPanelFrame`,
-  `ToolCard` and `ToolRunButton`, the one look every tool is drawn with.
+  `ToolCard`, `ToolBody`, `OutlinedCard` and `ToolRunButton`, the parts every tool is
+  drawn with.
 - `src/components/video-editor/captions-tool.tsx`, `tighten-tool.tsx` and
   `translate-dialog.tsx` (`TranslateTool`; `TranslateDialog` is the phone's
   and the right panel's window).

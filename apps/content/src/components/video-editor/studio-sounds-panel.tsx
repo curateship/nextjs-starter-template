@@ -1,7 +1,7 @@
 import * as React from "react"
-import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
 import {
   Loader2Icon,
+  MusicIcon,
   PauseIcon,
   PlayIcon,
   PlusIcon,
@@ -41,8 +41,11 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { SoundsTabsHeader } from "@/components/video-editor/sounds-tabs"
+import { GREY_TILE } from "@/components/video-editor/grey-tile"
+import { PanelGroup } from "@/components/video-editor/panel-group"
+import { SoundsTabActions } from "@/components/video-editor/sounds-tabs"
 import { Hint } from "@/components/video-assets/hint"
+import { cn } from "@/lib/utils"
 import {
   useEditorRuntime,
   type EditorClip,
@@ -51,11 +54,11 @@ import { useDragToTimeline } from "@/components/video-editor/use-drag-to-timelin
 
 /**
  * The Sounds panel: short sound effects to drop on cuts, beside Music. The
- * starter pack ships with Video (stock-sounds.ts), and below it are the
- * person's own, uploaded with the plus button.
+ * person's own come first, then the starter pack that ships with the app
+ * (stock-sounds.ts), all as grey tiles from Tyler's picture of 20 Dec 2026.
  *
- * Dragging a row onto the timeline is the only way a sound lands, the same as
- * the Media panel, so pressing play to hear one never adds it by accident.
+ * The + lays a sound at the playhead and a drag lays it where it is dropped,
+ * so pressing play to hear one never adds it by accident.
  */
 
 type SoundItem =
@@ -214,60 +217,54 @@ export function SoundsPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <SoundsTabsHeader
-        action={
-          <>
-            <DropdownMenu>
-              <Hint label="Add a sound" disabled={uploading}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    disabled={uploading}
-                    aria-label="Add a sound"
-                  >
-                    {uploading ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
-                  </Button>
-                </DropdownMenuTrigger>
-              </Hint>
-              <DropdownMenuContent align="end" className="w-52">
-                {/* After the menu has closed, so it does not take the window's focus with it. */}
-                <DropdownMenuItem onSelect={() => window.setTimeout(() => setMaking(true), 0)}>
-                  <WandSparklesIcon />
-                  Make a sound with AI
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
-                  <UploadIcon />
-                  Upload a sound
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="audio/*"
-              multiple
-              hidden
-              onChange={(event) => {
-                void handleUpload(event.target.files)
-                event.target.value = ""
-              }}
-            />
-          </>
-        }
-      />
+      <SoundsTabActions>
+        <DropdownMenu>
+          <Hint label="Add a sound" disabled={uploading}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={uploading}
+                aria-label="Add a sound"
+              >
+                {uploading ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
+              </Button>
+            </DropdownMenuTrigger>
+          </Hint>
+          <DropdownMenuContent align="end" className="w-52">
+            {/* After the menu has closed, so it does not take the window's focus with it. */}
+            <DropdownMenuItem onSelect={() => window.setTimeout(() => setMaking(true), 0)}>
+              <WandSparklesIcon />
+              Make a sound with AI
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
+              <UploadIcon />
+              Upload a sound
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="audio/*"
+          multiple
+          hidden
+          onChange={(event) => {
+            void handleUpload(event.target.files)
+            event.target.value = ""
+          }}
+        />
+      </SoundsTabActions>
 
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-6 p-3">
+        <div className="@container/sound-list p-3.75">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
           <p className="text-xs text-muted-foreground">
             Press + to add a sound at the playhead, or drag it onto the timeline.
           </p>
 
-          <section className="grid gap-2" aria-label="Your sounds">
-            <h3 className="text-xs font-medium text-muted-foreground">
-              Your sounds{own ? ` · ${own.length}` : ""}
-            </h3>
+          <PanelGroup title="Your sounds" count={own?.length}>
             {loadFailed ? (
               <ErrorRow
                 message="Your sounds could not be loaded."
@@ -275,7 +272,8 @@ export function SoundsPanel() {
                 className="py-4"
               />
             ) : own === null ? null : own?.length ? (
-              <ul className="grid gap-3">
+              // One a row at any width: a file's name is long, and these have a trash can too.
+              <ul className="grid gap-1.5">
                 {own.map((file) => {
                   const item: SoundItem = { kind: "own", file }
                   return (
@@ -293,16 +291,18 @@ export function SoundsPanel() {
                 })}
               </ul>
             ) : (
-              <p className={EMPTY_NOTE}>
-                No sounds of your own yet. Make one with AI or upload one from the plus button.
-              </p>
+              <div className="flex items-center gap-3 text-[13px] text-muted-foreground">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted">
+                  <MusicIcon aria-hidden className="size-4" />
+                </span>
+                <p>None yet. Make one with AI or upload one with +.</p>
+              </div>
             )}
-          </section>
+          </PanelGroup>
 
           {STOCK_GROUPS.map((group) => (
-            <section key={group} className="grid gap-2" aria-label={group}>
-              <h3 className="text-xs font-medium text-muted-foreground">{group}</h3>
-              <ul className="grid gap-3">
+            <PanelGroup key={group} title={group}>
+              <ul className="grid gap-1.5 @[16rem]/sound-list:grid-cols-2">
                 {STOCK_SOUNDS.filter((sound) => sound.group === group).map((sound) => {
                   const item: SoundItem = { kind: "stock", sound }
                   return (
@@ -317,8 +317,9 @@ export function SoundsPanel() {
                   )
                 })}
               </ul>
-            </section>
+            </PanelGroup>
           ))}
+        </div>
         </div>
       </ScrollArea>
       {ghost}
@@ -330,11 +331,11 @@ export function SoundsPanel() {
 // Most sound effects are under a second, which a clock shows as "0:00".
 function formatSoundLength(ms: number) {
   if (!ms) return "-"
-  return ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : formatClock(ms)
+  return ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : formatClock(ms)
 }
 
 /**
- * One sound, laid out like a Music row: a play button, its name and length,
+ * One sound in its grey tile: a white play button, its name and length,
  * a + that lays it at the playhead, and a trash can on your own sounds. The
  * row itself still drags onto the timeline. Only one plays at a time; starting another stops this one.
  */
@@ -396,14 +397,17 @@ function SoundRow({
     <li
       {...dragProps}
       data-sound={itemKey(item)}
-      className="grid cursor-grab touch-none grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-1 rounded-lg border p-2 select-none active:cursor-grabbing"
+      className={cn(
+        GREY_TILE,
+        "flex cursor-grab touch-none items-center gap-0 py-2 pr-0.5 pl-1.5 select-none active:cursor-grabbing"
+      )}
     >
       <Hint label={playing ? "Stop" : "Play"}>
         <Button
           type="button"
           variant="secondary"
-          size="icon-sm"
-          className="mr-1 shrink-0 rounded-full"
+          size="icon-xs"
+          className="mr-1.5 shrink-0 rounded-full bg-background hover:bg-background/60 [&_svg]:size-3 [&_svg]:fill-current"
           aria-label={playing ? `Stop ${name}` : `Play ${name}`}
           // The row drags; the button only plays.
           onPointerDown={(event) => event.stopPropagation()}
@@ -412,8 +416,12 @@ function SoundRow({
           {playing ? <PauseIcon /> : <PlayIcon />}
         </Button>
       </Hint>
-      <div className="grid min-w-0">
-        <span className="truncate text-xs font-medium">{name}</span>
+      <div className="grid min-w-0 flex-1">
+        {/* Two words go on two lines in a narrow tile. A file's name is one long word, so it is cut instead. */}
+        <span className={cn(
+            "leading-tight font-medium",
+            item.kind === "own" ? "truncate text-[13px]" : "text-xs break-words @[20rem]/sound-list:text-[13px]"
+          )}>{name}</span>
         <span className="text-xs text-muted-foreground tabular-nums">
           {formatSoundLength(lengthMs)}
         </span>
@@ -422,7 +430,7 @@ function SoundRow({
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="icon-xs"
           aria-label={`Add ${name} at the playhead`}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={onAdd}
@@ -435,7 +443,7 @@ function SoundRow({
           <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             disabled={busy}
             aria-label={`Remove ${name} from your sounds`}
             onPointerDown={(event) => event.stopPropagation()}
@@ -444,9 +452,7 @@ function SoundRow({
             {busy ? <Loader2Icon className="animate-spin" /> : <Trash2Icon />}
           </Button>
         </Hint>
-      ) : (
-        <span />
-      )}
+      ) : null}
       <audio
         hidden
         ref={audioRef}

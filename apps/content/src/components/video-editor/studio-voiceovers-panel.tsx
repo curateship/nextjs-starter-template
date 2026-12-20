@@ -43,7 +43,7 @@ import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { SoundsTabsHeader } from "@/components/video-editor/sounds-tabs"
+import { SoundsTabActions } from "@/components/video-editor/sounds-tabs"
 import { useCaptionPlacement } from "@/components/video-editor/caption-settings-context"
 import { useEditorRuntime } from "@/components/video-editor/editor-store"
 import { OwnVoices } from "@/components/video-editor/studio-own-voices"
@@ -159,72 +159,67 @@ export function VoiceoversPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <SoundsTabsHeader
-        action={
-          // A search and a + in the header, as the Media panel has.
-          <div className="flex items-center gap-2">
-            {/* A popover rather than a box under the button, so it moves
-                clear of the rail when the panel is narrow. */}
-            <Popover open={searchOpen} onOpenChange={setSearchOpen}>
-              <Hint label="Search voiceovers">
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Search voiceovers"
-                    aria-pressed={searchOpen}
-                  >
-                    <SearchIcon className={search ? "text-foreground" : undefined} />
-                  </Button>
-                </PopoverTrigger>
-              </Hint>
-              <PopoverContent align="start" className="w-60 p-2">
-                <Input
-                  autoFocus
-                  type="search"
-                  value={search}
-                  maxLength={VOICEOVER_SEARCH_MAX}
-                  placeholder="Search the words"
-                  aria-label="Search voiceovers by what was said"
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </PopoverContent>
-            </Popover>
-            <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label="New voiceover"
-                    >
-                      <PlusIcon />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent>New voiceover</TooltipContent>
-              </Tooltip>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem onSelect={openReading}>
-                  <SparklesIcon />
-                  Read a script with AI
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={openRecording}>
-                  <MicIcon />
-                  Record a voiceover
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setMakingVoice(true)}>
-                  <AudioLinesIcon />
-                  Make a copy of my voice
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        }
-      />
+      <SoundsTabActions>
+        {/* A popover rather than a box under the button, so it moves
+            clear of the rail when the panel is narrow. */}
+        <Popover open={searchOpen} onOpenChange={setSearchOpen}>
+          <Hint label="Search voiceovers">
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Search voiceovers"
+                aria-pressed={searchOpen}
+              >
+                <SearchIcon className={search ? "text-foreground" : undefined} />
+              </Button>
+            </PopoverTrigger>
+          </Hint>
+          <PopoverContent align="start" className="w-60 p-2">
+            <Input
+              autoFocus
+              type="search"
+              value={search}
+              maxLength={VOICEOVER_SEARCH_MAX}
+              placeholder="Search the words"
+              aria-label="Search voiceovers by what was said"
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </PopoverContent>
+        </Popover>
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="New voiceover"
+                >
+                  <PlusIcon />
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>New voiceover</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem onSelect={openReading}>
+              <SparklesIcon />
+              Read a script with AI
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={openRecording}>
+              <MicIcon />
+              Record a voiceover
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setMakingVoice(true)}>
+              <AudioLinesIcon />
+              Make a copy of my voice
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SoundsTabActions>
 
       <OwnVoices making={makingVoice} onMakingChange={setMakingVoice} />
       <VoiceDialog

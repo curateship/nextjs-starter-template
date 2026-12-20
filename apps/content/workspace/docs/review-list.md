@@ -41,7 +41,8 @@ bottom:
   can be higher than the heading's. Cutting or keeping the last row of the
   picked kind goes back to All.
 - **The rows,** a line between each and no box round them. A row's picture
-  has a play mark, then a coloured dot, the kind, and "1:02–1:11 · 9 s".
+  shows a white play mark only while the pointer or the keyboard is on it (Tyler,
+  20 Dec 2026: "only show on hover"). Beside it are a coloured dot, the kind, and "1:02–1:11 · 9 s".
   Clicking it plays from its start.
 - **The row's buttons** are icons in one grey box, each named on hover: Cut,
   then Lower, Cover or Steady where they apply, then Keep. In a narrow panel
@@ -53,22 +54,34 @@ identical "Cut" buttons.
 
 - **Cut** takes the stretch out and closes the gap, on every lane but music,
   as a delete does ([close-gaps.md](close-gaps.md)).
-- **Keep** leaves it and never lists that find again, however the footage is
+- **Keep** leaves it as it now plays, steadied, lowered or covered included, and
+  never lists that find again, however the footage is
   cut since. A kept find is kept by its file and moment, in the timeline's
   `review.kept`.
 - **Lower** (Loud and Music) splits the stretch off its clip and plays it at
-  a quarter of its level, about 12 dB quieter.
+  a quarter of its level, about 12 dB quieter. The row is then marked Lowered
+  and the button is **Full volume**, which puts the piece at 100%.
 - **Cover** (Music only) swaps the music for street sound from the same walk.
   The row stays, marked Covered, until Keep, and its button is then **Try
   another cover**, which picks a different stretch
   ([cover-music.md](cover-music.md)).
 - **Steady** (Shaky only) splits the stretch off and turns Steady on for that
-  piece ([steady-shaky-footage.md](steady-shaky-footage.md)).
+  piece ([steady-shaky-footage.md](steady-shaky-footage.md)). The row says
+  Steadying, with "Plays as shot until ready", then Steadied once the copy is
+  there to look at. The button is then **Turn Steady off**.
 
-Lower and Steady keep the find too. A steadied copy takes a while, so the
-list keeps a line for each one still being made ("Steadying 0:41 to 0:47. It
-plays as shot until the copy is ready.") and for each one that failed, with
-the reason and **Try again**. A copy that is ready says nothing. Each click
+**A fix never takes its row away.** Only Cut and Keep do. Tyler, 20 Dec 2026:
+"The clip needs to stay so I can check it and then decide wether to keep it or
+not". Until then Lower and Steady filed the find as kept, so the row went
+before the fix could be looked at, and finds fixed before that day stay off
+the list. A fixed row leaves the "to check" count, as a covered one does. It
+is read from the clip itself, so a Shaky stretch of a clip steadied from its ⋮
+says Steadied too.
+
+A copy that failed says Not steady on its row, with the reason and **Try
+again** in a line above the list. A clip with Steady on and no row, such as
+one already kept, has a line there while its copy is made ("Steadying 0:41 to
+0:47. It plays as shot until the copy is ready."). Each click
 is one Undo step, and the subtitles, the description's Timestamps and the
 marks follow it ([timestamps.md](timestamps.md)).
 
@@ -162,7 +175,7 @@ The stretches not cut or kept yet are counted in one wording everywhere:
 "19 to check" on the Trim clips tile, in the panel's heading, and in the
 Export window's "Before you export" (Tyler, 9 Dec 2026, picked from "to
 check", "to decide" and "not checked"; `toCheckWords` in
-`src/lib/video/review-list.ts`). A covered Music row is not counted.
+`src/lib/video/review-list.ts`). A row covered, lowered or steadied is not counted.
 - **One scan per file,** so a second clip of the same file costs nothing.
 
 ## Settings

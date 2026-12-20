@@ -178,7 +178,7 @@ const press = (element: Element) =>
   })
 
 describe("the Media panel's list and grid (Misc 5)", () => {
-  it("has the two icons between search and +, and lists each file's name, recorded day and size", async () => {
+  it("has one icon for the other look before +, and lists each file's name, size and recorded day", async () => {
     files.media = [
       item({ id: "m1", original_name: "DJI_0005.MP4", recorded_on: "2026-03-03" }),
       item({ id: "m2", original_name: "Screenshot.png", file_type: "image", mime_type: "image/png", file_size: 53_248, recorded_on: null }),
@@ -186,17 +186,17 @@ describe("the Media panel's list and grid (Misc 5)", () => {
     await mountEditor()
     const order = [...document.querySelectorAll("button[aria-label]")]
       .map((each) => each.getAttribute("aria-label"))
-      .filter((label) => ["Search media", "Show as a grid", "Show as a list", "Add media or collection"].includes(label!))
-    expect(order).toEqual(["Search media", "Show as a list", "Show as a grid", "Add media or collection"])
-    expect(byLabel("Show as a grid").getAttribute("aria-pressed")).toBe("true")
+      .filter((label) => ["Show as a grid", "Show as a list", "Add media or collection"].includes(label!))
+    expect(order).toEqual(["Show as a list", "Add media or collection"])
 
     await act(async () => byLabel("Show as a list").click())
-    expect(byLabel("Show as a list").getAttribute("aria-pressed")).toBe("true")
+    expect(byLabel("Show as a list")).toBeNull()
+    expect(byLabel("Show as a grid")).not.toBeNull()
     const rows = [...document.querySelectorAll('[data-screen-label="Panel"] [data-keeps-media-preview] button[aria-pressed]')].map((each) => each.textContent)
     expect(rows[0]).toContain("DJI_0005.MP4")
-    expect(rows[0]).toContain("Recorded Mar 3, 2026 · 1.42 GB")
+    expect(rows[0]).toContain("1.42 GB · Recorded Mar 3, 2026")
     // A screenshot says nothing about when it was taken, so its row says when it was added.
-    expect(rows[1]).toContain("Added Dec 5, 2026 · 52 KB")
+    expect(rows[1]).toContain("52 KB · Added Dec 5, 2026")
     // The pick is kept for the next visit.
     expect(localStorage.getItem("editor-media-layout")).toContain("list")
   })
@@ -249,7 +249,7 @@ describe("a Media file in the player (Misc 5)", () => {
     expect(byLabel("Make a thumbnail from this frame")).not.toBeNull()
 
     await press(byLabel("DJI_0005.MP4"))
-    await press(byLabel("Search media"))
+    await press(byLabel("Add media or collection"))
     expect(player()).toBeNull()
 
     await press(byLabel("DJI_0005.MP4"))

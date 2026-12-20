@@ -3,6 +3,7 @@ import { CheckIcon, ChevronDownIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { SectionLabel } from "@/components/video-assets/filter-menu-rows"
 import { CollectionRows } from "@/components/video-editor/studio-media-collection-rows"
@@ -14,16 +15,19 @@ import { MEDIA_TYPES, type MediaFilterValue, type MediaType } from "@/lib/video/
 import { cn } from "@/lib/utils"
 
 /**
- * The Media panel's one dropdown over the files (Tyler, 5 Dec 2026: "it
+ * The Media panel's one dropdown, in its header (Tyler, 5 Dec 2026: "it
  * should all be in a multi-select "All media" dropdown. I can select by
  * collection in the bottom of the dropdown and at the footer of the dropdown
  * add a "Add collection""). Types tick any number, none being every type; one
  * Show row is picked: This video, All files, Uncollected or a
- * collection. A guest has no collections, so only the first two.
+ * collection. A guest has no collections, so only the first two. The search
+ * box is at its top since 20 Dec 2026, when the header lost its magnifier.
  */
 export function MediaPicker({
   value,
   onChange,
+  search,
+  onSearchChange,
   collections,
   counts,
   guest,
@@ -35,6 +39,9 @@ export function MediaPicker({
 }: {
   value: MediaFilterValue
   onChange: (value: MediaFilterValue) => void
+  /** Words a file's name must hold, typed at the top of the menu. */
+  search: string
+  onSearchChange: (search: string) => void
   /** Newest first or Filmed, the list's order (Polish/14 Part 28). */
   order: MediaOrder
   onOrderChange: (order: MediaOrder) => void
@@ -47,7 +54,8 @@ export function MediaPicker({
   onNew: () => void
 }) {
   const [open, setOpen] = React.useState(false)
-  const label = describeMediaPick(value, collections)
+  // The words searched for show on the button too, so a short list says why.
+  const label = describeMediaPick(value, collections) + (search.trim() ? ` · “${search.trim()}”` : "")
 
   function toggleType(type: MediaType, on: boolean) {
     const next = new Set(value.types)
@@ -63,9 +71,9 @@ export function MediaPicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           aria-label={`Showing ${label}`}
-          className={cn("min-w-0 shrink justify-between font-normal", open && "bg-accent")}
+          className={cn("w-full min-w-0 justify-between gap-1 px-2.5", open && "bg-foreground/10")}
         >
           <span className="truncate">{label}</span>
           <ChevronDownIcon className="text-muted-foreground" />
@@ -74,8 +82,17 @@ export function MediaPicker({
       {/* studio-root brings the editor's accent into the portal. */}
       <PopoverContent
         align="start"
-        className="studio-root flex max-h-(--radix-popover-content-available-height) w-50 flex-col gap-0 p-0"
+        className="studio-root flex max-h-(--radix-popover-content-available-height) w-56 flex-col gap-0 p-0"
       >
+        <div className="flex-none border-b p-2">
+          <Input
+            type="search"
+            value={search}
+            placeholder="Search media"
+            aria-label="Search media"
+            onChange={(event) => onSearchChange(event.target.value)}
+          />
+        </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-1">
           <SectionLabel>Type</SectionLabel>
           <div className="grid px-2">

@@ -1,7 +1,7 @@
 # The price before you press
 
 The AI buttons in the editor say what a press will cost on the button itself,
-for example "Write them · about 2¢". Tyler chose "on the button itself" on
+for example "Write captions · about 2¢". Tyler chose "on the button itself" on
 18 Oct 2026. The figure changes the moment another AI is picked in the window,
 and it reads "no charge" when nothing will be spent.
 
@@ -30,10 +30,11 @@ nothing said so (Tyler, picking "AI buttons always show their price").
 
 ## What each button says
 
-- **Captions, "Write them":** writing down the whole recording behind the
+- **Captions, "Write captions":** writing down the whole recording behind the
   talking clip, the first time. Once the recording is kept
-  ([saved-transcripts.md](saved-transcripts.md)) it reads "Write them · no
-  charge".
+  ([saved-transcripts.md](saved-transcripts.md)) it reads "Write captions ·
+  no charge". In the panel the price is on a line of its own until the heading
+  has room for both.
 - **Transcript (Tools panel):** "Write it down · about 2¢" the first time,
   "Show the words · no charge" once the recording is kept, and "Transcribe
   again · about 2¢" in its ⋮, which always pays.
