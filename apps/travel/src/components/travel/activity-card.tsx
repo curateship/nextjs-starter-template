@@ -84,11 +84,13 @@ export function ActivityCardContent({
   const marks = activity.costCents !== null || activity.rating || google
   return (
     <span className={cn("grid gap-1.5", activity.done && "opacity-60")}>
-      {/* A picture that no longer loads leaves a card with none (Travel polish 3, part 12). */}
+      {/* A picture that no longer loads leaves a card with none (Travel polish 3, part 12). It reaches the card's
+          edges by as much as the card's padding, which Mass select widens on the left for its tick box
+          (`--card-pad-left`), so the tick box never pushes it in (Tyler, 20 Dec 2026: "it pushes the image in"). */}
       <CoverImage
         url={activity.photoUrl}
         lazy
-        className="-mx-2.5 -mt-2.5 mb-0.5 aspect-[16/9] w-[calc(100%+1.25rem)] max-w-none rounded-t-lg object-cover"
+        className="-mt-2.5 -mr-2.5 mb-0.5 -ml-(--card-pad-left,0.625rem) aspect-[16/9] w-[calc(100%+0.625rem+var(--card-pad-left,0.625rem))] max-w-none rounded-t-lg object-cover"
         fallback={null}
       />
       <span className={cn("flex min-w-0 items-start gap-2", roomForMenu && "pr-6")}>

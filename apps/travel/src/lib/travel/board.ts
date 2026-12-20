@@ -201,6 +201,16 @@ export function gapsOf(sorted: readonly BoardActivity[]): Gap[] {
 export const FULL_DAY_MINUTES = 12 * 60
 
 /**
+ * The day bar's two readings: every timed card's minutes, and the share of
+ * them on cards marked Done, drawn green (task "Misc 3": "When a task is
+ * completed change part of this bar to green"; Tyler, 20 Dec 2026: "Done
+ * hours"). The done minutes are never more than the planned ones.
+ */
+export function dayMinutes(cards: readonly (BoardActivity & { nights?: number | null; done: boolean })[]) {
+  return { planned: plannedMinutes(cards), done: plannedMinutes(cards.filter((card) => card.done)) }
+}
+
+/**
  * How many minutes of a day are planned (Travel features 3, part 8): the
  * timed cards' lengths added up, with any overlap counted once. A card with
  * no start time or no length counts as nothing, and so does a stay, since

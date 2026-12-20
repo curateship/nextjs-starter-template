@@ -5,6 +5,7 @@ import { DayChoices } from "@/components/travel/day-choices"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { focusRingInset } from "@/lib/layout/focus-ring"
+import { PROPERTY_ROW } from "@/lib/travel/property-row"
 import { cn } from "@/lib/utils"
 
 /**
@@ -50,11 +51,45 @@ type RowLook = {
   empty?: boolean
   /** Can't be changed here: no arrow, nothing opens. */
   disabled?: boolean
+  /**
+   * "list" is a row of a grey bordered list, as in Trip settings. "property" is a line of an open
+   * activity's details: an icon and the name in a column of their own, then the value, with no box,
+   * line or arrow (task "Misc 3", Tyler's drawing of 20 Dec 2026).
+   */
+  look?: "list" | "property"
+  /** The icon before the name, on a "property" row. */
+  icon?: React.ReactNode
+}
+
+/** A "property" row's name, with its icon. */
+export function PropertyName({ icon, label }: { icon: React.ReactNode; label: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2 text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0">
+      {icon}
+      <span className="truncate">{label}</span>
+    </span>
+  )
 }
 
 /** The row itself: its name on the left, its value on the right with an arrow. */
 const RowButton = React.forwardRef<HTMLButtonElement, RowLook & { open: boolean } & Omit<React.ComponentProps<"button">, "value">>(
-  function RowButton({ label, value, empty = false, disabled = false, open, className, ...props }, ref) {
+  function RowButton({ label, value, empty = false, disabled = false, look = "list", icon, open, className, ...props }, ref) {
+    if (look === "property") {
+      return (
+        <button
+          ref={ref}
+          type="button"
+          disabled={disabled}
+          className={cn(PROPERTY_ROW, "enabled:hover:bg-muted disabled:cursor-default", open && "bg-muted", focusRingInset, className)}
+          {...props}
+        >
+          <PropertyName icon={icon} label={label} />
+          <span className={cn("flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]", empty && "text-muted-foreground/70")}>
+            {value}
+          </span>
+        </button>
+      )
+    }
     return (
       <button
         ref={ref}
@@ -103,10 +138,12 @@ export function PickMenuRow({
       <DropdownMenuTrigger asChild disabled={look.disabled}>
         <RowButton {...look} open={open} />
       </DropdownMenuTrigger>
+      {/* On a details line the list is as wide as its longest choice, from the line's left, not the line's
+          whole width (Tyler, 20 Dec 2026: "reduce the width"). */}
       <DropdownMenuContent
-        align="end"
+        align={look.look === "property" ? "start" : "end"}
         collisionPadding={16}
-        className="max-h-[min(60vh,24rem)] min-w-48"
+        className={cn("max-h-[min(60vh,24rem)]", look.look === "property" ? "w-max min-w-40" : "min-w-48")}
         aria-describedby={foot ? footId : undefined}
       >
         {options.map((option) => (

@@ -288,9 +288,12 @@ describe("a card's photos (Travel features 3, parts 5 and 6)", () => {
     expect(document.body.textContent).toContain("Photo 1 of 2, the card's picture")
   })
 
-  it("shows nothing for a card with no picture, and no Add with no signal", () => {
+  it("shows a lone + on a card with no picture, nothing for one with no signal, and no Add with no signal", () => {
     const bare = activity({ id: "a2" })
     act(() => root.render(withTrip(tripPage([bare]), <ActivityPhotosRow activity={bare} />)))
+    expect(host.querySelector('[aria-label="Add a photo"]')).not.toBeNull()
+    expect(host.querySelector('[aria-label="Open the card\'s picture"]')).toBeNull()
+    act(() => root.render(withTrip(tripPage([bare]), <ActivityPhotosRow activity={bare} />, { readOnly: true })))
     expect(host.innerHTML).toBe("")
     act(() => root.render(withTrip(tripPage([card], { photos }), <ActivityPhotosRow activity={card} />, { readOnly: true })))
     expect(host.querySelector('[aria-label="Add a photo"]')).toBeNull()
@@ -310,8 +313,8 @@ describe("a card's photos (Travel features 3, parts 5 and 6)", () => {
 })
 
 describe("the board (Travel features 3, parts 8 and 10)", () => {
-  it("draws how full a day is, in the warning colour past 12 hours", () => {
-    const column = (planned: number) => (
+  it("draws how full a day is, in the warning colour past 12 hours, with the Done hours in green", () => {
+    const column = (planned: number, done = 0) => (
       <TooltipProvider>
         <DndContext>
           <SortableContext items={[]}>
@@ -328,7 +331,7 @@ describe("the board (Travel features 3, parts 8 and 10)", () => {
               onBestOrder={() => {}}
               onFillDay={() => {}}
               readOnly
-              planned={planned}
+              planned={{ planned, done }}
               addButton={null}
             >
               {null}
@@ -343,6 +346,14 @@ describe("the board (Travel features 3, parts 8 and 10)", () => {
     expect(meter?.getAttribute("aria-valuetext")).toBe("6h of 12h planned")
     act(() => root.render(withTrip(tripPage([]), column(13 * 60))))
     expect(host.querySelector('[role="meter"]')?.getAttribute("aria-valuetext")).toBe("13h of 12h planned, more than 12 hours")
+    expect(host.querySelector("[data-day-done]")).toBeNull()
+    // 6 of 12 hours planned, 3 of them done: the grey reaches halfway and the green a quarter.
+    act(() => root.render(withTrip(tripPage([]), column(360, 180))))
+    expect(host.querySelector('[role="meter"]')?.getAttribute("aria-valuetext")).toBe("6h of 12h planned, 3h done")
+    expect((host.querySelector("[data-day-done]") as HTMLElement).style.width).toBe("25%")
+    // Past 12 hours the bar is full, and the green is its share of the whole day: 12 of 24 hours is half.
+    act(() => root.render(withTrip(tripPage([]), column(24 * 60, 12 * 60))))
+    expect((host.querySelector("[data-day-done]") as HTMLElement).style.width).toBe("50%")
   })
 
   it("marks a card whose place was done on another trip", () => {

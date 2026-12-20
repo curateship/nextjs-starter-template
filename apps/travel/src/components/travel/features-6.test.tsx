@@ -219,13 +219,14 @@ describe("the trip's cover (part 3)", () => {
   })
 })
 
-describe("the first photo's ring (part 4)", () => {
-  it("is drawn inside the photo, over the picture", async () => {
+describe("the photo's ring (part 4, and task Misc 3)", () => {
+  it("shows for the keyboard only, inside the photo and over the picture, with no black edge on the card's picture", async () => {
     const activity = card({ photoUrl: "https://images.example.org/a.jpg" })
     draw(tripPage({}, { activities: [activity] }), <ActivityPhotosRow activity={activity} />)
     await settle()
     const ring = host.querySelector("[data-photo-ring]")!
-    expect(ring.className).toContain("ring-inset")
+    expect(ring.className).toContain("group-focus-visible/thumb:ring-inset")
+    expect(ring.className).not.toContain("ring-primary")
     expect(ring.previousElementSibling?.tagName).toBe("IMG")
     expect(ring.parentElement!.className).not.toMatch(/(^| )ring-/)
   })

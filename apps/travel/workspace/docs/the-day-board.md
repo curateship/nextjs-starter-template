@@ -31,6 +31,15 @@ second line when they don't fit.
   length count as nothing, and so do stays, so a day of untimed cards looks
   empty. Nothing counts past midnight. Ideas and folded days have no bar.
   The sum is `plannedMinutes` in `src/lib/travel/board.ts`.
+- **The Done hours are green** (task "Misc 3": "When a task is completed
+  change part of this bar to green"; Tyler, 20 Dec 2026: "Done hours"). The
+  hours of the day's Done cards fill the bar green from the left, inside the
+  grey of the hours planned. Pointing at it then says "4h of 12h planned, 3h
+  done". A day of 6 planned hours with 3 done is grey to halfway and green to
+  a quarter. Past 12 hours the bar is full and amber, and the green is its
+  share of the whole day: 24 planned hours with 12 done is green to halfway.
+  Untimed cards add nothing, ticked or not, so a day of them stays empty. The
+  two readings are `dayMinutes` in `src/lib/travel/board.ts`.
 - **No weather on the heading.** The day's forecast, what a far-off day is
   usually like, and its public holiday moved into each card's ⋮ menu, as a
   Weather row (Tyler, 4 Nov 2026: "remove the weather from the cards (except
@@ -229,7 +238,11 @@ second line when they don't fit.
   Board and List tabs, and first in a card's right-click menu (Tyler, 16 Nov
   2026: "move the mass select and search outside"; from 6 to 16 Nov it sat in
   the ⋮ after "+ Add"). Pressed, it stays pressed ("Hide select" to a screen
-  reader) and shows a tick box on each card. Under 896px wide the word drops
+  reader) and shows a tick box on each card, in the card's top left corner.
+  The card's text moves over to make room for it, but its picture stays edge
+  to edge, with the tick box on top of it (Tyler, 20 Dec 2026: "it pushes the
+  image in"; `--card-pad-left` in `board-card.tsx` and `activity-card.tsx`).
+  Under 896px wide the word drops
   and the icon stays. Turned on from a card's right-click, that card starts
   ticked; from the button, none is. Leaving the Board tab turns it off. Ticked cards
   gather in the "N selected" button. Its first row is Mark done (Tyler, 4 Nov

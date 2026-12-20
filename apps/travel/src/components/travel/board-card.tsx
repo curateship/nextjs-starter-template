@@ -251,7 +251,8 @@ export function BoardCard({
           CARD_CLASS,
           // A card opens on a click, so it shows a pointer rather than the board's hand.
           "cursor-pointer overflow-hidden hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-          selecting && "pl-8",
+          // The tick box's room; the card's picture reads it to stay edge to edge.
+          selecting && "pl-8 [--card-pad-left:2rem]",
           // Room under the card's lines for the footer's 24px row, 6px above it.
           footer && "pb-10",
           open && "border-foreground ring-1 ring-foreground",

@@ -6,6 +6,7 @@ import type { NodeViewProps } from "@tiptap/react"
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { ActivityDetails, ActivityTitle } from "@/components/travel/activity-details"
 import { ActivityMenu } from "@/components/travel/activity-menu"
 import { ActivityPanel } from "@/components/travel/activity-panel"
 import { BinDialog } from "@/components/travel/bin-dialog"
@@ -32,7 +33,7 @@ import { fillActivityFromMapsLink, makeActivityFromLink } from "@/lib/api/travel
 import { addTripDay, moveTripDay, removeTripDay } from "@/lib/api/travel/days"
 import { loadBin, purgeActivity } from "@/lib/api/travel/trip-admin"
 import { draftPlan, suggestIdeas } from "@/lib/api/travel/trip-draft"
-import { placeActivity, saveActivity, saveTrip, type Activity, type TripPage } from "@/lib/api/travel/trips"
+import { binActivityList, placeActivity, saveActivity, saveTrip, type Activity, type TripPage } from "@/lib/api/travel/trips"
 import { DEFAULT_TYPES, type ActivityType } from "@/lib/travel/activity-types"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -314,8 +315,7 @@ describe("the budget is typed from the Budget block's ⋮", () => {
 describe("Cost and Budget refuse what they can't read (part 1)", () => {
   const screens = {
     Cost: async (cents: number | null) => {
-      draw(tripPage([card("Tea", { costCents: cents })]), <ActivityMenu activity={card("Tea", { costCents: cents })} onNotesChanged={() => {}} />)
-      await click("More for this activity")
+      draw(tripPage([card("Tea", { costCents: cents })]), <ActivityDetails activity={card("Tea", { costCents: cents })} />)
       await act(async () => [...document.body.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Cost"))!.click())
       return field("Cost")
     },
@@ -350,8 +350,7 @@ describe("Cost and Budget refuse what they can't read (part 1)", () => {
 describe("the Nights field", () => {
   it("takes as many nights as a trip can have days, and says so past it", async () => {
     const hotel = card("Hotel", { nights: 2 })
-    draw(tripPage([hotel]), <ActivityMenu activity={hotel} onNotesChanged={() => {}} />)
-    await click("More for this activity")
+    draw(tripPage([hotel]), <ActivityDetails activity={hotel} />)
     await act(async () => [...document.body.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Time"))!.click())
     await enter(field("Nights"), "365")
     expect(saveActivity).toHaveBeenCalledWith({ activityId: "Hotel", nights: 365 })
@@ -364,8 +363,7 @@ describe("the Nights field", () => {
 describe("the Length field (part 2)", () => {
   async function length(minutes: number | null, patch: Partial<TripContextValue> = {}) {
     const tea = card("Tea", { durationMinutes: minutes })
-    draw(tripPage([tea]), <ActivityMenu activity={tea} onNotesChanged={() => {}} />, patch)
-    if (!button("More for this activity")!.getAttribute("aria-expanded")?.includes("true")) await click("More for this activity")
+    draw(tripPage([tea]), <ActivityDetails activity={tea} />, patch)
     if (!field("Hours")) await act(async () => [...document.body.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Time"))!.click())
   }
 
@@ -838,14 +836,53 @@ describe("errors that help (parts 9, 10 and 11)", () => {
   })
 })
 
-it("Fill in an activity's ⋮ says the same, once (part 11)", async () => {
+it("Fill in an activity's Place row says the same, once (part 11)", async () => {
   vi.mocked(fillActivityFromMapsLink).mockResolvedValueOnce({ title: "Fuunji", photo: true, missing: ["opening hours"] })
-  draw(tripPage([card("Tea")]), <ActivityMenu activity={card("Tea")} onNotesChanged={() => {}} />)
-  await click("More for this activity")
+  draw(tripPage([card("Tea")]), <ActivityDetails activity={card("Tea")} />)
   await act(async () => [...document.body.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Place"))!.click())
   type(field("Google Maps link"), "https://maps.app.goo.gl/AbC123")
   await click("Fill")
   expect(vi.mocked(showErrorToast).mock.calls).toEqual([["Filled the name and place. Opening hours need a Google Maps key."]])
+})
+
+describe("the activity's details in the right panel and its ⋮ (task Misc 3)", () => {
+  it("the ⋮ holds Add tips, Duplicate activity and Delete activity, and Delete bins the card", async () => {
+    vi.mocked(binActivityList).mockResolvedValueOnce(undefined as never)
+    draw(tripPage([card("Tea")]), <ActivityMenu activity={card("Tea")} onNotesChanged={() => {}} />)
+    await click("More for this activity")
+    const rows = [...document.body.querySelectorAll("[data-slot=popover-content] button")].map((each) => each.textContent)
+    expect(rows).toEqual(["Add tips", "Duplicate activity", "Delete activity"])
+    await click("Delete activity")
+    expect(binActivityList).toHaveBeenCalledWith(["Tea"])
+  })
+
+  it("the header's name saves on Enter, and an emptied name goes back to the saved one unsaved", async () => {
+    draw(tripPage([card("Tea")]), <ActivityTitle activity={card("Tea")} />)
+    const name = field("Name")
+    type(name, "  Green   tea ")
+    await act(async () => name.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    await act(async () => name.blur())
+    expect(saveActivity).toHaveBeenCalledWith({ activityId: "Tea", title: "Green tea" })
+    vi.mocked(saveActivity).mockClear()
+    await enter(field("Name"), "   ")
+    expect(saveActivity).not.toHaveBeenCalled()
+    expect(field("Name").value).toBe("Tea")
+  })
+
+  it("Must do is a tick box with no Yes or No beside it, and ticking it saves", async () => {
+    draw(tripPage([card("Tea")]), <ActivityDetails activity={card("Tea")} />)
+    const line = [...host.querySelectorAll("label")].find((each) => each.textContent?.includes("Must do"))!
+    expect(line.textContent?.trim()).toBe("Must do")
+    await act(async () => (line.querySelector("button[role=checkbox]") as HTMLButtonElement).click())
+    expect(saveActivity).toHaveBeenCalledWith({ activityId: "Tea", mustDo: true })
+  })
+
+  it("with no signal the rows show what they hold and open nothing", () => {
+    draw(tripPage([card("Tea", { costCents: 5000 })]), <ActivityDetails activity={card("Tea", { costCents: 5000 })} />, { readOnly: true })
+    const cost = [...host.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Cost"))!
+    expect(cost.textContent).toContain("¥50")
+    expect(cost.disabled).toBe(true)
+  })
 })
 
 describe("words and rules (parts 13, 14 and 15)", () => {
