@@ -51,6 +51,7 @@ type TimedClip = {
   durationMs: number
   mediaId?: string
   origin?: { tool?: string }
+  cover?: boolean
 }
 
 /** How long two clips share on the timeline. */
@@ -67,12 +68,13 @@ const VOICE_TOOLS = new Set(["voice", "hook", "translate", "brief-voice"])
  * The sound clips laid over a video clip that the lips could be matched to,
  * best first: a voice the AI read before anything else, then whichever
  * shares the most time with the clip. A sound with no file of the owner's,
- * such as a starter sound effect, is left out.
+ * such as a starter sound effect, is left out, and so is street sound laid
+ * over music (cover-music.md).
  */
 export function lipSyncVoices<T extends TimedClip>(tracks: { clips: T[] }[], clip: T): T[] {
   return tracks
     .flatMap((track) => track.clips)
-    .filter((other) => other.kind === "audio" && !!other.mediaId && overlapMs(other, clip) > 0)
+    .filter((other) => other.kind === "audio" && !!other.mediaId && !other.cover && overlapMs(other, clip) > 0)
     .sort((a, b) => {
       const voiceA = VOICE_TOOLS.has(a.origin?.tool ?? "") ? 1 : 0
       const voiceB = VOICE_TOOLS.has(b.origin?.tool ?? "") ? 1 : 0

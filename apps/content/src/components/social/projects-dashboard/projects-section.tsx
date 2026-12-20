@@ -8,13 +8,12 @@ import {
   FolderOpenIcon,
   LayersIcon,
   PauseIcon,
-  PinIcon,
-  PinOffIcon,
   PlayIcon,
   PlusIcon,
   Trash2Icon,
 } from "lucide-react"
 
+import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
@@ -212,11 +211,7 @@ export function ProjectsSectionList({
   /** What a project can do, for its right-click menu and its ⋮ on the right. */
   const actionsFor = (project: ProjectRow): RowMenuItem[] => [
     { label: "Open project", icon: <FolderOpenIcon className="size-4" />, onSelect: () => goToProject(project.id) },
-    {
-      label: project.pinned ? "Unpin" : "Pin",
-      icon: project.pinned ? <PinOffIcon className="size-4" /> : <PinIcon className="size-4" />,
-      onSelect: () => pin(project),
-    },
+    pinMenuItem(project.pinned, () => pin(project)),
     {
       label: "Duplicate",
       icon: <CopyIcon className="size-4" />,
@@ -291,7 +286,7 @@ export function ProjectsSectionList({
               key={project.id}
               name={project.name}
               picture={project.picture}
-              mark={project.pinned ? <PinIcon className="mt-0.5 size-3.5 shrink-0 fill-amber-400 text-amber-500" aria-label="Pinned" /> : null}
+              mark={project.pinned ? <PinnedMark className="mt-0.5" /> : null}
               open={project.id === openId}
               onOpen={() => pick(project.id)}
               onEnter={() => goToProject(project.id)}
@@ -351,7 +346,7 @@ export function ProjectsSectionList({
               lead={
                 <>
                   <RecordPictureTile name={project.name} picture={project.picture} size="sm" />
-                  {project.pinned ? <PinIcon className="size-3.5 shrink-0 fill-amber-400 text-amber-500" aria-label="Pinned" /> : null}
+                  {project.pinned ? <PinnedMark /> : null}
                 </>
               }
             >

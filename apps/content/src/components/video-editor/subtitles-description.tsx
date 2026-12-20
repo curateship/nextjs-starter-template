@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { useEditorDurationMs, useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
+import { WordsToAvoidNote } from "@/components/video-editor/words-to-avoid-note"
 import { useWriter } from "@/components/video-templates/template-store"
 import {
   getDescriptionErrorMessage,
@@ -224,6 +225,7 @@ function DescriptionEditor({ videoId, savedWords }: { videoId: string; savedWord
           onBlur={save.flush}
         />
         {problems.length ? <TimestampProblems problems={problems} onSeek={(ms) => clock.seek(ms)} /> : null}
+        <WordsToAvoidNote text={words} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={cn("text-sm tabular-nums", count.over ? "font-medium text-destructive" : "text-muted-foreground")}>

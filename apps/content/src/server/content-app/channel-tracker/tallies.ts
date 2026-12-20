@@ -17,6 +17,7 @@ import {
   type TallyVideoDetail,
   type VideoKind,
 } from "@/lib/content-app/channel-tracker/tally"
+import { keptNotes } from "@/lib/viral/notes"
 import { MANUAL_UNITS_RESERVE, viralSays, YOUTUBE_QUOTA_MESSAGE } from "@/lib/viral/viral"
 import { countingMonths, planMonths, settledVideos } from "@/server/content-app/channel-tracker/month-finder"
 import { now, uuid } from "@/server/auth/security"
@@ -37,6 +38,7 @@ import { ensureSampleTally } from "@/server/content-app/channel-tracker/sample"
 import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-sums"
 import {
   contentChannelTallies,
+  contentChannelTallyPins,
   contentChannelTallyRuns,
   contentChannelTallyVideos,
   type ContentChannelTallyRow,
@@ -89,6 +91,10 @@ export type TallyListRow = {
   runs: number
   /** The sums its Effort is worked out from, over its long videos (`effort.ts`). */
   effort: EffortFacts
+  /** Pinned to the top of the list. */
+  pinned: boolean
+  /** The notes typed about the channel; null while a pasted channel is not known yet (`notesOf`). */
+  notes: string | null
 }
 
 export type TallyRun = {
@@ -140,6 +146,10 @@ export type TallyView = {
   joinButton: boolean | null
   /** Every saved channel's measure on each Effort check, which a check is ranked on (`effortList`); null while no channel's is known. */
   effortList: EffortList | null
+  /** The videos pinned to the top of the list. One the newest run missed is here too, and comes back with the video. */
+  pinnedVideos: string[]
+  /** The notes typed about the channel; null while a pasted channel is not known yet (`notesOf`). */
+  notes: string | null
 }
 
 /** How long a tally nobody saved is kept. */
@@ -158,6 +168,15 @@ const GONE = "That tally is gone. Pick another from the list."
 
 function moneyOf(row: ContentChannelTallyRow): TallyMoneySettings {
   return { longCpm: row.longCpm, shortsCpm: row.shortsCpm, watchedOutOf100: row.watchedOutOf100 }
+}
+
+/**
+ * The channel's notes, or null while a pasted one is still to be found: it
+ * can turn out to be a channel already saved, and the screen then moves to
+ * that one (`movedToId`), leaving anything typed here behind.
+ */
+function notesOf(row: ContentChannelTallyRow): string | null {
+  return row.channelId ? row.notes : null
 }
 
 async function ownedTally(ownerId: string, id: string, database: CustomShellDb) {
@@ -651,6 +670,43 @@ export async function setTallyProject(ownerId: string, id: string, projectId: st
 }
 
 /**
+ * Pins the channel to the top of the list, or with `pinned` false unpins it
+ * (Tyler, 19 Dec 2026: "Add Pin function in right click to pin items to the tip").
+ */
+export async function pinTally(ownerId: string, id: string, pinned: boolean, database: CustomShellDb = db) {
+  await ownedTally(ownerId, id, database)
+  await database
+    .update(contentChannelTallies)
+    .set({ pinnedAt: pinned ? now() : null })
+    .where(eq(contentChannelTallies.id, id))
+}
+
+/** Pins one of the tally's videos to the top of its list, or unpins it. Kept apart from the videos, which a run writes again. */
+export async function pinTallyVideo(ownerId: string, id: string, videoId: string, pinned: boolean, database: CustomShellDb = db) {
+  await ownedTally(ownerId, id, database)
+  if (!pinned) {
+    await database.delete(contentChannelTallyPins).where(and(eq(contentChannelTallyPins.tallyId, id), eq(contentChannelTallyPins.videoId, videoId)))
+    return
+  }
+  const [video] = await database
+    .select({ id: contentChannelTallyVideos.videoId })
+    .from(contentChannelTallyVideos)
+    .where(and(eq(contentChannelTallyVideos.tallyId, id), eq(contentChannelTallyVideos.videoId, videoId)))
+    .limit(1)
+  if (!video) throw viralSays("That video is not in this tally any more.")
+  await database.insert(contentChannelTallyPins).values({ tallyId: id, videoId, pinnedAt: now() }).onConflictDoNothing()
+}
+
+/** The notes typed about the channel, the editor's document, cleaned as Vault's are. No run writes them. */
+export async function setTallyNotes(ownerId: string, id: string, notes: string, database: CustomShellDb = db) {
+  await ownedTally(ownerId, id, database)
+  await database
+    .update(contentChannelTallies)
+    .set({ notes: keptNotes(notes) })
+    .where(eq(contentChannelTallies.id, id))
+}
+
+/**
  * Run again (Part 17): reads the channel and keeps the run beside every one
  * before it. Its two choices (Tyler, 5 Dec 2026: "2 options when pressing
  * rerun. Refresh everything or just get new ones"): `newOnly` reads each list
@@ -787,6 +843,8 @@ export async function listTallies(ownerId: string, database: CustomShellDb = db)
       monetized: monetizedSides(own, byVideo),
       runs: runs.get(row.id) ?? 0,
       effort: efforts.get(row.id) ?? NO_EFFORT_FACTS,
+      pinned: row.pinnedAt !== null,
+      notes: notesOf(row),
     }
   })
 }
@@ -882,11 +940,12 @@ export async function effortBench(ownerId: string, projectId: string, database: 
 /** One tally opened, saved or not: the channel, every video and every run. */
 export async function loadTally(ownerId: string, id: string, database: CustomShellDb = db): Promise<TallyView> {
   const row = await ownedTally(ownerId, id, database)
-  const [videos, runs, names, list] = await Promise.all([
+  const [videos, runs, names, list, pins] = await Promise.all([
     database.select().from(contentChannelTallyVideos).where(eq(contentChannelTallyVideos.tallyId, id)),
     database.select().from(contentChannelTallyRuns).where(eq(contentChannelTallyRuns.tallyId, id)).orderBy(asc(contentChannelTallyRuns.ranAt)),
     projectNames(ownerId, database),
     savedEffortList(ownerId, database),
+    database.select({ videoId: contentChannelTallyPins.videoId }).from(contentChannelTallyPins).where(eq(contentChannelTallyPins.tallyId, id)),
   ])
   const settled = new Set<string>()
   const counting = new Set<string>()
@@ -946,6 +1005,8 @@ export async function loadTally(ownerId: string, id: string, database: CustomShe
     movedTo: row.movedToId,
     joinButton: row.joinButton,
     effortList: list,
+    pinnedVideos: pins.map((pin) => pin.videoId),
+    notes: notesOf(row),
   }
 }
 

@@ -47,6 +47,9 @@ Tools.
   says the same in red, and nothing while it is under
   (`descriptionCountWords` in `src/lib/video/video-description.ts`).
 
+**Words to avoid** found in it are named under the box as it is typed
+([words-to-avoid.md](words-to-avoid.md)).
+
 ## Insert time at the cursor
 
 The tab has a button named after the playhead's time, such as "Insert 2:15".

@@ -78,6 +78,7 @@ type CaptionSourceClip = {
   trimStartMs: number
   speed?: number
   sourceDurationMs?: number
+  cover?: boolean
 }
 
 /**
@@ -96,7 +97,8 @@ export function findCaptionSource<Clip extends CaptionSourceClip>(
   for (const track of tracks) {
     if (track.muted) continue
     for (const clip of track.clips ?? []) {
-      if (!clip.mediaId || !clip.durationMs) continue
+      // Street sound laid over music says nothing (cover-music.md).
+      if (!clip.mediaId || !clip.durationMs || clip.cover) continue
       if (clip.kind === "audio") {
         if (!bestAudio || clip.durationMs > bestAudio.clip.durationMs) {
           bestAudio = { clip, trackId: track.id }

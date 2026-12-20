@@ -76,6 +76,9 @@ export const contentChannelTallies = pgTable(
     joinButton: boolean("join_button"),
     /** The saved tally a pasted channel turned out to be; the screen moves there. */
     movedToId: varchar("moved_to_id", { length: 36 }),
+    /** Pinned to the top of the list, and the notes typed about it (`drizzle/0317`). No run writes either. */
+    pinnedAt: timestamp("pinned_at", { withTimezone: true }),
+    notes: text("notes").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -111,6 +114,22 @@ export const contentChannelTallyRuns = pgTable(
     index("content_channel_tally_runs_tally_idx").on(table.tallyId, table.ranAt),
     check("content_channel_tally_runs_read_by_check", sql`${table.readBy} IN ('key', 'scrape')`),
   ]
+)
+
+/**
+ * The videos pinned to the top of a tally's list (`drizzle/0317`). Apart from
+ * the videos themselves, which every run deletes and writes again.
+ */
+export const contentChannelTallyPins = pgTable(
+  "content_channel_tally_pins",
+  {
+    tallyId: varchar("tally_id", { length: 36 })
+      .notNull()
+      .references(() => contentChannelTallies.id, { onDelete: "cascade" }),
+    videoId: varchar("video_id", { length: 20 }).notNull(),
+    pinnedAt: timestamp("pinned_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.tallyId, table.videoId] })]
 )
 
 /** The channel's videos as the newest run read them. */
@@ -261,6 +280,9 @@ export const contentIgTallies = pgTable(
     readWaitUntil: timestamp("read_wait_until", { withTimezone: true }),
     formats: jsonb("formats").$type<IgFormats>(),
     formatsAt: timestamp("formats_at", { withTimezone: true }),
+    /** Pinned to the top of the list, and the notes typed about it (`drizzle/0317`). No run writes either. */
+    pinnedAt: timestamp("pinned_at", { withTimezone: true }),
+    notes: text("notes").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -324,6 +346,8 @@ export const contentIgTallyPosts = pgTable(
     readAt: timestamp("read_at", { withTimezone: true }).notNull(),
     /** Set once the bell named it as a new outlier (Part 26). */
     outlierRungAt: timestamp("outlier_rung_at", { withTimezone: true }),
+    /** Pinned to the top of the tracker's list by the person tracking it (`drizzle/0317`). `pinned` is the profile's own pin. */
+    keptOnTopAt: timestamp("kept_on_top_at", { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.tallyId, table.code] }),

@@ -51,6 +51,7 @@ import type { RenderFrameRate } from "@/lib/video/render"
 import type { Subtitle } from "@/lib/video/subtitles"
 import { subtitlesFollowEdit } from "@/lib/video/subtitle-follow"
 import { markBetween, savedReview, type ReviewMark } from "@/lib/video/review-marks"
+import { layCover, withoutCover, type CoveredStretch, type CoverPiece } from "@/lib/video/cover-music"
 import { patchClipStretch } from "@/lib/video/review-list"
 import {
   MAX_TIMELINE_TRACKS,
@@ -317,6 +318,9 @@ export type EditorAction =
   // Lower (a loud burst) and Steady (shake): the find's stretch split off its
   // clip and changed, and the find kept so it is not listed again.
   | { type: "REVIEW_PATCH"; clipId: string; startMs: number; endMs: number; patch: { volume?: number; steady?: boolean }; key: string }
+  // Cover (a Music row): the stretch silenced, and street sound laid over it
+  // in place of any cover it already had (cover-music.ts).
+  | ({ type: "REVIEW_COVER"; pieces: CoverPiece[] } & CoveredStretch)
   // Copy look and Paste look (copied-look.ts). A paste onto several clips,
   // speed included, is one Undo step.
   | { type: "COPY_LOOK"; look: CopiedLook }
@@ -1833,7 +1837,9 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
     }
 
     case "REVIEW_PATCH": {
-      const tracks = patchClipStretch(state.tracks, action.clipId, action.startMs, action.endMs, action.patch, editorId)
+      // Lower on covered music plays the footage again, so the cover over it goes.
+      const bare = action.patch.volume === undefined ? state.tracks : withoutCover(state.tracks, action)
+      const tracks = patchClipStretch(bare, action.clipId, action.startMs, action.endMs, action.patch, editorId)
       if (tracks === state.tracks) return state
       return {
         ...pushUndo(state, tracks),
@@ -1841,6 +1847,12 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         selectedClipId: null,
         selectedClipIds: [],
       }
+    }
+
+    case "REVIEW_COVER": {
+      const tracks = layCover(state.tracks, action, action.pieces, editorId)
+      if (!tracks || tracks === state.tracks) return state
+      return { ...pushUndo(state, tracks), selectedClipId: null, selectedClipIds: [] }
     }
 
     case "REVIEW_KEEP": {

@@ -31,14 +31,13 @@ import { ToolTile } from "@/components/video-editor/tool-tile"
 import { TranslateTool } from "@/components/video-editor/translate-dialog"
 import { useReviewRows } from "@/components/video-editor/use-review-rows"
 import { useRunningFor } from "@/components/video-assets/use-time-so-far"
-import { useSubtitleCheck } from "@/components/video-editor/use-subtitle-check"
+import { useSubtitleProblems } from "@/components/video-editor/use-subtitle-check"
 import { loadAiToolsAvailability, type AiToolsAvailability } from "@/lib/api/video/ai-tools"
 import { plural } from "@/lib/format/plural"
 import { cn } from "@/lib/utils"
 import { adsOf } from "@/lib/video/ads"
 import { previewOf } from "@/lib/video/clip-preview"
-import { toCheckWords } from "@/lib/video/review-list"
-import { subtitleProblems } from "@/lib/video/subtitle-check"
+import { rowsToCheck, toCheckWords } from "@/lib/video/review-list"
 import { formatClock } from "@/lib/video/timeline-utils"
 
 /** Every tool in the Tools panel. */
@@ -376,8 +375,7 @@ function Waiting({ id }: { id: ToolId }) {
 
 function SubtitlesWaiting() {
   const lines = useEditorSelector((state) => state.subtitles)
-  const check = useSubtitleCheck()
-  const problems = React.useMemo(() => subtitleProblems(lines, check).size, [check, lines])
+  const problems = useSubtitleProblems().size
   if (!lines.length) return null
   const count = `${lines.length.toLocaleString()} ${plural(lines.length, "line", "lines")}`
   return <>{problems ? `${count} · ${problems.toLocaleString()} to fix` : count}</>
@@ -389,8 +387,8 @@ function AdsWaiting() {
 }
 
 function ReviewWaiting() {
-  const { rows } = useReviewRows()
-  return rows.length ? <>{toCheckWords(rows.length)}</> : null
+  const count = rowsToCheck(useReviewRows().rows).length
+  return count ? <>{toCheckWords(count)}</> : null
 }
 
 function ClipPreviewWaiting() {

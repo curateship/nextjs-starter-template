@@ -4,7 +4,7 @@ import { z } from "zod"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-sums"
 import { TOP_TO_VAULT, TRACKER_NETWORKS, type IgFormats, type IgPostRead, type IgTallyListRow, type IgTallyView, type TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
-import type { ViralVideo } from "@/lib/viral/viral"
+import { VIRAL_PROJECT_NOTES_MAX, type ViralVideo } from "@/lib/viral/viral"
 import { adminGet, adminPost } from "@/server/guards"
 import { findIgFormats, igPostAsVideo, loadFormatsPrice, saveIgFormat, saveIgTopToVault } from "@/server/content-app/ig-tracker/ideas"
 import {
@@ -13,10 +13,13 @@ import {
   loadIgPostReads,
   loadIgTally,
   ownedIgPost,
+  pinIgPost,
+  pinIgTally,
   projectIgMedianViews,
   runIgTallyAgain,
   saveIgTally,
   setIgDailyCheck,
+  setIgTallyNotes,
   setIgTallyProject,
   startIgTallies,
   trackIgAccount,
@@ -102,6 +105,36 @@ const projectFn = createServerFn({ method: "POST" })
 
 export function fileIgTally(id: string, projectId: string | null) {
   return projectFn({ data: { id, projectId } })
+}
+
+const pinFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID, pinned: z.boolean() }))
+  .handler(async ({ context, data }) => pinIgTally(context.user.id, data.id, data.pinned))
+
+/** Pins an account to the top of the list, or with `pinned` false unpins it. */
+export function pinSavedIgTally(id: string, pinned: boolean) {
+  return pinFn({ data: { id, pinned } })
+}
+
+const pinPostFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID, code: CODE, pinned: z.boolean() }))
+  .handler(async ({ context, data }) => pinIgPost(context.user.id, data.id, data.code, data.pinned))
+
+/** Pins one of an account's posts to the top of its list, or unpins it. */
+export function pinPost(id: string, code: string, pinned: boolean) {
+  return pinPostFn({ data: { id, code, pinned } })
+}
+
+const notesFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID, notes: z.string().max(VIRAL_PROJECT_NOTES_MAX) }))
+  .handler(async ({ context, data }) => setIgTallyNotes(context.user.id, data.id, data.notes))
+
+/** The notes typed about an account, the editor's document as JSON text. */
+export function saveIgTallyNotes(id: string, notes: string) {
+  return notesFn({ data: { id, notes } })
 }
 
 const dailyFn = createServerFn({ method: "POST" })

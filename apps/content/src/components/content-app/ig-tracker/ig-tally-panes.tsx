@@ -22,6 +22,8 @@ import {
   UsersIcon,
 } from "lucide-react"
 
+import { PinnedMark } from "@/components/content-app/pinned-mark"
+import { usePinMenu } from "@/components/content-app/use-pin-menu"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { CARD_NAME, SHAPED_CARD } from "@/components/content-app/content-layout"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -495,8 +497,10 @@ export function PostsPane({
   order,
   onOrder,
   onOpen,
+  pins,
+  onPin,
 }: {
-  /** Already narrowed to the kind, the window and the search, and sorted. */
+  /** Already narrowed to the kind, the window and the search, sorted, and the pinned ones first. */
   posts: IgPost[]
   kind: PostKind
   layout: "grid" | "list"
@@ -509,7 +513,11 @@ export function PostsPane({
   order: PostOrder
   onOrder: (order: PostOrder) => void
   onOpen: (code: string) => void
+  /** The posts pinned to the top of the list here. A post's own `pinned` is the profile's pin, its grey "Pinned" mark. */
+  pins: ReadonlySet<string>
+  onPin: (code: string, pinned: boolean) => void
 }) {
+  const { openMenu, menu } = usePinMenu(pins, onPin)
   const empty = notRead ?? (searching ? "No captions match that search." : `No ${TRACKER_WORDS[base.network].kinds[kind].toLowerCase()} in this time.`)
   const reels = kind === "reel"
   if (layout === "grid") {
@@ -527,6 +535,10 @@ export function PostsPane({
                   type="button"
                   aria-pressed={post.code === openId}
                   onClick={() => onOpen(post.code)}
+                  onContextMenu={(event) => {
+                    event.preventDefault()
+                    openMenu(post.code, event.clientX, event.clientY)
+                  }}
                   className={cn(SHAPED_CARD, "w-full text-left", focusRing, post.code === openId ? "bg-accent" : "hover:bg-accent/60")}
                 >
                   <span className={cn("relative flex w-full items-center justify-center overflow-hidden rounded-md bg-muted", reels ? "aspect-[9/16]" : "aspect-square")}>
@@ -538,7 +550,10 @@ export function PostsPane({
                       <span className="absolute top-1 right-1 rounded bg-black/75 px-1 text-[11px] text-white tabular-nums">{post.slides.length} slides</span>
                     ) : null}
                   </span>
-                  <span className={CARD_NAME}>{post.title}</span>
+                  <span className="flex min-w-0 items-start gap-1">
+                    {pins.has(post.code) ? <PinnedMark className="mt-0.5" /> : null}
+                    <span className={cn("min-w-0", CARD_NAME)}>{post.title}</span>
+                  </span>
                   <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground tabular-nums">
                     <span>
                       {formatCount(number)} {MEASURE_WORD[post.kind]}
@@ -557,61 +572,75 @@ export function PostsPane({
         ) : (
           <p className="p-4 pl-6 text-sm text-muted-foreground">{empty}</p>
         )}
+        {menu}
       </ScrollArea>
     )
   }
   return (
-    <CrmTable<PostColumn>
-      columns={[
-        { key: "title", label: "Post", column: "main", className: "min-w-40" },
-        ...(reels ? [{ key: "plays" as const, label: "Views", column: "meta" as const, className: TIGHT_COLUMN }] : []),
-        { key: "likes", label: "Likes", column: "meta", className: cn(TIGHT_COLUMN, reels && "hidden md:hidden @xl:table-cell") },
-        { key: "engagement", label: "Engagement", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
-        { key: "comments", label: "Comments", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
-        { key: "posted", label: "Posted", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
-      ]}
-      // Outliers first has no heading of its own, so the column marked is the measure it is read against.
-      sort={ORDER_COLUMN[order === "plays" && !reels ? "likes" : order] ?? (reels ? "plays" : "likes")}
-      direction="desc"
-      onSort={(column) => {
-        const next = COLUMN_ORDER[column]
-        if (next) onOrder(next)
-      }}
-      actions={false}
-      empty={posts.length ? null : empty}
-    >
-      {posts.map((post) => (
-        <CrmTableRow key={post.code} open={post.code === openId} label={post.title} onOpen={() => onOpen(post.code)} cog={false}>
-          <MainCell
-            name={post.title}
-            line={postMarks(post, outliers.get(post.code)).join(" · ") || undefined}
-            lead={
-              <span className="size-7 shrink-0 overflow-hidden rounded-md bg-muted">
-                <PostPicture post={post} iconClassName="size-3.5" />
-              </span>
-            }
-          />
-          {reels ? (
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
-              {formatCount(post.plays)}
+    <>
+      <CrmTable<PostColumn>
+        columns={[
+          { key: "title", label: "Post", column: "main", className: "min-w-40" },
+          ...(reels ? [{ key: "plays" as const, label: "Views", column: "meta" as const, className: TIGHT_COLUMN }] : []),
+          { key: "likes", label: "Likes", column: "meta", className: cn(TIGHT_COLUMN, reels && "hidden md:hidden @xl:table-cell") },
+          { key: "engagement", label: "Engagement", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
+          { key: "comments", label: "Comments", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
+          { key: "posted", label: "Posted", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
+        ]}
+        // Outliers first has no heading of its own, so the column marked is the measure it is read against.
+        sort={ORDER_COLUMN[order === "plays" && !reels ? "likes" : order] ?? (reels ? "plays" : "likes")}
+        direction="desc"
+        onSort={(column) => {
+          const next = COLUMN_ORDER[column]
+          if (next) onOrder(next)
+        }}
+        actions={false}
+        empty={posts.length ? null : empty}
+      >
+        {posts.map((post) => (
+          <CrmTableRow
+            key={post.code}
+            open={post.code === openId}
+            label={post.title}
+            onOpen={() => onOpen(post.code)}
+            cog={false}
+            onRightClick={(x, y) => openMenu(post.code, x, y)}
+          >
+            <MainCell
+              name={post.title}
+              line={postMarks(post, outliers.get(post.code)).join(" · ") || undefined}
+              lead={
+                <>
+                  <span className="size-7 shrink-0 overflow-hidden rounded-md bg-muted">
+                    <PostPicture post={post} iconClassName="size-3.5" />
+                  </span>
+                  {pins.has(post.code) ? <PinnedMark /> : null}
+                </>
+              }
+            />
+            {reels ? (
+              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
+                {formatCount(post.plays)}
+              </TableCell>
+            ) : null}
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums", reels && "hidden md:hidden @xl:table-cell")}>
+              {formatCount(post.likes)}
             </TableCell>
-          ) : null}
-          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums", reels && "hidden md:hidden @xl:table-cell")}>
-            {formatCount(post.likes)}
-          </TableCell>
-          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @2xl:table-cell")}>
-            {engagementPer100(engagementOf(post, base))}
-          </TableCell>
-          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @3xl:table-cell")}>
-            {formatCount(post.comments)}
-          </TableCell>
-          {/* The day alone: the hour took the room the title needed (polish batch 10). It is in the post's panel. */}
-          <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden whitespace-nowrap md:hidden @lg:table-cell")}>
-            {formatDate(post.postedAt)}
-          </TableCell>
-        </CrmTableRow>
-      ))}
-    </CrmTable>
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @2xl:table-cell")}>
+              {engagementPer100(engagementOf(post, base))}
+            </TableCell>
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @3xl:table-cell")}>
+              {formatCount(post.comments)}
+            </TableCell>
+            {/* The day alone: the hour took the room the title needed (polish batch 10). It is in the post's panel. */}
+            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden whitespace-nowrap md:hidden @lg:table-cell")}>
+              {formatDate(post.postedAt)}
+            </TableCell>
+          </CrmTableRow>
+        ))}
+      </CrmTable>
+      {menu}
+    </>
   )
 }
 

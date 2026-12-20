@@ -188,13 +188,13 @@ export function newestReadyExport(exports: DraftExports): RenderJobSummary | nul
   return exports.ready
 }
 
-/** The sounds on a timeline, by name, in the order they play, each name once. */
+/** The sounds on a timeline, by name, in the order they play, each name once. The walk's own street sound laid over music is not one. */
 export function timelineSounds(
-  tracks: readonly { clips: readonly { id: string; kind: string; name: string; startMs: number }[] }[]
+  tracks: readonly { clips: readonly { id: string; kind: string; name: string; startMs: number; cover?: boolean }[] }[]
 ): { clipId: string; name: string; startMs: number }[] {
   const sounds = tracks
     .flatMap((track) => track.clips)
-    .filter((clip) => clip.kind === "audio")
+    .filter((clip) => clip.kind === "audio" && !clip.cover)
     .sort((a, b) => a.startMs - b.startMs)
   const seen = new Set<string>()
   const out: { clipId: string; name: string; startMs: number }[] = []

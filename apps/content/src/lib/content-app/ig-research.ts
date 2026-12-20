@@ -114,6 +114,8 @@ export type ResearchRow = {
   paused: boolean
   coverUrl: string | null
   updatedAt: string
+  /** Pinned to the top of the list. */
+  pinned: boolean
 }
 
 /** How much the reading accounts may still read today, added up. */

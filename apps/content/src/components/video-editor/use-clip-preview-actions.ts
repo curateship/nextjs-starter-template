@@ -31,7 +31,7 @@ export function useClipPreviewActions() {
   const soundIds = React.useMemo(
     () =>
       recipe.sound === "music"
-        ? tracks.flatMap((track) => track.clips.filter((clip) => clip.kind === "audio" && clip.mediaId).map((clip) => clip.mediaId!))
+        ? tracks.flatMap((track) => track.clips.filter((clip) => clip.kind === "audio" && clip.mediaId && !clip.cover).map((clip) => clip.mediaId!))
         : [],
     [recipe.sound, tracks]
   )

@@ -19,13 +19,12 @@ import { ToolCard } from "@/components/video-editor/tool-panel-frame"
 import { useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
 import { SubtitleDownloadMenu, useSubtitleUpload } from "@/components/video-editor/subtitle-file-actions"
 import { useSubtitleExportFit } from "@/components/video-editor/use-subtitle-export-fit"
-import { useSubtitleCheck } from "@/components/video-editor/use-subtitle-check"
+import { useSubtitleProblems } from "@/components/video-editor/use-subtitle-check"
 import { useSubtitlesUi } from "@/components/video-editor/subtitles-ui"
 import { plural } from "@/lib/format/plural"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
-import { subtitleProblems } from "@/lib/video/subtitle-check"
 import {
   addSubtitle,
   changeSubtitle,
@@ -58,8 +57,7 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
   const { dispatch, store, clock, videoId, saveNow } = useEditorRuntime()
   const lines = useEditorSelector((state) => state.subtitles)
   const ui = useSubtitlesUi()
-  const check = useSubtitleCheck()
-  const problems = React.useMemo(() => subtitleProblems(lines, check), [lines, check])
+  const problems = useSubtitleProblems()
   const fit = useSubtitleExportFit(videoId)
   const [onlyProblems, setOnlyProblems] = React.useState(false)
   // Select puts a tick box on every line; Done takes them away and lets go of the ticks.

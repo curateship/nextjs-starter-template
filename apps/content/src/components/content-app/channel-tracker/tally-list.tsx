@@ -14,6 +14,9 @@ import {
   StarIcon,
 } from "lucide-react"
 
+import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
+import { TallyNotesCard } from "@/components/content-app/channel-tracker/tally-notes"
+import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -42,7 +45,9 @@ import { TableCell } from "@/components/ui/table"
 import {
   getTrackerErrorMessage,
   loadTallies,
+  pinSavedTally,
   removeTallies,
+  saveTallyNotes,
   tallyChannel,
   type TallyListRow,
 } from "@/lib/api/content-app/channel-tracker"
@@ -144,7 +149,7 @@ export function TallyList({
       right: { label: "Tally", showLabel: "Show the tally", content: <EmptyRecord title="Tally" icon={null} line="" loading hideLabel="Hide the tally" /> },
     })
   }
-  if (!search.project) return <TrackerProjects tool="yt-channel" tallies={projectTallies} search={search} frame={frame} newTally={newTally} />
+  if (!search.project) return <TrackerProjects tool="yt-channel" tallies={projectTallies} projects={projects} search={search} frame={frame} newTally={newTally} />
   return (
     <SavedTallies
       tallies={read.data}
@@ -227,7 +232,7 @@ function SavedTallies({
       if (sort === "money") return totalDollars(row.dollars) ?? -1
       return row.lastRunAt ? Date.parse(row.lastRunAt) : 0
     }
-    return tallies
+    const sorted = tallies
       .filter((row) => tallyProject(row).id === project)
       .filter((row) => !needle || `${row.title} ${row.handle ?? ""}`.toLowerCase().includes(needle))
       .sort((a, b) => {
@@ -236,6 +241,7 @@ function SavedTallies({
         const order = typeof left === "string" ? left.localeCompare(String(right)) : left - Number(right)
         return order * sign || a.title.localeCompare(b.title)
       })
+    return pinnedFirst(sorted, (row) => row.pinned)
   }, [ratings, efforts, direction, project, q, sort, tallies])
   const ids = rows.map((row) => row.id)
   const openRow = tallies.find((row) => row.id === search.open) ?? null
@@ -282,8 +288,23 @@ function SavedTallies({
     if (ok) setDeleting(null)
   }
 
+  /** The row moves at once, and goes back if the save is refused. */
+  function pin(row: TallyListRow) {
+    const show = (pinned: boolean) => setTallies((current) => current?.map((each) => (each.id === row.id ? { ...each, pinned } : each)) ?? current)
+    show(!row.pinned)
+    void run(async () => {
+      try {
+        await pinSavedTally(row.id, !row.pinned)
+      } catch (error) {
+        show(row.pinned)
+        throw error
+      }
+    })
+  }
+
   const actionsFor = (row: TallyListRow): RowMenuItem[] => [
     { label: "Open tally", icon: <FolderOpenIcon className="size-4" />, onSelect: () => goToTally(row.id) },
+    pinMenuItem(row.pinned, () => pin(row)),
     { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting([row]) },
   ]
 
@@ -382,7 +403,16 @@ function SavedTallies({
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
               {/* The channel's own picture before its name (Tyler, 29 Nov 2026: "Add channel avatar"), an icon when it has none. */}
-              <MainCell lead={<ChannelAvatar url={row.avatarUrl} className="size-8 shrink-0" />} name={row.title} line={lineOf(row)}>
+              <MainCell
+                lead={
+                  <>
+                    <ChannelAvatar url={row.avatarUrl} className="size-8 shrink-0" />
+                    {row.pinned ? <PinnedMark /> : null}
+                  </>
+                }
+                name={row.title}
+                line={lineOf(row)}
+              >
                 <span hidden {...rowMark(row.id)} />
               </MainCell>
               {shownColumns.map(({ key, className }) => (
@@ -494,7 +524,7 @@ function countedLine(effort: ChannelEffort) {
   return `Effort counted on ${effort.known.toLocaleString("en-US")} of ${effort.long.toLocaleString("en-US")} long ${effort.long === 1 ? "video" : "videos"}.`
 }
 
-/** One saved tally on the right: each side's videos and views, the Rating and its Effort, the money, and Open tally at its foot. */
+/** One saved tally on the right: its notes, each side's videos and views, the Rating and its Effort, the money, and Open tally at its foot. */
 function TallySummary({
   row,
   rating,
@@ -517,6 +547,7 @@ function TallySummary({
       hideLabel="Hide the tally"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">
+          {row.notes === null ? null : <TallyNotesCard id={row.id} notes={row.notes} save={saveTallyNotes} />}
           <PanelCard icon={<FilmIcon />} storageId="channel-tally-summary-sides" title="Videos">
             <DetailRows>
               {VIDEO_KINDS.map((kind) => (

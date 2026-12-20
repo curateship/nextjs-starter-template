@@ -21,6 +21,7 @@ export function TextPickRow({
   type,
   inputMode,
   multiline = false,
+  note,
   onSave,
 }: {
   id: string
@@ -33,6 +34,8 @@ export function TextPickRow({
   type?: "text" | "password"
   inputMode?: "numeric" | "decimal"
   multiline?: boolean
+  /** Something to say under the box about what is typed in it, such as words to avoid. */
+  note?: (typed: string) => React.ReactNode
   /** Saves it, answering whether it was taken. */
   onSave: (text: string) => Promise<boolean>
 }) {
@@ -78,6 +81,7 @@ export function TextPickRow({
             }}
           />
         )}
+        {note?.(draft)}
       </div>
     </PickRow>
   )

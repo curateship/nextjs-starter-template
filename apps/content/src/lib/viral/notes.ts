@@ -4,7 +4,7 @@ import {
   writtenPageBodyIsEmpty,
   type WrittenPageNode,
 } from "@/lib/pages/written-page-body"
-import { viralSays } from "@/lib/viral/viral"
+import { viralSays, VIRAL_PROJECT_NOTES_MAX } from "@/lib/viral/viral"
 
 /**
  * Notes are the shell's editor document, kept as JSON text, the way Project
@@ -41,4 +41,11 @@ export function storedNotes(text: string): string {
   }
   const body = cleanWrittenPageBody(parsed)
   return writtenPageBodyIsEmpty(body) ? "" : JSON.stringify(body)
+}
+
+/** Notes as a record keeps them: `storedNotes`, refused when they are too long. */
+export function keptNotes(text: string): string {
+  const notes = storedNotes(text)
+  if (notes.length > VIRAL_PROJECT_NOTES_MAX) throw viralSays("The notes are too long to keep. Shorten them a little.")
+  return notes
 }

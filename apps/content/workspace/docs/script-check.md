@@ -50,6 +50,10 @@ to say" box:
 
 ## Changing the banned words
 
+This list is only for scripts an AI voice reads. The words marked in a video's
+subtitles, description, name and text are another list
+([words-to-avoid.md](words-to-avoid.md)).
+
 Settings → Scripts holds the list, in a box with one word or short phrase per
 line. It saves itself 700ms after you stop typing, and at once when you leave
 the box or the tab, so a word typed just before switching tabs is kept. The

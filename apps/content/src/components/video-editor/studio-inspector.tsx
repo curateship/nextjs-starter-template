@@ -175,6 +175,7 @@ import type { DraftLinkedPanel } from "@/components/content-app/draft-details/dr
 import { ClipSettingsMenu } from "@/components/video-editor/clip-settings-menu"
 import { FrameCards } from "@/components/video-editor/frame-cards"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
+import { WordsToAvoidNote } from "@/components/video-editor/words-to-avoid-note"
 import {
   footageFrameRate,
   type FootageFrameRate,
@@ -698,6 +699,7 @@ function TextInspector({ clip }: { clip: EditorClip }) {
             value={clip.text ?? ""}
             onChange={(event) => patch({ text: event.target.value })}
           />
+          <WordsToAvoidNote text={clip.text ?? ""} />
         </div>
         <div className="grid gap-2.5">
           <FieldLabel htmlFor="clip-font">Font</FieldLabel>

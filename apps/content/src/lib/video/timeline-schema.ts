@@ -314,6 +314,10 @@ export const clipSchema = z
     // the Clip preview tool, so the tool may move it. A fade set by hand
     // carries no mark and is never touched.
     previewFadeIn: z.boolean().optional(),
+    // On a sound clip: street sound laid over music in the footage by Cover
+    // in Trim clips (cover-music.md). It stands in for the footage's own
+    // sound, so whatever looks for a voice or a song passes it by.
+    cover: z.boolean().optional(),
   })
   .strict()
   .superRefine((clip, context) => {

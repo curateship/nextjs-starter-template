@@ -1481,6 +1481,11 @@ export const videoSettings = pgTable(
     // through readClipPreviewRecipe (drizzle/0296). NULL until somebody
     // saves; the starting recipe applies until then.
     clipPreview: jsonb("clip_preview"),
+    // The words marked in a video's subtitles, description, name and text
+    // clips, saved on Settings → Words to avoid and read through
+    // readWordsToAvoid (drizzle/0317). NULL until somebody saves; the
+    // starting list applies until then.
+    wordsToAvoid: jsonb("words_to_avoid"),
     // Smooth cuts and the Review list's finders, saved on Settings →
     // YouTube and read through readWalkEditSettings (drizzle/0297). NULL
     // until somebody saves; the starting settings apply until then.

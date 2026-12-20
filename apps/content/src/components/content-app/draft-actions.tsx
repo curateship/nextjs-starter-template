@@ -21,6 +21,7 @@ import { useArchiveVideo } from "@/components/content-app/use-archive-video"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { NameDialog } from "@/components/shared/dashboard/name-dialog"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { WordsToAvoidNote } from "@/components/video-editor/words-to-avoid-note"
 import {
   deleteCarousels,
   duplicateCarousel,
@@ -266,7 +267,12 @@ export function useDraftActions({
       <NameDialog
         open={renaming !== null}
         title={`Rename ${RENAME_WORDS[renaming?.draft.kind ?? "carousel"].noun}`}
-        description={`The new name shows in Content and in the ${RENAME_WORDS[renaming?.draft.kind ?? "carousel"].editor}.`}
+        description={
+          <>
+            {`The new name shows in Content and in the ${RENAME_WORDS[renaming?.draft.kind ?? "carousel"].editor}.`}
+            {renaming?.draft.kind === "video" ? <WordsToAvoidNote text={renaming.value} /> : null}
+          </>
+        }
         cardTitle={RENAME_WORDS[renaming?.draft.kind ?? "carousel"].card}
         inputId="draft-rename"
         value={renaming?.value ?? ""}

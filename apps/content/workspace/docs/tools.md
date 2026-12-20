@@ -176,6 +176,9 @@ video" and "Channel pictures in row"
   last column hides any figure column. Under a 512px middle, as on a phone,
   no figure column shows and the line under the name reads "3 channels ·
   Avg 84.6k".
+- **Pin,** on a right click, is the project's own pin, the one the Projects
+  list uses, so a project pinned in one place is on top in both ([Pins](#pins)).
+  No project has none and stays last.
 - **The search** finds projects by name.
 - **One click** shows the project on the right. Its header has the
   project's own picture beside its name, the folder for No project, and no
@@ -291,6 +294,40 @@ it on the right, a double click opens it (`one-click-two-clicks.md`).
   without a YouTube key (`src/server/content-app/channel-tracker/sample.ts`).
   It has two runs a week apart and CPMs of $4 and $0.05. It never runs again,
   and once deleted it stays deleted.
+
+## Pins
+
+Tyler, 19 Dec 2026: "In research tables. Add Pin function in right click to pin
+items to the tip". He first asked for a light yellow row, then the same day:
+"No light yellow bg. Only yellow pin like project list".
+
+- **Right-click a row, then Pin or Unpin.** A pinned row goes to the top with
+  the Projects list's yellow pin by its name (`pinned-mark.tsx`).
+- **On four kinds of table, in every tracker:** the projects, the channels or
+  accounts, the videos or posts inside one, and IG Keyword Tracker's research
+  projects. Videos and posts have it in List and in Grid.
+- **Pinned rows stay on top whatever the sort,** in the table's own order among
+  themselves (`src/lib/content-app/pinned-first.ts`).
+- **A pin changes the order, not the filters.** A pinned video outside the time
+  picked stays hidden.
+- **A video's pin lives through every run.** A run rewrites the channel's
+  videos, so pins are kept apart (`content_channel_tally_pins`), and one comes
+  back after a run that missed its video.
+
+## Notes
+
+Tyler, 19 Dec 2026: "Add a new block for the right panel called \"Notes\" so I can
+write notes for the channel". Each channel has one set, on all three trackers.
+
+- **The first card** in the right panel (his pick), above the numbers, both
+  when the channel is picked on the list and when it is opened.
+- **The Vault's own editor,** saved as it is typed (`tally-notes.tsx`). It has
+  no border, so the words sit straight on the card (Tyler, 19 Dec 2026: "remove
+  the border in notes field").
+- **A run** never touches the notes.
+- **A failed save** says so and keeps the words in the box.
+- **A channel just pasted** shows no Notes until YouTube says which channel it
+  is, since it may be one already saved.
 
 ## One tally
 
@@ -901,4 +938,6 @@ that ships Effort:
 `content_channel_tally_videos` (the newest run's videos; each run replaces
 them; `detail` is `exact`, `waiting` to be read in full, `rough`, `month`
 when the finder placed it, or `skipped` when YouTube would not show it) and
-`content_channel_sample_made`.
+`content_channel_sample_made`. `0317` adds `pinned_at` and `notes` to each tally
+and `content_channel_tally_pins`, applied locally and owed live with the deploy
+that ships Pins and Notes.

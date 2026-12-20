@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
+import { Link, useRouter } from "@tanstack/react-router"
 import {
   FolderOpenIcon,
   FolderIcon,
@@ -10,6 +10,10 @@ import {
   TvIcon,
 } from "lucide-react"
 
+import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
+import { pinnedFirst } from "@/lib/content-app/pinned-first"
+import { getProjectErrorMessage, pinProject, type ProjectRow } from "@/lib/api/social/projects"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -145,6 +149,7 @@ function countText(count: number, words: { one: string; many: string }) {
 export function TrackerProjects({
   tool,
   tallies,
+  projects,
   search,
   frame,
   newTally,
@@ -152,6 +157,8 @@ export function TrackerProjects({
   tool: TrackerKey
   /** The saved tallies, as `ytProjectTally` or `igProjectTally` count them. */
   tallies: ProjectTally[]
+  /** Every project, for its pin: the one the Projects dashboard shows too. */
+  projects: ProjectRow[]
   search: ToolSearch
   frame: CrmFrame
   /** Tally a channel or Tally an account, the one primary button. */
@@ -178,6 +185,14 @@ export function TrackerProjects({
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
 
   const sums = React.useMemo(() => projectSums(tallies), [tallies])
+  const pinned = React.useMemo(() => new Set(projects.filter((project) => project.pinned).map((project) => project.id)), [projects])
+  const router = useRouter()
+  const [run] = useAsyncAction(getProjectErrorMessage)
+  const pin = (id: string) =>
+    void run(async () => {
+      await pinProject(id, !pinned.has(id))
+      await router.invalidate()
+    })
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
     const sign = direction === "asc" ? 1 : -1
@@ -187,7 +202,7 @@ export function TrackerProjects({
       if (sort === "average") return row.viewsPerVideo ?? -1
       return medians.get(row.id) ?? -1
     }
-    return sums
+    const sorted = sums
       .filter((row) => !needle || row.name.toLowerCase().includes(needle))
       .sort((a, b) => {
         // No project stays last whatever the sort, as the list of what is not filed.
@@ -198,7 +213,8 @@ export function TrackerProjects({
         const order = typeof left === "string" ? left.localeCompare(String(right)) : left - Number(right)
         return order * sign || a.name.localeCompare(b.name)
       })
-  }, [direction, medians, q, sort, sums])
+    return pinnedFirst(sorted, (row) => pinned.has(row.id))
+  }, [direction, medians, pinned, q, sort, sums])
   const ids = rows.map((row) => row.id)
   const openRow = sums.find((row) => row.id === search.open) ?? null
 
@@ -276,7 +292,14 @@ export function TrackerProjects({
               <MainCell
                 // The project's own picture (`project-and-flow-pictures.md`); No project has none. Its channels' pictures
                 // stand in the Channels column.
-                lead={row.id === NO_PROJECT ? undefined : <ProjectPictureTile projectId={row.id} name={row.name} size="sm" />}
+                lead={
+                  row.id === NO_PROJECT ? undefined : (
+                    <>
+                      <ProjectPictureTile projectId={row.id} name={row.name} size="sm" />
+                      {pinned.has(row.id) ? <PinnedMark /> : null}
+                    </>
+                  )
+                }
                 name={row.name}
                 line={lineOf(row)}
               >
@@ -303,7 +326,11 @@ export function TrackerProjects({
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
           at={rightClick}
           massSelect={null}
-          items={[{ label: `Open ${tracker.many}`, icon: <FolderOpenIcon className="size-4" />, onSelect: () => openChannels(rightClick.id) }]}
+          items={[
+            { label: `Open ${tracker.many}`, icon: <FolderOpenIcon className="size-4" />, onSelect: () => openChannels(rightClick.id) },
+            // No project is the list of what is not filed, so there is nothing to pin.
+            ...(rightClick.id === NO_PROJECT ? [] : [pinMenuItem(pinned.has(rightClick.id), () => pin(rightClick.id))]),
+          ]}
           onClose={() => setRightClick(null)}
         />
       ) : null}

@@ -1,7 +1,9 @@
 import * as React from "react"
 
+import { useEditorSelector } from "@/components/video-editor/editor-store"
+import { useWordsToAvoid } from "@/components/video-editor/use-words-to-avoid"
 import { loadSubtitleCheck } from "@/lib/api/video/subtitles"
-import { DEFAULT_SUBTITLE_CHECK, type SubtitleCheck } from "@/lib/video/subtitle-check"
+import { DEFAULT_SUBTITLE_CHECK, subtitleProblems, type SubtitleCheck } from "@/lib/video/subtitle-check"
 
 /**
  * The subtitle check's numbers (Settings → Subtitles), read from the server
@@ -23,7 +25,7 @@ export function holdSubtitleCheck(check: SubtitleCheck) {
   listeners.forEach((listener) => listener())
 }
 
-export function useSubtitleCheck(): SubtitleCheck {
+function useSubtitleCheck(): SubtitleCheck {
   const [check, setCheck] = React.useState<SubtitleCheck>(held ?? DEFAULT_SUBTITLE_CHECK)
   React.useEffect(() => {
     const listener = () => setCheck(held ?? DEFAULT_SUBTITLE_CHECK)
@@ -41,4 +43,12 @@ export function useSubtitleCheck(): SubtitleCheck {
     }
   }, [])
   return check
+}
+
+/** The open video's subtitle lines that need a look: one answer for the Subtitles panel and the count on its tile. */
+export function useSubtitleProblems(): Map<string, string[]> {
+  const lines = useEditorSelector((state) => state.subtitles)
+  const check = useSubtitleCheck()
+  const avoid = useWordsToAvoid()
+  return React.useMemo(() => subtitleProblems(lines, check, avoid), [lines, check, avoid])
 }

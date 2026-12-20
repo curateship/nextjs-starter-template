@@ -10,12 +10,15 @@ import {
   keyedEffort,
   listTallies,
   loadTally,
+  pinTally,
+  pinTallyVideo,
   projectMedianViews,
   quickRows,
   readOneVideoInFull,
   runTallyAgain,
   saveTally,
   setTallyMoney,
+  setTallyNotes,
   startQuickReads,
   startTally,
   weeklyTallyTick,
@@ -195,6 +198,30 @@ describe("YT Channel Tracker's tallies", () => {
     expect((await loadTally(user.id, id, db)).videos).toHaveLength(123)
   })
 
+  it("keeps a channel's pin, its pinned videos and its notes through a run, even a video the run misses", async () => {
+    const user = await insertUser(db, { role: "admin" })
+    const { id } = await startTally(user.id, { text: CHANNEL, projectId: null }, db, fakeYoutube(channelOf()).fetchFn)
+    await saveTally(user.id, id, db)
+    const notes = JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Films at night" }] }] })
+    await pinTally(user.id, id, true, db)
+    await pinTallyVideo(user.id, id, vid(40), true, db)
+    await pinTallyVideo(user.id, id, vid(41), true, db)
+    await pinTallyVideo(user.id, id, vid(41), false, db)
+    await setTallyNotes(user.id, id, notes, db)
+
+    const without = channelOf()
+    without.uploads = without.uploads.filter((video) => video !== vid(40))
+    await runTallyAgain(user.id, id, { newOnly: false }, db, fakeYoutube(without).fetchFn)
+    expect((await loadTally(user.id, id, db)).videos.some((video) => video.id === vid(40))).toBe(false)
+    await runTallyAgain(user.id, id, { newOnly: false }, db, fakeYoutube(channelOf()).fetchFn)
+
+    expect(await loadTally(user.id, id, db)).toMatchObject({ pinnedVideos: [vid(40)], notes })
+    expect((await listTallies(user.id, db)).find((row) => row.id === id)).toMatchObject({ pinned: true, notes })
+    await pinTally(user.id, id, false, db)
+    expect((await listTallies(user.id, db)).find((row) => row.id === id)?.pinned).toBe(false)
+    await expect(pinTallyVideo(user.id, id, "nosuchvideo", true, db)).rejects.toThrow("not in this tally")
+  })
+
   it("lets one unsaved tally wait at a time", async () => {
     const user = await insertUser(db, { role: "admin" })
     const youtube = fakeYoutube(channelOf())
@@ -209,6 +236,9 @@ describe("YT Channel Tracker's tallies", () => {
     const { id } = await startTally(owner.id, { text: "@deskstretch", projectId: null }, db, fakeYoutube(channelOf()).fetchFn)
     await expect(loadTally(other.id, id, db)).rejects.toThrow("That tally is gone")
     await expect(setTallyMoney(other.id, id, { longCpm: 4, shortsCpm: null, watchedOutOf100: 5 }, db)).rejects.toThrow("That tally is gone")
+    await expect(pinTally(other.id, id, true, db)).rejects.toThrow("That tally is gone")
+    await expect(pinTallyVideo(other.id, id, vid(40), true, db)).rejects.toThrow("That tally is gone")
+    await expect(setTallyNotes(other.id, id, "", db)).rejects.toThrow("That tally is gone")
     expect(await deleteTallies(other.id, [id], db)).toBe(0)
     expect(await deleteTallies(owner.id, [id], db)).toBe(1)
   })
@@ -582,6 +612,9 @@ describe("YT Channel Tracker without a YouTube key", () => {
     // A video link names no channel until it is read.
     const pasted = await startTally(user.id, { text: "https://youtu.be/v0000000000", projectId: null }, db)
     expect(pasted.existing).toBe(false)
+    // No Notes card yet: anything typed here would be left behind when the screen moves to the saved channel.
+    expect((await loadTally(user.id, pasted.id, db)).notes).toBeNull()
+    expect((await loadTally(user.id, first.id, db)).notes).toBe("")
     const ytDlp = fakeYtDlp({ longs: 3, shorts: 0 })
     await Promise.all(await startQuickReads(new Date(), db, ytDlp.run, channelPage))
     expect((await loadTally(user.id, pasted.id, db)).movedTo).toBe(first.id)

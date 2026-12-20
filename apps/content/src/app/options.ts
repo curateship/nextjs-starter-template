@@ -133,6 +133,12 @@ export const appOptions: AppOptions = {
         label: "Subtitles",
         panel: () => import("@/components/video-editor/subtitle-settings"),
       }),
+      /** The words marked in a video's subtitles, description, name and text clips (`workspace/docs/words-to-avoid.md`). */
+      defineSettingsTab({
+        id: "words-to-avoid",
+        label: "Words to avoid",
+        panel: () => import("@/components/video-editor/words-to-avoid-settings"),
+      }),
       /** The words the Voice window's script check flags. */
       defineSettingsTab({
         id: "scripts",

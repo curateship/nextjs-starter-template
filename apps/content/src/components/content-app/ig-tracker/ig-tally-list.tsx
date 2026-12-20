@@ -12,6 +12,9 @@ import {
   ImageIcon,
 } from "lucide-react"
 
+import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
+import { TallyNotesCard } from "@/components/content-app/channel-tracker/tally-notes"
+import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -35,7 +38,7 @@ import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import { getIgTrackerErrorMessage, loadIgTallies, removeIgTallies, tallyIgAccounts } from "@/lib/api/content-app/ig-tracker"
+import { getIgTrackerErrorMessage, loadIgTallies, pinSavedIgTally, removeIgTallies, saveIgTallyNotes, tallyIgAccounts } from "@/lib/api/content-app/ig-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { igProjectTally, tallyProject } from "@/lib/content-app/channel-tracker/project-sums"
 import { COMPARE_MAX, networkOfTool, NO_PROJECT, type AccountTool, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
@@ -176,7 +179,7 @@ export function IgTallyList({ search, projects, frame }: { search: ToolSearch; p
       right: { label: "Tally", showLabel: "Show the tally", content: <EmptyRecord title="Tally" icon={null} line="" loading hideLabel="Hide the tally" /> },
     })
   }
-  if (!search.project) return <TrackerProjects tool={tool} tallies={projectTallies} search={search} frame={frame} newTally={newTally} />
+  if (!search.project) return <TrackerProjects tool={tool} tallies={projectTallies} projects={projects} search={search} frame={frame} newTally={newTally} />
   return (
     <SavedIgTallies
       tallies={read.data}
@@ -269,7 +272,7 @@ function SavedIgTallies({
       if (sort === "posted") return row.lastPostAt ? Date.parse(row.lastPostAt) : 0
       return row.lastRunAt ? Date.parse(row.lastRunAt) : 0
     }
-    return tallies
+    const sorted = tallies
       .filter((row) => tallyProject(row).id === project)
       .filter((row) => !needle || `${row.name} ${row.handle}`.toLowerCase().includes(needle))
       .sort((a, b) => {
@@ -278,6 +281,7 @@ function SavedIgTallies({
         const order = typeof left === "string" ? left.localeCompare(String(right)) : left - Number(right)
         return order * sign || a.name.localeCompare(b.name)
       })
+    return pinnedFirst(sorted, (row) => row.pinned)
   }, [ratings, direction, project, q, sort, tallies])
   const ids = rows.map((row) => row.id)
   const openRow = tallies.find((row) => row.id === search.open) ?? null
@@ -324,8 +328,23 @@ function SavedIgTallies({
     if (ok) setDeleting(null)
   }
 
+  /** The row moves at once, and goes back if the save is refused. */
+  function pin(row: IgTallyListRow) {
+    const show = (pinned: boolean) => setTallies((current) => current?.map((each) => (each.id === row.id ? { ...each, pinned } : each)) ?? current)
+    show(!row.pinned)
+    void run(async () => {
+      try {
+        await pinSavedIgTally(row.id, !row.pinned)
+      } catch (error) {
+        show(row.pinned)
+        throw error
+      }
+    })
+  }
+
   const actionsFor = (row: IgTallyListRow): RowMenuItem[] => [
     { label: "Open tally", icon: <FolderOpenIcon className="size-4" />, onSelect: () => goToTally(row.id) },
+    pinMenuItem(row.pinned, () => pin(row)),
     { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting([row]) },
   ]
 
@@ -433,7 +452,16 @@ function SavedIgTallies({
               cog={false}
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
-              <MainCell lead={<ChannelAvatar url={row.avatarUrl} className="size-8 shrink-0" />} name={row.name} line={lineOf(row)}>
+              <MainCell
+                lead={
+                  <>
+                    <ChannelAvatar url={row.avatarUrl} className="size-8 shrink-0" />
+                    {row.pinned ? <PinnedMark /> : null}
+                  </>
+                }
+                name={row.name}
+                line={lineOf(row)}
+              >
                 <span hidden {...rowMark(row.id)} />
               </MainCell>
               {shownColumns.map(({ key, className }) => (
@@ -504,7 +532,7 @@ function SavedIgTallies({
   })
 }
 
-/** One saved tally on the right: its posts, followers and Rating, then its runs, with Open tally at its foot. */
+/** One saved tally on the right: its notes, posts, followers and Rating, then its runs, with Open tally at its foot. */
 function IgTallySummary({ row, rating, onOpen }: { row: IgTallyListRow; rating: IgRating | undefined; onOpen: () => void }) {
   const words = TRACKER_WORDS[row.network]
   return (
@@ -515,6 +543,7 @@ function IgTallySummary({ row, rating, onOpen }: { row: IgTallyListRow; rating: 
       hideLabel="Hide the tally"
       body={
         <div className="grid grid-cols-[minmax(0,1fr)]">
+          <TallyNotesCard id={row.id} notes={row.notes} save={saveIgTallyNotes} />
           <PanelCard icon={<ImageIcon />} storageId="ig-tally-summary-posts" title="Posts">
             <DetailRows>
               {kindsOf(row.network).map((kind) => (

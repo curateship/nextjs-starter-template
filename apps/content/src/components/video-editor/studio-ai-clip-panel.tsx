@@ -302,7 +302,7 @@ export function AiClipPanel() {
       : null
   const voiceClips = useEditorSelector((state) => state.tracks)
     .flatMap((track) => track.clips)
-    .filter((clip) => clip.kind === "audio" && clip.mediaId)
+    .filter((clip) => clip.kind === "audio" && clip.mediaId && !clip.cover)
   const fittingVoices = voiceClips.filter(
     (clip) => (clip.sourceDurationMs ?? clip.durationMs) <= lengthSeconds * 1000
   )

@@ -30,6 +30,8 @@ import {
   TvIcon,
 } from "lucide-react"
 
+import { TallyNotesCard } from "@/components/content-app/channel-tracker/tally-notes"
+import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { ContentLayoutSwitch, useContentLayout } from "@/components/content-app/content-layout"
@@ -73,9 +75,11 @@ import {
   getTrackerErrorMessage,
   keepTally,
   loadTallyView,
+  pinVideo,
   removeTallies,
   runAgain,
   saveTallyMoney,
+  saveTallyNotes,
   type TallyView,
 } from "@/lib/api/content-app/channel-tracker"
 import type { ProjectRow } from "@/lib/api/social/projects"
@@ -192,7 +196,7 @@ export function TallyScreen({ id, search, projects, frame }: { id: string; searc
       right: { label: "Channel", showLabel: "Show the channel", content: <EmptyRecord title="Channel" icon={null} line="" loading hideLabel="Hide the channel" /> },
     })
   }
-  return <OpenTally tally={tally} setTally={(next) => read.setData(next)} search={search} projects={projects} frame={frame} />
+  return <OpenTally tally={tally} setTally={(next) => read.setData((now) => (typeof next === "function" ? now && next(now) : next))} search={search} projects={projects} frame={frame} />
 }
 
 /**
@@ -240,7 +244,8 @@ function OpenTally({
   frame,
 }: {
   tally: TallyView
-  setTally: (next: TallyView) => void
+  /** The tally as it now is, or a change to it as it is when the change lands. */
+  setTally: (next: TallyView | ((now: TallyView) => TallyView)) => void
   search: ToolSearch
   projects: ProjectRow[]
   frame: CrmFrame
@@ -320,7 +325,8 @@ function OpenTally({
         : 0,
     [gap, inWindow, q]
   )
-  const listed = React.useMemo(
+  const pins = React.useMemo(() => new Set(tally.pinnedVideos), [tally.pinnedVideos])
+  const sorted = React.useMemo(
     () =>
       sortVideos(
         searchVideos(
@@ -334,6 +340,8 @@ function OpenTally({
       ),
     [inWindow, kind, gap, q, order, moneyMap, outliers, efforts]
   )
+  // Pin changes the order alone: a pinned video outside the time, side or search stays hidden.
+  const listed = React.useMemo(() => pinnedFirst(sorted, (video) => pins.has(video.id)), [sorted, pins])
   // What the outliers listed had in common (Tyler, 7 Dec 2026, picking "Outliers' effort"), with Outliers first picked.
   const outlierLines = React.useMemo(
     () =>
@@ -357,8 +365,21 @@ function OpenTally({
   const save = () =>
     void run(async () => {
       await keepTally(tally.id)
-      setTally({ ...tally, saved: true })
+      setTally((now) => ({ ...now, saved: true }))
     })
+  /** The video moves at once, and goes back if the save is refused. */
+  const pin = (videoId: string, pinned: boolean) => {
+    const show = (on: boolean) =>
+      setTally((now) => {
+        const others = now.pinnedVideos.filter((each) => each !== videoId)
+        return { ...now, pinnedVideos: on ? [...others, videoId] : others }
+      })
+    show(pinned)
+    pinVideo(tally.id, videoId, pinned).catch((error: unknown) => {
+      show(!pinned)
+      showErrorToast(getTrackerErrorMessage(error))
+    })
+  }
   const again = (newOnly: boolean) =>
     void read(async () => {
       await runAgain(tally.id, { newOnly })
@@ -554,6 +575,8 @@ function OpenTally({
           order={order}
           onOrder={pickOrder}
           onOpen={openOne}
+          pins={pins}
+          onPin={pin}
         />
         </>
       ) : pane === "months" ? (
@@ -806,7 +829,7 @@ function firstRead(tally: Pick<TallyView, "reading" | "runs">): boolean {
   return tally.reading && tally.runs.length === 0
 }
 
-/** The channel on the right while no video is picked: its facts, then its summary when one is given. Its name alone during the first read. */
+/** The channel on the right while no video is picked: its notes, its facts, then its summary when one is given. Its name alone during the first read. */
 export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: React.ReactNode }) {
   const last = tally.runs[tally.runs.length - 1]
   // Shut or open every card at once, the shell's button for a panel of cards (Misc 3, 29 Nov 2026: "Add
@@ -827,6 +850,7 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
         firstRead(tally) ? null : (
         <InspectorCollapseAllProvider signal={collapseAll.signal}>
           <div className="grid grid-cols-[minmax(0,1fr)]">
+            {tally.notes === null ? null : <TallyNotesCard id={tally.id} notes={tally.notes} save={saveTallyNotes} />}
             <PanelCard icon={<TvIcon />} storageId="channel-tally-channel-runs" title="Channel" meta={`${tally.runs.length} ${tally.runs.length === 1 ? "run" : "runs"}`}>
               <DetailRows>
                 <DetailRow label="Subscribers" value={formatCount(tally.subscribers)} />

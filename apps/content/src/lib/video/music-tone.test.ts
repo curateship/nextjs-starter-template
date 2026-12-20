@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { createToneMeter } from "@/lib/video/music-tone"
+import { createToneMeter, withToneInStep } from "@/lib/video/music-tone"
+import type { WalkScanMetrics } from "@/lib/video/walk-scan"
 
 const RATE = 8000
 
@@ -33,6 +34,26 @@ function noiseMaker(seed = 7) {
 describe("the music measure", () => {
   it("gives one number each half second", () => {
     expect(measure(sound(4, () => 0))).toHaveLength(8)
+  })
+
+  it("keeps time with the file, so music late in a walk is found where it plays", () => {
+    const chord = (time: number) => (time < 280 || time >= 290 ? 0 : 0.2 * (Math.sin(2 * Math.PI * 262 * time) + Math.sin(2 * Math.PI * 330 * time) + Math.sin(2 * Math.PI * 392 * time)))
+    const tone = measure(sound(300, chord))
+    expect(tone).toHaveLength(600)
+    const heard = tone.flatMap((value, step) => (value > 50 ? [step / 2] : []))
+    expect(heard[0]).toBeCloseTo(280, 0)
+    expect(heard[heard.length - 1]).toBeCloseTo(289.5, 0)
+  })
+
+  it("puts the music of a scan made before that back where it plays", () => {
+    // 600 half seconds of loudness, and 586 numbers of 0.512 seconds each, high from 280 seconds.
+    const old = Array.from({ length: 586 }, (_, index) => (index * 0.512 >= 280 ? 90 : 0))
+    const scan = { stepMs: 500, loud: Array.from({ length: 600 }, () => -30), tone: old } as unknown as WalkScanMetrics
+    const { tone } = withToneInStep(scan)
+    expect(tone).toHaveLength(600)
+    expect(tone!.findIndex((value) => value > 0) / 2).toBeCloseTo(280, 0)
+    const inStep = { ...scan, tone }
+    expect(withToneInStep(inStep)).toBe(inStep)
   })
 
   it("is high for held notes, such as a chord from a shop's speaker", () => {

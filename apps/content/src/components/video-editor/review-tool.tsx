@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CheckIcon, Loader2Icon, PlayIcon, RotateCcw, ScanSearchIcon, ScissorsIcon, Volume1Icon, WavesIcon } from "lucide-react"
+import { AudioLinesIcon, CheckIcon, Loader2Icon, PlayIcon, RotateCcw, ScanSearchIcon, ScissorsIcon, Volume1Icon, WavesIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -11,7 +11,8 @@ import { startWalkScans, useReviewRows, type FileScan } from "@/components/video
 import { useWalkEditSettings } from "@/components/video-editor/use-walk-edit-settings"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
-import { lengthAfterCuts, REVIEW_KIND_LABELS, toCheckWords, type ReviewRow } from "@/lib/video/review-list"
+import { COVER_NO_ROOM, layCover, nextCover } from "@/lib/video/cover-music"
+import { lengthAfterCuts, REVIEW_KIND_LABELS, rowsToCheck, toCheckWords, type ReviewRow } from "@/lib/video/review-list"
 import { asSentence } from "@/lib/video/as-sentence"
 import { sourceMsAt } from "@/lib/video/clip-playback"
 import { formatClock } from "@/lib/video/timeline-utils"
@@ -31,10 +32,13 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
   const markOpen = useEditorSelector((state) => state.markStartMs !== null)
   const videoMs = useEditorDurationMs()
   const { rows, files } = useReviewRows()
+  const settings = useWalkEditSettings()
+  // Covered music is answered, so Select all leaves it out; its own box still ticks it.
+  const open = rowsToCheck(rows)
   const [ticked, setTicked] = React.useState<Set<string>>(() => new Set())
   // A row that went (cut, kept, or its footage cut away) is no longer ticked.
   const tickedRows = rows.filter((row) => ticked.has(row.key))
-  const allTicked = rows.length > 0 && tickedRows.length === rows.length
+  const allTicked = tickedRows.length > 0 && open.every((row) => ticked.has(row.key))
   const after = lengthAfterCuts(videoMs, tickedRows)
 
   function cut(chosen: ReviewRow[]) {
@@ -54,13 +58,22 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
     if (!row.clipId || store.refuseIfLocked()) return
     dispatch({ type: "REVIEW_PATCH", clipId: row.clipId, startMs: row.startMs, endMs: row.endMs, patch, key: row.key })
   }
+  function cover(row: ReviewRow) {
+    const scan = files.find((file) => file.mediaId === clipFor(tracks, row)?.mediaId)?.state
+    if (!row.clipId || scan?.status !== "ready" || store.refuseIfLocked()) return
+    const stretch = { clipId: row.clipId, startMs: row.startMs, endMs: row.endMs }
+    const found = nextCover(tracks, stretch, scan.metrics, settings)
+    if ("refusal" in found) return showErrorToast(found.refusal)
+    if (!layCover(tracks, stretch, found.pieces, () => "")) return showErrorToast(COVER_NO_ROOM)
+    dispatch({ type: "REVIEW_COVER", ...stretch, pieces: found.pieces })
+  }
   function play(row: ReviewRow) {
     clock.seek(row.startMs)
     clock.play()
   }
 
   return (
-    <ToolPanelFrame back={back} title="Trim clips" meta={rows.length ? toCheckWords(rows.length) : undefined}>
+    <ToolPanelFrame back={back} title="Trim clips" meta={open.length ? toCheckWords(open.length) : undefined}>
       <div className="@container/review grid grid-cols-[minmax(0,1fr)]">
         {/* The panel's one section, so no card round it. */}
         <ToolCard
@@ -79,21 +92,23 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
             <SteadyStatus tracks={tracks} />
             {rows.length ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      checked={allTicked ? true : tickedRows.length ? "indeterminate" : false}
-                      onCheckedChange={() => setTicked(allTicked ? new Set() : new Set(rows.map((row) => row.key)))}
-                    />
-                    {allTicked ? "Clear all" : "Select all"}
-                  </label>
-                  {tickedRows.length ? (
-                    <Button type="button" size="sm" onClick={() => cut(tickedRows)}>
-                      <ScissorsIcon />
-                      Cut {tickedRows.length} ticked
-                    </Button>
-                  ) : null}
-                </div>
+                {open.length || tickedRows.length ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={allTicked ? true : tickedRows.length ? "indeterminate" : false}
+                        onCheckedChange={() => setTicked(allTicked ? new Set() : new Set(open.map((row) => row.key)))}
+                      />
+                      {allTicked ? "Clear all" : "Select all"}
+                    </label>
+                    {tickedRows.length ? (
+                      <Button type="button" size="sm" onClick={() => cut(tickedRows)}>
+                        <ScissorsIcon />
+                        Cut {tickedRows.length} ticked
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
                 {tickedRows.length ? (
                   <p className="text-sm text-muted-foreground tabular-nums">
                     The video would run {formatClock(after)}, from {formatClock(videoMs)}.
@@ -118,6 +133,7 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
                       onCut={() => cut([row])}
                       onKeep={() => keep(row)}
                       onLower={(row.kind === "loud" || row.kind === "music") && row.clipId ? () => change(row, { volume: LOWERED_VOLUME }) : undefined}
+                      onCover={row.kind === "music" && row.clipId ? () => cover(row) : undefined}
                       onSteady={row.kind === "shaky" && row.clipId ? () => change(row, { steady: true }) : undefined}
                     />
                   ))}
@@ -263,6 +279,7 @@ function ReviewRowItem({
   onCut,
   onKeep,
   onLower,
+  onCover,
   onSteady,
 }: {
   row: ReviewRow
@@ -273,6 +290,7 @@ function ReviewRowItem({
   onCut: () => void
   onKeep: () => void
   onLower?: () => void
+  onCover?: () => void
   onSteady?: () => void
 }) {
   const label = REVIEW_KIND_LABELS[row.kind]
@@ -286,8 +304,9 @@ function ReviewRowItem({
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={onPlay} aria-label={`Play ${label}, ${where}`}>
           <RowPicture clip={clip} atMs={row.startMs} />
           <span className="grid min-w-0">
-            <span>
+            <span className="flex flex-wrap gap-1">
               <Badge variant={row.kind === "marked" ? "default" : "secondary"}>{label}</Badge>
+              {row.covered ? <Badge variant="outline">Covered</Badge> : null}
             </span>
             {/* Wraps between words in a narrow panel rather than losing the length to "…". */}
             <span className="text-xs text-muted-foreground tabular-nums">
@@ -305,6 +324,12 @@ function ReviewRowItem({
           <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onLower} aria-label={`Lower ${where}`}>
             <Volume1Icon />
             Lower
+          </Button>
+        ) : null}
+        {onCover ? (
+          <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onCover} aria-label={`${row.covered ? "Try another cover for" : "Cover"} ${where}`}>
+            <AudioLinesIcon />
+            {row.covered ? "Try another" : "Cover"}
           </Button>
         ) : null}
         {onSteady ? (

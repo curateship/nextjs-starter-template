@@ -104,8 +104,18 @@ export async function listResearchProjects(userId: string, db: CustomShellDb = d
       paused: Array.isArray(project.pausedSocials) && project.pausedSocials.includes("instagram"),
       coverUrl: project.coverUrl,
       updatedAt: project.updatedAt.toISOString(),
+      pinned: project.pinnedAt !== null,
     }
   })
+}
+
+/** Pins a research project to the top of the list, or with `pinned` false unpins it. */
+export async function pinResearchProject(userId: string, projectId: string, pinned: boolean, db: CustomShellDb = defaultDb) {
+  await requireResearchProject(userId, projectId, db)
+  await db
+    .update(viralProjects)
+    .set({ pinnedAt: pinned ? now() : null })
+    .where(eq(viralProjects.id, projectId))
 }
 
 export type NewResearchProject = { name: string; keywords: string; contentProjectId: string | null }

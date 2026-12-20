@@ -68,7 +68,9 @@ export function readBannedWords(value: unknown): string[] | null {
  * cut short without saying.
  */
 export function parseBannedWords(
-  text: string
+  text: string,
+  /** What the list is called in the problem shown: "Words to avoid" reads its box with this too. */
+  listName = "Banned words"
 ): { words: string[]; problem: string | null } {
   const seen = new Set<string>()
   const words: string[] = []
@@ -82,7 +84,7 @@ export function parseBannedWords(
   if (tooLong) {
     return {
       words,
-      problem: `"${tooLong.slice(0, 20)}…" is longer than ${SCRIPT_BANNED_WORD_LENGTH_MAX} characters. Banned words are single words or short phrases.`,
+      problem: `"${tooLong.slice(0, 20)}…" is longer than ${SCRIPT_BANNED_WORD_LENGTH_MAX} characters. ${listName} are single words or short phrases.`,
     }
   }
   if (words.length > SCRIPT_BANNED_WORDS_MAX) {

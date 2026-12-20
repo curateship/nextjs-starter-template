@@ -179,6 +179,33 @@ describe("IG Account Tracker", () => {
     expect(view.link).toBe("shop.example")
   })
 
+  it("keeps the account's pin, a pinned post and the notes through a read, apart from the profile's own pin", async () => {
+    const id = await firstRead()
+    await tallies.saveIgTally(userId, id, db)
+    const notes = JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Films at night" }] }] })
+    await tallies.pinIgTally(userId, id, true, db)
+    await tallies.pinIgPost(userId, id, "Creel00003", true, db)
+    const changedAt = async () => (await db.select({ at: contentIgTallies.updatedAt }).from(contentIgTallies).where(eq(contentIgTallies.id, id)))[0].at
+    const before = await changedAt()
+    await tallies.setIgTallyNotes(userId, id, notes, db)
+    // The TikTok reader takes the account changed longest ago, and frees a read stuck that long, so notes must not count.
+    expect(await changedAt()).toEqual(before)
+    await tallies.runIgTallyAgain(userId, id, db)
+    vi.mocked(calls.igAccount).mockResolvedValueOnce(answer({ posts: [post("Creel00000", { pinned: true }), post("Creel00003")], viewed: 2 }))
+    await runJobs()
+
+    const view = await tallies.loadIgTally(userId, id, db)
+    expect(view).toMatchObject({ pinnedPosts: ["Creel00003"], notes })
+    expect(view.posts.filter((each) => each.pinned).map((each) => each.code)).toEqual(["Creel00000"])
+    expect((await tallies.listIgTallies(userId, db)).find((row) => row.id === id)).toMatchObject({ pinned: true, notes })
+
+    const other = (await insertUser(db, { role: "admin" })).id
+    await expect(tallies.pinIgTally(other, id, false, db)).rejects.toThrow("That tally is gone")
+    await expect(tallies.pinIgPost(other, id, "Creel00003", false, db)).rejects.toThrow("That tally is gone")
+    await expect(tallies.setIgTallyNotes(other, id, "", db)).rejects.toThrow("That tally is gone")
+    await expect(tallies.pinIgPost(userId, id, "Cnosuch00", true, db)).rejects.toThrow("not in this tally")
+  })
+
   it("rings the bell once for a new outlier found by a weekly run", async () => {
     vi.stubEnv("VIRAL_WATCH_ENABLED", "1")
     const id = await firstRead()

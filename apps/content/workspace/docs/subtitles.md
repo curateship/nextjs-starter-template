@@ -212,6 +212,8 @@ Each row says what a viewer would trip over (Part 10,
 - Runs into the next line.
 - Longer than 2 lines of 42 characters.
 - Too fast to read, such as "60 characters in 1 second".
+- Has a word from the Words to avoid list, named: "Word to avoid: December"
+  ([words-to-avoid.md](words-to-avoid.md)).
 
 Needs fixing, over the lines, counts them, and pressing it shows only those
 lines. The numbers are settings, in Settings → Subtitles: characters a

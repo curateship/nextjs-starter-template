@@ -847,6 +847,10 @@ export type IgTallyListRow = {
   /** The run `followersWeek` counts from, so the list says "+1,500 since Nov 24" as the tally does. */
   followersSince: string | null
   runs: number
+  /** Pinned to the top of the list. */
+  pinned: boolean
+  /** The notes typed about the account. */
+  notes: string
 }
 
 /** Said on every tab of a tally no run has read yet: reading, why the last read failed, or waiting its turn. */
@@ -897,6 +901,10 @@ export type IgTallyView = {
   formats: IgFormats | null
   /** The other saved tallies' followers and engagement, for the Bought followers warning. */
   peers: { id: string; isSample: boolean; followers: number | null; engagement: number | null }[]
+  /** The posts pinned to the top of the tracker's list, by code. A post's own `pinned` is the profile's pin. */
+  pinnedPosts: string[]
+  /** The notes typed about the account. */
+  notes: string
 }
 
 /** One format the AI found in the account's best posts (Part 30). */

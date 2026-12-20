@@ -17,6 +17,7 @@ import {
   type IgTallyView,
   type TrackerNetwork,
 } from "@/lib/content-app/ig-tracker/ig-tally"
+import { keptNotes } from "@/lib/viral/notes"
 import { viralSays } from "@/lib/viral/viral"
 import { now, uuid } from "@/server/auth/security"
 import { igPostsLeftToday, listIgReaders, NO_IG_READER_MESSAGE } from "@/server/content-app/ig-research/readers"
@@ -54,6 +55,7 @@ import { promoJobs, promoProjects } from "@/server/social/schema"
  */
 
 const GONE = "That tally is gone. Pick another from the list."
+const POST_GONE = "That post is not in this tally any more."
 
 /** How long a tally nobody saved is kept. */
 const UNSAVED_KEEP_MS = 24 * 60 * 60 * 1000
@@ -247,6 +249,35 @@ export async function setIgTallyProject(ownerId: string, id: string, projectId: 
   await database.update(contentIgTallies).set({ projectId: owned, updatedAt: now() }).where(eq(contentIgTallies.id, id))
 }
 
+/** Pins the account to the top of the list, or with `pinned` false unpins it, as YT Channel Tracker's channels are. */
+export async function pinIgTally(ownerId: string, id: string, pinned: boolean, database: CustomShellDb = db) {
+  await ownedTally(ownerId, id, database)
+  await database
+    .update(contentIgTallies)
+    .set({ pinnedAt: pinned ? now() : null })
+    .where(eq(contentIgTallies.id, id))
+}
+
+/** Pins one of the account's posts to the top of the tracker's list, or unpins it. Never `pinned`, the profile's own pin, which a read writes. */
+export async function pinIgPost(ownerId: string, id: string, code: string, pinned: boolean, database: CustomShellDb = db) {
+  await ownedTally(ownerId, id, database)
+  const updated = await database
+    .update(contentIgTallyPosts)
+    .set({ keptOnTopAt: pinned ? now() : null })
+    .where(and(eq(contentIgTallyPosts.tallyId, id), eq(contentIgTallyPosts.code, code)))
+    .returning({ code: contentIgTallyPosts.code })
+  if (!updated.length) throw viralSays(POST_GONE)
+}
+
+/** The notes typed about the account, the editor's document, cleaned as Vault's are. No read writes them, and they leave `updatedAt` alone: the TikTok reader's turns go by it. */
+export async function setIgTallyNotes(ownerId: string, id: string, notes: string, database: CustomShellDb = db) {
+  await ownedTally(ownerId, id, database)
+  await database
+    .update(contentIgTallies)
+    .set({ notes: keptNotes(notes) })
+    .where(eq(contentIgTallies.id, id))
+}
+
 /**
  * The Daily check switch (Part 16). Refused when the daily checks would need
  * more than the tracker's number each day: 12 posts a check, so 100 holds 8.
@@ -391,6 +422,8 @@ export async function listIgTallies(ownerId: string, database: CustomShellDb = d
       followersWeek: growth?.change ?? null,
       followersSince: growth?.since ?? null,
       runs: ownRuns.length,
+      pinned: row.pinnedAt !== null,
+      notes: row.notes,
     }
   })
 }
@@ -533,6 +566,8 @@ export async function loadIgTally(ownerId: string, id: string, database: CustomS
         : null),
     fill: await fillOf(row, own.length, database, at),
     formats: row.formats,
+    pinnedPosts: posts.filter((post) => post.keptOnTopAt !== null).map((post) => post.code),
+    notes: row.notes,
     // The Bought followers warning compares followers, which a TikTok read never sees.
     peers:
       row.network === "tiktok"
@@ -573,7 +608,7 @@ export async function ownedIgPost(ownerId: string, tallyId: string, code: string
     .from(contentIgTallyPosts)
     .where(and(eq(contentIgTallyPosts.tallyId, tallyId), eq(contentIgTallyPosts.code, code)))
     .limit(1)
-  if (!row) throw viralSays("That post is not in this tally any more.")
+  if (!row) throw viralSays(POST_GONE)
   return { tally, post: postFromRow(row, tally.network) }
 }
 

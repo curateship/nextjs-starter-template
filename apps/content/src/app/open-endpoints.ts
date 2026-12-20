@@ -42,6 +42,8 @@ export const appOpenEndpoints: Record<string, string> = {
  * reason names that function, so the claim can be checked.
  */
 export const appGuardedDeeper: Record<string, string> = {
+  "video/words-to-avoid.ts:loadFn":
+    "editorGet's findEditorCaller refuses anyone who is neither a signed-in admin nor a guest sent from Project with a live sign-in. The answer is the install's one list of words to mark, tied to no project or person, so there is no project to check.",
   "video/youtube-retention.ts:loadRetentionFn":
     "editorGet lets in a signed-in admin or a guest sent from Project, then the handler answers null unless the caller is a signed-in admin with no guest sign-in, and getExportRetention checks the export is that admin's own.",
   "video/project-videos.ts:openVideoFn":

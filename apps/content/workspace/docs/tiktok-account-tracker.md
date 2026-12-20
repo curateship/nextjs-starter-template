@@ -26,6 +26,8 @@ unless this page says otherwise.
 - **Its address:** `/admin/projects?tool=tiktok-account`. Its saved list,
   Projects table, sample and remembered sort are its own; IG Account
   Tracker never shows a TikTok account, nor the other way round.
+- **Pins and Notes** are the other trackers' own ([Pins](tools.md#pins),
+  [Notes](tools.md#notes)), on accounts and on videos.
 - **Paste:** an @handle, a plain handle or a profile link
   (`tiktok.com/@handle`). A video's link is refused with a sentence.
 

@@ -327,7 +327,7 @@ export function StudioTimeline({ readOnly = false }: { readOnly?: boolean }) {
     () =>
       tracks.flatMap((track) =>
         track.clips
-          .filter((clip) => clip.kind === "audio" && clip.mediaId)
+          .filter((clip) => clip.kind === "audio" && clip.mediaId && !clip.cover)
           .map((clip) => clip.mediaId!)
       ),
     [tracks]
@@ -1569,7 +1569,7 @@ const ClipChip = React.memo(function ClipChip({
   const recipe = soundRecipe(clip)
   const cleanState = mediaId && recipe ? cleanStates.get(cleanSoundKey(mediaId, recipe)) : undefined
   // A music clip's beats, drawn as ticks along it.
-  const beats = useMusicBeats(kind === "audio" && mediaId ? [mediaId] : NO_MEDIA)
+  const beats = useMusicBeats(kind === "audio" && mediaId && !clip.cover ? [mediaId] : NO_MEDIA)
   const clipBeats = mediaId ? beats.get(mediaId) : undefined
 
   // The clip's sound is off: its own switch, its lane's, or its volume at 0.

@@ -294,7 +294,7 @@ export function previewSound(tracks: Track[], recipe: ClipPreviewRecipe): Previe
 export function musicSource(tracks: Track[]): Clip | null {
   for (const track of tracks) {
     if (track.ads) continue
-    const clip = track.clips.find((one) => one.kind === "audio" && one.mediaId && !one.preview && !one.ad)
+    const clip = track.clips.find((one) => one.kind === "audio" && one.mediaId && !one.preview && !one.ad && !one.cover)
     if (clip) return clip
   }
   return null

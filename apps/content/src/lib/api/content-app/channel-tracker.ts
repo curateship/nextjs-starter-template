@@ -9,10 +9,13 @@ import {
   effortBench,
   listTallies,
   loadTally,
+  pinTally,
+  pinTallyVideo,
   projectMedianViews,
   runTallyAgain,
   saveTally,
   setTallyMoney,
+  setTallyNotes,
   setTallyProject,
   startTally,
   type EffortBench,
@@ -20,6 +23,7 @@ import {
   type TallyRun,
   type TallyView,
 } from "@/server/content-app/channel-tracker/tallies"
+import { VIRAL_PROJECT_NOTES_MAX } from "@/lib/viral/viral"
 import { adminGet, adminPost } from "@/server/guards"
 import { getTallyRatingMode, saveTallyRatingMode } from "@/server/viral/settings"
 
@@ -102,6 +106,36 @@ const projectFn = createServerFn({ method: "POST" })
 
 export function fileTally(id: string, projectId: string | null) {
   return projectFn({ data: { id, projectId } })
+}
+
+const pinFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID, pinned: z.boolean() }))
+  .handler(async ({ context, data }) => pinTally(context.user.id, data.id, data.pinned))
+
+/** Pins a channel to the top of the list, or with `pinned` false unpins it. */
+export function pinSavedTally(id: string, pinned: boolean) {
+  return pinFn({ data: { id, pinned } })
+}
+
+const pinVideoFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID, videoId: z.string().min(1).max(20), pinned: z.boolean() }))
+  .handler(async ({ context, data }) => pinTallyVideo(context.user.id, data.id, data.videoId, data.pinned))
+
+/** Pins one of a channel's videos to the top of its list, or unpins it. */
+export function pinVideo(id: string, videoId: string, pinned: boolean) {
+  return pinVideoFn({ data: { id, videoId, pinned } })
+}
+
+const notesFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: ID, notes: z.string().max(VIRAL_PROJECT_NOTES_MAX) }))
+  .handler(async ({ context, data }) => setTallyNotes(context.user.id, data.id, data.notes))
+
+/** The notes typed about a channel, the editor's document as JSON text. */
+export function saveTallyNotes(id: string, notes: string) {
+  return notesFn({ data: { id, notes } })
 }
 
 const againFn = createServerFn({ method: "POST" })

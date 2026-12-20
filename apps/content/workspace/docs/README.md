@@ -52,7 +52,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   first tool, YT Channel Tracker: the Projects table it opens on (channels,
   Avg views, Median views), counting a channel's long videos, Shorts and
   live streams and their views, saving, the time dropdown, the money after
-  YouTube's bar, the weekly run, Compare, and Research's Creators folded in.
+  YouTube's bar, the weekly run, Compare, Research's Creators folded in, and
+  the Pins and Notes every tracker shares.
 - [ig-research.md](ig-research.md) — IG Research, called IG Keyword Tracker on screen, the second tool: Research
   out of a project's page and reading Instagram alone, its own research
   projects filed under a project, New project with its keywords, words,
@@ -486,6 +487,10 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [youtube-description.md](youtube-description.md) — the Description in
   the editor's Tools panel: words saved as typed, timestamps typed in with Insert, the 5,000
   limit, Insert at the playhead's time, templates, and Write with AI.
+- [words-to-avoid.md](words-to-avoid.md) — one list of words marked in a
+  video's subtitles, description, name and text on the picture, and named in
+  the Export window: the starting list, Any year, what counts as a match, and
+  how it differs from the Banned words.
 - [zoom-in-on-a-moment.md](zoom-in-on-a-moment.md) — the one-press punch-in on
   a video clip: the band and its handles, size and ease, why it is kept in the
   file's time, and only on a full-frame video.
@@ -521,6 +526,9 @@ apps' docs, listed below under the app each came from. Where one of them says
   Fumble, Loud, Dark, Bright, Shaky, Blurry) and marks made with I and O, Cut,
   Keep, Lower and Steady, the scan behind them, their settings, and the
   export's "not checked" line.
+- [cover-music.md](cover-music.md) — Cover on a Music row in Trim clips: street
+  sound from the same walk over music the camera caught, Try another, which
+  stretch it picks, and what leaves the cover alone.
 - [route-map.md](route-map.md) — a walk's route from its 📍 subtitles: the
   Route card with Google's map, Find places and Move, the corner map, dot and
   opening map on the video, the Map on a project's Content list, and the key.

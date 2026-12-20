@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { storedNotes } from "@/lib/viral/notes"
+import { keptNotes, storedNotes } from "@/lib/viral/notes"
 import { vaultNotesText } from "@/lib/viral/vault"
 
 const doc = JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Film it at dawn" }] }] })
@@ -20,5 +20,10 @@ describe("notes", () => {
     expect(vaultNotesText({ kind: "video", notes: doc })).toBe("Film it at dawn")
     expect(vaultNotesText({ kind: "post", notes: doc })).toBe("Film it at dawn")
     expect(vaultNotesText({ kind: "own", notes: doc })).toBe("Film it at dawn")
+  })
+
+  it("refuses notes too long to keep", () => {
+    const long = JSON.stringify({ type: "doc", content: Array.from({ length: 11 }, () => ({ type: "paragraph", content: [{ type: "text", text: "a".repeat(20_000) }] })) })
+    expect(() => keptNotes(long)).toThrow("too long to keep")
   })
 })

@@ -20,6 +20,7 @@ import {
 import {
   createResearchProject,
   listResearchProjects,
+  pinResearchProject,
   requireResearchProject,
   researchFiledUnder,
   saveResearchSettings,
@@ -100,6 +101,16 @@ const settingsFn = createServerFn({ method: "POST" })
 /** One setting from a research project's ⋮, saved as it changes. */
 export function saveResearchFn(projectId: string, settings: ResearchSettings & { days?: (typeof VIRAL_DAY_CHOICES)[number] }) {
   return settingsFn({ data: { projectId, ...settings } })
+}
+
+const pinFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ projectId: ID, pinned: z.boolean() }))
+  .handler(async ({ data, context }) => pinResearchProject(context.user.id, data.projectId, data.pinned))
+
+/** Pins a research project to the top of the list, or with `pinned` false unpins it. */
+export function pinResearchFn(projectId: string, pinned: boolean) {
+  return pinFn({ data: { projectId, pinned } })
 }
 
 const deleteFn = createServerFn({ method: "POST" })

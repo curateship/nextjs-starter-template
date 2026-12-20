@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import type { AnalysisPieces } from "@/lib/viral/analysis"
-import { storedNotes } from "@/lib/viral/notes"
-import { viralSays, VIRAL_PROJECT_NOTES_MAX } from "@/lib/viral/viral"
+import { keptNotes } from "@/lib/viral/notes"
+import { viralSays } from "@/lib/viral/viral"
 import {
   cleanTag,
   readVaultPlatform,
@@ -348,13 +348,6 @@ export async function updateVaultItem(
   }
   if (change.tags !== undefined) await setItemTags(ownerId, itemId, change.tags)
   return loadVaultItem(ownerId, itemId)
-}
-
-/** An idea's notes as kept: the cleaned editor document, or "" when nothing is written. */
-function keptNotes(json: string): string {
-  const notes = storedNotes(json)
-  if (notes.length > VIRAL_PROJECT_NOTES_MAX) throw viralSays("The notes are too long to keep. Shorten them a little.")
-  return notes
 }
 
 /** Finds each tag by name, ignoring case, or makes it. Answers their ids. The Library's hook tags use the same list. */

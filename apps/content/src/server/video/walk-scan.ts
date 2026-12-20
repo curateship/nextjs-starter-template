@@ -11,7 +11,7 @@ import {
   SCAN_WIDTH,
   type WalkScanMetrics,
 } from "@/lib/video/walk-scan"
-import { createToneMeter } from "@/lib/video/music-tone"
+import { createToneMeter, withToneInStep } from "@/lib/video/music-tone"
 import { db, type CustomShellDb } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
 import { videoMediaScans } from "@/server/video/schema"
@@ -105,7 +105,7 @@ export async function readOwnedScans(
   const states: Record<string, WalkScanState> = {}
   for (const row of rows) {
     if (row.status === null) states[row.mediaId] = { status: "none" }
-    else if (row.status === "ready" && isMetrics(row.metrics)) states[row.mediaId] = { status: "ready", metrics: row.metrics }
+    else if (row.status === "ready" && isMetrics(row.metrics)) states[row.mediaId] = { status: "ready", metrics: withToneInStep(row.metrics) }
     else if (row.status === "error") states[row.mediaId] = { status: "failed", error: row.error ?? SCAN_FAILED_MESSAGE }
     else states[row.mediaId] = { status: "scanning" }
   }

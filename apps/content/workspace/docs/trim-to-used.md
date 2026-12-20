@@ -37,6 +37,8 @@ and never trims a file used anywhere else.
 - Each clip of a file reads it from its trim start for as long as it runs,
   times its speed. That part, with **3 seconds either side**, is kept. Parts
   that touch become one.
+- **Street sound laid over music** ([cover-music.md](cover-music.md)) reads its
+  stretch from the same file, so that stretch is kept too.
 - The file is cut without being made again, so nothing is lost in quality and
   an hour cuts in seconds. A cut can only start on a keyframe, so each part
   starts at the keyframe at or before it: a little more than 3 seconds can be

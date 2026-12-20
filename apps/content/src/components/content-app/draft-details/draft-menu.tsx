@@ -10,6 +10,7 @@ import { MoveToRow } from "@/components/content-app/draft-details/move-to-row"
 import { useTrimToUsed } from "@/components/content-app/draft-details/use-trim-to-used"
 import { useArchiveVideo } from "@/components/content-app/use-archive-video"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { WordsToAvoidNote } from "@/components/video-editor/words-to-avoid-note"
 import { deleteCarousels, duplicateCarousel, getCarouselErrorMessage, loadCarouselDeleteSummary, renameCarousel } from "@/lib/api/video/carousels"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
 import {
@@ -158,7 +159,13 @@ export function DraftMenu({
   const general = (
     <RecordMenuBody>
       <PickGroup title={kind === "video" ? "Video" : "Carousel"}>
-        <TextPickRow id={`draft-name-${id}`} label="Name" value={name} onSave={rename} />
+        <TextPickRow
+          id={`draft-name-${id}`}
+          label="Name"
+          value={name}
+          note={kind === "video" ? (typed) => <WordsToAvoidNote text={typed} /> : undefined}
+          onSave={rename}
+        />
         {kind === "video" && move ? (
           <MoveToRow
             projectId={move.projectId}

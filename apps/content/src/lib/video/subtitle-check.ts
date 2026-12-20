@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { sortSubtitles, type Subtitle } from "./subtitles"
+import { wordFinder, wordsFoundLine, type WordsToAvoid } from "./words-to-avoid"
 
 /**
  * The subtitle check (`workspace/docs/subtitles.md`, Part 10): marks a line a
@@ -60,8 +61,12 @@ export function wrappedLineCount(text: string, charsPerLine: number) {
   return count
 }
 
-/** Each line that needs a look, by its id, with what is wrong in a few words. */
-export function subtitleProblems(lines: Subtitle[], check: SubtitleCheck): Map<string, string[]> {
+/**
+ * Each line that needs a look, by its id, with what is wrong in a few words:
+ * the check's three numbers, and the words to avoid (words-to-avoid.ts).
+ */
+export function subtitleProblems(lines: Subtitle[], check: SubtitleCheck, avoid: WordsToAvoid): Map<string, string[]> {
+  const findWords = wordFinder(avoid)
   const sorted = sortSubtitles(lines)
   const problems = new Map<string, string[]>()
   sorted.forEach((line, index) => {
@@ -79,6 +84,8 @@ export function subtitleProblems(lines: Subtitle[], check: SubtitleCheck): Map<s
     if (text && lengthMs > 0 && (characters * 1000) / lengthMs > check.charsPerSecond) {
       found.push(`Too fast to read: ${characters} characters in ${formatSeconds(lengthMs)}`)
     }
+    const words = findWords(text)
+    if (words.length) found.push(wordsFoundLine(words))
     if (found.length) problems.set(line.id, found)
   })
   return problems

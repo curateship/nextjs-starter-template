@@ -29,6 +29,8 @@ export type ReviewRow = {
   /** The clip it was found in; none for a mark. */
   clipId?: string
   markId?: string
+  /** Music with street sound over it already (cover-music.ts). */
+  covered?: boolean
 }
 
 /** What the row says the find is, short, for the list and the warning. */
@@ -50,6 +52,11 @@ export const REVIEW_KIND_LABELS: Record<ReviewKind, string> = {
  */
 export function toCheckWords(count: number) {
   return `${count.toLocaleString()} to check`
+}
+
+/** The rows still waiting for an answer: music already covered is not (cover-music.md), though it stays listed until Keep. */
+export function rowsToCheck(rows: ReviewRow[]) {
+  return rows.filter((row) => !row.covered)
 }
 
 /** A find's key: the file, the kind and where in the file it starts. */
@@ -78,6 +85,7 @@ export function reviewRows({
   kept: string[]
 }): ReviewRow[] {
   const keptSet = new Set(kept)
+  const covers = tracks.flatMap((track) => track.clips.filter((clip) => clip.cover))
   const findsOf = new Map<string, ReturnType<typeof findStretches>>()
   const rows: ReviewRow[] = []
   for (const track of tracks) {
@@ -97,7 +105,8 @@ export function reviewRows({
         const startMs = Math.round(clip.startMs + clipMsAt(clip, from))
         const endMs = Math.round(clip.startMs + clipMsAt(clip, to))
         if (endMs - startMs < SHORTEST_ROW_MS) continue
-        rows.push({ key, kind: find.kind, startMs, endMs, clipId: clip.id })
+        const covered = find.kind === "music" && covers.some((cover) => cover.startMs < endMs && cover.startMs + cover.durationMs > startMs)
+        rows.push({ key, kind: find.kind, startMs, endMs, clipId: clip.id, ...(covered ? { covered } : {}) })
       }
     }
   }

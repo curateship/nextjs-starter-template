@@ -36,7 +36,14 @@ His answers of 1 Dec 2026, in his words:
 
 **Shown and not picked**, never to be suggested again for this tool: Hashtags
 that win, Reach beyond followers, Link to its YouTube tally, Accounts it tags
-most, Notes on an account, Download as a spreadsheet.
+most, Download as a spreadsheet. Notes on an account was on this list until he
+asked for it himself on 19 Dec 2026.
+
+**Pins and Notes** work as in YT Channel Tracker ([Pins](tools.md#pins),
+[Notes](tools.md#notes)), on accounts and on posts. Instagram's own grey Pinned
+mark is a different thing: it says the post is pinned on the person's profile.
+His pin is the yellow one by the name, kept in `kept_on_top_at`, since every
+read overwrites `pinned`.
 
 ## Where it is
 
@@ -470,3 +477,7 @@ at the next deploy:
 - `content_ig_tally_sample_made`: whether a person's sample was made.
 - `content_ig_settings` gains `tracker_posts_per_day`.
 - `content_ig_readers` gains `tracker_views`.
+
+`0317`, applied locally and owed live: `content_ig_tallies` gains `pinned_at` and
+`notes`, and `content_ig_tally_posts` gains `kept_on_top_at`. TikTok accounts use
+the same columns.

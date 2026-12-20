@@ -11,6 +11,8 @@ import {
   WholeWordIcon,
 } from "lucide-react"
 
+import { PinnedMark } from "@/components/content-app/pinned-mark"
+import { usePinMenu } from "@/components/content-app/use-pin-menu"
 import { dollarsText, effortPill, postedWords, RatingBadge, SideMoney, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { CARD_NAME, SHAPED_CARD } from "@/components/content-app/content-layout"
@@ -372,8 +374,10 @@ export function VideosPane({
   order,
   onOrder,
   onOpen,
+  pins,
+  onPin,
 }: {
-  /** Already narrowed to the side, the window and the search, and sorted. */
+  /** Already narrowed to the side, the window and the search, sorted, and the pinned ones first. */
   videos: TallyVideo[]
   /** Each long video's Effort (`videoEffort`); null on Shorts and streams, which have none. */
   efforts: Map<string, EffortScore | null> | null
@@ -390,7 +394,11 @@ export function VideosPane({
   order: VideoOrder
   onOrder: (order: VideoOrder) => void
   onOpen: (id: string) => void
+  /** The videos pinned to the top of the list. */
+  pins: ReadonlySet<string>
+  onPin: (id: string, pinned: boolean) => void
 }) {
+  const { openMenu, menu } = usePinMenu(pins, onPin)
   const empty = notRead ?? (searching ? "No titles match that search." : `No ${VIDEO_KIND_LABELS[kind].toLowerCase()} in this time.`)
   if (layout === "grid") {
     // One side's videos share one shape, so the cards stretch to fill the middle's whole width (Misc 3:
@@ -411,6 +419,10 @@ export function VideosPane({
                   type="button"
                   aria-pressed={video.id === openId}
                   onClick={() => onOpen(video.id)}
+                  onContextMenu={(event) => {
+                    event.preventDefault()
+                    openMenu(video.id, event.clientX, event.clientY)
+                  }}
                   className={cn(SHAPED_CARD, "w-full text-left", focusRing, video.id === openId ? "bg-accent" : "hover:bg-accent/60")}
                 >
                   <span className={cn("relative flex w-full items-center justify-center overflow-hidden rounded-md bg-muted", kind === "short" ? "aspect-[9/16]" : "aspect-video")}>
@@ -424,7 +436,10 @@ export function VideosPane({
                       </span>
                     ) : null}
                   </span>
-                  <span className={CARD_NAME}>{video.title}</span>
+                  <span className="flex min-w-0 items-start gap-1">
+                    {pins.has(video.id) ? <PinnedMark className="mt-0.5" /> : null}
+                    <span className={cn("min-w-0", CARD_NAME)}>{video.title}</span>
+                  </span>
                   {/* An outlier's figure as IG Account Tracker's cards mark one, a small chip in green. */}
                   {outlier ? (
                     <span className="flex">
@@ -452,79 +467,93 @@ export function VideosPane({
         ) : (
           <p className="p-4 pl-6 text-sm text-muted-foreground">{empty}</p>
         )}
+        {menu}
       </ScrollArea>
     )
   }
   return (
-    <CrmTable<VideoColumn>
-      columns={[
-        { key: "title", label: "Video", column: "main", className: "min-w-40" },
-        // The number columns are as wide as their figures (`TIGHT_COLUMN`), so the title takes what is left:
-        // about 40 letters in a 908px middle where it had 22.
-        { key: "views", label: "Views", column: "meta", className: TIGHT_COLUMN },
-        { key: "money", label: "Earned", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell") },
-        ...(efforts ? [{ key: "effort" as const, label: "Effort", column: "meta" as const, className: EFFORT_COLUMN }] : []),
-        { key: "length", label: "Length", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
-        { key: "likes", label: "Likes", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
-        // Sized to its dates, as the other columns are, so the last one keeps the table's 24px from the edge
-        // (Misc 3: "col content is too close to the edge"; a fixed 176px column let "Jun 20, 2025, 10:50 PM" run past it).
-        { key: "posted", label: "Posted", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
-      ]}
-      // Every sort is biggest or newest first, as the header's sort dropdown has them.
-      // Outliers first has no heading of its own, so the column marked is the views it is read against.
-      sort={ORDER_COLUMN[order] ?? "views"}
-      direction="desc"
-      onSort={(column) => onOrder(COLUMN_ORDER[column])}
-      actions={false}
-      empty={videos.length ? null : empty}
-    >
-      {videos.map((video) => {
-        const money = videoMoneyText(moneyMap.get(video.id))
-        return (
-          <CrmTableRow key={video.id} open={video.id === openId} label={video.title} onOpen={() => onOpen(video.id)} cog={false}>
-            <MainCell
-              name={video.title}
-              line={outlierMark(outliers.get(video.id)) ?? undefined}
-              lead={
-                <span className="size-7 shrink-0 overflow-hidden rounded-md bg-muted">
-                  <CoverImage
-                    src={video.thumbnailUrl}
-                    className="size-full object-cover"
-                    fallback={
-                      <span className="grid size-full place-items-center">
-                        <FilmIcon className="size-3.5 text-muted-foreground" />
-                      </span>
-                    }
-                  />
-                </span>
-              }
+    <>
+      <CrmTable<VideoColumn>
+        columns={[
+          { key: "title", label: "Video", column: "main", className: "min-w-40" },
+          // The number columns are as wide as their figures (`TIGHT_COLUMN`), so the title takes what is left:
+          // about 40 letters in a 908px middle where it had 22.
+          { key: "views", label: "Views", column: "meta", className: TIGHT_COLUMN },
+          { key: "money", label: "Earned", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @xl:table-cell") },
+          ...(efforts ? [{ key: "effort" as const, label: "Effort", column: "meta" as const, className: EFFORT_COLUMN }] : []),
+          { key: "length", label: "Length", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @2xl:table-cell") },
+          { key: "likes", label: "Likes", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @3xl:table-cell") },
+          // Sized to its dates, as the other columns are, so the last one keeps the table's 24px from the edge
+          // (Misc 3: "col content is too close to the edge"; a fixed 176px column let "Jun 20, 2025, 10:50 PM" run past it).
+          { key: "posted", label: "Posted", column: "meta", className: cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell") },
+        ]}
+        // Every sort is biggest or newest first, as the header's sort dropdown has them.
+        // Outliers first has no heading of its own, so the column marked is the views it is read against.
+        sort={ORDER_COLUMN[order] ?? "views"}
+        direction="desc"
+        onSort={(column) => onOrder(COLUMN_ORDER[column])}
+        actions={false}
+        empty={videos.length ? null : empty}
+      >
+        {videos.map((video) => {
+          const money = videoMoneyText(moneyMap.get(video.id))
+          return (
+            <CrmTableRow
+              key={video.id}
+              open={video.id === openId}
+              label={video.title}
+              onOpen={() => onOpen(video.id)}
+              cog={false}
+              onRightClick={(x, y) => openMenu(video.id, x, y)}
             >
-              <SortedFigure order={order} video={video} money={money?.text ?? null} effort={efforts?.get(video.id) ?? null} />
-            </MainCell>
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
-              {formatCount(video.views)}
-            </TableCell>
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @xl:table-cell")}>
-              {money?.text ?? "-"}
-            </TableCell>
-            {efforts ? (
-              <TableCell column="mutedMeta" className={cn(EFFORT_COLUMN, "tabular-nums")}>
-                <RatingBadge rating={effortPill(efforts.get(video.id))} />
+              <MainCell
+                name={video.title}
+                line={outlierMark(outliers.get(video.id)) ?? undefined}
+                lead={
+                  <>
+                    <span className="size-7 shrink-0 overflow-hidden rounded-md bg-muted">
+                      <CoverImage
+                        src={video.thumbnailUrl}
+                        className="size-full object-cover"
+                        fallback={
+                          <span className="grid size-full place-items-center">
+                            <FilmIcon className="size-3.5 text-muted-foreground" />
+                          </span>
+                        }
+                      />
+                    </span>
+                    {pins.has(video.id) ? <PinnedMark /> : null}
+                  </>
+                }
+              >
+                <SortedFigure order={order} video={video} money={money?.text ?? null} effort={efforts?.get(video.id) ?? null} />
+              </MainCell>
+              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
+                {formatCount(video.views)}
               </TableCell>
-            ) : null}
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @2xl:table-cell")}>
-              {formatDuration(video.durationSeconds) || "-"}
-            </TableCell>
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @3xl:table-cell")}>
-              {formatCount(video.likes)}
-            </TableCell>
-            <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell")}>
-              {postedWords(video)}
-            </TableCell>
-          </CrmTableRow>
-        )
-      })}
-    </CrmTable>
+              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @xl:table-cell")}>
+                {money?.text ?? "-"}
+              </TableCell>
+              {efforts ? (
+                <TableCell column="mutedMeta" className={cn(EFFORT_COLUMN, "tabular-nums")}>
+                  <RatingBadge rating={effortPill(efforts.get(video.id))} />
+                </TableCell>
+              ) : null}
+              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @2xl:table-cell")}>
+                {formatDuration(video.durationSeconds) || "-"}
+              </TableCell>
+              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden tabular-nums md:hidden @3xl:table-cell")}>
+                {formatCount(video.likes)}
+              </TableCell>
+              <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "hidden md:hidden @lg:table-cell")}>
+                {postedWords(video)}
+              </TableCell>
+            </CrmTableRow>
+          )
+        })}
+      </CrmTable>
+      {menu}
+    </>
   )
 }
 

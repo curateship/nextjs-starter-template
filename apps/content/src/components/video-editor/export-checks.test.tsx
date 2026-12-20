@@ -7,6 +7,19 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 // Trim clips has nothing to check here; its own list is tested in review-tool.test.tsx.
 vi.mock("@/components/video-editor/use-review-rows", () => ({ useReviewRows: () => ({ rows: [], files: [] }) }))
 
+const kept = vi.hoisted(() => ({ description: "", subtitles: [] as { text: string }[] }))
+vi.mock("@/components/video-editor/subtitles-description", () => ({
+  readDescriptionAhead: async () => kept.description,
+  useKeptDescription: () => kept.description,
+}))
+vi.mock("@/components/video-editor/editor-store", async (original) => ({
+  ...(await original<typeof import("@/components/video-editor/editor-store")>()),
+  useEditorSelector: (pick: (state: { subtitles: { text: string }[] }) => unknown) => pick(kept),
+}))
+vi.mock("@/lib/api/video/words-to-avoid", () => ({
+  loadWordsToAvoid: async () => ({ words: ["December", "on now"], anyYear: true }),
+}))
+
 import { ExportChecks } from "@/components/video-editor/export-checks"
 import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 
@@ -18,6 +31,8 @@ afterEach(() => {
   host?.remove()
   root = null
   host = null
+  kept.description = ""
+  kept.subtitles = []
 })
 
 type Clip = ProjectTimeline["tracks"][number]["clips"][number]
@@ -28,12 +43,12 @@ const walk = (x: number, y: number): ProjectTimeline["tracks"] => [
   { id: "words", muted: false, clips: [{ id: "thanks", kind: "text", name: "Thanks for walking", text: "Thanks for walking", startMs: 24_000, durationMs: 6_000, trimStartMs: 0, x, y } as Clip] },
 ]
 
-async function draw(tracks: ProjectTimeline["tracks"], { aspect = "16:9" as const, outroMs = 0, onSeek = vi.fn() } = {}) {
+async function draw(tracks: ProjectTimeline["tracks"], { aspect = "16:9" as const, outroMs = 0, name = "A walk", onSeek = vi.fn() } = {}) {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(<ExportChecks tracks={tracks} aspect={aspect} outroMs={outroMs} onCloseGaps={() => undefined} onSeek={onSeek} onOpenReview={() => undefined} />)
+    root!.render(<ExportChecks videoId="v" name={name} tracks={tracks} aspect={aspect} outroMs={outroMs} onCloseGaps={() => undefined} onSeek={onSeek} onOpenReview={() => undefined} />)
   })
   return onSeek
 }
@@ -56,5 +71,15 @@ describe("the Export window's end screen check (youtube/end-screen.md)", () => {
     act(() => root?.unmount())
     await draw(walk(0.9, 0.7), { outroMs: 20_000 })
     expect(host!.textContent).toBe("")
+  })
+})
+
+describe("the Export window's words to avoid (words-to-avoid.md)", () => {
+  it("names the words and where each is, with nothing to click, and never holds Export back", async () => {
+    kept.subtitles = [{ text: "The ice rink is on now" }]
+    await draw(walk(0.5, 0.5), { name: "Union Square, December 2026" })
+    expect(host!.textContent).toContain("Words to avoid. Name: December, 2026. Subtitles: on now.")
+    expect(host!.textContent).toContain("The export can still go ahead.")
+    expect(host!.querySelector("button")).toBeNull()
   })
 })

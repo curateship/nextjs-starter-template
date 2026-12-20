@@ -1,4 +1,4 @@
-import { SCAN_SOUND_RATE, SCAN_STEP_MS } from "./walk-scan"
+import { SCAN_SOUND_RATE, SCAN_STEP_MS, type WalkScanMetrics } from "./walk-scan"
 
 /**
  * The walk scan's music measure (Features/08 Part 5, `workspace/docs/review-list.md`):
@@ -78,16 +78,22 @@ function peaksOf(strength: Float64Array): number[] {
 
 /** Reads the sound as it arrives (16-bit, one channel), one music measure each half second. */
 export function createToneMeter(rate = SCAN_SOUND_RATE) {
-  const slicesPerStep = Math.max(1, Math.round((rate * SCAN_STEP_MS) / 1000 / HOP))
+  const samplesPerStep = (rate * SCAN_STEP_MS) / 1000
   const buffer = new Float64Array(SIZE)
   let filled = 0
   let pending = new Uint8Array(0)
   let previous: number[] = []
   let held = 0
   let slices = 0
+  /** How many slices were read before this one, which is when it is heard. */
+  let read = 0
   const tone: number[] = []
 
   function slice() {
+    // A slice counts in the half second its middle falls in. A half second is no whole number of slices, so
+    // counting slices instead ran 2.4% behind the file, over a minute by the end of an hour (19 Dec 2026).
+    if ((read * HOP + SIZE / 2) / samplesPerStep >= tone.length + 1) close()
+    read++
     let squares = 0
     for (let index = 0; index < SIZE; index++) squares += buffer[index] * buffer[index]
     const loud = 20 * Math.log10(Math.max(Math.sqrt(squares / SIZE), 1e-5))
@@ -100,7 +106,6 @@ export function createToneMeter(rate = SCAN_SOUND_RATE) {
     }
     previous = peaks
     slices++
-    if (slices >= slicesPerStep) close()
   }
 
   function close() {
@@ -132,4 +137,19 @@ export function createToneMeter(rate = SCAN_SOUND_RATE) {
       return tone
     },
   }
+}
+
+/** How long one number of a scan made before 19 Dec 2026 lasts: 16 slices, not the half second it was kept as. */
+const OLD_STEP_MS = (16 * HOP * 1000) / SCAN_SOUND_RATE
+
+/**
+ * A saved scan with its music numbers at the right moments of the file. Scans
+ * made before 19 Dec 2026 have fewer of them than of the loudness, each a
+ * little too long, so they are laid out again by when they were heard, and
+ * nothing needs scanning twice.
+ */
+export function withToneInStep(scan: WalkScanMetrics): WalkScanMetrics {
+  const { tone, loud, stepMs } = scan
+  if (!tone?.length || loud.length - tone.length <= 1) return scan
+  return { ...scan, tone: loud.map((_, step) => tone[Math.min(tone.length - 1, Math.floor(((step + 0.5) * stepMs) / OLD_STEP_MS))]) }
 }

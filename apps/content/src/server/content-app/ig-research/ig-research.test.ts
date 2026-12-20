@@ -28,7 +28,7 @@ const { runOneJob } = await import("@/server/social/runner")
 const { createProject } = await import("@/server/social/projects")
 const { adoptLooseParts, ensureProjectParts } = await import("@/server/content-app/projects")
 const { addIgReader, listIgReaders, pickIgReader, saveIgPostsPerDay, saveIgTrackerPostsPerDay, igPostsLeftToday } = await import("./readers")
-const { createResearchProject, listResearchProjects, saveResearchSettings } = await import("./projects")
+const { createResearchProject, listResearchProjects, pinResearchProject, saveResearchSettings } = await import("./projects")
 const { ensureSampleResearch } = await import("./sample")
 const { queueViralSearch } = await import("@/server/viral/project-search")
 const { addViralKeyword, deleteViralProjects } = await import("@/server/viral/projects")
@@ -104,6 +104,18 @@ describe("IG Research", () => {
     expect(await adoptLooseParts(userId, db)).not.toContain(made.id)
     const [row] = await listResearchProjects(userId, db)
     expect(row).toMatchObject({ id: made.id, contentProjectId, contentProjectName: "Desk workouts", keywords: 3 })
+  })
+
+  it("pins a research project for its owner alone", async () => {
+    const { id } = await createResearchProject(userId, { name: "Stretches", keywords: "desk stretches", contentProjectId: null }, db)
+    const pinned = async () => (await listResearchProjects(userId, db)).find((row) => row.id === id)?.pinned
+    expect(await pinned()).toBe(false)
+    await pinResearchProject(userId, id, true, db)
+    expect(await pinned()).toBe(true)
+    const other = (await insertUser(db, { role: "admin" })).id
+    await expect(pinResearchProject(other, id, false, db)).rejects.toThrow()
+    await pinResearchProject(userId, id, false, db)
+    expect(await pinned()).toBe(false)
   })
 
   it("refuses a keyword that is no hashtag or handle, so nothing is half made", async () => {

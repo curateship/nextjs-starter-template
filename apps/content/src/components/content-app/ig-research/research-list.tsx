@@ -11,6 +11,8 @@ import {
   UsersIcon,
 } from "lucide-react"
 
+import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
+import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -35,7 +37,7 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
-import { createResearchFn, deleteResearchFn, getIgResearchErrorMessage, loadResearchList } from "@/lib/api/content-app/ig-research"
+import { createResearchFn, deleteResearchFn, getIgResearchErrorMessage, loadResearchList, pinResearchFn } from "@/lib/api/content-app/ig-research"
 import type { ProjectRow } from "@/lib/api/social/projects"
 import { NO_PROJECT, TOOL_LABELS, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { readingWords, type IgReading, type ResearchRow } from "@/lib/content-app/ig-research"
@@ -144,7 +146,7 @@ function Researches({
       if (sort === "fresh") return row.fresh
       return row.lastSearch ? Date.parse(row.lastSearch) : 0
     }
-    return all
+    const sorted = all
       .filter((row) => !projectFilter || (projectFilter === NO_PROJECT ? !row.contentProjectId : row.contentProjectId === projectFilter))
       .filter((row) => !needle || row.name.toLowerCase().includes(needle))
       .sort((a, b) => {
@@ -153,6 +155,7 @@ function Researches({
         const order = typeof left === "string" ? left.localeCompare(String(right)) : left - Number(right)
         return order * sign || a.name.localeCompare(b.name)
       })
+    return pinnedFirst(sorted, (row) => row.pinned)
   }, [all, direction, projectFilter, q, sort])
   const ids = rows.map((row) => row.id)
   const openRow = all.find((row) => row.id === search.open) ?? null
@@ -193,8 +196,23 @@ function Researches({
     if (ok) setDeleting(null)
   }
 
+  /** The row moves at once, and goes back if the save is refused. */
+  function pin(row: ResearchRow) {
+    const show = (pinned: boolean) => onRows((current) => current.map((each) => (each.id === row.id ? { ...each, pinned } : each)))
+    show(!row.pinned)
+    void run(async () => {
+      try {
+        await pinResearchFn(row.id, !row.pinned)
+      } catch (error) {
+        show(row.pinned)
+        throw error
+      }
+    })
+  }
+
   const actionsFor = (row: ResearchRow): RowMenuItem[] => [
     { label: "Open research project", icon: <FolderOpenIcon className="size-4" />, onSelect: () => goTo(row.id) },
+    pinMenuItem(row.pinned, () => pin(row)),
     { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting([row]) },
   ]
 
@@ -283,7 +301,7 @@ function Researches({
               onDelete={() => setDeleting([row])}
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
-              <MainCell name={row.name} line={row.sample ? "Sample" : (row.contentProjectName ?? "No project")}>
+              <MainCell lead={row.pinned ? <PinnedMark /> : undefined} name={row.name} line={row.sample ? "Sample" : (row.contentProjectName ?? "No project")}>
                 <span hidden {...rowMark(row.id)} />
               </MainCell>
               {COLUMNS.map(({ key, className }) => (

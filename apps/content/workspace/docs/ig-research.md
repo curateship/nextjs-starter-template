@@ -61,6 +61,8 @@ His answers of 30 Nov 2026, in his words:
 - **One click** shows it on the right: what it found, its daily re-check, and
   how much the reading accounts may still read today, such as "140 of 200
   posts today". **A double click** opens it (`one-click-two-clicks.md`).
+- **Pin,** on a right click, keeps a research project on top
+  ([Pins](tools.md#pins)), in `viral_projects.pinned_at`.
 - **The header:** search as an icon, the project dropdown (every project, filed
   under none, or one project; a folder icon alone on a phone), New project,
   and Select in the ⋮ with Delete. Keywords waits for a 1,024px middle, so the

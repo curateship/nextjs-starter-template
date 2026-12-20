@@ -25,6 +25,8 @@ import {
   UserRoundIcon,
 } from "lucide-react"
 
+import { TallyNotesCard } from "@/components/content-app/channel-tracker/tally-notes"
+import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { AddressText, addressHref } from "@/components/content-app/address-text"
@@ -59,8 +61,10 @@ import {
   getIgTrackerErrorMessage,
   keepIgTally,
   loadIgTallyView,
+  pinPost,
   removeIgTallies,
   runIgAgain,
+  saveIgTallyNotes,
   saveIgTopToVaultFn,
   setIgDailyCheckFn,
 } from "@/lib/api/content-app/ig-tracker"
@@ -147,7 +151,7 @@ export function IgTallyScreen({ id, search, projects, frame }: { id: string; sea
       right: { label: "Account", showLabel: "Show the account", content: <EmptyRecord title="Account" icon={null} line="" loading hideLabel="Hide the account" /> },
     })
   }
-  return <OpenIgTally tally={tally} setTally={(next) => read.setData(next)} search={search} projects={projects} frame={frame} />
+  return <OpenIgTally tally={tally} setTally={(next) => read.setData((now) => (typeof next === "function" ? now && next(now) : next))} search={search} projects={projects} frame={frame} />
 }
 
 function OpenIgTally({
@@ -158,7 +162,8 @@ function OpenIgTally({
   frame,
 }: {
   tally: IgTallyView
-  setTally: (next: IgTallyView) => void
+  /** The tally as it now is, or a change to it as it is when the change lands. */
+  setTally: (next: IgTallyView | ((now: IgTallyView) => IgTallyView)) => void
   search: ToolSearch
   projects: ProjectRow[]
   frame: CrmFrame
@@ -204,9 +209,11 @@ function OpenIgTally({
 
   const outliers = React.useMemo(() => outlierTimes(tally.posts), [tally.posts])
   const inWindow = React.useMemo(() => videosInWindow(tally.posts, timeframe), [tally.posts, timeframe])
+  const pins = React.useMemo(() => new Set(tally.pinnedPosts), [tally.pinnedPosts])
+  // Pin changes the order alone: a pinned post outside the time, kind or search stays hidden.
   const listed = React.useMemo(
-    () => sortPosts(searchPosts(inWindow.filter((post) => post.kind === kind), q), order, outliers, tally.network),
-    [inWindow, kind, q, order, outliers, tally.network]
+    () => pinnedFirst(sortPosts(searchPosts(inWindow.filter((post) => post.kind === kind), q), order, outliers, tally.network), (post) => pins.has(post.code)),
+    [inWindow, kind, q, order, outliers, tally.network, pins]
   )
   const sounds = React.useMemo(() => accountSounds(inWindow, tally.handle), [inWindow, tally.handle])
   const kindCounts = Object.fromEntries(POST_KINDS.map((each) => [each, inWindow.filter((post) => post.kind === each).length])) as Record<PostKind, number>
@@ -222,8 +229,21 @@ function OpenIgTally({
   const save = () =>
     void run(async () => {
       await keepIgTally(tally.id)
-      setTally({ ...tally, saved: true })
+      setTally((now) => ({ ...now, saved: true }))
     })
+  /** The post moves at once, and goes back if the save is refused. */
+  const pin = (code: string, pinned: boolean) => {
+    const show = (on: boolean) =>
+      setTally((now) => {
+        const others = now.pinnedPosts.filter((each) => each !== code)
+        return { ...now, pinnedPosts: on ? [...others, code] : others }
+      })
+    show(pinned)
+    pinPost(tally.id, code, pinned).catch((error: unknown) => {
+      show(!pinned)
+      showErrorToast(getIgTrackerErrorMessage(error))
+    })
+  }
   const runAgain = () =>
     void again(async () => {
       await runIgAgain(tally.id)
@@ -393,6 +413,8 @@ function OpenIgTally({
           order={order}
           onOrder={pickOrder}
           onOpen={openOne}
+          pins={pins}
+          onPin={pin}
         />
       ) : tab === "months" ? (
         <IgMonthsPane
@@ -461,7 +483,7 @@ function OpenIgTally({
                     posts={inWindow}
                     outliers={outliers}
                     onOpenPost={(code) => setListSearch({ igtab: undefined, open: code })}
-                    onFormats={(formats) => setTally({ ...tally, formats })}
+                    onFormats={(formats) => setTally((now) => ({ ...now, formats }))}
                   />
                 }
               />
@@ -680,7 +702,7 @@ function IgTallyMenu({
   )
 }
 
-/** The account on the right while no post is picked: its facts, then its summary. Its name alone during the first read. */
+/** The account on the right while no post is picked: its notes, its facts, then its summary. Its name alone during the first read. */
 function AccountRecord({ tally, summary }: { tally: IgTallyView; summary: React.ReactNode }) {
   const last = tally.runs[tally.runs.length - 1]
   const collapseAll = useInspectorCollapseAll()
@@ -696,6 +718,7 @@ function AccountRecord({ tally, summary }: { tally: IgTallyView; summary: React.
         waiting ? null : (
           <InspectorCollapseAllProvider signal={collapseAll.signal}>
             <div className="grid grid-cols-[minmax(0,1fr)]">
+              <TallyNotesCard id={tally.id} notes={tally.notes} save={saveIgTallyNotes} />
               <PanelCard icon={<UserRoundIcon />} storageId="ig-tally-account" title="Account" meta={`${tally.runs.length} ${tally.runs.length === 1 ? "run" : "runs"}`}>
                 <DetailRows>
                   <DetailRow label="Followers" value={formatCount(tally.followers)} />

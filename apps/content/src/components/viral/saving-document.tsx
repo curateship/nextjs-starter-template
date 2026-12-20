@@ -5,6 +5,9 @@ import type { WrittenPageNode } from "@/lib/pages/written-page-body"
 import { readNotes } from "@/lib/viral/notes"
 import { cn } from "@/lib/utils"
 
+/** An empty note opens on one blank line: the hint is drawn on the first line, so with none it never showed. */
+const BLANK: WrittenPageNode = { type: "doc", content: [{ type: "paragraph" }] }
+
 /** A pause in typing this long saves (UI standard, "Settings"). */
 const TYPING_SAVE_MS = 700
 
@@ -27,7 +30,10 @@ export function SavingDocument({
   placeholder?: string
   focus?: boolean
 }) {
-  const [start] = React.useState(() => readNotes(value))
+  const [start] = React.useState(() => {
+    const notes = readNotes(value)
+    return notes.content?.length ? notes : BLANK
+  })
   // What was last saved, so the editor reporting the same words again (as it does when it is
   // locked and unlocked) sends nothing.
   const saved = React.useRef(JSON.stringify(start))

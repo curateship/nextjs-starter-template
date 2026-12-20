@@ -42,6 +42,10 @@ to 0:47", "Cut 0:41 to 0:47"), so a list of many rows is not many identical
   `review.kept`.
 - **Lower** (Loud and Music) splits the stretch off its clip and plays it at
   a quarter of its level, about 12 dB quieter.
+- **Cover** (Music only) swaps the music for street sound from the same walk,
+  and **Try another** picks a different stretch
+  ([cover-music.md](cover-music.md)). The row stays, marked Covered, until
+  Keep, and Select all leaves it out.
 - **Steady** (Shaky only) splits the stretch off and turns Steady on for that
   piece ([steady-shaky-footage.md](steady-shaky-footage.md)).
 
@@ -118,12 +122,22 @@ Music is the one finder that listens for something other than loudness
 - **Scans made before Music** have no music numbers. While Music is on, the
   list says "Scan again to find music" with **Scan again**, which scans only
   those files again (`requestOwnedScans` with `music`).
-- **Tried on made-up sound only:** a held three-note chord scores over 70,
+- **On made-up sound:** a held three-note chord scores over 70,
   street-like noise under 20, silence 0, and made-up speech 3 to 13. In a
   made-up walk, a quiet chord from 2 to 9 seconds is found and a loud single
-  tone is not (`walk-finders.test.ts`). No real walk was on this Mac on
-  9 Dec 2026, so what it catches and misses on Tyler's footage is not
-  measured yet.
+  tone is not (`walk-finders.test.ts`).
+- **Tried on one real walk** (19 Dec 2026, 8 minutes of Yonge Street in the
+  rain): its usual number is 41, far above made-up street noise, and it lists
+  one stretch, 1:07 to 1:13 of the file. Nobody has listened to say whether
+  that is music. With a 20-second tune mixed in at 3:00, the tune is listed at
+  3:00 to 3:20 and the first stretch no longer is, since it stands out less.
+- **A walk that is mostly music lists none,** because every finder judges
+  against the walk's own usual.
+- **Where it plays:** until 19 Dec 2026 each music number was kept as half a
+  second but covered 0.512, so the list ran 2.4% early: music at 3:00 was listed at
+  2:56, and at the end of an hour it was over a minute out. Scans saved before
+  that are put right as they are read, with nothing to scan again
+  (`withToneInStep`).
 
 ## The count
 
@@ -131,7 +145,7 @@ The stretches not cut or kept yet are counted in one wording everywhere:
 "19 to check" on the Trim clips tile, beside the panel's heading, and in the
 Export window's "Before you export" (Tyler, 9 Dec 2026, picked from "to
 check", "to decide" and "not checked"; `toCheckWords` in
-`src/lib/video/review-list.ts`).
+`src/lib/video/review-list.ts`). A covered Music row is not counted.
 - **One scan per file,** so a second clip of the same file costs nothing.
 
 ## Settings

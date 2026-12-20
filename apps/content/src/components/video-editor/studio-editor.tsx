@@ -61,6 +61,7 @@ import type { ToolsView } from "@/components/video-editor/studio-tools-panel"
 import { CaptionSampleContext, useCaptionSampleValue } from "@/components/video-editor/caption-sample"
 import { ExportPopover } from "@/components/video-editor/export-popover"
 import { ExportChecks } from "@/components/video-editor/export-checks"
+import { WordsToAvoidUnder } from "@/components/video-editor/words-to-avoid-note"
 import { useProjectExports } from "@/components/video-editor/use-project-exports"
 import { useMainThumbnailPicture } from "@/components/video-editor/use-main-thumbnail-picture"
 import { StudioInspector } from "@/components/video-editor/studio-inspector"
@@ -766,21 +767,23 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
         {/* Back to the page the editor was opened from (`editor-back.tsx`). */}
         <EditorBackButton project={backTo} />
         {editing ? (
-          <Input
-            autoFocus
-            value={draft}
-            aria-label="Video name"
-            className="h-8 max-w-72"
-            onChange={(event) => setDraft(event.target.value)}
-            onBlur={() => void commitRename()}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") void commitRename()
-              if (event.key === "Escape") {
-                setDraft(videoName)
-                setEditing(false)
-              }
-            }}
-          />
+          <WordsToAvoidUnder text={draft}>
+            <Input
+              autoFocus
+              value={draft}
+              aria-label="Video name"
+              className="h-8 max-w-72"
+              onChange={(event) => setDraft(event.target.value)}
+              onBlur={() => void commitRename()}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void commitRename()
+                if (event.key === "Escape") {
+                  setDraft(videoName)
+                  setEditing(false)
+                }
+              }}
+            />
+          </WordsToAvoidUnder>
         ) : (
           <button
             type="button"
@@ -835,6 +838,8 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
           checks={
             guest ? null : (
               <ExportChecks
+                videoId={videoId}
+                name={videoName}
                 tracks={tracks}
                 aspect={projectAspect}
                 outroMs={outroMs}

@@ -21,7 +21,7 @@ type Clip = Track["clips"][number]
 /**
  * Which clip a line at `atMs` belongs to when clips are stacked: the one with
  * speech first, a voice line, then a video with sound, then the lowest
- * picture lane. Words, shapes and ads own nothing. Null over no clip.
+ * picture lane. Words, shapes, ads and cover sound own nothing. Null over no clip.
  */
 export function subtitleOwnerAt(tracks: Track[], atMs: number): Clip | null {
   let best: { clip: Clip; rank: number; lane: number } | null = null
@@ -41,7 +41,7 @@ export function subtitleOwnerAt(tracks: Track[], atMs: number): Clip | null {
 }
 
 function ownerRank(clip: Clip, track: Track): number | null {
-  if (clip.ad) return null
+  if (clip.ad || clip.cover) return null
   const heard = !clip.muted && !track.muted && (clip.volume ?? 1) > 0
   // A voice line: a sound that is not a stock effect and not the music,
   // which sits on a lane that ducks under the voice (background-music.ts).
@@ -80,7 +80,8 @@ export function subtitlesFollowEdit(
   for (const track of after) for (const clip of track.clips) now.set(clip.id, clip)
   const old = new Set<string>()
   for (const track of before) for (const clip of track.clips) old.add(clip.id)
-  const added = [...now.values()].filter((clip) => !old.has(clip.id))
+  // Street sound over music plays another part of the same file, so it is never where a line went (cover-music.md).
+  const added = [...now.values()].filter((clip) => !old.has(clip.id) && !clip.cover)
 
   let changed = false
   const out: Subtitle[] = []
