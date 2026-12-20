@@ -10,6 +10,7 @@ import {
   dashboardToolbarButtonGroupClassName,
   dashboardToolbarButtonGroupItemClassName,
 } from "@/components/shared/dashboard-toolbar"
+import type { ArchivedFiles } from "@/lib/video/archived-videos"
 import { VIDEO_STATUS_LABELS, type VideoStatus } from "@/lib/video/project-videos"
 import { STATUS_CHIP_COLOURS } from "@/lib/video/status-chip-colours"
 import { cardMaxWidth, cardPictureSize } from "@/lib/content-app/card-shape"
@@ -109,8 +110,10 @@ export type ContentDraft =
       kind: "video"
       id: string
       name: string
-      /** Draft, Exported or Posted, as the editor's Videos list says it (content-status.md). */
+      /** Draft, Exported, Posted or Archived, as the editor's Videos list says it (content-status.md). */
       status: VideoStatus
+      /** How its files stand once it is Archived (archived-videos.md); null on any other video. */
+      archivedFiles: ArchivedFiles | null
       durationMs: number
       updatedAt: string
       thumbnailUrl: string | null
@@ -153,7 +156,7 @@ export type ContentDraft =
 
 /**
  * A project's videos and carousels still in their editors, and its
- * thumbnails, as drafts of the kinds asked for, the archived left out. Content
+ * thumbnails, as drafts of the kinds asked for, the hidden left out. Content
  * lists them, and the Editors block draws the picked one's right panel from
  * them (`workspace/docs/draft-panel.md`).
  */
@@ -167,6 +170,7 @@ export function projectDrafts(parts: ProjectParts, kinds: readonly ContentDraft[
             id: video.id,
             name: video.name,
             status: video.status,
+            archivedFiles: video.archivedFiles,
             durationMs: video.durationMs,
             updatedAt: video.updatedAt,
             thumbnailUrl: video.thumbnailUrl,
@@ -308,12 +312,12 @@ export function DraftCard({
 }
 
 /**
- * The row along a card picture's top: its status, Draft, Exported or Posted,
+ * The row along a card picture's top: its status, Draft, Exported, Posted or Archived,
  * on the left (Tyler, 16 Dec 2026: "put status here"), and its length or size
  * on the right. On a narrow upright card the two don't fit side by side, so
  * the length wraps under the status instead of covering it. Select's tick
  * takes the status's corner while it is on. The status is in the editor's
- * chip colours, Draft yellow, Exported green, Posted grey (Polish/15 Part 14).
+ * chip colours, Draft yellow, Exported green, Posted grey (Polish/15 Part 14), Archived blue.
  */
 export const CARD_TOP = "absolute inset-x-1 top-1 z-10 flex flex-wrap items-start justify-between gap-1"
 

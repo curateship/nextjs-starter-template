@@ -35,7 +35,6 @@ import { seriesColour } from "@/lib/dashboard/chart-colours"
 import { plural } from "@/lib/format/plural"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -105,8 +104,8 @@ export function ArchiveItemPanel({
   onOpen: (itemId: string | undefined) => void
   /** Opens the video's or carousel's editor, for a card that has one: the ⋮'s Open in the editor. */
   onOpenEditor?: () => void
-  /** A finished video's or carousel's own cards, under Posted (`FinishedDraftCards`). */
-  cards?: React.ReactNode
+  /** A finished video's or carousel's own cards, under Status (`FinishedDraftCards`), given the copy on show. */
+  cards?: (copy: ArchiveItemView) => React.ReactNode
   /** More of the ⋮'s actions, after Open in the editor, for a card with an editor behind it. */
   menuActions?: (close: () => void) => React.ReactNode
 }) {
@@ -201,25 +200,30 @@ export function ArchiveItemPanel({
         ) : (
           // The panel's gutter, so its cards reach the panel's edges when Panel cards are set to edge to edge
           // (Tyler, 1 Dec 2026: "not edge to edge"). The preview, facts and buttons keep the 15px.
-          <div className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, "gap-3 pt-3.75")}>
-            {/* One card per video, its shapes inside (Tyler, 16 Dec 2026: "One card, shapes inside"). */}
-            {shown.shapes.length > 1 ? (
-              <Tabs value={shown.id} onValueChange={setShapeId}>
-                <TabsList aria-label="Shape" className="w-full">
-                  {shown.shapes.map((shape) => (
-                    <TabsTrigger key={shape.itemId} value={shape.itemId} className="flex-1">
-                      {shapeName(shape.aspect)}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-            ) : null}
-            <Preview item={shown} />
-            {/* What it is, Open in the editor and Download sit in the ⋮ (Tyler, 3 Dec 2026, of a picture's: "all
-                these move to the 3 dot dropdown"). */}
-            {shown.deletedAt ? (
-              <p className="text-sm text-muted-foreground">In the Bin since {formatDate(shown.deletedAt)}. It goes for good {BIN_DAYS} days after that.</p>
-            ) : null}
+          <div className={cn("grid grid-cols-[minmax(0,1fr)]", PANEL_GUTTER, "gap-3")}>
+            {/* Its padding only while something shows above the cards, as `DraftPanelFrame`'s. */}
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 pt-3.75 empty:hidden">
+              {/* One card per video, its shapes inside (Tyler, 16 Dec 2026: "One card, shapes inside"). */}
+              {shown.shapes.length > 1 ? (
+                <Tabs value={shown.id} onValueChange={setShapeId}>
+                  <TabsList aria-label="Shape" className="w-full">
+                    {shown.shapes.map((shape) => (
+                      <TabsTrigger key={shape.itemId} value={shape.itemId} className="flex-1">
+                        {shapeName(shape.aspect)}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+              ) : null}
+              {/* A finished video plays in its own Video card below, so not here too (Tyler, 19 Dec 2026: "we already
+                  have the video in the video card"). One still copying says so here. */}
+              {cards && shown.kind === "video" && shown.status !== "copying" ? null : <Preview item={shown} />}
+              {/* What it is, Open in the editor and Download sit in the ⋮ (Tyler, 3 Dec 2026, of a picture's: "all
+                  these move to the 3 dot dropdown"). */}
+              {shown.deletedAt ? (
+                <p className="text-sm text-muted-foreground">In the Bin since {formatDate(shown.deletedAt)}. It goes for good {BIN_DAYS} days after that.</p>
+              ) : null}
+            </div>
             {/* The panel's cards together, marked as its body, so the first of
                 them follows Settings -> Styling -> Panel cards -> Opacity (UI
                 standard, "A side panel's body"). The preview, facts and buttons
@@ -230,8 +234,8 @@ export function ArchiveItemPanel({
                   <p className="text-sm whitespace-pre-wrap">{shown.caption}</p>
                 </PanelCard>
               ) : null}
-              <PostedCard item={shown} canManage={canManage} onDrafts={(drafts) => setItem({ ...shown, drafts })} />
-              {cards}
+              <StatusCard item={shown} canManage={canManage} onDrafts={(drafts) => setItem({ ...shown, drafts })} />
+              {cards?.(shown)}
             </div>
           </div>
         )}
@@ -426,7 +430,7 @@ function CaptionsFields({ item, onSaved }: { item: Item; onSaved: (captions: Ite
  * 41). The owner ticks those here, where Add to project's window used to set
  * them (Tyler, 16 Dec 2026: "Remove it"); a guest reads them.
  */
-function PostedCard({ item, canManage, onDrafts }: { item: Item; canManage: boolean; onDrafts: (drafts: string[]) => void }) {
+function StatusCard({ item, canManage, onDrafts }: { item: Item; canManage: boolean; onDrafts: (drafts: string[]) => void }) {
   const [saving, setSaving] = React.useState(false)
   function toggle(network: string) {
     const next = item.drafts.includes(network) ? item.drafts.filter((each) => each !== network) : [...item.drafts, network]
@@ -442,24 +446,9 @@ function PostedCard({ item, canManage, onDrafts }: { item: Item; canManage: bool
       .finally(() => setSaving(false))
   }
   return (
-    <PanelCard icon={<SendIcon />} storageId="promo-archive-posted" title="Posted" badge={item.posts.length ? item.posts.length : undefined}>
+    <PanelCard icon={<SendIcon />} storageId="promo-archive-posted" title="Status" badge={item.posts.length ? item.posts.length : undefined}>
       {item.posts.length ? (
-        <ul className="grid gap-1.5 text-sm">
-          {item.posts.map((post, index) => (
-            <li key={index} className="flex flex-wrap items-center gap-x-1.5">
-              <span className="font-medium">{NETWORK_NAMES[post.network as Network] ?? post.network}</span>
-              {post.handle ? <span className="text-muted-foreground">as {post.handle}</span> : null}
-              <span className="text-muted-foreground">· {post.postedAt ? formatDate(post.postedAt) : post.status}</span>
-              {post.views !== null ? <span className="text-muted-foreground">· {post.views.toLocaleString()} views</span> : null}
-              {post.url ? (
-                <a href={post.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline-offset-2 hover:underline">
-                  Open
-                  <ExternalLinkIcon className="size-3" />
-                </a>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <PostList posts={item.posts} />
       ) : (
         // The same word as its card, Exported, then what it means here (Polish/13 Part 21).
         <p className="text-sm text-muted-foreground">Exported, not posted.</p>
@@ -486,54 +475,56 @@ function PostedCard({ item, canManage, onDrafts }: { item: Item; canManage: bool
   )
 }
 
-/** What the line looks like before any reading: two posts over a week, drawn in the browser and never saved. */
-const SAMPLE_VIEWS: { label: string; views: number[] }[] = [
-  { label: "Instagram", views: [120, 410, 980, 1_650, 2_100, 2_380, 2_510] },
-  { label: "TikTok", views: [60, 900, 2_400, 3_100, 3_350, 3_420, 3_460] },
-]
+/** Each post it went out as: the network, the account, when, its views and Open. An Archived video's panel lists them too. */
+export function PostList({ posts }: { posts: Item["posts"] }) {
+  return (
+    <ul className="grid gap-1.5 text-sm">
+      {posts.map((post, index) => (
+        <li key={index} className="flex flex-wrap items-center gap-x-1.5">
+          <span className="font-medium">{NETWORK_NAMES[post.network as Network] ?? post.network}</span>
+          {post.handle ? <span className="text-muted-foreground">as {post.handle}</span> : null}
+          <span className="text-muted-foreground">· {post.postedAt ? formatDate(post.postedAt) : post.status}</span>
+          {post.views !== null ? <span className="text-muted-foreground">· {post.views.toLocaleString()} views</span> : null}
+          {post.url ? (
+            <a href={post.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline-offset-2 hover:underline">
+              Open
+              <ExternalLinkIcon className="size-3" />
+            </a>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 /**
  * Its views day by day, a line for each post whose views are read (Features
- * task Part 2; Tyler, 4 Dec 2026: "Archive item's right panel"). Until its
- * posts have been read on two different days it draws `SAMPLE_VIEWS`,
- * marked Sample, so the line can be looked at before anything is posted
- * (Tyler, 4 Dec 2026: "dont see the views line").
+ * task Part 2; Tyler, 4 Dec 2026: "Archive item's right panel"). Nothing at
+ * all until its posts have been read on two different days, as one day draws
+ * no line (Tyler, 19 Dec 2026: "It should only show real data if there is data
+ * to show").
  */
-function ViewsByDay({ posts }: { posts: Item["posts"] }) {
-  // Read once when the panel opens, for where the sample's days end.
-  const [today] = React.useState(() => Date.now())
+export function ViewsByDay({ posts }: { posts: Item["posts"] }) {
   const read = posts.filter((post) => post.days.length)
   const days = [...new Set(read.flatMap((post) => post.days.map((each) => each.day)))].sort()
-  const sample = days.length < 2
-  const lines = sample
-    ? SAMPLE_VIEWS.map((post) => ({ label: post.label, views: post.views }))
-    : read.map((post) => ({
-        label: [NETWORK_NAMES[post.network as Network] ?? post.network, post.handle].filter(Boolean).join(" "),
-        views: days.map((day) => post.days.find((each) => each.day === day)?.views ?? null),
-      }))
+  if (days.length < 2) return null
+  const lines = read.map((post) => ({
+    label: [NETWORK_NAMES[post.network as Network] ?? post.network, post.handle].filter(Boolean).join(" "),
+    views: days.map((day) => post.days.find((each) => each.day === day)?.views ?? null),
+  }))
   const keys = lines.map((_, index) => `post${index}`)
   // Every other shade of the one chart colour when there are few lines: its first two shades side by side
   // read as one colour on a thin line.
   const colour = (index: number) => seriesColour(lines.length <= 3 ? index * 2 : index)
   const config: ChartConfig = Object.fromEntries(lines.map((line, index) => [keys[index], { label: line.label, color: colour(index) }]))
-  // One point a day, each post's views that day, or null on a day it was not read. The sample's days end today.
-  const at = sample
-    ? SAMPLE_VIEWS[0].views.map((_, index, all) => today - (all.length - 1 - index) * 86_400_000)
-    : days.map((day) => new Date(`${day}T12:00:00Z`).getTime())
-  const data: DayPoint[] = at.map((time, index) => ({
-    at: time,
+  // One point a day, each post's views that day, or null on a day it was not read.
+  const data: DayPoint[] = days.map((day, index) => ({
+    at: new Date(`${day}T12:00:00Z`).getTime(),
     ...Object.fromEntries(lines.map((line, lineAt) => [keys[lineAt], line.views[index] ?? null])),
   }))
   return (
     <div className="mt-3 grid gap-2">
-      <div className="flex items-center gap-2">
-        <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">Views, day by day</span>
-        {sample ? (
-          <Badge variant="outline" className="shrink-0 border-dashed font-normal">
-            Sample
-          </Badge>
-        ) : null}
-      </div>
+      <span className="text-xs font-medium text-muted-foreground">Views, day by day</span>
       <DayLines data={data} config={config} lines={keys} className="h-[160px]" />
       {/* Which line is which post. */}
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -544,11 +535,6 @@ function ViewsByDay({ posts }: { posts: Item["posts"] }) {
           </li>
         ))}
       </ul>
-      {sample ? (
-        <p className="text-xs text-muted-foreground">
-          Not this item's views. Its own line draws here once its posts' views have been read on two different days.
-        </p>
-      ) : null}
     </div>
   )
 }

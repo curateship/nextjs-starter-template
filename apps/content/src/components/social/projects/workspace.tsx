@@ -22,6 +22,7 @@ import { ArchiveItemPanel } from "@/components/archive/archive-item-panel"
 import { ArchiveItemsPanel, type PanelDraft } from "@/components/archive/archive-items-panel"
 import { projectDescriptionText } from "@/lib/social/project-description"
 import { DraftPanel, FinishedDraftActions, FinishedDraftCards } from "@/components/content-app/draft-panel"
+import { useArchiveVideo } from "@/components/content-app/use-archive-video"
 import { PostingCopyPanel } from "@/components/archive/posting-copy-panel"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
 
@@ -503,6 +504,8 @@ function ProjectArchive({
     },
     [onSearch, openId, draftId]
   )
+  // The window a finished video's ⋮ opens, drawn here since that menu goes as it opens (archived-videos.md).
+  const archive = useArchiveVideo({ onChanged: () => setListKey((count) => count + 1) })
   const showDraft = panelDraft && (panelDraft.picked || !openId) ? panelDraft : null
   return (
     <ProjectColumns
@@ -527,8 +530,9 @@ function ProjectArchive({
       }
       right={
         // A finished video's or carousel's card shows its posting copy, played and posted from here (Tyler,
-        // 16 Dec 2026: "Right panel, like an Archive item"); a Draft's, the draft panel.
-        showDraft && showDraft.draft.kind !== "thumbnail" && showDraft.draft.status !== "draft" ? (
+        // 16 Dec 2026: "Right panel, like an Archive item"); a Draft's, the draft panel, and an Archived video's
+        // its own, which the draft panel draws.
+        showDraft && showDraft.draft.kind !== "thumbnail" && (showDraft.draft.status === "exported" || showDraft.draft.status === "posted") ? (
           showDraft.postingItemId ? (
             <ArchiveItemPanel
               key={showDraft.postingItemId}
@@ -537,8 +541,8 @@ function ProjectArchive({
               onChanged={() => setListKey((count) => count + 1)}
               onOpen={pickItem}
               onOpenEditor={showDraft.open}
-              cards={canManage ? <FinishedDraftCards projectId={projectId} draft={showDraft.draft} postedCopyId={showDraft.postingItemId} onShowDraft={pickDraft} /> : undefined}
-              menuActions={(close) => <FinishedDraftActions projectId={projectId} draft={showDraft.draft} close={close} />}
+              cards={canManage ? (copy) => <FinishedDraftCards projectId={projectId} draft={showDraft.draft} postedCopyId={showDraft.postingItemId ?? copy.id} copy={copy} onShowDraft={pickDraft} /> : undefined}
+              menuActions={(close) => <FinishedDraftActions projectId={projectId} draft={showDraft.draft} close={close} onArchive={() => archive.ask([showDraft.draft.id], { onAsked: close })} />}
             />
           ) : (
             <PostingCopyPanel key={`${showDraft.draft.kind}:${showDraft.draft.id}`} shown={showDraft} />
@@ -574,6 +578,7 @@ function ProjectArchive({
       rightLabel="Show the item"
     >
       {children}
+      {archive.dialog}
     </ProjectColumns>
   )
 }

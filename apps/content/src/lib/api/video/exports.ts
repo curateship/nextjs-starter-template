@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { describeAuthError } from "../error-message"
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
-import { ORIGINALS_DELETED_EXPORT_MESSAGE } from "@/lib/video/free-up-space"
+import { ORIGINALS_DELETED_EXPORT_MESSAGE } from "@/lib/video/freed-originals"
 import {
   EXPORT_DESCRIPTION_MAX,
   EXPORT_TITLE_MAX,

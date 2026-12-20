@@ -17,7 +17,7 @@ import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { DraftEffortCard } from "@/components/content-app/draft-details/draft-effort-card"
 import { RouteCard, type RouteOnVideo } from "@/components/content-app/draft-details/route-card"
-import { ExportPlayer, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
+import { CopyPlayer, ExportPlayer, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { AiMadeCard, ExportsCard, RetentionCard, ShareLinkCard } from "@/components/content-app/draft-details/draft-export-cards"
 import { Button } from "@/components/ui/button"
@@ -42,6 +42,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { videoFrameRate } from "@/lib/video/footage-frame-rate"
 import { formatCents, type VideoSpend } from "@/lib/video/project-spend"
+import type { ArchiveItemView } from "@/lib/api/archive/items"
 import type { Subtitle } from "@/lib/video/subtitles"
 import { formatClock } from "@/lib/video/timeline-utils"
 import { mainThumbnail } from "@/lib/video/main-thumbnail"
@@ -134,6 +135,7 @@ export function VideoDraftCards({
   spend,
   onChanged,
   postedCopyId,
+  copy,
 }: {
   details: VideoDraftDetails
   live: LiveVideo | null
@@ -141,10 +143,12 @@ export function VideoDraftCards({
   spend: VideoSpend | null
   onChanged: () => void
   /**
-   * The posting copy whose Posted card sits above these cards on a finished video's panel. Where it went out
+   * The posting copy whose Status card sits above these cards on a finished video's panel. Where it went out
    * leaves that copy out rather than say it twice, and shows the video's other copies (Polish/15 Part 13).
    */
   postedCopyId?: string
+  /** The posting copy on show on a finished video's panel, for the Video card's player. */
+  copy?: ArchiveItemView
 }) {
   const { guest } = useDraftPlace()
   const ready = newestReadyExport(details.exports)
@@ -155,6 +159,7 @@ export function VideoDraftCards({
         live={live}
         sounds={live?.sounds ?? (details.saved ? timelineSounds(details.saved.timeline.tracks) : [])}
         spend={guest ? null : spend}
+        copy={copy}
       />
       <DescriptionCard videoId={details.id} saved={details.description} />
       <ThumbnailCard details={details} />
@@ -256,7 +261,7 @@ export function DescriptionCard({ videoId, saved }: { videoId: string; saved: st
  * finished export, or to the timeline before there is one (subtitles.md).
  * With no lines it says so and opens the Subtitles panel to add them.
  */
-function SubtitlesCard({
+export function SubtitlesCard({
   videoId,
   lines,
   saveFirst,
@@ -304,16 +309,20 @@ function ThisVideoCard({
   live,
   sounds,
   spend,
+  copy,
 }: {
   details: VideoDraftDetails
   live: LiveVideo | null
   sounds: LiveVideo["sounds"]
   /** Null for a guest, who uses no AI. */
   spend: VideoSpend | null
+  copy?: ArchiveItemView
 }) {
   const { guest, openPanel, where } = useDraftPlace()
   // The newest finished export plays at the foot; the editor plays the video itself, so it has none.
   const ready = where === "editor" ? null : newestReadyExport(details.exports)
+  // The copy itself when Wide or Tall is picked above, or when its export has been deleted and only the copy is left.
+  const played = copy?.fileUrl && (copy.shapes.length > 1 || !ready) ? copy : null
   const aspect = live?.aspect ?? details.aspect
   const saved = details.saved
   const frameRate = live?.frameRate ?? (saved ? `${videoFrameRate(saved.frameRate.picked, saved.frameRate.footage)} frames a second` : "")
@@ -348,7 +357,9 @@ function ThisVideoCard({
         <FactRows rows={rows} />
         <SoundLines sounds={sounds} pickSound={live?.pickSound} />
         {spend ? <AiSpentLines spend={spend} /> : null}
-        {ready ? (
+        {played ? (
+          <CopyPlayer copy={played} details={details} />
+        ) : ready ? (
           <ExportPlayer job={ready} details={details} poster={details.thumbnails.find((one) => one.is_main)?.picture_url ?? undefined} />
         ) : null}
       </div>
@@ -373,7 +384,7 @@ export function FoldedText({ text }: { text: string }) {
 }
 
 /** What the video was asked for in Promo, or the script and notes sent from Research (Part 4). Nothing when neither. */
-function OriginCard({ details }: { details: VideoDraftDetails }) {
+export function OriginCard({ details }: { details: VideoDraftDetails }) {
   const { promoBrief, viralScript, viralNotes, viralVaultUrl } = details.origin
   if (!promoBrief?.trim() && !viralScript?.trim() && !viralNotes?.trim()) return null
   return (
@@ -408,7 +419,7 @@ function OriginCard({ details }: { details: VideoDraftDetails }) {
 }
 
 /**
- * Where it went out, less the copy whose Posted card is already above it on a finished panel: no card when that
+ * Where it went out, less the copy whose Status card is already above it on a finished panel: no card when that
  * copy was the only one (Polish/15 Part 13). With no `postedCopyId`, as on a draft or in the editor, every copy.
  */
 export function OtherCopiesWentOut({ wentOut, postedCopyId }: { wentOut: DraftArchiveCopy[]; postedCopyId?: string }) {

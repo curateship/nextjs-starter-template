@@ -210,7 +210,8 @@ export async function acceptDraft(
         and(
           eq(videoProjectVideos.id, note.replaceVideoId),
           eq(videoProjectVideos.projectId, project.id),
-          eq(videoProjectVideos.userId, link.userId)
+          eq(videoProjectVideos.userId, link.userId),
+          isNull(videoProjectVideos.markedArchivedAt)
         )
       )
       .limit(1)

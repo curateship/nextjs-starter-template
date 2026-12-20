@@ -1,8 +1,9 @@
-import { eq } from "drizzle-orm"
+import { and, eq, isNull, not } from "drizzle-orm"
 
 import { PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/projects"
 import { findCurrentUser, isAdmin } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { exportIsArchived } from "@/server/video/archived-guard"
 import { mediaIdsForScope } from "@/server/video/media-list"
 import { findBrowserGuests } from "@/server/video/project-handoff"
 import {
@@ -96,10 +97,11 @@ export async function actorForVideo(
   database: CustomShellDb = db
 ): Promise<EditorActor> {
   if (caller.guests.length > 0) {
+    // An Archived video isn't there for a guest (archived-videos.md).
     const [video] = await database
       .select({ projectId: videoProjectVideos.projectId })
       .from(videoProjectVideos)
-      .where(eq(videoProjectVideos.id, videoId))
+      .where(and(eq(videoProjectVideos.id, videoId), isNull(videoProjectVideos.markedArchivedAt)))
       .limit(1)
     if (video && caller.guests.some((held) => held.projectId === video.projectId)) {
       return actorFor(caller, video.projectId, database)
@@ -125,7 +127,7 @@ export async function actorForExport(
     const [job] = await database
       .select({ projectId: videoRenderJobs.projectId })
       .from(videoRenderJobs)
-      .where(eq(videoRenderJobs.id, exportId))
+      .where(and(eq(videoRenderJobs.id, exportId), not(exportIsArchived('"video_render_jobs"."id"'))))
       .limit(1)
     if (job?.projectId) return actorFor(caller, job.projectId, database)
   }

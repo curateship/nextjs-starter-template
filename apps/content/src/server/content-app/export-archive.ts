@@ -1,8 +1,9 @@
-import { and, desc, eq, isNull, ne, type SQL } from "drizzle-orm"
+import { and, desc, eq, isNull, ne, not, type SQL } from "drizzle-orm"
 
 import { promoArchiveItems } from "@/server/archive/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoProjects } from "@/server/social/schema"
+import { exportIsArchived } from "@/server/video/archived-guard"
 import { videoCarousels, videoProjectVideos, videoPromoSends, videoRenderJobs } from "@/server/video/schema"
 
 /**
@@ -105,6 +106,8 @@ export async function addVideoExportToArchive({
         isNull(videoRenderJobs.rangeStartMs),
         // A video in the Bin gets no copy, as a carousel there gets none.
         isNull(videoProjectVideos.deletedAt),
+        // Nor does an Archived one, whose files are going (archived-videos.md).
+        isNull(videoProjectVideos.markedArchivedAt),
         eq(promoProjects.userId, userId)
       )
     )
@@ -204,6 +207,7 @@ export async function landNewestExports(
       and(
         eq(videoRenderJobs.userId, userId),
         eq(videoRenderJobs.status, "ready"),
+        not(exportIsArchived('"video_render_jobs"."id"')),
         owner.kind === "video"
           ? and(eq(videoRenderJobs.videoId, owner.id), eq(videoRenderJobs.kind, "video"), isNull(videoRenderJobs.rangeStartMs))
           : eq(videoRenderJobs.carouselId, owner.id)

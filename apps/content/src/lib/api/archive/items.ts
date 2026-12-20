@@ -70,8 +70,8 @@ const listFn = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const actor = await actorFor(context.caller, data.projectId)
     const items = await import("@/server/archive/items")
-    // A guest sees what is in the archive, never the Bin.
-    return items.listArchiveItems(actor.userId, { ...data, bin: actor.guest ? false : data.bin })
+    // A guest sees what is in the archive, never the Bin nor an Archived video's copies.
+    return items.listArchiveItems(actor.userId, { ...data, bin: actor.guest ? false : data.bin, withoutArchived: actor.guest !== null })
   })
 
 /** One project's items, as the middle panel lists them. */
@@ -267,7 +267,7 @@ const draftsFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ itemId: id, networks: z.array(z.string().max(20)).max(10) }))
   .handler(async ({ context, data }) => (await import("@/server/archive/items")).setItemDrafts(context.user.id, data.itemId, data.networks))
 
-/** The networks a draft waits in for an item, from its Posted card. */
+/** The networks a draft waits in for an item, from its Status card. */
 export function saveItemDrafts(itemId: string, networks: string[]): Promise<void> {
   return draftsFn({ data: { itemId, networks } })
 }

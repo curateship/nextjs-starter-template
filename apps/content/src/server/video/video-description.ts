@@ -6,6 +6,7 @@ import { VIDEO_NOT_FOUND_MESSAGE } from "@/lib/video/project-videos"
 import { DESCRIPTION_SAID_CHARS as SAID_CHARS, NOTHING_SAID_MESSAGE, VIDEO_DESCRIPTION_STORE_MAX } from "@/lib/video/video-description"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { projectDescription } from "@/server/social/projects"
+import { refuseArchivedVideo } from "@/server/video/archived-guard"
 import { getOwnedVideo } from "@/server/video/project-videos"
 import { videoProjectVideos } from "@/server/video/schema"
 import { requireVideoBudget, videoSpendMetadata } from "@/server/video/project-spend"
@@ -31,6 +32,7 @@ export async function saveVideoDescription(
   description: string,
   database: CustomShellDb = defaultDb
 ): Promise<void> {
+  refuseArchivedVideo(await getOwnedVideo(userId, videoId, database))
   const words = description.replace(/\r\n/g, "\n").slice(0, VIDEO_DESCRIPTION_STORE_MAX)
   const saved = await database
     .update(videoProjectVideos)
@@ -98,6 +100,7 @@ export async function writeDescriptionSections(
   database: CustomShellDb = defaultDb
 ): Promise<Array<{ name: string; text: string }>> {
   if (!input.sections.length) return []
+  refuseArchivedVideo(await getOwnedVideo(userId, input.videoId, database))
   const said = await wordsSaidIn(userId, input.videoId, database)
   if (!said) throw new Error(NOTHING_SAID_MESSAGE)
   // The video's AI limit is checked first, and the call counts on its spend line.

@@ -80,6 +80,7 @@ const openVideoFn = createServerFn({ method: "GET" })
         projectId: data.projectId,
         videoId: data.videoId,
         person: personKey({ userId: actor.userId, guestId: actor.guest?.id ?? null }),
+        forGuest: actor.guest !== null,
       }),
     ])
     return { project, video }
@@ -133,8 +134,8 @@ const listVideosFn = createServerFn({ method: "GET" })
   .middleware([editorGet])
   .inputValidator(listSchema)
   .handler(async ({ data, context }) => {
-    const { userId } = await actorFor(context.caller, data.projectId)
-    return listProjectVideos({ userId, ...data })
+    const { userId, guest } = await actorFor(context.caller, data.projectId)
+    return listProjectVideos({ userId, ...data, forGuest: guest !== null })
   })
 
 const createVideoFn = createServerFn({ method: "POST" })
@@ -300,7 +301,7 @@ export function pinProjectVideo(videoId: string, pinned: boolean) {
   return pinVideoFn({ data: { videoId, pinned } })
 }
 
-/** Archives videos, or brings them back with `archived: false`. */
+/** Hides videos from the Videos tab, or shows them again with `archived: false`. Deletes nothing; not the Archived status. */
 export function archiveProjectVideos(videoIds: string[], archived: boolean) {
   return archiveVideosFn({ data: { videoIds, archived } })
 }

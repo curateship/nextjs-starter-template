@@ -21,6 +21,13 @@ const calls = vi.hoisted(() => ({
   anotherLanguage: vi.fn(),
   loadTrimPlan: vi.fn(async () => ({ running: false, freedBytes: 50_000_000, files: [{ skipped: false }] })),
   binThings: vi.fn(async () => undefined),
+  loadArchivePlans: vi.fn(async () => [{
+    videoId: "v1", name: "Union Station", refused: null, exports: 1, exportBytes: 1_000_000_000, links: 0, finishing: false,
+    files: [{ mediaId: "m1", name: "station.mov", sizeBytes: 20_000_000_000, skipped: null, ai: false }],
+  }]),
+  archiveVideos: vi.fn(async () => ({ ok: true })),
+  archived: vi.fn(),
+  undoArchivedVideo: vi.fn(async () => ({ ok: true })),
 }))
 
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
@@ -45,14 +52,12 @@ vi.mock("@/lib/api/video/thumbnails", () => ({
 }))
 vi.mock("@/lib/api/video/trim-to-used", () => ({ loadTrimPlan: calls.loadTrimPlan, startTrimToUsed: vi.fn(), getTrimErrorMessage: String }))
 vi.mock("@/lib/api/video/projects", () => ({ getProjectErrorMessage: String }))
-// Free up space's server functions import the export worker, which a browser test can't load (free-up-space.md).
 vi.mock("@/lib/api/archive/items", () => ({ binThings: calls.binThings, getArchiveErrorMessage: String }))
-vi.mock("@/lib/api/video/free-up-space", () => ({
-  loadFreeUpPlans: vi.fn(),
-  loadFreeUpSizes: vi.fn(),
-  startFreeingUpSpace: vi.fn(),
-  undoFreeingUpSpace: vi.fn(),
-  getFreeUpErrorMessage: String,
+vi.mock("@/lib/api/video/archived-videos", () => ({
+  loadArchivePlans: calls.loadArchivePlans,
+  archiveVideos: calls.archiveVideos,
+  undoArchivedVideo: calls.undoArchivedVideo,
+  getArchivedErrorMessage: String,
 }))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -73,14 +78,18 @@ afterEach(() => {
 })
 
 const at = "2026-12-05T10:00:00.000Z"
+const ARCHIVED: Extract<ContentDraft, { kind: "video" }> = {
+  kind: "video", id: "v9", name: "Old bridge", status: "archived", archivedFiles: { goAt: "2026-12-20T10:00:00.000Z", unfinished: false },
+  durationMs: 60_000, updatedAt: at, thumbnailUrl: null, thumbnail: null, fromRun: null, aspect: "16:9",
+}
 const DRAFTS: ContentDraft[] = [
-  { kind: "video", id: "v1", name: "Union Station", status: "exported", durationMs: 1_212_000, updatedAt: at, thumbnailUrl: "/first-clip.jpg", thumbnail: { pictureUrl: "/made-thumbnail.jpg", design: { layers: [] } as never }, fromRun: null, aspect: "9:16" },
+  { kind: "video", id: "v1", name: "Union Station", status: "exported", archivedFiles: null, durationMs: 1_212_000, updatedAt: at, thumbnailUrl: "/first-clip.jpg", thumbnail: { pictureUrl: "/made-thumbnail.jpg", design: { layers: [] } as never }, fromRun: null, aspect: "9:16" },
   { kind: "carousel", id: "c1", name: "Five hooks", status: "draft", slides: 5, updatedAt: at, thumbnailUrl: null, isTemplate: false, cover: null, format: "portrait" as never },
   { kind: "thumbnail", id: "t1", name: "Wide thumbnail", status: "draft", updatedAt: at, thumbnailUrl: null, shape: "wide", forVideo: null, design: { layers: [] } as never },
 ]
 
 /** The Content tab's draft cards and their right-click menus, as `archive-items-panel.tsx` draws them. */
-function Drafts() {
+function Drafts({ drafts = DRAFTS }: { drafts?: ContentDraft[] }) {
   const [selecting, setSelecting] = React.useState(false)
   const actions = useDraftActions({
     massSelect: { on: selecting, onToggle: () => setSelecting(!selecting) },
@@ -91,7 +100,7 @@ function Drafts() {
   })
   return (
     <>
-      {DRAFTS.map((draft) => (
+      {drafts.map((draft) => (
         <DraftCard
           key={draft.id}
           draft={draft}
@@ -103,19 +112,22 @@ function Drafts() {
       <button type="button" onClick={() => actions.askToDelete(DRAFTS)}>
         Delete all three
       </button>
+      <button type="button" onClick={() => actions.askToArchive(DRAFTS, calls.archived)}>
+        Archive all three
+      </button>
       {actions.elements}
     </>
   )
 }
 
-async function mount() {
+async function mount(drafts?: ContentDraft[]) {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
   await act(async () =>
     root?.render(
       <TooltipProvider>
-        <Drafts />
+        <Drafts drafts={drafts} />
       </TooltipProvider>
     )
   )
@@ -128,6 +140,9 @@ async function rightClick(element: Element) {
   })
 }
 const menu = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())
+
+const pressItem = (name: string) =>
+  act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === name) as HTMLElement).click())
 
 describe("a draft's right-click on a project's Content (Misc 4)", () => {
   it("gives every kind the same core, Open in the editor, Rename and Duplicate, then its own extras before Delete", async () => {
@@ -142,7 +157,7 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
       "Make a thumbnail",
       "Another language",
       "Trim to what's used",
-      "Free up space",
+      "Archived",
       "Delete",
     ])
     await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Make a thumbnail")) as HTMLElement).click())
@@ -166,6 +181,40 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
     await rightClick(card("Wide thumbnail"))
     await rightClick(card("Five hooks"))
     expect(menu()).toEqual(["Mass select", "Open in the editor", "Rename", "Duplicate", "Make a video", "Offer as template", "Delete"])
+  })
+
+  it("asks in a window that names the files before it archives a finished video", async () => {
+    await mount()
+    await rightClick(card("Union Station"))
+    await pressItem("Archived")
+    expect(document.body.textContent).toContain("Archive Union Station?")
+    expect(document.body.textContent).toContain("station.mov")
+    expect(calls.archiveVideos).not.toHaveBeenCalled()
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Archive it")) as HTMLElement
+    await act(async () => confirm.click())
+    expect(calls.archiveVideos).toHaveBeenCalledWith(["v1"])
+  })
+
+  it("archives the ticked videos and leaves the carousels and thumbnails, then drops the ticks", async () => {
+    await mount()
+    await act(async () => ([...document.querySelectorAll("button")].find((button) => button.textContent === "Archive all three") as HTMLElement).click())
+    expect(calls.loadArchivePlans).toHaveBeenLastCalledWith(["v1"])
+    expect(calls.archived).not.toHaveBeenCalled()
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Archive it")) as HTMLElement
+    await act(async () => confirm.click())
+    expect(calls.archived).toHaveBeenCalledTimes(1)
+  })
+
+  it("offers an Archived video only what needs no files: Undo inside its day, then nothing in its place", async () => {
+    await mount([ARCHIVED, { ...ARCHIVED, id: "v10", name: "Gone walk", archivedFiles: { goAt: null, unfinished: false } }, { ...ARCHIVED, id: "v11", name: "Stuck walk", archivedFiles: { goAt: null, unfinished: true } }])
+    await rightClick(card("Gone walk"))
+    expect(menu()).toEqual(["Mass select", "Rename", "Make a thumbnail", "Delete"])
+    await rightClick(card("Stuck walk"))
+    expect(menu()).toEqual(["Mass select", "Rename", "Make a thumbnail", "Delete the rest of its files", "Delete"])
+    await rightClick(card("Old bridge"))
+    expect(menu()).toEqual(["Mass select", "Rename", "Make a thumbnail", "Undo Archived", "Delete"])
+    await pressItem("Undo Archived")
+    expect(calls.undoArchivedVideo).toHaveBeenCalledWith("v9")
   })
 
   it("ticks every kind once Mass select is pressed", async () => {

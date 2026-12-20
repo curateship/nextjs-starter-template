@@ -21,6 +21,7 @@ import {
 } from "@/lib/video/translate"
 import { uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { refuseArchivedVideo } from "@/server/video/archived-guard"
 import {
   getOwnedVideo,
   insertLanguageCopy,
@@ -90,6 +91,7 @@ export async function checkLanguageCopy(
   database: CustomShellDb = db
 ) {
   const source = await getOwnedVideo(userId, videoId, database)
+  refuseArchivedVideo(source)
   const timeline = requireCanonicalTimeline(source.timeline)
   if (!hasClip(timeline, sourceClipId)) {
     throw new Error(TRANSLATE_SOURCE_GONE_MESSAGE)
@@ -139,6 +141,7 @@ export async function makeLanguageCopy(
   // Read again after the voice, which took a while: the copy is made from
   // the video as it is saved at this moment.
   const source = await getOwnedVideo(userId, videoId, database)
+  refuseArchivedVideo(source)
   const timeline = requireCanonicalTimeline(source.timeline)
   if (!hasClip(timeline, sourceClipId)) {
     throw new Error(`${TRANSLATE_SOURCE_GONE_MESSAGE}. ${KEPT_IN_VOICES}`)

@@ -1,5 +1,6 @@
 import * as React from "react"
 import {
+  ArchiveIcon,
   CopyIcon,
   FilmIcon,
   HardDriveIcon,
@@ -11,11 +12,12 @@ import {
   ScissorsIcon,
   SquareArrowOutUpRightIcon,
   Trash2Icon,
+  Undo2Icon,
 } from "lucide-react"
 
 import { type ContentDraft } from "@/components/content-app/content-layout"
 import { useTrimToUsed } from "@/components/content-app/draft-details/use-trim-to-used"
-import { useFreeUpSpace } from "@/components/content-app/free-up-space"
+import { useArchiveVideo } from "@/components/content-app/use-archive-video"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { NameDialog } from "@/components/shared/dashboard/name-dialog"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -55,15 +57,18 @@ type DeleteSummary = { videos: number; videoExports: number; carousels: number; 
  *   "It should all have the same functions", then "Same core + extras"):
  *   Mass select, Open in the editor, Rename, Duplicate, then what only that
  *   kind does, then Delete under a line. A video adds Make a thumbnail,
- *   Another language, Trim to what's used and Free up space; a carousel adds
- *   Make a video and Offer as template; a thumbnail adds nothing. A carousel
+ *   Another language, Trim to what's used and, once it is finished, Archived;
+ *   a carousel adds Make a video and Offer as template; a thumbnail adds nothing. A carousel
  *   still has no Move to (Tyler, 27 Nov 2026: "Remove it"). An upload's card
  *   has the same core from `ItemMenu` in archive-items-panel.tsx.
+ * - **An Archived video** (archived-videos.md) has no files left to open, copy
+ *   or cut, so its menu is Mass select, Rename, Make a thumbnail, Undo while
+ *   its day lasts, and Delete.
  * - **Delete for ticked drafts**, which asks first and says how many videos,
  *   carousels and thumbnails go, and how many kept exports stay. A finished
  *   one goes to the project's Bin instead, without asking.
- * - **Free up space for ticked videos** (Part 25), the same window as a
- *   video's own.
+ * - **Archived for ticked videos**, the same window as a video's own
+ *   (archived-videos.md).
  *
  * `onChanged` reads the drafts again after anything changed them.
  */
@@ -90,7 +95,7 @@ export function useDraftActions({
   /** A carousel being made into a video, for the line that says so while it works. */
   const [making, setMaking] = React.useState<string | null>(null)
   const trim = useTrimToUsed()
-  const free = useFreeUpSpace({ onChanged })
+  const archive = useArchiveVideo({ onChanged })
 
   async function run(work: () => Promise<unknown>, describe: (error: unknown) => string) {
     setBusy(true)
@@ -185,7 +190,19 @@ export function useDraftActions({
             : run(() => duplicateCarousel(draft.id), getCarouselErrorMessage)),
     }
     const remove: RowMenuItem = { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => askToDelete([draft]) }
+    if (draft.kind === "video" && draft.status === "archived") return [rename, ...thumbnailFor(draft), ...archivedFor(draft), remove]
     return [...open, rename, duplicate, ...extrasFor(draft), remove]
+  }
+
+  function thumbnailFor(draft: ContentDraft): RowMenuItem[] {
+    return onMakeThumbnail ? [{ label: "Make a thumbnail", icon: <ImagePlusIcon className="size-4" />, onSelect: () => onMakeThumbnail(draft) }] : []
+  }
+
+  /** Undo until an Archived video's files are deleted, or another try at the ones storage would not let go. */
+  function archivedFor(draft: Extract<ContentDraft, { kind: "video" }>): RowMenuItem[] {
+    if (draft.archivedFiles?.goAt) return [{ label: "Undo Archived", icon: <Undo2Icon className="size-4" />, onSelect: () => archive.undo(draft.id) }]
+    if (draft.archivedFiles?.unfinished) return [{ label: "Delete the rest of its files", icon: <HardDriveIcon className="size-4" />, onSelect: () => archive.ask([draft.id]) }]
+    return []
   }
 
   /** What only one kind does, between Duplicate and Delete. A thumbnail has none. */
@@ -194,14 +211,14 @@ export function useDraftActions({
     if (draft.kind === "video") {
       const trimming = trim.started(draft.id)
       return [
-        ...(onMakeThumbnail ? [{ label: "Make a thumbnail", icon: <ImagePlusIcon className="size-4" />, onSelect: () => onMakeThumbnail(draft) }] : []),
+        ...thumbnailFor(draft),
         ...(onAnotherLanguage ? [{ label: "Another language", icon: <LanguagesIcon className="size-4" />, onSelect: () => onAnotherLanguage(draft) }] : []),
         {
           label: trimming ? "Trimming" : "Trim to what's used",
           icon: trimming ? <Loader2Icon className="size-4 motion-safe:animate-spin" /> : <ScissorsIcon className="size-4" />,
           onSelect: () => trim.ask(draft.id),
         },
-        { label: "Free up space", icon: <HardDriveIcon className="size-4" />, onSelect: () => free.ask({ videoIds: [draft.id] }) },
+        ...(draft.status === "draft" ? [] : [{ label: "Archived", icon: <ArchiveIcon className="size-4" />, onSelect: () => archive.ask([draft.id]) }]),
       ]
     }
     return [
@@ -245,7 +262,7 @@ export function useDraftActions({
         />
       ) : null}
       {trim.dialog}
-      {free.dialog}
+      {archive.dialog}
       <NameDialog
         open={renaming !== null}
         title={`Rename ${RENAME_WORDS[renaming?.draft.kind ?? "carousel"].noun}`}
@@ -285,12 +302,8 @@ export function useDraftActions({
     /** Opens a draft's right-click menu at the pointer. */
     openMenu: (draft: ContentDraft, x: number, y: number) => setMenu({ draft, x, y }),
     askToDelete,
-    /** Free up space for ticked videos (other kinds are left out) or a whole project (Parts 24, 25). */
-    askToFreeUp: (from: ContentDraft[] | { projectId: string }) => {
-      if (!Array.isArray(from)) return free.ask(from)
-      const videoIds = idsByKind(from).videoIds
-      if (videoIds.length) free.ask({ videoIds })
-    },
+    /** Archived for ticked videos, other kinds left out. `onDone` runs once they are Archived. */
+    askToArchive: (drafts: ContentDraft[], onDone: () => void) => archive.ask(idsByKind(drafts).videoIds, { onDone }),
     making,
     elements,
   }

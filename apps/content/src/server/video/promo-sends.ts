@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto"
 
-import { and, desc, eq, gt, inArray, isNotNull, ne, sql } from "drizzle-orm"
+import { and, desc, eq, gt, inArray, isNotNull, ne, not, sql } from "drizzle-orm"
 
 import {
   PROMO_SEND_FAILED,
@@ -20,6 +20,7 @@ import { subtitleLines, toSrt } from "@/lib/video/srt"
 import { timelineSchema } from "@/lib/video/timeline-schema"
 import { writeSubtitleFile } from "@/lib/video/subtitle-files"
 import { subtitlesInWindow, WHOLE_TIMELINE } from "@/lib/video/subtitles"
+import { exportIsArchived } from "@/server/video/archived-guard"
 import { subtitleExportFor } from "@/server/video/subtitle-exports"
 import { SLIDESHOW_FAILED_MESSAGE, SLIDESHOW_SIZE } from "@/server/video/promo-slideshow"
 import { ensureCarouselExportPdf } from "@/server/video/carousel-exports"
@@ -429,7 +430,15 @@ export async function startPromoSends(request: SendRequest, deps: SendDeps = {})
     ? await db
         .select()
         .from(videoRenderJobs)
-        .where(and(eq(videoRenderJobs.userId, request.userId), inArray(videoRenderJobs.id, exportIds), eq(videoRenderJobs.status, "ready")))
+        .where(
+          and(
+            eq(videoRenderJobs.userId, request.userId),
+            inArray(videoRenderJobs.id, exportIds),
+            eq(videoRenderJobs.status, "ready"),
+            // An Archived video's file is gone or going (archived-videos.md).
+            not(exportIsArchived('"video_render_jobs"."id"'))
+          )
+        )
     : []
   if (exports.length !== exportIds.length) throw new Error("One of those exports isn't ready or isn't there any more.")
 

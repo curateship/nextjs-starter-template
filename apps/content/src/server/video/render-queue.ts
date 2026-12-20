@@ -46,11 +46,12 @@ import {
   type RenderResult,
 } from "@/server/video/render"
 import { workOutAiParts } from "@/server/video/ai-parts"
+import { refuseArchivedVideo } from "@/server/video/archived-guard"
 import { getOwnedVideo } from "@/server/video/project-videos"
 import { videoProjectVideos, videoRenderJobs } from "@/server/video/schema"
 import { isUniqueViolation } from "@/server/video/unique-violation"
 import { timelineOriginalsDeleted } from "@/server/video/freed-originals"
-import { ORIGINALS_DELETED_EXPORT_MESSAGE } from "@/lib/video/free-up-space"
+import { ORIGINALS_DELETED_EXPORT_MESSAGE } from "@/lib/video/freed-originals"
 import { timelineStretch } from "@/lib/video/export-stretch"
 import { DISK_WAIT_MS, isDiskFullError } from "@/server/video/disk-space"
 
@@ -337,6 +338,7 @@ export async function enqueueRenderJobs({
   const shapes = Array.from(new Set(aspects))
   if (!shapes.length) throw new Error(NO_SHAPE_MESSAGE)
   const video = await getOwnedVideo(userId, videoId, database)
+  refuseArchivedVideo(video)
 
   const busy = await findBusyShape(videoId, shapes, database)
   if (busy) throw new Error(shapeBusyMessage(busy))
@@ -482,6 +484,7 @@ export async function retryRenderJob(
     throw new Error(shapeBusyMessage(aspect))
   }
   const video = await getOwnedVideo(userId, job.videoId, database)
+  refuseArchivedVideo(video)
   const refusal = renderRefusalReason(video.timeline)
   if (refusal) throw new Error(refusal)
   await refuseFullSizeWithoutOriginals(job.quality as RenderQuality, video.timeline, database)

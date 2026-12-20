@@ -99,7 +99,9 @@ export async function projectThumbnailTick() {
 }
 
 /**
- * Every video with no row yet, or saved since its row was last checked.
+ * Every video with no row yet, or saved since its row was last checked. An
+ * Archived video keeps the picture it has: its footage is gone, so looking
+ * again would blank its card (archived-videos.md).
  * `checked_at` takes the `updated_at` that was read, never the clock, so a
  * save landing while this runs is newer than it and is looked at next tick.
  */
@@ -117,13 +119,16 @@ export async function discoverChangedVideos() {
       eq(videoProjectThumbnails.videoId, videoProjectVideos.id)
     )
     .where(
-      or(
-        isNull(videoProjectThumbnails.videoId),
-        // Stored times carry microseconds and a JS date only milliseconds, so
-        // both sides are compared at milliseconds or a row is never settled.
-        gt(
-          sql`date_trunc('milliseconds', ${videoProjectVideos.updatedAt})`,
-          videoProjectThumbnails.checkedAt
+      and(
+        isNull(videoProjectVideos.markedArchivedAt),
+        or(
+          isNull(videoProjectThumbnails.videoId),
+          // Stored times carry microseconds and a JS date only milliseconds, so
+          // both sides are compared at milliseconds or a row is never settled.
+          gt(
+            sql`date_trunc('milliseconds', ${videoProjectVideos.updatedAt})`,
+            videoProjectThumbnails.checkedAt
+          )
         )
       )
     )

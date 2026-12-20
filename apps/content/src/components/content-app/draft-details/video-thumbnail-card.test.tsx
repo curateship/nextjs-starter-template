@@ -15,7 +15,7 @@ vi.mock("@/lib/api/video/thumbnails", () => ({
 }))
 
 import { DraftPlaceProvider } from "@/components/content-app/draft-details/draft-card"
-import { ExportPlayer, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
+import { CopyPlayer, ExportPlayer, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import type { VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { keptKey } from "@/lib/content-app/kept-in-browser"
 import type { RenderJobSummary } from "@/server/video/render-queue"
@@ -123,5 +123,14 @@ describe("the export's player", () => {
     expect(localStorage.getItem(keptKey("export-player-at", "guest", "e1"))).toBe("30")
     act(() => player.dispatchEvent(new Event("ended")))
     expect(localStorage.getItem(keptKey("export-player-at", "guest", "e1"))).toBe("0")
+  })
+
+  it("plays and downloads the posting copy it is given", () => {
+    draw(<CopyPlayer copy={{ id: "c1", fileUrl: "https://media.test/tall.mp4", coverUrl: "" }} details={details([])} />)
+    expect(video().getAttribute("src")).toBe("https://media.test/tall.mp4")
+    const download = host?.querySelector("a[download]")
+    expect(download?.getAttribute("href")).toBe("https://media.test/tall.mp4")
+    // Off this site it would replace the page, so it opens beside it.
+    expect(download?.getAttribute("target")).toBe("_blank")
   })
 })

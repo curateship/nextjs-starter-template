@@ -582,7 +582,12 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
     setPressedId(id)
     setOpen(id)
   }
-  const enter = (id: string) => projectId && openInEditor(projectId, id)
+  /** An Archived video has no files left for its editor, so it only shows on the right (archived-videos.md). */
+  const isArchived = (id: string) => editorDrafts?.find((draft) => draft.id === id)?.status === "archived"
+  const enter = (id: string) => (isArchived(id) ? pick(id) : projectId && openInEditor(projectId, id))
+  const openMenu = (id: string, x: number, y: number) => {
+    if (!isArchived(id)) setRightClick({ id, x, y })
+  }
   const backLabel = "Back to projects"
 
   const header = (
@@ -647,7 +652,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
                           open={row.id === search.open}
                           onOpen={() => pick(row.id)}
                           onEnter={() => enter(row.id)}
-                          onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
+                          onRightClick={(x, y) => openMenu(row.id, x, y)}
                         />,
                       ]
                     : []
@@ -686,7 +691,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
               tick={null}
               onOpen={() => pick(row.id)}
               cog={false}
-              onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
+              onRightClick={(x, y) => openMenu(row.id, x, y)}
             >
               <MainCell
                 lead={<SmallDraftPicture id={row.id} picture={row.picture} width={48} />}
@@ -699,11 +704,13 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
                 {formatRelativeTime(row.editedAt)}
               </TableCell>
               <TableCell column="actions" className={cn(TIGHT_COLUMN, "text-right")}>
-                <Hint label={`Open in ${EDITOR_LABELS[editor]}`}>
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`Open ${row.name} in ${EDITOR_LABELS[editor]}`} onClick={() => enter(row.id)}>
-                    <ArrowUpRightIcon className="size-4" />
-                  </Button>
-                </Hint>
+                {isArchived(row.id) ? null : (
+                  <Hint label={`Open in ${EDITOR_LABELS[editor]}`}>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Open ${row.name} in ${EDITOR_LABELS[editor]}`} onClick={() => enter(row.id)}>
+                      <ArrowUpRightIcon className="size-4" />
+                    </Button>
+                  </Hint>
+                )}
               </TableCell>
             </CrmTableRow>
           ))}

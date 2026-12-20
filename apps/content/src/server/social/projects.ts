@@ -940,14 +940,14 @@ async function archiveCount(userId: string, projectId: string, db: CustomShellDb
 
 /**
  * A project's videos and carousels still in their editors, as Content's Status
- * Draft lists them: archived ones left out.
+ * Draft lists them: hidden and Archived ones left out.
  */
 async function draftCount(userId: string, projectId: string, db: CustomShellDb): Promise<number> {
   const [[videos], [carousels]] = await Promise.all([
     db
       .select({ n: count() })
       .from(videoProjectVideos)
-      .where(and(eq(videoProjectVideos.userId, userId), eq(videoProjectVideos.projectId, projectId), isNull(videoProjectVideos.archivedAt), isNull(videoProjectVideos.deletedAt))),
+      .where(and(eq(videoProjectVideos.userId, userId), eq(videoProjectVideos.projectId, projectId), isNull(videoProjectVideos.archivedAt), isNull(videoProjectVideos.markedArchivedAt), isNull(videoProjectVideos.deletedAt))),
     db
       .select({ n: count() })
       .from(videoCarousels)

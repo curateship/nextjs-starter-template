@@ -10,17 +10,24 @@ export const VIDEO_NAME_MAX = 200
 
 /**
  * Where a video or a carousel is in its life, worked out from its exports and
- * its Archive copies' posts, never set by hand (content-status.md;
+ * its Archive copies' posts (content-status.md;
  * `src/server/content-app/draft-status.ts`). The editor's lists and the
- * Content dashboard say the same word.
+ * Content dashboard say the same word. Archived is the one set by hand, on a
+ * finished video only: its files are deleted and its words kept
+ * (archived-videos.md).
  */
-export const VIDEO_STATUSES = ["draft", "exported", "posted"] as const
+export const VIDEO_STATUSES = ["draft", "exported", "posted", "archived"] as const
 export type VideoStatus = (typeof VIDEO_STATUSES)[number]
+
+/** The statuses a carousel can have: never Archived, which is a video's alone. */
+export const CAROUSEL_STATUSES = ["draft", "exported", "posted"] as const satisfies readonly VideoStatus[]
+export type CarouselStatus = (typeof CAROUSEL_STATUSES)[number]
 
 export const VIDEO_STATUS_LABELS: Record<VideoStatus, string> = {
   draft: "Draft",
   exported: "Exported",
   posted: "Posted",
+  archived: "Archived",
 }
 
 /** An Archive copy's status: it is an export, so Exported until one of its posts goes out, then Posted. */

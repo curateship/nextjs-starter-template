@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, ne, or, sql, sum } from "drizzle-orm"
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, ne, not, or, sql, sum } from "drizzle-orm"
 
 import { readViewDays } from "@/server/content-app/post-view-days"
 import { BIN_DAYS, type ArchiveCaptions, SHORT_ASPECT, type ArchiveItemKind, type ContentKind } from "@/lib/archive/items"
@@ -10,6 +10,7 @@ import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { storagePathForUrl } from "@/server/media/library"
 import { getPublicMediaUrl } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
+import { exportIsArchived } from "@/server/video/archived-guard"
 import { videoCarousels, videoMediaProxies, videoProjectMedia, videoRenderJobs } from "@/server/video/schema"
 import { promoAccounts, promoAppPosts, promoProjects } from "@/server/social/schema"
 import { promoLinkedinPosts } from "@/server/social/linkedin/schema"
@@ -63,7 +64,8 @@ export type ArchiveProjectRow = {
 /**
  * Project storage on the Overview (Tyler, 16 Dec 2026: "Project storage",
  * once "Archive room"): every project's whole size, footage, exports and
- * uploads together, the files Free up space frees among them, biggest first.
+ * uploads together, the files archiving a video deletes among them, biggest
+ * first.
  */
 export async function listArchiveProjects(userId: string, db: CustomShellDb = defaultDb): Promise<ArchiveProjectRow[]> {
   const projects = await db
@@ -117,6 +119,9 @@ export async function listArchiveProjects(userId: string, db: CustomShellDb = de
 
 export type ArchiveSort = "newest" | "views"
 
+/** Which export an item was made from, as `exportIsArchived` asks it. */
+const ITEM_EXPORT = '"promo_archive_items"."video_export_id"'
+
 export type ArchiveQuery = {
   /**
    * One project's items, or null for every project's at once: the Projects
@@ -134,6 +139,8 @@ export type ArchiveQuery = {
   itemId?: string
   /** Only the items made from these exports, for a draft's Where it went out (`draft-panel.md`). */
   exportIds?: string[]
+  /** Leaves out an Archived video's copies, for a guest's list and for picking something to post (archived-videos.md). */
+  withoutArchived?: boolean
 }
 
 export type ArchiveCard = {
@@ -244,6 +251,7 @@ export async function listArchiveItems(
   if (query.itemId) conditions.push(eq(promoArchiveItems.id, query.itemId))
   // No exports, no items: an upload's export id is blank, so a blank in the list would match every upload.
   if (query.exportIds) conditions.push(query.exportIds.length ? inArray(promoArchiveItems.videoExportId, query.exportIds) : sql`false`)
+  if (query.withoutArchived) conditions.push(not(exportIsArchived(ITEM_EXPORT)))
   if (words) {
     const like = `%${words.replace(/[\\%_]/g, (match) => `\\${match}`)}%`
     const matching = or(ilike(promoArchiveItems.title, like), ilike(promoArchiveItems.caption, like), ilike(promoArchiveItems.description, like))
@@ -358,7 +366,7 @@ export type ArchiveItemView = ArchiveCard & {
   shapes: { itemId: string; aspect: string }[]
   /**
    * The networks a draft can wait in for it: the project's own among those a
-   * draft is kept for, X for a picture only. Ticked in its Posted card, where
+   * draft is kept for, X for a picture only. Ticked in its Status card, where
    * Add to project's window used to set them (Tyler, 16 Dec 2026: "Remove
    * it").
    */
@@ -375,9 +383,9 @@ async function ownedItem(userId: string, itemId: string, db: CustomShellDb): Pro
   return row
 }
 
-/** The project an item is in, for the guest check before anything is read. */
+/** The project an item is in, for the guest check before anything is read. None for an Archived video's copy, which a guest never sees. */
 export async function projectOfItem(itemId: string, db: CustomShellDb = defaultDb): Promise<string | null> {
-  const [row] = await db.select({ projectId: promoArchiveItems.projectId }).from(promoArchiveItems).where(eq(promoArchiveItems.id, itemId)).limit(1)
+  const [row] = await db.select({ projectId: promoArchiveItems.projectId }).from(promoArchiveItems).where(and(eq(promoArchiveItems.id, itemId), not(exportIsArchived(ITEM_EXPORT)))).limit(1)
   return row?.projectId ?? null
 }
 
@@ -522,7 +530,7 @@ async function draftChoicesFor(row: PromoArchiveItemRow, db: CustomShellDb): Pro
 }
 
 /**
- * The networks a draft waits in for an item, from its Posted card: a network
+ * The networks a draft waits in for an item, from its Status card: a network
  * ticked gets a draft, one unticked loses its draft unless it has been used.
  */
 export async function setItemDrafts(userId: string, itemId: string, networks: string[], db: CustomShellDb = defaultDb, now = new Date()) {

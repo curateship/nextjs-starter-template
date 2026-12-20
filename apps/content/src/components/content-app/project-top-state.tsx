@@ -108,13 +108,12 @@ export function useProjectTop({
     tab,
     onTab,
     sub,
-    menu: ({ extraTabs, actions, select, jobs, freeUp }) => (
+    menu: ({ extraTabs, actions, select, jobs }) => (
       <ProjectMenu
         extraTabs={extraTabs}
         actions={actions}
         select={select ?? null}
         jobs={jobs ?? null}
-        freeUp={freeUp ?? null}
         key={projectId}
         project={project}
         guest={guest}

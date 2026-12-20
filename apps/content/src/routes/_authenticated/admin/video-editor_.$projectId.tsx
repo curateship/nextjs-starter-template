@@ -13,6 +13,7 @@ import { StudioEditor } from "@/components/video-editor/studio-editor"
 import { useOpeningPanel } from "@/components/video-editor/use-opening-panel"
 import { routeErrorComponent } from "@/components/shell/route-error"
 import { useShellRuntime } from "@/components/shell/shell-layout"
+import { archivedVideoPlace } from "@/lib/content-app/archived-place"
 import { loadEditorProject } from "@/lib/api/content-app/projects"
 import { loadEditorView, openVideo, rememberVideo } from "@/lib/api/video/project-videos"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
@@ -54,6 +55,10 @@ export const Route = createFileRoute(
       // The project this video project is, for the header's back button (`workspace/docs/content-app.md`).
       loadEditorProject(params.projectId),
     ]).catch((error: unknown) => leaveIfReturnFailed(error, location.href))
+    // An Archived video has no files left to edit, so an old link to it lands on its panel (archived-videos.md).
+    if (opened.video?.status === "archived") {
+      throw redirect({ ...archivedVideoPlace(params.projectId, backTo, opened.video.id), replace: true })
+    }
     // Where this person left the video's timeline on any computer (remembered-view.md); none if it cannot be read.
     const serverView = opened.video ? await loadEditorView(opened.video.id).catch(() => null) : null
     return { ...opened, captionSettings, backTo, serverView }

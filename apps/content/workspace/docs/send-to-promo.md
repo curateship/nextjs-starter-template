@@ -8,7 +8,7 @@ happens without it:
 
 - **A finished export lands on its own card** in its project's Content, one
   posting copy per shape ([archive.md](archive.md), "One list").
-- **The networks a draft waits in** are ticked in that card's Posted card.
+- **The networks a draft waits in** are ticked in that card's Status card.
 - **Another project:** Move to on the card's ⋮ moves the video, its copies,
   thumbnails and language copies together. Copy to went with it ("Keep Move
   to, drop Copy to").

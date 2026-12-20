@@ -8,6 +8,8 @@ import { useEditorStandingWords } from "@/components/content-app/draft-details/e
 import { useEditorRuntime, useEditorSelector, useEditorVideoName } from "@/components/video-editor/editor-store"
 import { NewVideoPopover } from "@/components/video-editor/new-video-popover"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
+import { useEditorBack } from "@/components/content-app/editor-back"
+import { archivedVideoPlace } from "@/lib/content-app/archived-place"
 import { getProjectErrorMessage, listProjects } from "@/lib/api/video/projects"
 import {
   archiveProjectVideos,
@@ -22,6 +24,7 @@ import {
 } from "@/lib/api/video/project-videos"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
+import { VIDEO_STATUSES } from "@/lib/video/project-videos"
 import { videoLength } from "@/lib/video/timeline-utils"
 
 /**
@@ -40,6 +43,7 @@ export function VideosPanel() {
   const openName = useEditorVideoName()
   const openAspect = useEditorSelector((state) => state.aspect)
   const guest = useProjectGuest() !== null
+  const back = useEditorBack()
   const navigate = useNavigate()
   // A finished export changes where the open video stands, and the list reads itself again (Polish/13 Part 1).
   // The first words read for a video are not a change, so opening one doesn't read the list twice.
@@ -68,12 +72,18 @@ export function VideosPanel() {
     openId: videoId,
     openName,
     canChange: !guest,
+    statuses: guest ? VIDEO_STATUSES.filter((status) => status !== "archived") : VIDEO_STATUSES,
     readAgain: standingSeen.changes,
     list: async (query) => {
       const loaded = await listVideos({ projectId, ...query })
       return { ...loaded, items: loaded.videos }
     },
     open,
+    // Its files are deleted, so it shows on the project's Content, where its panel is (archived-videos.md).
+    openArchived: async (id) => {
+      await saveNow()
+      await navigate(archivedVideoPlace(projectId, back, id))
+    },
     reopenProject: () =>
       void navigate({
         to: guest ? "/guest/video-editor/$projectId" : "/admin/video-editor/$projectId",

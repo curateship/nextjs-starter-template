@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, or } from "drizzle-orm"
+import { and, eq, gt, inArray, isNull, not, or } from "drizzle-orm"
 
 import {
   SHARE_ONLY_READY_MESSAGE,
@@ -8,7 +8,9 @@ import {
 } from "@/lib/video/export-shares"
 import { createSecretToken, now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { exportIsArchived, refuseArchivedVideo } from "@/server/video/archived-guard"
 import { getOwnedExport } from "@/server/video/exports"
+import { getOwnedVideo } from "@/server/video/project-videos"
 import { videoExportShares, videoRenderJobs } from "@/server/video/schema"
 import { isUniqueViolation } from "@/server/video/unique-violation"
 
@@ -36,11 +38,12 @@ function serializeShare(row: ShareRow, at: Date): ExportShareSummary {
   }
 }
 
-/** A link that opens something: not turned off and not past its expiry. */
+/** A link that opens something: not turned off, not past its expiry, and not of an Archived video's export, whose link works again after Undo (archived-videos.md). */
 export function isLiveShare(at: Date) {
   return and(
     isNull(videoExportShares.revokedAt),
-    or(isNull(videoExportShares.expiresAt), gt(videoExportShares.expiresAt, at))
+    or(isNull(videoExportShares.expiresAt), gt(videoExportShares.expiresAt, at)),
+    not(exportIsArchived('"video_export_shares"."export_id"'))
   )
 }
 
@@ -88,6 +91,7 @@ export async function createOwnedExportShare({
   if (job.status !== "ready" || !job.storagePath) {
     throw new Error(SHARE_ONLY_READY_MESSAGE)
   }
+  if (job.videoId) refuseArchivedVideo(await getOwnedVideo(userId, job.videoId, database))
 
   const at = now()
   try {

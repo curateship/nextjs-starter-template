@@ -35,6 +35,7 @@ import { db, type CustomShellDb } from "@/server/db"
 import { getOwnedMedia } from "@/server/media/library"
 import { getPublicMediaUrl } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
+import { refuseArchivedVideo } from "@/server/video/archived-guard"
 import { getOwnedVideo } from "@/server/video/project-videos"
 import { videoSpendMetadata } from "@/server/video/project-spend"
 import {
@@ -713,6 +714,7 @@ export async function saveVideoTemplateCard(
   database: CustomShellDb = db
 ) {
   const video = await getOwnedVideo(userId, payload.videoId, database)
+  refuseArchivedVideo(video)
   const template = payload.templateId ? await ownedTemplate(userId, payload.templateId, database) : null
   const copied =
     payload.templateId === undefined ? undefined : template ? readTemplateFields(template.fields) : null

@@ -1,5 +1,6 @@
 import * as React from "react"
 import {
+  ArchiveIcon,
   CheckIcon,
   ChevronDownIcon,
   CircleCheckIcon,
@@ -29,9 +30,9 @@ import { cn } from "@/lib/utils"
  * - **What kind** (`ContentKindMenu`): All content, Videos, Shorts (the
  *   tall videos, Tyler, 5 Dec 2026: "create a new filter for shorts"),
  *   Carousels, Pictures.
- * - **Status** (`ContentStatusMenu`): All statuses, Draft, Exported and
- *   Posted, the status every row says, worked out from exports and posts
- *   (content-status.md; Tyler, 9 Dec 2026: "one unified status in the video
+ * - **Status** (`ContentStatusMenu`): All statuses, Draft, Exported,
+ *   Posted and Archived, the status every row says, worked out from exports
+ *   and posts but for Archived, set by hand (content-status.md; Tyler, 9 Dec 2026: "one unified status in the video
  *   editor and the content dashboard"). Left out for a guest from Project,
  *   who has no drafts.
  *
@@ -69,6 +70,7 @@ export function ContentStatusMenu({ value, onPick }: { value: ContentStatus; onP
         { value: "draft", label: VIDEO_STATUS_LABELS.draft, icon: PencilLineIcon },
         { value: "exported", label: VIDEO_STATUS_LABELS.exported, icon: UploadIcon },
         { value: "posted", label: VIDEO_STATUS_LABELS.posted, icon: CircleCheckIcon },
+        { value: "archived", label: VIDEO_STATUS_LABELS.archived, icon: ArchiveIcon },
       ]}
     />
   )

@@ -34,7 +34,7 @@ import {
   type CarouselTextItem,
 } from "@/lib/video/carousel-schema"
 import { CAROUSEL_PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/carousel-projects"
-import { VIDEO_SORTS, VIDEO_STATUSES, type VideoSort, type VideoStatus } from "@/lib/video/project-videos"
+import { CAROUSEL_STATUSES, VIDEO_SORTS, type VideoSort, type CarouselStatus } from "@/lib/video/project-videos"
 import { adminGet, adminPost } from "@/server/guards"
 import {
   getOwnedCarouselProjectItem,
@@ -192,7 +192,7 @@ const projectIdSchema = z.object({ projectId: z.string().min(1).max(36) })
 const listSchema = projectIdSchema.extend({
   page: z.number().int().optional(),
   sort: z.enum(VIDEO_SORTS).optional(),
-  status: z.enum(VIDEO_STATUSES).optional(),
+  status: z.enum(CAROUSEL_STATUSES).optional(),
   archived: z.boolean().optional(),
   draftsFirst: z.boolean().optional(),
 })
@@ -282,7 +282,7 @@ export function listCarousels(
   options: {
     page?: number
     sort?: VideoSort
-    status?: VideoStatus
+    status?: CarouselStatus
     archived?: boolean
     draftsFirst?: boolean
   } = {}

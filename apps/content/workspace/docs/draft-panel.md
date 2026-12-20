@@ -18,9 +18,9 @@ The parts he picked are in `workspace/tasks/Content/06-one-draft-panel.md`.
 - **A finished one** (Exported or Posted) shows its posting copy's panel in
   place of this one since 16 Dec 2026, with Open in the editor, Make a
   thumbnail and Another language in its ⋮ ([archive.md](archive.md), "One
-  list"). This panel's cards follow under its Posted card
+  list"). This panel's cards follow under its Status card
   (`FinishedDraftCards`), so a finished video keeps every card a draft has.
-  Where it went out leaves out the copy whose Posted card is above it, so
+  Where it went out leaves out the copy whose Status card is above it, so
   that copy is not said twice, and still lists the video's other copies; with
   no other copy the card is not shown (Polish/15 Part 13, `postedCopyId`). A
   draft and the editor show every copy. This panel is for drafts and
@@ -44,8 +44,13 @@ other, because both boxes remember a fold under the same name.
 
 ## A video's panel
 
+An Archived video has a panel of its own, with no player, Video card, Exports
+or Share link ([archived-videos.md](archived-videos.md), "Its right panel").
+
 **Above the cards, on Content and the Editors block:** nothing of its own.
-The newest export plays at the foot of the Video card, the thumbnail is the
+The newest export plays at the foot of the Video card (on a finished video, the
+Wide or Tall copy picked at the top when it has both, or its posting copy when
+the export itself has been deleted), the thumbnail is the
 Thumbnail card, and Open in the editor and Export are in the ⋮ (Tyler, 7 Dec
 2026, moving both into the cards). With nothing to say above them either, the
 cards start right under the panel's title, with no empty band (Tyler, 7 Dec
@@ -297,6 +302,8 @@ delete").
   ([trim-to-used.md](trim-to-used.md)). Once pressed it reads "Trimming".
 - **Duplicate**, which shows the copy: on the right off the editor, in the
   editor in the editor.
+- **Archived** (an Exported or Posted video), which deletes all its video files
+  after a day and keeps its words ([archived-videos.md](archived-videos.md)).
 - **Delete** in red, which asks first and says how many exports go with it.
   Deleting in the editor goes back to the project's Content, or to the
   editor's next video for one with no project.

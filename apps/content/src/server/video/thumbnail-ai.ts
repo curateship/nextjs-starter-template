@@ -44,6 +44,7 @@ import { readStoredPicture } from "@/server/video/asset-factories/person-board"
 import { generateJson, requireGeminiKey } from "@/server/video/gemini"
 import { editPicture, keyOutGreen, readOwnedPicture } from "@/server/video/picture-edits"
 import { requireVideoBudget, videoSpendMetadata } from "@/server/video/project-spend"
+import { refuseArchivedVideo } from "@/server/video/archived-guard"
 import { getOwnedVideo, requireOwnedProjectId } from "@/server/video/project-videos"
 import { renderTimelineStills } from "@/server/video/render"
 import { videoMediaTranscripts, videoProjectVideos } from "@/server/video/schema"
@@ -285,6 +286,8 @@ export async function ideasFromVideo({
   videoId: string
 }): Promise<ThumbnailIdea[]> {
   const video = await requireVideoBudget(owner, videoId, 0)
+  // The ideas are picked from its frames, and an Archived video has none (archived-videos.md).
+  refuseArchivedVideo(video)
   const words = await videoWords(owner, video.timeline)
   if (!words.script && !words.transcript) throw new Error(IDEAS_NEED_WORDS_MESSAGE)
   const everyMs = ideaFrameStep(words.endMs)

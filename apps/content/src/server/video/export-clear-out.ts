@@ -1,4 +1,4 @@
-import { and, eq, lt } from "drizzle-orm"
+import { and, eq, lt, not } from "drizzle-orm"
 
 import type {
   ClearOutPreview,
@@ -7,6 +7,7 @@ import type {
 import type { ExportKind } from "@/lib/video/export-kinds"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { exportIsArchived } from "@/server/video/archived-guard"
 import { isLiveShare } from "@/server/video/export-shares"
 import { deleteOwnedExports } from "@/server/video/exports"
 import { videoExportShares, videoRenderJobs } from "@/server/video/schema"
@@ -24,7 +25,7 @@ import { videoExportShares, videoRenderJobs } from "@/server/video/schema"
  * editor's Exports panel. It never touches a carousel's kept exports.
  */
 
-/** Finished exports made before the cutoff, each marked shared or not. */
+/** Finished exports made before the cutoff, each marked shared or not. An Archived video's are left out: its rows are kept without their files (archived-videos.md). */
 async function findOldExports(
   userId: string,
   before: Date,
@@ -51,7 +52,8 @@ async function findOldExports(
         eq(videoRenderJobs.userId, userId),
         eq(videoRenderJobs.kind, kind),
         eq(videoRenderJobs.status, "ready"),
-        lt(videoRenderJobs.finishedAt, before)
+        lt(videoRenderJobs.finishedAt, before),
+        not(exportIsArchived('"video_render_jobs"."id"'))
       )
     )
   return rows.map((row) => ({

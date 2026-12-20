@@ -6,6 +6,7 @@ import {
   eq,
   ilike,
   inArray,
+  not,
   or,
   type SQL,
 } from "drizzle-orm"
@@ -21,6 +22,7 @@ import { FRAME_FAILED_MESSAGE } from "@/lib/video/saved-frames"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { deleteFromR2, uploadToR2 } from "@/server/media/storage"
+import { exportIsArchived } from "@/server/video/archived-guard"
 import { removeExportFiles } from "@/server/video/export-files"
 import {
   videoCarousels,
@@ -85,6 +87,8 @@ export async function listOwnedExports({
     eq(videoRenderJobs.userId, userId),
     eq(videoRenderJobs.kind, kind),
     inArray(videoRenderJobs.status, ["ready", "error", "queued", "running"]),
+    // An Archived video's have no files to play, share or download (archived-videos.md).
+    not(exportIsArchived('"video_render_jobs"."id"')),
   ]
   if (videoId) filters.push(eq(videoRenderJobs.videoId, videoId))
   const cleanedSearch = search.trim()

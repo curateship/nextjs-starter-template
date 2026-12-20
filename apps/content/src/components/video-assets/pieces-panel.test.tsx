@@ -7,6 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { PiecesPanel, type PieceItem, type PiecesAdapter } from "@/components/video-assets/pieces-panel"
+import { VIDEO_STATUSES } from "@/lib/video/project-videos"
 
 vi.mock("@/lib/toast/error-toast", () => ({
   showErrorToast: vi.fn(),
@@ -56,6 +57,7 @@ function adapter(projectId: string, list: PiecesAdapter<PieceItem>["list"]): Pie
     duplicate: async () => undefined,
     pin: async () => undefined,
     archive: nothing,
+    statuses: VIDEO_STATUSES,
     move: { otherProjects: async () => [], run: nothing, note: "" },
     deleteSummary: async () => ({ count: 0, exports: 0 }),
     remove: async () => ({ deleted_ids: [] }),

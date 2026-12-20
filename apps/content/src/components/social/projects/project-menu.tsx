@@ -5,7 +5,6 @@ import {
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
-  HardDriveIcon,
   ListChecksIcon,
   ListTodoIcon,
   Loader2Icon,
@@ -157,7 +156,6 @@ export function ProjectMenu({
   actions,
   select = null,
   jobs = null,
-  freeUp = null,
   onSaved,
   onDeleteProject,
   onTogglePause,
@@ -179,8 +177,6 @@ export function ProjectMenu({
   select?: ProjectMenuMore["select"]
   /** The network's Jobs window, after Select (Tyler, 27 Nov 2026: "Move jobs button here"). */
   jobs?: ProjectMenuMore["jobs"]
-  /** Content's Free up space for the project's finished videos (free-up-space.md, Part 24). */
-  freeUp?: ProjectMenuMore["freeUp"]
   onSaved: () => void
   onDeleteProject: () => void
   onTogglePause: () => Promise<void>
@@ -227,11 +223,6 @@ export function ProjectMenu({
       {jobs ? (
         <MenuAction icon={<ListTodoIcon className="size-4" />} onClick={then(jobs.onOpen)}>
           {jobs.waiting ? `Jobs · ${jobs.waiting}` : "Jobs"}
-        </MenuAction>
-      ) : null}
-      {freeUp ? (
-        <MenuAction icon={<HardDriveIcon className="size-4" />} onClick={then(freeUp)}>
-          Free up space
         </MenuAction>
       ) : null}
     </>

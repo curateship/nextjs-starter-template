@@ -20,7 +20,7 @@ import {
 } from "drizzle-orm/pg-core"
 
 import type { PromoSendKind, PromoSendOptions, PromoSendStatus } from "@/lib/video/promo"
-import type { SpaceFreeCopy, SpaceFreeKept, SpaceFreeStatus, VideoFreeUpPlan } from "@/lib/video/free-up-space"
+import type { SpacePressKept, SpacePressPlan, SpacePressStatus } from "@/lib/video/space-press"
 import type {
   BriefFinish,
   BriefLanding,
@@ -751,8 +751,16 @@ export const videoProjectVideos = pgTable(
     version: integer("version").notNull().default(1),
     // A pinned video sits at the top of the Videos tab whatever the sort.
     pinnedAt: timestamp("pinned_at", { withTimezone: true }),
-    // An archived video leaves the Videos tab and keeps everything.
+    // Hide in the editor's Videos list: the video leaves the list and keeps
+    // everything. Not the Archived status, which is `markedArchivedAt`.
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    // Marked Archived by hand then: already on YouTube, its video files
+    // deleted a day later (archived-videos.md, drizzle/0315). It wins over
+    // every other status.
+    markedArchivedAt: timestamp("marked_archived_at", { withTimezone: true }),
+    // The two addresses typed on an Archived video's "YouTube and cloud drive" card.
+    youtubeUrl: text("youtube_url"),
+    cloudDriveUrl: text("cloud_drive_url"),
     // In the project's Bin since then, with its exports and posts; gone for good 30 days later (0312).
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     // The most AI spending this video may reach, in cents. Null is no limit.
@@ -1884,6 +1892,9 @@ export const videoRenderJobs = pgTable(
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     errorMessage: text("error_message"),
     storagePath: text("storage_path").unique(),
+    // When the file was deleted because the video is Archived (drizzle/0315,
+    // archived-videos.md). The row stays, finished and with no file.
+    fileRemovedAt: timestamp("file_removed_at", { withTimezone: true }),
     fileSize: bigint("file_size", { mode: "number" }),
     thumbnailStoragePath: text("thumbnail_storage_path"),
     // The cover was set from the export's own frame with "Use this moment",
@@ -1941,7 +1952,7 @@ export const videoRenderJobs = pgTable(
     ),
     check(
       "video_render_jobs_ready_check",
-      sql`${table.status} <> 'ready' or ${table.storagePath} is not null`
+      sql`${table.status} <> 'ready' or ${table.storagePath} is not null or ${table.fileRemovedAt} is not null`
     ),
     check(
       "video_render_jobs_aspect_check",
@@ -2721,10 +2732,11 @@ export const videoMediaTrims = pgTable(
 )
 
 /**
- * One video's share of one press of Free up space (`drizzle/0308`,
- * `workspace/docs/free-up-space.md`): the plan the window showed, the 720p
- * copies made for it, what was kept on the way and why, and how the worker
- * got on. It prepares, waits a day with Undo, then deletes.
+ * One video's press of Archived (`drizzle/0315`,
+ * `workspace/docs/archived-videos.md`): what the window showed, what was kept
+ * on the way and why, and how the worker got on. It waits a day with Undo,
+ * then deletes. The rows of the kind "free" are Free up space's, removed on
+ * 19 Dec 2026 (`drizzle/0308` and `0316`, `workspace/docs/free-up-space.md`).
  */
 export const videoSpaceFrees = pgTable(
   "video_space_frees",
@@ -2736,13 +2748,15 @@ export const videoSpaceFrees = pgTable(
     videoId: varchar("video_id", { length: 36 })
       .notNull()
       .references(() => videoProjectVideos.id, { onDelete: "cascade" }),
-    status: varchar("status", { length: 20 }).$type<SpaceFreeStatus>().notNull().default("preparing"),
-    plan: jsonb("plan").$type<VideoFreeUpPlan>().notNull(),
+    kind: varchar("kind", { length: 10 }).$type<"free" | "archive">().notNull().default("free"),
+    status: varchar("status", { length: 20 }).$type<SpacePressStatus>().notNull().default("preparing"),
+    plan: jsonb("plan").$type<SpacePressPlan>().notNull(),
+    // Free up space's own, as is "made": its box for shared exports, and the 720p copies it made.
     includeShared: boolean("include_shared").notNull().default(false),
     // The presser's time zone, for "tomorrow at 3:40 PM" in the bell.
     timeZone: varchar("time_zone", { length: 64 }).notNull().default("UTC"),
-    made: jsonb("made").$type<SpaceFreeCopy[]>().notNull().default([]),
-    kept: jsonb("kept").$type<SpaceFreeKept[]>().notNull().default([]),
+    made: jsonb("made").$type<{ fromExportId: string; copyId: string; aspect: string; sizeBytes: number }[]>().notNull().default([]),
+    kept: jsonb("kept").$type<SpacePressKept[]>().notNull().default([]),
     freedBytes: bigint("freed_bytes", { mode: "number" }),
     problems: jsonb("problems").$type<string[]>().notNull().default([]),
     deleteAfter: timestamp("delete_after", { withTimezone: true }),
@@ -2758,6 +2772,7 @@ export const videoSpaceFrees = pgTable(
       "video_space_frees_status_check",
       sql`${table.status} in ('preparing', 'waiting', 'deleting', 'done', 'undone', 'failed')`
     ),
+    check("video_space_frees_kind_check", sql`${table.kind} in ('free', 'archive')`),
     index("ix_video_space_frees_video").on(table.videoId, table.createdAt.desc()),
     index("ix_video_space_frees_status").on(table.status, table.nextCheckAt),
     // One press at a time per video.

@@ -10,6 +10,7 @@ import {
 } from "@/components/content-app/draft-details/draft-place"
 import { DraftStandingLines, LanguagesList, VideoDraftCards, type LiveVideo } from "@/components/content-app/draft-details/video-draft-cards"
 import { useEditorBack } from "@/components/content-app/editor-back"
+import { archivedVideoPlace } from "@/lib/content-app/archived-place"
 import {
   EditorDraftDetailsContext,
   useEditorDraftDetails,
@@ -183,6 +184,8 @@ export function EditorDraftMenu({ onAnotherLanguage }: { onAnotherLanguage?: () 
   const name = useEditorVideoName()
   const back = useEditorBack()
   const navigate = useNavigate()
+  // Words only once it is Exported or Posted; a Draft can't be archived.
+  const finished = useEditorStandingWords() !== null
   return (
     <DraftMenu
       kind="video"
@@ -199,6 +202,8 @@ export function EditorDraftMenu({ onAnotherLanguage }: { onAnotherLanguage?: () 
         void saveNow().then(() => navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { video: videoId } }))
       }
       onAnotherLanguage={onAnotherLanguage}
+      // It has no files left to edit, so the editor gives way to its panel on Content (archived-videos.md).
+      onArchived={finished ? () => void navigate({ ...archivedVideoPlace(projectId, back, videoId), replace: true }) : undefined}
       languages={<EditorLanguages />}
     />
   )

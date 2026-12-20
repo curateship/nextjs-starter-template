@@ -26,7 +26,7 @@ export function CarouselDraftCards({
 }: {
   details: CarouselDraftDetails
   onChanged: () => void
-  /** The posting copy whose Posted card sits above, left out of Where it went out (Polish/15 Part 13). */
+  /** The posting copy whose Status card sits above, left out of Where it went out (Polish/15 Part 13). */
   postedCopyId?: string
 }) {
   return (

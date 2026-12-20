@@ -11,6 +11,7 @@ import { downloadThumbnailJpeg, getThumbnailErrorMessage } from "@/lib/api/video
 import type { RenderJobSummary } from "@/server/video/render-queue"
 import { shapeRatio } from "@/lib/content-app/card-shape"
 import { isNumber, keptKey, readKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
+import type { ArchiveItemView } from "@/lib/api/archive/items"
 import type { VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { mainThumbnail } from "@/lib/video/main-thumbnail"
@@ -128,15 +129,44 @@ function DownloadThumbnailButton({ thumbnailId }: { thumbnailId: string }) {
  * stopped, per export, in this browser (polish batch 3).
  */
 export function ExportPlayer({ job, poster, details }: { job: RenderJobSummary; poster: string | undefined; details: VideoDraftDetails }) {
+  return (
+    <CardPlayer
+      id={job.id}
+      src={`/api/v1/video/exports/${job.id}/file`}
+      poster={job.has_thumbnail ? `/api/v1/video/exports/${job.id}/cover` : poster}
+      download={`/api/v1/video/exports/${job.id}/file?filename=${encodeURIComponent(job.title ?? details.name)}`}
+      details={details}
+    />
+  )
+}
+
+/** A posting copy in the same place, for a video whose Wide and Tall are switched at the panel's top, or whose export is gone. */
+export function CopyPlayer({ copy, details }: { copy: Pick<ArchiveItemView, "id" | "fileUrl" | "coverUrl">; details: VideoDraftDetails }) {
+  return <CardPlayer id={copy.id} src={copy.fileUrl} poster={copy.coverUrl || undefined} download={copy.fileUrl} details={details} />
+}
+
+function CardPlayer({
+  id,
+  src,
+  poster,
+  download,
+  details,
+}: {
+  id: string
+  src: string
+  poster: string | undefined
+  download: string
+  details: VideoDraftDetails
+}) {
   const navigate = useNavigate()
   const { guest } = useDraftPlace()
-  const key = keptKey("export-player-at", useKeptOwner(), job.id)
+  const key = keptKey("export-player-at", useKeptOwner(), id)
   return (
     <div className="grid gap-2">
       <video
-        key={job.id}
-        src={`/api/v1/video/exports/${job.id}/file`}
-        poster={job.has_thumbnail ? `/api/v1/video/exports/${job.id}/cover` : poster}
+        key={id}
+        src={src}
+        poster={poster}
         controls
         playsInline
         preload="metadata"
@@ -166,8 +196,9 @@ export function ExportPlayer({ job, poster, details }: { job: RenderJobSummary; 
             <PencilLineIcon />
             Edit
           </Button>
+          {/* A posting copy's file is on the storage's own address, where a browser opens it rather than saves it, so in a tab of its own, as the ⋮'s Download. */}
           <Button asChild variant="outline" className={THUMBNAIL_BUTTON}>
-            <a href={`/api/v1/video/exports/${job.id}/file?filename=${encodeURIComponent(job.title ?? details.name)}`} download>
+            <a href={download} download {...(download.startsWith("/") ? {} : { target: "_blank", rel: "noreferrer" })}>
               <DownloadIcon />
               Download
             </a>

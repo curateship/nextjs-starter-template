@@ -117,7 +117,6 @@ import { Route as ApiV1VideoActorsActorIdImageRouteImport } from './routes/api/v
 import { Route as ApiV1VideoExportsExportIdCoverRouteImport } from './routes/api/v1/video/exports/$exportId/cover'
 import { Route as ApiV1VideoExportsExportIdFileRouteImport } from './routes/api/v1/video/exports/$exportId/file'
 import { Route as ApiV1VideoMediaMediaIdFilmstripRouteImport } from './routes/api/v1/video/media/$mediaId/filmstrip'
-import { Route as ApiV1VideoMediaMediaIdOriginalRouteImport } from './routes/api/v1/video/media/$mediaId/original'
 import { Route as ApiV1VideoMediaMediaIdWaveformRouteImport } from './routes/api/v1/video/media/$mediaId/waveform'
 import { Route as ApiV1VideoShareTokenFileRouteImport } from './routes/api/v1/video/share/$token/file'
 import { Route as ApiV1ViralDownloadSourceIdRouteImport } from './routes/api/v1/viral/download/$source/$id'
@@ -711,12 +710,6 @@ const ApiV1VideoMediaMediaIdFilmstripRoute =
     path: '/api/v1/video/media/$mediaId/filmstrip',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiV1VideoMediaMediaIdOriginalRoute =
-  ApiV1VideoMediaMediaIdOriginalRouteImport.update({
-    id: '/api/v1/video/media/$mediaId/original',
-    path: '/api/v1/video/media/$mediaId/original',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiV1VideoMediaMediaIdWaveformRoute =
   ApiV1VideoMediaMediaIdWaveformRouteImport.update({
     id: '/api/v1/video/media/$mediaId/waveform',
@@ -844,7 +837,6 @@ export interface FileRoutesByFullPath {
   '/api/v1/video/exports/$exportId/cover': typeof ApiV1VideoExportsExportIdCoverRoute
   '/api/v1/video/exports/$exportId/file': typeof ApiV1VideoExportsExportIdFileRoute
   '/api/v1/video/media/$mediaId/filmstrip': typeof ApiV1VideoMediaMediaIdFilmstripRoute
-  '/api/v1/video/media/$mediaId/original': typeof ApiV1VideoMediaMediaIdOriginalRoute
   '/api/v1/video/media/$mediaId/waveform': typeof ApiV1VideoMediaMediaIdWaveformRoute
   '/api/v1/video/share/$token/file': typeof ApiV1VideoShareTokenFileRoute
   '/api/v1/viral/download/$source/$id': typeof ApiV1ViralDownloadSourceIdRoute
@@ -954,7 +946,6 @@ export interface FileRoutesByTo {
   '/api/v1/video/exports/$exportId/cover': typeof ApiV1VideoExportsExportIdCoverRoute
   '/api/v1/video/exports/$exportId/file': typeof ApiV1VideoExportsExportIdFileRoute
   '/api/v1/video/media/$mediaId/filmstrip': typeof ApiV1VideoMediaMediaIdFilmstripRoute
-  '/api/v1/video/media/$mediaId/original': typeof ApiV1VideoMediaMediaIdOriginalRoute
   '/api/v1/video/media/$mediaId/waveform': typeof ApiV1VideoMediaMediaIdWaveformRoute
   '/api/v1/video/share/$token/file': typeof ApiV1VideoShareTokenFileRoute
   '/api/v1/viral/download/$source/$id': typeof ApiV1ViralDownloadSourceIdRoute
@@ -1069,7 +1060,6 @@ export interface FileRoutesById {
   '/api/v1/video/exports/$exportId/cover': typeof ApiV1VideoExportsExportIdCoverRoute
   '/api/v1/video/exports/$exportId/file': typeof ApiV1VideoExportsExportIdFileRoute
   '/api/v1/video/media/$mediaId/filmstrip': typeof ApiV1VideoMediaMediaIdFilmstripRoute
-  '/api/v1/video/media/$mediaId/original': typeof ApiV1VideoMediaMediaIdOriginalRoute
   '/api/v1/video/media/$mediaId/waveform': typeof ApiV1VideoMediaMediaIdWaveformRoute
   '/api/v1/video/share/$token/file': typeof ApiV1VideoShareTokenFileRoute
   '/api/v1/viral/download/$source/$id': typeof ApiV1ViralDownloadSourceIdRoute
@@ -1184,7 +1174,6 @@ export interface FileRouteTypes {
     | '/api/v1/video/exports/$exportId/cover'
     | '/api/v1/video/exports/$exportId/file'
     | '/api/v1/video/media/$mediaId/filmstrip'
-    | '/api/v1/video/media/$mediaId/original'
     | '/api/v1/video/media/$mediaId/waveform'
     | '/api/v1/video/share/$token/file'
     | '/api/v1/viral/download/$source/$id'
@@ -1294,7 +1283,6 @@ export interface FileRouteTypes {
     | '/api/v1/video/exports/$exportId/cover'
     | '/api/v1/video/exports/$exportId/file'
     | '/api/v1/video/media/$mediaId/filmstrip'
-    | '/api/v1/video/media/$mediaId/original'
     | '/api/v1/video/media/$mediaId/waveform'
     | '/api/v1/video/share/$token/file'
     | '/api/v1/viral/download/$source/$id'
@@ -1408,7 +1396,6 @@ export interface FileRouteTypes {
     | '/api/v1/video/exports/$exportId/cover'
     | '/api/v1/video/exports/$exportId/file'
     | '/api/v1/video/media/$mediaId/filmstrip'
-    | '/api/v1/video/media/$mediaId/original'
     | '/api/v1/video/media/$mediaId/waveform'
     | '/api/v1/video/share/$token/file'
     | '/api/v1/viral/download/$source/$id'
@@ -1471,7 +1458,6 @@ export interface RootRouteChildren {
   ApiV1VideoExportsExportIdCoverRoute: typeof ApiV1VideoExportsExportIdCoverRoute
   ApiV1VideoExportsExportIdFileRoute: typeof ApiV1VideoExportsExportIdFileRoute
   ApiV1VideoMediaMediaIdFilmstripRoute: typeof ApiV1VideoMediaMediaIdFilmstripRoute
-  ApiV1VideoMediaMediaIdOriginalRoute: typeof ApiV1VideoMediaMediaIdOriginalRoute
   ApiV1VideoMediaMediaIdWaveformRoute: typeof ApiV1VideoMediaMediaIdWaveformRoute
   ApiV1VideoShareTokenFileRoute: typeof ApiV1VideoShareTokenFileRoute
   ApiV1ViralDownloadSourceIdRoute: typeof ApiV1ViralDownloadSourceIdRoute
@@ -2235,13 +2221,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1VideoMediaMediaIdFilmstripRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/video/media/$mediaId/original': {
-      id: '/api/v1/video/media/$mediaId/original'
-      path: '/api/v1/video/media/$mediaId/original'
-      fullPath: '/api/v1/video/media/$mediaId/original'
-      preLoaderRoute: typeof ApiV1VideoMediaMediaIdOriginalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/v1/video/media/$mediaId/waveform': {
       id: '/api/v1/video/media/$mediaId/waveform'
       path: '/api/v1/video/media/$mediaId/waveform'
@@ -2506,7 +2485,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1VideoExportsExportIdCoverRoute: ApiV1VideoExportsExportIdCoverRoute,
   ApiV1VideoExportsExportIdFileRoute: ApiV1VideoExportsExportIdFileRoute,
   ApiV1VideoMediaMediaIdFilmstripRoute: ApiV1VideoMediaMediaIdFilmstripRoute,
-  ApiV1VideoMediaMediaIdOriginalRoute: ApiV1VideoMediaMediaIdOriginalRoute,
   ApiV1VideoMediaMediaIdWaveformRoute: ApiV1VideoMediaMediaIdWaveformRoute,
   ApiV1VideoShareTokenFileRoute: ApiV1VideoShareTokenFileRoute,
   ApiV1ViralDownloadSourceIdRoute: ApiV1ViralDownloadSourceIdRoute,

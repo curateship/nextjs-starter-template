@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import { ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
 import { carouselSlideSchema, type CarouselFormat, type CarouselSlide } from "@/lib/video/carousel-schema"
+import type { ArchivedFiles } from "@/lib/video/archived-videos"
 import type { VideoStatus } from "@/lib/video/project-videos"
 import { readThumbnailLayers, type ThumbnailDesign } from "@/lib/video/thumbnails"
 import { projectDescriptionText } from "@/lib/social/project-description"
@@ -157,6 +158,8 @@ export type ProjectParts = {
     fromRun: { runId: string; flowName: string } | null
     /** Its shape, "9:16", "16:9", "1:1" or "4:5", which its card is drawn in. */
     aspect: string
+    /** How its files stand once it is Archived (archived-videos.md); null on any other video. */
+    archivedFiles: ArchivedFiles | null
   }>
   /**
    * The project's carousels still in the carousel editor; `thumbnailUrl` is
@@ -280,6 +283,7 @@ export async function readProjectDrafts(userId: string, projectId: string, datab
       })(),
       fromRun: runOf.get(video.id) ?? null,
       aspect: shapeOf.get(video.id) ?? "",
+      archivedFiles: video.archived_files,
     })),
     carousels: carousels.carousels.map((carousel) => ({
       id: carousel.id,

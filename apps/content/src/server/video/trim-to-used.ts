@@ -26,7 +26,8 @@ import { customShellMedia, customShellNotifications } from "@/server/schema"
 import { fileCache } from "@/server/video/file-cache"
 import { requestOwnedSteadyCopy } from "@/server/video/steady-copies"
 import { steadySpan } from "@/lib/video/steady-span"
-import { writeVideoTimeline } from "@/server/video/project-videos"
+import { refuseArchivedVideo } from "@/server/video/archived-guard"
+import { getOwnedVideo, writeVideoTimeline } from "@/server/video/project-videos"
 import { videoMediaProxies, videoMediaTrims, videoProjectMedia, videoProjectVideos, type TrimPlanFile } from "@/server/video/schema"
 
 /**
@@ -57,13 +58,34 @@ export type TrimPlan = {
   running: boolean
 }
 
-/** Whether anything but this video, or this video's own saved versions, uses the file. Free up space asks the same. */
-export async function usedElsewhere(mediaId: string, videoId: string, projectId: string, db: CustomShellDb): Promise<boolean> {
+/**
+ * Whether anything but this video, or this video's own saved versions, uses the file.
+ *
+ * Archived asks it its own way (archived-videos.md): an AI clip goes, so the shot or lip sync that made it is no
+ * use elsewhere, and neither is another Archived video, or two sharing their footage would keep it for ever. Nor is
+ * one being archived in the same press (`together`). Once the day is up ("archive-delete"), another Archived video
+ * still inside its own day does count, as its Undo needs the file; whichever goes last takes it.
+ */
+export async function usedElsewhere(
+  mediaId: string,
+  videoId: string,
+  projectId: string,
+  db: CustomShellDb,
+  asking: "in use" | "archive-plan" | "archive-delete" = "in use",
+  together: string[] = []
+): Promise<boolean> {
   const quoted = `%"${mediaId}"%`
+  const archiving = asking !== "in use"
+  const playsIt = !archiving
+    ? sql`true`
+    : asking === "archive-plan"
+      ? sql`(v.marked_archived_at is null${together.length ? sql` and v.id not in (${sql.join(together.map((id) => sql`${id}`), sql`, `)})` : sql``})`
+      : sql`(v.marked_archived_at is null or exists (select 1 from video_space_frees f where f.video_id = v.id and f.kind = 'archive' and f.status = 'waiting' and f.delete_after > ${now()}))`
   const result = await db.execute(sql`
     select (
-      exists (select 1 from video_project_videos v where v.id <> ${videoId} and (v.timeline::text like ${quoted} or v.intro_media_id = ${mediaId} or v.outro_media_id = ${mediaId}))
-      or exists (select 1 from video_project_versions pv where pv.video_id <> ${videoId} and pv.timeline::text like ${quoted})
+      exists (select 1 from video_project_videos v where v.id <> ${videoId} and ${playsIt} and v.timeline::text like ${quoted})
+      or exists (select 1 from video_project_videos v where v.id <> ${videoId} and (v.intro_media_id = ${mediaId} or v.outro_media_id = ${mediaId}))
+      or exists (select 1 from video_project_versions pv join video_project_videos v on v.id = pv.video_id where pv.video_id <> ${videoId} and ${playsIt} and pv.timeline::text like ${quoted})
       or exists (select 1 from video_project_videos v where v.id = ${videoId} and (v.intro_media_id = ${mediaId} or v.outro_media_id = ${mediaId}))
       or exists (select 1 from video_projects p where p.intro_media_id = ${mediaId} or p.outro_media_id = ${mediaId})
       or exists (select 1 from video_project_media pm where pm.media_id = ${mediaId} and pm.project_id <> ${projectId})
@@ -74,7 +96,7 @@ export async function usedElsewhere(mediaId: string, videoId: string, projectId:
       or exists (select 1 from video_sound_effects where media_id = ${mediaId})
       or exists (select 1 from video_voiceovers where media_id = ${mediaId})
       or exists (select 1 from video_thumbnails where media_id = ${mediaId})
-      or exists (select 1 from video_lip_syncs where media_id = ${mediaId})
+      or exists (select 1 from video_lip_syncs l ${archiving ? sql`join video_project_videos v on v.id = l.video_id` : sql``} where l.media_id = ${mediaId} and ${archiving ? sql`l.video_id <> ${videoId} and ${playsIt}` : sql`true`})
       or exists (select 1 from video_actor_sheet_pictures where media_id = ${mediaId})
       or exists (select 1 from video_actors where image_media_id = ${mediaId} or reference_media_id = ${mediaId})
       or exists (select 1 from video_extras where image_media_id = ${mediaId})
@@ -84,7 +106,7 @@ export async function usedElsewhere(mediaId: string, videoId: string, projectId:
       or exists (select 1 from viral_vault_items where media_id = ${mediaId})
       or exists (select 1 from video_viral_videos where media_id = ${mediaId})
       or exists (select 1 from viral_videos where media_id = ${mediaId})
-      or exists (select 1 from video_ai_generations where output_media_id = ${mediaId})
+      or ${archiving ? sql`false` : sql`exists (select 1 from video_ai_generations where output_media_id = ${mediaId})`}
       or exists (select 1 from video_media_collection_items where media_id = ${mediaId})
       or exists (select 1 from video_projects where style_media_id = ${mediaId})
     ) as used
@@ -162,6 +184,7 @@ export async function trimPlan(userId: string, videoId: string, db: CustomShellD
 
 /** The press: the plan is kept and the worker cuts. Refused when there is nothing to cut or a trim is under way. */
 export async function startTrim(userId: string, videoId: string, db: CustomShellDb = defaultDb): Promise<TrimPlan> {
+  refuseArchivedVideo(await getOwnedVideo(userId, videoId, db))
   const plan = await trimPlan(userId, videoId, db)
   if (plan.running) throw new Error(TRIMMING_ALREADY)
   if (!plan.files.some((file) => !file.skipped)) throw new Error(NOTHING_TO_TRIM)

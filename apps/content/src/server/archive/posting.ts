@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm"
+import { and, asc, eq, isNull, not } from "drizzle-orm"
 
 
 import { CAPTION_NETWORKS, type ArchiveCaptions, type CaptionNetwork } from "@/lib/archive/items"
@@ -9,6 +9,7 @@ import { writeArchiveYoutubeDescription } from "@/server/social/youtube/drafts"
 import { promoAccounts } from "@/server/social/schema"
 import { queueAppPost } from "@/server/social/phone-apps/posts"
 import { actorFor, type EditorCaller } from "@/server/social/project-guests"
+import { exportIsArchived } from "@/server/video/archived-guard"
 
 import { archiveFileForUrl } from "./files"
 
@@ -99,7 +100,7 @@ export async function listArchivePicks(
   /** Pictures alone, for a YouTube thumbnail (YouTube task, part 7): no drafts wait for one. */
   pictures = false
 ): Promise<{ items: ArchiveCard[]; draftIds: string[] }> {
-  const { items } = await listArchiveItems(userId, { projectId }, db)
+  const { items } = await listArchiveItems(userId, { projectId, withoutArchived: true }, db)
   if (pictures) return { items: items.filter((item) => item.status === "ready" && item.kind === "picture"), draftIds: [] }
   const drafts = await db
     .select({ itemId: promoArchiveDrafts.itemId })
@@ -170,7 +171,7 @@ async function itemInProject(itemId: string, projectId: string, db: CustomShellD
   const [row] = await db
     .select({ id: promoArchiveItems.id })
     .from(promoArchiveItems)
-    .where(and(eq(promoArchiveItems.id, itemId), eq(promoArchiveItems.projectId, projectId)))
+    .where(and(eq(promoArchiveItems.id, itemId), eq(promoArchiveItems.projectId, projectId), not(exportIsArchived('"promo_archive_items"."video_export_id"'))))
     .limit(1)
   return Boolean(row)
 }

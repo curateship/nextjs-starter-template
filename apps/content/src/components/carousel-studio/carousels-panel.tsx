@@ -22,6 +22,7 @@ import {
 } from "@/lib/api/video/carousels"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
+import { CAROUSEL_STATUSES } from "@/lib/video/project-videos"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
@@ -64,8 +65,10 @@ export function CarouselsPanel({
     openId,
     openName,
     canChange: true,
+    statuses: CAROUSEL_STATUSES,
     list: async (query) => {
-      const loaded = await listCarousels(projectId, query)
+      // Filter offers a carousel its own statuses only, so "archived" never comes.
+      const loaded = await listCarousels(projectId, { ...query, status: query.status === "archived" ? undefined : query.status })
       return { ...loaded, items: loaded.carousels }
     },
     open,

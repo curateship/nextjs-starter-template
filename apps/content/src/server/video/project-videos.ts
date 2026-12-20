@@ -32,11 +32,14 @@ import {
 } from "@/lib/video/timeline-schema"
 import { shortName, shortTimeline } from "@/lib/video/short-from-stretch"
 import { languageCopyName, type TranslateLanguage } from "@/lib/video/translate"
+import type { ArchivedFiles } from "@/lib/video/archived-videos"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { serializeMedia } from "@/server/media/library"
 import { deleteFromR2, getPublicMediaUrl } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
+import { refuseArchivedVideo } from "@/server/video/archived-guard"
+import { archivedFilesOf } from "@/server/video/space-press"
 import { removeExportFiles } from "@/server/video/export-files"
 import { promoArchiveDrafts, promoArchiveItems } from "@/server/archive/schema"
 import { promoProjects } from "@/server/social/schema"
@@ -94,10 +97,13 @@ export type VideoItem = {
   duration_ms: number
   /** Send this back with the next save; see writeVideoTimeline. */
   version: number
-  /** Draft, Exported or Posted, worked out from its exports and posts (content-status.md). */
+  /** Draft, Exported or Posted, worked out from its exports and posts, or Archived, set by hand (content-status.md). */
   status: VideoStatus
   pinned: boolean
+  /** Hidden from the Videos tab with Hide, which deletes nothing. Not the Archived status. */
   archived: boolean
+  /** How an Archived video's files stand (archived-videos.md); null on any other video. */
+  archived_files: ArchivedFiles | null
   /** The most AI spending allowed on this video, in cents; null is no limit. */
   spend_limit_cents: number | null
   /** The first clip's picture, once the background worker has made one. */
@@ -335,7 +341,8 @@ function serializeVideo(
   row: VideoListRow,
   thumbnail: VideoThumbnail,
   source: VideoSource | null,
-  status: VideoStatus
+  status: VideoStatus,
+  archivedFiles: ArchivedFiles | null = null
 ): VideoItem {
   return {
     id: row.id,
@@ -348,6 +355,7 @@ function serializeVideo(
     status,
     pinned: row.pinnedAt !== null,
     archived: row.archivedAt !== null,
+    archived_files: archivedFiles,
     spend_limit_cents: row.spendLimitCents,
     thumbnail_url: thumbnail.url,
     thumbnail_pending: thumbnail.pending,
@@ -364,22 +372,24 @@ function serializeVideo(
   }
 }
 
-/** Rows to items, pictures, copied videos and statuses included, in three queries. */
+/** Rows to items, pictures, copied videos, statuses and the Archived ones' files included, a query each. */
 export async function serializeVideos(
   rows: VideoListRow[],
   database: CustomShellDb
 ): Promise<VideoItem[]> {
-  const [thumbnails, sources, statuses] = await Promise.all([
+  const [thumbnails, sources, statuses, archivedFiles] = await Promise.all([
     thumbnailsForVideos(rows, database),
     sourcesForVideos(rows, database),
     videoStatuses(rows.map((row) => row.id), database),
+    archivedFilesOf(rows.flatMap((row) => (row.markedArchivedAt ? [row.id] : [])), database),
   ])
   return rows.map((row) =>
     serializeVideo(
       row,
       thumbnails.get(row.id) ?? NOT_LOOKED_AT_YET,
       row.sourceViralVideoId ? (sources.get(row.sourceViralVideoId) ?? null) : null,
-      statuses.get(row.id) ?? "draft"
+      statuses.get(row.id) ?? "draft",
+      row.markedArchivedAt ? (archivedFiles.get(row.id) ?? { goAt: null, unfinished: false }) : null
     )
   )
 }
@@ -391,7 +401,7 @@ async function serializeOneVideo(row: VideoListRow, database: CustomShellDb) {
 
 function orderFor(sort: VideoSort, draftsFirst = false): SQL[] {
   // Pinned first whatever the sort, earliest pin on top, as on the projects list.
-  // The Videos tab then puts drafts, then exported, then posted, with the picked
+  // The Videos tab then puts drafts, then exported, posted and archived, with the picked
   // sort inside each (Tyler, 17 Dec 2026: "sort by exported in the bottom and
   // draft at top"). Every other reader keeps last changed first.
   const pinned = [
@@ -420,8 +430,9 @@ export type VideoListResponse = {
 }
 
 /**
- * A project's videos for the Videos tab. Archived videos are listed only
- * when asked for. The tab has no search (Tyler, 17 Dec 2026: "remove search
+ * A project's videos for the Videos tab. Hidden videos are listed only
+ * when asked for, and a guest is never shown one whose status is Archived
+ * (Features/13, "Guests don't see Archived videos"). The tab has no search (Tyler, 17 Dec 2026: "remove search
  * function").
  */
 export async function listProjectVideos({
@@ -431,6 +442,7 @@ export async function listProjectVideos({
   status,
   archived = false,
   draftsFirst = false,
+  forGuest = false,
   page = 1,
   pageSize = VIDEO_PAGE_MAX,
   database = db,
@@ -440,8 +452,9 @@ export async function listProjectVideos({
   sort?: VideoSort
   status?: VideoStatus
   archived?: boolean
-  /** Drafts, then exported, then posted, each in the sort: the Videos tab's order. */
+  /** Drafts, then exported, posted and archived, each in the sort: the Videos tab's order. */
   draftsFirst?: boolean
+  forGuest?: boolean
   page?: number
   pageSize?: number
   database?: CustomShellDb
@@ -457,6 +470,7 @@ export async function listProjectVideos({
     isNull(videoProjectVideos.deletedAt),
   ]
   if (status) filters.push(sql`(${videoStatusSql()}) = ${status}`)
+  if (forGuest) filters.push(isNull(videoProjectVideos.markedArchivedAt))
   const where = and(...filters)
   const [rows, [totals]] = await Promise.all([
     database
@@ -502,8 +516,9 @@ async function detailOf(row: VideoProjectVideoRow, database: CustomShellDb): Pro
  * for, else the one they last had open, else the first in the Videos tab's
  * own order (Tyler, 1 Nov 2026: "If its the first time the project open then
  * it would select the first video, after that it remembers the last video").
- * Archived videos are opened only when asked for by name, or when every
- * video is archived. A project with no video at all answers null, and the
+ * Hidden videos are opened only when asked for by name, or when every
+ * video is hidden. One whose status is Archived has no files to play, so it
+ * is never the one fallen back to (archived-videos.md). A project with no video at all answers null, and the
  * editor offers New video. Nothing is written here: this runs on a page
  * load, which a link can start just by being pointed at.
  */
@@ -512,6 +527,7 @@ export async function openProjectVideo({
   projectId,
   videoId,
   person,
+  forGuest = false,
   database = db,
 }: {
   userId: string
@@ -519,6 +535,8 @@ export async function openProjectVideo({
   videoId?: string
   /** Whose last video this is: `personKey` below. */
   person: string
+  /** A guest sent from Project is told an Archived video isn't there. */
+  forGuest?: boolean
   database?: CustomShellDb
 }): Promise<VideoDetail | null> {
   await requireOwnedProjectId(userId, projectId, database)
@@ -532,7 +550,7 @@ export async function openProjectVideo({
       .from(videoProjectVideos)
       .where(and(inProject, eq(videoProjectVideos.id, videoId)))
       .limit(1)
-    if (!row) throw new Error(VIDEO_NOT_FOUND_MESSAGE)
+    if (!row || (forGuest && row.markedArchivedAt)) throw new Error(VIDEO_NOT_FOUND_MESSAGE)
     return detailOf(row, database)
   }
   const [remembered] = await database
@@ -545,6 +563,7 @@ export async function openProjectVideo({
         eq(videoProjectLastVideos.person, person),
         inProject,
         isNull(videoProjectVideos.archivedAt),
+        isNull(videoProjectVideos.markedArchivedAt),
         isNull(videoProjectVideos.deletedAt)
       )
     )
@@ -553,8 +572,8 @@ export async function openProjectVideo({
   const [first] = await database
     .select()
     .from(videoProjectVideos)
-    .where(and(inProject, isNull(videoProjectVideos.deletedAt)))
-    // Not archived first, then the Videos tab's own order.
+    .where(and(inProject, isNull(videoProjectVideos.deletedAt), isNull(videoProjectVideos.markedArchivedAt)))
+    // Not hidden first, then the Videos tab's own order.
     .orderBy(sql`${videoProjectVideos.archivedAt} is not null`, ...orderFor("edited"))
     .limit(1)
   return first ? detailOf(first, database) : null
@@ -699,6 +718,7 @@ export async function duplicateVideo(
   database: CustomShellDb = db
 ): Promise<VideoItem> {
   const source = await getOwnedVideo(userId, videoId, database)
+  refuseArchivedVideo(source)
   const parsed = parseTimelineForReset(source.timeline)
   const row = await insertVideo(
     userId,
@@ -750,6 +770,7 @@ export async function makeShortVideo(
   database: CustomShellDb = db
 ): Promise<VideoItem> {
   const source = await getOwnedVideo(userId, videoId, database)
+  refuseArchivedVideo(source)
   const short = requireCanonicalTimeline(shortTimeline(requireCanonicalTimeline(timeline), pickedClipIds))
   const [made] = await database
     .select({ total: sql<number>`count(*)::int` })
@@ -777,6 +798,7 @@ export async function keepRefusedVideoTimeline(
 ): Promise<VideoItem> {
   const canonical = requireCanonicalTimeline(timeline)
   const source = await getOwnedVideo(userId, videoId, database)
+  refuseArchivedVideo(source)
   const row = await insertVideo(
     userId,
     source.projectId,
@@ -1138,6 +1160,7 @@ export async function writeVideoTimeline(
         createdAt: videoProjectVideos.createdAt,
         updatedAt: videoProjectVideos.updatedAt,
         lastEditedBy: videoProjectVideos.lastEditedBy,
+        markedArchivedAt: videoProjectVideos.markedArchivedAt,
         // Written out in full for the same reason as the picture below.
         lastKeptAt: sql`(select max(v.created_at) from video_project_versions v where v.video_id = video_project_videos.id)`.mapWith(
           videoProjectVersions.createdAt
@@ -1147,6 +1170,8 @@ export async function writeVideoTimeline(
       .where(owned)
       .for("update")
     if (!current) return undefined
+    // Said on its own, not as the clash below: another window archived it.
+    refuseArchivedVideo(current)
     const at = now()
     const reason = versionDue(current, current.lastKeptAt, at)
     if (reason) await keepVersionBeforeSave(tx, current, reason, at)
@@ -1225,6 +1250,7 @@ export async function restoreOwnedVideoVersion(
 ): Promise<ProjectTimeline> {
   const timeline = await database.transaction(async (tx) => {
     const video = await getOwnedVideo(userId, videoId, tx)
+    refuseArchivedVideo(video)
     // Read before anything is kept, because keeping one can push the oldest
     // out, and the oldest may be the one being restored.
     const { timeline } = await readOwnedVideoVersion(userId, videoId, versionId, tx)

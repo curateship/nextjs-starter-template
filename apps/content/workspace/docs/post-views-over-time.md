@@ -26,23 +26,20 @@ last, and only the newest number was known (Features task Part 2,
 
 Tyler, 4 Dec 2026, picked the "Archive item's right panel" alone.
 
-- **An Archive item's Posted card** on a project's Content, under the list of
+- **An Archive item's Status card** on a project's Content, under the list of
   where it went out: "Views, day by day", a line for each post whose views
   are read, with a key under it naming each line by network and account.
   The lines are shades of the one chart colour, every other shade when there
   are three or fewer, so two lines never look alike.
-- **Before two days of readings**, which is every item until its posts are
-  live and read, the card draws a sample week of an Instagram and a TikTok
-  post, with a dashed "Sample" badge and "Not this item's views. Its own line
-  draws here once its posts' views have been read on two different days."
-  The sample is drawn in the browser and never saved (Tyler, 4 Dec 2026:
-  "dont see the views line").
+- **Before two days of readings** there is no chart and no heading, as one day
+  draws no line. Tyler, 19 Dec 2026: "It should only show real data if there
+  is data to show". A made-up sample week was drawn there until then.
 - **The chart** is the one day-by-day line chart the X account card and a
   Medium article draw (`DayLines` in `src/components/social/day-lines.tsx`),
   so all three look and behave alike. The numbers up its side are the app's
   short counts, "3.6k, 2.7k, 1.8k, 900, 0"; they read "3600, 2700, 1800"
   until 5 Dec 2026.
-- **The Posted list** says an X post's views now too, as it said YouTube's
+- **The Status card** says an X post's views now too, as it said YouTube's
   and the phone apps'.
 
 ## The Results widget

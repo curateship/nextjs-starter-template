@@ -1,6 +1,7 @@
 import type { ArchiveItemKind } from "@/lib/archive/items"
 import { formatDate } from "@/lib/format/format-time"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
+import type { ArchivedFiles } from "@/lib/video/archived-videos"
 import type { FootageFrameRate } from "@/lib/video/footage-frame-rate"
 import type { VideoSpend } from "@/lib/video/project-spend"
 import { BEST_FRAME_SIZES, type RenderFrameRate } from "@/lib/video/render"
@@ -43,13 +44,16 @@ export type DraftArchiveCopy = {
 export type DraftExports = {
   /** The newest three, newest first: waiting, being made, failed or ready. */
   newest: RenderJobSummary[]
-  /** The newest with a file, which may be older than the newest three. */
+  /** The newest finished one, which may be older than the newest three. An Archived video's has no file any more. */
   ready: RenderJobSummary | null
   /** How many there are in all. */
   total: number
   /** Which of the newest, and of `ready`, a share link opens right now. Always empty for a guest. */
   sharedIds: string[]
 }
+
+/** What an Archived video's panel shows in place of its player and exports (archived-videos.md). */
+export type ArchivedDetails = ArchivedFiles & { youtubeUrl: string | null; cloudDriveUrl: string | null }
 
 export type VideoDraftDetails = {
   id: string
@@ -78,6 +82,8 @@ export type VideoDraftDetails = {
   /** The Flow run that saved it into the project. */
   fromRun: { runId: string; flowName: string } | null
   exports: DraftExports
+  /** Set once it is Archived; null on every other video. */
+  archived: ArchivedDetails | null
   /** The newest export with a YouTube link pasted on it, for the curve. Null for a guest and anyone but an admin. */
   youtubeExportId: string | null
   /** Archive copies of its exports. Empty for a guest. */

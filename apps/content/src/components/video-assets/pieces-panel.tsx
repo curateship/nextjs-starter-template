@@ -1,8 +1,8 @@
 import * as React from "react"
 import {
-  ArchiveIcon,
-  ArchiveRestoreIcon,
   CopyIcon,
+  EyeIcon,
+  EyeOffIcon,
   FolderInputIcon,
   FunnelIcon,
   ListChecksIcon,
@@ -61,7 +61,6 @@ import {
   VIDEO_SORT_LABELS,
   VIDEO_SORTS,
   VIDEO_STATUS_LABELS,
-  VIDEO_STATUSES,
   type VideoSort,
   type VideoStatus,
 } from "@/lib/video/project-videos"
@@ -81,15 +80,16 @@ import {
 export type PieceItem = {
   id: string
   name: string
-  /** Draft, Exported or Posted, worked out from its exports and posts; the row says it and Filter picks by it (content-status.md). */
+  /** Where it stands; the row says it and Filter picks by it (content-status.md). */
   status: VideoStatus
   pinned: boolean
+  /** Hidden from this list with Hide, which deletes nothing. Not the Archived status. */
   archived: boolean
 }
 
 export type PieceQuery = {
   sort: VideoSort
-  /** Always on here: drafts at the top, exported under them, posted last. */
+  /** Always on here: drafts at the top, then exported, posted and archived. */
   draftsFirst: true
   status?: VideoStatus
   archived: boolean
@@ -120,6 +120,10 @@ export type PiecesAdapter<T extends PieceItem> = {
   list: (query: PieceQuery) => Promise<{ items: T[]; total: number; page: number; total_pages: number }>
   /** Opens one in the editor; `inProject` when it moved to another project. */
   open: (id: string, inProject?: string) => Promise<void>
+  /** Shows one whose status is Archived, which has no files left to edit (archived-videos.md). Absent where there is no such status. */
+  openArchived?: (id: string) => Promise<void>
+  /** The statuses Filter offers: a carousel is never Archived. */
+  statuses: readonly VideoStatus[]
   /** The open piece is gone: open the project on the one it falls back to. */
   reopenProject: () => void
   rename: (id: string, name: string) => Promise<unknown>
@@ -156,7 +160,7 @@ export type PiecesAdapter<T extends PieceItem> = {
   pending?: (item: T) => boolean
   /** The header's + and what it opens; left out for a guest. */
   newButton?: React.ReactNode
-  /** More rows for a piece's menu, under Archive. */
+  /** More rows for a piece's menu, under Hide. */
   extraMenu?: (item: T, reload: () => void) => React.ReactNode
 }
 
@@ -291,9 +295,10 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
     }
   }
 
-  async function open(id: string) {
-    if (id === openId) return
-    await adapter.open(id)
+  async function open(item: T) {
+    if (item.status === "archived" && adapter.openArchived) return adapter.openArchived(item.id)
+    if (item.id === openId) return
+    await adapter.open(item.id)
   }
 
   async function run(id: string, action: () => Promise<unknown>) {
@@ -396,7 +401,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                 </div>
                 <SectionLabel>Status</SectionLabel>
                 <div className="grid px-2">
-                  {(["all", ...VIDEO_STATUSES] as const).map((status) => (
+                  {(["all", ...adapter.statuses] as const).map((status) => (
                     <ChoiceRow
                       key={status}
                       label={status === "all" ? "All statuses" : VIDEO_STATUS_LABELS[status]}
@@ -410,7 +415,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                   {([false, true] as const).map((archived) => (
                     <ChoiceRow
                       key={String(archived)}
-                      label={archived ? "Archived" : title}
+                      label={archived ? "Hidden" : title}
                       on={filters.archived === archived}
                       onSelect={() => {
                         setFilters({ ...filters, archived })
@@ -450,7 +455,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
               {filterCount
                 ? `No ${one} matches. Clear the filter to see them all.`
                 : filters.archived
-                  ? `No archived ${many} in this project.`
+                  ? `No hidden ${many} in this project.`
                   : `No ${many} in this project yet. Press + to make one.`}
             </p>
           ) : (
@@ -467,7 +472,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                           void archive(ticked, !filters.archived)
                         }}
                       >
-                        {filters.archived ? "Bring back" : "Archive"}
+                        {filters.archived ? "Show again" : "Hide"}
                       </SelectedMenuRow>
                       {adapter.move ? (
                         <SelectedMenuRow
@@ -510,7 +515,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                     renaming={renamingId === item.id}
                     extraMenu={adapter.extraMenu?.(item, reload)}
                     onTick={() => selection.toggle(item.id)}
-                    onOpen={() => void open(item.id)}
+                    onOpen={() => void open(item)}
                     onRename={() => setRenamingId(item.id)}
                     onRenamed={(name) => {
                       setRenamingId(null)
@@ -545,7 +550,9 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
           at={rowMenu}
           massSelect={{ on: selecting, onToggle: toggleSelecting }}
           items={[
-            { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(rowMenu.id, () => adapter.duplicate(rowMenu.id)) },
+            ...(items?.find((item) => item.id === rowMenu.id)?.status === "archived"
+              ? []
+              : [{ label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(rowMenu.id, () => adapter.duplicate(rowMenu.id)) }]),
             { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting([rowMenu.id]) },
           ]}
           onClose={() => setRowMenu(null)}
@@ -750,10 +757,13 @@ function PieceRow<T extends PieceItem>({
               <SquarePenIcon />
               Rename
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onDuplicate}>
-              <CopyIcon />
-              Duplicate
-            </DropdownMenuItem>
+            {/* An Archived video's files are gone, or about to go, so a copy of it would play nothing. */}
+            {item.status === "archived" ? null : (
+              <DropdownMenuItem onSelect={onDuplicate}>
+                <CopyIcon />
+                Duplicate
+              </DropdownMenuItem>
+            )}
             {onMove ? (
               <DropdownMenuItem onSelect={onMove}>
                 <FolderInputIcon />
@@ -767,8 +777,9 @@ function PieceRow<T extends PieceItem>({
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onSelect={onArchive}>
-              {item.archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
-              {item.archived ? "Bring back" : "Archive"}
+              {/* Archive and Bring back until 19 Dec 2026, when Archived became a status that deletes files. */}
+              {item.archived ? <EyeIcon /> : <EyeOffIcon />}
+              {item.archived ? "Show again" : "Hide"}
             </DropdownMenuItem>
             {extraMenu}
             <DropdownMenuItem variant="destructive" onSelect={onDelete}>

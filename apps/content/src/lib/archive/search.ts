@@ -14,7 +14,7 @@ export type ArchiveSearch = {
   q?: string
   /**
    * "views" puts the most watched first (part 24). "biggest" puts the videos
-   * that would free the most space first (free-up-space.md, Part 27).
+   * that would free the most space once Archived first (archived-videos.md).
    */
   sort?: "views" | "biggest"
   /** "source" groups items under the Video project they came from (part 25). */

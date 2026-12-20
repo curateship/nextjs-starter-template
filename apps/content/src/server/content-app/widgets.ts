@@ -94,7 +94,7 @@ export async function readDrafts(userId: string, database: CustomShellDb = defau
       .from(videoProjectVideos)
       .innerJoin(videoProjects, eq(videoProjects.id, videoProjectVideos.projectId))
       .leftJoin(promoProjects, eq(promoProjects.id, videoProjects.id))
-      .where(and(eq(videoProjects.userId, userId), isNull(videoProjectVideos.archivedAt), isNull(videoProjectVideos.deletedAt), inProject(videoProjects.isNoProject)))
+      .where(and(eq(videoProjects.userId, userId), isNull(videoProjectVideos.archivedAt), isNull(videoProjectVideos.markedArchivedAt), isNull(videoProjectVideos.deletedAt), inProject(videoProjects.isNoProject)))
       .orderBy(desc(videoProjectVideos.updatedAt))
       .limit(DRAFTS_SHOWN),
     database

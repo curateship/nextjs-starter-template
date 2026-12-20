@@ -37,6 +37,7 @@ import {
   type EditorActor,
   type EditorCaller,
 } from "@/server/video/project-guests"
+import { refuseArchivedVideo } from "@/server/video/archived-guard"
 import { getOwnedVideo, requireOwnedProjectId } from "@/server/video/project-videos"
 import { renderTimelineFrame } from "@/server/video/render"
 import { mediaStillInUse } from "@/server/video/media-in-use"
@@ -236,10 +237,11 @@ export async function listProjectThumbnails(owner: string, projectId: string, da
  */
 export async function keepFrameForBoard(
   owner: string,
-  video: Pick<VideoProjectVideoRow, "id" | "projectId" | "name" | "timeline">,
+  video: Pick<VideoProjectVideoRow, "id" | "projectId" | "name" | "timeline" | "markedArchivedAt">,
   atMs: number,
   database: CustomShellDb = db
 ) {
+  refuseArchivedVideo(video)
   const bytes = await renderTimelineFrame({ userId: owner, timeline: video.timeline, atMs })
   const media = await saveGeneratedAsset({
     userId: owner,
@@ -314,7 +316,8 @@ export async function createThumbnail({
   }
   if (!layers) {
     const frame =
-      frameAtMs === undefined || !video
+      // An Archived video has no footage to take one from, so its thumbnail starts on words.
+      frameAtMs === undefined || !video || video.markedArchivedAt
         ? null
         : await keepFrameForBoard(owner, video, frameAtMs, database).catch(
             (error) => {

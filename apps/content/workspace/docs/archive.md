@@ -2,7 +2,7 @@
 
 A project's Content is one list: its videos, carousels and thumbnails, and the
 files uploaded to it. A finished video or carousel keeps a posting copy behind
-its card, which is what the post writers post and what the Posted list counts.
+its card, which is what the post writers post and what the Status card counts.
 Until 16 Dec 2026 those copies showed as a second section, the Archive, under
 the editors' cards; the word Archive is gone from every screen since then
 (`workspace/tasks/Content/09-one-list-no-archive.md`). The code still says
@@ -25,6 +25,8 @@ The task it came from is Video's
   An Exported video with no copy yet gets one when its panel opens: the panel
   says it is getting it ready and asks every 3 seconds, and after 90 seconds
   says "It did not get ready to post. Try again." (`posting-copy-panel.tsx`).
+- **An Archived video's card** shows its own panel, with no posting copy to post
+  from, as its files are deleted ([archived-videos.md](archived-videos.md)).
 - **An old link** to a copy, `?archive=1&open=<copy id>`, opens its video's
   card.
 - **A guest** sees finished ones only, one card per video or carousel.
@@ -73,7 +75,7 @@ serve?", also outrank the code:
 - **"Own cards in the list".** Uploads and copies with no editor video keep
   their own cards.
 - **"Remove it"** (Add to project). An export lands on its card by itself; the
-  networks a draft waits in are ticked in the Posted card.
+  networks a draft waits in are ticked in the Status card.
 - **"Bin for 30 days".** Delete on a finished card bins the video or carousel
   with its exports and posts.
 - **"Same as videos".** Carousels work the same way, except they have no Move to
@@ -153,7 +155,7 @@ serve?", also outrank the code:
   had its own list and an upload had none ("Image doesnt have any right
   click at all").
   - **A video** adds Make a thumbnail, Another language, Trim to what's used
-    and Free up space.
+    and, once it is Exported or Posted, Archived.
   - **A carousel** adds Make a video, which makes it a video draft of the
     same project at the Export window's starting choices (3 seconds a slide,
     cut, no music), and Offer as template (or Stop offering as template). It
@@ -203,7 +205,7 @@ serve?", also outrank the code:
 - **The one header, left to right** ([list-header.md](list-header.md)): the
   arrow back, Content, Research and Promote; then on the right the search
   icon, the kind dropdown (All content, Videos, Shorts, Carousels, Pictures), Status
-  (All statuses, Draft, Exported, Posted; `content-kind-menu.tsx`,
+  (All statuses, Draft, Exported, Posted, Archived; `content-kind-menu.tsx`,
   [content-status.md](content-status.md)), Filter, Grid and
   List, Add, and the project's ⋮ (`content-app.md`, "A project's own page").
   Select is the first action on the ⋮'s General tab, and ticks the drafts,
@@ -307,7 +309,7 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
   fails, as a carousel's does.
 - **No Add to project.** Its window, and the editor's buttons that opened it,
   went on 16 Dec 2026 (Tyler: "Remove it"). The networks a draft waits in are
-  ticked in the copy's Posted card instead ([send-to-promo.md](send-to-promo.md)).
+  ticked in the copy's Status card instead ([send-to-promo.md](send-to-promo.md)).
 - **No project, no Archive.** A video in the person's No project
   ([editors-block.md](editors-block.md)) has no Archive, so its exports stay in
   the editor only.
@@ -333,22 +335,26 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
   `src/components/content-app/covered-panel.tsx`; the draft panel, this
   panel, YouTube's two and X's frame drew a plain header until 28 Nov 2026).
 - **Body:**
-  - the video played, the carousel swiped a slide at a time, or the picture shown;
+  - the carousel swiped a slide at a time, the picture shown, or an uploaded
+    video played. A video made in the editor plays once, at the foot of its
+    Video card ([draft-panel.md](draft-panel.md)), and not up here too (Tyler,
+    19 Dec 2026: "we already have the video in the video card"). A guest has
+    no Video card, so theirs plays up here;
   - Caption from the editor, the caption sent with it;
-  - **Posted**, which lists every post made from the item and the drafts waiting
-    for it, then its views day by day, a line for each post whose views are
-    read ([post-views-over-time.md](post-views-over-time.md)).
+  - **Status** ("Posted" until 19 Dec 2026), which lists every post made from
+    the item and the drafts waiting for it, then its views day by day, a line
+    for each post whose views are read on two days or more ([post-views-over-time.md](post-views-over-time.md)).
   - **The cards reach the panel's edges** when Settings → Styling → Panel cards
     is set to edge to edge, and sit one under the next with no space between,
     as on every other right panel. The body uses the shared 15px side space
     (`PANEL_GUTTER`), which tells the cards how far to reach; until 1 Dec 2026 it
     had a plain 12px, so the cards stopped short of the edges (Tyler: "not edge
     to edge").
-- **Shapes.** A video with a wide and a tall copy shows Wide and Tall tabs over
-  the player; each shows that copy. Posted lists the posts of every copy of
+- **Shapes.** A video with a wide and a tall copy shows Wide and Tall tabs at
+  the top; each shows that copy, and the Video card plays it. Status lists the posts of every copy of
   the video, newest first, so a post from the tall one shows on the wide one's
   tab too.
-- **Draft waiting in** sits in the Posted card: a tick box for each network the
+- **Draft waiting in** sits in the Status card: a tick box for each network the
   project uses that keeps drafts (Instagram, TikTok, LinkedIn, and X for a
   picture). Ticking one leaves a draft there, unticking takes it away unless
   it was used (`setItemDrafts`). A guest reads them as a line.
@@ -363,7 +369,8 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
     video's card Move to moves the video, with its language copies,
     thumbnails and posting copies; a carousel's card has none. Copy to went on
     16 Dec 2026 (Tyler: "Keep Move to, drop Copy to"). Then Open in the
-    editor, Download, Download as PDF, Pin to the top and Delete in red, with
+    editor, Archived on a video's card
+    ([archived-videos.md](archived-videos.md)), Download, Download as PDF, Pin to the top and Delete in red, with
     no lines between. In the Bin, Put back and Delete for good take the place
     of Pin and Delete.
   - **Captions**, once the item is ready and not in the Bin: one box per
@@ -393,12 +400,12 @@ are in `src/server/archive/shared-files.ts`.
   points at it. Deleting an item for good deletes the export's file only once
   no export and no other item uses it. A media library file is never deleted
   by the Archive.
-- **Free up space** points the items at the 720p export's file, and deletes
-  any copy an item kept from before 16 Dec ([free-up-space.md](free-up-space.md)).
+- **Archiving the video** deletes the export's file and any copy an item kept
+  from before 16 Dec ([archived-videos.md](archived-videos.md)).
 - **Size and dollars a month** leaves shared files out: that room is the
   export's.
-- **Items made before 16 Dec** keep their own copies until Free up space or a
-  newer export replaces them.
+- **Items made before 16 Dec** keep their own copies until a newer export
+  replaces them.
 
 ## How a send from Video arrives
 
@@ -471,7 +478,7 @@ moment is not caught.
   - X lists pictures only.
   - YouTube lists videos only, and its From the project under the Thumbnail box lists pictures only
     ([YouTube](youtube/youtube-module.md)). A YouTube upload shows on the item's
-    Posted list with its link and views, and its views count in Most viewed.
+    Status card with its link and views, and its views count in Most viewed.
   - Write captions writes a YouTube description too, on a video only, in the
     project's first YouTube channel's voice, from the item's words and subtitles.
   - A pick fills the file, its caption for that network (or the caption from Video)
@@ -479,7 +486,7 @@ moment is not caught.
 - **Archive files count as the person's own.** Every network checks that a file is
   this person's own, and an archive file passes that check
   (`src/server/archive/files.ts`).
-- **Drafts.** Networks ticked in a copy's Posted card leave a draft. The post
+- **Drafts.** Networks ticked in a copy's Status card leave a draft. The post
   writer shows "A draft is waiting" with Use it. The draft is used once a
   post from that item goes out on that network.
 - **Warnings** (`src/lib/archive/fit.ts`) say when a wide video goes to TikTok or
@@ -494,7 +501,7 @@ moment is not caught.
   on its own phone. Each one is checked on its own, so one refusal never stops the
   rest.
 - **Posted marks.** A post made from an archive file remembers its item. When it goes
-  out, the item's Posted list shows it, and the item and the video or carousel it was
+  out, the item's Status card shows it, and the item and the video or carousel it was
   exported from both read Posted ([content-status.md](content-status.md)).
 - **Write captions** writes one caption per network. It uses the voice of the
   project's first account on that network, within that network's limits. A network

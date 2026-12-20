@@ -224,7 +224,7 @@ phone that stopped part-way may already have uploaded it.
   The app sets no thumbnail and no tags at upload, so a thumbnail asked for
   comes back as not set. YouTube makes a tall short video a Short by itself.
 - **Done:** the video's link off YouTube, the row turns Posted, and the
-  Archive item's Posted list shows it.
+  Archive item's Status card shows it.
 - **Subtitles:** in a browser, the video's own subtitles and each language
   copy's go up as caption tracks once it is posted, and the row says how many
   ([subtitles.md](subtitles.md)).

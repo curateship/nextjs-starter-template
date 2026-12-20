@@ -43,8 +43,11 @@ and its timeline but a project can have hundreads of content."
   Project has their own last video.
 - **The address:** `/admin/video-editor/<project>?video=<video>`. An address
   with no `?video=` opens the remembered one, so every old link still works.
-- **Archived videos:** opened only when named in the address, or when every
-  video in the project is archived.
+- **Hidden videos:** opened only when named in the address, or when every
+  video in the project is hidden.
+- **Archived videos** never open here, as their files are deleted. Pressing
+  one, or an old link to one, shows it on the project's Content
+  ([archived-videos.md](archived-videos.md)).
 - **A project with no video left:** opening it writes nothing. It shows "has
   no videos" with a New video button, which asks for a name first. Opening never makes a row, because a
   link can load a page just by being pointed at.
@@ -70,11 +73,11 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   and replace that slot with mass select ... and remove the select text in
   the bottom"). A guest, or an empty list, gets no Select.
 - **Filter:** the funnel opens a menu drawn as the Media tab's: Sort (Last
-  edited, Newest, Name), Status (All statuses, Draft, Exported, Posted,
+  edited, Newest, Name), Status (All statuses, Draft, Exported, Posted, Archived,
   [content-status.md](content-status.md)) and Show (Videos
-  or Archived), each with a tick on the one picked, and Clear filters under a
+  or Hidden), each with a tick on the one picked, and Clear filters under a
   line once one is set. Pinned videos stay on top whatever the sort. Under
-  them, drafts come first, then exported videos, then posted ones, each group
+  them, drafts come first, then exported videos, then posted, then Archived ones, each group
   in the picked sort (Tyler, 17 Dec 2026: "sort by exported in the bottom and
   draft at top"). The tab asks for it with `draftsFirst` (`orderFor` in
   `src/server/video/project-videos.ts`); everything else that reads a
@@ -106,8 +109,10 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   right click to delete and mass select", of this list too). Mass select
   turns on the tick boxes, as the header's Select does. A guest gets the browser's own
   menu.
-- **A row's menu:** Rename, Duplicate, Move to project, Pin, Archive (or Bring
-  back), Send to Promo, and Delete. It held the three hand-set statuses
+- **A row's menu:** Rename, Duplicate, Move to project, Pin, Hide (or Show
+  again), Send to Promo, and Delete. Hide only takes the row out of the list
+  and deletes nothing; it read Archive until 19 Dec 2026, when Archived became
+  a status of its own. An Archived video's row has no Duplicate. It held the three hand-set statuses
   until 9 Dec 2026, when the status became worked out
   ([content-status.md](content-status.md)). Send to Promo sends
   the video's newest finished export ([send-to-promo.md](send-to-promo.md)),
@@ -120,7 +125,7 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
 - **Move to project:** lists your other projects. The video's history,
   exports and briefs go with it. Its first frames and AI shots stay with the
   old project. Clips already on its timeline keep playing.
-- **Mass select:** Select in the header. Ticked videos can be archived,
+- **Mass select:** Select in the header. Ticked videos can be hidden,
   moved or deleted in one press.
 - **Delete:** says how many videos and exports go, and that first frames, AI
   shots and the media library stay.

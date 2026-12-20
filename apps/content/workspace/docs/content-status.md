@@ -1,8 +1,8 @@
-# Content status: Draft, Exported, Posted
+# Content status: Draft, Exported, Posted, Archived
 
 Every video and carousel has one status, and the video editor and a
 project's Content both say the same one. Nobody sets it by hand: it follows
-from what happened to the video.
+from what happened to the video. Archived is the one exception.
 
 Tyler, 9 Dec 2026: "WHat it needs is one unified status in the video editor
 and the content dashboard". His picks the same day: the words Draft, Exported
@@ -19,7 +19,12 @@ tag is removed from the menu, the code and the database.
   count, and neither does a copy in the Bin. This is the same count the
   Archive's "Posted" list uses.
 
-A carousel follows the same rule through its own exports. A thumbnail has no
+- **Archived** is set by hand on an Exported or Posted video, and deletes its
+  video files a day later ([archived-videos.md](archived-videos.md)). It wins
+  over the other three. Undo, inside the day, gives back the one it had.
+
+A carousel follows the same rule through its own exports, and can't be
+Archived. A thumbnail has no
 export of its own, so it is always Draft.
 
 An Archive copy is an export, so it is never Draft: it says **Exported** until
@@ -33,12 +38,14 @@ copy's version.
 ## Where it shows
 
 - **The video editor's Videos list:** each row says its length, then its
-  status as a chip: Draft on yellow, Exported on green, Posted on grey (Tyler,
+  status as a chip: Draft on yellow, Exported on green, Posted on grey, Archived
+  on blue (Tyler,
   17 Dec 2026: "put the status into chip ui. draft with yellow bg. exported
   with green bg."). `StatusChip` is in `src/components/video-assets/status-chip.tsx`, its
   colours, `STATUS_CHIP_COLOURS`, in `src/lib/video/status-chip-colours.ts`.
   The list's Filter has Status: All statuses, Draft,
-  Exported, Posted. The Carousels list does the same. The open video's row
+  Exported, Posted, Archived. The Carousels list does the same, without
+  Archived. The open video's row
   changes from Draft to Exported the moment its export finishes: the list
   reads itself again whenever the header's words beside the name change.
 - **The editor's header**, beside the video's name, gives the detail:
@@ -46,6 +53,7 @@ copy's version.
   ([draft-panel.md](draft-panel.md)).
 - **A project's Content:** the status tag on a card's picture is in the same
   colours as the editor's chips, Draft yellow, Exported green, Posted grey,
+  Archived blue,
   on a solid background so it reads on any picture (Polish/15 Part 14). A
   video's card and its List row say "Exported ·
   Edited 2 hours ago"; a finished video's posting copies fold into that one
@@ -56,7 +64,7 @@ copy's version.
   posted." A draft's card also changes
   while its panel is open: when the panel sees the video's standing change,
   such as an export finishing, the list beside it reads again. The
-  Status dropdown has All statuses, Draft, Exported and Posted. Picking one
+  Status dropdown has All statuses, Draft, Exported, Posted and Archived. Picking one
   shows the cards with that status, so Draft shows no uploads. It is kept in the address as `stage` and remembered
   in this browser, as before. A link kept with the old `stage=published`
   opens on All statuses.

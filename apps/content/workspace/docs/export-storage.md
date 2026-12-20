@@ -27,9 +27,10 @@ on both pages, and each page only ever counts, lists or deletes its own kind.
 - **Deleting a carousel:** removes none of its exports. Its kept
   exports stay, file, cover and share link, and their rows say "Carousel
   deleted". That is the opposite of a project, because the task asked for it.
-- **Free up space:** deletes a finished video's Best and 4K exports and its
-  older exports after making a 720p copy of each shape's finished one, with
-  every link moved onto the copy (free-up-space.md).
+- **Archived:** deletes the file of every export of the video and keeps the
+  rows, which then have no `storage_path` and a `file_removed_at`
+  ([archived-videos.md](archived-videos.md)). Such a row is in no list, can't
+  be shared, and is passed over by Clearing out.
 - **What is never removed:** pictures saved from an export with Save as a
   picture. Each one is a separate copy in your media library and stays until
   you delete it there.

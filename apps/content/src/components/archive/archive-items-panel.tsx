@@ -23,7 +23,7 @@ import { getPartsErrorMessage, loadProjectParts } from "@/lib/api/content-app/pr
 import { getEditorsErrorMessage, newThumbnailIn } from "@/lib/api/content-app/editors"
 import { formatRelativeTime } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
-import { getFreeUpErrorMessage, loadFreeUpSizes } from "@/lib/api/video/free-up-space"
+import { getArchivedErrorMessage, loadArchiveSizes } from "@/lib/api/video/archived-videos"
 import { getRouteErrorMessage, loadProjectRoutes } from "@/lib/api/video/route"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { WalksMap } from "@/components/content-app/walks-map"
@@ -225,17 +225,19 @@ export function ArchiveItemsPanel({
         .filter((draft) => !search.stage || draft.status === search.stage)
         .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
     : []
-  // Biggest first: the videos that would free the most space come first, the rest after in the usual order
-  // (free-up-space.md, Part 27). The Archive's own copies keep theirs.
+  // Biggest first: the videos that would free the most space once Archived come first, the rest after in the usual
+  // order (archived-videos.md). The Archive's own copies keep theirs.
   const biggest = search.sort === "biggest" && canManage
   const draftVideoIds = biggest ? listedDrafts.filter((draft) => draft.kind === "video").map((draft) => draft.id) : []
-  const sizes = useLoad(() => (draftVideoIds.length ? loadFreeUpSizes(draftVideoIds) : Promise.resolve(null)), getFreeUpErrorMessage, {
+  const sizes = useLoad(() => (draftVideoIds.length ? loadArchiveSizes(draftVideoIds) : Promise.resolve(null)), getArchivedErrorMessage, {
     keys: [biggest, draftVideoIds.join(",")],
   })
   const sizeOf = (draft: ContentDraft) => (draft.kind === "video" ? (sizes.data?.[draft.id] ?? 0) : -1)
   const drafts = biggest && sizes.data ? [...listedDrafts].sort((a, b) => sizeOf(b) - sizeOf(a)) : listedDrafts
   // Opened under Status Draft, the editor's back button returns there.
   const openDraft = (draft: ContentDraft) => {
+    // An Archived video has no files left for the editor: its panel is all there is to open (archived-videos.md).
+    if (draft.status === "archived") return onPickDraft?.(draft.id)
     const from = search.stage === "draft" ? { from: "drafts" as const } : {}
     if (draft.kind === "carousel") void navigate({ to: "/admin/video-carousels/$projectId", params: { projectId }, search: { carousel: draft.id, ...from } })
     else if (draft.kind === "thumbnail") void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { thumbnail: draft.id } })
@@ -299,7 +301,13 @@ export function ArchiveItemsPanel({
   const walkRoutes = walks.data?.mapsKey ? walks.data.routes : []
   const mapShown = mapChoice === "on" && walkRoutes.length > 0
   // Told again only when what the right panel would show of it changes.
-  const pickedDraft = pickedDraftId ? (drafts.find((draft) => draft.id === pickedDraftId) ?? null) : null
+  // An Archived one shows whatever the filters say, as it was sent here by the editor, or archived just now under
+  // Status Exported.
+  const pickedDraft = pickedDraftId
+    ? (drafts.find((draft) => draft.id === pickedDraftId) ??
+      (withDrafts && parts.data ? projectDrafts(parts.data, ["video"]).find((draft) => draft.id === pickedDraftId && draft.status === "archived") : null) ??
+      null)
+    : null
   const panelDraft = pickedDraft ?? drafts[0] ?? null
   // A finished one's panel is its posting copy's, the wide one first (Tyler, 16 Dec 2026: "Right panel, like an
   // Archive item"); a Draft keeps the draft panel.
@@ -321,8 +329,10 @@ export function ArchiveItemsPanel({
     // The key holds everything shown of the draft, and whether it was picked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panelDraftKey, search.stage, onPanelDraft])
-  // Ticked videos, for Free up space in the "N selected" menu (free-up-space.md, Part 25).
-  const tickedVideos = drafts.filter((draft) => draft.kind === "video" && selectedDrafts.has(draftKey(draft))).length
+  // Ticked videos, for Archived in the "N selected" menu (archived-videos.md). One Archived already is passed over, and
+  // a Draft is not counted: the window says why it stays as it is.
+  const tickedVideos = drafts.filter((draft) => draft.kind === "video" && draft.status !== "archived" && selectedDrafts.has(draftKey(draft)))
+  const toArchive = tickedVideos.filter((draft) => draft.status !== "draft").length
   function clearTicks() {
     setSelected(new Set())
     setSelectedDrafts(new Set())
@@ -459,14 +469,18 @@ export function ArchiveItemsPanel({
                       Move {selectedDrafts.size ? `${selected.size} ${plural(selected.size, "item")} ` : ""}to the Bin
                     </SelectedMenuRow>
                   ) : null}
-                  {tickedVideos ? (
+                  {toArchive ? (
                     <SelectedMenuRow
                       onClick={() => {
                         menu.close()
-                        draftActions.askToFreeUp(drafts.filter((draft) => selectedDrafts.has(draftKey(draft))))
+                        draftActions.askToArchive(tickedVideos, () => {
+                          // Select hides each card's status, so it goes too and Archived shows.
+                          clearTicks()
+                          setSelecting(false)
+                        })
                       }}
                     >
-                      Free up space on {tickedVideos} {plural(tickedVideos, "video")}
+                      Archived · {toArchive} {plural(toArchive, "video")}
                     </SelectedMenuRow>
                   ) : null}
                   {selectedDrafts.size ? (
@@ -549,7 +563,6 @@ export function ArchiveItemsPanel({
         // tab here instead", then "Merge Carousels into projects").
         end={
           <ProjectMenuButton
-            freeUp={canManage && showDrafts ? () => draftActions.askToFreeUp({ projectId }) : null}
             extraTabs={
               canManage
                 ? [

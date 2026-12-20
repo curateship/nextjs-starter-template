@@ -11,6 +11,7 @@ import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { customShellMedia } from "@/server/schema"
 import { promoAccounts } from "@/server/social/schema"
 import { getOwnedCarouselDetail } from "@/server/video/carousels"
+import { archivedFilesOf } from "@/server/video/space-press"
 import { listOwnedExports } from "@/server/video/exports"
 import { listLiveSharedExportIds } from "@/server/video/export-shares"
 import { clipFootage } from "@/server/video/footage"
@@ -48,7 +49,8 @@ export type DraftReader = { userId: string; guest: boolean; admin: boolean }
 async function draftExports(
   reader: DraftReader,
   filter: { videoId: string } | { carouselId: string },
-  database: CustomShellDb
+  database: CustomShellDb,
+  archived = false
 ): Promise<DraftExports> {
   const { serializeRenderJob } = await import("@/server/video/render-queue")
   const owner = and(
@@ -57,8 +59,8 @@ async function draftExports(
       ? and(eq(videoRenderJobs.kind, "video"), eq(videoRenderJobs.videoId, filter.videoId))
       : and(eq(videoRenderJobs.kind, "carousel"), eq(videoRenderJobs.carouselId, filter.carouselId))
   )
-  let newest: DraftExports["newest"]
-  let total: number
+  let newest: DraftExports["newest"] = []
+  let total = 0
   if ("videoId" in filter) {
     const list = await listOwnedExports({ userId: reader.userId, videoId: filter.videoId, pageSize: NEWEST_EXPORTS, database })
     newest = list.exports
@@ -73,9 +75,10 @@ async function draftExports(
     newest = rows.map((row) => serializeRenderJob(row))
     total = counted?.total ?? 0
   }
-  // The newest finished one may be older than the newest three, after a few failed tries.
+  // The newest finished one may be older than the newest three, after a few failed tries. An Archived video lists
+  // none, and its newest finished one still answers What AI made.
   let ready = newest.find((job) => job.status === "ready") ?? null
-  if (!ready && total > newest.length) {
+  if (!ready && (archived || total > newest.length)) {
     const [row] = await database
       .select()
       .from(videoRenderJobs)
@@ -224,7 +227,7 @@ export async function readVideoDraftDetails(
         .where(and(eq(videoFlowRuns.userId, reader.userId), eq(videoFlowRuns.videoId, video.id)))
         .limit(1)
         .then((rows) => rows[0] ?? null),
-      draftExports(reader, { videoId: video.id }, database),
+      draftExports(reader, { videoId: video.id }, database, video.markedArchivedAt !== null),
       allExportIds(reader.userId, { videoId: video.id }, database),
       // The curve is the site's channel's, an admin's alone (`retention-curve.md`).
       reader.admin && !reader.guest
@@ -258,6 +261,7 @@ export async function readVideoDraftDetails(
     ])
 
   const wentOut = await archiveCopies(reader, exportIds, database)
+  const archivedFiles = await archivedFilesOf(video.markedArchivedAt ? [video.id] : [], database)
   const youtubeChannels = reader.guest ? 0 : await projectYoutubeChannels(reader.userId, video.projectId, database)
   const rates = new Map(footage.map((row) => [row.media_id, row.frame_rate]))
   // A file the footage read did not answer for has nothing coming, as in the editor.
@@ -285,6 +289,9 @@ export async function readVideoDraftDetails(
     copies,
     fromRun: run,
     exports,
+    archived: video.markedArchivedAt
+      ? { ...(archivedFiles.get(video.id) ?? { goAt: null, unfinished: false }), youtubeUrl: video.youtubeUrl, cloudDriveUrl: video.cloudDriveUrl }
+      : null,
     youtubeExportId: youtube,
     wentOut,
     youtubeChannels,

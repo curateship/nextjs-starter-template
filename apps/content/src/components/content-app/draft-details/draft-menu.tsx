@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CopyIcon, HardDriveIcon, ImagePlusIcon, LanguagesIcon, Loader2Icon, PencilLineIcon, ScissorsIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import { ArchiveIcon, CopyIcon, ImagePlusIcon, LanguagesIcon, Loader2Icon, PencilLineIcon, ScissorsIcon, Trash2Icon, UploadIcon } from "lucide-react"
 
 import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
 import { MenuAction } from "@/components/shared/folding-menu"
@@ -8,8 +8,7 @@ import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
 import { MoveToRow } from "@/components/content-app/draft-details/move-to-row"
 import { useTrimToUsed } from "@/components/content-app/draft-details/use-trim-to-used"
-import { freeUpRowLabel, useFreeUpSpace } from "@/components/content-app/free-up-space"
-import { loadFreeUpPlans, type VideoFreeUpPlan } from "@/lib/api/video/free-up-space"
+import { useArchiveVideo } from "@/components/content-app/use-archive-video"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { deleteCarousels, duplicateCarousel, getCarouselErrorMessage, loadCarouselDeleteSummary, renameCarousel } from "@/lib/api/video/carousels"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
@@ -62,10 +61,9 @@ const ACTIONS = {
  * - **Trim to what's used** (video), which cuts its files down to the parts
  *   it uses after a window says how much it frees and asks (Features task
  *   Part 7, `workspace/docs/trim-to-used.md`).
- * - **Free up space** (video), which deletes its originals and its Best and
- *   4K exports and keeps the 720p copies, after a window says what goes. The
- *   row says how much it frees, read as the menu opens, or when a press
- *   waiting its day goes, and then opens Undo (`workspace/docs/free-up-space.md`).
+ * - **Archived** (a finished video), above Delete, which deletes all its video
+ *   files and keeps its words after a window says what goes
+ *   (`workspace/docs/archived-videos.md`).
  * - A carousel has no Move to: it stays in the project it was made in
  *   (Tyler, 27 Nov 2026: "Remove it"). A guest sent from Project gets no menu.
  */
@@ -84,6 +82,7 @@ export function DraftMenu({
   onAnotherLanguage,
   languages,
   move,
+  onArchived,
 }: {
   kind: Kind
   id: string
@@ -106,6 +105,8 @@ export function DraftMenu({
   languages?: React.ReactNode
   /** A video on Content: Move to, from this project, and what happens once it has gone. */
   move?: { projectId: string; onMoved: () => void }
+  /** An Exported or Posted video: it can be archived, and what happens once it has been. */
+  onArchived?: () => void
 }) {
   const actions = ACTIONS[kind]
   const [open, setOpen] = React.useState(false)
@@ -113,24 +114,7 @@ export function DraftMenu({
   const [deleting, setDeleting] = React.useState<string | null>(null)
   const trim = useTrimToUsed()
   const trimStarted = trim.started(id)
-  // The Free up space row's words, read each time the menu opens (Part 17).
-  const [freePlan, setFreePlan] = React.useState<VideoFreeUpPlan | null>(null)
-  const [freeReads, setFreeReads] = React.useState(0)
-  const free = useFreeUpSpace({ onChanged: () => setFreeReads((count) => count + 1) })
-  React.useEffect(() => {
-    if (!open || kind !== "video") return
-    let cancelled = false
-    loadFreeUpPlans({ videoIds: [id] }).then(
-      (plans) => {
-        if (!cancelled) setFreePlan(plans[0] ?? null)
-      },
-      // The row keeps its plain words; pressing it says what failed.
-      () => undefined
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [open, kind, id, freeReads])
+  const archive = useArchiveVideo({ onChanged: () => onArchived?.() })
   /** A row that opens a window of its own: focus stays with that window rather than going back to the ⋮. */
   const handedOff = React.useRef(false)
 
@@ -223,15 +207,6 @@ export function DraftMenu({
             {trimStarted ? "Trimming" : "Trim to what's used"}
           </MenuAction>
         ) : null}
-        {kind === "video" ? (
-          <MenuAction
-            icon={free.busy || (freePlan?.running && freePlan.running.status !== "waiting") ? <Loader2Icon className="size-4 motion-safe:animate-spin" /> : <HardDriveIcon className="size-4" />}
-            disabled={busy || free.busy}
-            onClick={() => free.ask({ videoIds: [id] }, { saveFirst, onAsked: () => setOpen(false) })}
-          >
-            {freeUpRowLabel(freePlan?.videoId === id ? freePlan : null)}
-          </MenuAction>
-        ) : null}
         <MenuAction
           icon={busy ? <Loader2Icon className="size-4 animate-spin" /> : <CopyIcon className="size-4" />}
           disabled={busy}
@@ -246,6 +221,15 @@ export function DraftMenu({
         >
           Duplicate
         </MenuAction>
+        {onArchived ? (
+          <MenuAction
+            icon={archive.busy ? <Loader2Icon className="size-4 motion-safe:animate-spin" /> : <ArchiveIcon className="size-4" />}
+            disabled={busy || archive.busy}
+            onClick={() => archive.ask([id], { saveFirst, onAsked: () => setOpen(false) })}
+          >
+            Archived
+          </MenuAction>
+        ) : null}
         <MenuAction
           icon={<Trash2Icon className="size-4" />}
           destructive
@@ -283,7 +267,7 @@ export function DraftMenu({
         ]}
       />
       {trim.dialog}
-      {free.dialog}
+      {archive.dialog}
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(next) => {

@@ -15,6 +15,7 @@ import type { LinkImportSource } from "@/lib/video/link-imports"
 import type { MediaJobStage } from "@/lib/video/media-preparation"
 import type { HdrKind } from "@/lib/video/hdr"
 import { collectionIdsByMedia } from "@/server/video/media-collections"
+import { putOriginalBack } from "@/server/video/freed-originals"
 import { linkSourcesByMedia } from "@/server/video/link-imports"
 import { requeueFailedPlaybackJobs } from "@/server/video/media-workers"
 import { videoPlaybackUrl } from "@/server/video/media-urls"
@@ -472,7 +473,6 @@ export async function attachMediaToScope(
       .limit(1)
     if (!project) throw new Error(PROJECT_NOT_FOUND_MESSAGE)
     // The same file as one Free up space deleted the original of puts that original back (free-up-space.md).
-    const { putOriginalBack } = await import("@/server/video/free-up-space")
     if (await putOriginalBack(userId, scope.id, mediaId, database)) return
     const createdAt = now()
     await database

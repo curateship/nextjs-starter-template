@@ -20,7 +20,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   that name Content and never the old apps (Add to project, Make a draft),
   and the three apps retired.
 - [post-views-over-time.md](post-views-over-time.md) — a post's views kept
-  one reading a day, the line on an Archive item's Posted card, and views on
+  one reading a day, the line on an Archive item's Status card, and views on
   the Results widget.
 - [record-menu.md](record-menu.md) — how every record ⋮ is drawn: tabs, the
   record's grey group of rows, then its actions, no lines.
@@ -28,8 +28,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   Projects goes back to the exact page last open, each left panel row and
   project tab reopens on its own place, lists keep their scroll, the editors
   their picks, and every window its picks and half-typed words until sent.
-- [content-status.md](content-status.md) — the one status, Draft, Exported
-  or Posted, that the editor's lists and a project's Content both say,
+- [content-status.md](content-status.md) — the one status, Draft, Exported,
+  Posted or Archived, that the editor's lists and a project's Content both say,
   worked out from exports and posts.
 - [draft-panel.md](draft-panel.md) — a draft's right panel, the same cards
   on a project's Content tab and in its editor with nothing picked: where it
@@ -273,10 +273,12 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [trim-to-used.md](trim-to-used.md) — Trim to what's used in a video's ⋮:
   each of its files cut down to the parts it uses, with a few seconds either
   side, after a window says how much storage that frees.
-- [free-up-space.md](free-up-space.md) — Free up space: a finished video's
-  originals and Best and 4K exports deleted after a day's wait with Undo,
-  keeping its 720p copies, from a video's ⋮, ticked videos, a project's ⋮ or
-  Settings → Storage, and how to put an original back.
+- [free-up-space.md](free-up-space.md) — Free up space, removed on 19 Dec 2026:
+  how the files it left as 720p only work, and how to put an original back.
+- [archived-videos.md](archived-videos.md) — Archived: a finished video
+  already on YouTube, or several ticked at once, has every video file deleted after a day with Undo, keeps
+  its words, thumbnail and posts, and gets a card for its YouTube and cloud
+  drive addresses.
 - [scene-splits.md](scene-splits.md) — Split at scene changes in a video
   clip's right-click menu: the clip cut at every shot change as one Undo.
 - [hdr-footage.md](hdr-footage.md) — HDR footage from iPhones and Android

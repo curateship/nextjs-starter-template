@@ -193,6 +193,9 @@ The file's times fit the file that was exported (Part 9,
   part's edge is cut too.
 - **The words are always the video's as they are now,** so fixing a typo after
   exporting needs no new export.
+- **An Archived video** ([archived-videos.md](archived-videos.md)) still
+  downloads the same file, as its export's row stays when the export's file
+  goes. Its lines can't be changed.
 - **Clips moved since:** when the picture's cuts differ from that export's,
   the tab says the times may no longer fit and to export again.
 - **How the intro is known:** the render keeps an "Intro" record at 0:00 in

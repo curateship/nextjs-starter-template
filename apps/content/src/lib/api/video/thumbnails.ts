@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { getAiToolErrorMessage } from "@/lib/api/video/ai-tools"
 import { CAROUSEL_MEDIA_MISSING_MESSAGE } from "@/lib/video/carousel-schema"
+import { VIDEO_ARCHIVED_MESSAGE } from "@/lib/video/archived-videos"
 import { PICTURE_EDIT_NOT_FOUND_MESSAGE } from "@/lib/video/picture-edits"
 import { FRAME_FAILED_MESSAGE } from "@/lib/video/saved-frames"
 import {
@@ -71,6 +72,7 @@ const KNOWN_MESSAGES = new Set([
   TEMPLATE_NEEDS_PROJECT_MESSAGE,
   TEXT_STYLE_NOT_FOUND_MESSAGE,
   STOCK_GUEST_MESSAGE,
+  VIDEO_ARCHIVED_MESSAGE,
 ])
 
 export function getThumbnailErrorMessage(error: unknown) {
@@ -255,6 +257,7 @@ const frameFn = createServerFn({ method: "POST" })
     const { userId } = await actorForVideo(context.caller, data.videoId)
     const video = await getOwnedVideo(userId, data.videoId)
     return keepFrameForBoard(userId, video, data.atMs).catch((error) => {
+      if (error instanceof Error && error.message === VIDEO_ARCHIVED_MESSAGE) throw error
       console.error("Taking a frame for the board failed", error)
       throw new Error(FRAME_FAILED_MESSAGE)
     })
