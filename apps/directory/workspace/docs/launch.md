@@ -116,6 +116,14 @@ menu down to this Mac. The deploy-app skill has the rest.
 
 ## Owed on the live site
 
+- **The map key:** the map is switched on for Eat Drink Toronto, but no Map
+  display key is saved, so visitors get the plain grid. It goes in Settings →
+  Directory → Map on the live site. Checked 21 Dec 2026.
+- **Seven sample pins:** 11:59 Bar:Café, 12 Tables, 43 Down, 7 Numbers
+  EGLINTON, 850 Degrees, 99 Sushi and TONO by Akira Back Toronto came to live
+  with made-up pins, all at longitude -79.383. They are 0.4 to 15 km off, so
+  distance search puts them in the wrong place. The 21 Dec 2026 fill skipped
+  them because they already had a pin.
 - **Junk emails:** run `npm run drop:junk-emails` against the live database,
   then again with `--write` (`junk-emails.md`).
 
@@ -132,3 +140,4 @@ eatdrinktoronto.com.
 | Date | Commit | Deployments | Notes |
 | --- | --- | --- | --- |
 | 24 Nov 2026 | `590bff661` | web `tajdpvgqxck1sldly2nghdgo` (27 min), worker `yfrp6s5a2pjuju2yflzkjalc` (35 min), web restart `2spvupmfsqhgfzcm6z7hhdx7` | First launch. Health `{"status":"ok"}` on both addresses. 0160 and 0161 applied on the website's first boot. Admin password set by `create-admin.mjs`, four AI keys copied, left menu already the same. Photos moved to the `directory` bucket and the web restarted. Playwright drew the Toronto home page, `/directory` and `/directory/12-tables` with every picture loaded and no console errors, then signed in on directory.barelycompany.com and opened the dashboard and Settings with no console errors. Owed: sending from eatdrinktoronto.com (Resend plan), and pasting the email settings key again in live Settings if one was saved on the laptop. |
+| 21 Dec 2026 | `757517720` | web `dwrvri2uys46ekicpr9lxxo1` (11 min), worker `khidxzxv6nvn9l0ogbl3ozkf` (10 min) | 183 commits and 0164 to 0174. Health `{"status":"ok"}`, left menu already the same. Then 3,169 empty map pins filled from the City of Toronto's list: 896 of 930 published listings have a pin, 6 of them sample ones. Playwright drew the home page, `/directory`, a listing and a distance search with no console errors. The live admin was not signed in to. |

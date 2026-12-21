@@ -54,7 +54,7 @@ The Types row sits after Categories on the Listings dashboard, at
 
 - `drizzle/0173_cms_listing_types.sql`: the `directory_listing_types` table and
   `directory_listings.type_id`, which empties itself when its type is deleted.
-  It is owed on live until the next deploy runs it.
+  Live has had it since 21 Dec 2026.
 - `src/lib/directory/listing-types.ts`: the colours and the longest name.
 - `src/server/directory/listing-types.ts`: making, changing, copying and
   deleting a type. `setListingsType` in `src/server/directory/listings.ts`

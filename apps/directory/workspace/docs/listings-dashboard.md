@@ -368,11 +368,11 @@ and Views ("move these back into the 3 dot dropdown"), and Where it appears.
   - A pin placed by hand is never moved, and one taken off by hand stays off
     until the address changes. `located_for` on the listing holds the address
     its pin came from. `src/server/directory/listing-pin.ts` has the rule.
-    `drizzle/0174_cms_listing_pin_from_address.sql` adds it, and it is owed on
-    live until the next deploy runs it.
+    `drizzle/0174_cms_listing_pin_from_address.sql` adds it, and live has
+    had it since 21 Dec 2026.
   - Eat Drink Toronto's old listings were filled from the City of Toronto's
     free address list on 21 Dec 2026 (Tyler: "download the city's list and fill
-    them in"), on the local database only. `npm run pin:listings-from-city-list
+    them in", then "deploy and fill on live"): 3,169 on each database. `npm run pin:listings-from-city-list
     -- --site <subdomain> --list <address-points-4326.csv> --dry-run` shows
     what it would do, and without `--dry-run` it saves. The file is "Address
     Points (Municipal)" on open.toronto.ca. It fills only listings with no pin,

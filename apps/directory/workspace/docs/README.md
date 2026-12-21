@@ -16,12 +16,12 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   (Listings, Categories, Types, Custom fields, Guides, the queues, Featured
   plans, Placements, Saved lists, Outreach), the six queues in the ⋮ of
   Listings' header, the left page and its blocks, the open listing's lines,
-  how a map pin fills in from the street address (0174 owed on live), the
+  how a map pin fills in from the street address, the
   right-click and Select menus, records that save themselves, and where the
   old Listings pages' addresses go.
 - `listing-types.md` — a listing's Type, such as Restaurant or Dentist: the
   Types row where a site makes its own list, giving one listing or many a type,
-  and what deleting a type does (0173 owed on live).
+  and what deleting a type does.
 - `shell-integration.md` — shell updates, storage settings, CMS extensions, site branding
   and the database and worker commands needed after an update.
 - `directory-saves-featured-outreach.md` — saved collections, featured
