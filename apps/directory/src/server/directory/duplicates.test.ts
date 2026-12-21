@@ -6,6 +6,7 @@ import { MERGE_ERRORS } from "@/lib/directory/listing-duplicates"
 import { now, uuid } from "@/server/auth/security"
 import {
   duplicatePairCount,
+  duplicatesOfListing,
   listDuplicatePairs,
   markNotDuplicate,
   mergedSpotNote,
@@ -76,6 +77,24 @@ async function place(
   )
   return (await findListing(on, listing.id, database))!
 }
+
+describe("the open listing's Looks like line", () => {
+  it("agrees with the Duplicates row for a pair, a pair marked not a duplicate, and no pair", async () => {
+    const first = await place("The Luigi's Pizza & Pasta", "575 College St, Toronto")
+    const second = await place("Luigis Pizza and Pasta", "575 College St, Toronto")
+    const alone = await place("Sea Breeze Cafe", "12 Queen St, Toronto")
+
+    const [pair] = (await listDuplicatePairs(site, {}, database)).pairs
+    expect(await duplicatesOfListing(site, first.id, database)).toEqual([{ pairId: pair!.id, title: second.title }])
+    expect(await duplicatesOfListing(site, second.id, database)).toEqual([{ pairId: pair!.id, title: first.title }])
+    expect(await duplicatesOfListing(site, alone.id, database)).toEqual([])
+    expect(await duplicatesOfListing(other, first.id, database)).toEqual([])
+
+    const admin = await insertUser(database)
+    await markNotDuplicate(site, [first.id, second.id], admin.id, database)
+    expect(await duplicatesOfListing(site, first.id, database)).toEqual([])
+  })
+})
 
 describe("which listings pair up", () => {
   it("pairs a close name at the same street address, and never a chain's other branches or a food hall's counters", async () => {

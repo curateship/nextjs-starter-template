@@ -21,6 +21,8 @@ export type BulkRecordChange =
     }
   /** Events only: the free featured switch an admin sets by hand. */
   | { kind: "featured"; featured: boolean }
+  /** Listings only: what kind of place each is, or null for none. */
+  | { kind: "type"; typeId: string | null }
 
 export type BulkChange = {
   /** The records that changed. */
@@ -67,7 +69,7 @@ export function noBulkChange(): BulkChange {
 
 /**
  * The four dashboards hand their action bar the same change object, and each
- * screen's door takes only the actions that screen offers. These two narrow it
+ * screen's door takes only the actions that screen offers. These narrow it
  * on the way. A change a screen never shows reaching its door is a caller bug,
  * so it is said out loud rather than quietly dropped.
  */
@@ -80,11 +82,20 @@ export function withoutFeatured(
   return change
 }
 
+export function withoutType<Change extends BulkRecordChange>(
+  change: Change
+): Exclude<Change, { kind: "type" }> {
+  if (change.kind === "type") {
+    throw new Error("Only a listing has a type.")
+  }
+  return change as Exclude<Change, { kind: "type" }>
+}
+
 export function statusOnly(
   change: BulkRecordChange
 ): Extract<BulkRecordChange, { kind: "status" }> {
   if (change.kind !== "status") {
-    throw new Error("A deal has no categories and no featured flag.")
+    throw new Error("A deal has no categories, no type and no featured flag.")
   }
   return change
 }
@@ -99,7 +110,7 @@ export function statusOnly(
  */
 export function bulkChangeVerb(
   change: BulkRecordChange,
-  /** The chosen category's name. Only read for a category change. */
+  /** The chosen category's or type's name. Not read for the other two. */
   categoryName: string
 ): string {
   if (change.kind === "status") {
@@ -107,6 +118,9 @@ export function bulkChangeVerb(
   }
   if (change.kind === "featured") {
     return change.featured ? "featured" : "taken off the featured list"
+  }
+  if (change.kind === "type") {
+    return change.typeId ? `set to ${categoryName}` : "set to no type"
   }
   return change.mode === "replace"
     ? `filed under ${categoryName} only`

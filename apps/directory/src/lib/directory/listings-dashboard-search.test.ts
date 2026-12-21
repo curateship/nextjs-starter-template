@@ -32,6 +32,7 @@ describe("a site's dragged row order", () => {
       "outreach",
       "listings",
       "categories",
+      "types",
       "fields",
       "guides",
       "promotions",

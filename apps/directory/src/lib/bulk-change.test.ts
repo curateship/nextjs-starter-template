@@ -7,6 +7,7 @@ import {
   RECORD_IS_GONE,
   statusOnly,
   withoutFeatured,
+  withoutType,
 } from "@/lib/bulk-change"
 import { describeBulkResult } from "@/lib/format/bulk-result"
 
@@ -112,6 +113,11 @@ describe("what happened, in words", () => {
     ).toBe("filed under Cafés only")
   })
 
+  it("names the type, or says there is none", () => {
+    expect(bulkChangeVerb({ kind: "type", typeId: "x" }, "Dentist")).toBe("set to Dentist")
+    expect(bulkChangeVerb({ kind: "type", typeId: null }, "")).toBe("set to no type")
+  })
+
   it("avoids 'unfeatured', which nobody says", () => {
     expect(bulkChangeVerb({ kind: "featured", featured: false }, "")).toBe(
       "taken off the featured list"
@@ -147,6 +153,12 @@ describe("narrowing a change to what a screen offers", () => {
       kind: "status",
       status: "draft",
     })
+  })
+
+  it("refuses a type anywhere but listings", () => {
+    expect(() => withoutType({ kind: "type", typeId: null })).toThrow("Only a listing has a type")
+    expect(withoutFeatured({ kind: "type", typeId: "x" })).toEqual({ kind: "type", typeId: "x" })
+    expect(withoutType({ kind: "status", status: "draft" })).toEqual({ kind: "status", status: "draft" })
   })
 
   it("refuses anything but publishing on deals", () => {

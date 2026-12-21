@@ -49,7 +49,7 @@ column of checkboxes on 25 Sep 2026.
 - **Closing the box clears the search**, so the next open is the whole list
   rather than the last search still narrowing it.
 - **Nothing about the saved data changed.** The same `category_relationships`
-  rows are written, and the listing's Primary category, now in its ⋮, still
+  rows are written, and the listing's primary category, the starred one in this box, still
   has to be one of the chosen ones.
 - **The wheel works in here because the shell makes it work.** A window cancels
   every wheel turn outside its own content, and this list is a popover, so

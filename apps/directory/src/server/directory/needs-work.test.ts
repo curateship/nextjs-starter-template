@@ -1,8 +1,9 @@
 import { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
+import { listingGaps } from "@/lib/directory/needs-work"
 import { createCategory } from "@/server/directory/categories"
-import { createListing, setListingCategories, updateListing } from "@/server/directory/listings"
+import { categoriesForListing, createListing, findListing, setListingCategories, updateListing } from "@/server/directory/listings"
 import { listNeedsWork, needsWorkCount } from "@/server/directory/needs-work"
 import { createTestDatabase, insertWorkspace, type TestDatabase } from "@/server/test-support"
 
@@ -34,6 +35,47 @@ async function published(title: string, on = site) {
   await updateListing(on, listing.id, { status: "published" }, database)
   return listing
 }
+
+/** The open listing's own answer, from the same fields its panel holds. */
+async function gapsOnThePanel(id: string) {
+  const listing = (await findListing(site, id, database))!
+  const links = await categoriesForListing(site, id, database)
+  return listingGaps({ ...listing, categories: links.length })
+}
+
+describe("the open listing's amber lines", () => {
+  it("name the same gaps as the row, one at a time, and none on a draft", async () => {
+    const listing = await published("Bare Cafe")
+    const category = await createCategory(site, { name: "Brunch" }, database)
+    const steps: (() => Promise<unknown>)[] = [
+      () => Promise.resolve(),
+      // A half-filled day and an empty paragraph still count as missing.
+      () =>
+        updateListing(
+          site,
+          listing.id,
+          { hours: { monday: { open: "09:00", close: "" } }, body: { type: "doc", content: [{ type: "paragraph" }] } },
+          database
+        ),
+      () => updateListing(site, listing.id, { featuredImage: "https://example.test/a.jpg" }, database),
+      () => updateListing(site, listing.id, { hours: HOURS }, database),
+      () => updateListing(site, listing.id, { body: WRITE_UP }, database),
+      () => setListingCategories(site, listing.id, [category.id], null, database),
+    ]
+    const counts: number[] = []
+    for (const step of steps) {
+      await step()
+      const row = (await listNeedsWork(site, {}, database)).listings.find((each) => each.id === listing.id)
+      const panel = await gapsOnThePanel(listing.id)
+      expect(panel).toEqual(row?.gaps ?? [])
+      counts.push(panel.length)
+    }
+    expect(counts).toEqual([4, 4, 3, 2, 1, 0])
+
+    const draft = await createListing(site, { title: "Draft Cafe" }, database)
+    expect(await gapsOnThePanel(draft.id)).toEqual([])
+  })
+})
 
 describe("the Needs work row", () => {
   it("names each gap of a published listing, leaves out drafts and complete listings, and lets a fixed gap go", async () => {

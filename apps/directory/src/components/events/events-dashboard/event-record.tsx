@@ -662,7 +662,7 @@ function EventForm({
                   </PickRow>
                 </PickGroup>
 
-                <CustomFieldGroups noun="event" sections={data.customSections} values={customValues} onChange={setCustomValues} />
+                <CustomFieldGroups sections={data.customSections} values={customValues} onChange={setCustomValues} />
 
                 <PickGroup
                   title="Publishing"

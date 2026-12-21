@@ -8,6 +8,7 @@ import {
   categoryRelationships,
   directoryCustomSections,
   directoryListings,
+  directoryListingTypes,
   directorySettings,
   LISTING_CONTENT_TYPE,
 } from "@/server/directory/schema"
@@ -80,6 +81,25 @@ export async function copyDirectoryWorkspace({
         layout: section.layout,
         fields: section.fields,
         displayOrder: section.displayOrder,
+        createdAt: at,
+        updatedAt: at,
+      }))
+    )
+  }
+
+  // The site's types too, for the same reason: a copy starts with the kinds of
+  // place its listings can be.
+  const sourceTypes = await database
+    .select()
+    .from(directoryListingTypes)
+    .where(eq(directoryListingTypes.workspaceId, sourceWorkspaceId))
+  const typeIds = new Map(sourceTypes.map((type) => [type.id, uuid()]))
+  if (sourceTypes.length) {
+    await database.insert(directoryListingTypes).values(
+      sourceTypes.map((type) => ({
+        ...type,
+        id: typeIds.get(type.id)!,
+        workspaceId: newWorkspaceId,
         createdAt: at,
         updatedAt: at,
       }))
@@ -169,9 +189,11 @@ export async function copyDirectoryWorkspace({
         hours: listing.hours,
         latitude: listing.latitude,
         longitude: listing.longitude,
+        locatedFor: listing.locatedFor,
         contactLinks: listing.contactLinks,
         body: listing.body,
         customValues: listing.customValues,
+        typeId: listing.typeId ? (typeIds.get(listing.typeId) ?? null) : null,
         createdAt: at,
         updatedAt: at,
       }))

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, StarIcon, XIcon } from "lucide-react"
 
 import {
   Popover,
@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Input } from "@/components/ui/input"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Category } from "@/lib/api/directory/categories"
 import { cn } from "@/lib/utils"
 
@@ -23,6 +24,10 @@ import { cn } from "@/lib/utils"
  * A child keeps its parent's name in front of it, as "Neighbourhood ›
  * Yorkville". The indentation that used to say whose child it was is gone the
  * moment a search shows one row out of the middle of the tree.
+ *
+ * `primary` puts a star beside each ticked category, and the filled one is
+ * the primary. Only the listing passes it: an event and a post have no
+ * primary category.
  */
 export function CategoryCombobox({
   idPrefix,
@@ -30,6 +35,7 @@ export function CategoryCombobox({
   checked,
   disabled,
   onToggle,
+  primary,
 }: {
   /** Keeps the field's `id` unique to its form. */
   idPrefix: string
@@ -38,6 +44,8 @@ export function CategoryCombobox({
   checked: ReadonlySet<string>
   disabled?: boolean
   onToggle: (categoryId: string) => void
+  /** The primary category, and choosing another. Null when the starred one is clicked again. */
+  primary?: { id: string | null; onChange: (categoryId: string | null) => void }
 }) {
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
@@ -107,6 +115,7 @@ export function CategoryCombobox({
                   key={option.id}
                   className="flex h-6 max-w-full items-center gap-1 rounded-md bg-secondary pr-1 pl-2 text-xs text-secondary-foreground"
                 >
+                  {primary?.id === option.id ? <StarIcon className="size-3 shrink-0 fill-current" aria-label="Primary" /> : null}
                   <span className="truncate">{option.name}</span>
                   {/* Not a <button>: this sits inside the trigger button, and
                       a button inside a button is not valid HTML. Hidden from a
@@ -156,13 +165,13 @@ export function CategoryCombobox({
             <div role="listbox" aria-multiselectable="true" className="grid">
               {matches.map((option) => {
                 const isChosen = checked.has(option.id)
-                return (
+                const row = (
                   <button
                     key={option.id}
                     type="button"
                     role="option"
                     aria-selected={isChosen}
-                    className="flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
+                    className="flex min-h-8 min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
                     style={
                       // Only while showing the whole tree. A search prints one
                       // row from the middle of it, and an indent there points
@@ -180,6 +189,27 @@ export function CategoryCombobox({
                       <CheckIcon className="size-4 shrink-0 text-muted-foreground" />
                     ) : null}
                   </button>
+                )
+                if (!primary || !isChosen) return row
+                const starred = primary.id === option.id
+                return (
+                  <div key={option.id} role="presentation" className="grid grid-cols-[minmax(0,1fr)_auto] items-center">
+                    {row}
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          aria-pressed={starred}
+                          aria-label={`Primary category: ${option.name}`}
+                          className="flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground"
+                          onClick={() => primary.onChange(starred ? null : option.id)}
+                        >
+                          <StarIcon className={cn("size-4", starred && "fill-current text-foreground")} />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>{starred ? "The primary category" : "Make it the primary category"}</TooltipContent>
+                    </Tooltip>
+                  </div>
                 )
               })}
             </div>

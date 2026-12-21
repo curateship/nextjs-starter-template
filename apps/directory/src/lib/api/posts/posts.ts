@@ -13,6 +13,7 @@ import {
 } from "@/lib/api/bulk-change-input"
 import {
   withoutFeatured,
+  withoutType,
   type BulkChange,
   type BulkRecordChange,
 } from "@/lib/bulk-change"
@@ -250,5 +251,5 @@ export function changePosts(
   ids: string[],
   change: BulkRecordChange
 ): Promise<BulkChange> {
-  return changePostsFn({ data: { ids, change: withoutFeatured(change) } })
+  return changePostsFn({ data: { ids, change: withoutType(withoutFeatured(change)) } })
 }

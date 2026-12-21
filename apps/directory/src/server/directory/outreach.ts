@@ -77,6 +77,42 @@ const contactEmailSql = sql`(
 /** The same shape `looksLikeEmail` insists on, in Postgres' own regex dialect. */
 const EMAIL_SHAPE = "^[^[:space:]@]+@[^[:space:]@.]+[.][^[:space:]@]+$"
 
+/**
+ * The Outreach row's rule, as the two tables its query starts from: a
+ * published listing on this site that nobody owns, whose contact links hold a
+ * real email address. The row and the open listing's "Not claimed" line both
+ * read it from here, so the line never opens a listing the row leaves out.
+ *
+ * Written out rather than built with the query builder because of the
+ * lateral join the row adds: the builder renders a bare `${column}` without
+ * its table in a single-table select, which silently matches the wrong column.
+ */
+function reachableListings(workspaceId: string, listingId: string | null = null) {
+  return sql`candidate as (
+      select l.id, l.title, l.slug, ${contactEmailSql} as email
+      from directory_listings l
+      where l.workspace_id = ${workspaceId}
+        and l.status = 'published'
+        and (${listingId}::text is null or l.id = ${listingId})
+        and not exists (
+          select 1 from directory_claims c
+          where c.listing_id = l.id
+            and c.workspace_id = ${workspaceId}
+            and c.status = 'approved'
+        )
+    ),
+    reachable as (
+      select c.* from candidate c
+      where c.email is not null and c.email ~ ${EMAIL_SHAPE}
+    )`
+}
+
+/** Whether this listing is on the Outreach row, so its owner can be invited from there. */
+export async function isOnOutreach(workspaceId: string, listingId: string, database: CustomShellDb = db): Promise<boolean> {
+  const result = await database.execute(sql`with ${reachableListings(workspaceId, listingId)} select 1 from reachable limit 1`)
+  return result.rows.length > 0
+}
+
 /** One row of the ready list, as Postgres hands it back. */
 type ReadyRow = {
   id: string
@@ -123,27 +159,8 @@ export async function outreachListings(
   const search = options.search?.trim()
   const pattern = search ? `%${search}%` : null
 
-  // Written out rather than built with the query builder because of the
-  // lateral join: the builder renders a bare `${column}` without its table in
-  // a single-table select, which silently matches the wrong column. Every name
-  // below carries its alias, so there is nothing to get wrong.
   const result = await database.execute(sql`
-    with candidate as (
-      select l.id, l.title, l.slug, ${contactEmailSql} as email
-      from directory_listings l
-      where l.workspace_id = ${workspaceId}
-        and l.status = 'published'
-        and not exists (
-          select 1 from directory_claims c
-          where c.listing_id = l.id
-            and c.workspace_id = ${workspaceId}
-            and c.status = 'approved'
-        )
-    ),
-    reachable as (
-      select c.* from candidate c
-      where c.email is not null and c.email ~ ${EMAIL_SHAPE}
-    )
+    with ${reachableListings(workspaceId)}
     select
       r.id, r.title, r.slug, r.email,
       o.created_at as sent_at,

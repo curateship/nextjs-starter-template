@@ -25,6 +25,10 @@ closed listing has no page to improve.
   and it is remembered with the row's other filters.
 - **No Mass select.** Nobody fills these in bulk, so there is nothing to tick
   rows for.
+- **The open listing shows the same gaps in amber**, here and on the Listings
+  row (Tyler's pick, 21 Dec 2026): Hours, Write-up and Categories read None in
+  amber, and the photos row says No photo. A draft or closed listing keeps the
+  ordinary grey None.
 - **The right-click menu** opens the listing on the Listings row.
 - **The right panel is the listing itself**, the same record the Listings row
   opens, so a gap is filled where it is seen. The record saves itself. Once
@@ -43,8 +47,10 @@ Tyler's rule, 24 Nov 2026: "Only gaps they can fix".
 
 ## Where it is in the code
 
-- `src/lib/directory/needs-work.ts`: the four gaps, their words, and
-  `hasNoPhoto` for My listings.
+- `src/lib/directory/needs-work.ts`: the four gaps, their words,
+  `listingGaps` for the open listing's amber lines, and `hasNoPhoto` for My
+  listings. `needs-work.test.ts` holds `listingGaps` and the row's query to the
+  same answer.
 - `src/server/directory/needs-work.ts`: the query and the pill's count.
 - `src/components/directory/listings-dashboard/sections/needs-work-section.tsx`:
   the row.
@@ -54,5 +60,5 @@ Tyler's rule, 24 Nov 2026: "Only gaps they can fix".
 1. Open `http://localhost:3015/admin/listings?section=needsWork`. 87 of Eat
    Drink Toronto's local listings are in it, nearly all for opening hours.
 2. Filter → Missing → A photo leaves Eataly Ristorante alone.
-3. Open a listing, add its opening hours in the ⋮'s Hours tab, and wait for
-   Saved. The row leaves the list.
+3. Open a listing, add its opening hours on the Hours line, which is amber,
+   and wait for Saved. The line turns black. The row leaves the list.

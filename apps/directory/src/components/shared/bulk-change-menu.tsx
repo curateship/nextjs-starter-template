@@ -2,6 +2,7 @@ import * as React from "react"
 import { ChevronDownIcon, Loader2Icon } from "lucide-react"
 
 import { CategoryCombobox } from "@/components/directory/category-combobox"
+import { ListingTypeChip } from "@/components/directory/listing-type-chip"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { Button } from "@/components/ui/button"
 import {
@@ -37,6 +38,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import type { Category } from "@/lib/api/directory/categories"
+import type { ListingType } from "@/lib/api/directory/listing-types"
 import type { BulkRecordChange } from "@/lib/bulk-change"
 import { categoryTreeOrder } from "@/lib/directory/category-tree"
 import { plural } from "@/lib/format/plural"
@@ -47,7 +49,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * already worked this way.
  *
  * Deleting forty rows was one press; moving forty rows into a new category was
- * forty windows opened and saved. The actions here are the four that are one
+ * forty windows opened and saved. The actions here are the five that are one
  * field each, so each can be said in a sentence and confirmed before it runs.
  *
  * Every action asks first, and the question names the count and the exact
@@ -59,8 +61,11 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * menu is absent altogether while no row is ticked.
  */
 
+/** The Set a type window's "None", which takes the type off. */
+const NO_TYPE = "none"
+
 /**
- * The Change actions' questions and the category window, without the
+ * The Change actions' questions, and the category and type windows, without the
  * button that opens them, for a screen whose "N selected" menu lists the
  * actions itself: the Listings dashboard's (Tyler, 18 Nov 2026: "Match
  * design pattern of the shell 1 to 1"). `BulkChangeMenu` below is the same
@@ -72,6 +77,7 @@ export function useBulkChangeAsk({
   many,
   busy,
   categories,
+  types = [],
   onRun,
 }: {
   /** How many rows are ticked. Nothing renders at zero. */
@@ -87,6 +93,8 @@ export function useBulkChangeAsk({
    * has none, which drops the action from the menu.
    */
   categories: Category[] | null
+  /** Listings only: the site's types, for the Set a type window. */
+  types?: ListingType[]
   /** Events only: the free featured switch an admin sets by hand. */
   canFeature?: boolean
   /** Resolves true when the change went through, which is when a window closes. */
@@ -102,6 +110,10 @@ export function useBulkChangeAsk({
   const [categoryOpen, setCategoryOpen] = React.useState(false)
   const [categoryId, setCategoryId] = React.useState<string | null>(null)
   const [mode, setMode] = React.useState<"add" | "replace">("add")
+  const [typeOpen, setTypeOpen] = React.useState(false)
+  /** The type picked, `NO_TYPE` for none of them, or "" until one is. */
+  const [typeId, setTypeId] = React.useState("")
+  const typeName = types.find((type) => type.id === typeId)?.name
 
   const rows = React.useMemo(
     () => (categories ? categoryTreeOrder(categories) : []),
@@ -143,6 +155,10 @@ export function useBulkChangeAsk({
         setCategoryId(null)
         setMode("add")
         setCategoryOpen(true)
+      },
+      type: () => {
+        setTypeId("")
+        setTypeOpen(true)
       },
     },
     windows: (
@@ -271,6 +287,83 @@ export function useBulkChangeAsk({
               {mode === "replace"
                 ? `Replace the categories on ${these}`
                 : `Add ${chosenName || "it"} to ${these}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Its own confirmation too, for the same reason. */}
+      <Dialog
+        open={typeOpen}
+        onOpenChange={(open) => {
+          if (!busy) setTypeOpen(open)
+        }}
+      >
+        <DialogContent variant="admin" className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Set a type on {these}</DialogTitle>
+            <DialogDescription>
+              One type, on every ticked row. It replaces the type a {one} has
+              now, because each one has a single type.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <Card size="sm">
+              <CardHeader>
+                <CardTitle>The type</CardTitle>
+                <CardDescription>
+                  {types.length
+                    ? `A ${one} that already has it is counted as unchanged rather than as a failure.`
+                    : "This site has no types yet. Make them in the Types row."}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-2">
+                <Label htmlFor="bulk-type">Type</Label>
+                <Select value={typeId} disabled={busy} onValueChange={setTypeId}>
+                  <SelectTrigger id="bulk-type" className="w-full">
+                    <SelectValue placeholder="Choose a type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {types.map((type) => (
+                      <SelectItem key={type.id} value={type.id}>
+                        <ListingTypeChip type={type} />
+                      </SelectItem>
+                    ))}
+                    <SelectItem value={NO_TYPE}>None</SelectItem>
+                  </SelectContent>
+                </Select>
+              </CardContent>
+            </Card>
+          </DialogBody>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setTypeOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (!typeId) {
+                  showErrorToast("Pick the type to set first.")
+                  return
+                }
+                void onRun({
+                  kind: "type",
+                  typeId: typeId === NO_TYPE ? null : typeId,
+                }).then((went) => {
+                  if (went) setTypeOpen(false)
+                })
+              }}
+            >
+              {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+              {typeId === NO_TYPE
+                ? `Take the type off ${these}`
+                : `Set ${typeName ?? "it"} on ${these}`}
             </Button>
           </DialogFooter>
         </DialogContent>

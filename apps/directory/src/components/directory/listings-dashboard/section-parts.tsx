@@ -13,8 +13,10 @@ import { Switch } from "@/components/ui/switch"
 import { buildUrlHref } from "@/lib/directory/contact-links"
 import type { ListingsSearch } from "@/lib/directory/listings-dashboard-search"
 import { listingsFilterKey } from "@/lib/directory/listings-panel-keys"
+import { focusRingInset } from "@/lib/layout/focus-ring"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 /**
  * Small pieces every row of the Listings dashboard draws with, so the
@@ -93,19 +95,16 @@ export type MenuAction = {
 /**
  * A record's ⋮ (the Admin 3 panel design, "The record ⋮"): one General tab
  * of grouped rows, then the action rows, then the red ones under a line.
- * 20.4rem wide, or wider when more tabs need one row.
+ * 20.4rem wide.
  */
 export function RecordMenu({
   label,
   groups,
   actions,
   tabs = [],
-  width = "20.4rem",
 }: {
   /** "Listing menu". */
   label: string
-  /** As a CSS length; a listing's five tabs need "26rem". */
-  width?: string
   /** `PickGroup`s of rows, already drawn. */
   groups?: React.ReactNode
   actions: MenuAction[]
@@ -123,7 +122,7 @@ export function RecordMenu({
     <TabbedMenu
       label={label}
       align="end"
-      width={width}
+      width="20.4rem"
       open={open}
       onOpenChange={setOpen}
       tabs={[
@@ -345,7 +344,29 @@ export function useAutoSave<Value>({
 }
 
 /** The footer's words for a record that saves itself. */
-export function AutoSaveWords({ state, ready, why }: { state: AutoSaveState; ready: boolean; why?: string }) {
+export function AutoSaveWords({
+  state,
+  ready,
+  why,
+  onFix,
+}: {
+  state: AutoSaveState
+  ready: boolean
+  why?: string
+  /** Opens the field that stops the save, so `why` becomes something to click. */
+  onFix?: () => void
+}) {
+  if (!ready && onFix) {
+    return (
+      <button
+        type="button"
+        className={cn("cursor-pointer rounded-sm text-left text-destructive underline underline-offset-2", focusRingInset)}
+        onClick={onFix}
+      >
+        {why ?? "Not saved yet"}
+      </button>
+    )
+  }
   if (!ready) return <span className="text-destructive">{why ?? "Not saved yet"}</span>
   if (state === "saving" || state === "waiting")
     return (

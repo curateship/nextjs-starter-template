@@ -658,6 +658,31 @@ export async function saveDirectoryOwnerMessagesEnabled(
   return { ownerMessagesEnabled }
 }
 
+/**
+ * What the open listing on the dashboard reads of the site's settings: the
+ * zone that says which day today is for its Hours line, the category whose
+ * children name a neighbourhood, for its header, and whether the site has the
+ * Google key that fills a map pin from a street address.
+ */
+export async function listingPanelSettings(
+  workspaceId: string,
+  database: CustomShellDb = db
+): Promise<{ timeZone: string; neighbourhoodCategoryId: string | null; pinsFromAddress: boolean }> {
+  const [row] = await database
+    .select({
+      timeZone: directorySettings.timeZone,
+      neighbourhoodCategoryId: directorySettings.neighbourhoodCategoryId,
+    })
+    .from(directorySettings)
+    .where(eq(directorySettings.workspaceId, workspaceId))
+    .limit(1)
+  return {
+    timeZone: row?.timeZone ?? DEFAULT_SITE_TIME_ZONE,
+    neighbourhoodCategoryId: row?.neighbourhoodCategoryId || null,
+    pinsFromAddress: Boolean(await directoryGeocodingKeyStatus(workspaceId, database)),
+  }
+}
+
 /** The zone this site's event times are read in. */
 export async function siteTimeZone(
   workspaceId: string,

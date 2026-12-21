@@ -32,6 +32,34 @@ import {
  * are drawn, which stays fixed in the page.
  */
 
+/**
+ * What kind of place a listing is, such as Restaurant or Dentist, one list per
+ * site (Tyler, 21 Dec 2026). A name and a colour, nothing more: a listing with
+ * none is ordinary. See `workspace/docs/listing-types.md`.
+ */
+export const directoryListingTypes = pgTable(
+  "directory_listing_types",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 60 }).notNull(),
+    /** One of `LISTING_TYPE_COLORS`, read through `readListingTypeColor`. */
+    color: varchar("color", { length: 20 }).notNull().default("slate"),
+    displayOrder: integer("display_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    // "Dentist" and "dentist" are one type, so the name is compared in lower case.
+    uniqueIndex("ux_directory_listing_types_workspace_name").on(
+      table.workspaceId,
+      sql`lower(${table.name})`
+    ),
+  ]
+)
+
 export const directoryListings = pgTable(
   "directory_listings",
   {
@@ -71,6 +99,8 @@ export const directoryListings = pgTable(
       scale: 6,
       mode: "number",
     }),
+    /** The address the pin was looked up from. Empty beside a pin means it was placed by hand. */
+    locatedFor: varchar("located_for", { length: 300 }),
     /**
      * { address, menuLinks, socialLinks } — the checked shape from
      * `lib/directory/contact-links.ts`. Every href is sanitized before it is
@@ -89,6 +119,11 @@ export const directoryListings = pgTable(
      * longer defines has no value — see `lib/directory/custom-fields.ts`.
      */
     customValues: jsonb("custom_values").notNull().default({}),
+    /** What kind of place it is, or null for none. Empties itself when the type is deleted. */
+    typeId: varchar("type_id", { length: 36 }).references(
+      () => directoryListingTypes.id,
+      { onDelete: "set null" }
+    ),
     /** The one-off importer uses these to update the same old listing on reruns. */
     sourceType: varchar("source_type", { length: 60 }),
     sourceId: varchar("source_id", { length: 255 }),
@@ -118,6 +153,7 @@ export const directoryListings = pgTable(
       table.updatedAt
     ),
     index("ix_directory_listings_title").on(table.title),
+    index("ix_directory_listings_type").on(table.typeId),
     check(
       "directory_listings_status_check",
       sql`${table.status} IN ('draft', 'published', 'closed')`

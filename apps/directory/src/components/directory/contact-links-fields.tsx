@@ -52,8 +52,8 @@ export function MenuLinksFields({
     onChange(links.map((link) => (link.id === id ? { ...link, ...patch } : link)))
 
   return (
-    // A row lays out by its own box, never the screen. In the listing's ⋮
-    // the kind sits beside ×, and the value beside its label under them.
+    // A row lays out by its own box, never the screen. In a listing's
+    // box the kind sits beside ×, and the value beside its label under them.
     <div className="@container grid gap-4">
       {links.map((link) => (
         <div
@@ -139,8 +139,8 @@ export function SocialLinksFields({
     onChange(links.map((link) => (link.id === id ? { ...link, ...patch } : link)))
 
   return (
-    // A row lays out by its own box, never the screen. In the listing's ⋮
-    // the platform, address and × still fit on one line.
+    // A row lays out by its own box, never the screen. In a listing's
+    // box the platform, address and × still fit on one line.
     <div className="@container grid gap-4">
       {links.map((link) => (
         <div

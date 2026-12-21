@@ -15,11 +15,11 @@ import { PAGE_MAX_LENGTH, storedPageBody, type StoredPage } from "@/lib/notes/pa
 import { readCoverImages } from "@/lib/notes/page-cover"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
-import { duplicatePairCount } from "@/server/directory/duplicates"
+import { duplicatePairCount, duplicatesOfListing } from "@/server/directory/duplicates"
 import { listingStatusCounts } from "@/server/directory/listings"
-import { featuredAdminOverview } from "@/server/directory/featured"
+import { featuredAdminOverview, runningFeaturedSpot } from "@/server/directory/featured"
 import { needsWorkCount } from "@/server/directory/needs-work"
-import { outreachHistory, outreachListings } from "@/server/directory/outreach"
+import { isOnOutreach, outreachHistory, outreachListings } from "@/server/directory/outreach"
 import { mostSavedListings } from "@/server/directory/saves"
 import { listingViewCounts } from "@/server/directory/views"
 import {
@@ -35,6 +35,7 @@ import {
   directoryListingPages,
   directoryListingReports,
   directoryListings,
+  directoryListingTypes,
   directoryOwnerEditRequests,
   directorySaveCollections,
   directorySaveItems,
@@ -189,6 +190,7 @@ export async function listingsSectionCounts(
   const [
     listingStatuses,
     categoryCount,
+    types,
     fields,
     guides,
     promotions,
@@ -207,6 +209,7 @@ export async function listingsSectionCounts(
   ] = await Promise.all([
     listingStatusCounts(workspaceId, {}, database),
     countOf(database.select({ total }).from(categories).where(eq(categories.workspaceId, workspaceId))),
+    countOf(database.select({ total }).from(directoryListingTypes).where(eq(directoryListingTypes.workspaceId, workspaceId))),
     countOf(
       database
         .select({ total })
@@ -271,6 +274,7 @@ export async function listingsSectionCounts(
     listings: listingStatuses.published + listingStatuses.draft + listingStatuses.closed,
     listingStatuses,
     categories: categoryCount,
+    types,
     fields,
     guides,
     promotions,
@@ -408,10 +412,12 @@ export type ListingsOverview = Awaited<ReturnType<typeof listingsOverview>>
  * its owner claim, open reports and save count"); its views ("The listing's
  * right panel gets a card with its views"); and where else it appears ("The
  * listing's right panel names its guides, upcoming events and live deals").
+ * Since 21 Dec 2026 also whether its owner can be invited from Outreach, its
+ * running featured spot, and the listings that look like the same place.
  * Each one opens its own record.
  */
 export async function listingRecordFacts(workspaceId: string, listingId: string, database: CustomShellDb = db) {
-  const [claims, reports, [saveRow], guides, events, deals, ...views] = await Promise.all([
+  const [claims, reports, [saveRow], guides, events, deals, canInvite, featured, looksLike, ...views] = await Promise.all([
     database
       .select({
         id: directoryClaims.id,
@@ -479,6 +485,9 @@ export async function listingRecordFacts(workspaceId: string, listingId: string,
       )
       .orderBy(asc(sitePromotions.title))
       .limit(10),
+    isOnOutreach(workspaceId, listingId, database),
+    runningFeaturedSpot(workspaceId, listingId, database),
+    duplicatesOfListing(workspaceId, listingId, database),
     ...([7, 30, 365, "all"] as const).map((days) =>
       listingViewCounts(workspaceId, [listingId], days, database).then((counts) => counts.get(listingId) ?? 0)
     ),
@@ -494,6 +503,10 @@ export async function listingRecordFacts(workspaceId: string, listingId: string,
     guides,
     events,
     deals,
+    /** On the Outreach row: published, unclaimed and with an email. */
+    canInvite,
+    featured,
+    looksLike,
   }
 }
 

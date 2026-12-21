@@ -1,3 +1,7 @@
+import type { ListingHours } from "@/lib/directory/listing-details"
+import type { ListingStatus } from "@/lib/directory/listing-status"
+import type { WrittenPageNode } from "@/lib/pages/written-page-body"
+
 /**
  * What a published listing can be missing, for the Needs work row of the
  * Listings dashboard (Tyler's pick, 24 Nov 2026: "Needs work list"). The
@@ -27,6 +31,35 @@ export const NEEDS_WORK_FILTER_LABELS: Record<NeedsWorkGap, string> = {
   hours: "Opening hours",
   writeUp: "A write-up",
   category: "A category",
+}
+
+/** True when any node of the write-up is text. The editor only writes one that holds letters. */
+export function hasWords(node: { type?: string; content?: readonly unknown[] }): boolean {
+  if (node.type === "text") return true
+  return (node.content ?? []).some((child) => typeof child === "object" && child !== null && hasWords(child))
+}
+
+/**
+ * What this listing is missing, by the same rule as the row's SQL
+ * (`server/directory/needs-work.ts`), so the open listing's amber lines and
+ * the Needs work row never disagree. `needs-work.test.ts` holds the two
+ * together. A draft or closed listing misses nothing.
+ */
+export function listingGaps(listing: {
+  status: ListingStatus
+  featuredImage: string
+  hours: ListingHours
+  body: WrittenPageNode
+  categories: number
+}): NeedsWorkGap[] {
+  if (listing.status !== "published") return []
+  const missing: Record<NeedsWorkGap, boolean> = {
+    photo: hasNoPhoto(listing),
+    hours: !Object.values(listing.hours).some((day) => day?.open && day.close),
+    writeUp: !hasWords(listing.body),
+    category: listing.categories === 0,
+  }
+  return NEEDS_WORK_GAPS.filter((gap) => missing[gap])
 }
 
 /**

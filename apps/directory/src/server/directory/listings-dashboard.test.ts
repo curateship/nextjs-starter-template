@@ -15,9 +15,17 @@ import {
   saveListingsWidgets,
   setListingsPageLock,
 } from "@/server/directory/listings-dashboard"
-import { directoryListingReports, directorySubmissions } from "@/server/directory/schema"
+import { saveFeaturedPlan } from "@/server/directory/featured"
+import { createListingType } from "@/server/directory/listing-types"
+import { outreachListings } from "@/server/directory/outreach"
+import {
+  directoryClaims,
+  directoryFeaturedEntitlements,
+  directoryListingReports,
+  directorySubmissions,
+} from "@/server/directory/schema"
 import { promotionRequests } from "@/server/promotions/schema"
-import { createTestDatabase, insertWorkspace, type TestDatabase } from "@/server/test-support"
+import { createTestDatabase, insertUser, insertWorkspace, type TestDatabase } from "@/server/test-support"
 
 /**
  * The Listings dashboard's own records: one left page per site that always
@@ -118,6 +126,9 @@ describe("the counts and Needs you", () => {
     const counts = await listingsSectionCounts(site, database)
     expect(counts.listings).toBe(2)
     expect(counts.submissions).toBe(1)
+    expect(counts.types).toBe(0)
+    await createListingType(site, { name: "Restaurant", color: "red" }, database)
+    expect((await listingsSectionCounts(site, database)).types).toBe(1)
     expect(counts.claims).toBe(0)
   })
 
@@ -174,6 +185,90 @@ describe("the deal rows", () => {
     const needs = await needsYou(site, database)
     expect(needs.rows.map((row) => [row.section, row.name])).toEqual([["dealRequests", "Deal pending"]])
     expect(needs.total).toBe(1)
+  })
+})
+
+describe("the open listing's Owner and Featured lines", () => {
+  const email = { address: "", menuLinks: [{ id: "e", type: "email" as const, label: "", value: "hello@example.test" }], socialLinks: [] }
+
+  async function claimed(listingId: string) {
+    const owner = await insertUser(database)
+    const at = new Date()
+    const id = uuid()
+    await database.insert(directoryClaims).values({
+      id,
+      workspaceId: site,
+      listingId,
+      userId: owner.id,
+      contactEmail: owner.email,
+      claimantName: owner.name,
+      status: "approved",
+      reviewedAt: at,
+      createdAt: at,
+      updatedAt: at,
+    })
+    return { ownerId: owner.id, claimId: id }
+  }
+
+  it("offers the invitation exactly when the Outreach row lists the listing", async () => {
+    const listing = await createListing(site, { title: "Stop BBQ" }, database)
+    const agree = async (expected: boolean) => {
+      const row = (await outreachListings(site, {}, database)).listings.some((each) => each.id === listing.id)
+      expect((await listingRecordFacts(site, listing.id, database)).canInvite).toBe(row)
+      expect(row).toBe(expected)
+    }
+    await updateListing(site, listing.id, { status: "published" }, database)
+    await agree(false)
+    await updateListing(site, listing.id, { contactLinks: email }, database)
+    await agree(true)
+    await updateListing(site, listing.id, { status: "draft" }, database)
+    await agree(false)
+    await updateListing(site, listing.id, { status: "published" }, database)
+    await claimed(listing.id)
+    await agree(false)
+  })
+
+  it("names the running spot: when it ends, or the day a monthly one is charged again", async () => {
+    const listing = await createListing(site, { title: "Stop BBQ" }, database)
+    const { ownerId, claimId } = await claimed(listing.id)
+    const plan = await saveFeaturedPlan(site, { name: "Month", priceCents: 5000, currency: "usd", durationDays: 30, priority: 1 }, database)
+    const at = new Date()
+    const inDays = (days: number) => new Date(at.getTime() + days * DAY)
+    const spot = async (values: Partial<typeof directoryFeaturedEntitlements.$inferInsert>) => {
+      const id = uuid()
+      await database.insert(directoryFeaturedEntitlements).values({
+        id,
+        workspaceId: site,
+        listingId: listing.id,
+        claimId,
+        buyerUserId: ownerId,
+        planId: plan.id,
+        stripeSessionId: `cs_${id}`,
+        amountTotal: 5000,
+        currency: "usd",
+        status: "active",
+        startsAt: inDays(-1),
+        endsAt: inDays(5),
+        createdAt: at,
+        updatedAt: at,
+        ...values,
+      })
+      return id
+    }
+    const featured = async () => (await listingRecordFacts(site, listing.id, database)).featured
+
+    // Over, taken back, or bought to start later: none of them is running.
+    await spot({ startsAt: inDays(-9), endsAt: inDays(-1) })
+    await spot({ status: "revoked" })
+    await spot({ startsAt: inDays(5), endsAt: inDays(35) })
+    expect(await featured()).toBeNull()
+
+    const once = await spot({ endsAt: inDays(5) })
+    expect(await featured()).toEqual({ id: once, renews: false, at: inDays(5) })
+
+    // The stored end is three days after the paid month, to cover a declined card.
+    const monthly = await spot({ renewal: "on", paidThrough: inDays(20), endsAt: inDays(23), stripeSubscriptionId: "sub_1" })
+    expect(await featured()).toEqual({ id: monthly, renews: true, at: inDays(20) })
   })
 })
 

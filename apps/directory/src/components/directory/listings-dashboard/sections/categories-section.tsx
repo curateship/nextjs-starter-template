@@ -717,7 +717,7 @@ function CategoryListingsCard({ categoryId }: { categoryId: string }) {
       ) : !data ? (
         <LoadingRow label="Reading its listings…" />
       ) : !data.listings.length ? (
-        <DetailNote>No listing is filed under it yet. A listing's ⋮ picks its categories.</DetailNote>
+        <DetailNote>No listing is filed under it yet. A listing's Categories line picks its categories.</DetailNote>
       ) : (
         <div className="grid gap-2">
           <div className="-mx-1.5 grid">

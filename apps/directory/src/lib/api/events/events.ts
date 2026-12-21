@@ -23,7 +23,7 @@ import {
   featuredChangeInput,
   statusChangeInput,
 } from "@/lib/api/bulk-change-input"
-import type { BulkChange, BulkRecordChange } from "@/lib/bulk-change"
+import { withoutType, type BulkChange, type BulkRecordChange } from "@/lib/bulk-change"
 import { adminGet, adminPost } from "@/server/guards"
 import {
   activeEventSpot,
@@ -418,5 +418,5 @@ export function changeEvents(
   ids: string[],
   change: BulkRecordChange
 ): Promise<BulkChange> {
-  return changeEventsFn({ data: { ids, change } })
+  return changeEventsFn({ data: { ids, change: withoutType(change) } })
 }

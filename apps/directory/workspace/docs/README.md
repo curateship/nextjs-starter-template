@@ -13,11 +13,15 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `launch.md` — where the live site runs (server1, eatdrinktoronto.com, admin
   at directory.barelycompany.com), every live value, and the release record.
 - `listings-dashboard.md` — the one three-panel Listings dashboard: its rows
-  (Listings, Categories, Custom fields, Guides, the queues, Featured
+  (Listings, Categories, Types, Custom fields, Guides, the queues, Featured
   plans, Placements, Saved lists, Outreach), the six queues in the ⋮ of
-  Listings' header, the left page and its blocks, the
+  Listings' header, the left page and its blocks, the open listing's lines,
+  how a map pin fills in from the street address (0174 owed on live), the
   right-click and Select menus, records that save themselves, and where the
   old Listings pages' addresses go.
+- `listing-types.md` — a listing's Type, such as Restaurant or Dentist: the
+  Types row where a site makes its own list, giving one listing or many a type,
+  and what deleting a type does (0173 owed on live).
 - `shell-integration.md` — shell updates, storage settings, CMS extensions, site branding
   and the database and worker commands needed after an update.
 - `directory-saves-featured-outreach.md` — saved collections, featured
@@ -115,7 +119,7 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   keeps and hides, the lists it leaves, why it stays in the sitemap, and how
   closing ends a featured spot with no refund.
 - `changing-many-records.md` — the Change button beside Delete on Listings,
-  Events, Posts and Promotions: which of the four actions each screen offers and
+  Events, Posts and Promotions: which of the five actions each screen offers and
   why, what "add" and "replace" do to a record's categories, how a part-done
   batch is counted and reported, and why featuring a listing is not among them.
 - `old-addresses.md` — why a renamed listing, event, post, deal or guide still opens

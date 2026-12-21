@@ -14,6 +14,7 @@ import {
   bulkIdsInput,
   categoryChangeInput,
   statusChangeInput,
+  typeChangeInput,
 } from "@/lib/api/bulk-change-input"
 import {
   withoutFeatured,
@@ -31,6 +32,7 @@ import {
 } from "@/server/directory/featured"
 import { stopFeaturedRenewalsForListings } from "@/server/directory/featured-renewals"
 import { saveImpactForListings } from "@/server/directory/saves"
+import { listingPanelSettings } from "@/server/directory/settings"
 import { dealImpactForListings } from "@/server/promotions/promotions"
 import {
   categoriesForListing,
@@ -45,6 +47,7 @@ import {
   saveListingAsAdmin,
   setListingCategories,
   setListingsStatus,
+  setListingsType,
   type DirectoryListing,
   type ListingSummary,
 } from "@/server/directory/listings"
@@ -196,6 +199,8 @@ export type ListingForEdit = {
   listing: DirectoryListing
   categoryIds: string[]
   primaryCategoryId: string | null
+  /** The site settings its lines are read against. */
+  site: Awaited<ReturnType<typeof listingPanelSettings>>
 }
 
 const loadListingForEditFn = createServerFn({ method: "GET" })
@@ -203,12 +208,12 @@ const loadListingForEditFn = createServerFn({ method: "GET" })
   .inputValidator(z.object({ id: z.string().min(1).max(36) }))
   .handler(async ({ data, context }): Promise<ListingForEdit | null> => {
     const site = await workspaceIdForRequest(context.user.id)
-    // Both reads at once. One after the other made opening the edit window
-    // cost two round trips to the database for no reason — neither answer
-    // depends on the other.
-    const [listing, links] = await Promise.all([
+    // All reads at once. One after the other made opening the edit window
+    // cost a round trip each for no reason — no answer depends on another.
+    const [listing, links, settings] = await Promise.all([
       findListing(site, data.id),
       categoriesForListing(site, data.id),
+      listingPanelSettings(site),
     ])
     if (!listing) return null
     return {
@@ -216,6 +221,7 @@ const loadListingForEditFn = createServerFn({ method: "GET" })
       categoryIds: links.map((link) => link.categoryId),
       primaryCategoryId:
         links.find((link) => link.isPrimary)?.categoryId ?? null,
+      site: settings,
     }
   })
 
@@ -288,6 +294,7 @@ const updateListingFn = createServerFn({ method: "POST" })
       customValues: z.unknown().optional(),
       categoryIds: z.array(z.string().min(1).max(36)).max(50).optional(),
       primaryCategoryId: z.string().min(1).max(36).nullable().optional(),
+      typeId: z.string().min(1).max(36).nullable().optional(),
     })
   )
   .handler(async ({ data, context }): Promise<DirectoryListing> => {
@@ -323,6 +330,7 @@ export function saveListing(input: {
   customValues?: unknown
   categoryIds?: string[]
   primaryCategoryId?: string | null
+  typeId?: string | null
 }) {
   return updateListingFn({ data: input })
 }
@@ -433,6 +441,7 @@ const changeListingsFn = createServerFn({ method: "POST" })
       change: z.discriminatedUnion("kind", [
         statusChangeInput,
         categoryChangeInput,
+        typeChangeInput,
       ]),
     })
   )
@@ -440,6 +449,9 @@ const changeListingsFn = createServerFn({ method: "POST" })
     const site = await workspaceIdForRequest(context.user.id)
     if (data.change.kind === "status") {
       return setListingsStatus(site, data.ids, data.change.status)
+    }
+    if (data.change.kind === "type") {
+      return setListingsType(site, data.ids, data.change.typeId)
     }
     return fileListingsUnderCategory(
       site,

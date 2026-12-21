@@ -21,8 +21,8 @@ part was a table page of its own, and every record opened in a window.
 
 ## The rows
 
-There are eighteen, in Tyler's order, records first and then the queues.
-The Dashboards block lists twelve of them. Submissions, Claims, Owner
+There are nineteen, in Tyler's order, records first and then the queues.
+The Dashboards block lists thirteen of them. Submissions, Claims, Owner
 changes, Reports, Duplicates and Needs work sit in the ⋮ of Listings' header
 instead (see "Listings' header" below).
 
@@ -31,6 +31,7 @@ instead (see "Listings' header" below).
 | Overview | Widgets, no right panel | Widgets shown |
 | Listings | Every listing | Every listing |
 | Categories | The category tree | Every category |
+| Types | The kinds of place the site lists | Every type |
 | Custom fields | The site's own sections of fields | Every section |
 | Guides | The guides the editor writes | Every guide |
 | Promotions | The site's deals, each at one listing | Every deal |
@@ -60,6 +61,8 @@ instead (see "Listings' header" below).
   task 50), as "Votes", and were renamed Awards on 14 Dec 2026 because the
   row lists awards, not votes. The address still reads `section=votes`.
   `readers-choice-vote.md` says how an award works.
+- **Types joined on 21 Dec 2026,** after Categories (Tyler: "A Types row").
+  `listing-types.md` says what a type is for.
 - **Duplicates and Needs work joined on 24 Nov 2026** (Tyler's picks: "Merge
   duplicate listings", "Needs work list"), after Reports. Neither has Mass
   select. `duplicate-listings.md` and `needs-work.md` say how each works.
@@ -139,13 +142,13 @@ Every row has the same header and table, the shell's `CrmListHeader` and
 - **Every row has a right-click menu** (Tyler, 18 Nov 2026: "Make sure right
   click is enabled for mass select, duplicates and delete"). It starts with
   Mass select, then Duplicate where the admin makes the record (listings,
-  categories, custom fields, guides, plans), then Delete in red where a record
+  categories, types, custom fields, guides, plans), then Delete in red where a record
   can be deleted. A row that is a decision rather than a record (a
   submission, claim, owner change, report, placement or outreach row) offers
   Mass select alone.
 - **What Select does on each row:**
-  - Listings: Set a category, Publish, Unpublish and Delete.
-  - Categories, Custom fields, Guides, Featured plans and Saved lists:
+  - Listings: Set a category, Set a type, Publish, Unpublish and Delete.
+  - Categories, Types, Custom fields, Guides, Featured plans and Saved lists:
     Delete.
   - Submissions and Claims: Reject.
   - Owner changes: Turn down.
@@ -242,12 +245,12 @@ opens the first row, and after that the dashboard remembers the record.
   page that leaves it out opens the first row; deleting it does too. The
   queue rows draw their record from the list, so there the first row opens
   whenever the open one is not in it.
-- **A bulk change reaches the open listing.** Publish, Unpublish or Set a
-  category on ticked rows that include the open listing reads its record
+- **A bulk change reaches the open listing.** Publish, Unpublish, Set a
+  category or Set a type on ticked rows that include the open listing reads its record
   again, so the next edit cannot save the old values back.
 
-- **Records save themselves.** A listing, category, custom section, guide,
-  plan or saved list saves 700ms after the last change, or at once when
+- **Records save themselves.** A listing, category, type, custom section,
+  guide, plan or saved list saves 700ms after the last change, or at once when
   another record opens. The footer says Saving or Saved. A field the server
   would refuse (an empty name, a rating that is not a number, half a map pin)
   holds the save, and the footer says which field to fix. Leaving the record
@@ -256,43 +259,23 @@ opens the first row, and after that the dashboard remembers the record.
   page.
 - **The record ⋮** has a General tab of grouped rows, then actions, then the
   red one under a line.
-- **A listing's ⋮ holds every field of the listing** (Tyler, 24 Nov 2026:
-  "for the listings, move all the blocks into the 3 dot dropdown except this 3
-  blocks"), the way an event's ⋮ does:
-  - **General** has four kinds of grey rows. The listing: Title, Address
-    part, Search description, Rating, Featured photo, Categories and Primary
-    category. Where it is: Street address and Map pin. Then one list per
-    section of the site's own fields. Publishing: Status and Display order.
-    A row shows its value, and pressing it opens a small box with the field.
-    A rating that is not a number, or half a map pin, shows in red on its row.
-  - **Photos, Hours, Links and Write-up** are tabs of their own, because they
-    are lists and a long text, not single values. Links holds the menu links
-    and the social profiles.
-  - **The menu is 26rem wide**, so its five tabs sit on one row. Inside it,
-    a link's parts and a day's two times lay out by the menu's own width,
-    never the screen's.
+- **A listing's fields are lines in the panel** (see "The open listing"
+  below). Its ⋮ holds Search description, Address part and Display order, then
+  Owner, Saved by and Views, then Where it appears, then Duplicate and Delete
+  listing.
 - **The footer** holds the record's state and its main button: Publish or
   Unpublish, Approve or Reject, Mark fixed or Dismiss, Put on sale, Send
   invitation.
-- **A listing's panel holds only three cards of facts about it**, each
-  opening its own record:
-  - Owner, reports and saves: who looks after it, any waiting claim, its
-    open reports, and how many people saved it.
-  - Views: the last 7 days, 30 days, year and all time.
-  - Where it appears: the guides it is in, its upcoming events and its live
-    deals. An event shows its own day, "Tue, Nov 24", read as a calendar
-    day; until 24 Nov 2026 it read as midnight in London and showed the day
-    before in Toronto.
-  - Long free text in a card, such as why a placement was revoked or the
-    link a claimant gave, wraps under its label in full instead of being cut
-    off. The claimant's link opens in a new tab when it is a web address,
-    and so does a submission's Website (`ProofLink` in `section-parts.tsx`).
-    Anything that is not a web address stays plain text.
+- **Long free text in a card**, such as why a placement was revoked or the
+  link a claimant gave, wraps under its label in full instead of being cut
+  off. The claimant's link opens in a new tab when it is a web address,
+  and so does a submission's Website (`ProofLink` in `section-parts.tsx`).
+  Anything that is not a web address stays plain text.
 - **A search that empties a queue says so.** Needs work, Duplicates, Outreach
   and Placements show "No match. Clear the search to see them here." on the
   right when the search left nothing, instead of claiming the site has none.
-- **Every capped box counts its letters** beside its label: a listing's,
-  guide's, deal's and event's title (200), a deal's headline, an event's
+- **Every capped box counts its letters** beside its label: a guide's, deal's
+  and event's title (200), a deal's headline, an event's
   place name and street address, and its tickets link. The box stops at the
   cap, which is the same number the server checks.
 - **A Featured plan marks the box that stops it saving.** The footer says
@@ -330,6 +313,122 @@ opens the first row, and after that the dashboard remembers the record.
   own admin pages, which are not part of Listings.
 - **A new record** starts from a small New … dropdown under its button, then
   opens on the right.
+
+## The open listing
+
+A listing's fields are lines in the right panel: an icon and a name in
+grey, then the value. Tyler asked for it on 21 Dec 2026: "Too much of
+essestinals info is hidden in the 3 dot dropdown. I want to bring it out into
+the right panel. I want to list things like this", of Travel's open activity.
+Those words replaced his rule of 24 Nov 2026 that kept every field in the ⋮. An
+event and a category still keep their fields in their ⋮.
+
+Three fields stay in the ⋮, because they are rarely changed: Search
+description, Address part and Display order (Tyler, 21 Dec 2026: "these can
+stay in the 3 dot dropdown"). Display order's box says "Lower numbers show
+first."
+
+Two more groups are in the ⋮ under them (Tyler, 21 Dec 2026): Owner, Saved by
+and Views ("move these back into the 3 dot dropdown"), and Where it appears.
+
+- **Clicking a line** opens a small box beside it, or a list to pick from. The
+  value sits under its name in a narrow panel, and beside it once the lines
+  have 17.5rem.
+- **The order, top to bottom:**
+  1. Type, Status, Categories, Rating, Hours, Street address, Map pin, Phone,
+     Website, Email, Write-up.
+  2. The row of photos.
+  3. Featured and Looks like, each only when it applies.
+  4. The folding cards: one for each of the site's own sections, then Claims
+     and reports.
+- **The header** has the name and what the place is, such as "Portuguese ·
+  Dovercourt Village": the primary category, then the category under the one
+  the site picked in Settings → Directory → Listing pages. A click on the name
+  renames it. A name past 200 letters is refused in words and stays in the box,
+  because the shell's box has no letter counter.
+- **Categories** shows the last one as a chip, then how many more there are,
+  such as "Thornhill +3 more" (Tyler, 21 Dec 2026: "It should select the last
+  one and says +3 more"). The primary one counts as the first, so it shows,
+  with its star, only when it is the only one. The box lists them all.
+  In its box, the star beside a ticked category makes it the primary one.
+  Unticking the primary one leaves the listing with none.
+- **Hours** reads today's hours on the site's own clock ("11 AM to 9 PM"),
+  Closed today, or None when no day is switched on.
+- **Phone, Website and Email** each read the first link of that kind, and "1
+  more" when there are two. Any of the three opens the whole list of links,
+  which also holds directions links, other links and the social profiles.
+- **Map pin** reads Pinned, None or Not finished. It fills in from the street
+  address when the listing saves (Tyler, 21 Dec 2026: "why not just have it add
+  automatically from site address?").
+  - It needs the site's Google key in Settings → Directory → Search by town or
+    postcode, the one events use for theirs. Without it the box says so.
+  - Changing the address moves the pin. An address is looked up once, and the
+    Street address box saves when it is left, so half an address is never paid
+    for. Approving a submission or an owner's change does the same.
+  - A pin placed by hand is never moved, and one taken off by hand stays off
+    until the address changes. `located_for` on the listing holds the address
+    its pin came from. `src/server/directory/listing-pin.ts` has the rule.
+    `drizzle/0174_cms_listing_pin_from_address.sql` adds it, and it is owed on
+    live until the next deploy runs it.
+  - Eat Drink Toronto's old listings were filled from the City of Toronto's
+    free address list on 21 Dec 2026 (Tyler: "download the city's list and fill
+    them in"), on the local database only. `npm run pin:listings-from-city-list
+    -- --site <subdomain> --list <address-points-4326.csv> --dry-run` shows
+    what it would do, and without `--dry-run` it saves. The file is "Address
+    Points (Municipal)" on open.toronto.ca. It fills only listings with no pin,
+    and leaves one empty when the number or street is not on the list or the
+    place is not in its postcode's area. It covers the city, not Thornhill or
+    Markham.
+  - Any other listing with an address and no pin gets one the next time it is
+    saved, once the site has the key.
+  - To place it by hand, paste a Google Maps link and it fills Latitude and
+    Longitude at once.
+  - It takes the link in the browser's address bar with the place open, or the
+    two numbers a right-click on Google's map copies.
+  - It uses the place's own spot. The "@" numbers in a link are only where the
+    map was centred, and using them once pinned a Thornhill restaurant in
+    Brampton.
+  - A Share link (`maps.app.goo.gl`) has no spot in it. The box says so in red
+    and says what to copy, and the pin stays as it was.
+  - Open in Google Maps puts a marker on the pin, to check it.
+  - The pin puts the listing on the site's map. It also gives its page a
+    directions link when it has none of its own. The page draws no map itself.
+- **Write-up** reads its first words, on two lines at most (Tyler, 21 Dec 2026:
+  "this should show a few words from the begining"). It opens in a window, because the panel is too narrow to write in.
+  It saves by itself and closes with Done.
+- **The photos row** starts with the featured photo, then the gallery, then a +
+  that adds to the gallery. Clicking a photo changes it, and × takes it off.
+  Gallery photos drag into order, or move with Space and the arrow keys. The
+  featured photo is kept apart from the gallery, so it does not drag.
+- **Missing essentials are amber** on a published listing: Hours, Write-up,
+  Categories and the featured photo, by the Needs work row's own rule
+  (`needs-work.md`).
+- **Closed asks first** (`closed-listings.md`).
+- **Owner**, in the ⋮, opens the listing on the Outreach row when it reads Not claimed and
+  the listing can be invited: it is published and has an email. Otherwise it is
+  plain words.
+- **Views**, in the ⋮, reads every view and this week's. Its box has the last 7 days, 30
+  days, year and all time.
+- **Featured** shows while a paid spot is running and opens it on Placements.
+  It reads "Until Jan 12, 2027", or "Renews Jan 12, 2027" for a spot that is
+  charged monthly.
+- **Looks like** names each listing this one is paired with on the Duplicates
+  row, and opens the pair. A pair marked Not a duplicate has no line.
+- **A field that stops the save** turns red on its line, and the footer says
+  which one. Clicking the footer's words opens that line's box.
+- **The site's own sections** are the same folding card as every other in the
+  panel (Tyler, 21 Dec 2026: "should be the standard collapsible card"), with
+  their fields as lines inside. A section with no fields is left out.
+- **Claims and reports** lists the owner's claim, waiting claims and open
+  reports. The card is left out when there are none.
+- **Where it appears**, in the ⋮, lists the guides it is in, its upcoming events and its
+  live deals. An event shows its own day, "Tue, Nov 24", read as a calendar
+  day. Clicking a row opens that guide, event or deal.
+
+The record is `records/listing-record.tsx` in the dashboard's folder. The line
+look is `src/components/directory/property-rows.tsx`, copied from Travel
+because the shell's own rows are the grey boxed ones a ⋮ uses. The words the
+lines read are in `src/lib/directory/listing-lines.ts`.
 
 ## Overview
 

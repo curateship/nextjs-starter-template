@@ -5,6 +5,7 @@ import { loadCustomSectionRows, loadCustomSections } from "@/lib/api/directory/c
 import { loadDuplicatesPage, type DuplicatesPage } from "@/lib/api/directory/duplicates"
 import { loadFeaturedAdmin } from "@/lib/api/directory/featured"
 import { loadGuidesPage } from "@/lib/api/directory/guides"
+import { loadListingTypes, type ListingType } from "@/lib/api/directory/listing-types"
 import { loadListingsPage, type ListingsPage } from "@/lib/api/directory/listings"
 import { loadNeedsWorkPage, type NeedsWorkPage } from "@/lib/api/directory/needs-work"
 import { loadOutreach } from "@/lib/api/directory/outreach"
@@ -36,8 +37,9 @@ import { EDIT_REQUEST_STATUSES, REVIEW_STATUSES } from "@/lib/directory/review-s
  */
 export type ListingsLoaded =
   | { section: "overview" }
-  | { section: "listings"; page: ListingsPage; categories: Category[]; customSections: CustomSection[] }
+  | { section: "listings"; page: ListingsPage; categories: Category[]; types: ListingType[]; customSections: CustomSection[] }
   | { section: "categories"; categories: Category[] }
+  | { section: "types"; types: ListingType[] }
   | { section: "fields"; sections: Awaited<ReturnType<typeof loadCustomSectionRows>> }
   | { section: "guides"; page: Awaited<ReturnType<typeof loadGuidesPage>> }
   | { section: "promotions"; page: PromotionsPage }
@@ -48,7 +50,7 @@ export type ListingsLoaded =
   | { section: "dealRequests"; page: PromotionRequestsPage }
   | { section: "reports"; page: Awaited<ReturnType<typeof loadListingReportsPage>> }
   | { section: "duplicates"; page: DuplicatesPage }
-  | { section: "needsWork"; page: NeedsWorkPage; categories: Category[]; customSections: CustomSection[] }
+  | { section: "needsWork"; page: NeedsWorkPage; categories: Category[]; types: ListingType[]; customSections: CustomSection[] }
   | { section: "plans"; featured: Awaited<ReturnType<typeof loadFeaturedAdmin>>; categories: Category[] }
   | { section: "placements"; featured: Awaited<ReturnType<typeof loadFeaturedAdmin>> }
   | { section: "saved"; saves: Awaited<ReturnType<typeof loadSavesAdmin>> }
@@ -69,7 +71,7 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
     case "overview":
       return { section }
     case "listings": {
-      const [page, categories, customSections] = await Promise.all([
+      const [page, categories, types, customSections] = await Promise.all([
         loadListingsPage({
           ...paging,
           status: pick(search.status, DIRECTORY_LISTING_STATUSES),
@@ -79,12 +81,15 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
           categoryId: search.category,
         }),
         loadCategories(),
+        loadListingTypes(),
         loadCustomSections("listing"),
       ])
-      return { section, page, categories, customSections }
+      return { section, page, categories, types, customSections }
     }
     case "categories":
       return { section, categories: await loadCategories() }
+    case "types":
+      return { section, types: await loadListingTypes() }
     case "fields":
       return { section, sections: await loadCustomSectionRows("listing") }
     case "guides":
@@ -156,12 +161,13 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
       return { section, page: await loadDuplicatesPage(paging) }
     case "needsWork": {
       // The open listing is the one the Listings row opens, so it needs what that one needs.
-      const [page, categories, customSections] = await Promise.all([
+      const [page, categories, types, customSections] = await Promise.all([
         loadNeedsWorkPage({ ...paging, gap: search.gap }),
         loadCategories(),
+        loadListingTypes(),
         loadCustomSections("listing"),
       ])
-      return { section, page, categories, customSections }
+      return { section, page, categories, types, customSections }
     }
     case "plans": {
       const [featured, categories] = await Promise.all([loadFeaturedAdmin({ limit: 1 }), loadCategories()])

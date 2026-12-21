@@ -3,6 +3,7 @@ import {
   sanitizeContactHref,
 } from "@/lib/directory/contact-links"
 import { isSafeMediaUrl } from "@/lib/directory/listing-details"
+import { plural } from "@/lib/format/plural"
 import {
   cleanWrittenPageBody,
   emptyWrittenPageBody,
@@ -666,4 +667,19 @@ function displayValue(
   if (field.type !== "select") return value
   const option = field.options.find((entry) => entry.value === value)
   return option ? option.label : value
+}
+
+/** The answer as a row or a line shows it, short: the choice's wording, Yes, a number, the words. */
+export function answerText(field: CustomField, value: CustomFieldValue): string {
+  if (field.type === "repeater") {
+    const rows = Array.isArray(value) ? value.length : 0
+    return `${rows} ${plural(rows, "row", "rows")}`
+  }
+  if (field.type === "select") return field.options.find((option) => option.value === value)?.label ?? String(value)
+  if (field.type === "toggle") return "Yes"
+  if (field.type === "tags" && Array.isArray(value)) return value.join(", ")
+  if (field.type === "image") return "A picture"
+  if (field.type === "richText") return "Written"
+  if (typeof value === "number") return value.toLocaleString()
+  return String(value)
 }

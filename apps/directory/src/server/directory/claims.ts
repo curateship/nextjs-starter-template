@@ -20,6 +20,7 @@ import { createSecretToken, hashToken, now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { fireClaimApproved } from "@/server/directory/automation-events"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
+import { pinListingFromAddress } from "@/server/directory/listing-pin"
 import { updateListing } from "@/server/directory/listings"
 import {
   directoryClaims,
@@ -1038,6 +1039,7 @@ export async function reviewEditRequest(
 
     if (!updated) throw new Error("Somebody has already dealt with this one.")
   })
+  await pinListingFromAddress(workspaceId, found.request.listingId, database)
 
   return {
     listingId: found.request.listingId,

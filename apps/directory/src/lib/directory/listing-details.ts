@@ -133,36 +133,65 @@ export function cleanListingCoordinates(
   return { latitude: lat, longitude: lng }
 }
 
-/** Pulls a point from a full Google Maps URL without following shortened links. */
-export function coordinatesFromGoogleMapsUrl(
-  input: string
-): ListingCoordinates | null {
-  let url: URL
+const NUMBER = String.raw`(-?\d+(?:\.\d+)?)`
+const NUMBER_PAIR = new RegExp(`^\\s*${NUMBER}\\s*,\\s*${NUMBER}\\s*$`)
+/** How a place's own spot is written inside a Google Maps link. */
+const PLACE_POINT = new RegExp(`!3d${NUMBER}!4d${NUMBER}`, "g")
+
+function googleMapsUrl(input: string): URL | null {
+  const text = input.trim()
   try {
-    url = new URL(input.trim())
+    return new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`)
   } catch {
     return null
   }
-  const hostname = url.hostname.toLowerCase()
-  if (
-    !/^(?:(?:www|maps)\.)?google\.(?:com|ca|co\.uk|com\.au|de|fr|es|it|nl|co\.jp)$/.test(
-      hostname
-    )
-  ) {
-    return null
-  }
+}
 
-  const pathPoint = url.pathname.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)
-  if (pathPoint) return cleanListingCoordinates(pathPoint[1], pathPoint[2])
+function isGoogleMapsHost(url: URL) {
+  return /^(?:(?:www|maps)\.)?google\.(?:com|ca|co\.uk|com\.au|de|fr|es|it|nl|co\.jp)$/.test(url.hostname.toLowerCase())
+}
+
+/**
+ * The spot in a pasted Google Maps link, or in the two numbers a right-click
+ * on the map copies. Null when there is none.
+ *
+ * A link's "@43.77,-79.73" is only where the map was centred when it was
+ * copied, so it is never used: on 21 Dec 2026 it pinned a Thornhill restaurant
+ * in Brampton. The place's own spot is the "!3d…!4d…" further along. A Share
+ * link has neither, and it is not followed.
+ */
+export function coordinatesFromGoogleMapsUrl(input: string): ListingCoordinates | null {
+  const pair = input.match(NUMBER_PAIR)
+  if (pair) return cleanListingCoordinates(pair[1], pair[2])
+
+  const url = googleMapsUrl(input)
+  if (!url || !isGoogleMapsHost(url)) return null
+
+  const place = [...url.href.replace(/%21/g, "!").matchAll(PLACE_POINT)].at(-1)
+  if (place) return cleanListingCoordinates(place[1], place[2])
 
   for (const key of ["query", "q", "destination"]) {
-    const value = url.searchParams.get(key)
-    const match = value?.match(
-      /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/
-    )
+    const match = url.searchParams.get(key)?.match(NUMBER_PAIR)
     if (match) return cleanListingCoordinates(match[1], match[2])
   }
   return null
+}
+
+/** What to do about a paste `coordinatesFromGoogleMapsUrl` found no spot in. */
+export function googleMapsLinkHelp(input: string): string {
+  const url = googleMapsUrl(input)
+  if (url && /^(?:maps\.app\.goo\.gl|goo\.gl|g\.page|share\.google)$/.test(url.hostname.toLowerCase())) {
+    return "A Share link doesn't say where the place is. Open it, then copy the link from the browser's address bar."
+  }
+  if (url && isGoogleMapsHost(url)) {
+    return "This link doesn't say where the place is. Open it, click the place, then copy the link from the browser's address bar."
+  }
+  return "This isn't a Google Maps link. Open the place in Google Maps, then copy the link from the browser's address bar."
+}
+
+/** Google Maps with a marker on the spot, to check a pin by eye. */
+export function googleMapsPointUrl(coordinates: ListingCoordinates) {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${coordinates.latitude},${coordinates.longitude}`)}`
 }
 
 export function googleMapsDirectionsUrl(coordinates: ListingCoordinates) {

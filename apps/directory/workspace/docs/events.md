@@ -600,8 +600,8 @@ shows "Age limit: 19+" in a box of its own.
   `FieldsSection` in
   `src/components/directory/listings-dashboard/sections/fields-section.tsx`
   with `kind="event"`. The ⋮ lists are `CustomFieldGroups` in
-  `src/components/directory/custom-field-groups.tsx`, which a listing's ⋮
-  uses too. The page reads them in
+  `src/components/directory/custom-field-groups.tsx`. A listing draws the
+  same fields as lines (`listing-custom-cards.tsx`). The page reads them in
   `readPublicEvent` in `src/server/events/public.ts`. The tests are the
   "event fields" part of `src/server/directory/custom-sections.test.ts` and
   two in `src/server/events/public.test.ts`.

@@ -37,7 +37,7 @@ export function WeekdayHoursFields({
     onChange({ ...hours, [day]: next })
 
   // Columns follow the box it sits in, never the screen: a listing's hours
-  // sit in its narrow ⋮, where a day's two times go side by side under it.
+  // sit in the narrow box its Hours line opens, where a day's two times go side by side under it.
   return (
     <div className="@container grid gap-4">
       <div className="hidden grid-cols-[minmax(8rem,1fr)_1fr_1fr] gap-4 text-sm font-medium @md:grid">

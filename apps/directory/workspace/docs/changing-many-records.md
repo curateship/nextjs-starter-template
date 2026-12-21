@@ -2,7 +2,7 @@
 
 Tick several rows on Listings, Events, Posts or Promotions and change them
 together. Deleting many already worked this way. Now setting a category,
-publishing, unpublishing and featuring do too.
+setting a type, publishing, unpublishing and featuring do too.
 
 The case it was built for: a site splits Restaurants into Restaurants and Cafés,
 and forty listings have to move. That used to be forty windows opened, changed
@@ -12,7 +12,7 @@ and saved.
 
 On Events, Posts and Promotions the **Change** button sits in the toolbar,
 to the left of Delete. On the Listings dashboard the same changes are rows of
-the shell's "N selected" menu (Set a category, Publish, Unpublish, then Delete),
+the shell's "N selected" menu (Set a category, Set a type, Publish, Unpublish, then Delete),
 since 18 Nov 2026 (`listings-dashboard.md`). Either way they appear the moment
 one row is ticked and are gone again when none are, and are never on screen
 greyed out. The questions they ask are `useBulkChangeAsk` in
@@ -20,13 +20,15 @@ greyed out. The questions they ask are `useBulkChangeAsk` in
 
 ## What each screen offers
 
-| Screen | Set a category | Publish and unpublish | Feature |
-| --- | --- | --- | --- |
-| Listings | yes | yes | no |
-| Events | yes | yes | yes |
-| Posts | yes | yes | no |
-| Promotions | no | yes | no |
+| Screen | Set a category | Set a type | Publish and unpublish | Feature |
+| --- | --- | --- | --- | --- |
+| Listings | yes | yes | yes | no |
+| Events | yes | no | yes | yes |
+| Posts | yes | no | yes | no |
+| Promotions | no | no | yes | no |
 
+- **Only listings have a type** (`listing-types.md`). It joined on 21 Dec 2026,
+  because every listing from before then starts with none.
 - **Deals have no categories.** A deal is filed under its listing, not under the
   site's categories, so the action is missing from that menu rather than
   present and doing nothing.
@@ -54,6 +56,11 @@ confirmation, because a modal over a modal is worse than one window that says
 everything. It holds the category, the choice between adding and replacing, and
 a button that names both: "Add Cafés to 40 listings", or "Replace the categories
 on 40 listings".
+
+Setting a type is its own window for the same reason. It picks one type, or
+None, and its button names it: "Set Restaurant on 40 listings", or "Take the
+type off 40 listings". A listing has one type, so the new one always replaces
+the old.
 
 ## Add or replace
 
@@ -123,11 +130,11 @@ reads its main event's.
   takes the ids and one change object, and each is admin-guarded like every
   other write.
 - **Each door takes only what its screen offers.** The Promotions door accepts a
-  status change and nothing else; Listings and Posts accept status and category;
-  only Events accepts featured.
+  status change and nothing else; Posts accepts status and category;
+  Listings accepts those and a type; only Events accepts featured.
 - **Every write is scoped to the site.** An id from another site comes back as
-  refused, not changed, and the same holds for a category from another site,
-  which refuses the whole action in words.
+  refused, not changed, and the same holds for a category or a type from another
+  site, which refuses the whole action in words.
 - **The counting lives in one place**, `countBulkChange` in
   `src/lib/bulk-change.ts`. Anything asked for that neither changed nor was
   already that way is gone, and that is what makes the three piles add up to

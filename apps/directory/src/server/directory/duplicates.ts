@@ -163,6 +163,19 @@ export async function duplicatePairCount(workspaceId: string, database: CustomSh
   return (await decidedPairs(workspaceId, database)).length
 }
 
+/** The pairs one listing is in, by the same rule, each with the other listing's name. */
+export async function duplicatesOfListing(
+  workspaceId: string,
+  listingId: string,
+  database: CustomShellDb = db
+): Promise<{ pairId: string; title: string }[]> {
+  return (await decidedPairs(workspaceId, database)).flatMap(({ id, first, second }) => {
+    if (first.row.id === listingId) return [{ pairId: id, title: second.row.title }]
+    if (second.row.id === listingId) return [{ pairId: id, title: first.row.title }]
+    return []
+  })
+}
+
 /** The owner, saves, events and deals of the listings on one page of pairs. */
 async function sideFacts(workspaceId: string, ids: string[], database: CustomShellDb) {
   if (!ids.length) return new Map<string, { owner: string | null; saves: number; events: number; deals: number }>()

@@ -32,6 +32,7 @@ import { VotesSection } from "@/components/directory/listings-dashboard/sections
 import { ReportsSection } from "@/components/directory/listings-dashboard/sections/reports-section"
 import { SavedSection } from "@/components/directory/listings-dashboard/sections/saved-section"
 import { SubmissionsSection } from "@/components/directory/listings-dashboard/sections/submissions-section"
+import { TypesSection } from "@/components/directory/listings-dashboard/sections/types-section"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import { middleGutterClassName, ThreePanels } from "@/components/shared/three-panels"
@@ -187,6 +188,7 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
       overview: widgets.layout ? widgetsShown(widgets.layout) : null,
       listings: counts?.listings ?? null,
       categories: counts?.categories ?? null,
+      types: counts?.types ?? null,
       fields: counts?.fields ?? null,
       guides: counts?.guides ?? null,
       promotions: counts?.promotions ?? null,
@@ -246,6 +248,8 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
     middle = <ListingsRow key="listings" {...props} data={loaded} />
   } else if (loaded.section === "categories") {
     middle = <CategoriesSection key="categories" {...props} data={loaded.categories} />
+  } else if (loaded.section === "types") {
+    middle = <TypesSection key="types" {...props} data={loaded.types} />
   } else if (loaded.section === "fields") {
     middle = <FieldsSection key="fields" kind="listing" {...props} data={loaded.sections} />
   } else if (loaded.section === "guides") {

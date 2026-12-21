@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CopyIcon, StoreIcon, TagIcon, Trash2Icon } from "lucide-react"
+import { CopyIcon, ShapesIcon, StoreIcon, TagIcon, Trash2Icon } from "lucide-react"
 
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -64,8 +64,8 @@ type Data = Extract<ListingsLoaded, { section: "listings" }>
  * It was the Listings page, a table whose rows opened a window; folding
  * status headings came between, and were dropped for the tabs.
  *
- * - **Header:** the tabs, the "N selected" menu (Set a category, Publish,
- *   Unpublish, Delete), the search box (names, address parts, street
+ * - **Header:** the tabs, the "N selected" menu (Set a category, Set a type,
+ *   Publish, Unpublish, Delete), the search box (names, address parts, street
  *   addresses and category names), Select, Filter (the range the Views
  *   column counts, and a category picked in the Categories block), and New
  *   listing.
@@ -124,10 +124,11 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
     many: "listings",
     busy: bulk.busy,
     categories: data.categories,
+    types: data.types,
     onRun: async (next) => {
       const went = await bulk.run(ticked, next)
       // The open listing's form holds its fields as it opened, and its next
-      // save sends all of them, so a bulk Publish or category change to it
+      // save sends all of them, so a bulk Publish, category or type change to it
       // would be undone by the next keystroke. It is read again instead.
       if (openId && ticked.includes(openId)) setRecordRead((count) => count + 1)
       return went
@@ -192,6 +193,15 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
                   >
                     <TagIcon className="size-4" />
                     Set a category
+                  </SelectedMenuRow>
+                  <SelectedMenuRow
+                    onClick={() => {
+                      menu.close()
+                      change.ask.type()
+                    }}
+                  >
+                    <ShapesIcon className="size-4" />
+                    Set a type
                   </SelectedMenuRow>
                   <SelectedMenuRow
                     onClick={() => {
@@ -367,6 +377,7 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
           listingId={openId}
           title={openRow?.title ?? "Listing"}
           categories={data.categories}
+          types={data.types}
           customSections={data.customSections}
           actions={{
             busy,

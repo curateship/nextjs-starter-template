@@ -2163,6 +2163,49 @@ export async function featuredSpotEndsAt(
   return row?.endsAt ? new Date(row.endsAt) : null
 }
 
+/** A listing's running spot, for the Featured line of the open listing. */
+type RunningFeaturedSpot = {
+  id: string
+  /** It charges again on `at`. Otherwise it ends then. */
+  renews: boolean
+  at: Date
+}
+
+/**
+ * The paid spot this listing holds right now, the longest one when it holds
+ * two, or null. A monthly spot that renews says the day its paid month runs
+ * out, as the Placements row does: its stored end is three days later, to
+ * cover a declined card (`workspace/docs/featured-spot-that-renews-monthly.md`).
+ */
+export async function runningFeaturedSpot(
+  workspaceId: string,
+  listingId: string,
+  database: CustomShellDb = db
+): Promise<RunningFeaturedSpot | null> {
+  const [row] = await database
+    .select({
+      id: directoryFeaturedEntitlements.id,
+      renewal: directoryFeaturedEntitlements.renewal,
+      paidThrough: directoryFeaturedEntitlements.paidThrough,
+      endsAt: directoryFeaturedEntitlements.endsAt,
+    })
+    .from(directoryFeaturedEntitlements)
+    .where(
+      and(
+        eq(directoryFeaturedEntitlements.workspaceId, workspaceId),
+        eq(directoryFeaturedEntitlements.listingId, listingId),
+        eq(directoryFeaturedEntitlements.status, "active"),
+        lte(directoryFeaturedEntitlements.startsAt, now()),
+        gt(directoryFeaturedEntitlements.endsAt, now())
+      )
+    )
+    .orderBy(desc(directoryFeaturedEntitlements.endsAt), asc(directoryFeaturedEntitlements.id))
+    .limit(1)
+  if (!row) return null
+  const renews = row.renewal === "on"
+  return { id: row.id, renews, at: renews && row.paidThrough ? row.paidThrough : row.endsAt }
+}
+
 /**
  * Ends every paid spot a listing holds, because it has closed for good.
  *

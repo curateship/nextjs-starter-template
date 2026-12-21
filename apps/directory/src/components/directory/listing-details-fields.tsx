@@ -1,158 +1,90 @@
 import * as React from "react"
+import { ExternalLinkIcon } from "lucide-react"
 
-import { ImageUpload } from "@/components/shared/image-upload"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import {
   coordinatesFromGoogleMapsUrl,
-  MAX_LISTING_GALLERY_IMAGES,
+  googleMapsLinkHelp,
+  googleMapsPointUrl,
   requireListingCoordinates,
 } from "@/lib/directory/listing-details"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * A listing's photo gallery, as its own tab of the listing's ⋮ (Tyler, 24 Nov
- * 2026: "move all the blocks into the 3 dot dropdown"). Columns follow the
- * menu's own width, never the screen's.
- */
-export function GalleryFields({
-  gallery,
-  disabled,
-  onChange,
-}: {
-  gallery: string[]
-  disabled: boolean
-  onChange: (gallery: string[]) => void
-}) {
-  const replace = (index: number, url: string) => {
-    if (!url) {
-      onChange(gallery.filter((_, itemIndex) => itemIndex !== index))
-      return
-    }
-    onChange(
-      gallery.map((item, itemIndex) => (itemIndex === index ? url : item))
-    )
-  }
-  const move = (index: number, direction: -1 | 1) => {
-    const nextIndex = index + direction
-    if (nextIndex < 0 || nextIndex >= gallery.length) return
-    const next = [...gallery]
-    ;[next[index], next[nextIndex]] = [next[nextIndex]!, next[index]!]
-    onChange(next)
-  }
-
-  return (
-    <div className="grid gap-4">
-      <p className="text-sm text-muted-foreground">Up to twelve extra photos, shown below the featured photo in this order.</p>
-      {/* Two columns in the menu, wide enough for Move up and Move down side by side. */}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4">
-      {gallery.map((url, index) => (
-        <div key={`${url}-${index}`} className="grid gap-2">
-          <ImageUpload
-            label={`Gallery photo ${index + 1}`}
-            showLabel={false}
-            value={url}
-            disabled={disabled}
-            onChange={(next) => replace(index, next)}
-          />
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled || index === 0}
-              onClick={() => move(index, -1)}
-            >
-              Move up
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled || index === gallery.length - 1}
-              onClick={() => move(index, 1)}
-            >
-              Move down
-            </Button>
-          </div>
-        </div>
-      ))}
-      {gallery.length < MAX_LISTING_GALLERY_IMAGES ? (
-        <ImageUpload
-          label="Gallery photo"
-          showLabel={false}
-          value=""
-          disabled={disabled}
-          emptyLabel="Add gallery photo"
-          onChange={(url) => {
-            if (url) onChange([...gallery, url])
-          }}
-        />
-      ) : null}
-      </div>
-    </div>
-  )
-}
-
-/**
- * A listing's map pin, in the box its Map pin row opens in the listing's ⋮.
- * The box is narrow, so the link and its button stack, and the two
- * coordinates sit side by side.
+ * A listing's map pin, in the box its Map pin line opens. Pasting a link fills
+ * the two numbers straight away: a button to use it was a step nobody saw.
  */
 export function MapPinFields({
   latitude,
   longitude,
+  fromAddress,
   disabled,
   onLatitudeChange,
   onLongitudeChange,
 }: {
   latitude: string
   longitude: string
+  /** The site has the key that looks addresses up. */
+  fromAddress: boolean
   disabled: boolean
   onLatitudeChange: (latitude: string) => void
   onLongitudeChange: (longitude: string) => void
 }) {
   const [mapsUrl, setMapsUrl] = React.useState("")
+  // The text last read, so leaving the box again never undoes numbers typed by hand.
+  const [read, setRead] = React.useState("")
   const [coordinatesTouched, setCoordinatesTouched] = React.useState(false)
-  const invalid = coordinatesAreInvalid(latitude, longitude)
+  const point = readCoordinates(latitude, longitude)
+  const invalid = point === undefined
+  const linkFound = read ? coordinatesFromGoogleMapsUrl(read) : null
+  const linkHelp = read && read === mapsUrl && !linkFound ? googleMapsLinkHelp(read) : null
+
+  const readLink = (text: string) => {
+    if (!text.trim() || text === read) return
+    setRead(text)
+    const found = coordinatesFromGoogleMapsUrl(text)
+    if (!found) return
+    onLatitudeChange(found.latitude.toFixed(6))
+    onLongitudeChange(found.longitude.toFixed(6))
+    setCoordinatesTouched(false)
+  }
 
   return (
     <div className="grid gap-4">
-      <p className="text-sm text-muted-foreground">Paste a full Google Maps link to fill the exact point. No map appears without both coordinates.</p>
+      <p className="text-sm text-muted-foreground">
+        {fromAddress
+          ? "The pin fills in from the street address and puts the listing on the site's map. To place it yourself, paste a link from Google Maps."
+          : "The pin puts the listing on the site's map. It fills in from the street address once this site has the Google key in Settings → Directory → Search by town or postcode. Until then, open the place in Google Maps and paste the link from the browser's address bar."}
+      </p>
       <div className="grid gap-2">
-        <FieldLabel htmlFor="listing-google-maps-url">
-          Google Maps link
-        </FieldLabel>
-        <div className="grid gap-2">
-          <Input
-            id="listing-google-maps-url"
-            type="url"
-            value={mapsUrl}
-            disabled={disabled}
-            placeholder="https://www.google.com/maps/place/…"
-            onChange={(event) => setMapsUrl(event.target.value)}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            onClick={() => {
-              const point = coordinatesFromGoogleMapsUrl(mapsUrl)
-              if (!point) {
-                showErrorToast(
-                  "That full Google Maps link does not contain coordinates."
-                )
-                return
-              }
-              onLatitudeChange(point.latitude.toFixed(6))
-              onLongitudeChange(point.longitude.toFixed(6))
-              setCoordinatesTouched(false)
-            }}
-          >
-            Use coordinates
-          </Button>
-        </div>
+        <FieldLabel htmlFor="listing-google-maps-url">Google Maps link</FieldLabel>
+        <Input
+          id="listing-google-maps-url"
+          value={mapsUrl}
+          disabled={disabled}
+          placeholder="https://www.google.com/maps/place/…"
+          aria-invalid={Boolean(linkHelp)}
+          aria-describedby={linkHelp ? "listing-google-maps-help" : undefined}
+          onChange={(event) => setMapsUrl(event.target.value)}
+          onPaste={(event) => {
+            // A paste replaces what was there, and is read at once.
+            event.preventDefault()
+            const text = event.clipboardData.getData("text").trim()
+            setMapsUrl(text)
+            readLink(text)
+          }}
+          onBlur={() => readLink(mapsUrl)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") readLink(mapsUrl)
+          }}
+        />
+        {linkHelp ? (
+          <p id="listing-google-maps-help" role="alert" className="text-sm text-destructive">
+            {linkHelp}
+          </p>
+        ) : null}
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="grid gap-2">
@@ -185,7 +117,15 @@ export function MapPinFields({
         </div>
       </div>
       {latitude || longitude ? (
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
+          {point ? (
+            <Button asChild variant="outline">
+              <a href={googleMapsPointUrl(point)} target="_blank" rel="noreferrer">
+                <ExternalLinkIcon className="size-4" />
+                Open in Google Maps
+              </a>
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="outline"
@@ -204,12 +144,12 @@ export function MapPinFields({
   )
 }
 
-function coordinatesAreInvalid(latitude: string, longitude: string) {
+/** The point, null with no pin at all, or undefined for a pin that is not finished. */
+function readCoordinates(latitude: string, longitude: string) {
   try {
-    requireListingCoordinates(latitude, longitude)
-    return false
+    return requireListingCoordinates(latitude, longitude)
   } catch {
-    return true
+    return undefined
   }
 }
 
@@ -219,7 +159,7 @@ function checkCoordinates(
   setTouched: (touched: boolean) => void
 ) {
   setTouched(true)
-  if (coordinatesAreInvalid(latitude, longitude)) {
+  if (readCoordinates(latitude, longitude) === undefined) {
     showErrorToast(
       "Add both coordinates using numbers from -90 to 90 and -180 to 180."
     )

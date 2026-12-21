@@ -8,6 +8,7 @@ import {
   listCustomSections,
   updateCustomSection,
 } from "@/server/directory/custom-sections"
+import { createListingType, listListingTypes } from "@/server/directory/listing-types"
 import {
   directorySettingsFor,
   saveDirectoryBrowseCategories,
@@ -252,6 +253,19 @@ describe("copying CMS site content", () => {
     expect(listing?.hours.monday).toEqual({ open: "09:00", close: "17:00" })
     expect(listing?.latitude).toBe(40.7)
     expect(listing?.longitude).toBe(-74)
+  })
+
+  it("carries the site's types, each copied listing on the copy's own", async () => {
+    const { ownerId, sourceId } = await seedSourceSite()
+    const type = await createListingType(sourceId, { name: "Restaurant", color: "red" }, database)
+    const source = (await listListings(sourceId, {}, database)).listings
+    for (const listing of source) await updateListing(sourceId, listing.id, { typeId: type.id }, database)
+
+    const copied = await copyUserWorkspace(ownerId, sourceId, "Gamma with types", {}, database, undefined, { choices: ["listings"] })
+    const [own] = await listListingTypes(copied.id, database)
+    expect(own).toMatchObject({ name: "Restaurant", color: "red", listingCount: source.length })
+    expect(own!.id).not.toBe(type.id)
+    expect((await listListingTypes(sourceId, database))[0]!.listingCount).toBe(source.length)
   })
 
   /**

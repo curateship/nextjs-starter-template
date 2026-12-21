@@ -202,6 +202,7 @@ export function NeedsWorkSection({ data, search, frame, onChanged }: SectionProp
           listingId={openId}
           title={openRow?.title ?? "Listing"}
           categories={data.categories}
+          types={data.types}
           customSections={data.customSections}
           actions={{
             busy,

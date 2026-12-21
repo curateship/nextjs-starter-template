@@ -57,7 +57,7 @@ Tyler's rule, 24 Nov 2026: "Same address + close name".
 
 One database transaction, so a failure halfway changes nothing.
 
-- **The kept listing keeps its own fields**: name, address part, photo,
+- **The kept listing keeps its own fields**: name, type, address part, photo,
   hours, write-up, links and categories. Nothing is copied across from the
   other one.
 - **Everything that pointed at the other one moves to it**: saves, follows,

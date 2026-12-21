@@ -534,7 +534,7 @@ export function DirectorySettings() {
         <CollapsibleSettingsSection
           storageId="directory-near-me"
           title="Search by town or postcode"
-          description="Lets a visitor find the listings nearest a place they name."
+          description="Lets a visitor find the listings nearest a place they name. The same key fills in a listing's map pin from its street address."
         >
           <div className="space-y-4">
             <div className="max-w-md">

@@ -4,6 +4,7 @@ import {
   cleanListingGallery,
   cleanListingHours,
   coordinatesFromGoogleMapsUrl,
+  googleMapsLinkHelp,
   formatListingDayHours,
   listingHoursStatus,
   requireListingCoordinates,
@@ -101,22 +102,29 @@ describe("listing details", () => {
     expect(requireListingCoordinates("  ", "\t")).toBeNull()
   })
 
-  it("extracts coordinates only from full Google Maps links", () => {
-    expect(
-      coordinatesFromGoogleMapsUrl(
-        "https://www.google.com/maps/place/Test/@43.6532,-79.3832,16z"
-      )
-    ).toEqual({ latitude: 43.6532, longitude: -79.3832 })
-    expect(
-      coordinatesFromGoogleMapsUrl(
-        "https://example.com/place/Test/@43.6532,-79.3832,16z"
-      )
-    ).toBeNull()
-    expect(
-      coordinatesFromGoogleMapsUrl(
-        "https://www.google.example/maps/@43.6532,-79.3832,16z"
-      )
-    ).toBeNull()
+  it("reads the place's own spot, never where the map was centred", () => {
+    const spot = { latitude: 43.8099123, longitude: -79.4574456 }
+    const link = "www.google.com/maps/place/Premier+Restaurant/@43.775663,-79.730878,11z/data=!4m6!3m5!1s0x882b:0x1!8m2!3d43.8099123!4d-79.4574456!16s"
+    expect(coordinatesFromGoogleMapsUrl(`https://${link}`)).toEqual(spot)
+    expect(coordinatesFromGoogleMapsUrl(link)).toEqual(spot)
+    expect(coordinatesFromGoogleMapsUrl(`https://${link.replaceAll("!", "%21")}`)).toEqual(spot)
+    expect(coordinatesFromGoogleMapsUrl("43.8099123, -79.4574456")).toEqual(spot)
+    expect(coordinatesFromGoogleMapsUrl("https://www.google.com/maps/search/?api=1&query=43.8099123%2C-79.4574456")).toEqual(spot)
+  })
+
+  it("finds no spot in the other links, and says what to do about each", () => {
+    for (const [link, words] of [
+      ["https://www.google.com/maps/@43.775663,-79.730878,11z", "click the place"],
+      ["https://www.google.com/maps/search/?api=1&query=Archeo&query_place_id=ChIJv1", "click the place"],
+      ["https://maps.app.goo.gl/AbCdEf123", "A Share link"],
+      ["https://example.com/maps/place/Test/data=!3d43.6!4d-79.3", "isn't a Google Maps link"],
+      ["https://www.google.example/maps/place/Test/data=!3d43.6!4d-79.3", "isn't a Google Maps link"],
+      ["hello there", "isn't a Google Maps link"],
+      ["943.1, -79.4", "isn't a Google Maps link"],
+    ]) {
+      expect(coordinatesFromGoogleMapsUrl(link)).toBeNull()
+      expect(googleMapsLinkHelp(link)).toContain(words)
+    }
   })
 
   it("states whether today's place is open", () => {

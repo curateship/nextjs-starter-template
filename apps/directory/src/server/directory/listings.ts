@@ -22,6 +22,8 @@ import {
   type CustomValues,
 } from "@/lib/directory/custom-fields"
 import { listCustomSections } from "@/server/directory/custom-sections"
+import { LISTING_ADDRESS_SQL, pinListingFromAddress } from "@/server/directory/listing-pin"
+import { requireListingType } from "@/server/directory/listing-types"
 import { LISTING_META_DESCRIPTION_MAX } from "@/lib/directory/field-lengths"
 import { slugFromTitle, slugProblem } from "@/lib/directory/slugs"
 import {
@@ -110,6 +112,8 @@ export type DirectoryListing = {
   body: WrittenPageNode
   /** Answers to the fields this site invented. Empty when it has invented none. */
   customValues: CustomValues
+  /** What kind of place it is, one of the site's types, or null for none. */
+  typeId: string | null
   createdAt: Date
   updatedAt: Date
 }
@@ -154,6 +158,7 @@ function toListing(
     contactLinks: cleanContactLinks(row.contactLinks),
     body: cleanWrittenPageBody(row.body),
     customValues: cleanCustomValues(sections, row.customValues),
+    typeId: row.typeId,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
@@ -520,6 +525,7 @@ export async function updateListing(
     contactLinks?: unknown
     body?: unknown
     customValues?: unknown
+    typeId?: string | null
   },
   database: CustomShellDb = db
 ): Promise<DirectoryListing> {
@@ -567,9 +573,18 @@ export async function updateListing(
   if (input.contactLinks !== undefined) {
     values.contactLinks = cleanContactLinks(input.contactLinks)
   }
+  if (values.latitude !== undefined) {
+    // Placed by hand, so its address never moves it. Taken off by hand, its
+    // address counts as looked up, so the next save does not put it back.
+    const address = values.contactLinks ? (values.contactLinks as ContactLinks).address.trim().slice(0, 300) : LISTING_ADDRESS_SQL
+    values.locatedFor = values.latitude === null ? address : null
+  }
   if (input.body !== undefined) values.body = cleanWrittenPageBody(input.body)
   if (input.customValues !== undefined) {
     values.customValues = cleanCustomValues(sections, input.customValues)
+  }
+  if (input.typeId !== undefined) {
+    values.typeId = await requireListingType(workspaceId, input.typeId, database)
   }
 
   const thisListing = and(
@@ -629,7 +644,8 @@ export async function saveListingAsAdmin(
   // Again after the commit: a page read between the clear inside the save and
   // the commit would have cached the listing as it was.
   clearPublicDirectoryCache(workspaceId)
-  return listing
+  const pin = await pinListingFromAddress(workspaceId, id, database)
+  return pin ? { ...listing, ...pin } : listing
 }
 
 /**
@@ -672,9 +688,11 @@ export async function duplicateListing(
         hours: source.hours,
         latitude: source.latitude,
         longitude: source.longitude,
+        locatedFor: sql`(select "located_for" from "directory_listings" where "id" = ${id})`,
         contactLinks: source.contactLinks,
         body: source.body,
         customValues: source.customValues,
+        typeId: source.typeId,
         createdAt: at,
         updatedAt: at,
       })
@@ -978,6 +996,45 @@ export async function setListingsStatus(
         .returning({ id: directoryListings.id })
     : []
   if (changed.length) clearPublicDirectoryCache(workspaceId)
+  return countBulkChange(
+    ids,
+    changed.map((row) => row.id),
+    same
+  )
+}
+
+/**
+ * Sets one type, or none, on a whole selection from Select's Set a type
+ * (Tyler, 21 Dec 2026). A listing that already has it is counted as unchanged.
+ */
+export async function setListingsType(
+  workspaceId: string,
+  ids: string[],
+  typeId: string | null,
+  database: CustomShellDb = db
+): Promise<BulkChange> {
+  if (ids.length === 0) return noBulkChange()
+  const type = await requireListingType(workspaceId, typeId, database)
+
+  const asked = and(
+    eq(directoryListings.workspaceId, workspaceId),
+    inArray(directoryListings.id, ids)
+  )
+  const found = await database
+    .select({ id: directoryListings.id, typeId: directoryListings.typeId })
+    .from(directoryListings)
+    .where(asked)
+  const same = found.filter((row) => row.typeId === type).map((row) => row.id)
+  const changed =
+    found.length > same.length
+      ? await database
+          .update(directoryListings)
+          .set({ typeId: type, updatedAt: now() })
+          .where(
+            and(asked, sql`${directoryListings.typeId} is distinct from ${type}`)
+          )
+          .returning({ id: directoryListings.id })
+      : []
   return countBulkChange(
     ids,
     changed.map((row) => row.id),

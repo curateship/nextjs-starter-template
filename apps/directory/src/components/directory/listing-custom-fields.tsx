@@ -36,8 +36,9 @@ import {
 import type { WrittenPageNode } from "@/lib/pages/written-page-body"
 
 /**
- * One field the site invented, as its box in a listing's or an event's ⋮
- * shows it (`custom-field-groups.tsx`).
+ * One field the site invented, as its box shows it: a line of a
+ * listing's panel (`listing-custom-cards.tsx`) or a row of an event's ⋮
+ * (`custom-field-groups.tsx`).
  */
 export function CustomFieldControl({
   section,

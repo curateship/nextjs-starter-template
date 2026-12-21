@@ -34,6 +34,7 @@ import {
   directorySubmissions,
   type DirectorySubmissionRow,
 } from "@/server/directory/schema"
+import { pinListingFromAddress } from "@/server/directory/listing-pin"
 import {
   createListing,
   setListingCategories,
@@ -822,6 +823,8 @@ export async function reviewSubmission(
       pointTo: null,
     }
   })
+
+  if (result.listingId) await pinListingFromAddress(workspaceId, result.listingId, database)
 
   // After the listing is saved, never inside the transaction, and it never
   // throws, so a flow that cannot start cannot undo the approval.

@@ -1,0 +1,57 @@
+import { ListPlusIcon, TextCursorInputIcon } from "lucide-react"
+
+import { CustomFieldControl } from "@/components/directory/listing-custom-fields"
+import { PropertyBoxRow, PropertyRows, PropertyText } from "@/components/directory/property-rows"
+import { PanelCard } from "@/components/shared/panel-card"
+import { answerText, isBlankValue, type CustomSection, type CustomValues } from "@/lib/directory/custom-fields"
+
+/**
+ * The fields a site invented, in the open listing: the panel's standard
+ * folding card for each section (Tyler, 21 Dec 2026: "should be the standard
+ * collapsible card"), its fields as lines inside, in the same order as on the
+ * public page. A section with no fields yet is left out.
+ */
+export function ListingCustomCards({
+  sections,
+  values,
+  onChange,
+}: {
+  sections: CustomSection[]
+  values: CustomValues
+  onChange: (values: CustomValues) => void
+}) {
+  return sections
+    .filter((section) => section.fields.length > 0)
+    .map((section) => {
+      const answers = values[section.slug] ?? {}
+      return (
+        <PanelCard key={section.id} storageId={`listing-fields-${section.id}`} icon={<ListPlusIcon />} title={section.name}>
+          <PropertyRows>
+            {section.fields.map((field) => {
+              const value = answers[field.key]
+              const blank = value === undefined || isBlankValue(field, value)
+              return (
+                <PropertyBoxRow
+                  key={field.id}
+                  icon={<TextCursorInputIcon />}
+                  label={field.label}
+                  value={blank ? "None" : <PropertyText>{answerText(field, value)}</PropertyText>}
+                  tone={blank ? "empty" : "plain"}
+                  wide={field.type === "richText" || field.type === "repeater"}
+                >
+                  <CustomFieldControl
+                    section={section}
+                    field={field}
+                    value={value}
+                    disabled={false}
+                    onChange={(next) => onChange({ ...values, [section.slug]: { ...answers, [field.key]: next } })}
+                  />
+                </PropertyBoxRow>
+              )
+            })}
+          </PropertyRows>
+          <p className="text-xs text-muted-foreground">Only what is filled in shows on the listing's page.</p>
+        </PanelCard>
+      )
+    })
+}

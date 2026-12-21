@@ -20,6 +20,12 @@ export const categoryChangeInput = z.object({
   mode: z.enum(["add", "replace"]),
 })
 
+/** Listings only: what kind of place each is, or null for none. */
+export const typeChangeInput = z.object({
+  kind: z.literal("type"),
+  typeId: z.string().min(1).max(36).nullable(),
+})
+
 export const featuredChangeInput = z.object({
   kind: z.literal("featured"),
   featured: z.boolean(),

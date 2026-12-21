@@ -24,10 +24,11 @@ import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/li
  * lands on it.
  *
  * The rows, in Tyler's order (records first, then the queues): Overview,
- * Listings, Categories, Custom fields, Guides, Promotions, Votes, Submissions,
+ * Listings, Categories, Types, Custom fields, Guides, Promotions, Votes, Submissions,
  * Claims, Owner changes, Deals from owners, Reports, Duplicates, Needs work,
  * Featured plans, Placements, Saved lists, Outreach. Votes, the readers'
- * choice vote, joined after Promotions on 13 Dec 2026 (directory task 50). Duplicates and Needs
+ * choice vote, joined after Promotions on 13 Dec 2026 (directory task 50), and
+ * Types after Categories on 21 Dec 2026 (polish task 15). Duplicates and Needs
  * work joined the queues on 24 Nov 2026 (Tyler's picks: "Merge duplicate
  * listings", "Needs work list"). Promotions and Deals from owners moved
  * in on 18 Nov 2026 too (Tyler: "we have to move promotions in the new
@@ -38,6 +39,7 @@ export const LISTINGS_SECTIONS = [
   "overview",
   "listings",
   "categories",
+  "types",
   "fields",
   "guides",
   "promotions",
@@ -66,6 +68,7 @@ export const LISTINGS_SECTION_LABELS: Record<ListingsSection, string> = {
   overview: "Overview",
   listings: "Listings",
   categories: "Categories",
+  types: "Types",
   fields: "Custom fields",
   guides: "Guides",
   promotions: "Promotions",
