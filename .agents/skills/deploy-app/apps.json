@@ -206,6 +206,10 @@
       {
         "role": "worker",
         "uuid": "izu3vowsrrg1upcpav0onccb"
+      },
+      {
+        "role": "browser",
+        "uuid": "tvewgiqqyfocswghovfwwda5"
       }
     ],
     "database": {

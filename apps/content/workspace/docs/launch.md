@@ -35,14 +35,16 @@ registrar sitting was needed. It went live the same day.
   `https://content.barelycompany.com`, https forced. Build stage `web`.
 - **Content Worker** (`izu3vowsrrg1upcpav0onccb`) has no address. Build stage
   `worker`. Content's background loop runs here, the left menu job with it.
-- **Content Browser** runs the profile browsers, serves their windows at
+- **Content Browser** (`tvewgiqqyfocswghovfwwda5`) runs the profile
+  browsers, serves their windows at
   `https://content.barelycompany.com/browser-window/` and builds the browser
   image ([browser/isolated-sessions.md](browser/isolated-sessions.md), "On the
   live server"). It builds from `apps/content/docker/program/Dockerfile`, base
-  `/`, port 3000, with a Host File Mount of `/var/run/docker.sock`, and
-  exactly one copy runs. Not created yet: it is made at the first deploy of
-  task Features/12, which also adds it to the deploy skill's `apps.json` as
-  `browser`, after the worker.
+  `/`, port 3000, no build stage, auto-deploy off, and exactly one copy runs.
+  It has a directory mount of the server's `/run` at `/host-run`, for
+  Docker's socket (isolated-sessions.md says why not the socket file). Made
+  on 20 Dec 2026; the deploy skill's `apps.json` has it as `browser`, after
+  the worker, so a deploy builds web, worker, then browser.
 - **Content DB** (`ggtert73ireccs0ftyc32ooi`), Postgres 18, no public port,
   user and database both `content`. The deploy skill's scripts open a port on
   it for a minute at a time (`live-db.mjs`).
@@ -95,11 +97,11 @@ copies are in `apps/content/.env.live`, which git ignores.
 | `WEB_PACKAGES` | `ffmpeg`, build time, website only: it draws a thumbnail's frame (saved-frames.md) |
 | `PROMO_BROWSER_NETWORK` | `coolify`, website and Content Browser: the browsers run on server1 (browser/isolated-sessions.md) |
 | `PROMO_BROWSER_PUBLIC_IP` | `185.55.243.241`, Content Browser only: where a viewer's computer sends the window's picture |
+| `PROMO_DOCKER_SOCKET_PATH`, `DOCKER_HOST` | `/host-run/docker.sock` and `unix:///host-run/docker.sock`, Content Browser only: the server's Docker, through the `/run` mount |
 
-Content Browser also gets `CUSTOM_SHELL_DATABASE_URL`,
-`CUSTOM_SHELL_SECRET_ENCRYPTION_KEY`, the four R2 values (profile backups) and
-`CUSTOM_SHELL_API_ENV`, the same as the worker, and the AI keys it needs are
-read from the database like the worker's.
+Content Browser also gets every runtime value the worker has (the database,
+the encryption key, R2 for profile backups, email and the rest), copied from
+it, and the AI keys it needs are read from the database like the worker's.
 
 The worker calls `ffmpeg`, `ffprobe` (renders) and `yt-dlp` (YT Channel
 Tracker's and Research's keyless reads). The ffmpeg is whatever Alpine ships on
@@ -124,8 +126,8 @@ an export with more than three video clips now makes its picture in parts
 ([export-in-parts.md](export-in-parts.md)).
 
 The browser program that opens profile browsers, reads Instagram and posts to
-the networks is Content Browser on server1 once task Features/12 ships. Until
-then it runs on Tyler's Mac (`npm run social:browser`).
+the networks is Content Browser on server1, since 20 Dec 2026. On a Mac it is
+`npm run social:browser`, against that Mac's own database.
 
 ## Deploying
 
@@ -153,6 +155,7 @@ On Tyler's Mac on 1 Dec 2026, both images were built from the root
 | 1 Dec 2026 | `7e6747230` | web `rdbon1hapgcngcvtqpdc9kji` (about 29 min), worker `kdzd48son2yoisxni8vkd4gw` (1,389 s) | First launch. The website's first build ran past the deploy script's 25-minute watch and finished healthy on its own; the worker went next with `--only worker`. `create-admin.mjs` made typham2@gmail.com a verified admin, `copy-ai-keys.mjs` wrote the four AI keys, and the Six City project, 20 channels and 2 flows were copied from this Mac. Once the worker ran, Content's menu job added Projects and Anti Detect to the live menu, and `copy-menu.mjs` copied the live admin menu to this Mac. Then, for Tyler ("need same stylings"), this Mac's look went to live: Settings → Styling (the workspace's `styling`, 41 settings), and on his account the left menu width (144px) and his Projects and Anti Detect pages (the sky cover, page blocks, widgets, which Dashboards rows show). A deploy carries none of these; they are saved in the database. The left menu went the same way ("side bar has to match local"): the launch's `copy-menu.mjs` had written live's default menu over this Mac's, so Tyler's was rebuilt on both, Content with Projects and Anti Detect under it, and Platform with Admin and CRM, Automations and Settings under it, Video's shape, which Content's came from. |
 | 6 Dec 2026 | `bbe896196` | web `ztrwxcsgdvyiwcvdum2tdtft`, worker `i2ev1xk5amy9vd6tbp6j5ybe` (536 s) | Exports again. The deploy of `a1fb521a7` (Features/03, 4K export) rebuilt the worker with FFmpeg 9.1, which dropped `-filter_complex_script`, and every export failed in seconds. This one ships the renderer's `-/filter_complex`; the new worker holds it and its log is clean. Every other ffmpeg and ffprobe option Content uses was checked on the worker's 9.1. drizzle/0291 and 0292 were applied by hand before. The left menu was not copied: this Mac runs on the live database. |
 | 8 Dec 2026 | `e5da73e7c` | web `3eg0gquvbmcs4eyzz8nrvs61` (973 s), worker `jnzesuijsowpoysjbcen3jw9` (215 s) | The website gets ffmpeg (`WEB_PACKAGES=ffmpeg`, build time, on Content Web), so "Make a thumbnail from this frame" can draw its frame; until then live's log said "ffmpeg is not installed on this server" and the thumbnail had no picture. The website's log said "Database already up to date". Health 200. Not seen: a thumbnail made on live, since the browser check cannot sign in there. |
+| 20 Dec 2026 | `4c1fc64c5` | web `q103frfroolrtglz4z34nzba` (about 52 min), worker `osyiyujifnqzhaynzaff0i28` (about 26 min), browser `fd5y3dtdm9zsgygsintkxpdz` (about 21 min) | Content Browser's first deploy: profile browsers run on server1 (browser/isolated-sessions.md). Web and worker both ran past the script's 25-minute watch and finished healthy on their own, so the script was run again with `--only`. drizzle/0318 applied by the website. The browser image took about 15 minutes to build on the first start. Two old jobs had waited on live since 10 and 14 December, an email read and an Open, and both ran. The left menu was already the same. Checked on the live site: the Six city window (see the task Features/12). |
 
 ### What the first live check covered, 1 Dec 2026
 

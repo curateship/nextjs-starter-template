@@ -18,7 +18,7 @@
 # included; if the shell's change, read this beside them.
 #
 # **Root, on purpose.** The program talks to the server's Docker through its
-# socket, which Coolify mounts in (a Host File Mount of /var/run/docker.sock).
+# socket, which Coolify mounts in (the server's /run folder at /host-run).
 # Anything that can use that socket can already do anything on the server, so
 # a separate user inside this container would protect nothing.
 #

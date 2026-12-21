@@ -409,10 +409,14 @@ profile's own proxy.
 **Content Browser is a third Content app** on server1, beside Content Web and
 Content Worker (Tyler: "server1"). It is the browser program above, built from
 Content's own `docker/program/Dockerfile`, and exactly one copy runs. It
-reaches the server's Docker through `/var/run/docker.sock`, mounted in by
-Coolify, and it has the live database and the same encryption key as Content
-Web, because it writes the window's password on the session row and Content
-Web reads it.
+reaches the server's Docker through its socket: Coolify mounts the server's
+`/run` folder at `/host-run`, and `PROMO_DOCKER_SOCKET_PATH` and `DOCKER_HOST`
+point at `/host-run/docker.sock`. A folder is mounted, not the socket itself,
+because Coolify's docs do not say whether a file mount made through its API
+writes to the server's copy, and a file written over Docker's socket would
+stop every app on server1. It has the live database and the same encryption
+key as Content Web, because it writes the window's password on the session
+row and Content Web reads it.
 
 **One switch says where browsers run.** `PROMO_BROWSER_NETWORK` names the
 Docker network the browsers join, `coolify` on server1, and both live apps get
