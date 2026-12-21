@@ -86,3 +86,28 @@ describe("the flow that made a video", () => {
     expect(flowRow()).toBeUndefined()
   })
 })
+
+// Tyler, 20 Dec 2026: "Move the status card into the video card", and "Remove the what ai made card and move under
+// here in the video card", of AI spent.
+describe("Status and What AI made in the Video card", () => {
+  const ready = { id: "e1", title: "Yonge Street walk", status: "ready", ai_parts: [], ai_hand_edited: false }
+  const exported = { ...details, exports: { ...details.exports, ready } } as unknown as VideoDraftDetails
+  const spend = { total_cents: 12, limit_cents: null, project_total_cents: 40, by_tool: [] }
+  const headings = () => [...document.querySelectorAll("section[aria-label]")].map((each) => each.getAttribute("aria-label"))
+
+  it("sits after the facts, with What AI made under AI spent, in the editor too", () => {
+    draw(<ThisVideoCard details={exported} live={null} sounds={[]} spend={spend} status={<p>Exported, not posted.</p>} />)
+    expect(headings()).toEqual(["Status", "Music and voices", "AI spent", "What AI made"])
+    expect(document.querySelector("section[aria-label=Status]")?.textContent).toContain("Exported, not posted.")
+  })
+
+  it("leaves both out for a video with no status given and no finished export", () => {
+    draw(<ThisVideoCard details={details} live={null} sounds={[]} spend={spend} />)
+    expect(headings()).toEqual(["Music and voices", "AI spent"])
+  })
+
+  it("keeps What AI made for a guest, who has no AI spent", () => {
+    draw(<ThisVideoCard details={exported} live={null} sounds={[]} spend={null} />, true)
+    expect(headings()).toEqual(["Music and voices", "What AI made"])
+  })
+})

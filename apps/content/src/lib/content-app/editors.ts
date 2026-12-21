@@ -1,5 +1,7 @@
+import { SHORT_ASPECT } from "@/lib/archive/items"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
 import type { CarouselFormat, CarouselSlide } from "@/lib/video/carousel-schema"
+import { VIDEO_STATUSES, type VideoStatus } from "@/lib/video/project-videos"
 import type { ThumbnailDesign } from "@/lib/video/thumbnails"
 
 /**
@@ -36,6 +38,10 @@ export type EditorBackTarget = { id: string; name: string; noProject?: boolean }
 /** The address's word for the No project, as the trackers' own (`tools-search.ts`). */
 export const NO_PROJECT = "none"
 
+/** What kind on the Video editor's list: Shorts are the tall videos and Videos the rest, as on a project's Content. */
+export const VIDEO_LIST_KINDS = ["video", "short"] as const
+export type VideoListKind = (typeof VIDEO_LIST_KINDS)[number]
+
 export type EditorSearch = {
   editor: EditorKey
   /** One project's list of what this editor made: its id, or `none`. Absent: the Projects table. */
@@ -44,6 +50,13 @@ export type EditorSearch = {
   open?: string
   /** Words to find: projects by name on the table, items by name in a project. */
   q?: string
+  /**
+   * One project's videos: What kind, Status and Biggest first. Not Content's `kind` and `sort`: the Research tools
+   * use those words in this dashboard's address.
+   */
+  only?: VideoListKind
+  stage?: VideoStatus
+  first?: "biggest"
 }
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
@@ -58,7 +71,29 @@ export function readEditorSearch(search: Record<string, unknown>): EditorSearch 
   if (typeof search.open === "string" && ID.test(search.open)) out.open = search.open
   const q = readSearchText(search.q)
   if (q) out.q = q
+  if (editor === "video" && project) {
+    const only = readOneOf(search.only, VIDEO_LIST_KINDS)
+    if (only) out.only = only
+    const stage = readOneOf(search.stage, VIDEO_STATUSES)
+    if (stage) out.stage = stage
+    if (search.first === "biggest") out.first = "biggest"
+  }
   return out
+}
+
+/**
+ * Whether a video shows under the Video editor list's What kind and Status,
+ * by the rules of a project's Content (`archive-items-panel.tsx`): one with a
+ * posting copy of the other shape is under both kinds. `withCopy` holds the
+ * videos with a copy of the kind picked.
+ */
+export function fitsVideoList(
+  video: { id: string; aspect: string; status: VideoStatus },
+  { only, stage }: Pick<EditorSearch, "only" | "stage">,
+  withCopy: ReadonlySet<string>
+): boolean {
+  if (stage && video.status !== stage) return false
+  return !only || (only === "short") === (video.aspect === SHORT_ASPECT) || withCopy.has(video.id)
 }
 
 /** One project on an editor's Projects table. */

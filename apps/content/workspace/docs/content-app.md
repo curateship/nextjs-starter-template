@@ -350,29 +350,31 @@ and "move discritption to general. it dfoesnt need its own tab". The task is
   screen ([one-click-two-clicks.md](one-click-two-clicks.md)). The panel on
   the right is the same one the draft's editor shows with nothing picked
   ([draft-panel.md](draft-panel.md)).
-  Every card is one height, 18.48rem (11rem until 2 Dec 2026, when Tyler
-  asked "increase the width 40%", then "20% more larger"; on a screen too
-  narrow for a wide card it narrows to the row and keeps its shape; the
-  card, its button and the list's rows are one column that may shrink,
-  `minmax(0,1fr)`, which is what lets it, since a plain grid column grew to
-  the picture's full width and ran past a phone's screen until 5 Dec 2026),
-  and as wide as its item's shape, an
-  upright video narrow, a wide one wide, a square one square, so they can
-  be told apart at a glance (Tyler, 28 Nov 2026: "The content tab should use
-  fixed height and relative width for the items so that we can identify
-  vertical, horizontal or square better"; `src/lib/content-app/card-shape.ts`).
-  Every card's picture is one height: the height a wide card has at a
-  quarter of the row, so four wide cards fit across (Tyler, 7 Dec 2026:
-  "Reduce the width so that it shows 4 col"), at most 18.48rem and at least
-  9rem. Upright and square cards take that height too and are as wide as
-  their shape makes them (Tyler, 16 Dec 2026: "make vertical the same height
-  as horizontal"; until then only wide cards shrank and upright ones stood
-  taller; `cardMaxWidth`). Uploads' cards follow the same height. On a phone
-  a wide card is wider than the row at that height, so it narrows to the row
-  and comes out shorter.
-  A video draft's shape is its own, a carousel's its format, an Archive
-  item's the one saved with it; one with no shape saved is a square. Very
-  wide or tall shapes are held between 9:16 and 16:9. The Drafts list that was a
+  **The grid** (Tyler, 20 Dec 2026: "revamp the grid", with a picture;
+  `content-grid.tsx`, shared with the Editors lists):
+  - **Grouped by status,** Draft, Exported, Uploaded, Posted, Archived, each
+    under its name and a coloured dot (`STATUS_DOT_COLOURS`). A status with
+    nothing in it has no heading. The order picked in Filter holds inside
+    each group, and a group's videos and carousels come before its uploads.
+  - **Five across** on a wide middle panel, fewer once a card would be under
+    13rem, one on a phone. The columns are taken a little short of a fifth of
+    the row, because a browser rounds widths up: with no room to spare the
+    last card jumped to the next row and back while the panel was dragged,
+    and the whole list flashed (Tyler, 20 Dec 2026).
+  - **The picture is plain,** with only its length in the bottom right
+    corner. A carousel's corner says its slides, a thumbnail's Wide or Tall,
+    and a picture's its size, each with its icon; an uploaded video with no
+    length read says its size. The name is underneath, on up to two lines.
+  - **A video with nothing on its timeline** says "No footage yet" in a grey
+    box, with no length.
+  - **Every box is wide.** An upright or square item sits whole in the middle
+    of its box, so its shape still shows (Tyler, 28 Nov 2026: "so that we can
+    identify vertical, horizontal or square better") and the names line up.
+    Shapes are held between 9:16 and 16:9 (`card-shape.ts`).
+  Until then every card was one height and as wide as its shape, four wide
+  ones across, with its status, length and name on the picture.
+
+  The Drafts list that was a
   choice of the dropdown is gone into Status.
 - **Research** left a project's page on 30 Nov 2026 for IG Research, the
   Research block's second tool, which reads Instagram alone (Tyler: "I want to

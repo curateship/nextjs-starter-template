@@ -14,11 +14,9 @@ import {
 import { CARD_BUTTON, CardNote, DraftCard, FactRows } from "@/components/content-app/draft-details/draft-card"
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
-import { DraftEffortCard } from "@/components/content-app/draft-details/draft-effort-card"
-import { RouteCard, type RouteOnVideo } from "@/components/content-app/draft-details/route-card"
 import { CopyPlayer, ExportPlayer, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
-import { AiMadeCard, ExportsCard, RetentionCard, ShareLinkCard } from "@/components/content-app/draft-details/draft-export-cards"
+import { AiMadeLines, ExportsCard, RetentionCard } from "@/components/content-app/draft-details/draft-export-cards"
 import { Button } from "@/components/ui/button"
 import { CoverImage } from "@/components/viral/cover-image"
 import { useKeptDescription } from "@/components/video-editor/subtitles-description"
@@ -41,6 +39,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { videoFrameRate } from "@/lib/video/footage-frame-rate"
 import { formatCents, type VideoSpend } from "@/lib/video/project-spend"
+import type { RenderJobSummary } from "@/lib/api/video/exports"
 import type { ArchiveItemView } from "@/lib/api/archive/items"
 import type { Subtitle } from "@/lib/video/subtitles"
 import { formatClock } from "@/lib/video/timeline-utils"
@@ -70,8 +69,6 @@ export type LiveVideo = {
   subtitles?: Subtitle[]
   /** Sends the editor's waiting save, so a downloaded file has the lines as they are. */
   saveFirst?: () => Promise<unknown>
-  /** Lays the route map on the timeline, or takes it off (route-map.md). */
-  route?: RouteOnVideo
 }
 
 /**
@@ -114,6 +111,7 @@ export function VideoDraftCards({
   onChanged,
   postedCopyId,
   copy,
+  status,
 }: {
   details: VideoDraftDetails
   live: LiveVideo | null
@@ -121,15 +119,16 @@ export function VideoDraftCards({
   spend: VideoSpend | null
   onChanged: () => void
   /**
-   * The posting copy whose Status card sits above these cards on a finished video's panel. Where it went out
-   * leaves that copy out rather than say it twice, and shows the video's other copies (Polish/15 Part 13).
+   * The posting copy whose status is in the Video card on a finished video's panel. Where it went out leaves that
+   * copy out rather than say it twice, and shows the video's other copies (Polish/15 Part 13).
    */
   postedCopyId?: string
   /** The posting copy on show on a finished video's panel, for the Video card's player. */
   copy?: ArchiveItemView
+  /** Where that copy went out and the drafts it waits in (`StatusLines`), for the Video card. */
+  status?: React.ReactNode
 }) {
   const { guest } = useDraftPlace()
-  const ready = newestReadyExport(details.exports)
   return (
     <>
       <ThisVideoCard
@@ -138,12 +137,11 @@ export function VideoDraftCards({
         sounds={live?.sounds ?? (details.saved ? timelineSounds(details.saved.timeline.tracks) : [])}
         spend={guest ? null : spend}
         copy={copy}
+        status={status}
       />
       <DescriptionCard videoId={details.id} saved={details.description} />
       <ThumbnailCard details={details} />
       <SubtitlesCard videoId={details.id} lines={live?.subtitles ?? details.subtitles} saveFirst={live?.saveFirst} />
-      <RouteCard videoId={details.id} subtitles={live?.subtitles ?? details.subtitles} onVideo={live?.route} />
-      <DraftEffortCard details={details} subtitles={live?.subtitles ?? details.subtitles} durationMs={live?.durationMs ?? details.durationMs} />
       <OriginCard details={details} />
       <ExportsCard
         exports={details.exports}
@@ -153,8 +151,6 @@ export function VideoDraftCards({
       />
       {guest ? null : <OtherCopiesWentOut wentOut={details.wentOut} postedCopyId={postedCopyId} />}
       {details.youtubeExportId ? <RetentionCard exportId={details.youtubeExportId} /> : null}
-      {ready ? <AiMadeCard job={ready} /> : null}
-      {ready && !guest ? <ShareLinkCard job={ready} shared={details.exports.sharedIds.includes(ready.id)} onChanged={onChanged} /> : null}
     </>
   )
 }
@@ -280,7 +276,10 @@ export function SubtitlesCard({
  * Shape, size, length, clips, lanes, frame rate, template, and who changed it
  * last (Parts 1, 6 and 7), then the music and voices on it (Part 19) and what
  * it spent on AI, in the one card (Tyler, 3 Dec 2026: "these 2 cards should
- * share the "This video" card").
+ * share the "This video" card"). Two more were cards of their own until
+ * 20 Dec 2026: a finished video's Status, after the facts ("Move the status
+ * card into the video card"), and what the AI made in its newest finished
+ * export, under AI spent.
  */
 export function ThisVideoCard({
   details,
@@ -288,6 +287,7 @@ export function ThisVideoCard({
   sounds,
   spend,
   copy,
+  status,
 }: {
   details: VideoDraftDetails
   live: LiveVideo | null
@@ -295,10 +295,12 @@ export function ThisVideoCard({
   /** Null for a guest, who uses no AI. */
   spend: VideoSpend | null
   copy?: ArchiveItemView
+  status?: React.ReactNode
 }) {
   const { guest, openPanel, where } = useDraftPlace()
+  const newest = newestReadyExport(details.exports)
   // The newest finished export plays at the foot; the editor plays the video itself, so it has none.
-  const ready = where === "editor" ? null : newestReadyExport(details.exports)
+  const ready = where === "editor" ? null : newest
   // The copy itself when Wide or Tall is picked above, or when its export has been deleted and only the copy is left.
   const played = copy?.fileUrl && (copy.shapes.length > 1 || !ready) ? copy : null
   const aspect = live?.aspect ?? details.aspect
@@ -353,8 +355,15 @@ export function ThisVideoCard({
       {/* One list, the headings as close as the rows (Tyler, 3 Dec 2026: "why is there spacing above and below it"). */}
       <div className="grid gap-2">
         <FactRows rows={rows} />
+        {status ? (
+          <section className="grid gap-2" aria-label="Status">
+            <p className="text-sm font-medium">Status</p>
+            {status}
+          </section>
+        ) : null}
         <SoundLines sounds={sounds} pickSound={live?.pickSound} />
         {spend ? <AiSpentLines spend={spend} /> : null}
+        {newest ? <AiMadeSection job={newest} /> : null}
         {played ? (
           <CopyPlayer copy={played} details={details} />
         ) : ready ? (
@@ -417,7 +426,7 @@ export function OriginCard({ details }: { details: VideoDraftDetails }) {
 }
 
 /**
- * Where it went out, less the copy whose Status card is already above it on a finished panel: no card when that
+ * Where it went out, less the copy whose status is already above it on a finished panel: no card when that
  * copy was the only one (Polish/15 Part 13). With no `postedCopyId`, as on a draft or in the editor, every copy.
  */
 export function OtherCopiesWentOut({ wentOut, postedCopyId }: { wentOut: DraftArchiveCopy[]; postedCopyId?: string }) {
@@ -544,6 +553,16 @@ function SoundLines({ sounds, pickSound }: { sounds: LiveVideo["sounds"]; pickSo
           ))}
         </ul>
       ) : null}
+    </section>
+  )
+}
+
+/** What the AI made in the newest finished export, under what it spent. */
+function AiMadeSection({ job }: { job: RenderJobSummary }) {
+  return (
+    <section className="grid gap-2" aria-label="What AI made">
+      <p className="text-sm font-medium">What AI made</p>
+      <AiMadeLines job={job} />
     </section>
   )
 }

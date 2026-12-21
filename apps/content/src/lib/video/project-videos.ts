@@ -4,6 +4,8 @@
  * `src/lib/video/projects.ts`.
  */
 
+import type { ArchiveSource } from "@/lib/archive/items"
+
 export const VIDEO_NOT_FOUND_MESSAGE = "Video not found"
 export const VIDEO_NAME_REQUIRED_MESSAGE = "Video name is required"
 export const VIDEO_NAME_MAX = 200
@@ -30,9 +32,21 @@ export const VIDEO_STATUS_LABELS: Record<VideoStatus, string> = {
   archived: "Archived",
 }
 
-/** An Archive copy's status: it is an export, so Exported until one of its posts goes out, then Posted. */
-export function archiveItemStatus(posted: number): VideoStatus {
-  return posted > 0 ? "posted" : "exported"
+/**
+ * The statuses on a project's Content, which holds uploads beside the videos:
+ * a file uploaded as it is was never exported here, so until it is posted it
+ * is Uploaded (Tyler, 20 Dec 2026: "If its from uploaded then it shoudlnt say
+ * "Exported"?").
+ */
+export const CONTENT_STATUSES = ["draft", "exported", "uploaded", "posted", "archived"] as const
+export type ContentStatus = (typeof CONTENT_STATUSES)[number]
+
+export const CONTENT_STATUS_LABELS: Record<ContentStatus, string> = { ...VIDEO_STATUS_LABELS, uploaded: "Uploaded" }
+
+/** A posting copy's status: Uploaded or Exported, by where its file came from, until one of its posts goes out, then Posted. */
+export function archiveItemStatus({ source, posted }: { source: ArchiveSource; posted: number }): ContentStatus {
+  if (posted > 0) return "posted"
+  return source === "upload" ? "uploaded" : "exported"
 }
 
 /** The orders the Videos tab can list a project's videos in. */

@@ -1,5 +1,5 @@
 import { CONTENT_KINDS, type ContentKind } from "@/lib/archive/items"
-import { VIDEO_STATUSES, type VideoStatus } from "@/lib/video/project-videos"
+import { CONTENT_STATUSES, type ContentStatus } from "@/lib/video/project-videos"
 
 /**
  * What the Archive keeps in its address (`workspace/docs/archive.md`): the
@@ -22,13 +22,13 @@ export type ArchiveSearch = {
   /** "1" shows the project's Bin (part 30). */
   bin?: "1"
   /**
-   * Content's Status: Draft, Exported or Posted, the one status the editor's
-   * lists say too, worked out from exports and posts (content-status.md;
+   * Content's Status: Draft, Exported, Posted or Archived, the one status the
+   * editor's lists say too, or an upload's Uploaded, worked out from exports and posts (content-status.md;
    * Tyler, 9 Dec 2026: "one unified status in the video editor and the
    * content dashboard"). None shows every one. `stage` in the address, since
    * a network's Accounts tab has a `status` of its own.
    */
-  stage?: VideoStatus
+  stage?: ContentStatus
 }
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
@@ -45,7 +45,7 @@ export function readArchiveSearch(raw: Record<string, unknown>): ArchiveSearch {
   if (raw.sort === "views" || raw.sort === "biggest") out.sort = raw.sort
   if (raw.group === "source") out.group = "source"
   if (isOne(raw.bin)) out.bin = "1"
-  if (typeof raw.stage === "string" && (VIDEO_STATUSES as readonly string[]).includes(raw.stage)) out.stage = raw.stage as VideoStatus
+  if (typeof raw.stage === "string" && (CONTENT_STATUSES as readonly string[]).includes(raw.stage)) out.stage = raw.stage as ContentStatus
   // Status is the one control for posted (Polish/13 Part 11): a link or a saved view kept from the Filter's old
   // "Not posted yet" row opens on Exported.
   else if (raw.posted === "no") out.stage = "exported"

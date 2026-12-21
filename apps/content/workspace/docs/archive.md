@@ -67,7 +67,7 @@ serve?", also outrank the code:
 - **"Right panel, like an Archive item".** A finished card opens the posting
   copy's panel. Under Posted come the video's or carousel's own cards, the
   same ones its draft panel and editor show: This video, Description,
-  Thumbnail, Subtitles, Effort, Exports and the rest (Tyler, 16 Dec 2026:
+  Thumbnail, Subtitles, Exports and the rest (Tyler, 16 Dec 2026:
   "why does exported videos right panel missing 90% of the cards? like
   subtiles, thumbnails etc.."). A video's ⋮ has Make a thumbnail and Another
   language after Open in the editor. A guest sees the posting part only.
@@ -129,7 +129,8 @@ serve?", also outrank the code:
   them.
 - **A draft's card** shows the video's picture, its main thumbnail or else
   its first clip's frame ([project-thumbnails.md](project-thumbnails.md)),
-  and the clapperboard only for a video with no clip yet. A carousel's card
+  "No footage yet" for a video with no clip yet, and the
+  clapperboard for one whose clip has no picture. A carousel's card
   shows its first slide's first picture, and the slides icon while it has
   none. The card says how long a video is, "0:42", or how many slides a
   carousel has, "7 slides", and the List look's Length says the same. Its
@@ -166,8 +167,8 @@ serve?", also outrank the code:
     same video with the same design and name, never starred.
   - **An upload** has Open in place of Open in the editor, since it has no
     editor: Open shows it on the right. It adds Pin to the top (or Unpin),
-    which in List is also the pin in the row's last column, yellow once
-    pinned ([Pins](tools.md#pins)). Drafts cannot be pinned.
+    which in List is also the pin in the row's last column, orange once
+    pinned, with an orange pin after the name ([Pins](tools.md#pins)). Drafts cannot be pinned.
     Duplicate makes a second card on the same media library file
     (`duplicateArchiveItem`); a posting copy whose video is gone has no
     Duplicate, since its own file would go with the first of the two
@@ -182,19 +183,18 @@ serve?", also outrank the code:
   still opens that item. Until 5 Dec 2026 the first Archive item opened over
   the first draft, though it sat further down the list
   (`src/components/archive/archive-items-panel.tsx`, `onShown`).
-- **A card's name and line sit on the bottom of its picture,** white on a
-  black gradient, so they read on any picture (Tyler, 16 Dec 2026: "put the
-  text on the bottom of the image with black gradient"; `CardCaption` in
-  `content-layout.tsx`). The status, Draft, Exported or Posted, sits on the
-  picture's top left (Tyler: "put status here"), and the length or size on
-  its top right, with an upload's pin beside it. On a narrow upright card
-  the length wraps under the status instead of covering it. A draft's card
-  no longer says when it was edited (Tyler: "remove this edited time"); the
-  right panel still does. While Select is on, its tick takes the status's
-  corner. The List look shows every row's status as the same grey badge,
-  uploads' too (Tyler: "why is the ui different"). A video a Flow run made no longer has
-  "From <flow>" under its card (Tyler: "remove this"); its right panel still
-  names the run.
+- **A card is its picture, its length in the corner, and its name
+  underneath** ([content-app.md](content-app.md), "The grid"). Its status is
+  the heading it sits under. An upload's language and views are a grey line
+  under its name, and a pinned one has the orange pin after its name. Grouped
+  by Video project, an upload's heading is its project, so that grey line
+  says its status too. While Select is on, its tick is on the picture's top
+  left. A card does not say when it was edited (Tyler, 16 Dec 2026: "remove
+  this edited time") or which flow made it (Tyler: "remove this"); the right
+  panel says both. From 16 to 20 Dec 2026 the name sat on the picture over a
+  black gradient, with the status in its corner. The List look shows every
+  row's status as the same grey badge, uploads' too (Tyler: "why is the ui
+  different").
 - **A card's name** takes up to two lines before "…", on drafts and items
   alike. A one-line name takes one line, with the card's line under it
   right below (Tyler, 5 Dec 2026: "remove this gap here"); before that every
@@ -207,7 +207,7 @@ serve?", also outrank the code:
 - **The one header, left to right** ([list-header.md](list-header.md)): the
   arrow back, Content, Research and Promote; then on the right the search
   icon, the kind dropdown (All content, Videos, Shorts, Carousels, Pictures), Status
-  (All statuses, Draft, Exported, Posted, Archived; `content-kind-menu.tsx`,
+  (All statuses, Draft, Exported, Uploaded, Posted, Archived; `content-kind-menu.tsx`,
   [content-status.md](content-status.md)), Filter, Grid and
   List, Add, and the project's ⋮ (`content-app.md`, "A project's own page").
   Select is the first action on the ⋮'s General tab, and ticks the drafts,
@@ -267,10 +267,13 @@ serve?", also outrank the code:
   "38 MB" or "1.2 GB", as the Overview's Project storage says it (`fileSizeText`
   in `src/lib/archive/items.ts`); a card said "1000 Bytes" (polish batch 13). They are newest first,
   with pinned items on top whatever the sort, a sorted column in List included
-  (until 19 Dec 2026 sorting a column put them back among the rest).
+  (until 19 Dec 2026 sorting a column put them back among the rest). In Grid
+  a pinned item leads the uploads of its own status, not the whole page.
   - **Most viewed** adds up the views Promo reads once a day for each post made from
     an item. Items never posted go last.
-  - **Grouping** puts uploads under "Uploaded".
+  - **Grouping** by Video project puts an upload with none under "No Video
+    project" ("Uploaded" until 20 Dec 2026, which is now a status's heading).
+    Each project's heading has a folder before it; a status's has a dot.
   - **An item still copying from Video** shows "Arriving" and the list asks again
     every 4 seconds.
   - **A newer version on its way** is not shown as a second row. It lands on the
@@ -338,11 +341,16 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
   `src/components/content-app/covered-panel.tsx`; the draft panel, this
   panel, YouTube's two and X's frame drew a plain header until 28 Nov 2026).
 - **Body:**
-  - the carousel swiped a slide at a time, the picture shown, or an uploaded
-    video played. A video made in the editor plays once, at the foot of its
-    Video card ([draft-panel.md](draft-panel.md)), and not up here too (Tyler,
-    19 Dec 2026: "we already have the video in the video card"). A guest has
-    no Video card, so theirs plays up here;
+  - the carousel swiped a slide at a time, or the picture shown. A video plays
+    once, at the foot of its Video card, and not up here too (Tyler, 19 Dec
+    2026: "we already have the video in the video card");
+  - **Video**, for every video. One made in the editor has the card its draft
+    has ([draft-panel.md](draft-panel.md)). An upload, a copy whose editor
+    video is gone, and any video a guest sees have the same card with what the
+    file says (`FileVideoCard`; Tyler, 20 Dec 2026): Shape, Size, Length, File
+    size, Language, Subtitles, Came from and Added, a row only where it is
+    known; then Status; then the file playing, with Download under it for
+    whoever may have it;
   - Caption from the editor, the caption sent with it;
   - **Status** ("Posted" until 19 Dec 2026), which lists every post made from
     the item and the drafts waiting for it, then its views day by day, a line
@@ -357,6 +365,9 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
   the top; each shows that copy, and the Video card plays it. Status lists the posts of every copy of
   the video, newest first, so a post from the tall one shows on the wide one's
   tab too.
+- **Status is in the Video card** for a video, after its facts, and a card of
+  its own for a carousel and a picture. "Status card" in this file means
+  either.
 - **Draft waiting in** sits in the Status card: a tick box for each network the
   project uses that keeps drafts (Instagram, TikTok, LinkedIn, and X for a
   picture). Ticking one leaves a draft there, unticking takes it away unless

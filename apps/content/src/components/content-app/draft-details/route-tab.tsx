@@ -2,8 +2,7 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { Loader2Icon, MapIcon, MapPinIcon, SearchIcon } from "lucide-react"
 
-import { CARD_BUTTON, CardNote, DraftCard } from "@/components/content-app/draft-details/draft-card"
-import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
+import { CARD_BUTTON, CardNote } from "@/components/content-app/draft-details/draft-card"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
@@ -32,7 +31,10 @@ import type { RouteLaying } from "@/lib/video/route-lanes"
 import { formatClock } from "@/lib/video/timeline-utils"
 import type { Subtitle } from "@/lib/video/subtitles"
 
-/** What the open editor gives the card, to lay the route on the timeline. Absent on Content. */
+/** The room every tab of the ⋮ but General keeps round its body, as Languages does. */
+const BODY = "grid grid-cols-[minmax(0,1fr)] gap-3 px-3 pt-2 pb-2"
+
+/** What the open editor gives the tab, to lay the route on the timeline. Absent on Content. */
 export type RouteOnVideo = {
   /** The route's lanes are on the timeline now. */
   onVideo: boolean
@@ -42,20 +44,15 @@ export type RouteOnVideo = {
 }
 
 /**
- * A walk's Route card (`workspace/docs/route-map.md`): the places in its tour
- * subtitles' 📍 lines, found on Google's map, moved there by hand when Google
- * gets one wrong, and laid on the video as a corner map and an opening map.
- * Only for a video whose subtitles have a 📍 line, and never for a guest:
- * the key is the owner's.
+ * A walk's route, the ⋮'s Route tab beside Languages (`workspace/docs/route-map.md`;
+ * Tyler, 20 Dec 2026: "Move the route card into a tab here"): the places in
+ * its tour subtitles' 📍 lines, found on Google's map, moved there by hand when
+ * Google gets one wrong, and laid on the video as a corner map and an opening
+ * map. The menu has the tab only for a video whose subtitles have a 📍 line
+ * (`routeStops`), and never for a guest: the key is the owner's.
  */
-export function RouteCard({ videoId, subtitles, onVideo }: { videoId: string; subtitles: Subtitle[]; onVideo?: RouteOnVideo }) {
-  const { guest } = useDraftPlace()
+export function RouteTab({ videoId, subtitles, onVideo }: { videoId: string; subtitles: Subtitle[]; onVideo?: RouteOnVideo }) {
   const stops = React.useMemo(() => routeStops(subtitles), [subtitles])
-  if (guest || !stops.length) return null
-  return <RouteCardBody videoId={videoId} stops={stops} onVideo={onVideo} />
-}
-
-function RouteCardBody({ videoId, stops, onVideo }: { videoId: string; stops: RouteStop[]; onVideo?: RouteOnVideo }) {
   const [route, setRoute] = React.useState<RouteRecord | null>(null)
   const [city, setCity] = React.useState("")
   const loaded = useLoad(() => loadRoute(videoId), getRouteErrorMessage, {
@@ -68,28 +65,31 @@ function RouteCardBody({ videoId, stops, onVideo }: { videoId: string; stops: Ro
   const [moving, setMoving] = React.useState<string | null>(null)
   const [running, setRunning] = React.useState<"find" | "lay" | null>(null)
 
-  // Esc stops a Move without placing anything.
+  // Esc stops a Move without placing anything, and is kept from the menu, which would close on it. The menu
+  // listens on the document, so this hears the key first, on its way down.
   React.useEffect(() => {
     if (!moving) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMoving(null)
+      if (event.key !== "Escape") return
+      event.stopPropagation()
+      setMoving(null)
     }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
+    window.addEventListener("keydown", onKey, true)
+    return () => window.removeEventListener("keydown", onKey, true)
   }, [moving])
 
   if (loaded.error) {
     return (
-      <DraftCard id="route" title="Route" icon={<MapIcon />}>
+      <div className={BODY}>
         <ErrorRow message={loaded.error} onRetry={loaded.retry} />
-      </DraftCard>
+      </div>
     )
   }
   if (!loaded.data || !route) {
     return (
-      <DraftCard id="route" title="Route" icon={<MapIcon />}>
+      <div className={BODY}>
         <LoadingRow label="Reading the route" />
-      </DraftCard>
+      </div>
     )
   }
 
@@ -147,127 +147,125 @@ function RouteCardBody({ videoId, stops, onVideo }: { videoId: string; stops: Ro
 
   const movingName = moving ? places.find((stop) => placeKey(stop.name) === moving)?.name : null
   return (
-    <DraftCard id="route" title="Route" icon={<MapIcon />}>
-      <div className="grid gap-3">
-        {!mapsKey || !canLookUp ? (
-          <CardNote>
-            Paste {!mapsKey && !canLookUp ? "the two Google Maps keys" : !canLookUp ? "the Google Maps key for the server" : "the Google Maps key for the page"} on{" "}
-            <Link to="/admin/settings/$tab" params={{ tab: "youtube" }} className="underline underline-offset-2">
-              Settings → YouTube
-            </Link>{" "}
-            {!canLookUp ? "to find these places." : "to see them on the map."}
-          </CardNote>
-        ) : null}
+    <div className={BODY}>
+      {!mapsKey || !canLookUp ? (
+        <CardNote>
+          Paste {!mapsKey && !canLookUp ? "the two Google Maps keys" : !canLookUp ? "the Google Maps key for the server" : "the Google Maps key for the page"} on{" "}
+          <Link to="/admin/settings/$tab" params={{ tab: "youtube" }} className="underline underline-offset-2">
+            Settings → YouTube
+          </Link>{" "}
+          {!canLookUp ? "to find these places." : "to see them on the map."}
+        </CardNote>
+      ) : null}
 
-        <div className="grid gap-1.5">
-          <Label htmlFor={`route-city-${videoId}`}>City</Label>
-          <Input
-            id={`route-city-${videoId}`}
-            value={city}
-            placeholder="Toronto"
-            maxLength={120}
-            onChange={(event) => setCity(event.target.value)}
-            onBlur={() => {
-              if (city.trim() !== route.city) void save({ ...route, city: city.trim() })
-            }}
-          />
-        </div>
-
-        {mapsKey && (points.length || moving) ? (
-          <RouteMap mapsKey={mapsKey} points={points} moving={moving} onPlace={place} />
-        ) : null}
-        {movingName ? (
-          <div className="flex flex-wrap items-center justify-between gap-2" role="status">
-            <CardNote>Press the map where {movingName} is.</CardNote>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setMoving(null)}>
-              Stop
-            </Button>
-          </div>
-        ) : null}
-
-        <ol className="grid gap-2">
-          {places.map((stop, index) => {
-            const key = placeKey(stop.name)
-            return (
-              // The panel can be under 200px wide: the name keeps the whole row, and Move sits on the line under it.
-              <li key={key} className="flex min-w-0 items-start gap-2">
-                <span className="w-5 shrink-0 pt-0.5 text-right text-xs text-muted-foreground tabular-nums">{index + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm leading-snug break-words">{stop.name}</p>
-                  <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                    <span>
-                      {formatClock(stop.atMs)} · {placeWords(route.places[key])}
-                    </span>
-                    {mapsKey ? (
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        className="h-auto gap-1 p-0 text-xs"
-                        aria-pressed={moving === key}
-                        onClick={() => setMoving(moving === key ? null : key)}
-                      >
-                        <MapPinIcon className="size-3" />
-                        {moving === key ? "Moving" : "Move"}
-                      </Button>
-                    ) : null}
-                  </p>
-                </div>
-              </li>
-            )
-          })}
-        </ol>
-
-        {canLookUp && findCount ? (
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} disabled={running !== null} onClick={() => void find()}>
-              {running === "find" ? <Loader2Icon className="animate-spin" /> : <SearchIcon />}
-              Find {findCount} {findCount === 1 ? "place" : "places"} · {centsWords(findCount * GEOCODE_CENTS)}
-            </Button>
-          </div>
-        ) : null}
-
-        <div className="grid gap-2">
-          <SwitchRow
-            id={`route-corner-${videoId}`}
-            label="Map in the corner"
-            checked={route.corner}
-            onChange={(on) => void save({ ...route, corner: on })}
-          />
-          <SwitchRow
-            id={`route-opening-${videoId}`}
-            label="Route map at the start"
-            checked={route.opening}
-            onChange={(on) => void save({ ...route, opening: on })}
-          />
-        </div>
-
-        {onVideo && canLookUp ? (
-          <div className="grid gap-2">
-            {points.length < 2 ? (
-              <CardNote>Two places on the map are needed before the route can go on the video.</CardNote>
-            ) : !pictures ? (
-              <CardNote>Turn on the corner map or the route map at the start to put the route on the video.</CardNote>
-            ) : onVideo.onVideo ? (
-              <CardNote>After a cut or a moved place, put it on again so the dot keeps up.</CardNote>
-            ) : null}
-            <div className="flex flex-wrap gap-2">
-              {points.length >= 2 && pictures ? (
-                <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} disabled={running !== null} onClick={() => void lay()}>
-                  {running === "lay" ? <Loader2Icon className="animate-spin" /> : <MapIcon />}
-                  {onVideo.onVideo ? "Put on again" : "Put on the video"} · {centsWords(pictures * STATIC_MAP_CENTS)}
-                </Button>
-              ) : null}
-              {onVideo.onVideo ? (
-                <Button type="button" variant="ghost" size="sm" className={CARD_BUTTON} onClick={onVideo.remove}>
-                  Take off the video
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
+      <div className="grid gap-1.5">
+        <Label htmlFor={`route-city-${videoId}`}>City</Label>
+        <Input
+          id={`route-city-${videoId}`}
+          value={city}
+          placeholder="Toronto"
+          maxLength={120}
+          onChange={(event) => setCity(event.target.value)}
+          onBlur={() => {
+            if (city.trim() !== route.city) void save({ ...route, city: city.trim() })
+          }}
+        />
       </div>
-    </DraftCard>
+
+      {mapsKey && (points.length || moving) ? (
+        <RouteMap mapsKey={mapsKey} points={points} moving={moving} onPlace={place} />
+      ) : null}
+      {movingName ? (
+        <div className="flex flex-wrap items-center justify-between gap-2" role="status">
+          <CardNote>Press the map where {movingName} is.</CardNote>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setMoving(null)}>
+            Stop
+          </Button>
+        </div>
+      ) : null}
+
+      <ol className="grid gap-2">
+        {places.map((stop, index) => {
+          const key = placeKey(stop.name)
+          return (
+            // The name keeps the whole row, and Move sits on the line under it.
+            <li key={key} className="flex min-w-0 items-start gap-2">
+              <span className="w-5 shrink-0 pt-0.5 text-right text-xs text-muted-foreground tabular-nums">{index + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm leading-snug break-words">{stop.name}</p>
+                <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                  <span>
+                    {formatClock(stop.atMs)} · {placeWords(route.places[key])}
+                  </span>
+                  {mapsKey ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto gap-1 p-0 text-xs"
+                      aria-pressed={moving === key}
+                      onClick={() => setMoving(moving === key ? null : key)}
+                    >
+                      <MapPinIcon className="size-3" />
+                      {moving === key ? "Moving" : "Move"}
+                    </Button>
+                  ) : null}
+                </p>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+
+      {canLookUp && findCount ? (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} disabled={running !== null} onClick={() => void find()}>
+            {running === "find" ? <Loader2Icon className="animate-spin" /> : <SearchIcon />}
+            Find {findCount} {findCount === 1 ? "place" : "places"} · {centsWords(findCount * GEOCODE_CENTS)}
+          </Button>
+        </div>
+      ) : null}
+
+      <div className="grid gap-2">
+        <SwitchRow
+          id={`route-corner-${videoId}`}
+          label="Map in the corner"
+          checked={route.corner}
+          onChange={(on) => void save({ ...route, corner: on })}
+        />
+        <SwitchRow
+          id={`route-opening-${videoId}`}
+          label="Route map at the start"
+          checked={route.opening}
+          onChange={(on) => void save({ ...route, opening: on })}
+        />
+      </div>
+
+      {onVideo && canLookUp ? (
+        <div className="grid gap-2">
+          {points.length < 2 ? (
+            <CardNote>Two places on the map are needed before the route can go on the video.</CardNote>
+          ) : !pictures ? (
+            <CardNote>Turn on the corner map or the route map at the start to put the route on the video.</CardNote>
+          ) : onVideo.onVideo ? (
+            <CardNote>After a cut or a moved place, put it on again so the dot keeps up.</CardNote>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {points.length >= 2 && pictures ? (
+              <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} disabled={running !== null} onClick={() => void lay()}>
+                {running === "lay" ? <Loader2Icon className="animate-spin" /> : <MapIcon />}
+                {onVideo.onVideo ? "Put on again" : "Put on the video"} · {centsWords(pictures * STATIC_MAP_CENTS)}
+              </Button>
+            ) : null}
+            {onVideo.onVideo ? (
+              <Button type="button" variant="ghost" size="sm" className={CARD_BUTTON} onClick={onVideo.remove}>
+                Take off the video
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
   )
 }
 

@@ -18,9 +18,13 @@ The parts he picked are in `workspace/tasks/Content/06-one-draft-panel.md`.
 - **A finished one** (Exported or Posted) shows its posting copy's panel in
   place of this one since 16 Dec 2026, with Open in the editor, Make a
   thumbnail and Another language in its ⋮ ([archive.md](archive.md), "One
-  list"). This panel's cards follow under its Status card
-  (`FinishedDraftCards`), so a finished video keeps every card a draft has.
-  Where it went out leaves out the copy whose Status card is above it, so
+  list"). A finished video keeps every card a draft has
+  (`FinishedDraftPanel`), and what its posting copy says of its posts is
+  **Status**, in the Video card after its facts (Tyler, 20 Dec 2026: "Move the
+  status card into the video card"). An uploaded video has a Video card with
+  Status too ([archive.md](archive.md), "The right panel"). A carousel and a
+  picture have none, so theirs is still a Status card.
+  Where it went out leaves out the copy whose Status is above it, so
   that copy is not said twice, and still lists the video's other copies; with
   no other copy the card is not shown (Polish/15 Part 13, `postedCopyId`). A
   draft and the editor show every copy. This panel is for drafts and
@@ -53,7 +57,7 @@ other, because both boxes remember a fold under the same name.
 ## A video's panel
 
 An Archived video has a panel of its own, with no player, Video card, Exports
-or Share link ([archived-videos.md](archived-videos.md), "Its right panel").
+or share link ([archived-videos.md](archived-videos.md), "Its right panel").
 
 **Above the cards, on Content and the Editors block:** nothing of its own.
 The newest export plays at the foot of the Video card (on a finished video, the
@@ -135,6 +139,12 @@ phones' section card's, the Viral breakdown's and the phone screen's.
      a name picks its clip. With none, the heading stands alone.
    - **AI spent** (not for a guest): what the video has spent on AI, its
      spend limit, the whole project's total and the spend by tool.
+   - **What AI made:** the newest finished export's list of what AI made, with
+     Copy as one paragraph ([say-what-ai-made.md](say-what-ai-made.md)). In the
+     editor too, and for a guest, who has no AI spent over it. Nothing before
+     the first finished export. It was a card of its own until Tyler, 20 Dec
+     2026: "Remove the what ai made card and move under here in the video
+     card".
    - **The newest finished export** plays last, under the rows (Tyler, 7 Dec
      2026: "Move the video into the "this video block""; he picked the
      bottom). It carries on from where it was stopped, per export, in this
@@ -179,36 +189,11 @@ phones' section card's, the Viral breakdown's and the phone screen's.
    subtitles yet." and **Add subtitles** opens Tools → Subtitles. In the
    editor the count and the file follow the open video, and a waiting save
    is sent first.
-   - **Route:** only for a video whose subtitles have a 📍 line, and never
-     for a guest: the walk's places on Google's map, Find places, Move, the
-     corner and opening switches, and in the editor Put on the video
-     ([route-map.md](route-map.md)). It sits between Subtitles and Effort.
-5. **Effort:** the video held to YT Channel Tracker's three checks before it
-   goes up (Tyler, 7 Dec 2026, picking "Score your own video";
-   [tools.md](tools.md#effort)): Effort, then Subtitles, Timestamps and
-   Length, each "7 out of 10 · 312 lines" ("4 timestamps", "34 seconds"),
-   and Effort itself "5 out of 10". Where the panel is too narrow for a value
-   beside its label, the value drops under it, and neither half is split
-   mid-word (`FactRows wrap`). The lines are Tools → Subtitles', the
-   timestamps are the YouTube description's lines holding a time such as
-   0:00, and the length is the timeline's. Each check is ranked against the
-   channels on the saved list, as the tracker does, and
-   the line under it says where the video would rank, "3rd of 9 beside the
-   channels filed under this project, by Effort", or among every saved
-   channel when none in the project has an Effort. With no saved channel
-   read yet it says to tally a channel first; **Open YT Channel Tracker**
-   opens the project's channels, or the tracker's Projects table when the
-   video was ranked among every saved channel. A Subtitles score of 3 or less
-   adds **Add subtitles**, which opens Tools → Subtitles, and a Timestamps
-   score of 3 or less adds **Write timestamps**, which opens Tools on its
-   Description. Length has no button. Guests do not see it.
-   `DraftEffortCard` in `draft-details/draft-effort-card.tsx`, with
-   `effortBench` in `channel-tracker/tallies.ts`.
-6. **Came from:** (named "Where it came from" until 5 Dec 2026, which wrapped
+5. **Came from:** (named "Where it came from" until 5 Dec 2026, which wrapped
    at 1440 and was cut at 1280 in the editor) what was asked for in the project, or the script
    and notes sent from Research with a link to the idea in the Vault. Long
    text folds after four lines with Show all. Hidden when there is none.
-7. **Exports:** the newest three, each with its picture, shape, size and day,
+6. **Exports:** the newest three, each with its picture, shape, size and day,
    and Download. One waiting or being made is the running-export card, with
    its bar, how much is exported and Stop ([export-progress.md](export-progress.md)). A failed one says
    why in red, with Try again beside it; a failed one with no reason is one
@@ -247,7 +232,7 @@ phones' section card's, the Viral breakdown's and the phone screen's.
      item, so a wide and a tall export each have one, and the latest
      finished wins (`youtubeCopy` in `src/lib/content-app/draft-details.ts`).
      A guest and a carousel have no Post to YouTube.
-8. **Where it went out:** each Archive copy of its exports, as a link to the
+7. **Where it went out:** each Archive copy of its exports, as a link to the
    copy on its project's Content, with each network it was posted to, the
    account, the day, the views and Open. A copy not posted yet says
    "Exported, not posted.", and
@@ -255,15 +240,15 @@ phones' section card's, the Viral breakdown's and the phone screen's.
    With no posting copy yet, the card says "Nothing from it is ready to post
    yet. A finished export gets ready by itself.", for a video and a carousel
    alike.
-9. **Watched on YouTube:** for the newest export with a YouTube link pasted,
+8. **Watched on YouTube:** for the newest export with a YouTube link pasted,
    its views, the average view and the curve of where people stopped
    watching (`retention-curve.md`). Hidden until a YouTube link is pasted on
    an export. Admins only, as everywhere else.
-10. **What AI made:** the newest finished export's list of what AI made, with
-   Copy as one paragraph (`say-what-ai-made.md`).
-11. **Share link:** the newest finished export's link. Copy link and Turn off
-   while one is live, Make a share link while none is. Making one and turning
-   it off happen in the same window the Exports panel uses.
+
+An Effort card, a Share link card and a Route card sat here until Tyler, 20
+Dec 2026: "Remove this effort feature", "Move this share link card into the 3
+dot dropdown" and "Move the route card into a tab here". YT Channel Tracker
+keeps its own Effort ([tools.md](tools.md#effort)).
 
 The subtitles are written in the editor's Tools → Subtitles and the
 description in its Tools panel ([tools-panel.md](tools-panel.md)); these cards
@@ -314,6 +299,12 @@ delete").
     the Content tab or the Editors block it opens the editor on it
     (`?panel=translate`), since it works on the open timeline. It belongs to
     the editor, not its right panel, so it also opens on a phone.
+- **The share link** of the newest finished export (video;
+  [share-links.md](share-links.md)): **Copy share link**, which reads "Copied"
+  and leaves the ⋮ open, and **Turn off share link** while one is live, **Make
+  a share link** while none is. Making one and turning it off happen in the
+  window the Exports panel uses. No row before the first finished export
+  (`use-share-link.tsx`, `share-link-rows.tsx`).
 - **Trim to what's used** (video), which cuts its files down to the parts
   the video uses after a window says how much it frees and asks
   ([trim-to-used.md](trim-to-used.md)). Once pressed it reads "Trimming".
@@ -328,6 +319,12 @@ delete").
 **Languages** (video only; Tyler, 3 Dec 2026: "move the langages card as a
 tab here"): the video this is a copy of, or its copies, each a link. Off the
 editor a link shows that video on the right; in the editor it opens it.
+
+**Route** (video only), after Languages: the walk's places on Google's map,
+Find places, Move, the corner and opening switches, and in the editor Put on
+the video ([route-map.md](route-map.md)). The tab is there only when the
+subtitles have a 📍 line. A finished video's and an Archived one's ⋮ have it
+too.
 
 In the editor the ⋮ has no Open in the editor or Export, which the editor has
 of its own. A thumbnail's ⋮ holds Open in the editor alone; a thumbnail is
@@ -357,8 +354,8 @@ is the download.
 ## Guests sent from Project
 
 A guest opens the video editor only. They see the same cards except Where it
-went out, Watched on YouTube, Share link and AI spent. They get no ⋮, so no
-Make a thumbnail, Another language or Languages tab, and a template's name
+went out, Watched on YouTube and AI spent. They get no ⋮, so no
+Make a thumbnail, Another language, share link, Languages or Route tab, and a template's name
 without a link.
 
 ## Code

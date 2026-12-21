@@ -9,6 +9,8 @@ import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/reco
 import { MoveToRow } from "@/components/content-app/draft-details/move-to-row"
 import { useTrimToUsed } from "@/components/content-app/draft-details/use-trim-to-used"
 import { useArchiveVideo } from "@/components/content-app/use-archive-video"
+import { ShareLinkRows } from "@/components/content-app/share-link-rows"
+import { useShareLink } from "@/components/content-app/use-share-link"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { WordsToAvoidNote } from "@/components/video-editor/words-to-avoid-note"
 import { deleteCarousels, duplicateCarousel, getCarouselErrorMessage, loadCarouselDeleteSummary, renameCarousel } from "@/lib/api/video/carousels"
@@ -20,6 +22,7 @@ import {
   moveProjectVideos,
   renameProjectVideo,
 } from "@/lib/api/video/project-videos"
+import type { DraftExports } from "@/lib/content-app/draft-details"
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
@@ -52,13 +55,16 @@ const ACTIONS = {
  * A draft's ⋮ (Part 22, `workspace/docs/draft-panel.md`), the same on the
  * Content tab, the Editors block and in its editor, drawn as the Admin 3
  * panel design's record ⋮: tabs General and, for a video, Languages (Tyler,
- * 3 Dec 2026: "move the langages card as a tab here").
+ * 3 Dec 2026: "move the langages card as a tab here") and, for a walk with
+ * 📍 lines, Route (Tyler, 20 Dec 2026: "Move the route card into a tab here").
  *
  * - **General:** the Video or Carousel group with Name, which opens a small
  *   box and saves on leaving the field ("ui toggle suppopsed to look like
  *   this"), and Move to for a video on Content (`move-to-row.tsx`); the ways to work on it, each only where the place offers it ("these 4
  *   things belong in the 3 dot dropdown"); Duplicate; and Delete in red,
  *   which asks first and says what goes. No lines between them.
+ * - **The share link** (a video with a finished export), after Another
+ *   language (`share-link-rows.tsx`).
  * - **Trim to what's used** (video), which cuts its files down to the parts
  *   it uses after a window says how much it frees and asks (Features task
  *   Part 7, `workspace/docs/trim-to-used.md`).
@@ -82,6 +88,8 @@ export function DraftMenu({
   onMakeThumbnail,
   onAnotherLanguage,
   languages,
+  route,
+  share,
   move,
   onArchived,
 }: {
@@ -104,6 +112,10 @@ export function DraftMenu({
   onAnotherLanguage?: () => void
   /** A video's Languages tab: the video it is a copy of, and its copies. Drawn only when the tab shows. */
   languages?: React.ReactNode
+  /** A walk's Route tab (`route-tab.tsx`), for a video with 📍 lines. */
+  route?: React.ReactNode
+  /** A video's exports, for its newest finished one's share link, and what happens once a link is made or turned off. */
+  share?: { exports: DraftExports; onChanged: () => void }
   /** A video on Content: Move to, from this project, and what happens once it has gone. */
   move?: { projectId: string; onMoved: () => void }
   /** An Exported or Posted video: it can be archived, and what happens once it has been. */
@@ -116,6 +128,7 @@ export function DraftMenu({
   const trim = useTrimToUsed()
   const trimStarted = trim.started(id)
   const archive = useArchiveVideo({ onChanged: () => onArchived?.() })
+  const shareLink = useShareLink({ exports: share?.exports ?? null, onChanged: () => share?.onChanged() })
   /** A row that opens a window of its own: focus stays with that window rather than going back to the ⋮. */
   const handedOff = React.useRef(false)
 
@@ -203,8 +216,9 @@ export function DraftMenu({
                 Another language
               </MenuAction>
             ) : null}
-              </>
+          </>
         ) : null}
+        <ShareLinkRows link={shareLink} onManage={() => handOff(shareLink.manage)} />
         {kind === "video" ? (
           <MenuAction
             icon={trimStarted || trim.busy ? <Loader2Icon className="size-4 motion-safe:animate-spin" /> : <ScissorsIcon className="size-4" />}
@@ -271,10 +285,12 @@ export function DraftMenu({
         tabs={[
           { value: "general", label: "General", content: general },
           ...(languages ? [{ value: "languages", label: "Languages", content: languages }] : []),
+          ...(route ? [{ value: "route", label: "Route", content: route }] : []),
         ]}
       />
       {trim.dialog}
       {archive.dialog}
+      {shareLink.dialog}
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(next) => {

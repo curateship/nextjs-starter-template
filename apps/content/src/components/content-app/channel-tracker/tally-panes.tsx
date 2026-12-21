@@ -530,6 +530,7 @@ export function VideosPane({
                   </span>
                 }
               >
+                {pins.has(video.id) ? <PinnedMark /> : null}
                 <SortedFigure order={order} video={video} money={money?.text ?? null} effort={efforts?.get(video.id) ?? null} />
               </MainCell>
               <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>

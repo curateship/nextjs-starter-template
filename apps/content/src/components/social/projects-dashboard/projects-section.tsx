@@ -342,6 +342,7 @@ export function ProjectsSectionList({
               name={project.name}
               lead={<RecordPictureTile name={project.name} picture={project.picture} size="sm" />}
             >
+              {project.pinned ? <PinnedMark /> : null}
               <span hidden {...rowMark(project.id)} />
               {project.bannedRecently ? (
                 <Chip className="shrink-0 whitespace-nowrap text-destructive">{project.bannedRecently} banned</Chip>
@@ -577,12 +578,13 @@ function ProjectSummary({
                 )}
               </PanelCard>
               {/* Drafts are the videos still in the editor, Exported the finished copies (posted ones too, as
-                  every posted copy was exported first), in Content's status words (content-status.md). The
+                  every posted copy was exported first) and Uploaded the files uploaded as they were, in Content's status words (content-status.md). The
                   storage id stays the old Archive card's, so its folded state carries on. */}
-              <PanelCard icon={<FolderArchiveIcon />} storageId="promo-project-summary-archive" title="Content" meta={(project.draftCount + project.archiveCount).toLocaleString()}>
+              <PanelCard icon={<FolderArchiveIcon />} storageId="promo-project-summary-archive" title="Content" meta={(project.draftCount + project.exportCount + project.uploadCount).toLocaleString()}>
                 <DetailRows>
                   <DetailRow label="Drafts" value={project.draftCount.toLocaleString()} />
-                  <DetailRow label="Exported" value={project.archiveCount.toLocaleString()} />
+                  <DetailRow label="Exported" value={project.exportCount.toLocaleString()} />
+                  <DetailRow label="Uploaded" value={project.uploadCount.toLocaleString()} />
                 </DetailRows>
                 {project.bannedRecently ? (
                   <Link

@@ -18,7 +18,7 @@ import {
 
 import { CoverImage } from "@/components/viral/cover-image"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
-import { archiveItemStatus, VIDEO_STATUS_LABELS } from "@/lib/video/project-videos"
+import { archiveItemStatus, CONTENT_STATUS_LABELS, CONTENT_STATUSES } from "@/lib/video/project-videos"
 import { getPartsErrorMessage, loadProjectParts } from "@/lib/api/content-app/projects"
 import { getEditorsErrorMessage, newThumbnailIn } from "@/lib/api/content-app/editors"
 import { formatRelativeTime } from "@/lib/format/format-time"
@@ -31,14 +31,6 @@ import {
   ContentLayoutSwitch,
   DRAFT_ICONS,
   DRAFT_KIND_LABELS,
-  DraftCard,
-  SHAPED_CARD,
-  CARD_BADGE,
-  CARD_TOP,
-  CardCaption,
-  SHAPED_GRID,
-  SHRINKING_COLUMN,
-  shapedCardWidth,
   DraftPicture,
   draftMeasure,
   projectDrafts,
@@ -62,11 +54,9 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
-import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   addUploadsToArchive,
   binArchiveItems,
@@ -87,23 +77,22 @@ import { ARCHIVE_KIND_LABELS, BIN_DAYS, fileSizeText, SHORT_ASPECT, type Archive
 import { archiveFilterCount, type ArchiveSearch } from "@/lib/archive/search"
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
-import { focusRing } from "@/lib/layout/focus-ring"
-import { cn } from "@/lib/utils"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
 import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
+import { CARD_GROUPS, CardGroup, CardPicture, CardWords, GRID_CARD_BUTTON, gridCardClass } from "@/components/content-app/content-grid"
+import { DraftCard } from "@/components/content-app/draft-grid-card"
+import { FilterRow } from "@/components/content-app/filter-row"
 import { ListHeader } from "@/components/content-app/list-header"
 import { pinRowButton } from "@/components/content-app/pin-button"
+import { PinnedMark } from "@/components/content-app/pinned-mark"
 import { pinnedFirst } from "@/lib/content-app/pinned-first"
-import { cardMaxWidth, cardPictureSize } from "@/lib/content-app/card-shape"
+import { byStatus } from "@/lib/content-app/by-status"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
-import { ContentKindMenu, ContentStatusMenu } from "@/components/content-app/content-kind-menu"
+import { ContentKindMenu, StatusMenu } from "@/components/content-app/content-kind-menu"
 import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
-import { STATUS_CHIP_COLOURS } from "@/lib/video/status-chip-colours"
 
 /** How often the list asks again while something is still arriving from Video. */
 const ARRIVING_POLL_MS = 4_000
-
-const ANY = "any"
 
 /**
  * The Archive on a project's own page (`workspace/docs/archive.md`): one
@@ -194,9 +183,9 @@ export function ArchiveItemsPanel({
         ? ["video"]
         : [search.kind]
   const withDrafts = showDrafts && draftKinds.length > 0
-  // An Archive copy is Exported or Posted, so Status Draft leaves every one out.
+  // A copy is Exported, or Uploaded, until it is Posted, so Status Draft leaves every one out.
   const shownItems = React.useMemo(
-    () => (search.stage && items ? items.filter((item) => archiveItemStatus(item.posted) === search.stage) : items),
+    () => (search.stage && items ? items.filter((item) => archiveItemStatus(item) === search.stage) : items),
     [items, search.stage]
   )
   const parts = useLoad(() => (withDrafts ? loadProjectParts(projectId) : Promise.resolve(null)), getPartsErrorMessage, {
@@ -235,7 +224,10 @@ export function ArchiveItemsPanel({
     keys: [biggest, draftVideoIds.join(",")],
   })
   const sizeOf = (draft: ContentDraft) => (draft.kind === "video" ? (sizes.data?.[draft.id] ?? 0) : -1)
-  const drafts = biggest && sizes.data ? [...listedDrafts].sort((a, b) => sizeOf(b) - sizeOf(a)) : listedDrafts
+  const [layout, setLayout] = useContentLayout()
+  const sortedDrafts = biggest && sizes.data ? [...listedDrafts].sort((a, b) => sizeOf(b) - sizeOf(a)) : listedDrafts
+  // In the order they show, so the first card is the one on the right on arrival: Grid's go by status.
+  const drafts = layout === "grid" ? byStatus(sortedDrafts, (draft) => draft.status).flatMap((group) => group.rows) : sortedDrafts
   // Opened under Status Draft, the editor's back button returns there.
   const openDraft = (draft: ContentDraft) => {
     // An Archived video has no files left for the editor: its panel is all there is to open (archived-videos.md).
@@ -293,7 +285,6 @@ export function ArchiveItemsPanel({
       if (item.id === openId) onOpen(undefined)
     },
   })
-  const [layout, setLayout] = useContentLayout()
   // The walks with a route, for the Map choice (route-map.md). The owner's only: the Maps key is theirs.
   const walks = useLoad(
     () => (withDrafts && canManage ? loadProjectRoutes(projectId) : Promise.resolve(null)),
@@ -390,16 +381,26 @@ export function ArchiveItemsPanel({
     () => cardsOfTheirOwn(shownItems ?? [], withDrafts && parts.data ? allDraftKeys : null),
     [shownItems, withDrafts, parts.data, allDraftKeys]
   )
-  const groups = React.useMemo(() => groupCards(ownCards, search.group === "source"), [ownCards, search.group])
-  const shownIds = groups.flatMap((group) => group.items.map((item) => item.id))
+  const bySource = search.group === "source"
+  const groups = React.useMemo(() => groupCards(ownCards, bySource), [ownCards, bySource])
+  // What Grid draws under its statuses, the videos and carousels of each before the cards of their own. Grouped by
+  // Video project, those cards have their projects' headings instead.
+  const statusGroups = byStatus<GridRow>([...drafts.map((draft) => ({ draft })), ...(bySource ? [] : ownCards.map((item) => ({ item })))], (row) =>
+    "draft" in row ? row.draft.status : archiveItemStatus(row.item)
+  )
+  const shownIds =
+    layout === "grid" && !bySource
+      ? statusGroups.flatMap((group) => group.rows.flatMap((row) => ("item" in row ? [row.item.id] : [])))
+      : groups.flatMap((group) => group.items.map((item) => item.id))
   const shownKey = shownIds.join(",")
   const loaded = items !== null
   // Told only once the list and its drafts have loaded: an empty list while it
   // loads would read as "nothing to open", and the first item would never open
-  // on arrival. A draft is the first card when there is one, and the right
-  // panel already shows it, so no Archive item opens over it.
+  // on arrival. While a draft is the first card the right panel already shows
+  // it, so no Archive item opens over it.
   const draftsLoaded = !withDrafts || parts.data !== null || parts.error !== null
-  const draftFirst = drafts.length > 0
+  const firstCard = layout === "grid" ? statusGroups[0]?.rows[0] : undefined
+  const draftFirst = firstCard ? "draft" in firstCard : drafts.length > 0
   React.useEffect(() => {
     if (loaded && draftsLoaded) onShown?.(draftFirst || !shownKey ? [] : shownKey.split(","))
   }, [loaded, draftsLoaded, draftFirst, onShown, shownKey])
@@ -436,6 +437,31 @@ export function ArchiveItemsPanel({
     }
   }
 
+  const draftCard = (draft: ContentDraft) => (
+    <DraftCard
+      key={draftKey(draft)}
+      draft={draft}
+      open={draft.id === pickedDraft?.id}
+      onOpen={() => (onPickDraft ? onPickDraft(draft.id) : openDraft(draft))}
+      onEnter={() => openDraft(draft)}
+      tick={selecting && canManage ? { ticked: selectedDrafts.has(draftKey(draft)), onToggle: () => tickDraft(draft) } : null}
+      onRightClick={canManage ? (x, y) => draftActions.openMenu(draft, x, y) : undefined}
+    />
+  )
+  const itemCard = (item: ArchiveCard) => (
+    <ArchiveCardButton
+      key={item.id}
+      item={item}
+      open={item.id === openId}
+      saysStatus={bySource}
+      selecting={selecting && canManage}
+      ticked={selected.has(item.id)}
+      onTick={() => tick(item.id)}
+      onOpen={() => onOpen(item.id)}
+      onRightClick={canManage ? (x, y) => uploadActions.openMenu(item, x, y) : undefined}
+    />
+  )
+
   return (
     <>
       {/* The one list header every dashboard in Content has (`ListHeader`): the project's controls, then
@@ -449,7 +475,7 @@ export function ArchiveItemsPanel({
           <>
             <ContentKindMenu value={search.kind ?? "all"} onPick={(next) => onSearch({ kind: next === "all" ? undefined : next, open: undefined })} />
             {showDrafts ? (
-              <ContentStatusMenu value={search.stage ?? "all"} onPick={(next) => onSearch({ stage: next === "all" ? undefined : next, open: undefined })} />
+              <StatusMenu statuses={CONTENT_STATUSES} value={search.stage ?? "all"} onPick={(next) => onSearch({ stage: next === "all" ? undefined : next, open: undefined })} />
             ) : null}
           </>
         }
@@ -656,53 +682,28 @@ export function ArchiveItemsPanel({
           />
           </div>
         ) : (
-          <div className={cn(SHRINKING_COLUMN, "gap-4 p-3")}>
+          <div className={CARD_GROUPS}>
             {/* Biggest first says it is measuring, and why the order did not change if it could not (Polish/13 Part 37). */}
             {biggest && draftVideoIds.length && sizes.error ? (
               <ErrorRow message={sizes.error} onRetry={sizes.retry} />
             ) : biggest && draftVideoIds.length && !sizes.data ? (
               <LoadingRow label="Measuring the videos" />
             ) : null}
-            {/* One list (Tyler, 16 Dec 2026: "Fold it into the list"): the videos and carousels, then the cards
-                of their own, under a heading only when grouped by Video project. */}
-            {drafts.length ? (
-              <section className={cn(SHRINKING_COLUMN, "gap-2")}>
-                <div className={SHAPED_GRID}>
-                  {drafts.map((draft) => (
-                    <DraftCard
-                      key={draftKey(draft)}
-                      draft={draft}
-                      open={draft.id === pickedDraft?.id}
-                      onOpen={() => (onPickDraft ? onPickDraft(draft.id) : openDraft(draft))}
-                      onEnter={() => openDraft(draft)}
-                      tick={selecting && canManage ? { ticked: selectedDrafts.has(draftKey(draft)), onToggle: () => tickDraft(draft) } : null}
-                      onRightClick={canManage ? (x, y) => draftActions.openMenu(draft, x, y) : undefined}
-                    />
-                  ))}
-                </div>
-              </section>
-            ) : null}
-            {groups.filter((group) => group.items.length).map((group) => (
-              <section key={group.name} className={cn(SHRINKING_COLUMN, "gap-2")}>
-                {group.name ? (
-                  <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.name}</h3>
-                ) : null}
-                <div className={SHAPED_GRID}>
-                  {group.items.map((item) => (
-                    <ArchiveCardButton
-                      key={item.id}
-                      item={item}
-                      open={item.id === openId}
-                      selecting={selecting && canManage}
-                      ticked={selected.has(item.id)}
-                      onTick={() => tick(item.id)}
-                      onOpen={() => onOpen(item.id)}
-                      onRightClick={canManage ? (x, y) => uploadActions.openMenu(item, x, y) : undefined}
-                    />
-                  ))}
-                </div>
-              </section>
+            {/* One list (Tyler, 16 Dec 2026: "Fold it into the list") under its statuses. */}
+            {statusGroups.map((group) => (
+              <CardGroup key={group.status} status={group.status}>
+                {group.rows.map((row) => ("draft" in row ? draftCard(row.draft) : itemCard(row.item)))}
+              </CardGroup>
             ))}
+            {bySource
+              ? groups
+                  .filter((group) => group.items.length)
+                  .map((group) => (
+                    <CardGroup key={group.name} name={group.name}>
+                      {group.items.map(itemCard)}
+                    </CardGroup>
+                  ))
+              : null}
           </div>
         )}
       </ScrollArea>
@@ -1001,16 +1002,19 @@ function cardsOfTheirOwn(items: ArchiveCard[], draftKeys: Set<string> | null): A
   })
 }
 
-/** Cards under their Video project's name, or one unnamed group. Uploads go under "Uploaded". */
+/** Cards under their Video project's name, or one unnamed group. Uploads go under "No Video project". */
 function groupCards(items: ArchiveCard[], bySource: boolean): { name: string; items: ArchiveCard[] }[] {
   if (!bySource) return [{ name: "", items }]
   const groups = new Map<string, ArchiveCard[]>()
   for (const item of items) {
-    const name = item.videoProjectName || "Uploaded"
+    const name = item.videoProjectName || "No Video project"
     groups.set(name, [...(groups.get(name) ?? []), item])
   }
   return [...groups.entries()].map(([name, grouped]) => ({ name, items: grouped }))
 }
+
+/** One card of the grid: a video or carousel of the project, or an item with none behind it. */
+type GridRow = { draft: ContentDraft } | { item: ArchiveCard }
 
 const KIND_ICONS: Record<ArchiveItemKind, React.ComponentType<{ className?: string }>> = {
   video: FilmIcon,
@@ -1090,7 +1094,7 @@ function ContentTable({
       kind: DRAFT_KIND_LABELS[draft.kind],
       // "0:42" for a video, "7 slides" for a carousel.
       length: draftMeasure(draft),
-      status: VIDEO_STATUS_LABELS[draft.status],
+      status: CONTENT_STATUS_LABELS[draft.status],
       changed: draft.updatedAt,
       draft,
     })),
@@ -1100,7 +1104,7 @@ function ContentTable({
       name: item.title || "Untitled",
       kind: ARCHIVE_KIND_LABELS[item.kind],
       length: cardMeasure(item),
-      status: VIDEO_STATUS_LABELS[archiveItemStatus(item.posted)],
+      status: CONTENT_STATUS_LABELS[archiveItemStatus(item)],
       changed: item.createdAt,
       item,
     })),
@@ -1194,6 +1198,7 @@ function ContentTable({
               }
               name={row.name}
             >
+              {row.type === "item" && row.item.pinned ? <PinnedMark /> : null}
               {row.type === "draft" ? <span hidden {...rowMark(row.id)} /> : null}
             </MainCell>
             <TableCell column="meta" className="hidden @md:table-cell">
@@ -1225,9 +1230,12 @@ function ArchiveCardButton({
   onTick,
   onOpen,
   onRightClick,
+  saysStatus,
 }: {
   item: ArchiveCard
   open: boolean
+  /** Its heading is its Video project, so the line under its name says its status. */
+  saysStatus: boolean
   selecting: boolean
   ticked: boolean
   onTick: () => void
@@ -1237,87 +1245,54 @@ function ArchiveCardButton({
 }) {
   const Icon = KIND_ICONS[item.kind]
   const arriving = item.status === "copying"
-  const size = cardPictureSize(item.aspect)
+  const status = archiveItemStatus(item)
   return (
     <div
-      className={cn(SHAPED_CARD, open ? "bg-accent" : "hover:bg-accent/60")}
-      style={{ width: shapedCardWidth(size.width), maxWidth: cardMaxWidth(item.aspect) }}
+      className={gridCardClass({ open, ticked })}
       onContextMenu={(event) => {
         if (!onRightClick) return
         event.preventDefault()
         onRightClick(event.clientX, event.clientY)
       }}
     >
-      <button
-        type="button"
-        className={cn(SHRINKING_COLUMN, "gap-1.5 rounded-md text-left", focusRing)}
-        aria-pressed={open}
-        onClick={selecting ? onTick : onOpen}
-      >
-        <span className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted" style={size}>
+      <button type="button" className={GRID_CARD_BUTTON} aria-pressed={open} onClick={selecting ? onTick : onOpen}>
+        <CardPicture
+          shape={item.aspect || null}
+          corner={
+            <>
+              {/* A video's length says what it is; slides and a picture's size say it with their icon. */}
+              {item.kind === "video" ? null : <Icon className="size-3" />}
+              {cardMeasure(item)}
+            </>
+          }
+          over={
+            arriving ? (
+              <span className="absolute inset-0 flex items-center justify-center gap-1.5 bg-background/70 text-xs">
+                <Loader2Icon className="size-3.5 animate-spin" />
+                Arriving…
+              </span>
+            ) : null
+          }
+        >
           {/* A picture that will not load shows the kind's icon, not the browser's broken-picture mark, as Assets'
               cards do (polish batch 7, 30 Nov 2026). */}
-          <CoverImage src={item.coverUrl} className="size-full object-cover" fallback={<Icon className="size-6 text-muted-foreground" />} />
-          {arriving ? (
-            <span className="absolute inset-0 flex items-center justify-center gap-1.5 bg-background/70 text-xs">
-              <Loader2Icon className="size-3.5 animate-spin" />
-              Arriving…
-            </span>
-          ) : null}
-          <span className={CARD_TOP}>
-            {selecting ? <span /> : (
-              <span className={cn(CARD_BADGE, STATUS_CHIP_COLOURS[archiveItemStatus(item.posted)])}>
-                {VIDEO_STATUS_LABELS[archiveItemStatus(item.posted)]}
-              </span>
-            )}
-            <span className={CARD_BADGE}>
-              {item.pinned ? <PinIcon className="size-3" aria-label="Pinned" /> : null}
-              <Icon className="size-3" />
-              {cardMeasure(item)}
-            </span>
-          </span>
-          <CardCaption name={item.title || "Untitled"} line={[item.language, item.views ? `${item.views.toLocaleString()} views` : ""].filter(Boolean).join(" · ")} />
-        </span>
+          <CoverImage
+            src={item.coverUrl}
+            // One with no shape saved is shown whole, not cropped to the box.
+            className={item.aspect ? "size-full object-cover" : "size-full object-contain"}
+            fallback={<Icon className="size-6 text-muted-foreground" />}
+          />
+        </CardPicture>
+        <CardWords
+          name={item.title || "Untitled"}
+          mark={item.pinned ? <PinnedMark className="mt-0.5" /> : null}
+          line={[saysStatus ? CONTENT_STATUS_LABELS[status] : "", item.language, item.views ? `${item.views.toLocaleString()} views` : ""].filter(Boolean).join(" · ")}
+        />
       </button>
       {selecting ? (
-        <Checkbox className="absolute top-2.5 left-2.5 bg-background" checked={ticked} onCheckedChange={onTick} aria-label={`Select ${item.title || "this item"}`} />
+        <Checkbox className="absolute top-3.5 left-3.5 bg-background" checked={ticked} onCheckedChange={onTick} aria-label={`Select ${item.title || "this item"}`} />
       ) : null}
     </div>
-  )
-}
-
-function FilterRow({
-  id,
-  label,
-  value,
-  anyLabel,
-  options,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: string | undefined
-  anyLabel: string
-  options: [string, string][]
-  onChange: (value: string | undefined) => void
-}) {
-  return (
-    <>
-      <Label htmlFor={id}>{label}</Label>
-      <Select value={value ?? ANY} onValueChange={(next) => onChange(next === ANY ? undefined : next)}>
-        <SelectTrigger id={id} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ANY}>{anyLabel}</SelectItem>
-          {options.map(([optionValue, optionLabel]) => (
-            <SelectItem key={optionValue} value={optionValue}>
-              {optionLabel}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </>
   )
 }
 

@@ -5,6 +5,7 @@ import {
   ChevronDownIcon,
   CircleCheckIcon,
   CircleDashedIcon,
+  CloudUploadIcon,
   FilmIcon,
   GalleryHorizontalIcon,
   ImageIcon,
@@ -18,7 +19,8 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { ContentKind } from "@/lib/archive/items"
-import { VIDEO_STATUS_LABELS, type VideoStatus } from "@/lib/video/project-videos"
+import type { VideoListKind } from "@/lib/content-app/editors"
+import { CONTENT_STATUS_LABELS, type ContentStatus } from "@/lib/video/project-videos"
 import { cn } from "@/lib/utils"
 
 /**
@@ -30,7 +32,7 @@ import { cn } from "@/lib/utils"
  * - **What kind** (`ContentKindMenu`): All content, Videos, Shorts (the
  *   tall videos, Tyler, 5 Dec 2026: "create a new filter for shorts"),
  *   Carousels, Pictures.
- * - **Status** (`ContentStatusMenu`): All statuses, Draft, Exported,
+ * - **Status** (`StatusMenu`): All statuses, Draft, Exported,
  *   Posted and Archived, the status every row says, worked out from exports
  *   and posts but for Archived, set by hand (content-status.md; Tyler, 9 Dec 2026: "one unified status in the video
  *   editor and the content dashboard"). Left out for a guest from Project,
@@ -57,9 +59,40 @@ export function ContentKindMenu({ value, onPick }: { value: "all" | ContentKind;
   )
 }
 
-export type ContentStatus = "all" | VideoStatus
+/** What kind on the Video editor's list, which holds videos alone (editors-block.md): All videos, Videos, Shorts. */
+export function VideoKindMenu({ value, onPick }: { value: "all" | VideoListKind; onPick: (next: "all" | VideoListKind) => void }) {
+  return (
+    <IconChoiceMenu
+      label="Which videos"
+      value={value}
+      onPick={onPick}
+      choices={[
+        { value: "all", label: "All videos", icon: LayersIcon },
+        { value: "video", label: "Videos", icon: FilmIcon },
+        { value: "short", label: "Shorts", icon: SmartphoneIcon },
+      ]}
+    />
+  )
+}
 
-export function ContentStatusMenu({ value, onPick }: { value: ContentStatus; onPick: (next: ContentStatus) => void }) {
+const STATUS_ICONS: Record<ContentStatus, ChoiceIcon> = {
+  draft: PencilLineIcon,
+  exported: UploadIcon,
+  uploaded: CloudUploadIcon,
+  posted: CircleCheckIcon,
+  archived: ArchiveIcon,
+}
+
+/** All statuses, then each of `statuses`: Content's five, or the Video editor's list's four, which has no uploads. */
+export function StatusMenu<Status extends ContentStatus>({
+  statuses,
+  value,
+  onPick,
+}: {
+  statuses: readonly Status[]
+  value: "all" | Status
+  onPick: (next: "all" | Status) => void
+}) {
   return (
     <IconChoiceMenu
       label="Which status"
@@ -67,10 +100,7 @@ export function ContentStatusMenu({ value, onPick }: { value: ContentStatus; onP
       onPick={onPick}
       choices={[
         { value: "all", label: "All statuses", icon: CircleDashedIcon },
-        { value: "draft", label: VIDEO_STATUS_LABELS.draft, icon: PencilLineIcon },
-        { value: "exported", label: VIDEO_STATUS_LABELS.exported, icon: UploadIcon },
-        { value: "posted", label: VIDEO_STATUS_LABELS.posted, icon: CircleCheckIcon },
-        { value: "archived", label: VIDEO_STATUS_LABELS.archived, icon: ArchiveIcon },
+        ...statuses.map((status) => ({ value: status, label: CONTENT_STATUS_LABELS[status], icon: STATUS_ICONS[status] })),
       ]}
     />
   )

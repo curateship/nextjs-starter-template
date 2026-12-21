@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 
 import { PinButton } from "@/components/content-app/pin-button"
-import { pinMenuItem } from "@/components/content-app/pinned-mark"
+import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
 import { TallyNotesCard } from "@/components/content-app/channel-tracker/tally-notes"
 import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import type { CrmFrame } from "@/components/crm/crm-frame"
@@ -458,6 +458,7 @@ function SavedIgTallies({
                 name={row.name}
                 line={lineOf(row)}
               >
+                {row.pinned ? <PinnedMark /> : null}
                 <span hidden {...rowMark(row.id)} />
               </MainCell>
               {shownColumns.map(({ key, className }) => (

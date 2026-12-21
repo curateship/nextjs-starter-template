@@ -12,7 +12,7 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [content-app.md](content-app.md) — how the three fit together: one project
   under one id, a project's page under the Projects dashboard's left panel
   with Content and Promote in one header, Content's kind and Status
-  dropdowns and its Grid and List, its cards one height and as wide as their shape, Accounts, Assets (Voices in its dropdown) and Flow as the project's own tabs, Runs waiting on you, the editors' back button, a project's
+  dropdowns and its Grid and List, its cards grouped by status, five across, Accounts, Assets (Voices in its dropdown) and Flow as the project's own tabs, Runs waiting on you, the editors' back button, a project's
   carousels (Create carousel, no Carousels list or link),
   the Projects dashboard's Found today, Drafts in progress, Vault, Hooks and
   Formats, the one left menu, the sample project, the Project app's two
@@ -34,7 +34,8 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [draft-panel.md](draft-panel.md) — a draft's right panel, the same cards
   on a project's Content tab and in its editor with nothing picked: where it
   stands, the export playing at the foot of This video, the Thumbnail card,
-  exports, where it went out, AI made, share link, languages, sounds, the ⋮,
+  exports, where it went out, AI made, sounds, the ⋮ with its share link,
+  languages and route,
   and the carousel and thumbnail cards.
 - [one-click-two-clicks.md](one-click-two-clicks.md) — one click shows a
   row on the right, a double click goes into it, on Content, Projects,
@@ -531,7 +532,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   sound from the same walk over music the camera caught, Try another, which
   stretch it picks, and what leaves the cover alone.
 - [route-map.md](route-map.md) — a walk's route from its 📍 subtitles: the
-  Route card with Google's map, Find places and Move, the corner map, dot and
+  Route tab with Google's map, Find places and Move, the corner map, dot and
   opening map on the video, the Map on a project's Content list, and the key.
 - [lower-wind-noise.md](lower-wind-noise.md) — the Sound card's Lower wind
   noise at Light, Medium or Strong, what each measured, and the shared copy

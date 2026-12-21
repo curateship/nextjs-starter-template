@@ -234,8 +234,13 @@ describe("projects", () => {
     await db.insert(videoProjectVideos).values([video("Draft one", null), video("Draft two", null), video("Put away", new Date())])
     await db.insert(videoCarousels).values({ id: uuid(), userId, name: "Five stretches", format: "4:5", slides: [], carouselProjectId: id, createdAt: new Date(), updatedAt: new Date() })
 
+    // An upload was never exported, so it is counted apart (Tyler, 20 Dec 2026).
+    const { promoArchiveItems } = await import("@/server/archive/schema")
+    const item = (source: "video" | "upload", deletedAt: Date | null = null) => ({ id: uuid(), userId, projectId: id, kind: "video" as const, source, deletedAt, createdAt: new Date(), updatedAt: new Date() })
+    await db.insert(promoArchiveItems).values([item("video"), item("upload"), item("upload"), item("upload", new Date())])
+
     const { project } = await readProjectView(userId, id, db)
-    expect([project.draftCount, project.archiveCount]).toEqual([3, 0])
+    expect([project.draftCount, project.exportCount, project.uploadCount]).toEqual([3, 1, 2])
   })
 
   it("pins a project for the table, and another person's id pins nothing", async () => {

@@ -7,6 +7,7 @@ import { deleteProjectParts, ensureProjectParts, syncProjectParts } from "@/serv
 import { videoCarouselProjects, videoCarousels, videoProjectVideos } from "@/server/video/schema"
 import { refuseProxyOtherProject } from "@/server/browser/proxy-hold"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
+import type { ArchiveSource } from "@/lib/archive/items"
 import type { AccountImportance } from "@/lib/social/importance"
 import { postPhone, type PostPhone } from "@/server/phones/phones"
 import { promoProfiles } from "@/server/browser/schema"
@@ -691,8 +692,10 @@ export type ProjectView = {
     commentingNetworks: CommentingNetwork[]
     /** Its accounts a counted ban hit in the last 30 days (Bans task, part 18). */
     bannedRecently: number
-    /** Items in its Archive, not counting the Bin: Exported on the preview's Content card. */
-    archiveCount: number
+    /** Exports kept in its Content, not counting the Bin: Exported on the preview's Content card. */
+    exportCount: number
+    /** Files uploaded to its Content, not counting the Bin: Uploaded on that card. */
+    uploadCount: number
     /** Its videos and carousels still in their editors, not archived: Drafts on the preview's Content card. */
     draftCount: number
     /** The monthly AI spend cap in whole cents, or null for none (`spend-cap.ts`). */
@@ -793,7 +796,7 @@ export async function readProjectView(
       pausedCommenting: project.pausedCommenting.filter(isNetwork),
       commentingNetworks: project.commentingNetworks.filter(isCommentingNetwork),
       bannedRecently: (await projectBanCounts(userId, db)).get(project.id) ?? 0,
-      archiveCount: await archiveCount(userId, project.id, db),
+      ...(await finishedCounts(userId, project.id, db)),
       draftCount: await draftCount(userId, project.id, db),
       aiCapCents: project.aiCapCents,
       aiSpentCents: await projectMonthSpendCents(userId, project.id, db),
@@ -923,10 +926,10 @@ export async function accountForFind(
   return account
 }
 
-/** Items in a project's Archive that are not in its Bin. */
-async function archiveCount(userId: string, projectId: string, db: CustomShellDb): Promise<number> {
-  const [row] = await db
-    .select({ n: count() })
+/** The exports and the uploads in a project's Content that are not in its Bin (`content-status.md`). */
+async function finishedCounts(userId: string, projectId: string, db: CustomShellDb): Promise<{ exportCount: number; uploadCount: number }> {
+  const rows = await db
+    .select({ source: promoArchiveItems.source, n: count() })
     .from(promoArchiveItems)
     .where(
       and(
@@ -935,7 +938,9 @@ async function archiveCount(userId: string, projectId: string, db: CustomShellDb
         isNull(promoArchiveItems.deletedAt)
       )
     )
-  return row?.n ?? 0
+    .groupBy(promoArchiveItems.source)
+  const of = (source: ArchiveSource) => rows.find((row) => row.source === source)?.n ?? 0
+  return { exportCount: of("video"), uploadCount: of("upload") }
 }
 
 /**

@@ -5,7 +5,8 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { DraftCard, type ContentDraft } from "@/components/content-app/content-layout"
+import type { ContentDraft } from "@/components/content-app/content-layout"
+import { DraftCard } from "@/components/content-app/draft-grid-card"
 import { ContentKindMenu } from "@/components/content-app/content-kind-menu"
 import { useDraftActions } from "@/components/content-app/draft-actions"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -89,7 +90,7 @@ const DRAFTS: ContentDraft[] = [
 ]
 
 /** The Content tab's draft cards and their right-click menus, as `archive-items-panel.tsx` draws them. */
-function Drafts({ drafts = DRAFTS }: { drafts?: ContentDraft[] }) {
+function Drafts({ drafts = DRAFTS, bin }: { drafts?: ContentDraft[]; bin?: boolean }) {
   const [selecting, setSelecting] = React.useState(false)
   const actions = useDraftActions({
     massSelect: { on: selecting, onToggle: () => setSelecting(!selecting) },
@@ -97,6 +98,7 @@ function Drafts({ drafts = DRAFTS }: { drafts?: ContentDraft[] }) {
     onOpen: calls.open,
     onMakeThumbnail: calls.makeThumbnail,
     onAnotherLanguage: calls.anotherLanguage,
+    bin,
   })
   return (
     <>
@@ -120,14 +122,14 @@ function Drafts({ drafts = DRAFTS }: { drafts?: ContentDraft[] }) {
   )
 }
 
-async function mount(drafts?: ContentDraft[]) {
+async function mount(drafts?: ContentDraft[], bin?: boolean) {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
   await act(async () =>
     root?.render(
       <TooltipProvider>
-        <Drafts drafts={drafts} />
+        <Drafts drafts={drafts} bin={bin} />
       </TooltipProvider>
     )
   )
@@ -236,6 +238,22 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
     expect(calls.deleteVideos).not.toHaveBeenCalled()
     expect(calls.deleteCarousels).toHaveBeenCalledWith(["c1"])
     expect(calls.removeThumbnails).toHaveBeenCalledWith(["t1"])
+  })
+})
+
+describe("in No project, which has no page to show a Bin", () => {
+  it("asks before it deletes a finished video, and deletes it for good", async () => {
+    calls.binThings.mockClear()
+    calls.deleteVideos.mockClear()
+    await mount([DRAFTS[0]], false)
+    await rightClick(card("Union Station"))
+    await pressItem("Delete")
+    expect(calls.binThings).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain("Delete Union Station?")
+    expect(calls.deleteVideos).not.toHaveBeenCalled()
+    const confirm = [...document.querySelectorAll('[role="alertdialog"] button, [role="dialog"] button')].find((button) => button.textContent === "Delete") as HTMLElement
+    await act(async () => confirm.click())
+    expect(calls.deleteVideos).toHaveBeenCalledWith(["v1"])
   })
 })
 

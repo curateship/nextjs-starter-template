@@ -82,10 +82,37 @@ is the old Tools block ([tools.md](tools.md)).
   missing grid view"): the two icons after the search in the header, as on
   a project's Content tab (`content-layout.tsx`). Grid shows each video,
   carousel or thumbnail as its card on a project's Content, in the list's
-  order and search; List is the table. Each starts on Grid, and this
+  order and search, the videos and carousels grouped by status as there
+  ([content-app.md](content-app.md), "The grid"); a thumbnail has no status
+  of its own, so its grid has no headings. List is the table. Each starts on Grid, and this
   browser remembers the choice for each editor on its own
   (`content-editor-video-layout`, `content-editor-carousel-layout`,
   `content-editor-thumbnail-layout`).
+- **The videos' list has a project's Content controls** (Tyler, 20 Dec 2026:
+  "The project content dashboard control panel has a lot of features we can
+  duplicate to the video editor content dashboard", then picking all four).
+  They work as they do there ([archive.md](archive.md)):
+  - **What kind:** All videos, Videos or Shorts. A video with a posting copy
+    of the other shape is under both.
+  - **Status:** All statuses, Draft, Exported, Posted or Archived. Both
+    remember the last pick on every project, apart from Content's own
+    (`content-editor-video-kind`, `content-editor-video-status`).
+  - **Filter** holds Sort alone: the order the table was left in, or
+    **Biggest first**, which weighs each video's files and says "Measuring
+    the videos" meanwhile. A click on a column heading ends it.
+  - **Select,** in the ⋮, ticks videos in Grid and List. "2 selected" then
+    has Archived and Delete. Only ticked videos still on screen count. A click
+    ticks, and a double click does not open the editor.
+  - **Right-click** has Content's own menu (`useDraftActions`).
+  - **Left out:** Carousels and Pictures, Most viewed and Group. The Carousel
+    and Thumbnail lists keep search, Grid and List.
+  - **In No project,** Delete on a finished video asks and then deletes it for
+    good, as there is no page with a Bin to put it back from.
+  - **The address** holds them as `only`, `stage` and `first`; Content's
+    `kind` and `sort` are the Research tools' words here
+    (`readEditorSearch`, `fitsVideoList`).
+- **On a phone** the list's name shortens and the controls keep their width,
+  so the ⋮ stays on screen.
 - **New video** and **New carousel** open the same popovers as a project's
   Add, a name and a shape or a template, and the new one opens in its
   editor. **New thumbnail** makes a blank wide one and opens it.

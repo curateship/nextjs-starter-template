@@ -15,6 +15,8 @@ A typical paragraph, from a brief laid end to end:
 - **The export's window:** click an export's name on Exports (or its cog), or
   open it from a project's Exports panel. The Made by AI card sits under
   Words, above Cover picture.
+- **The Video card** of a video's right panel shows the newest finished
+  export's list under AI spent ([draft-panel.md](draft-panel.md)).
 - **Copy as one paragraph** puts the lines on the clipboard as one paragraph,
   each line ending in a full stop.
 - **Edited by hand** is a tick, on to start with. It adds "and edited by hand"

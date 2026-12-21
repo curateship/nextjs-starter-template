@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm"
 
 import { readChannelInput, CHANNEL_INPUT_ERROR, type ChannelLookup } from "@/lib/content-app/channel-tracker/channel-input"
-import { channelEfforts, effortList, effortFacts, effortMeasures, NO_EFFORT_FACTS, type EffortFacts, type EffortList } from "@/lib/content-app/channel-tracker/effort"
+import { effortList, effortFacts, effortMeasures, NO_EFFORT_FACTS, type EffortFacts, type EffortList } from "@/lib/content-app/channel-tracker/effort"
 import {
   DEFAULT_WATCHED_OUT_OF_100,
   CPM_MAX,
@@ -873,8 +873,8 @@ async function effortSums(ids: readonly string[], database: CustomShellDb): Prom
 
 /**
  * Every saved channel's measure on each Effort check (`effortList`), the sample left
- * out: what a tally opened, a draft's Effort card and every run measure
- * against, so they agree with the list.
+ * out: what a tally opened and every run measure against, so they agree with
+ * the list.
  */
 async function savedEffortList(ownerId: string, database: CustomShellDb = db): Promise<EffortList | null> {
   const saved = await database
@@ -906,35 +906,6 @@ export async function projectMedianViews(ownerId: string, database: CustomShellD
     .innerJoin(contentChannelTallies, eq(contentChannelTallies.id, contentChannelTallyVideos.tallyId))
     .where(and(eq(contentChannelTallies.ownerId, ownerId), isNotNull(contentChannelTallies.savedAt), eq(contentChannelTallies.isSample, false)))
     .groupBy(contentChannelTallies.projectId)
-}
-
-/** What a draft's Effort card measures against (Part 16): the list each check is ranked on, and the channels it ranks among. */
-export type EffortBench = {
-  list: EffortList | null
-  /** The channels filed under the draft's project with an Effort, or every saved channel's when none is filed there. */
-  channels: { id: string; title: string; effort: number }[]
-  /** True when the draft's project has no channel with an Effort, so `channels` is the whole list. */
-  wholeList: boolean
-}
-
-/** The saved list's Effort, for a draft of the project given (`effortBench`). The sample is left out. */
-export async function effortBench(ownerId: string, projectId: string, database: CustomShellDb = db): Promise<EffortBench> {
-  const saved = await database
-    .select({ id: contentChannelTallies.id, title: contentChannelTallies.title, projectId: contentChannelTallies.projectId })
-    .from(contentChannelTallies)
-    .where(and(eq(contentChannelTallies.ownerId, ownerId), isNotNull(contentChannelTallies.savedAt), eq(contentChannelTallies.isSample, false)))
-  const sums = await effortSums(
-    saved.map((row) => row.id),
-    database
-  )
-  const { efforts, list } = channelEfforts(saved.map((row) => ({ id: row.id, isSample: false, effort: sums.get(row.id) ?? NO_EFFORT_FACTS })))
-  const scored = saved.flatMap((row) => {
-    const effort = efforts.get(row.id)
-    return effort ? [{ id: row.id, title: row.title, effort: effort.effort, projectId: row.projectId }] : []
-  })
-  const inProject = scored.filter((row) => row.projectId === projectId)
-  const channels = (inProject.length ? inProject : scored).map(({ id, title, effort }) => ({ id, title, effort }))
-  return { list, channels, wholeList: !inProject.length }
 }
 
 /** One tally opened, saved or not: the channel, every video and every run. */

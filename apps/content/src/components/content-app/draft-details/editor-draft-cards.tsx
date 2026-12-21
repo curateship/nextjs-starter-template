@@ -17,6 +17,7 @@ import {
   useEditorStandingWords,
 } from "@/components/content-app/draft-details/editor-draft-details"
 import { DraftMenu } from "@/components/content-app/draft-details/draft-menu"
+import { RouteTab } from "@/components/content-app/draft-details/route-tab"
 import {
   useEditorDurationMs,
   useEditorRuntime,
@@ -34,9 +35,8 @@ import { useEditorSaves } from "@/components/video-editor/use-subtitle-export-fi
 import { loadAiToolsAvailability, type AiToolsAvailability } from "@/lib/api/video/ai-tools"
 import { useLoad } from "@/lib/hooks/use-load"
 import { previewOf } from "@/lib/video/clip-preview"
+import { routeStops } from "@/lib/video/route"
 import { hasRouteLanes } from "@/lib/video/route-lanes"
-
-
 
 /**
  * The open video's details, read once for the whole editor: the right panel's
@@ -135,14 +135,6 @@ export function EditorDraftCards({
               ...live,
               pickSound: (clipId) => dispatch({ type: "SELECT_CLIP", clipId }),
               saveFirst: saveNow,
-              route: guest
-                ? undefined
-                : {
-                    onVideo: live.routeOnVideo,
-                    saveFirst: saveNow,
-                    lay: (laid) => dispatch({ type: "ROUTE_LAY", laying: { ...laid, aspect: live.aspect, startMs: live.previewEndMs, endMs: live.durationMs } }),
-                    remove: () => dispatch({ type: "ROUTE_REMOVE" }),
-                  },
             }}
             spend={spend}
             onChanged={details.retry}
@@ -155,7 +147,7 @@ export function EditorDraftCards({
 }
 
 /** What the open editor knows of the video as it changes. */
-function useLiveVideo(): Omit<LiveVideo, "pickSound" | "saveFirst" | "route"> & { routeOnVideo: boolean; previewEndMs: number } {
+function useLiveVideo(): Omit<LiveVideo, "pickSound" | "saveFirst"> {
   const durationMs = useEditorDurationMs()
   const aspect = useEditorSelector((state) => state.aspect)
   const tracks = useEditorSelector((state) => state.tracks)
@@ -168,9 +160,6 @@ function useLiveVideo(): Omit<LiveVideo, "pickSound" | "saveFirst" | "route"> & 
     lanes: tracks.length,
     sounds,
     subtitles,
-    routeOnVideo: hasRouteLanes(tracks),
-    // The route's opening starts where the Clip preview ends (route-map.md).
-    previewEndMs: previewOf(tracks).endMs,
   }
 }
 
@@ -188,6 +177,10 @@ export function EditorDraftMenu({ onAnotherLanguage }: { onAnotherLanguage?: () 
   const navigate = useNavigate()
   // Words only once it is Exported or Posted; a Draft can't be archived.
   const finished = useEditorStandingWords() !== null
+  const details = useEditorDraftDetails()
+  // The lines as they are in the editor, ahead of the next save.
+  const subtitles = useEditorSelector((state) => state.subtitles)
+  const isWalk = React.useMemo(() => routeStops(subtitles).length > 0, [subtitles])
   return (
     <DraftMenu
       kind="video"
@@ -207,6 +200,8 @@ export function EditorDraftMenu({ onAnotherLanguage }: { onAnotherLanguage?: () 
       // It has no files left to edit, so the editor gives way to its panel on Content (archived-videos.md).
       onArchived={finished ? () => void navigate({ ...archivedVideoPlace(projectId, back, videoId), replace: true }) : undefined}
       languages={<EditorLanguages />}
+      route={isWalk ? <EditorRoute /> : undefined}
+      share={details.data?.id === videoId ? { exports: details.data.exports, onChanged: details.retry } : undefined}
     />
   )
 }
@@ -226,6 +221,28 @@ function EditorLanguages() {
     <LanguagesList
       details={read.data}
       showVideo={(id) => void saveNow().then(() => navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: id } }))}
+    />
+  )
+}
+
+/** The ⋮'s Route tab in the editor, which can lay the route on the timeline and take it off (route-map.md). */
+function EditorRoute() {
+  const { videoId, dispatch, saveNow } = useEditorRuntime()
+  const durationMs = useEditorDurationMs()
+  const aspect = useEditorSelector((state) => state.aspect)
+  const tracks = useEditorSelector((state) => state.tracks)
+  const subtitles = useEditorSelector((state) => state.subtitles)
+  return (
+    <RouteTab
+      videoId={videoId}
+      subtitles={subtitles}
+      onVideo={{
+        onVideo: hasRouteLanes(tracks),
+        saveFirst: saveNow,
+        // The route's opening starts where the Clip preview ends (route-map.md).
+        lay: (laid) => dispatch({ type: "ROUTE_LAY", laying: { ...laid, aspect, startMs: previewOf(tracks).endMs, endMs: durationMs } }),
+        remove: () => dispatch({ type: "ROUTE_REMOVE" }),
+      }}
     />
   )
 }

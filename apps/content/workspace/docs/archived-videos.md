@@ -102,9 +102,10 @@ file's times are read through them.
 
 ## Its right panel
 
-No player, Video card, Exports or Share link. In order: YouTube and cloud
-drive, Status, Description, Thumbnail, Subtitles, Route, Effort, What AI made
-(when the export kept a list), Came from and Watched on YouTube.
+No player, Video card, Exports or share link. In order: YouTube and cloud
+drive, Status, Description, Thumbnail, Subtitles, What AI made (when the
+export kept a list), Came from and Watched on YouTube. Status and What AI made
+are cards here, since there is no Video card to hold them.
 
 - **YouTube and cloud drive** has two boxes. Each saves itself 700ms after
   typing stops, and at once on Enter or when the box is left. The first takes
@@ -115,7 +116,7 @@ drive, Status, Description, Thumbnail, Subtitles, Route, Effort, What AI made
 - **Status** lists the posts of all its posting copies, or says "Archived, not
   posted from this app."
 - **The ⋮** has Name, Move to, Undo Archived while the day lasts, and Delete,
-  which goes to the Bin.
+  which goes to the Bin, and a Route tab when the subtitles have a 📍 line.
 
 A thumbnail can still be made and edited. A frame from the video, and ideas
 from it, are refused, as they read its footage.

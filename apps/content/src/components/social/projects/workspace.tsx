@@ -8,7 +8,7 @@ import { LinkedinModule } from "@/components/social/linkedin/linkedin-module"
 import { XModule } from "@/components/social/x/x-module"
 import { YoutubeModule } from "@/components/social/youtube/youtube-module"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
-import { VIDEO_STATUSES } from "@/lib/video/project-videos"
+import { CONTENT_STATUSES } from "@/lib/video/project-videos"
 import type { ProjectView } from "@/lib/api/social/projects"
 import { MEDIUM_POST_VIEWS } from "@/lib/social/medium/options"
 import { NETWORK_ICONS } from "@/lib/social/network-icons"
@@ -21,7 +21,7 @@ import { X_POST_VIEWS } from "@/lib/social/x/options"
 import { ArchiveItemPanel } from "@/components/archive/archive-item-panel"
 import { ArchiveItemsPanel, type PanelDraft } from "@/components/archive/archive-items-panel"
 import { projectDescriptionText } from "@/lib/social/project-description"
-import { DraftPanel, FinishedDraftActions, FinishedDraftCards } from "@/components/content-app/draft-panel"
+import { DraftPanel, FinishedDraftPanel } from "@/components/content-app/draft-panel"
 import { useArchiveVideo } from "@/components/content-app/use-archive-video"
 import { PostingCopyPanel } from "@/components/archive/posting-copy-panel"
 import { usePromoGuest } from "@/components/social/guest/guest-mode"
@@ -126,7 +126,7 @@ function OwnerProjectPage(props: WorkspaceProps) {
  * The project in the middle and right, under its tab row (`project-top.tsx`):
  *
  * - **Content**, the plain address: All content, the project's Archive, and
- *   its videos still in the editor, with Status to show Draft, Exported or Posted.
+ *   its videos still in the editor, with Status to show one status alone.
  * - **Research**, `/admin/projects/<id>/research`, a route of its own.
  * - **Promote**, `?network=`: a tab per network under the row, and on the
  *   network's own header the Posts / Commenting switch ("A Posts /
@@ -424,7 +424,7 @@ function networkChoices(view: ProjectView, showing: Network) {
 }
 
 const KIND_CHOICES = ["all", ...CONTENT_KINDS] as const
-const STAGE_CHOICES = ["all", ...VIDEO_STATUSES] as const
+const STAGE_CHOICES = ["all", ...CONTENT_STATUSES] as const
 
 /**
  * Content's All content: the project's own Archive in its middle and right
@@ -534,15 +534,17 @@ function ProjectArchive({
         // its own, which the draft panel draws.
         showDraft && showDraft.draft.kind !== "thumbnail" && (showDraft.draft.status === "exported" || showDraft.draft.status === "posted") ? (
           showDraft.postingItemId ? (
-            <ArchiveItemPanel
+            // Drafts are listed for the owner alone, so this panel is never a guest's.
+            <FinishedDraftPanel
               key={showDraft.postingItemId}
+              projectId={projectId}
+              draft={showDraft.draft}
               itemId={showDraft.postingItemId}
-              canManage={canManage}
               onChanged={() => setListKey((count) => count + 1)}
               onOpen={pickItem}
               onOpenEditor={showDraft.open}
-              cards={canManage ? (copy) => <FinishedDraftCards projectId={projectId} draft={showDraft.draft} postedCopyId={showDraft.postingItemId ?? copy.id} copy={copy} onShowDraft={pickDraft} /> : undefined}
-              menuActions={(close) => <FinishedDraftActions projectId={projectId} draft={showDraft.draft} close={close} onArchive={() => archive.ask([showDraft.draft.id], { onAsked: close })} />}
+              onShowDraft={pickDraft}
+              onArchive={(close) => archive.ask([showDraft.draft.id], { onAsked: close })}
             />
           ) : (
             <PostingCopyPanel key={`${showDraft.draft.kind}:${showDraft.draft.id}`} shown={showDraft} />

@@ -6,7 +6,6 @@ import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-su
 import { TALLY_RATINGS, type TallyRatingMode } from "@/lib/content-app/channel-tracker/tally"
 import {
   deleteTallies,
-  effortBench,
   listTallies,
   loadTally,
   pinTally,
@@ -18,7 +17,6 @@ import {
   setTallyNotes,
   setTallyProject,
   startTally,
-  type EffortBench,
   type TallyListRow,
   type TallyRun,
   type TallyView,
@@ -27,7 +25,7 @@ import { VIRAL_PROJECT_NOTES_MAX } from "@/lib/viral/viral"
 import { adminGet, adminPost } from "@/server/guards"
 import { getTallyRatingMode, saveTallyRatingMode } from "@/server/viral/settings"
 
-export type { EffortBench, TallyListRow, TallyRun, TallyView }
+export type { TallyListRow, TallyRun, TallyView }
 
 /**
  * YT Channel Tracker's doors (`workspace/docs/tools.md`). Each one is the
@@ -173,14 +171,4 @@ const saveRatingFn = createServerFn({ method: "POST" })
 
 export function saveTallyRating(mode: TallyRatingMode) {
   return saveRatingFn({ data: { mode } })
-}
-
-const benchFn = createServerFn({ method: "GET" })
-  .middleware([adminGet])
-  .inputValidator(z.object({ projectId: ID }))
-  .handler(async ({ context, data }): Promise<EffortBench> => effortBench(context.user.id, data.projectId))
-
-/** What a draft's Effort card measures against: the tracker's list each check is ranked on and the project's channels (Part 16). */
-export function loadEffortBench(projectId: string) {
-  return benchFn({ data: { projectId } })
 }

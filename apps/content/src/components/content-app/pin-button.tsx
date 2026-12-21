@@ -22,7 +22,7 @@ function dropRestOfDoubleClick() {
 /**
  * The pin in a table's last column (Tyler, 19 Dec 2026: "Add pinned icon to
  * the action col for tables with pin function", then "its an action
- * icon,clicking it to pin or unpin"): grey, and yellow once pinned. One click
+ * icon,clicking it to pin or unpin"): grey, and orange once pinned. One click
  * pins the row to the top, the next takes it off again.
  *
  * For a table whose last column is the shell's own (`CrmTableRow`'s

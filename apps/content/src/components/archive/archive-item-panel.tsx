@@ -2,6 +2,7 @@ import * as React from "react"
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  ClapperboardIcon,
   DownloadIcon,
   ExternalLinkIcon,
   FilmIcon,
@@ -23,8 +24,10 @@ import { useCoveredHeaderClass } from "@/components/content-app/use-covered-head
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { MenuAction } from "@/components/shared/folding-menu"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { TabbedMenu, type MySettingsTab } from "@/components/shared/notes/tabbed-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
+import { FactRows } from "@/components/content-app/draft-details/draft-card"
+import { CardPlayer } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { MoveToRow } from "@/components/content-app/draft-details/move-to-row"
 import { moveProjectVideos } from "@/lib/api/video/project-videos"
 import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
@@ -61,6 +64,7 @@ import {
 import { writeArchiveCaptions } from "@/lib/api/archive/posting"
 import { ARCHIVE_KIND_LABELS, BIN_DAYS, CAPTION_NETWORKS, fileSizeText, type ArchiveItemKind, type CaptionNetwork } from "@/lib/archive/items"
 import { formatDate } from "@/lib/format/format-time"
+import { archiveItemStatus, CONTENT_STATUS_LABELS } from "@/lib/video/project-videos"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { CAPTION_MAX, captionProblem } from "@/lib/social/phone-apps"
 import { DESCRIPTION_MAX } from "@/lib/social/youtube/options"
@@ -93,6 +97,7 @@ export function ArchiveItemPanel({
   onOpenEditor,
   cards,
   menuActions,
+  menuTabs,
 }: {
   itemId: string | undefined
   canManage: boolean
@@ -104,10 +109,17 @@ export function ArchiveItemPanel({
   onOpen: (itemId: string | undefined) => void
   /** Opens the video's or carousel's editor, for a card that has one: the ⋮'s Open in the editor. */
   onOpenEditor?: () => void
-  /** A finished video's or carousel's own cards, under Status (`FinishedDraftCards`), given the copy on show. */
-  cards?: (copy: ArchiveItemView) => React.ReactNode
+  /**
+   * A finished video's or carousel's own cards (`FinishedDraftPanel`), given the copy on show; without them a video
+   * has the Video card of what its file says (`FileVideoCard`). A video's are given
+   * its status too, which goes in its Video card (Tyler, 20 Dec 2026: "Move the status card into the video card");
+   * null for a carousel, whose Status card is above them.
+   */
+  cards?: (copy: ArchiveItemView, status: React.ReactNode) => React.ReactNode
   /** More of the ⋮'s actions, after Open in the editor, for a card with an editor behind it. */
   menuActions?: (close: () => void) => React.ReactNode
+  /** More of the ⋮'s tabs, last, such as a walk's Route. */
+  menuTabs?: MySettingsTab[]
 }) {
   // Wide or Tall, picked at the top: which of the video's copies plays and posts. The card's own copy until then.
   const [shapeId, setShapeId] = React.useState<string | null>(null)
@@ -158,6 +170,9 @@ export function ArchiveItemPanel({
   }
 
   const shown = item && item.id === shownId ? item : null
+  const status = shown ? <StatusLines item={shown} canManage={canManage} onDrafts={(drafts) => setItem({ ...shown, drafts })} /> : null
+  // Every video has its status in its Video card; a carousel and a picture have a Status card.
+  const isVideo = shown?.kind === "video"
   const Icon = shown ? KIND_ICONS[shown.kind] : FilmIcon
   return (
     <CoveredPanel>
@@ -174,6 +189,7 @@ export function ArchiveItemPanel({
               onSaved={(patch) => setItem({ ...shown, ...patch })}
               onOpenEditor={onOpenEditor}
               moreActions={menuActions}
+              moreTabs={menuTabs}
               onChanged={() => {
                 setReloads((count) => count + 1)
                 onChanged()
@@ -215,9 +231,9 @@ export function ArchiveItemPanel({
                   </TabsList>
                 </Tabs>
               ) : null}
-              {/* A finished video plays in its own Video card below, so not here too (Tyler, 19 Dec 2026: "we already
-                  have the video in the video card"). One still copying says so here. */}
-              {cards && shown.kind === "video" && shown.status !== "copying" ? null : <Preview item={shown} />}
+              {/* A video plays in its Video card below, so not here too (Tyler, 19 Dec 2026: "we already have the
+                  video in the video card"). One still copying says so here. */}
+              {isVideo && shown.status !== "copying" ? null : <Preview item={shown} />}
               {/* What it is, Open in the editor and Download sit in the ⋮ (Tyler, 3 Dec 2026, of a picture's: "all
                   these move to the 3 dot dropdown"). */}
               {shown.deletedAt ? (
@@ -234,8 +250,13 @@ export function ArchiveItemPanel({
                   <p className="text-sm whitespace-pre-wrap">{shown.caption}</p>
                 </PanelCard>
               ) : null}
-              <StatusCard item={shown} canManage={canManage} onDrafts={(drafts) => setItem({ ...shown, drafts })} />
-              {cards?.(shown)}
+              {isVideo && !cards ? <FileVideoCard item={shown} status={status} /> : null}
+              {isVideo ? null : (
+                <PanelCard icon={<SendIcon />} storageId="promo-archive-posted" title="Status" badge={shown.posts.length ? shown.posts.length : undefined}>
+                  {status}
+                </PanelCard>
+              )}
+              {cards?.(shown, isVideo ? <div>{status}</div> : null)}
             </div>
           </div>
         )}
@@ -270,7 +291,42 @@ function factRows(item: Item): [string, string][] {
   return rows.filter(([, value]) => value)
 }
 
-/** The video played, the carousel swiped one slide at a time, or the picture shown (part 22). */
+/**
+ * The Video card of a video with no editor behind it here, such as an upload:
+ * what its file says, its status, then the file playing with Download under
+ * it, in the order of an editor video's (`ThisVideoCard`; Tyler, 20 Dec 2026,
+ * picking the same Video card for uploads). They share one fold.
+ */
+function FileVideoCard({ item, status }: { item: Item; status: React.ReactNode }) {
+  const facts = new Map(factRows(item))
+  const rows: [string, React.ReactNode][] = [
+    ["Shape", facts.get("Shape")],
+    // Size is the picture's, as on an editor video's card, so the file's is named.
+    ["Size", item.width && item.height ? `${item.width} × ${item.height}` : ""],
+    ["Length", facts.get("Length")],
+    ["File size", facts.get("Size")],
+    ["Language", facts.get("Language")],
+    ["Subtitles", facts.get("Subtitles")],
+    ["Came from", facts.get("Came from")],
+    ["Added", formatDate(item.createdAt)],
+  ]
+  return (
+    <PanelCard icon={<ClapperboardIcon />} storageId="draft-this-video" title="Video">
+      <div className="grid gap-2">
+        <FactRows rows={rows.filter(([, value]) => value)} />
+        <section className="grid gap-2" aria-label="Status">
+          <p className="text-sm font-medium">Status</p>
+          <div>{status}</div>
+        </section>
+        {item.status !== "copying" && item.fileUrl ? (
+          <CardPlayer id={item.id} src={item.fileUrl} poster={item.coverUrl || undefined} download={item.canDownload ? item.fileUrl : null} />
+        ) : null}
+      </div>
+    </PanelCard>
+  )
+}
+
+/** The carousel swiped one slide at a time, or the picture shown (part 22). A video plays in its Video card. */
 function Preview({ item }: { item: Item }) {
   const [slide, setSlide] = React.useState(0)
   if (item.status === "copying") {
@@ -311,9 +367,6 @@ function Preview({ item }: { item: Item }) {
         </div>
       </div>
     )
-  }
-  if (item.kind === "video") {
-    return <video key={item.fileUrl} src={item.fileUrl} poster={item.coverUrl || undefined} controls playsInline className="max-h-[60vh] w-full rounded-md bg-black" />
   }
   // A picture that will not load shows the kind's icon in the picture's place, not its file name on a blank box.
   return (
@@ -428,9 +481,10 @@ function CaptionsFields({ item, onSaved }: { item: Item; onSaved: (captions: Ite
 /**
  * Where it went out, and the networks a draft waits in for it (parts 35 and
  * 41). The owner ticks those here, where Add to project's window used to set
- * them (Tyler, 16 Dec 2026: "Remove it"); a guest reads them.
+ * them (Tyler, 16 Dec 2026: "Remove it"); a guest reads them. In a video's
+ * Video card, and in a Status card of its own for a carousel and a picture.
  */
-function StatusCard({ item, canManage, onDrafts }: { item: Item; canManage: boolean; onDrafts: (drafts: string[]) => void }) {
+function StatusLines({ item, canManage, onDrafts }: { item: Item; canManage: boolean; onDrafts: (drafts: string[]) => void }) {
   const [saving, setSaving] = React.useState(false)
   function toggle(network: string) {
     const next = item.drafts.includes(network) ? item.drafts.filter((each) => each !== network) : [...item.drafts, network]
@@ -446,12 +500,12 @@ function StatusCard({ item, canManage, onDrafts }: { item: Item; canManage: bool
       .finally(() => setSaving(false))
   }
   return (
-    <PanelCard icon={<SendIcon />} storageId="promo-archive-posted" title="Status" badge={item.posts.length ? item.posts.length : undefined}>
+    <>
       {item.posts.length ? (
         <PostList posts={item.posts} />
       ) : (
-        // The same word as its card, Exported, then what it means here (Polish/13 Part 21).
-        <p className="text-sm text-muted-foreground">Exported, not posted.</p>
+        // The same word as its card, Exported or Uploaded, then what it means here (Polish/13 Part 21).
+        <p className="text-sm text-muted-foreground">{CONTENT_STATUS_LABELS[archiveItemStatus(item)]}, not posted.</p>
       )}
       {canManage && item.draftChoices.length && !item.deletedAt ? (
         <fieldset className="mt-3 grid gap-2" disabled={saving}>
@@ -471,7 +525,7 @@ function StatusCard({ item, canManage, onDrafts }: { item: Item; canManage: bool
         </p>
       ) : null}
       <ViewsByDay posts={item.posts} />
-    </PanelCard>
+    </>
   )
 }
 
@@ -560,6 +614,7 @@ function MenuLink({ icon, href, download = false, children }: { icon: React.Reac
  *   editor, Download, Pin and Delete, with no lines between them.
  * - **Captions:** a caption per network and Write captions, once it is ready
  *   and not in the Bin.
+ * - **Route:** a finished walk's, from the page (`moreTabs`).
  *
  * Someone who can't manage the Archive gets Download and Captions only, and
  * no ⋮ at all when there is neither.
@@ -570,6 +625,7 @@ function ItemMenu({
   onSaved,
   onOpenEditor,
   moreActions,
+  moreTabs = [],
   onChanged,
   onLeft,
 }: {
@@ -578,6 +634,7 @@ function ItemMenu({
   onSaved: (patch: Partial<Item>) => void
   onOpenEditor?: () => void
   moreActions?: (close: () => void) => React.ReactNode
+  moreTabs?: MySettingsTab[]
   onChanged: () => void
   onLeft: (next: string | undefined) => void
 }) {
@@ -760,6 +817,7 @@ function ItemMenu({
           ...(withCaptions
             ? [{ value: "captions", label: "Captions", content: <CaptionsFields item={item} onSaved={(captions) => onSaved({ captions })} /> }]
             : []),
+          ...(canManage && !item.deletedAt ? moreTabs : []),
         ]}
       />
       <ConfirmDialog

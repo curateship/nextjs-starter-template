@@ -3,10 +3,14 @@ import { PinIcon, PinOffIcon } from "lucide-react"
 import type { RowMenuItem } from "@/components/crm/crm-row"
 import { cn } from "@/lib/utils"
 
-/** A pinned row's or card's yellow pin (Tyler, 19 Dec 2026: "Only yellow pin like project list"). */
-export const PINNED_PIN = "fill-amber-400 text-amber-500"
+/** Every pin of a pinned row or card: orange (Tyler, 20 Dec 2026, picking "Orange everywhere"; yellow until then). */
+export const PINNED_PIN = "fill-orange-400 text-orange-500"
 
-/** The yellow pin by a pinned card's name, in Grid. A table has it in its last column, as a button (`pin-button.tsx`). */
+/**
+ * The orange pin after a pinned row's or card's name (Tyler, 20 Dec 2026: "Add
+ * an orange pin icon here"). A table has it in its last column too, as the
+ * button that pins and unpins (`pin-button.tsx`).
+ */
 export function PinnedMark({ className }: { className?: string }) {
   return <PinIcon className={cn("size-3.5 shrink-0", PINNED_PIN, className)} aria-label="Pinned" />
 }

@@ -201,7 +201,7 @@ dashboard goes back to the section and row it was on.
   with their upvotes and comments once Promo reads them
   (`src/server/social/results.ts`).
 - **Projects:** each project's picture and name, accounts, Posts and Last post, pinned
-  first, with a pin to click beside each row's bin (the same pin as on the trackers' projects tables, [tools.md](tools.md#pins)), and with "3 banned" when a counted ban hit its accounts in the last 30
+  first, with a pin to click beside each row's bin (the same orange pin as on the trackers' projects tables, after the name too, [tools.md](tools.md#pins)), and with "3 banned" when a counted ban hit its accounts in the last 30
   days. Posts counts its own posts that went out on every network and Last
   post says when the newest did; a failed or deleted post does not count
   (`readProjectPosts` in `src/server/social/post-counts.ts`). A card in the
@@ -225,9 +225,10 @@ dashboard goes back to the section and row it was on.
   before its name, which a click renames, the picture changed by a press
   ([project-and-flow-pictures.md](project-and-flow-pictures.md)), then its description, each network with "2 need you" or
   "1 to answer", its Content card and the bans line. The Content card counts
-  Drafts, the videos and carousels still in their editors, and Exported, the
-  finished copies, posted ones included, since each was exported first
-  ([content-status.md](content-status.md)); its title shows the two added
+  Drafts, the videos and carousels still in their editors, Exported, the
+  finished copies, posted ones included, since each was exported first, and
+  Uploaded, the files uploaded as they were
+  ([content-status.md](content-status.md)); its title shows the three added
   together. The second row said Published until 18 Dec 2026, which read as
   posted while none were (Polish/15 Part 12). Its ⋮ holds Pin,
   Pause this project and Delete; Open project, with an open folder before its
@@ -369,7 +370,7 @@ search is an icon, the dropdowns come right after it, and Select is in the ⋮.
   (To look at, Replied, Sent and the rest; `NetworkTabs` in
   `src/components/content-app/network-panes.tsx`), and
   Content's two: All content, Videos, Carousels, Pictures, and Status, All
-  statuses, Draft, Exported or Posted (`content-kind-menu.tsx`,
+  statuses, Draft, Exported, Uploaded, Posted or Archived (`content-kind-menu.tsx`,
   [content-status.md](content-status.md)).
 - **The list's buttons**: Filter, Views, its keyword picker and its New
   button. YouTube's and Instagram's tables draw this same header above

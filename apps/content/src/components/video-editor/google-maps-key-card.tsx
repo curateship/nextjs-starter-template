@@ -34,10 +34,10 @@ export function GoogleMapsKeyCard() {
       <ApiKeyCard
         storageId="video-google-maps-browser-key"
         title="Google Maps in the page"
-        description="Draws Google's map in a walk's Route card and on a project's Map. It needs the Maps JavaScript API. Your browser is sent it, so in Google's console limit it to this site's address. The Route card's map shows whether Google takes it."
+        description="Draws Google's map in a walk's Route tab and on a project's Map. It needs the Maps JavaScript API. Your browser is sent it, so in Google's console limit it to this site's address. The Route tab's map shows whether Google takes it."
         company="Google Maps"
         notSet="The route's map needs one."
-        removeWarning="The Route card and the project's Map stop drawing Google's map until a key is pasted again. Places and map pictures stay."
+        removeWarning="The Route tab and the project's Map stop drawing Google's map until a key is pasted again. Places and map pictures stay."
         load={loadMapsBrowserKeyStatus}
         save={saveMapsBrowserKey}
         remove={removeMapsBrowserKey}

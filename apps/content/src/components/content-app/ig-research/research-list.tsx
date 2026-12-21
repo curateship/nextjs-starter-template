@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 
 import { pinRowButton } from "@/components/content-app/pin-button"
-import { pinMenuItem } from "@/components/content-app/pinned-mark"
+import { pinMenuItem, PinnedMark } from "@/components/content-app/pinned-mark"
 import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
@@ -304,6 +304,7 @@ function Researches({
               onRightClick={(x, y) => setRightClick({ id: row.id, x, y })}
             >
               <MainCell name={row.name} line={row.sample ? "Sample" : (row.contentProjectName ?? "No project")}>
+                {row.pinned ? <PinnedMark /> : null}
                 <span hidden {...rowMark(row.id)} />
               </MainCell>
               {COLUMNS.map(({ key, className }) => (

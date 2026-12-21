@@ -299,17 +299,19 @@ it on the right, a double click opens it (`one-click-two-clicks.md`).
 
 Tyler, 19 Dec 2026: "In research tables. Add Pin function in right click to pin
 items to the tip". He first asked for a light yellow row, then the same day:
-"No light yellow bg. Only yellow pin like project list".
+"No light yellow bg. Only yellow pin like project list". On 20 Dec 2026 he
+asked for an orange pin after the name too: "Add an orange pin icon here", of
+the Channel column, then "Orange everywhere".
 
 - **The pin in a row's last column** pins it to the top in one click, and the
   next click takes it off (`pin-button.tsx`). Tyler, 19 Dec 2026: "Add pinned
   icon to the action col for tables with pin function", then "its an action
-  icon,clicking it to pin or unpin". It is grey, and yellow once pinned. It
+  icon,clicking it to pin or unpin". It is grey, and orange once pinned. It
   never opens the row. The rest of a double click is dropped, because the
   pinned row has moved and another is under the pointer by then.
-- **In a table the button is the only pin.** There is none beside the name,
-  so every name starts at the same place. A card in Grid has no buttons, so a
-  pinned one keeps the yellow pin by its name (`pinned-mark.tsx`).
+- **A pinned row has an orange pin after its name** (`pinned-mark.tsx`), in
+  every table with the button and on a card in Grid. It comes after the name,
+  so every name still starts at the same place.
 - **Right-click a row, then Pin or Unpin,** does the same.
 - **A pin that fails** puts the row back where it was and says why.
 - **No project** cannot be pinned, so its row has no pin.
@@ -895,8 +897,8 @@ sample are never filled in.
   videos against the list; **Runs** has one from 576px, each run's sums
   against the list as it is now.
 - **Compare** has Effort and a row for each check.
-- **A video in Content:** its right panel's Effort card scores the draft on
-  the same checks ([draft-panel.md](draft-panel.md)).
+- **Not on a video in Content.** Its right panel had an Effort card until
+  Tyler, 20 Dec 2026: "Remove this effort feature". Effort is only here.
 
 ## The weekly run
 

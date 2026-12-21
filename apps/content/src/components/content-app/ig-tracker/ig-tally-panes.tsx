@@ -607,7 +607,9 @@ export function PostsPane({
                   <PostPicture post={post} iconClassName="size-3.5" />
                 </span>
               }
-            />
+            >
+              {pins.has(post.code) ? <PinnedMark /> : null}
+            </MainCell>
             {reels ? (
               <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
                 {formatCount(post.plays)}

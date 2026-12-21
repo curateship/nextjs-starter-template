@@ -33,6 +33,10 @@ anyone can.
   rendering or failed have no link icon, because there is no file to share. A
   kept carousel always has one, because it is finished the moment it is
   exported.
+- **Also on a video's ⋮**, for its newest finished export: Make a share link,
+  then Copy share link and Turn off share link ([draft-panel.md](draft-panel.md),
+  "The ⋮"; Tyler, 20 Dec 2026: "Move this share link card into the 3 dot
+  dropdown").
 - **How long it works:** until you turn it off, or for 1, 7 or 30 days. The
   choice is made when the link is made. To change it, turn the link off and
   make a new one, which gives a new address.

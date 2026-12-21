@@ -79,6 +79,7 @@ export function useDraftActions({
   onOpen,
   onMakeThumbnail,
   onAnotherLanguage,
+  bin = true,
 }: {
   massSelect: { on: boolean; onToggle: () => void } | null
   onChanged: () => void
@@ -88,6 +89,8 @@ export function useDraftActions({
   onMakeThumbnail?: (draft: ContentDraft) => void
   /** A video's Another language: its editor's Translate panel. */
   onAnotherLanguage?: (draft: ContentDraft) => void
+  /** False where no page shows the Bin, as in No project: a finished one's Delete asks, then deletes it for good. */
+  bin?: boolean
 }) {
   const [menu, setMenu] = React.useState<{ draft: ContentDraft; x: number; y: number } | null>(null)
   const [renaming, setRenaming] = React.useState<{ draft: ContentDraft; value: string } | null>(null)
@@ -120,7 +123,7 @@ export function useDraftActions({
    * go for good.
    */
   function askToDelete(all: ContentDraft[]) {
-    const finished = all.filter((draft) => draft.kind !== "thumbnail" && draft.status !== "draft")
+    const finished = bin ? all.filter((draft) => draft.kind !== "thumbnail" && draft.status !== "draft") : []
     if (finished.length) {
       void run(() => binThings(finished.map((draft) => ({ kind: draft.kind as "video" | "carousel", id: draft.id }))), getArchiveErrorMessage)
     }

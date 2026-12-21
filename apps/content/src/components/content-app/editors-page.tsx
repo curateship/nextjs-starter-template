@@ -21,18 +21,18 @@ import { CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
-import {
-  ContentLayoutSwitch,
-  DraftCard,
-  projectDrafts,
-  SHAPED_GRID,
-  SHRINKING_COLUMN,
-  useContentLayout,
-} from "@/components/content-app/content-layout"
+import { CARD_GROUPS, CardGroup } from "@/components/content-app/content-grid"
+import { DraftCard } from "@/components/content-app/draft-grid-card"
+import { ContentLayoutSwitch, projectDrafts, useContentLayout } from "@/components/content-app/content-layout"
 import { DraftPanel } from "@/components/content-app/draft-panel"
 import { PICTURE_EDGE, SmallDraftPicture } from "@/components/content-app/small-draft-picture"
+import { StatusMenu, VideoKindMenu } from "@/components/content-app/content-kind-menu"
+import { useDraftActions } from "@/components/content-app/draft-actions"
+import { FilterRow } from "@/components/content-app/filter-row"
 import { ListHeader } from "@/components/content-app/list-header"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
+import { FilterPopover } from "@/components/shared/filter-popover"
+import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { middleGutterClassName, MiddleHeading, PanelReopenButton, ThreePanels } from "@/components/shared/three-panels"
@@ -55,21 +55,29 @@ import {
 import {
   EDITOR_ITEMS,
   EDITOR_LABELS,
+  fitsVideoList,
   NO_PROJECT,
   readEditorSearch,
+  VIDEO_LIST_KINDS,
   type EditorStackPicture,
   type EditorKey,
   type EditorProjectRow,
   type EditorSearch,
 } from "@/lib/content-app/editors"
+import { byStatus } from "@/lib/content-app/by-status"
+import { loadArchiveItems, getArchiveErrorMessage } from "@/lib/api/archive/items"
+import { getArchivedErrorMessage, loadArchiveSizes } from "@/lib/api/video/archived-videos"
 import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { narrowerThan, useBoxWidth } from "@/lib/content-app/use-box-width"
 import { formatRelativeTime } from "@/lib/format/format-time"
+import { plural } from "@/lib/format/plural"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
+import { useRememberedChoice } from "@/lib/remembered-choice"
 import { PROJECTS_DASHBOARD_LAYOUT_KEY } from "@/lib/social/panel-keys"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+import { VIDEO_STATUSES } from "@/lib/video/project-videos"
 import { ProjectPictureTile } from "@/components/content-app/record-picture"
 
 /** Where an editor's list remembers its place in this browser: the row open and the project in. */
@@ -514,10 +522,21 @@ function ProjectSummary({ editor, row, onOpen }: { editor: EditorKey; row: Edito
 
 type ItemColumn = "name" | "edited"
 const ITEM_COLUMNS: readonly ItemColumn[] = ["name", "edited"]
+const KIND_CHOICES = ["all", ...VIDEO_LIST_KINDS] as const
+const STAGE_CHOICES = ["all", ...VIDEO_STATUSES] as const
+const NO_COPIES: ReadonlySet<string> = new Set()
 
 /**
  * One project's videos, carousels or thumbnails, or No project's. One click
  * shows one on the right, a double click opens it in its editor.
+ *
+ * The videos have the controls of a project's Content (Tyler, 20 Dec 2026:
+ * "The project content dashboard control panel has a lot of features we can
+ * duplicate to the video editor content dashboard", picking all four): What
+ * kind, Status, Filter with Biggest first, and Select, in the ⋮ and on
+ * right-click, whose menu is Content's own (`useDraftActions`). They work by
+ * Content's rules, less what a list of one project's videos has no use for:
+ * Carousels and Pictures, Most viewed and Group.
  */
 function EditorItems({ search, frame }: { search: EditorSearch & { project: string }; frame: CrmFrame }) {
   const { editor, project } = search
@@ -546,15 +565,6 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
   const [layout, setLayout] = useContentLayout(`content-editor-${editor}-layout`)
   const grid = layout === "grid"
 
-  const rows = React.useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    const sign = direction === "asc" ? 1 : -1
-    return (read.data?.items ?? [])
-      .filter((row) => !needle || row.name.toLowerCase().includes(needle))
-      .sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : a.editedAt.localeCompare(b.editedAt)) * sign || a.name.localeCompare(b.name))
-  }, [direction, q, read.data, sort])
-  const ids = rows.map((row) => row.id)
-  const openRow = rows.find((row) => row.id === search.open) ?? null
   // The picked one as a project's Content tab shows it on the right, read once the list knows the project's id.
   const [changes, setChanges] = React.useState(0)
   const drafts = useLoad(
@@ -562,18 +572,66 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
     getEditorsErrorMessage,
     { keys: [projectId, changes] }
   )
-  const editorDrafts = React.useMemo(() => (drafts.data ? projectDrafts(drafts.data, [editor]) : null), [drafts.data, editor])
-  const openDraft = React.useMemo(
-    () => (editorDrafts && openRow ? (editorDrafts.find((draft) => draft.id === openRow.id) ?? null) : null),
-    [editorDrafts, openRow]
+  const draftOf = React.useMemo(
+    () => (drafts.data ? new Map(projectDrafts(drafts.data, [editor]).map((draft) => [draft.id, draft])) : null),
+    [drafts.data, editor]
   )
+
+  // What kind and Status hold what was last picked, on every project, as Content's do; one in the address wins.
+  const isVideo = editor === "video"
+  const [lastKind, setLastKind] = useRememberedChoice<(typeof KIND_CHOICES)[number]>("content-editor-video-kind", "all", KIND_CHOICES)
+  const [lastStage, setLastStage] = useRememberedChoice<(typeof STAGE_CHOICES)[number]>("content-editor-video-status", "all", STAGE_CHOICES)
+  const kind = isVideo ? (search.only ?? (lastKind === "all" ? undefined : lastKind)) : undefined
+  const stage = isVideo ? (search.stage ?? (lastStage === "all" ? undefined : lastStage)) : undefined
+  const biggest = isVideo && search.first === "biggest"
+  // The videos with a posting copy of the kind picked, so a wide one with a tall copy is in Shorts too.
+  const copies = useLoad(
+    async () =>
+      projectId && kind
+        ? { kind, of: new Set((await loadArchiveItems({ projectId, kind })).items.flatMap((item) => (item.owner?.startsWith("video:") ? [item.owner.slice("video:".length)] : []))) }
+        : null,
+    getArchiveErrorMessage,
+    { keys: [projectId, kind, changes] }
+  )
+  // Without them a video still shows under its own shape, so a read that failed leaves the list standing.
+  const withCopy = !kind || copies.error ? NO_COPIES : copies.data?.kind === kind ? copies.data.of : null
+  /** A kind or status is picked, and what it is picked by is still being read. */
+  const sorting = Boolean((kind || stage) && (!draftOf || !withCopy))
+  const videoIds = biggest ? (read.data?.items ?? []).map((row) => row.id) : []
+  const sizes = useLoad(() => (videoIds.length ? loadArchiveSizes(videoIds) : Promise.resolve(null)), getArchivedErrorMessage, {
+    keys: [biggest, videoIds.join(",")],
+  })
+  const bytes = biggest ? sizes.data : null
+
+  const rows = React.useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    const sign = direction === "asc" ? 1 : -1
+    const listed = (read.data?.items ?? [])
+      .filter((row) => !needle || row.name.toLowerCase().includes(needle))
+      .filter((row) => {
+        if (!kind && !stage) return true
+        const draft = draftOf?.get(row.id)
+        return draft?.kind === "video" && withCopy ? fitsVideoList(draft, { only: kind, stage }, withCopy) : false
+      })
+      .sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : a.editedAt.localeCompare(b.editedAt)) * sign || a.name.localeCompare(b.name))
+    return bytes ? listed.sort((a, b) => (bytes[b.id] ?? 0) - (bytes[a.id] ?? 0)) : listed
+  }, [bytes, direction, draftOf, kind, q, read.data, sort, stage, withCopy])
+  const narrowed = Boolean(q || kind || stage)
+  const ids = rows.map((row) => row.id)
+  const openRow = rows.find((row) => row.id === search.open) ?? null
+  const openDraft = (openRow && draftOf?.get(openRow.id)) ?? null
   /** A change made on the right, such as a new name or a delete: the list and the panel read again. */
   const reread = () => {
     read.retry()
     setChanges((count) => count + 1)
   }
 
-  const firstId = rows[0]?.id
+  // The first one drawn: Grid's go by status, so it waits until they are read.
+  const statusGroups = byStatus(
+    rows.flatMap((row) => draftOf?.get(row.id) ?? []),
+    (draft) => draft.status
+  )
+  const firstId = grid && !drafts.error ? statusGroups[0]?.rows[0]?.id : rows[0]?.id
   const openInList = Boolean(search.open && ids.includes(search.open))
   React.useEffect(() => {
     if (firstId && !openInList) setListSearch({ open: firstId })
@@ -583,17 +641,58 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
     setOpen(id)
   }
   /** An Archived video has no files left for its editor, so it only shows on the right (archived-videos.md). */
-  const isArchived = (id: string) => editorDrafts?.find((draft) => draft.id === id)?.status === "archived"
+  const isArchived = (id: string) => draftOf?.get(id)?.status === "archived"
   const enter = (id: string) => (isArchived(id) ? pick(id) : projectId && openInEditor(projectId, id))
+
+  // Select, for the videos: the ticks count only what shows, so nothing hidden by a filter is archived or deleted.
+  const [selecting, setSelecting] = React.useState(false)
+  const [ticked, setTicked] = React.useState<ReadonlySet<string>>(new Set())
+  const tick = (id: string) =>
+    setTicked((current) => {
+      const next = new Set(current)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  const tickedDrafts = selecting ? rows.flatMap((row) => (ticked.has(row.id) ? (draftOf?.get(row.id) ?? []) : [])) : []
+  // One Archived already is passed over, and a Draft is not counted: the window says why it stays as it is.
+  const tickedVideos = tickedDrafts.filter((draft) => draft.status !== "archived")
+  const toArchive = tickedVideos.filter((draft) => draft.status !== "draft").length
+  const massSelect = isVideo
+    ? {
+        on: selecting,
+        onToggle: () => {
+          setTicked(new Set())
+          setSelecting(!selecting)
+        },
+      }
+    : null
+  const draftActions = useDraftActions({
+    massSelect,
+    onOpen: (draft) => enter(draft.id),
+    onMakeThumbnail: (draft) =>
+      projectId && void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { video: draft.id } }),
+    onAnotherLanguage: (draft) =>
+      projectId && void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: draft.id, panel: "translate" } }),
+    onChanged: () => {
+      setTicked(new Set())
+      reread()
+    },
+    // No project has no page of its own, so nowhere to put anything back from.
+    bin: project !== NO_PROJECT,
+  })
   const openMenu = (id: string, x: number, y: number) => {
-    if (!isArchived(id)) setRightClick({ id, x, y })
+    const draft = draftOf?.get(id)
+    if (isVideo) {
+      if (draft) draftActions.openMenu(draft, x, y)
+    } else setRightClick({ id, x, y })
   }
   const backLabel = "Back to projects"
 
   const header = (
     <ListHeader
       tabs={
-        <span className="flex min-w-0 items-center gap-1">
+        // The name takes what the controls leave, so on a phone it shortens and the ⋮ stays in reach.
+        <span className="flex min-w-0 flex-1 basis-0 items-center gap-1">
           <PanelReopenButton side="left" label="Show the Projects page" />
           <Hint label={backLabel}>
             <Button
@@ -619,7 +718,81 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
         value: q,
         onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
       }}
-      massSelect={null}
+      choices={
+        isVideo ? (
+          <>
+            <VideoKindMenu
+              value={kind ?? "all"}
+              onPick={(next) => {
+                setLastKind(next)
+                setListSearch({ only: next === "all" ? undefined : next })
+              }}
+            />
+            <StatusMenu
+              statuses={VIDEO_STATUSES}
+              value={stage ?? "all"}
+              onPick={(next) => {
+                setLastStage(next)
+                setListSearch({ stage: next === "all" ? undefined : next })
+              }}
+            />
+          </>
+        ) : undefined
+      }
+      selected={
+        tickedDrafts.length ? (
+          <SelectedMenu
+            count={tickedDrafts.length}
+            busy={false}
+            onClear={() => setTicked(new Set())}
+            main={(menu) => (
+              <>
+                {toArchive ? (
+                  <SelectedMenuRow
+                    onClick={() => {
+                      menu.close()
+                      // Select hides each card's status, so it goes too and Archived shows.
+                      draftActions.askToArchive(tickedVideos, () => setSelecting(false))
+                    }}
+                  >
+                    Archived · {toArchive} {plural(toArchive, "video")}
+                  </SelectedMenuRow>
+                ) : null}
+                <SelectedMenuRow
+                  className="text-destructive"
+                  onClick={() => {
+                    menu.close()
+                    draftActions.askToDelete(tickedDrafts)
+                  }}
+                >
+                  Delete {countText(tickedDrafts.length, editor)}
+                </SelectedMenuRow>
+              </>
+            )}
+            pages={{}}
+          />
+        ) : null
+      }
+      massSelect={massSelect}
+      filter={
+        isVideo ? (
+          <FilterPopover count={biggest ? 1 : 0} onClear={() => setListSearch({ first: undefined })} save={null}>
+            <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+              <FilterRow
+                id="editor-video-sort"
+                label="Sort"
+                value={biggest ? "biggest" : undefined}
+                // The order a click on one of List's headings left, which Grid keeps too.
+                anyLabel={
+                  sort === "name" ? (direction === "asc" ? "Name, A to Z" : "Name, Z to A") : direction === "desc" ? "Newest first" : "Oldest first"
+                }
+                options={[["biggest", "Biggest first"]]}
+                onChange={(next) => setListSearch({ first: next === "biggest" ? next : undefined })}
+              />
+            </div>
+          </FilterPopover>
+        ) : undefined
+      }
       view={<ContentLayoutSwitch layout={layout} onChange={setLayout} />}
       primary={<NewInEditor editor={editor} project={project} />}
     />
@@ -634,39 +807,44 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
     <>
       {header}
       <div ref={listBox} aria-hidden className="h-0 w-full shrink-0" />
-      {grid ? (
+      {/* Biggest first says it is measuring, and why the order did not change if it could not, as Content's does. */}
+      {videoIds.length && sizes.error ? (
+        <ErrorRow message={sizes.error} onRetry={sizes.retry} className="p-4" />
+      ) : videoIds.length && !sizes.data ? (
+        <LoadingRow label="Measuring the videos" />
+      ) : null}
+      {grid || sorting ? (
         <ScrollArea className="min-h-0 flex-1">
-          {!editorDrafts ? (
+          {!draftOf || sorting ? (
             drafts.error ? <ErrorRow message={drafts.error} onRetry={drafts.retry} className="p-4" /> : <LoadingRow label={`Reading its ${words.many}`} />
           ) : rows.length ? (
-            <div className={cn(SHRINKING_COLUMN, "p-3")}>
-              <div className={SHAPED_GRID}>
-                {/* The table's order and search, each thumbnail drawn as its card on a project's Content. */}
-                {rows.flatMap((row) => {
-                  const draft = editorDrafts.find((one) => one.id === row.id)
-                  return draft
-                    ? [
-                        <DraftCard
-                          key={row.id}
-                          draft={draft}
-                          open={row.id === search.open}
-                          onOpen={() => pick(row.id)}
-                          onEnter={() => enter(row.id)}
-                          onRightClick={(x, y) => openMenu(row.id, x, y)}
-                        />,
-                      ]
-                    : []
-                })}
-              </div>
+            <div className={CARD_GROUPS}>
+              {/* The table's order and search under each status, as a project's Content draws them. Carousels have the
+                  same statuses; a thumbnail has none of its own, so its list has no heading. */}
+              {statusGroups.map((group) => (
+                <CardGroup key={group.status} status={editor === "thumbnail" ? undefined : group.status}>
+                  {group.rows.map((draft) => (
+                    <DraftCard
+                      key={draft.id}
+                      draft={draft}
+                      open={draft.id === search.open}
+                      onOpen={() => pick(draft.id)}
+                      onEnter={() => enter(draft.id)}
+                      tick={selecting ? { ticked: ticked.has(draft.id), onToggle: () => tick(draft.id) } : null}
+                      onRightClick={(x, y) => openMenu(draft.id, x, y)}
+                    />
+                  ))}
+                </CardGroup>
+              ))}
             </div>
           ) : (
             <p className="p-4 text-sm text-muted-foreground">
-              {q ? `No ${words.many} match that.` : `No ${words.many} here yet. Press New ${words.one} to make one.`}
+              {narrowed ? `No ${words.many} match that.` : `No ${words.many} here yet. Press New ${words.one} to make one.`}
             </p>
           )}
         </ScrollArea>
       ) : (
-      <EnterOnDoubleClick onEnter={enter}>
+      <EnterOnDoubleClick onEnter={(id) => (selecting ? undefined : enter(id))}>
         <CrmTable<ItemColumn>
           columns={[
             { key: "name", label: one, column: "main", className: "min-w-40" },
@@ -678,18 +856,30 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
           ]}
           sort={sort}
           direction={direction}
-          onSort={toggleSort}
+          onSort={(column) => {
+            toggleSort(column)
+            // A heading's order takes over from Biggest first.
+            if (biggest) setListSearch({ first: undefined })
+          }}
           actions={false}
-          select={null}
-          empty={rows.length > 0 ? null : q ? `No ${words.many} match that.` : `No ${words.many} here yet. Press New ${words.one} to make one.`}
+          select={
+            selecting && rows.length
+              ? {
+                  noun: words.many,
+                  checked: tickedDrafts.length === rows.length ? true : tickedDrafts.length ? "indeterminate" : false,
+                  onToggle: () => setTicked(new Set(tickedDrafts.length === rows.length ? [] : ids)),
+                }
+              : null
+          }
+          empty={rows.length > 0 ? null : narrowed ? `No ${words.many} match that.` : `No ${words.many} here yet. Press New ${words.one} to make one.`}
         >
           {rows.map((row) => (
             <CrmTableRow
               key={row.id}
               open={row.id === search.open}
               label={row.name}
-              tick={null}
-              onOpen={() => pick(row.id)}
+              tick={selecting ? { shown: true, ticked: ticked.has(row.id), onToggle: () => tick(row.id) } : null}
+              onOpen={() => (selecting ? tick(row.id) : pick(row.id))}
               cog={false}
               onRightClick={(x, y) => openMenu(row.id, x, y)}
             >
@@ -726,6 +916,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
           onClose={() => setRightClick(null)}
         />
       ) : null}
+      {draftActions.elements}
     </>
   )
 
@@ -773,7 +964,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
             drafts.error ??
             (rows.length ? `Click a ${words.one} to see it here.` : `No ${words.many} match that.`)
           }
-          loading={!read.data || Boolean(firstId)}
+          loading={!read.data || sorting || Boolean(firstId) || (grid && !draftOf && !drafts.error && rows.length > 0)}
           hideLabel={`Hide the ${one.toLowerCase()}`}
         />
       ),

@@ -1,15 +1,14 @@
 import * as React from "react"
-import { HardDriveIcon, Loader2Icon, SendIcon, Trash2Icon, Undo2Icon } from "lucide-react"
+import { BotIcon, HardDriveIcon, Loader2Icon, SendIcon, Trash2Icon, Undo2Icon } from "lucide-react"
 
 import { PostList, ViewsByDay } from "@/components/archive/archive-item-panel"
 import type { ContentDraft } from "@/components/content-app/content-layout"
 import { ArchiveAddressesCard } from "@/components/content-app/draft-details/archive-addresses-card"
 import { CardNote, DraftCard } from "@/components/content-app/draft-details/draft-card"
-import { DraftEffortCard } from "@/components/content-app/draft-details/draft-effort-card"
-import { AiMadeCard, RetentionCard } from "@/components/content-app/draft-details/draft-export-cards"
+import { AiMadeLines, RetentionCard } from "@/components/content-app/draft-details/draft-export-cards"
 import { DraftPanelFrame } from "@/components/content-app/draft-details/draft-panel-frame"
 import { MoveToRow } from "@/components/content-app/draft-details/move-to-row"
-import { RouteCard } from "@/components/content-app/draft-details/route-card"
+import { RouteTab } from "@/components/content-app/draft-details/route-tab"
 import { DescriptionCard, OriginCard, SubtitlesCard } from "@/components/content-app/draft-details/video-draft-cards"
 import { ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
@@ -27,6 +26,7 @@ import { getProjectErrorMessage } from "@/lib/api/video/projects"
 import { newestReadyExport, type VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { useLoad } from "@/lib/hooks/use-load"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { routeStops } from "@/lib/video/route"
 import { pressWhenText } from "@/lib/video/space-press"
 
 type Draft = Extract<ContentDraft, { kind: "video" }>
@@ -61,7 +61,7 @@ export function ArchivedVideoPanel({
   return (
     <DraftPanelFrame
       draft={draft}
-      menu={<ArchivedVideoMenu projectId={projectId} draft={draft} onChanged={onChanged} onLeft={onLeft} />}
+      menu={<ArchivedVideoMenu projectId={projectId} draft={draft} details={shown} onChanged={onChanged} onLeft={onLeft} />}
       top={
         <>
           {files?.goAt ? (
@@ -101,18 +101,36 @@ function ArchivedVideoCards({ details, archived }: { details: VideoDraftDetails;
       <DescriptionCard videoId={details.id} saved={details.description} />
       <ThumbnailCard details={details} />
       <SubtitlesCard videoId={details.id} lines={details.subtitles} />
-      <RouteCard videoId={details.id} subtitles={details.subtitles} />
-      <DraftEffortCard details={details} subtitles={details.subtitles} durationMs={details.durationMs} />
-      {/* Only with its list: the card's other words say to export again, which an Archived video can't. */}
-      {ready?.ai_parts ? <AiMadeCard job={ready} /> : null}
+      {/* A card of its own here, as there is no Video card to hold it. Only with its list: the other words say to
+          export again, which an Archived video can't. */}
+      {ready?.ai_parts ? (
+        <DraftCard id="ai-made" title="What AI made" icon={<BotIcon />}>
+          <AiMadeLines job={ready} />
+        </DraftCard>
+      ) : null}
       <OriginCard details={details} />
       {details.youtubeExportId ? <RetentionCard exportId={details.youtubeExportId} /> : null}
     </>
   )
 }
 
-/** Its ⋮: Name and Move to, then Undo while the day lasts, or the rest of its files once some were left, then Delete. */
-function ArchivedVideoMenu({ projectId, draft, onChanged, onLeft }: { projectId: string; draft: Draft; onChanged: () => void; onLeft: () => void }) {
+/**
+ * Its ⋮: Name and Move to, then Undo while the day lasts, or the rest of its files once some were left, then Delete.
+ * A walk's has the Route tab too.
+ */
+function ArchivedVideoMenu({
+  projectId,
+  draft,
+  details,
+  onChanged,
+  onLeft,
+}: {
+  projectId: string
+  draft: Draft
+  details: VideoDraftDetails | null
+  onChanged: () => void
+  onLeft: () => void
+}) {
   const [open, setOpen] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const archive = useArchiveVideo({ onChanged })
@@ -195,7 +213,12 @@ function ArchivedVideoMenu({ projectId, draft, onChanged, onLeft }: { projectId:
         width="20.4rem"
         open={open}
         onOpenChange={setOpen}
-        tabs={[{ value: "general", label: "General", content: general }]}
+        tabs={[
+          { value: "general", label: "General", content: general },
+          ...(details && routeStops(details.subtitles).length
+            ? [{ value: "route", label: "Route", content: <RouteTab videoId={details.id} subtitles={details.subtitles} /> }]
+            : []),
+        ]}
       />
       {archive.dialog}
     </>

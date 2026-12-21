@@ -1,7 +1,7 @@
 # The route map
 
 A walk's route, drawn from its tour subtitles, shown on Google's map in the
-video's Route card, laid on the video as a map in the corner and a map at the
+video's Route tab, laid on the video as a map in the corner and a map at the
 start, and every walk of a project shown on one map on its Content list.
 
 Tyler picked it on 8 Dec 2026 (task `Features/06-walk-editing-and-route-map.md`,
@@ -27,11 +27,13 @@ caring about capitals or spaces at the ends.
 
 At most 200 places a walk are kept.
 
-## The Route card
+## The Route tab
 
-On a video's right panel, on the Content tab and in the editor, after
-Subtitles (`draft-panel.md`). It shows only for a video with at least one 📍
-line, and never for a guest, because the key is the owner's.
+On a video's ⋮, after Languages, on Content, in the Editors block and in the
+editor (`draft-panel.md`; Tyler, 20 Dec 2026: "Move the route card into a tab
+here"; it was a card after Subtitles until then). It shows only for a video
+with at least one 📍 line, and never for a guest, because the key is the
+owner's.
 
 - **City:** typed once, so "Union Station" is looked up in Toronto. Saved when
   the box is left.
@@ -48,7 +50,8 @@ line, and never for a guest, because the key is the owner's.
   never looked up again, so a second press costs nothing. At most 50 a press;
   the button names the number it will look up.
 - **Move:** under each place. Press it, then press the map where the place
-  really is; Esc or Stop leaves it as it was. Dragging a pin does the same. A
+  really is; Esc or Stop leaves it as it was, and Esc
+  leaves the ⋮ open. Dragging a pin does the same. A
   place moved is **Placed by hand** and never looked up again (Part 23). A
   place Google could not find says "Not found, move it by hand".
 - **Map in the corner** and **Route map at the start:** two switches, on to
@@ -101,12 +104,12 @@ Directory keeps its two:
   looks up one place, which costs half a cent. Without it, Find places and Put
   on the video are not offered.
 - **Google Maps in the page** (`video_settings.google_maps_browser_key`):
-  draws Google's map in the Route card and on the project's Map. It needs the
+  draws Google's map in the Route tab and on the project's Map. It needs the
   Maps JavaScript API. The owner's browser is sent it, only after the video or
   project is checked as theirs and only with a route to draw, so it should be
   limited to the site's address in Google's console. The server can't try a key
-  limited that way, so this card has no Test button; the Route card's map shows
-  whether Google takes it. Without it, the card lists the places with no map
+  limited that way, so this card has no Test button; the Route tab's map shows
+  whether Google takes it. Without it, the tab lists the places with no map
   and no Move, and the project has no Map icon.
 
 The same key can be pasted in both, at the cost of sending an unlimited key
@@ -121,13 +124,13 @@ for. Find places and Put on the video are each limited to 30 presses an hour.
 
 `video_routes`, one row per video (drizzle/0300): the city, each place by its
 name (found, placed by hand, or not found), and the two switches. The row is
-made by the Route card and goes when the video is deleted. Only Google's own
+made by the Route tab and goes when the video is deleted. Only Google's own
 address is ever fetched, and no redirect is followed.
 
 ## Not checked yet
 
 The local app has no Google key, so Google's own map, the lookups and Google's
-map pictures have not been seen with a real key. The card, the key cards, the
+map pictures have not been seen with a real key. The tab, the key cards, the
 Map icon and the map's pins, line, Move and picking were checked with a
 stand-in for Google's script. The corner, dot and opening were seen on the
 editor's stage with a library picture standing in for Google's, and are

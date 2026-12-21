@@ -1,11 +1,9 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
-  BotIcon,
   DownloadIcon,
   ExternalLinkIcon,
   FilmIcon,
-  Link2Icon,
   Loader2Icon,
   RotateCwIcon,
   TrendingDownIcon,
@@ -14,17 +12,16 @@ import {
 
 import { CARD_BUTTON, CardNote, DraftCard } from "@/components/content-app/draft-details/draft-card"
 import { CopyLabel } from "@/components/content-app/copy-label"
+import { copyText } from "@/components/content-app/copy-text"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { Hint } from "@/components/video-assets/hint"
 import { ExportCover } from "@/components/video-editor/export-cover"
 import { RunningExportCard } from "@/components/video-editor/running-export-card"
-import { ExportShareDialog } from "@/components/video-editor/export-share-dialog"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { RetentionChart } from "@/components/video-retention/retention-chart"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
-import { getExportShareErrorMessage, loadExportShare } from "@/lib/api/video/export-shares"
 import { getExportErrorMessage, retryExport, stopExport, type RenderJobSummary } from "@/lib/api/video/exports"
 import { getRetentionErrorMessage, loadExportRetention } from "@/lib/api/video/youtube-retention"
 import { archiveCopyArriving, youtubeCopy, type DraftArchiveCopy, type DraftExports } from "@/lib/content-app/draft-details"
@@ -33,28 +30,16 @@ import { formatDate } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { aiPartLines, aiPartsParagraph, NOTHING_MADE_BY_AI } from "@/lib/video/ai-parts"
-import { shareLinkUrl } from "@/lib/video/export-shares"
 
 /**
  * The cards about a draft's exports (`workspace/docs/draft-panel.md`, Parts
- * 8, 9 and 14 to 17): its newest exports, then what the newest finished one
- * says about AI, its share link, and the curve YouTube drew for
- * whichever export has a YouTube link pasted.
+ * 8, 9, 14, 15 and 17): its newest exports, what the AI made in one, and the
+ * curve YouTube drew for whichever export has a YouTube link pasted. Its share
+ * link is on the ⋮ (`share-link-rows.tsx`).
  */
 
 function exportName(job: RenderJobSummary) {
   return job.title ?? "Untitled export"
-}
-
-/** Copies the words, or says `failed`; true once they are on the clipboard. */
-async function copyText(text: string, failed: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    showErrorToast(failed)
-    return false
-  }
 }
 
 /**
@@ -238,100 +223,42 @@ function ExportLine({ job, shared }: { job: RenderJobSummary; shared: boolean })
   return <span className="truncate text-xs text-muted-foreground tabular-nums">{facts.filter(Boolean).join(" · ")}</span>
 }
 
-/** What the AI made in the newest finished export, and one paragraph to paste into YouTube or TikTok (Part 14). */
-export function AiMadeCard({ job }: { job: RenderJobSummary }) {
+/**
+ * What the AI made in an export, and one paragraph to paste into YouTube or
+ * TikTok (Part 14): in the Video card under what it spent on AI (Tyler,
+ * 20 Dec 2026: "Remove the what ai made card and move under here in the video
+ * card"), and in a card of its own on an Archived video, which has no Video
+ * card.
+ */
+export function AiMadeLines({ job }: { job: RenderJobSummary }) {
   const parts = job.ai_parts
   const { copied, flash } = useCopiedFlash()
+  if (!parts) return <CardNote>This export was made before the list existed. Export the video again to get one.</CardNote>
+  if (!parts.length) return <CardNote>{NOTHING_MADE_BY_AI}</CardNote>
   return (
-    <DraftCard id="ai-made" title="What AI made" icon={<BotIcon />}>
-      {!parts ? (
-        <CardNote>This export was made before the list existed. Export the video again to get one.</CardNote>
-      ) : !parts.length ? (
-        <CardNote>{NOTHING_MADE_BY_AI}</CardNote>
-      ) : (
-        <>
-          <ul className="grid list-disc gap-1 pl-5 text-sm">
-            {aiPartLines(parts, job.ai_hand_edited).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className={CARD_BUTTON}
-              onClick={() =>
-                void copyText(
-                  aiPartsParagraph(parts, job.ai_hand_edited),
-                  "The paragraph could not be copied. Select the lines and copy them yourself."
-                ).then((done) => done && flash())
-              }
-            >
-              <CopyLabel label="Copy as one paragraph" copied={copied} />
-            </Button>
-          </div>
-        </>
-      )}
-    </DraftCard>
-  )
-}
-
-/**
- * The newest finished export's share link (Part 16): Copy link and Turn off
- * while one is live, Make a share link while none is. Making one and turning
- * it off happen in the Exports panel's own window, which picks how long the
- * link lasts and asks before turning it off. Never drawn for a guest.
- */
-export function ShareLinkCard({ job, shared, onChanged }: { job: RenderJobSummary; shared: boolean; onChanged: () => void }) {
-  const [managing, setManaging] = React.useState(false)
-  const [copying, setCopying] = React.useState(false)
-  const { copied, flash } = useCopiedFlash()
-
-  async function copyLink() {
-    setCopying(true)
-    dismissErrorToast()
-    try {
-      const share = await loadExportShare(job.id)
-      if (!share || share.expired) {
-        showErrorToast("This link has run out. Make a new one.")
-        onChanged()
-        return
-      }
-      if (await copyText(shareLinkUrl(window.location.origin, share.token), "The link could not be copied. Try again.")) flash()
-    } catch (error) {
-      showErrorToast(getExportShareErrorMessage(error))
-    } finally {
-      setCopying(false)
-    }
-  }
-
-  return (
-    <DraftCard id="share-link" title="Share link" icon={<Link2Icon />}>
-      <CardNote>
-        {shared
-          ? `Anybody with the link can watch and save ${exportName(job)} without signing in.`
-          : `No link yet. A link lets anybody watch ${exportName(job)} without signing in.`}
-      </CardNote>
-      <div className="flex flex-wrap gap-2">
-        {shared ? (
-          <>
-            <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} disabled={copying} onClick={() => void copyLink()}>
-              <CopyLabel label="Copy link" copied={copied} busy={copying} />
-            </Button>
-            <Button type="button" variant="ghost" size="sm" className={CARD_BUTTON} onClick={() => setManaging(true)}>
-              Turn off
-            </Button>
-          </>
-        ) : (
-          <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => setManaging(true)}>
-            <Link2Icon />
-            Make a share link
-          </Button>
-        )}
+    <>
+      <ul className="grid list-disc gap-1 pl-5 text-sm text-muted-foreground">
+        {aiPartLines(parts, job.ai_hand_edited).map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={CARD_BUTTON}
+          onClick={() =>
+            void copyText(
+              aiPartsParagraph(parts, job.ai_hand_edited),
+              "The paragraph could not be copied. Select the lines and copy them yourself."
+            ).then((done) => done && flash())
+          }
+        >
+          <CopyLabel label="Copy as one paragraph" copied={copied} />
+        </Button>
       </div>
-      {managing ? <ExportShareDialog key={job.id} item={job} onClose={() => setManaging(false)} onChanged={onChanged} /> : null}
-    </DraftCard>
+    </>
   )
 }
 

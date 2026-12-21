@@ -2,6 +2,7 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { ArchiveIcon, ImagePlusIcon, LanguagesIcon, PencilLineIcon } from "lucide-react"
 
+import { ArchiveItemPanel } from "@/components/archive/archive-item-panel"
 import { StaticSlidePreview } from "@/components/carousel-studio/slide-layer"
 import { CoverImage } from "@/components/viral/cover-image"
 import { ThumbnailFill } from "@/components/video-thumbnails/thumbnail-fill"
@@ -14,6 +15,9 @@ import { FoldingMenu, MenuAction } from "@/components/shared/folding-menu"
 import { ThisThumbnailCard } from "@/components/content-app/draft-details/thumbnail-card"
 import { DraftPanelFrame, DraftPanelHide } from "@/components/content-app/draft-details/draft-panel-frame"
 import { DraftMenu } from "@/components/content-app/draft-details/draft-menu"
+import { RouteTab } from "@/components/content-app/draft-details/route-tab"
+import { ShareLinkRows } from "@/components/content-app/share-link-rows"
+import { useShareLink } from "@/components/content-app/use-share-link"
 import { DraftStandingLines, LanguagesList, VideoDraftCards } from "@/components/content-app/draft-details/video-draft-cards"
 import { ExportPopover } from "@/components/video-editor/export-popover"
 import { useProjectExports } from "@/components/video-editor/use-project-exports"
@@ -26,7 +30,7 @@ import { archiveCopyArriving, standingWords, type VideoDraftDetails } from "@/li
 import { useLoad } from "@/lib/hooks/use-load"
 import { videoFrameRate } from "@/lib/video/footage-frame-rate"
 import { mainThumbnail } from "@/lib/video/main-thumbnail"
-import type { ArchiveItemView } from "@/lib/api/archive/items"
+import { routeStops } from "@/lib/video/route"
 import type { AspectRatio } from "@/lib/video/timeline-schema"
 
 /**
@@ -99,98 +103,146 @@ function useContentPlace(projectId: string, draft: ContentDraft, onShowDraft: (d
   }
 }
 
-/**
- * A finished (Exported or Posted) video's or carousel's own cards, under its
- * posting panel's Status (Tyler, 16 Dec 2026: "why does exported videos right
- * panel missing 90% of the cards? like subtiles, thumbnails etc.."): the same
- * cards, in the same order, as its draft panel and its editor show.
- */
-export function FinishedDraftCards({
-  projectId,
-  draft,
-  postedCopyId,
-  copy,
-  onShowDraft,
-}: {
+type FinishedPanelProps<Kind extends ContentDraft["kind"]> = {
   projectId: string
-  draft: ContentDraft
-  /** The posting copy whose Status card is above these cards, so Where it went out leaves it out. */
-  postedCopyId: string
-  /** The copy on show, Wide or Tall, which a video's Video card plays when it is not the newest export. */
-  copy: ArchiveItemView
+  draft: Extract<ContentDraft, { kind: Kind }>
+  /** The posting copy the panel plays, posts and says the status of. Where it went out leaves it out. */
+  itemId: string
+  onOpen: (itemId: string | undefined) => void
+  onOpenEditor: () => void
   onShowDraft: (draftId: string) => void
-}) {
-  const place = useContentPlace(projectId, draft, onShowDraft)
+  onChanged: () => void
+  /** Asks to archive it. The window is the page's, as the list reads itself again once it is Archived. */
+  onArchive: (close: () => void) => void
+}
+
+/**
+ * A finished (Exported or Posted) video's or carousel's right panel: its
+ * posting copy's (`ArchiveItemPanel`), with the draft's own cards in it
+ * (Tyler, 16 Dec 2026: "why does exported videos right panel missing 90% of
+ * the cards? like subtiles, thumbnails etc.."), the same cards in the same
+ * order as its draft panel and its editor show, and what its draft ⋮ has on
+ * its ⋮.
+ */
+export function FinishedDraftPanel({ draft, ...rest }: Omit<FinishedPanelProps<"video">, "draft"> & { draft: Extract<ContentDraft, { kind: "video" | "carousel" }> }) {
+  const place = useContentPlace(rest.projectId, draft, rest.onShowDraft)
   return (
     <DraftPlaceProvider value={place}>
-      {draft.kind === "video" ? (
-        <FinishedVideoCards key={draft.id} draft={draft} postedCopyId={postedCopyId} copy={copy} />
-      ) : draft.kind === "carousel" ? (
-        <FinishedCarouselCards key={draft.id} draft={draft} postedCopyId={postedCopyId} />
-      ) : null}
+      {draft.kind === "video" ? <FinishedVideoPanel {...rest} draft={draft} /> : <FinishedCarouselPanel {...rest} draft={draft} />}
     </DraftPlaceProvider>
+  )
+}
+
+/** A finished video's: its status in its Video card, its share link and Archived on the ⋮, and a walk's Route tab. */
+function FinishedVideoPanel({ projectId, draft, itemId, onOpen, onOpenEditor, onChanged, onArchive }: FinishedPanelProps<"video">) {
+  const { details, shown } = useVideoDetails(draft, "")
+  const shareLink = useShareLink({ exports: shown?.exports ?? null, onChanged: details.retry })
+  return (
+    <>
+      <ArchiveItemPanel
+        itemId={itemId}
+        canManage
+        onChanged={onChanged}
+        onOpen={onOpen}
+        onOpenEditor={onOpenEditor}
+        cards={(copy, status) =>
+          details.error ? (
+            <CardsError message={details.error} onRetry={details.retry} />
+          ) : shown ? (
+            <VideoDraftCards
+              details={shown}
+              live={null}
+              spend={shown.spend}
+              onChanged={details.retry}
+              postedCopyId={itemId}
+              copy={copy}
+              status={status}
+            />
+          ) : null
+        }
+        menuActions={(close) => (
+          <FinishedVideoActions projectId={projectId} videoId={draft.id} close={close} onArchive={() => onArchive(close)}>
+            <ShareLinkRows
+              link={shareLink}
+              onManage={() => {
+                close()
+                shareLink.manage()
+              }}
+            />
+          </FinishedVideoActions>
+        )}
+        menuTabs={shown && routeStops(shown.subtitles).length ? [{ value: "route", label: "Route", content: <RouteTab videoId={shown.id} subtitles={shown.subtitles} /> }] : undefined}
+      />
+      {shareLink.dialog}
+    </>
+  )
+}
+
+function FinishedCarouselPanel({ draft, itemId, onOpen, onOpenEditor, onChanged }: FinishedPanelProps<"carousel">) {
+  const { details, shown } = useCarouselDetails(draft)
+  return (
+    <ArchiveItemPanel
+      itemId={itemId}
+      canManage
+      onChanged={onChanged}
+      onOpen={onOpen}
+      onOpenEditor={onOpenEditor}
+      cards={() =>
+        details.error ? (
+          <CardsError message={details.error} onRetry={details.retry} />
+        ) : shown ? (
+          <CarouselDraftCards details={shown} onChanged={details.retry} postedCopyId={itemId} />
+        ) : null
+      }
+    />
   )
 }
 
 /**
  * A finished video's ⋮ actions beside Open in the editor, as its draft ⋮ has
- * them: Make a thumbnail and Another language, then Archived
- * (archived-videos.md). A carousel has none.
+ * them: Make a thumbnail and Another language, the share link (`children`),
+ * then Archived (archived-videos.md). A carousel has none.
  */
-export function FinishedDraftActions({
+function FinishedVideoActions({
   projectId,
-  draft,
+  videoId,
   close,
   onArchive,
+  children,
 }: {
   projectId: string
-  draft: ContentDraft
+  videoId: string
   close: () => void
-  /** Asks to archive it. The window is the page's, since this menu goes as it opens. */
   onArchive: () => void
+  children: React.ReactNode
 }) {
   const navigate = useNavigate()
-  if (draft.kind !== "video") return null
-  const go = (search: { video: string; panel?: "translate" }, to: "/admin/thumbnails/$projectId" | "/admin/video-editor/$projectId") => {
-    close()
-    void navigate({ to, params: { projectId }, search })
-  }
   return (
     <>
-      <MenuAction icon={<ImagePlusIcon className="size-4" />} onClick={() => go({ video: draft.id }, "/admin/thumbnails/$projectId")}>
+      <MenuAction
+        icon={<ImagePlusIcon className="size-4" />}
+        onClick={() => {
+          close()
+          void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { video: videoId } })
+        }}
+      >
         Make a thumbnail
       </MenuAction>
       <MenuAction
         icon={<LanguagesIcon className="size-4" />}
-        onClick={() => go({ video: draft.id, panel: "translate" }, "/admin/video-editor/$projectId")}
+        onClick={() => {
+          close()
+          void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: videoId, panel: "translate" } })
+        }}
       >
         Another language
       </MenuAction>
+      {children}
       <MenuAction icon={<ArchiveIcon className="size-4" />} onClick={onArchive}>
         Archived
       </MenuAction>
     </>
   )
-}
-
-function FinishedVideoCards({
-  draft,
-  postedCopyId,
-  copy,
-}: {
-  draft: Extract<ContentDraft, { kind: "video" }>
-  postedCopyId: string
-  copy: ArchiveItemView
-}) {
-  const { details, shown } = useVideoDetails(draft, "")
-  if (details.error) return <CardsError message={details.error} onRetry={details.retry} />
-  return shown ? <VideoDraftCards details={shown} live={null} spend={shown.spend} onChanged={details.retry} postedCopyId={postedCopyId} copy={copy} /> : null
-}
-
-function FinishedCarouselCards({ draft, postedCopyId }: { draft: Extract<ContentDraft, { kind: "carousel" }>; postedCopyId: string }) {
-  const { details, shown } = useCarouselDetails(draft)
-  if (details.error) return <CardsError message={details.error} onRetry={details.retry} />
-  return shown ? <CarouselDraftCards details={shown} onChanged={details.retry} postedCopyId={postedCopyId} /> : null
 }
 
 /** A failed read of the cards, in the panel's padding, since it is not a card. */
@@ -322,6 +374,8 @@ function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDelete
               onMakeThumbnail={() => void navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { video: draft.id } })}
               onAnotherLanguage={anotherLanguage}
               languages={shown ? <LanguagesList details={shown} showVideo={onShowDraft} /> : undefined}
+              route={shown && routeStops(shown.subtitles).length ? <RouteTab videoId={shown.id} subtitles={shown.subtitles} /> : undefined}
+              share={shown ? { exports: shown.exports, onChanged: details.retry } : undefined}
               move={{ projectId, onMoved: onDeleted }}
               onArchived={draft.status === "draft" ? undefined : onChanged}
             />

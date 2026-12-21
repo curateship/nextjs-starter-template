@@ -57,7 +57,7 @@ export type RoutePlace = z.infer<typeof routePlaceSchema>
 
 export const routeSchema = z
   .object({
-    /** Typed in the Route card, so "Union Station" is looked up in Toronto. */
+    /** Typed in the Route tab, so "Union Station" is looked up in Toronto. */
     city: z.string().max(120),
     /** By placeKey. */
     places: z

@@ -1,4 +1,4 @@
-# Content status: Draft, Exported, Posted, Archived
+# Content status: Draft, Exported, Uploaded, Posted, Archived
 
 Every video and carousel has one status, and the video editor and a
 project's Content both say the same one. Nobody sets it by hand: it follows
@@ -30,10 +30,16 @@ export of its own, so it is always Draft.
 An Archive copy is an export, so it is never Draft: it says **Exported** until
 one of its posts goes out, then **Posted**.
 
+**Uploaded** is for a file put into a project's Content as it was, a video or
+a picture, until one of its posts goes out. Nothing here exported it (Tyler,
+20 Dec 2026: "If its from uploaded then it shoudlnt say "Exported"?"; it said
+Exported until then). Its dot is purple. The video editor's lists hold no
+uploads, so they have no Uploaded.
+
 The rule is one SQL expression in `src/server/content-app/draft-status.ts`,
 so a list can filter on it and every screen reads the same answer.
 `archiveItemStatus` in `src/lib/video/project-videos.ts` is the Archive
-copy's version.
+copy's version, and an upload's.
 
 ## Where it shows
 
@@ -51,23 +57,25 @@ copy's version.
 - **The editor's header**, beside the video's name, gives the detail:
   "Exported Dec 9, 2026, not posted" or "Posted to YouTube"
   ([draft-panel.md](draft-panel.md)).
-- **A project's Content:** the status tag on a card's picture is in the same
-  colours as the editor's chips, Draft yellow, Exported green, Posted grey,
-  Archived blue,
-  on a solid background so it reads on any picture (Polish/15 Part 14). A
-  video's card and its List row say "Exported ·
-  Edited 2 hours ago"; a finished video's posting copies fold into that one
+- **A project's Content:** the grid groups the cards by status, each group under
+  its name and a dot, Draft amber, Exported green, Uploaded purple, Posted
+  grey, Archived blue (Tyler, 20 Dec 2026: "revamp the grid";
+  [content-app.md](content-app.md), "The grid"). The Editors block's video
+  and carousel grids are grouped the same way. The List look says the status
+  in its Status column. A finished video's posting copies fold into its one
   card since 16 Dec 2026 ([archive.md](archive.md), "One list"), and an
-  upload's own card says Exported or Posted. The same goes for From the
+  upload's own card is under Uploaded or Posted. The same goes for From the
   project in New post (a copy waiting there says "Draft for here"), and the
   card's panel and the editor's Where it went out card say "Exported, not
-  posted." A draft's card also changes
+  posted.", an upload's panel "Uploaded, not posted." A draft's card also changes
   while its panel is open: when the panel sees the video's standing change,
   such as an export finishing, the list beside it reads again. The
-  Status dropdown has All statuses, Draft, Exported, Posted and Archived. Picking one
+  Status dropdown has All statuses, Draft, Exported, Uploaded, Posted and Archived. Picking one
   shows the cards with that status, so Draft shows no uploads. It is kept in the address as `stage` and remembered
   in this browser, as before. A link kept with the old `stage=published`
   opens on All statuses.
+- **The Projects dashboard's Content card** counts Drafts, Exported and
+  Uploaded ([projects-dashboard.md](projects-dashboard.md)).
 
 ## What went
 
@@ -80,9 +88,3 @@ copy's version.
 - **The `status` column** on `video_project_videos` and `video_carousels`,
   dropped by `drizzle/0306_drop_video_status.sql`. It ships with the deploy
   that carries this code, since the code before it still reads the column.
-
-## Not changed
-
-- The Projects dashboard's Content card still counts "Drafts" (videos and
-  carousels in their editors) and "Published" (Archive items)
-  ([projects-dashboard.md](projects-dashboard.md)).

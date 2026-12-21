@@ -135,31 +135,57 @@ export function ExportPlayer({ job, poster, details }: { job: RenderJobSummary; 
       src={`/api/v1/video/exports/${job.id}/file`}
       poster={job.has_thumbnail ? `/api/v1/video/exports/${job.id}/cover` : poster}
       download={`/api/v1/video/exports/${job.id}/file?filename=${encodeURIComponent(job.title ?? details.name)}`}
-      details={details}
+      edit={<EditVideoButton details={details} />}
     />
   )
 }
 
 /** A posting copy in the same place, for a video whose Wide and Tall are switched at the panel's top, or whose export is gone. */
 export function CopyPlayer({ copy, details }: { copy: Pick<ArchiveItemView, "id" | "fileUrl" | "coverUrl">; details: VideoDraftDetails }) {
-  return <CardPlayer id={copy.id} src={copy.fileUrl} poster={copy.coverUrl || undefined} download={copy.fileUrl} details={details} />
+  return <CardPlayer id={copy.id} src={copy.fileUrl} poster={copy.coverUrl || undefined} download={copy.fileUrl} edit={<EditVideoButton details={details} />} />
 }
 
-function CardPlayer({
+/** Opens the video in its editor, a guest's own one for a guest. */
+function EditVideoButton({ details }: { details: VideoDraftDetails }) {
+  const navigate = useNavigate()
+  const { guest } = useDraftPlace()
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className={THUMBNAIL_BUTTON}
+      onClick={() =>
+        void navigate({
+          to: guest ? "/guest/video-editor/$projectId" : "/admin/video-editor/$projectId",
+          params: { projectId: details.projectId },
+          search: { video: details.id },
+        })
+      }
+    >
+      <PencilLineIcon />
+      Edit
+    </Button>
+  )
+}
+
+/**
+ * The player at the foot of a Video card, which carries on from where it was
+ * stopped, with its buttons under it: Edit for a video with an editor behind
+ * it, and Download where the person may have the file.
+ */
+export function CardPlayer({
   id,
   src,
   poster,
   download,
-  details,
+  edit,
 }: {
   id: string
   src: string
   poster: string | undefined
-  download: string
-  details: VideoDraftDetails
+  download: string | null
+  edit?: React.ReactNode
 }) {
-  const navigate = useNavigate()
-  const { guest } = useDraftPlace()
   const key = keptKey("export-player-at", useKeptOwner(), id)
   return (
     <div className="grid gap-2">
@@ -180,30 +206,20 @@ function CardPlayer({
         onPause={(event) => writeKept(key, Math.round(event.currentTarget.currentTime * 10) / 10)}
         onEnded={() => writeKept(key, 0)}
       />
-      <div className={BUTTON_ROW}>
-          <Button
-            type="button"
-            variant="outline"
-            className={THUMBNAIL_BUTTON}
-            onClick={() =>
-              void navigate({
-                to: guest ? "/guest/video-editor/$projectId" : "/admin/video-editor/$projectId",
-                params: { projectId: details.projectId },
-                search: { video: details.id },
-              })
-            }
-          >
-            <PencilLineIcon />
-            Edit
-          </Button>
+      {edit || download ? (
+        <div className={BUTTON_ROW}>
+          {edit}
           {/* A posting copy's file is on the storage's own address, where a browser opens it rather than saves it, so in a tab of its own, as the ⋮'s Download. */}
-          <Button asChild variant="outline" className={THUMBNAIL_BUTTON}>
-            <a href={download} download {...(download.startsWith("/") ? {} : { target: "_blank", rel: "noreferrer" })}>
-              <DownloadIcon />
-              Download
-            </a>
-          </Button>
-      </div>
+          {download ? (
+            <Button asChild variant="outline" className={THUMBNAIL_BUTTON}>
+              <a href={download} download {...(download.startsWith("/") ? {} : { target: "_blank", rel: "noreferrer" })}>
+                <DownloadIcon />
+                Download
+              </a>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }
