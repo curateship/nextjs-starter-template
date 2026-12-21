@@ -21,10 +21,12 @@ part was a table page of its own, and every record opened in a window.
 
 ## The rows
 
-There are nineteen, in Tyler's order, records first and then the queues.
-The Dashboards block lists thirteen of them. Submissions, Claims, Owner
-changes, Reports, Duplicates and Needs work sit in the ⋮ of Listings' header
-instead (see "Listings' header" below).
+There are eighteen, in Tyler's order, records first and then the queues.
+The Dashboards block lists six of them: Overview, Listings, Categories, Types,
+Custom fields and Outreach. Submissions, Claims, Owner
+changes, Reports, Duplicates, Needs work, Guides, Saved lists, Promotions,
+Awards, Deals from owners and Placements sit in the ⋮ of Listings' header instead
+(see "Listings' header" below).
 
 | Row | What it holds | Its pill counts |
 | --- | --- | --- |
@@ -43,13 +45,12 @@ instead (see "Listings' header" below).
 | Reports | Problems visitors reported | Open ones |
 | Duplicates | Pairs of listings that look like the same place | Every pair |
 | Needs work | Published listings missing a photo, hours, a write-up or a category | Every one |
-| Featured plans | What the site sells the top of its pages for | Every plan |
 | Placements | Featured spots sold | Running ones |
 | Saved lists | Visitors' saved lists | Every list |
 | Outreach | Unclaimed listings to invite owners to | Every one with an email |
 
 - **Hiding and moving rows:** the block's ⋮ hides any of its rows but
-  Overview and drags them into order. The six rows in Listings' ⋮ are not in
+  Overview and drags them into order. The twelve rows under Listings' header are not in
   this list and cannot be hidden. The choice is the site's, saved with its page.
   A row added after a site dragged its rows goes in its own place, after the
   row it follows above, not at the end.
@@ -57,6 +58,9 @@ instead (see "Listings' header" below).
   have to move promotions in the new dashboard too"), since every deal
   belongs to one listing. `workspace/docs/promotions.md` says what is
   particular to them.
+- **Featured plans left the rows on 21 Dec 2026** (Tyler: "move feature plans
+  into the 3 dot dropdown"). They are in General of the left page's ⋮ (see
+  "The left page" below).
 - **Awards joined on 13 Dec 2026,** after Promotions (Tyler's pick, directory
   task 50), as "Votes", and were renamed Awards on 14 Dec 2026 because the
   row lists awards, not votes. The address still reads `section=votes`.
@@ -69,7 +73,7 @@ instead (see "Listings' header" below).
 - **Owner changes has a row of its own.** It was the second table on the old
   Claims page, and a row has one header only.
 - **Old addresses forward.** `/admin/listing-fields`, `listing-submissions`,
-  `listing-claims`, `listing-reports`, `listing-featured`, `listing-guides`,
+  `listing-claims`, `listing-reports`, `listing-guides`,
   `listing-saves`, `listing-outreach`, `/admin/categories`,
   `/admin/promotions` and `/admin/promotion-requests` each go to their
   row with the same search, filters and open record. `listing-claims?request=`
@@ -81,32 +85,47 @@ instead (see "Listings' header" below).
 
 ## Listings' header
 
-Listings' header holds Published, Draft and Closed as tabs, then a ⋮ (Tyler,
-4 Dec 2026: "All these should be moved from the dashboard links to the
-listings tabs", then "add a 3 vertical dot dropdown and hide the rest in
-there").
+Listings' header shows six tabs, then a ⋮ that holds all fifteen (Tyler, 4 Dec
+2026: "All these should be moved from the dashboard links to the listings
+tabs", then "add a 3 vertical dot dropdown and hide the rest in there", and
+21 Dec 2026: "have 6 tabs shown and I want to be able to drag and drop the
+orders").
 
-- **The ⋮ holds six rows:** Submissions, Claims, Owner changes, Reports,
-  Duplicates and Needs work, each with the count its pill had on the left
-  (what is waiting, every pair, every listing that needs work), in the same
-  grey pill the tabs' counts use, at the row's right edge.
+- **The fifteen:** Published, Draft, Closed, Submissions, Claims, Owner
+  changes, Reports, Duplicates, Needs work, Guides, Saved lists, Promotions,
+  Awards, Deals from owners and Placements. A site starts in that order.
+- **The first six are the tabs.** The ⋮ lists every one with a line under the
+  sixth. Dragging a row in the ⋮ changes the order, and a row dragged above the
+  line becomes a tab.
+- **The order is the site's**, so every admin of the site sees the same tabs.
+  It is saved with the left page, in `directory_listing_pages.sections`. Rows
+  drag only once that page is read, so a save never empties the site's hidden
+  and dragged Dashboards rows.
+- **Each has a count** in a grey pill: listings, what is waiting, every pair,
+  every listing that needs work, every guide, saved list, deal and award, and
+  the placements running.
+- **Guides and Saved lists joined on 21 Dec 2026** (Tyler: "move saved list,
+  guides into listings dropdown"). Promotions, Awards, Deals from owners and
+  Placements joined the same day (Tyler: "move all these into the dropdown as
+  well").
 - **Picking one opens that row**, with its own header, filters and right
   panel, the same as before. Its address keeps its own `section`, so old
   links, the Needs you block and the admin emails still land on it.
-- **While one of the six shows,** its name and count sit beside the ⋮ with
-  the line under them, so the header says where you are. The Dashboards
-  block keeps Listings picked.
-- **The same tabs and ⋮ start all seven headers** (Listings and the six), so
+- **While one from below the line shows,** it is drawn as a seventh tab, so the
+  header says where you are. The Dashboards block keeps Listings picked for
+  every tab.
+- **When the header is too narrow** the tabs scroll sideways, with the picked
+  one in sight. The ⋮ stays where it is.
+- **The same tabs and ⋮ start all thirteen headers** (Listings and the twelve), so
   switching never moves them. `ListingsTabs` in
   `src/components/directory/listings-dashboard/listings-tabs.tsx` draws them.
 - **The counts:** on Listings, Published, Draft and Closed count the
-  listings for the search and category in view. On the six, they count every
+  listings for the search and category in view. On the twelve, they count every
   listing on the site, read with the left page's counts.
-- **Deals from owners stays in the Dashboards block,** beside Promotions,
-  because those are deals rather than listings.
 - **On a phone** the shell's header shows no tabs at all, so Draft, Closed
-  and the ⋮ are not there. The six rows open on a phone only from the Needs
-  you block or a link.
+  and the ⋮ are not there. The rows in the ⋮ open on a phone only from the
+  Needs you block or a link. Needs you holds submissions, claims, owner
+  changes, reports and deals from owners. The other seven need a link.
 
 ## The left page
 
@@ -123,9 +142,22 @@ cover photo when one is set. Every admin of the site shares it.
   Pressing one narrows Listings to it and keeps the other filters. Pressing it
   again lets it go.
 - **The +** opens New listing over the middle.
-- **The ⋮** has three tabs. General holds the cover photo and Lock the notes.
-  Widgets holds Overview's rows and spots. Claims holds what the site says
-  about claiming, which sat in a card on the old Claims page.
+- **The ⋮** has three tabs. General holds the cover photo, the featured plans
+  and Lock the notes. Widgets holds Overview's rows and spots. Claims holds
+  what the site says about claiming, which sat in a card on the old Claims
+  page.
+- **Featured plans** are rows in General, under Page (Tyler, 21 Dec 2026: "the
+  plans should be in general, not a tab"). Those on sale come first. A row has
+  a green dot on sale or a grey one off, and the price. A plan that sells a
+  set number of spots also says "2 of 3", counting checkouts still open.
+  `featured-plans.tsx` draws them.
+- **A plan opens in a window** with every field and Save changes, not on the
+  right. New plan is the last row of the group. Duplicate and Delete are at the
+  window's foot, and a copy is not made until Create plan is pressed. A box
+  that stops the save turns red, and a message names it. "For" (Listings,
+  Events or Deals) is fixed once a plan is made.
+- **Old links still work:** `/admin/listing-featured` and `?section=plans`
+  open the dashboard with the ⋮ open at General.
 
 ## The middle
 
@@ -142,14 +174,13 @@ Every row has the same header and table, the shell's `CrmListHeader` and
 - **Every row has a right-click menu** (Tyler, 18 Nov 2026: "Make sure right
   click is enabled for mass select, duplicates and delete"). It starts with
   Mass select, then Duplicate where the admin makes the record (listings,
-  categories, types, custom fields, guides, plans), then Delete in red where a record
+  categories, types, custom fields, guides), then Delete in red where a record
   can be deleted. A row that is a decision rather than a record (a
   submission, claim, owner change, report, placement or outreach row) offers
   Mass select alone.
 - **What Select does on each row:**
   - Listings: Set a category, Set a type, Publish, Unpublish and Delete.
-  - Categories, Types, Custom fields, Guides, Featured plans and Saved lists:
-    Delete.
+  - Categories, Types, Custom fields, Guides and Saved lists: Delete.
   - Submissions and Claims: Reject.
   - Owner changes: Turn down.
   - Reports: Mark fixed and Dismiss.
@@ -164,8 +195,8 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   the list is read again, and the refused rows stay ticked so the same
   action can be tried again on exactly them. When every row was refused, the
   message is the server's own reason for the first one. No reason is ever
-  guessed: Placements and Featured plans used to blame any failure on "not
-  running any more" or "has purchases". One function says this for every row
+  guessed: Placements used to blame any failure on "not running any
+  more". One function says this for every row
   and for the Events dashboard's Sign-ups (`batchOutcome` in
   `src/components/directory/listings-dashboard/batch-outcome.ts`).
 - **Outreach keeps the unsent rows ticked.** Invitations go one listing after
@@ -196,7 +227,7 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   greyed out; with nothing left to do there is no ⋮ at all, unless the
   submission became a listing, when the ⋮ opens it.
 - **Listings** show one status at a time behind the header's Published,
-  Draft and Closed tabs (the six queues sit in the ⋮ after them), Published first, each tab with its count for the
+  Draft and Closed tabs, Published first unless the site dragged them, each tab with its count for the
   words and category in view (Tyler, 18 Nov 2026: "Add tabs to the listing in
   the header seperated by Published, Draft and Closed"). Each tab pages on
   its own, and the tab picked is in the address as `status`. Folding status
@@ -221,9 +252,6 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   Move down are in a row's right-click menu and its ⋮. New section never
   greys out: at twelve sections it opens and says "A site can have 12
   sections. Delete one to add another."
-- **Featured plans** say how many spots are taken: "2 of 3 spots taken" for a
-  plan selling one category's spots, counting checkouts that are still open,
-  or how many placements run on a plan with no limit.
 - **Placements** ending within seven days are tinted amber and come first.
 - **Outreach** ticks survive paging. Sending to more than 50 owners goes out
   in groups of 50, one after another, and a refused group says how many went
@@ -250,7 +278,7 @@ opens the first row, and after that the dashboard remembers the record.
   again, so the next edit cannot save the old values back.
 
 - **Records save themselves.** A listing, category, type, custom section,
-  guide, plan or saved list saves 700ms after the last change, or at once when
+  guide or saved list saves 700ms after the last change, or at once when
   another record opens. The footer says Saving or Saved. A field the server
   would refuse (an empty name, a rating that is not a number, half a map pin)
   holds the save, and the footer says which field to fix. Leaving the record
@@ -264,8 +292,7 @@ opens the first row, and after that the dashboard remembers the record.
   Owner, Saved by and Views, then Where it appears, then Duplicate and Delete
   listing.
 - **The footer** holds the record's state and its main button: Publish or
-  Unpublish, Approve or Reject, Mark fixed or Dismiss, Put on sale, Send
-  invitation.
+  Unpublish, Approve or Reject, Mark fixed or Dismiss, Send invitation.
 - **Long free text in a card**, such as why a placement was revoked or the
   link a claimant gave, wraps under its label in full instead of being cut
   off. The claimant's link opens in a new tab when it is a web address,
@@ -278,11 +305,6 @@ opens the first row, and after that the dashboard remembers the record.
   and event's title (200), a deal's headline, an event's
   place name and street address, and its tickets link. The box stops at the
   cap, which is the same number the server checks.
-- **A Featured plan marks the box that stops it saving.** The footer says
-  "Fix the price to save", and the Price box turns red. A bad Priority reads
-  "Not a priority" in red on its ⋮ row, and its box is marked too. A plan's
-  "For" (Listings or Events) is fixed once it is made, so the ⋮ shows it as
-  a plain line, not a row to press.
 - **A saved list's addresses are cut short** with "…" so a long one never
   pushes the name out. The Duplicates row's address column stops at the same
   kind of width. The × beside a listing in a saved list, a guide, a deal's

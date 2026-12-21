@@ -7,13 +7,14 @@ import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
+import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { QueueStatusFilter, useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
 import { ListPager, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { SubmissionDetail as Detail } from "@/components/directory/submission-parts"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -93,7 +94,7 @@ export function DealRequestsSection({ data, search, frame, onChanged }: SectionP
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <CrmListHeader
-        tabs={<MiddleHeading icon={InboxIcon} label="Deals from owners" />}
+        tabs={<ListingsTabs value="dealRequests" />}
         end={<PanelReopenButton side="right" label="Show the request" />}
         selected={
           massSelect && ticked.length ? (

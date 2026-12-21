@@ -28,12 +28,10 @@ import { orderSections } from "@/lib/layout/styling-values"
  * dashboard's:
  *
  * - **Dashboards**, fixed: Overview, then each row, the one showing picked,
- *   each with its count. Deals from owners counts only what is waiting
- *   (Tyler's polish pick: "The \"N need review\" links become pill counts").
- *   Submissions, Claims, Owner changes, Reports, Duplicates and Needs work
- *   are tabs of the Listings header instead, and Listings stays picked while
- *   one of them shows. Its ⋮ shows and hides every row but Overview and
- *   drags them into order.
+ *   each with its count. The rows in `LISTINGS_TAB_SECTIONS` are tabs of the
+ *   Listings header instead, and Listings stays picked while one of them
+ *   shows. Its ⋮ shows and hides every row but Overview and drags them into
+ *   order.
  * - **Needs you**: the oldest waiting submissions, claims, owner changes and
  *   reports, five rows then "Show all", each opening its record. A row that
  *   has waited three days or more has an amber dot.
@@ -81,8 +79,8 @@ function NotHere() {
 export function ListingsSectionsBlock() {
   const blocks = React.useContext(Context)
   const hidden: readonly ListingsSection[] = blocks?.hiddenSections ?? []
-  // Submissions, Claims, Owner changes, Reports, Duplicates and Needs work
-  // are tabs of the Listings header now, not rows here (Tyler, 4 Dec 2026).
+  // Submissions, Guides and the rest of `LISTINGS_TAB_SECTIONS` are tabs of
+  // the Listings header, not rows here (Tyler, 4 and 21 Dec 2026).
   const ordered = orderSections(LISTINGS_SECTIONS, blocks?.sectionOrder).filter((section) => !isListingsTab(section))
   const change = blocks?.onSectionsChange
   useBlockMenu(

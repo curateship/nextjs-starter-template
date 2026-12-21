@@ -284,7 +284,7 @@ directly.
 Since 18 Nov 2026 the admin's deals are the Promotions row of the Listings
 dashboard (`/admin/listings?section=promotions`), and the owners' queue is its
 Deals from owners row (Tyler: "we have to move promotions in the new dashboard
-too"). `workspace/docs/listings-dashboard.md` describes the dashboard; what is
+too"). Both open from the ⋮ of the Listings header, since 21 Dec 2026. `workspace/docs/listings-dashboard.md` describes the dashboard; what is
 particular to deals is here. `/admin/promotions` and
 `/admin/promotion-requests` forward to the rows.
 
@@ -663,8 +663,8 @@ other deal.
   listing changes hands are refused with "That deal is not one you sent." A
   paid spot stops counting the moment the owner stops looking after the
   listing.
-- **The plans:** the Featured plans row of the Listings dashboard has
-  "Deals" in its For choice. A deal plan has a price and days, never renews,
+- **The plans:** they are in General of the ⋮ on the Listings dashboard's
+  left page, with "Deals" in a plan's For choice. A deal plan has a price and days, never renews,
   has no category and no priority. The owner reads it as "30 days from today,
   or until the deal ends", because the days start at payment even for a deal
   that starts next week. A deal that has not started is on the Deals page

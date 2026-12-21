@@ -1,0 +1,540 @@
+import * as React from "react"
+import { Loader2Icon, PlusIcon } from "lucide-react"
+
+import { CharacterCount } from "@/components/shared/character-count"
+import { PickGroup, RowButton } from "@/components/shared/notes/pick-rows"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ErrorRow } from "@/components/ui/error-row"
+import { FieldLabel } from "@/components/ui/field-label"
+import { FormDialog } from "@/components/ui/form-dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
+import type { Category } from "@/lib/api/directory/categories"
+import {
+  getFeaturedErrorMessage,
+  loadFeaturedAdmin,
+  removeFeaturedPlan,
+  saveFeaturedPlanAction,
+  type FeaturedPlan,
+  type FeaturedPlanKind,
+} from "@/lib/api/directory/featured"
+import { categoryTreeOrder } from "@/lib/directory/category-tree"
+import { formatMoney } from "@/lib/format/money"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLoad } from "@/lib/hooks/use-load"
+import { focusRingInset } from "@/lib/layout/focus-ring"
+import { cn } from "@/lib/utils"
+
+/**
+ * What the site sells the top of its pages for, in General of the Listings
+ * dashboard's left ⋮ (Tyler, 21 Dec 2026: "move feature plans into the 3 dot
+ * dropdown", then "the plans should be in general, not a tab"). It was a row
+ * of the Dashboards block with a list and a record of its own. Now each plan
+ * is a row under Page, as Cover photo is, and opens in a window.
+ */
+
+/** The Category value when a plan sells the whole directory. */
+const WHOLE_DIRECTORY = "all"
+
+const KIND_LABELS: Record<FeaturedPlanKind, string> = { listing: "Listings", event: "Events", deal: "Deals" }
+
+type PlanDraft = {
+  kind: FeaturedPlanKind
+  name: string
+  description: string
+  price: string
+  currency: string
+  days: string
+  categoryId: string
+  spots: string
+  priority: string
+  active: boolean
+  monthly: boolean
+}
+
+/** Off sale until it is checked. */
+const EMPTY_DRAFT: PlanDraft = {
+  kind: "listing",
+  name: "",
+  description: "",
+  price: "",
+  currency: "usd",
+  days: "30",
+  categoryId: WHOLE_DIRECTORY,
+  spots: "3",
+  priority: "0",
+  active: false,
+  monthly: false,
+}
+
+function toDraft(plan: FeaturedPlan): PlanDraft {
+  return {
+    kind: plan.kind,
+    name: plan.name,
+    description: plan.description,
+    price: String(plan.priceCents / 100),
+    currency: plan.currency,
+    // A plan switched from every month back to once needs days again.
+    days: plan.durationDays ? String(plan.durationDays) : "30",
+    categoryId: plan.categoryId ?? WHOLE_DIRECTORY,
+    spots: plan.categorySpots ? String(plan.categorySpots) : "3",
+    priority: String(plan.priority),
+    active: plan.active,
+    monthly: plan.renewsMonthly,
+  }
+}
+
+/** "$49" for a one-off plan, "$49/mo" for one that renews, short so the name has room. */
+function priceText(plan: Pick<FeaturedPlan, "priceCents" | "currency" | "renewsMonthly">) {
+  const price = formatMoney(plan.priceCents, plan.currency)
+  return plan.renewsMonthly ? `${price}/mo` : price
+}
+
+/** The window open: a plan and how many of its spots are taken, or a new one. */
+export type FeaturedPlanWindow = { plan: FeaturedPlan; taken: number } | { plan: null }
+
+/**
+ * Every plan, those on sale first, each opening its window, then New plan. A
+ * green dot is on sale, a grey one off. A plan that sells a set number of
+ * spots says how many are taken.
+ */
+export function FeaturedPlansGroup({ version, onOpen }: { version: number; onOpen: (window: FeaturedPlanWindow) => void }) {
+  const read = useLoad(() => loadFeaturedAdmin({ limit: 1 }), getFeaturedErrorMessage, {
+    // A plan saved or deleted reads the list again.
+    keys: [version],
+    remember: "directory-featured-plans",
+  })
+  const plans = [...(read.data?.plans ?? [])].sort((a, b) => Number(b.active) - Number(a.active))
+  return (
+    <PickGroup title="Featured plans">
+      {read.data ? null : read.error ? (
+        <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
+      ) : (
+        <LoadingRow label="Reading the plans…" />
+      )}
+      {plans.map((plan) => {
+        const taken = read.data?.spotsTaken[plan.id] ?? 0
+        return (
+          <RowButton
+            key={plan.id}
+            open={false}
+            label={plan.name}
+            value={
+              <>
+                <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", plan.active ? "bg-emerald-500" : "bg-muted-foreground/40")} />
+                <span className="sr-only">{plan.active ? "On sale" : "Off sale"}</span>
+                {priceText(plan)}
+                {plan.categoryId && plan.categorySpots ? (
+                  <span className="text-muted-foreground">{`${taken} of ${plan.categorySpots}`}</span>
+                ) : null}
+              </>
+            }
+            // A long name is cut short, and the price always shows whole.
+            className="[&>span:first-child]:min-w-0 [&>span:first-child]:shrink [&>span:first-child]:truncate [&>span:nth-child(2)]:flex-[1_0_auto]"
+            onClick={() => onOpen({ plan, taken })}
+          />
+        )
+      })}
+      <button
+        type="button"
+        className={cn("flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted", focusRingInset)}
+        onClick={() => onOpen({ plan: null })}
+      >
+        <PlusIcon className="size-4" aria-hidden />
+        New plan
+      </button>
+    </PickGroup>
+  )
+}
+
+type PlanField = "name" | "price" | "currency" | "days" | "priority" | "spots"
+
+/** The window's values as numbers, and the first box that stops a save. */
+function readPlan(draft: PlanDraft) {
+  const forListings = draft.kind === "listing"
+  // Charging monthly, picking a category and a rank are a listing plan's alone.
+  const charged = forListings && draft.monthly
+  const forOneCategory = forListings && draft.categoryId !== WHOLE_DIRECTORY
+  // An event's spot lasts until the event ends, and a monthly one until it is cancelled.
+  const hasDays = draft.kind !== "event" && !charged
+  const dollars = Number(draft.price)
+  const duration = Number(draft.days)
+  const rank = Number(draft.priority)
+  const places = Number(draft.spots)
+  const wrong: { field: PlanField; problem: string } | null = !draft.name.trim()
+    ? { field: "name", problem: "Give the plan a name first." }
+    : !/^\d+(?:\.\d{1,2})?$/.test(draft.price.trim()) || dollars <= 0 || dollars > 1_000_000
+      ? { field: "price", problem: "Fix the price first." }
+      : !/^[a-zA-Z]{3}$/.test(draft.currency.trim())
+        ? { field: "currency", problem: "Fix the currency first." }
+        : hasDays && (!Number.isInteger(duration) || duration < 1 || duration > 3650)
+          ? { field: "days", problem: "Fix the days first." }
+          : forListings && (!Number.isInteger(rank) || rank < -10_000 || rank > 10_000)
+            ? { field: "priority", problem: "Fix the priority first." }
+            : forOneCategory && (!Number.isInteger(places) || places < 1 || places > 100)
+              ? { field: "spots", problem: "Fix the spots first." }
+              : null
+  return { wrong, forListings, charged, forOneCategory, hasDays, dollars, duration, rank, places }
+}
+
+/**
+ * The window a plan is made and changed in. What a plan is for is fixed once
+ * it is made, so an earlier buyer's purchase never changes. Duplicate and
+ * Delete are at its foot. Key it by the plan, so its boxes start fresh.
+ */
+export function FeaturedPlanDialog({
+  shown,
+  categories,
+  onClose,
+  onSaved,
+}: {
+  shown: FeaturedPlanWindow | null
+  categories: Category[]
+  onClose: () => void
+  /** After a save or a delete. */
+  onSaved: () => void
+}) {
+  // Duplicate turns this same window into a new plan, filled in. A second
+  // window in its place lost the ⋮ behind it, which then closed.
+  const [copying, setCopying] = React.useState(false)
+  const plan = copying ? null : (shown?.plan ?? null)
+  const [openedWith] = React.useState<PlanDraft>(() => (plan ? toDraft(plan) : EMPTY_DRAFT))
+  const [draft, setDraft] = React.useState(openedWith)
+  const [attempted, setAttempted] = React.useState(false)
+  const [deleting, setDeleting] = React.useState(false)
+  const [run, busy] = useAsyncAction(getFeaturedErrorMessage)
+  const nameInput = React.useRef<HTMLInputElement>(null)
+  const treeRows = React.useMemo(() => categoryTreeOrder(categories), [categories])
+  const update = (patch: Partial<PlanDraft>) => setDraft((current) => ({ ...current, ...patch }))
+  const read = readPlan(draft)
+  const invalid = (field: PlanField) => (attempted && read.wrong?.field === field) || undefined
+  // A copy holds words nobody has saved yet, so closing it asks too.
+  const dirty = copying || JSON.stringify(draft) !== JSON.stringify(openedWith)
+
+  const save = () =>
+    void run(async () => {
+      setAttempted(true)
+      if (read.wrong) throw new Error(read.wrong.problem)
+      await saveFeaturedPlanAction({
+        id: plan?.id,
+        kind: draft.kind,
+        name: draft.name.trim(),
+        description: draft.description,
+        priceCents: Math.round(read.dollars * 100),
+        currency: draft.currency.trim(),
+        durationDays: read.hasDays ? read.duration : null,
+        categoryId: read.forOneCategory ? draft.categoryId : null,
+        categorySpots: read.forOneCategory ? read.places : null,
+        priority: read.forListings ? read.rank : 0,
+        active: draft.active,
+        renewsMonthly: read.charged,
+      })
+      onSaved()
+    })
+
+  const taken = shown?.plan ? shown.taken : 0
+
+  return (
+    <FormDialog open={shown !== null} dirty={dirty} busy={busy} onClose={onClose}>
+      {(requestClose) => (
+        <DialogContent
+          variant="admin"
+          onOpenAutoFocus={(event) => {
+            if (plan) return
+            event.preventDefault()
+            nameInput.current?.focus()
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{plan ? "Edit featured plan" : "New featured plan"}</DialogTitle>
+            <DialogDescription>
+              {plan
+                ? plan.categoryId && plan.categorySpots
+                  ? `${taken} of ${plan.categorySpots} spots taken. `
+                  : `${taken} running. `
+                : ""}
+              The saved price is the only price sent to Stripe.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="flex min-h-0 flex-1 flex-col"
+            onSubmit={(event) => {
+              event.preventDefault()
+              save()
+            }}
+          >
+            <DialogBody>
+              <Card size="sm">
+                <CardHeader>
+                  <CardTitle>Basics</CardTitle>
+                </CardHeader>
+                <CardContent className="grid gap-4">
+                  <div className="grid gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <FieldLabel htmlFor="featured-plan-name">Name</FieldLabel>
+                      <CharacterCount value={draft.name} max={120} />
+                    </div>
+                    <Input
+                      id="featured-plan-name"
+                      ref={nameInput}
+                      maxLength={120}
+                      value={draft.name}
+                      aria-invalid={invalid("name")}
+                      onChange={(event) => update({ name: event.target.value })}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <FieldLabel htmlFor="featured-plan-description">Description</FieldLabel>
+                      <CharacterCount value={draft.description} max={500} />
+                    </div>
+                    <Textarea
+                      id="featured-plan-description"
+                      rows={2}
+                      maxLength={500}
+                      value={draft.description}
+                      onChange={(event) => update({ description: event.target.value })}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="featured-plan-active"
+                      checked={draft.active}
+                      onCheckedChange={(value) => update({ active: value === true })}
+                    />
+                    <Label htmlFor="featured-plan-active" className="font-normal">
+                      On sale
+                    </Label>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card size="sm">
+                <CardHeader>
+                  <CardTitle>What it sells</CardTitle>
+                  {draft.kind === "event" ? (
+                    <CardDescription>
+                      An event's spot starts when the owner pays and ends when the event ends. Featured events sit soonest first among
+                      themselves.
+                    </CardDescription>
+                  ) : draft.kind === "deal" ? (
+                    <CardDescription>
+                      A deal's spot starts when the owner pays and runs for these days, or until the deal ends if that comes first. End now
+                      ends it too, with no refund.
+                    </CardDescription>
+                  ) : null}
+                </CardHeader>
+                <CardContent className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-2">
+                    <FieldLabel
+                      htmlFor="featured-plan-kind"
+                      hint="Set when the plan is made, so a plan never changes what an earlier buyer paid for."
+                    >
+                      For
+                    </FieldLabel>
+                    {plan ? (
+                      // Fixed once the plan is made: a fact, not a control.
+                      <p id="featured-plan-kind" className="flex h-8 items-center text-sm">
+                        {KIND_LABELS[draft.kind]}
+                      </p>
+                    ) : (
+                      <Select value={draft.kind} onValueChange={(value) => update({ kind: value as FeaturedPlanKind })}>
+                        <SelectTrigger id="featured-plan-kind" className="h-8 w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(Object.keys(KIND_LABELS) as FeaturedPlanKind[]).map((kind) => (
+                            <SelectItem key={kind} value={kind}>
+                              {KIND_LABELS[kind]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                  {read.forListings ? (
+                    <div className="grid gap-2">
+                      <FieldLabel htmlFor="featured-plan-top-of">Top of</FieldLabel>
+                      <Select value={draft.categoryId} onValueChange={(categoryId) => update({ categoryId })}>
+                        <SelectTrigger id="featured-plan-top-of" className="h-8 w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={WHOLE_DIRECTORY}>The whole directory</SelectItem>
+                          {read.forOneCategory && !treeRows.some(({ category }) => category.id === draft.categoryId) ? (
+                            <SelectItem value={draft.categoryId}>{plan?.categoryName || "Category deleted"}</SelectItem>
+                          ) : null}
+                          {treeRows.map(({ category, depth }) => (
+                            <SelectItem key={category.id} value={category.id}>
+                              {`${"\u00a0".repeat(depth * 2)}${category.name}`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : null}
+                  {read.forOneCategory ? (
+                    <div className="grid gap-2">
+                      <FieldLabel
+                        htmlFor="featured-plan-spots"
+                        hint="How many listings can hold a paid spot on that category's page at once. First come, first served."
+                      >
+                        Spots
+                      </FieldLabel>
+                      <Input
+                        id="featured-plan-spots"
+                        inputMode="numeric"
+                        value={draft.spots}
+                        aria-invalid={invalid("spots")}
+                        onChange={(event) => update({ spots: event.target.value })}
+                      />
+                    </div>
+                  ) : null}
+                  {read.forListings ? (
+                    <div className="grid gap-2">
+                      <FieldLabel htmlFor="featured-plan-priority">Priority</FieldLabel>
+                      <Input
+                        id="featured-plan-priority"
+                        inputMode="numeric"
+                        value={draft.priority}
+                        aria-invalid={invalid("priority")}
+                        onChange={(event) => update({ priority: event.target.value })}
+                      />
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
+
+              <Card size="sm">
+                <CardHeader>
+                  <CardTitle>Price</CardTitle>
+                  {read.charged ? (
+                    <CardDescription>
+                      Charges the price every month until the owner cancels. A declined card keeps the spot for 3 more days, then it ends and
+                      the owner gets an email.
+                    </CardDescription>
+                  ) : null}
+                </CardHeader>
+                <CardContent className="grid gap-4 sm:grid-cols-2">
+                  {read.forListings ? (
+                    <div className="grid gap-2">
+                      <FieldLabel htmlFor="featured-plan-charges">Charges</FieldLabel>
+                      <Select
+                        value={draft.monthly ? "monthly" : "once"}
+                        onValueChange={(value) => update({ monthly: value === "monthly" })}
+                      >
+                        <SelectTrigger id="featured-plan-charges" className="h-8 w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="once">Once</SelectItem>
+                          <SelectItem value="monthly">Every month</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : null}
+                  <div className="grid gap-2">
+                    <FieldLabel htmlFor="featured-plan-price">{read.charged ? "Price a month" : "Price"}</FieldLabel>
+                    <Input
+                      id="featured-plan-price"
+                      inputMode="decimal"
+                      placeholder="49"
+                      value={draft.price}
+                      aria-invalid={invalid("price")}
+                      onChange={(event) => update({ price: event.target.value })}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <FieldLabel htmlFor="featured-plan-currency">Currency</FieldLabel>
+                    <Input
+                      id="featured-plan-currency"
+                      maxLength={3}
+                      value={draft.currency}
+                      aria-invalid={invalid("currency")}
+                      onChange={(event) => update({ currency: event.target.value })}
+                    />
+                  </div>
+                  {read.hasDays ? (
+                    <div className="grid gap-2">
+                      <FieldLabel htmlFor="featured-plan-days">Days</FieldLabel>
+                      <Input
+                        id="featured-plan-days"
+                        inputMode="numeric"
+                        value={draft.days}
+                        aria-invalid={invalid("days")}
+                        onChange={(event) => update({ days: event.target.value })}
+                      />
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
+            </DialogBody>
+            <DialogFooter>
+              {plan ? (
+                <div className="mr-auto flex gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="text-destructive hover:text-destructive"
+                    disabled={busy}
+                    onClick={() => setDeleting(true)}
+                  >
+                    Delete
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      update({ name: `${draft.name} copy`.slice(0, 120), active: false })
+                      setAttempted(false)
+                      setCopying(true)
+                      nameInput.current?.focus()
+                    }}
+                  >
+                    Duplicate
+                  </Button>
+                </div>
+              ) : null}
+              <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+                {plan ? "Save changes" : "Create plan"}
+              </Button>
+            </DialogFooter>
+          </form>
+          {plan ? (
+            <ConfirmDialog
+              open={deleting}
+              onOpenChange={setDeleting}
+              title="Delete this featured plan?"
+              description="A plan with purchases cannot be deleted. Take it off sale instead."
+              confirmLabel="Delete plan"
+              destructive
+              loading={busy}
+              onConfirm={() =>
+                void run(async () => {
+                  try {
+                    await removeFeaturedPlan(plan.id)
+                  } finally {
+                    setDeleting(false)
+                  }
+                  onSaved()
+                })
+              }
+            />
+          ) : null}
+        </DialogContent>
+      )}
+    </FormDialog>
+  )
+}

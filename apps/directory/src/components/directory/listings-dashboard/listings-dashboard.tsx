@@ -5,6 +5,11 @@ import { useCrmFrame } from "@/components/crm/crm-frame"
 import { ClaimSettingsTab } from "@/components/directory/listings-dashboard/claim-settings-tab"
 import { DashboardPagePanel, type DashboardPageApi } from "@/components/directory/listings-dashboard/dashboard-page-panel"
 import {
+  FeaturedPlanDialog,
+  FeaturedPlansGroup,
+  type FeaturedPlanWindow,
+} from "@/components/directory/listings-dashboard/featured-plans"
+import {
   LISTINGS_APP_BLOCKS,
   ListingsBlocksProvider,
   ListingsSectionsBlock,
@@ -26,7 +31,6 @@ import { ListingsSection as ListingsRow } from "@/components/directory/listings-
 import { NeedsWorkSection } from "@/components/directory/listings-dashboard/sections/needs-work-section"
 import { OutreachSection } from "@/components/directory/listings-dashboard/sections/outreach-section"
 import { PlacementsSection } from "@/components/directory/listings-dashboard/sections/placements-section"
-import { PlansSection } from "@/components/directory/listings-dashboard/sections/plans-section"
 import { PromotionsSection } from "@/components/directory/listings-dashboard/sections/promotions-section"
 import { VotesSection } from "@/components/directory/listings-dashboard/sections/votes-section"
 import { ReportsSection } from "@/components/directory/listings-dashboard/sections/reports-section"
@@ -57,6 +61,7 @@ import {
 import { LISTINGS_WIDGET_OFFER } from "@/lib/directory/listings-dashboard-page"
 import {
   blockRowOf,
+  listingsTabOrder,
   LISTINGS_SECTION_LABELS,
   sectionOf,
   sectionSearch,
@@ -148,7 +153,7 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
   }, [loaded, refreshCounts, refreshCategories])
 
   // Hidden and dragged rows show at once and save behind; a refused save puts them back.
-  const sections: ListingsSections = pageRead.data?.sections ?? { hidden: [], order: [] }
+  const sections: ListingsSections = pageRead.data?.sections ?? { hidden: [], order: [], tabs: [] }
   const changeSections = (next: ListingsSections) => {
     const was = sections
     pageRead.setData((current) => (current ? { ...current, sections: next } : current))
@@ -162,6 +167,17 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
   const leftMenu = useTabbedMenuState()
   const { openAt: openLeftMenuAt } = leftMenu
   const manageWidgets = React.useCallback(() => openLeftMenuAt("widgets"), [openLeftMenuAt])
+
+  // The featured plans are in the ⋮'s General tab, and one plan is a window.
+  const [planShown, setPlanShown] = React.useState<FeaturedPlanWindow | null>(null)
+  const [plansVersion, setPlansVersion] = React.useState(0)
+  // An old link to the Featured plans row opens the ⋮ at General, which holds the plans, once.
+  const menuAsked = search.menu
+  React.useEffect(() => {
+    if (!menuAsked) return
+    openLeftMenuAt("general")
+    void navigate({ search: (was: ListingsSearch) => ({ ...was, menu: undefined }), replace: true })
+  }, [menuAsked, openLeftMenuAt, navigate])
 
   // Each row keeps its own filters (Tyler's polish pick, 18 Nov 2026), and
   // the Dashboards block opens a row with them.
@@ -177,13 +193,13 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
   const categoriesShown = [...(categoryRead.data ?? [])].sort((a, b) => b.listingCount - a.listingCount || a.name.localeCompare(b.name))
 
   const blocks: ListingsBlocks = {
-    // Submissions, Claims and the other queues are tabs of Listings' header.
+    // Everything in the ⋮ of Listings' header belongs under Listings.
     section: blockRowOf(section),
     onPickSection: (next: ListingsSection) => goTo(sectionSearch(next, next === "overview" ? {} : filters.recall(next))),
     hiddenSections: sections.hidden,
     // A row added since the site dragged its rows goes in its own place, not last.
     sectionOrder: withNewRows(sections.order),
-    onSectionsChange: changeSections,
+    onSectionsChange: (next) => changeSections({ ...sections, ...next }),
     counts: {
       overview: widgets.layout ? widgetsShown(widgets.layout) : null,
       listings: counts?.listings ?? null,
@@ -200,7 +216,6 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
       reports: counts?.reports ?? null,
       duplicates: counts?.duplicates ?? null,
       needsWork: counts?.needsWork ?? null,
-      plans: counts?.plans ?? null,
       placements: counts?.placements ?? null,
       saved: counts?.saved ?? null,
       outreach: counts?.outreach ?? null,
@@ -221,9 +236,13 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
   }
 
   // The Listings header's tabs: a status opens Listings with its own filters,
-  // a queue opens its row with its own.
+  // a row in the ⋮ opens with its own.
   const tabs: ListingsTabsApi = {
     counts: counts ?? null,
+    order: listingsTabOrder(sections.tabs),
+    // Not before the site's saved rows are read: saving then would write
+    // empty lists over them.
+    onReorder: pageRead.data ? (order) => changeSections({ ...sections, tabs: order }) : undefined,
     onPick: (tab) =>
       tab === "published" || tab === "draft" || tab === "closed"
         ? goTo(
@@ -272,8 +291,6 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
     middle = <DuplicatesSection key="duplicates" {...props} data={loaded.page} />
   } else if (loaded.section === "needsWork") {
     middle = <NeedsWorkSection key="needsWork" {...props} data={loaded} />
-  } else if (loaded.section === "plans") {
-    middle = <PlansSection key="plans" {...props} data={loaded} />
   } else if (loaded.section === "placements") {
     middle = <PlacementsSection key="placements" {...props} data={loaded.featured} />
   } else if (loaded.section === "saved") {
@@ -335,6 +352,7 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
                     />
                   }
                   extraTabs={[{ value: "claims", label: "Claims", content: <ClaimSettingsTab /> }]}
+                  general={<FeaturedPlansGroup version={plansVersion} onOpen={setPlanShown} />}
                 />
               ),
             }}
@@ -347,7 +365,10 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
                 <div
                   className={cn(
                     "@container flex h-full min-h-0 flex-col overflow-hidden [&_td[colspan]]:whitespace-normal",
-                    !overview && ["bg-card", middleGutterClassName]
+                    !overview && ["bg-card", middleGutterClassName],
+                    // The search box beside the six tabs is 160px rather than
+                    // 192, which is what lets all six fit on a 1920px screen.
+                    "[&_[data-slot=dashboard-card-header]:has([data-listings-tabs])_input]:!w-40"
                   )}
                 >
                   <ListingsTabsProvider value={tabs}>{middle}</ListingsTabsProvider>
@@ -363,6 +384,18 @@ export function ListingsDashboard({ loaded, search }: { loaded: ListingsLoaded; 
                     content: <div ref={setRightSpot} className="flex h-full min-h-0 flex-col" />,
                   }
             }
+          />
+          <FeaturedPlanDialog
+            key={planShown ? (planShown.plan?.id ?? "new") : "closed"}
+            shown={planShown}
+            categories={categoryRead.data ?? []}
+            onClose={() => setPlanShown(null)}
+            onSaved={() => {
+              setPlanShown(null)
+              setPlansVersion((was) => was + 1)
+              // Placements name the plan they were bought on.
+              void onChanged()
+            }}
           />
         </ManageWidgetsProvider>
       </RightCoverProvider>

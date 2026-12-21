@@ -81,15 +81,19 @@ describe("the left page", () => {
     await expect(saveListingsPageBody(site, saved.page.body, database)).rejects.toThrow(LISTINGS_PAGE_ERRORS.locked)
   })
 
-  it("keeps only real rows in the Dashboards block's hidden and order lists", async () => {
+  it("keeps only real rows in the Dashboards block's lists and the header's tabs", async () => {
     await saveListingsSections(
       site,
       // Overview and a made-up row are not rows the block can hide or move.
-      { hidden: ["claims", "overview" as never, "nonsense" as never], order: ["reports", "reports", "listings"] },
+      {
+        hidden: ["claims", "overview" as never, "nonsense" as never],
+        order: ["reports", "reports", "listings"],
+        tabs: ["guides", "published", "guides", "categories" as never],
+      },
       database
     )
     const { sections } = await getListingsPage(site, database)
-    expect(sections).toEqual({ hidden: ["claims"], order: ["reports", "listings"] })
+    expect(sections).toEqual({ hidden: ["claims"], order: ["reports", "listings"], tabs: ["guides", "published"] })
   })
 
   it("starts Overview with five widgets and drops a widget it does not know", async () => {

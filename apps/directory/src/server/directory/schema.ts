@@ -1321,8 +1321,8 @@ export const directoryListingPages = pgTable("directory_listing_pages", {
   locked: boolean("locked").notNull(),
   /** Overview's widget layout as the shell's grid stores it, or null for the starting one. */
   widgets: jsonb("widgets"),
-  /** The Dashboards block's rows left out and their dragged order (`ListingsSections`). */
-  sections: jsonb("sections").$type<{ hidden?: unknown; order?: unknown }>().notNull(),
+  /** The Dashboards block's rows left out and their dragged order, and the header's dragged tabs (`ListingsSections`). */
+  sections: jsonb("sections").$type<{ hidden?: unknown; order?: unknown; tabs?: unknown }>().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 })
 

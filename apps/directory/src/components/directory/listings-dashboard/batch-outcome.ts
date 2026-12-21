@@ -5,7 +5,7 @@
  * - **Everything refused:** the server's own reason for the first one, so a
  *   network failure reads as one and not as something about the records.
  * - **Some refused:** "3 of 5 rejected. Joe's Diner, Café Bleu could not be,
- *   and stay ticked." No reason is guessed. Placements and Featured plans used
+ *   and stay ticked." No reason is guessed. Placements used
  *   to say "were not running any more" or "have purchases" for any failure,
  *   which sent people looking for the wrong thing.
  *

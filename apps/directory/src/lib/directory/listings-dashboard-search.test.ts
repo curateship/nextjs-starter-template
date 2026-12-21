@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { forwardedSearch, withNewRows, withoutUnknownSection } from "@/lib/directory/listings-dashboard-search"
+import { forwardedSearch, listingsTabOrder, LISTINGS_TABS, withNewRows, withoutUnknownSection } from "@/lib/directory/listings-dashboard-search"
 
 /**
  * Old Listings addresses, and the email links that still carry them, land on
@@ -44,7 +44,6 @@ describe("a site's dragged row order", () => {
       "reports",
       "duplicates",
       "needsWork",
-      "plans",
       "placements",
       "saved",
     ])
@@ -55,10 +54,26 @@ describe("a site's dragged row order", () => {
   })
 })
 
+describe("the Listings header's dragged tabs", () => {
+  it("start in the standard order, and keep a dragged one with every other tab still there", () => {
+    expect(listingsTabOrder([])).toEqual(LISTINGS_TABS)
+    const order = listingsTabOrder(["needsWork", "published", "guides"])
+    expect(order).toHaveLength(LISTINGS_TABS.length)
+    expect(new Set(order)).toEqual(new Set(LISTINGS_TABS))
+    expect(order[0]).toBe("needsWork")
+    expect(order.indexOf("published")).toBeLessThan(order.indexOf("guides"))
+  })
+})
+
 describe("an address naming a row that does not exist", () => {
   it("loses the row name and keeps everything else", () => {
     expect(withoutUnknownSection({ section: "needs-work", q: "pizza" })).toEqual({ q: "pizza" })
     expect(withoutUnknownSection({ section: "custom-fields" })).toEqual({})
+  })
+
+  it("opens the left page's menu for the old Featured plans row", () => {
+    expect(withoutUnknownSection({ section: "plans", open: ID })).toEqual({ menu: "plans" })
+    expect(withoutUnknownSection({ menu: "plans" })).toBeNull()
   })
 
   it("leaves a real row, and no row, alone", () => {

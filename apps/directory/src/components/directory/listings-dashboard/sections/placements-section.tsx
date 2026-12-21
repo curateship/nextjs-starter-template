@@ -6,10 +6,11 @@ import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/cr
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
+import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { batchOutcome } from "@/components/directory/listings-dashboard/batch-outcome"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { TableCell } from "@/components/ui/table"
@@ -92,7 +93,7 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <CrmListHeader
-        tabs={<MiddleHeading icon={SparklesIcon} label="Placements" />}
+        tabs={<ListingsTabs value="placements" />}
         end={<PanelReopenButton side="right" label="Show the placement" />}
         selected={
           massSelect && ticked.length ? (

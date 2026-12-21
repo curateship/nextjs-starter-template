@@ -10,19 +10,17 @@ already did. This file covers only what a category adds.
 
 ## What an admin sets
 
-The featured plans are the Featured plans row of the Listings dashboard. A
-plan's ⋮ picks what it sells the top of, and its record holds the Spots
-field.
+The featured plans are in General of the ⋮ on the Listings dashboard's left
+page. A plan opens in a window, which holds both fields below.
 
-- **Puts the listing at the top of.** The whole directory, or one category.
+- **Top of.** The whole directory, or one category.
   Blank is the whole directory, which is what every plan sold before, so a
   saved plan keeps working untouched.
 - **Spots.** How many listings can hold a paid spot on that category's page at
   once. It only appears once a category is picked. Between 1 and 100.
 
-The plans table says which it is. A whole-directory plan reads "Listings", an
-event plan reads "Events", and a category plan reads the category's name with
-"3 spots" under it.
+A category plan's row says "0 of 3" after its price. The window's "For" and
+"Top of" say what any plan sells.
 
 A plan sells either the whole directory or one category, never both. An event
 plan can never name a category, because an event's spot is the top of the
@@ -110,19 +108,19 @@ silently become a whole-directory plan at the bakery price.
   the lock, and which spots a page counts.
 - `src/server/directory/public.ts` — the ordering and the badge on a category
   page.
-- `src/components/directory/listings-dashboard/sections/plans-section.tsx` — the
-  admin's plan record, on the Listings dashboard's Featured plans row.
+- `src/components/directory/listings-dashboard/featured-plans.tsx` — the
+  admin's rows and a plan's window.
 - `src/components/directory/featured-plans-popover.tsx` — the owner's list of
   plans.
 
 ## How to check it
 
-1. Listings dashboard, Featured plans, New plan. Make it, then pick a category
-   under "Top of" in its ⋮. The Spots field should appear, starting at 3.
-   Create the plan and check the table row reads the category name with
-   "3 spots" under it.
-2. Edit the plan and switch it back to the whole directory. The Spots field
-   should disappear, and the row should read "Listings".
+1. Listings dashboard, the left page's ⋮, New plan. Pick a category under
+   "Top of". The Spots field should appear, starting at 3. Create the plan and
+   check its row says "0 of 3".
+2. Open the plan and switch it back to the whole directory. The Spots field
+   should disappear, and after Save changes the row should show only
+   the price.
 3. Sign in as an owner whose listing is in that category and open Feature this
    listing. The plan should be there, reading "30 days · Bakeries · 3 spots
    left".

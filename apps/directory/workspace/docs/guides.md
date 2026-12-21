@@ -10,7 +10,7 @@ lives in `directory_save_collections`, and is left exactly as it was.
 
 ## Writing one
 
-- **Where:** the Guides row of the Listings dashboard
+- **Where:** Guides in the ⋮ of the Listings dashboard's header
   (`listings-dashboard.md`). A row opens the guide on the right, with
   `?open=<id>` in the address, and the guide saves itself.
 - **The guide card:** title, address part, intro, status and cover. A new guide

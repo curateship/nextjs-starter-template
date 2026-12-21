@@ -13,7 +13,7 @@ import { restoreDashboardPlace } from "@/lib/layout/dashboard-place"
  * 3 panel dashboard. Match design pattern of the shell 1 to 1"). Every page
  * that stood on its own under Listings is a row of its Dashboards block now,
  * and its old address forwards here: `listing-fields`, `listing-submissions`,
- * `listing-claims`, `listing-reports`, `listing-featured`, `listing-guides`,
+ * `listing-claims`, `listing-reports`, `listing-guides`,
  * `listing-saves`, `listing-outreach` and `categories`.
  * `src/lib/directory/listings-dashboard-search.ts` says what the address
  * holds.
@@ -34,9 +34,9 @@ export const Route = createFileRoute("/_authenticated/admin/listings")({
     restoreDashboardPlace(LISTINGS_PLACE_KEY, { search, location, matches, cause })
   },
   validateSearch: readListingsSearch,
-  // Everything except `open`: a record loads itself, so opening one never
-  // reads the list underneath again.
-  loaderDeps: ({ search: { open: _open, ...rest } }) => rest,
+  // Everything except `open` and `menu`: a record loads itself, so opening
+  // one never reads the list underneath again, and nor does opening the ⋮.
+  loaderDeps: ({ search: { open: _open, menu: _menu, ...rest } }) => rest,
   loader: ({ deps }) => loadListingsSection(deps),
   component: AdminListingsRoute,
   errorComponent: routeErrorComponent(getListingsDashboardErrorMessage),

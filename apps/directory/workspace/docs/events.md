@@ -1099,11 +1099,10 @@ quiz for those two weeks.
   owner's event, or one an admin wrote, is refused with "That event is not
   one you sent in." A paid spot stops counting if the owner stops looking
   after the listing, the same as a featured listing.
-- **The plans:** the Featured plans row of the Listings dashboard
-  (`/admin/listings?section=plans`) has a "For" choice on a new plan, Listings or Events. It is fixed once the plan is made, so a
+- **The plans:** General in the ⋮ of the Listings dashboard's left page
+  (`/admin/listings?menu=plans`) has a "For" choice on a new plan, Listings, Events or Deals. It is fixed once the plan is made, so a
   plan never changes what somebody already paid for. An event plan has a price
-  and no days or priority, and the table's Period column says "Until the event
-  ends". An event is only ever offered event plans.
+  and no days or priority. An event is only ever offered event plans.
 - **When a paid spot ends:** at the moment the event ends, worked out in the
   site's time zone, the same moment the event counts as over. When an admin
   moves the event, the end moves with it. Changing the site's time zone does

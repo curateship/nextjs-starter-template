@@ -32,9 +32,10 @@ export type DashboardPageApi = {
  * which is drawn as the CRM's and Travel's Trips left pages are.
  *
  * - **Header:** the collapse button, the dashboard's name, the + that adds
- *   a listing, and the ⋮: General (the page's Cover photo, and Lock blocks
- *   in its footer), Widgets (Overview's rows and spots) and Claims (what
- *   the site says about claiming, which sat on the old Claims page).
+ *   a listing, and the ⋮: General (the page's Cover photo, the dashboard's
+ *   own groups such as Featured plans, and Lock blocks in its footer),
+ *   Widgets (Overview's rows and spots) and Claims (what the site says
+ *   about claiming, which sat on the old Claims page).
  * - **Page:** the person's own, written on like any page in the design, with
  *   the fixed Dashboards block that picks the section and the "/" blocks.
  *   While the page is read, or when it could not be, the Dashboards block is
@@ -51,6 +52,7 @@ export function DashboardPagePanel({
   appBlocks,
   blocks,
   sectionsBlock,
+  general,
   widgets,
   extraTabs = [],
   menuState,
@@ -70,6 +72,8 @@ export function DashboardPagePanel({
   blocks: (children: React.ReactNode) => React.ReactNode
   /** The Dashboards block alone, for while the page is read. */
   sectionsBlock: React.ReactNode
+  /** The dashboard's own groups in General, under Page: the Listings dashboard's Featured plans. */
+  general?: React.ReactNode
   /** The ⋮'s Widgets tab: Overview's rows and spots. */
   widgets: React.ReactNode
   /** The dashboard's own tabs after Widgets: the Listings dashboard's Claims. */
@@ -160,6 +164,7 @@ export function DashboardPagePanel({
                           }}
                         />
                       </PickGroup>
+                      {general}
                     </div>
                   ),
                   footer: (

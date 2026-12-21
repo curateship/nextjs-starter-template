@@ -10,7 +10,13 @@ import {
   withListingsSectionsBlock,
 } from "@/lib/directory/listings-dashboard-page"
 import type { ListingStatus } from "@/lib/directory/listing-status"
-import { LISTINGS_LIST_SECTIONS, type ListingsListSection, type ListingsSection } from "@/lib/directory/listings-dashboard-search"
+import {
+  LISTINGS_LIST_SECTIONS,
+  LISTINGS_TABS,
+  type ListingsListSection,
+  type ListingsSection,
+  type ListingsTab,
+} from "@/lib/directory/listings-dashboard-search"
 import { PAGE_MAX_LENGTH, storedPageBody, type StoredPage } from "@/lib/notes/page-body"
 import { readCoverImages } from "@/lib/notes/page-cover"
 import { now } from "@/server/auth/security"
@@ -29,7 +35,6 @@ import {
   directoryClaims,
   directoryCustomSections,
   directoryFeaturedEntitlements,
-  directoryFeaturedPlans,
   directoryGuideItems,
   directoryGuides,
   directoryListingPages,
@@ -121,30 +126,33 @@ export async function setListingsPageCover(
   await upsertPage(workspaceId, cover, database)
 }
 
-/** The Dashboards block's rows left out, and the order they were dragged into. Overview is never in either. */
-export type ListingsSections = { hidden: ListingsListSection[]; order: ListingsListSection[] }
+/**
+ * The Dashboards block's rows left out, and the order they were dragged into;
+ * Overview is never in either. `tabs` is the dragged order of the Listings
+ * header's tabs, empty until somebody drags one.
+ */
+export type ListingsSections = { hidden: ListingsListSection[]; order: ListingsListSection[]; tabs: ListingsTab[] }
 
-function readSections(value: unknown): ListingsListSection[] {
+/** The names in a saved list that are real ones, each once. */
+function readNames<T extends string>(value: unknown, all: readonly T[]): T[] {
   if (!Array.isArray(value)) return []
-  return [
-    ...new Set(
-      value.filter((section): section is ListingsListSection =>
-        (LISTINGS_LIST_SECTIONS as readonly unknown[]).includes(section)
-      )
-    ),
-  ]
+  return [...new Set(value.filter((name): name is T => (all as readonly unknown[]).includes(name)))]
+}
+
+function readSections(value: { hidden?: unknown; order?: unknown; tabs?: unknown } | undefined): ListingsSections {
+  return {
+    hidden: readNames(value?.hidden, LISTINGS_LIST_SECTIONS),
+    order: readNames(value?.order, LISTINGS_LIST_SECTIONS),
+    tabs: readNames(value?.tabs, LISTINGS_TABS),
+  }
 }
 
 function sectionsOf(row: Awaited<ReturnType<typeof pageRow>>): ListingsSections {
-  return { hidden: readSections(row?.sections.hidden), order: readSections(row?.sections.order) }
+  return readSections(row?.sections)
 }
 
 export async function saveListingsSections(workspaceId: string, sections: ListingsSections, database: CustomShellDb = db) {
-  await upsertPage(
-    workspaceId,
-    { sections: { hidden: readSections(sections.hidden), order: readSections(sections.order) } },
-    database
-  )
+  await upsertPage(workspaceId, { sections: readSections(sections) }, database)
 }
 
 /** Overview's layout as stored, or the starting one. */
@@ -202,7 +210,6 @@ export async function listingsSectionCounts(
     reports,
     duplicates,
     needsWork,
-    plans,
     placements,
     saved,
     outreach,
@@ -252,7 +259,6 @@ export async function listingsSectionCounts(
     ),
     duplicatePairCount(workspaceId, database),
     needsWorkCount(workspaceId, database),
-    countOf(database.select({ total }).from(directoryFeaturedPlans).where(eq(directoryFeaturedPlans.workspaceId, workspaceId))),
     countOf(
       database
         .select({ total })
@@ -286,7 +292,6 @@ export async function listingsSectionCounts(
     reports,
     duplicates,
     needsWork,
-    plans,
     placements,
     saved,
     outreach,

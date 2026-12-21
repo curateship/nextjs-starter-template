@@ -33,7 +33,7 @@ These are Tyler's answers (13 Dec 2026). They outrank the code.
 - **For owners, all four:** "Vote for us link and QR poster", "Email when
   voting opens", "Email to winners and finalists", "Winner badge for their
   website".
-- **Where admins run it:** a row on the Listings dashboard, after
+- **Where admins run it:** Awards in the ⋮ of the Listings dashboard's header, after
   Promotions. Tyler asked for a "Votes row" on 13 Dec 2026; it is named
   Awards since 14 Dec 2026, because it lists awards.
 

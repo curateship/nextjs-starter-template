@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import { LISTINGS_PAGE_ERRORS } from "@/lib/directory/listings-dashboard-page"
-import { LISTINGS_LIST_SECTIONS } from "@/lib/directory/listings-dashboard-search"
+import { LISTINGS_LIST_SECTIONS, LISTINGS_TABS } from "@/lib/directory/listings-dashboard-search"
 import { PAGE_MAX_LENGTH } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
 import {
@@ -65,7 +65,13 @@ const sectionSchema = z
 
 const saveSectionsFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ hidden: sectionSchema, order: sectionSchema }))
+  .inputValidator(
+    z.object({
+      hidden: sectionSchema,
+      order: sectionSchema,
+      tabs: z.array(z.enum(LISTINGS_TABS as [string, ...string[]])).max(LISTINGS_TABS.length),
+    })
+  )
   .handler(async ({ data, context }) =>
     saveListingsSections(await workspaceIdForRequest(context.user.id), data as ListingsSections)
   )

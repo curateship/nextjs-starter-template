@@ -7,6 +7,7 @@ import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-tabl
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
+import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import {
   AutoSaveWords,
   ListPager,
@@ -43,7 +44,7 @@ import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { PickMenuRow } from "@/components/shared/notes/pick-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { RecordPreviewLink } from "@/components/shared/record-preview-link"
-import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -192,7 +193,7 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card" {...prefetchHandlers((id) => dealCache.prefetch(id))}>
       <CrmListHeader
-        tabs={<MiddleHeading icon={TagIcon} label="Promotions" />}
+        tabs={<ListingsTabs value="promotions" />}
         end={<PanelReopenButton side="right" label="Show the deal" />}
         selected={
           massSelect && ticked.length ? (

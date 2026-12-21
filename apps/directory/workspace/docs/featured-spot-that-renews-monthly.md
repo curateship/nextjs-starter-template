@@ -19,11 +19,10 @@ plan made before this stays one-off, and one-off plans work exactly as before.
 
 ## What an admin sets
 
-**Charges** (Once or Every month) is in New plan, under For, and in a
-listing plan's ⋮ on the Featured plans row afterwards. Every month hides the
-Days box, because each month lasts as long as Stripe's month does, and New
-plan's price box reads "Price a month". The price column then reads "$49 a month", and the
-plan's line under its name says "Every month".
+**Charges** (Once or Every month) is in a listing plan's window, opened from
+General in the ⋮ on the Listings dashboard's left page. Every month hides the Days
+box, because each month lasts as long as Stripe's month does, and the price box
+reads "Price a month". The plan's row then reads "$49/mo".
 
 Switching a plan only changes what the next buyer gets. A sale already started
 keeps what the plan was when the owner pressed it, and a running monthly spot
@@ -127,8 +126,8 @@ still catches both, but only once the paid month has run out.
 - `src/app/server-options.ts`: the webhook hook and the background worker.
 - `src/components/directory/my-listings.tsx`: the owner's renewal line and
   Cancel renewal.
-- `src/components/directory/listings-dashboard/sections/plans-section.tsx` and
-  `placements-section.tsx`: the admin's Charges setting and the Renews dates.
+- `src/components/directory/listings-dashboard/featured-plans.tsx` and
+  `sections/placements-section.tsx`: the admin's Charges setting and the Renews dates.
 
 ## How to check it
 
@@ -137,9 +136,9 @@ Stripe has to be able to reach the local site for any of this. Run
 terminal and paste the `whsec_…` it prints into the site's Stripe settings
 (test mode) as the webhook secret.
 
-1. Open http://localhost:3015/admin/listings?section=plans and press New
-   plan. Set Charges to Every month: the Days box goes. Create it, and the
-   price column reads "$49 a month". Put it on sale. (The "Local check, 30
+1. Open http://localhost:3015/admin/listings?menu=plans and press New
+   plan. Set Charges to Every month: the Days box goes. Create it, and its
+   row reads "$49/mo". Put it on sale. (The "Local check, 30
    days" plan already there was made by an old local check with an id that
    isn't real, so it can't be saved at all: use a new plan.)
 2. As the listing's owner, open http://localhost:3015/my-listings and press

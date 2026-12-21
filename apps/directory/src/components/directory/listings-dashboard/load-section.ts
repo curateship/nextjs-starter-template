@@ -51,7 +51,6 @@ export type ListingsLoaded =
   | { section: "reports"; page: Awaited<ReturnType<typeof loadListingReportsPage>> }
   | { section: "duplicates"; page: DuplicatesPage }
   | { section: "needsWork"; page: NeedsWorkPage; categories: Category[]; types: ListingType[]; customSections: CustomSection[] }
-  | { section: "plans"; featured: Awaited<ReturnType<typeof loadFeaturedAdmin>>; categories: Category[] }
   | { section: "placements"; featured: Awaited<ReturnType<typeof loadFeaturedAdmin>> }
   | { section: "saved"; saves: Awaited<ReturnType<typeof loadSavesAdmin>> }
   | { section: "outreach"; outreach: Awaited<ReturnType<typeof loadOutreach>> }
@@ -168,10 +167,6 @@ export async function loadListingsSection(search: ListingsSearch): Promise<Listi
         loadCustomSections("listing"),
       ])
       return { section, page, categories, types, customSections }
-    }
-    case "plans": {
-      const [featured, categories] = await Promise.all([loadFeaturedAdmin({ limit: 1 }), loadCategories()])
-      return { section, featured, categories }
     }
     case "placements":
       return { section, featured: await loadFeaturedAdmin(paging) }

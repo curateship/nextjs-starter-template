@@ -6,7 +6,7 @@ import {
   type ListingSortColumn,
   type ListingViewRange,
 } from "@/lib/directory/listing-sort"
-import { DIRECTORY_LISTING_STATUSES } from "@/lib/directory/listing-status"
+import { DIRECTORY_LISTING_STATUSES, type ListingStatus } from "@/lib/directory/listing-status"
 import { LISTING_REPORT_STATUSES, REPORT_KINDS, type ReportKind } from "@/lib/directory/report-reasons"
 import { EDIT_REQUEST_STATUSES, REVIEW_STATUSES } from "@/lib/directory/review-status"
 import { NEEDS_WORK_GAPS, type NeedsWorkGap } from "@/lib/directory/needs-work"
@@ -26,7 +26,9 @@ import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/li
  * The rows, in Tyler's order (records first, then the queues): Overview,
  * Listings, Categories, Types, Custom fields, Guides, Promotions, Votes, Submissions,
  * Claims, Owner changes, Deals from owners, Reports, Duplicates, Needs work,
- * Featured plans, Placements, Saved lists, Outreach. Votes, the readers'
+ * Placements, Saved lists, Outreach. Featured plans was a row too, until it
+ * moved into General of the left ⋮ on 21 Dec 2026 (Tyler: "move feature plans
+ * into the 3 dot dropdown", then "the plans should be in general, not a tab"). Votes, the readers'
  * choice vote, joined after Promotions on 13 Dec 2026 (directory task 50), and
  * Types after Categories on 21 Dec 2026 (polish task 15). Duplicates and Needs
  * work joined the queues on 24 Nov 2026 (Tyler's picks: "Merge duplicate
@@ -51,7 +53,6 @@ export const LISTINGS_SECTIONS = [
   "reports",
   "duplicates",
   "needsWork",
-  "plans",
   "placements",
   "saved",
   "outreach",
@@ -83,7 +84,6 @@ export const LISTINGS_SECTION_LABELS: Record<ListingsSection, string> = {
   reports: "Reports",
   duplicates: "Duplicates",
   needsWork: "Needs work",
-  plans: "Featured plans",
   placements: "Placements",
   saved: "Saved lists",
   outreach: "Outreach",
@@ -93,15 +93,42 @@ export const LISTINGS_SECTION_LABELS: Record<ListingsSection, string> = {
  * The rows that are tabs in the Listings header after Published, Draft and
  * Closed, rather than rows of the Dashboards block (Tyler, 4 Dec 2026: "All
  * these should be moved from the dashboard links to the listings tabs").
+ * Guides and Saved lists joined them on 21 Dec 2026 (Tyler: "move saved list,
+ * guides into listings dropdown"), and Promotions, Awards, Deals from owners
+ * and Placements the same day ("move all these into the dropdown as well").
  * Each keeps its own `section` in the address, so its links, filters and
  * open record work as before.
  */
-export const LISTINGS_TAB_SECTIONS = ["submissions", "claims", "changes", "reports", "duplicates", "needsWork"] as const
+export const LISTINGS_TAB_SECTIONS = [
+  "submissions",
+  "claims",
+  "changes",
+  "reports",
+  "duplicates",
+  "needsWork",
+  "guides",
+  "saved",
+  "promotions",
+  "votes",
+  "dealRequests",
+  "placements",
+] as const
 export type ListingsTabSection = (typeof LISTINGS_TAB_SECTIONS)[number]
 
 export function isListingsTab(section: ListingsSection): section is ListingsTabSection {
   return (LISTINGS_TAB_SECTIONS as readonly string[]).includes(section)
 }
+
+/** One tab of the Listings header: a listing status, or a row that moved under it. */
+export type ListingsTab = ListingStatus | ListingsTabSection
+/** Every tab, in the order a site starts with. */
+export const LISTINGS_TABS: readonly ListingsTab[] = ["published", "draft", "closed", ...LISTINGS_TAB_SECTIONS]
+/**
+ * How many of them the header shows; the rest are in its ⋮, where the order is
+ * dragged (Tyler, 21 Dec 2026: "have 6 tabs shown and I want to be able to
+ * drag and drop the orders").
+ */
+export const LISTINGS_TABS_SHOWN = 6
 
 /** The Dashboards block's row a section belongs under: Listings for a tab of its header. */
 export function blockRowOf(section: ListingsSection): ListingsSection {
@@ -141,6 +168,8 @@ export type ListingsSearch = {
   section?: Exclude<ListingsSection, "listings">
   /** The row open on the right. */
   open?: string
+  /** Opens the left ⋮ where the featured plans are, then leaves the address. Old links to the Featured plans row become it. */
+  menu?: "plans"
   /** Words to find, in the row showing. */
   q?: string
   /** The row's status filter. Its default is that row's own: Waiting on Submissions and Claims, Open on Reports. */
@@ -163,7 +192,10 @@ const ID = /^[A-Za-z0-9-]{1,36}$/
 
 /** The address read safely: anything unknown falls back to the default. */
 export function readListingsSearch(search: Record<string, unknown>): ListingsSearch {
+  // Featured plans was a row until 21 Dec 2026; its old links open the ⋮ that holds the plans.
+  if (search.section === "plans") return { menu: "plans" }
   const out: ListingsSearch = {}
+  if (search.menu === "plans") out.menu = "plans"
   const section = readOneOf(search.section, LISTINGS_SECTIONS)
   if (section && section !== "listings") out.section = section
   const { open } = readOpenSearch(search)
@@ -246,12 +278,20 @@ export const WAITING_STATUS: Partial<Record<ListingsSection, string>> = {
  * the end: Promotions after Guides, Deals from owners after Owner changes.
  */
 export function withNewRows(saved: readonly ListingsListSection[]): ListingsListSection[] {
-  if (saved.length === 0) return []
+  return saved.length === 0 ? [] : withMissing(LISTINGS_LIST_SECTIONS, saved)
+}
+
+/** The Listings header's tabs in the site's dragged order, every tab there once. */
+export function listingsTabOrder(saved: readonly ListingsTab[]): ListingsTab[] {
+  return saved.length === 0 ? [...LISTINGS_TABS] : withMissing(LISTINGS_TABS, saved)
+}
+
+function withMissing<T>(all: readonly T[], saved: readonly T[]): T[] {
   const order = [...saved]
-  LISTINGS_LIST_SECTIONS.forEach((section, index) => {
-    if (order.includes(section)) return
-    const before = LISTINGS_LIST_SECTIONS.slice(0, index).reverse().find((earlier) => order.includes(earlier))
-    order.splice(before ? order.indexOf(before) + 1 : 0, 0, section)
+  all.forEach((item, index) => {
+    if (order.includes(item)) return
+    const before = all.slice(0, index).reverse().find((earlier) => order.includes(earlier))
+    order.splice(before === undefined ? 0 : order.indexOf(before) + 1, 0, item)
   })
   return order
 }
