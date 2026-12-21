@@ -24,7 +24,7 @@ const { redditThread, redditReply } = await import("@/server/browser/command")
 const readThread = vi.mocked(redditThread)
 const sendToReddit = vi.mocked(redditReply)
 
-const target = { port: 1, token: "t" } as Parameters<typeof recordPostCheck>[2]
+const target = { host: "127.0.0.1", port: 1, token: "t" } as Parameters<typeof recordPostCheck>[2]
 const DAY_MS = 86_400_000
 const POST_URL = "https://www.reddit.com/r/SaaS/comments/abc/i_built_a_board/"
 const STRANGER = { author: "a_stranger", text: "Does it work for two people?", score: 4, permalink: `${POST_URL}c1/` }

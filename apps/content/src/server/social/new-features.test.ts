@@ -35,7 +35,7 @@ import { listPromoThreads, readPromoThreads } from "./reddit/promo-threads"
 import { promoAccounts, promoComments, promoFinds, promoJobs, promoKeywords, promoPosts } from "./schema"
 import { readToday } from "./today"
 
-const target = { port: 1, token: "t" } as Parameters<typeof submitOwnPost>[3]
+const target = { host: "127.0.0.1", port: 1, token: "t" } as Parameters<typeof submitOwnPost>[3]
 const DAY_MS = 86_400_000
 const COMMENT_URL = "https://www.reddit.com/r/SaaS/comments/abc/a_post/def/"
 

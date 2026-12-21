@@ -76,7 +76,9 @@ A backup is how a profile moves, because the sign-in travels inside it. Two
 things have to match on the other machine: the profile's row in that machine's
 database, since the list of backups is read from there, and
 `CUSTOM_SHELL_SECRET_ENCRYPTION_KEY`, since the backup opens only with the same
-key. Running browsers on the server is file 05's part 20, which waits on Tyler.
+key. On the live server the browsers run on server1 itself ([The isolated
+browser](isolated-sessions.md), "On the live server"), so a profile made on a
+Mac reaches live through a backup restored there.
 
 ## Deleting a profile
 

@@ -26,7 +26,7 @@ const { queueVideoComments } = await import("@/server/viral/comments")
 const tallies = await import("./tallies")
 const { igTrackerTick } = await import("./schedule")
 
-const readerTarget = { port: 7910, token: "reader-key" }
+const readerTarget = { host: "127.0.0.1", port: 7910, token: "reader-key" }
 const NOW_SECONDS = Math.floor(Date.now() / 1000)
 
 function post(code: string, overrides: Partial<IgAccountPost> = {}): IgAccountPost {

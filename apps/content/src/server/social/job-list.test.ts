@@ -109,13 +109,23 @@ describe("whether the browser program is running", () => {
 
   it("is running within two minutes of a check-in, and stopped after", async () => {
     const at = new Date("2026-10-13T12:00:00Z")
-    await checkInBrowserProgram("copy", 1, db, at)
+    await checkInBrowserProgram("copy", 1, null, db, at)
     expect((await readBrowserProgram(db, new Date(at.getTime() + 60_000))).running).toBe(true)
     expect((await readBrowserProgram(db, new Date(at.getTime() + 3 * 60_000))).running).toBe(false)
   })
 
+  it("says when the running copy started building the browser image, and forgets it once that copy stops", async () => {
+    const at = new Date("2026-12-20T12:00:00Z")
+    const since = new Date("2026-12-20T11:58:00Z")
+    await checkInBrowserProgram("copy", 3, since, db, at)
+    expect((await readBrowserProgram(db, new Date(at.getTime() + 60_000))).imageBuildingSince).toEqual(since)
+    expect((await readBrowserProgram(db, new Date(at.getTime() + 3 * 60_000))).imageBuildingSince).toBeNull()
+    await checkInBrowserProgram("copy", 3, null, db, at)
+    expect((await readBrowserProgram(db, at)).imageBuildingSince).toBeNull()
+  })
+
   it("stops counting a copy that checked out", async () => {
-    await checkInBrowserProgram("copy", 1, db)
+    await checkInBrowserProgram("copy", 1, null, db)
     await checkOutBrowserProgram("copy", db)
     expect((await readBrowserProgram(db)).running).toBe(false)
   })
@@ -123,7 +133,7 @@ describe("whether the browser program is running", () => {
   it("tells the Projects dashboard, through the job counts", async () => {
     const userId = (await insertUser(db, { role: "admin" })).id
     expect((await jobCounts(userId, db)).programRunning).toBe(false)
-    await checkInBrowserProgram("copy", 1, db)
+    await checkInBrowserProgram("copy", 1, null, db)
     expect((await jobCounts(userId, db)).programRunning).toBe(true)
   })
 })

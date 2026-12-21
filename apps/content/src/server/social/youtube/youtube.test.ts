@@ -58,7 +58,7 @@ vi.mock("@/server/social/drafts", async (importOriginal) => {
   }
 })
 
-const TARGET = { port: 1, token: "t" }
+const TARGET = { host: "127.0.0.1", port: 1, token: "t" }
 
 /**
  * YouTube's server side (`workspace/tasks/YouTube/01-youtube-features.md`):

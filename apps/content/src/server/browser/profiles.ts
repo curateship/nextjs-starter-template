@@ -17,6 +17,7 @@ import { refuseProfileLeavingIsp } from "@/server/social/isp-only"
 import { deleteAllBackups } from "./backups"
 import { DockerRequestError, dockerConnection, dockerRequest, publicDockerError } from "./docker"
 import { recordProfileEvent } from "./events"
+import { browserPlacement } from "./placement"
 import {
   promoBrowserSessions,
   promoProfileEvents,
@@ -230,8 +231,11 @@ export async function deleteProfiles(
   )
   // The volume is made the first time a browser opens, so a profile that never
   // ran has none and Docker is not asked. Otherwise a profile made by mistake
-  // could not be deleted on a machine with no Docker to answer.
+  // could not be deleted on a machine with no Docker to answer. On the live
+  // server the site has no Docker at all: the browser program removes the
+  // volume of a deleted profile on its next pass (`removeOrphanVolumes`).
   const everOpened = new Set(runs.map((run) => run.profileId))
+  const removesVolumes = browserPlacement().where === "this machine"
 
   for (const row of rows) {
     if (open.has(row.id)) {
@@ -249,7 +253,7 @@ export async function deleteProfiles(
       continue
     }
     try {
-      if (everOpened.has(row.id)) await removeVolume(row.volumeName)
+      if (removesVolumes && everOpened.has(row.id)) await removeVolume(row.volumeName)
     } catch (error) {
       result.kept.push({ id: row.id, name: row.name, reason: publicDockerError(error, "remove its cookies").message })
       continue

@@ -367,8 +367,13 @@ export const appServerOptions: AppServerOptions = {
          * container died as dead, and removes containers no session row
          * claims. An idle or leftover Camoufox can hold up to 2.5GB of
          * memory. All three ask Docker and need no key to the browser.
+         *
+         * On the live server Content Web has no Docker, so Content Browser
+         * does this itself (`src/server/browser/placement.ts`).
          */
         tick: async () => {
+          const { browserPlacement } = await import("@/server/browser/placement")
+          if (browserPlacement().where === "network") return
           const { reapBrowsers } = await import("@/server/social/upkeep")
           await reapBrowsers()
         },

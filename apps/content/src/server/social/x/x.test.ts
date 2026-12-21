@@ -70,8 +70,8 @@ const { recordXLookup } = await import("./reach")
 const { sendInboxReply } = await import("../phone-apps/inbox")
 const { cancelJobs } = await import("../job-list")
 
-const accountTarget = { port: 7900, token: "account-key" }
-const searchTarget = { port: 7902, token: "search-key" }
+const accountTarget = { host: "127.0.0.1", port: 7900, token: "account-key" }
+const searchTarget = { host: "127.0.0.1", port: 7902, token: "search-key" }
 const DAY = 86_400_000
 const HOUR = 3_600_000
 
@@ -274,7 +274,7 @@ describe("X", () => {
     it("moves a read to another search account when the first is found signed out", async () => {
       const second = await createProfile(userId, { name: "Scout 2" }, db)
       await addSearcher(userId, second, db)
-      const secondTarget = { port: 7903, token: "second-key" }
+      const secondTarget = { host: "127.0.0.1", port: 7903, token: "second-key" }
       vi.mocked(session.ensureSession).mockImplementation(async (_user, id) => ({
         id: `session-${id}`,
         profileId: id,

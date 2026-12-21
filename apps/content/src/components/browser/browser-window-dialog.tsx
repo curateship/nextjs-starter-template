@@ -32,17 +32,20 @@ const POLL_MS = 2_000
 /**
  * A profile's browser, inside the app.
  *
- * The window frames Neko's own page with the name and the password already in
- * its address, so a person is let straight in and types neither. The address
- * and password come from the session row, encrypted there, and reach only the
- * signed-in admin who owns the profile.
+ * The window frames Neko's own page with a name and a password already in its
+ * address, so a person is let straight in and types neither. The address comes
+ * from the session row and reaches only the signed-in admin who owns the
+ * profile.
  *
  * Opening, stopping and checking are jobs for the browser program; this window
  * only reads the rows it writes. Closing the window leaves the browser running,
  * so a sign-in is there the next time it is opened.
  *
- * The stream is published on this computer only today. Reaching it from the
- * server is file 05's part 20, and only the address handed back has to change.
+ * On a Mac the address is the stream's own port on this computer. On the live
+ * site it is `/browser-window/<session>/` under Content's own address, served
+ * by Content Browser behind Content's sign-in, and the password in it is a
+ * stand-in that the window's server swaps for the real one
+ * (`src/server/browser/window-gateway.ts`).
  */
 export function BrowserWindowDialog({
   profile,
@@ -176,7 +179,9 @@ export function BrowserWindowDialog({
                   <p className="max-w-md text-muted-foreground">
                     {browser?.waitingFor === "container"
                       ? "Starting the browser. The container comes up, then its screen, then Firefox. That takes 30 to 90 seconds."
-                      : "Waiting for the browser program to pick this up. If this stays for more than a few seconds, the browser program is not running."}
+                      : browser?.waitingFor === "image"
+                        ? "The server is building the browser after an update. That takes about ten minutes, once, and the browser opens by itself when it is done."
+                        : "Waiting for the browser program to pick this up. If this stays for more than a few seconds, the browser program is not running."}
                   </p>
                 </>
               )}

@@ -60,8 +60,8 @@ const healthRead = vi.mocked(command.redditHealth)
 const strangerRead = vi.mocked(command.redditStrangerProfile)
 const runKeywordSearch = vi.mocked(search.runKeywordSearch)
 
-const target = { port: 7900, token: "key" }
-const readerTarget = { port: 7901, token: "reader-key" }
+const target = { host: "127.0.0.1", port: 7900, token: "key" }
+const readerTarget = { host: "127.0.0.1", port: 7901, token: "reader-key" }
 
 /** Waking hours around this minute, UTC, so a test is awake or asleep whenever it runs. */
 function hoursAround(now: Date, awake: boolean) {
@@ -275,6 +275,22 @@ describe("running a browser job", () => {
 
     expect(ensureSession).toHaveBeenCalledWith(userId, profileId, db)
     expect((await account()).handle).toBe("a_persona")
+  })
+
+  it("puts an open back, untried, while the live server builds the browser image", async () => {
+    const { BrowserImageNotReady } = await import("@/server/browser/image")
+    ensureSession.mockRejectedValueOnce(new BrowserImageNotReady())
+    const id = await queueJob(userId, "open", { profileId }, db)
+
+    expect(await runOneJob("worker", db)).toMatchObject({ did: "put back", jobId: id })
+
+    const waiting = await job(id)
+    expect(waiting.status).toBe("queued")
+    expect(waiting.attempts).toBe(0)
+    expect(waiting.lastError).toBe("")
+    expect(waiting.runAfter!.getTime()).toBeGreaterThan(Date.now())
+    // It waits its thirty seconds instead of being tried again at once.
+    expect(await runOneJob("worker", db)).toEqual({ did: "nothing" })
   })
 
   it("closes a profile's browser for a close job", async () => {

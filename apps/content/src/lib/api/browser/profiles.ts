@@ -31,8 +31,9 @@ import {
   type ProfileRecord,
 } from "@/server/browser/profiles"
 import { listProxies } from "@/server/browser/proxies"
-import { lastRunStartedAt, liveSessionRow, streamWindow } from "@/server/browser/session"
+import { lastRunStartedAt, liveSessionRow, windowUrl } from "@/server/browser/session"
 import { accountsByProfile, hasPendingJob } from "@/server/social/accounts"
+import { readBrowserProgram } from "@/server/social/browser-program"
 import {
   lastBackupJob,
   lastFailedProfileJob,
@@ -262,28 +263,25 @@ export type ProfileBrowser = {
   /** Open, opening, or not running, from the session row and the queue. */
   state: "open" | "opening" | "stopped"
   /**
-   * The window's address with the name and password already in it, so the
+   * The window's address with a name and password already in it, so the
    * stream lets a person straight in. Only for an open browser, and only to
-   * the admin who owns it.
+   * the admin who owns it. On the live site it is under Content's own address
+   * and its password is a stand-in (`windowUrl` in `session.ts`).
    */
   windowUrl: string | null
   /** True while a check a person asked for is waiting or running. */
   checking: boolean
   /**
-   * What an opening browser is waiting for: the browser program to pick the
-   * job up, or the container to come up. Null when not opening.
+   * What an opening browser is waiting for: the live server to finish
+   * building the browser image, the browser program to pick the job up, or
+   * the container to come up. Null when not opening.
    */
-  waitingFor: "program" | "container" | null
+  waitingFor: "image" | "program" | "container" | null
   /** Why the last open failed, when the newest run ended that way. */
   lastError: string
 }
 
-/**
- * The profile's browser as its window needs it, from the rows alone.
- *
- * Neko's own page signs in from `?usr=` and `?pwd=` in its address, checked
- * against the `promo-browser` image on 5 Oct 2026, so nobody types the password.
- */
+/** The profile's browser as its window needs it, from the rows alone. */
 const browserFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(z.object({ id: z.string().min(1) }))
@@ -292,16 +290,21 @@ const browserFn = createServerFn({ method: "GET" })
     if (!(await ownsProfile(userId, data.id))) throw new Error("That browser profile does not exist.")
 
     const session = await liveSessionRow(data.id)
-    const stream = session?.status === "running" ? streamWindow(session) : null
+    const url = session?.status === "running" ? windowUrl(session) : null
     const pendingOpen = await hasPendingJob(userId, "open", data.id)
-    const state = stream ? "open" : session || pendingOpen ? "opening" : "stopped"
+    const state = url ? "open" : session || pendingOpen ? "opening" : "stopped"
     return {
       state,
-      windowUrl: stream
-        ? `${stream.streamUrl}?usr=promo&pwd=${encodeURIComponent(stream.streamPassword)}`
-        : null,
+      windowUrl: url,
       checking: await hasPendingJob(userId, "check", data.id),
-      waitingFor: state !== "opening" ? null : session ? "container" : "program",
+      waitingFor:
+        state !== "opening"
+          ? null
+          : session
+            ? "container"
+            : (await readBrowserProgram()).imageBuildingSince
+              ? "image"
+              : "program",
       lastError:
         state === "stopped"
           ? ((await lastFailedProfileJob(userId, "open", data.id, await lastRunStartedAt(data.id))) ?? "")

@@ -25,7 +25,7 @@ vi.mock("@/server/browser/command", async (importOriginal) => {
 const { redditCommentCheck } = await import("@/server/browser/command")
 const readComment = vi.mocked(redditCommentCheck)
 
-const target = { port: 1, token: "t" } as Parameters<typeof recordCommentCheck>[2]
+const target = { host: "127.0.0.1", port: 1, token: "t" } as Parameters<typeof recordCommentCheck>[2]
 const URL = "https://www.reddit.com/r/SaaS/comments/abc/a_post/def/"
 
 /**

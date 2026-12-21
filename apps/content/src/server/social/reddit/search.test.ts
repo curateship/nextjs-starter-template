@@ -183,7 +183,7 @@ describe("a job for something since deleted", () => {
   let client: PGlite
   let db: TestDatabase
   let userId: string
-  const target = { port: 1, token: "unused" }
+  const target = { host: "127.0.0.1", port: 1, token: "unused" }
 
   beforeEach(async () => {
     const made = await createTestDatabase()

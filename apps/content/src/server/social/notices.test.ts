@@ -23,7 +23,7 @@ import { recordCommentCheck } from "./reddit/comment-check"
 import { promoAccounts, promoComments, promoFinds, promoJobs, promoKeywords, promoNotices } from "./schema"
 import { ringProxyRenewals } from "./upkeep"
 
-const target = { port: 1, token: "t" } as Parameters<typeof recordCommentCheck>[2]
+const target = { host: "127.0.0.1", port: 1, token: "t" } as Parameters<typeof recordCommentCheck>[2]
 const COMMENT_URL = "https://www.reddit.com/r/SaaS/comments/abc/a_post/def/"
 
 function reply(id: string, text = "Which tool was that?") {

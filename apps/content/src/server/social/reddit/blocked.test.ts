@@ -24,7 +24,7 @@ vi.mock("@/server/browser/command", async (importOriginal) => {
 const { redditSearch } = await import("@/server/browser/command")
 const searchReddit = vi.mocked(redditSearch)
 
-const target = { port: 1, token: "t" } as Parameters<typeof runKeywordSearch>[2]
+const target = { host: "127.0.0.1", port: 1, token: "t" } as Parameters<typeof runKeywordSearch>[2]
 
 function post(redditId: string, subreddit: string) {
   return {

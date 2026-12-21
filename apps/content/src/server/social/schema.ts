@@ -980,6 +980,13 @@ export const promoBrowserProgram = pgTable("promo_browser_program", {
   seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
   /** How many jobs it may run side by side right now: the open-browser limit. */
   lanes: integer("lanes").notNull().default(0),
+  /**
+   * When this copy started building the browser image, or null when it is not
+   * building. Only the live server builds one, after a deploy that changed it
+   * (`src/server/browser/image.ts`). Added by
+   * `drizzle/0318_content_browser_image_build.sql`.
+   */
+  imageBuildingSince: timestamp("image_building_since", { withTimezone: true }),
 })
 
 /**

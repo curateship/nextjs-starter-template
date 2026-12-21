@@ -92,8 +92,8 @@ const drafts = await import("./drafts")
 const { readLinkedinCounts, readLinkedinToday } = await import("./module")
 const { queueDueLinkedinSearches } = await import("./upkeep")
 
-const accountTarget = { port: 7910, token: "account-key" }
-const searchTarget = { port: 7912, token: "search-key" }
+const accountTarget = { host: "127.0.0.1", port: 7910, token: "account-key" }
+const searchTarget = { host: "127.0.0.1", port: 7912, token: "search-key" }
 const DAY = 86_400_000
 const HOUR = 3_600_000
 

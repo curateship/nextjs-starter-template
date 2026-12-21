@@ -33,7 +33,7 @@ const { redditRules, redditSearch } = await import("@/server/browser/command")
 const searchReddit = vi.mocked(redditSearch)
 const readRules = vi.mocked(redditRules)
 
-const target = { port: 1, token: "t" } as Parameters<typeof runKeywordSearch>[2]
+const target = { host: "127.0.0.1", port: 1, token: "t" } as Parameters<typeof runKeywordSearch>[2]
 
 const SELF_PROMOTION = {
   title: "No self-promotion",

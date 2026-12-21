@@ -24,6 +24,15 @@ import {
   type DockerConnection,
 } from "./docker"
 import { recordProfileEvent } from "./events"
+import { browserImage, ensureBrowserImage } from "./image"
+import {
+  browserPlacement,
+  commandHost,
+  containerName,
+  WINDOW_PASSWORD_STAND_IN,
+  WINDOW_PATH,
+  type BrowserPlacement,
+} from "./placement"
 import { Refusal } from "./refusal"
 import { BROWSER_CPUS, BROWSER_MEMORY_MB, limitMessage, readBrowserSettings } from "./settings"
 import { deadProxyMessage } from "./proxies"
@@ -43,21 +52,24 @@ import { promoBrowserSessions, promoProfiles, promoProxies } from "./schema"
  * **Who calls what.** Only the browser program (`worker/src/social-browser.ts`)
  * starts a browser or drives one, because only it holds the command key. The
  * shell's ticker calls the three housekeeping steps at the bottom, which ask
- * Docker and need no key. A dashboard calls nothing in this file except the
- * read that turns a session row into the window's address and password.
+ * Docker and need no key; on the live server the browser program calls them,
+ * because the site has no Docker there. A dashboard calls nothing in this file except the
+ * read that turns a session row into the window's address.
+ *
+ * **Where a browser runs** is `placement.ts`: on a Mac its ports are
+ * published on 127.0.0.1; on the live server it joins a Docker network and is
+ * reached by its container's name.
  */
 
-export const IMAGE = process.env.PROMO_BROWSER_IMAGE?.trim() || "promo-browser:latest"
-
 /**
- * Published to this address and no other. A browser signed in to Reddit on an
- * open port is an account anybody on the network can post from, so the default
- * is loopback and changing it has to be deliberate.
+ * On a Mac, the ports are published to this address and no other. A browser
+ * signed in to Reddit on an open port is an account anybody on the network can
+ * post from, so the default is loopback and changing it has to be deliberate.
  */
 const BIND_HOST = process.env.PROMO_BROWSER_BIND_HOST?.trim() || "127.0.0.1"
 
 /** Every promo browser container carries this, and the orphan sweep reads it. */
-export const APP_LABEL = "com.systemeverything.app"
+const APP_LABEL = "com.systemeverything.app"
 const SESSION_LABEL = "com.systemeverything.session-id"
 
 /**
@@ -72,6 +84,13 @@ const SESSION_LABEL = "com.systemeverything.session-id"
  */
 const OWNER_LABEL = "com.systemeverything.promo-owner"
 const OWNER = createHash("sha256").update(getDatabaseUrl()).digest("hex").slice(0, 16)
+
+/**
+ * What every cookie volume carries: the app's mark and this database's. The
+ * live server's sweep removes a volume with this database's mark that no
+ * profile names any more (`removeOrphanVolumes`).
+ */
+export const VOLUME_LABELS = { [APP_LABEL]: "promo", [OWNER_LABEL]: OWNER }
 
 /** Where the three published ports are picked from. */
 const COMMAND_PORT_BASE = 7900
@@ -131,16 +150,27 @@ export type LiveSession = {
  */
 const commandKeys = new Map<string, string>()
 
-/** The window a person watches, from a session row. Never starts anything. */
-export function streamWindow(row: {
-  streamPort: number | null
-  streamPasswordEncrypted: string
-}): { streamUrl: string; streamPassword: string } | null {
+/**
+ * The window a person watches, from a session row, with a name and a password
+ * already in it: Neko's own page signs in from `?usr=` and `?pwd=`, checked
+ * against the `promo-browser` image on 5 Oct 2026, so nobody types them.
+ * Never starts anything.
+ *
+ * On a Mac it is the stream's own port on this computer, with the real
+ * password. On the live server it is the window's address under Content's own
+ * (`window-gateway.ts`) with a stand-in password, which the window's server
+ * swaps for the real one on the way to the browser.
+ */
+export function windowUrl(
+  row: { id: string; streamPort: number | null; streamPasswordEncrypted: string },
+  placement: BrowserPlacement = browserPlacement()
+): string | null {
   if (!row.streamPort || !row.streamPasswordEncrypted) return null
-  return {
-    streamUrl: `http://${BIND_HOST}:${row.streamPort}/`,
-    streamPassword: decryptSecret(row.streamPasswordEncrypted),
+  if (placement.where === "network") {
+    return `${WINDOW_PATH}/${row.id}/?usr=promo&pwd=${WINDOW_PASSWORD_STAND_IN}`
   }
+  const password = decryptSecret(row.streamPasswordEncrypted)
+  return `http://${BIND_HOST}:${row.streamPort}/?usr=promo&pwd=${encodeURIComponent(password)}`
 }
 
 /** The live session row for a profile, or null. Never starts one. */
@@ -191,7 +221,7 @@ export async function findLiveSession(
   return {
     id: row.id,
     profileId: row.profileId,
-    target: { port: row.commandPort, token },
+    target: { host: commandHost(row.id), port: row.commandPort, token },
   }
 }
 
@@ -247,6 +277,12 @@ export async function ensureSession(
     throw new Refusal(refusal)
   }
 
+  // On the live server the image may still be being built after a deploy.
+  // Then this throws, and the job goes back on the queue until it is there.
+  await ensureBrowserImage()
+  const image = await browserImage()
+  const placement = browserPlacement()
+
   const token = randomBytes(32).toString("hex")
   const streamPassword = randomBytes(9).toString("base64url")
   const connection = dockerConnection()
@@ -260,7 +296,7 @@ export async function ensureSession(
 
   for (;;) {
     const sessionId = uuid()
-    const containerName = `promo-browser-${sessionId.slice(0, 8)}`
+    const name = containerName(sessionId)
 
     // Claiming the ports IS the insert. A port already taken by a live session
     // loses on the unique index, so the next one is tried instead of two
@@ -285,17 +321,17 @@ export async function ensureSession(
     try {
       await dockerRequest(connection, "POST", "/volumes/create", {
         Name: profile.volumeName,
-        Labels: { [APP_LABEL]: "promo" },
+        Labels: VOLUME_LABELS,
       })
 
       const created = await dockerRequest<{ Id?: string; id?: string }>(
         connection,
         "POST",
-        `/containers/create?name=${encodeURIComponent(containerName)}`,
+        `/containers/create?name=${encodeURIComponent(name)}`,
         dockerCreateOptions({
-          image: IMAGE,
-          name: containerName,
-          env: containerEnv(profile, proxy, token, streamPassword, claimed),
+          image,
+          name,
+          env: containerEnv(profile, proxy, token, streamPassword, claimed, placement),
           labels: {
             [APP_LABEL]: "promo",
             [OWNER_LABEL]: OWNER,
@@ -303,6 +339,7 @@ export async function ensureSession(
             [SESSION_LABEL]: sessionId,
           },
           volumeName: profile.volumeName,
+          network: placement.where === "network" ? placement.network : null,
           bindHost: BIND_HOST,
           commandPort: claimed.commandPort,
           streamPort: claimed.streamPort,
@@ -334,21 +371,18 @@ export async function ensureSession(
       }
 
       commandKeys.set(sessionId, token)
+      const target = { host: commandHost(sessionId, placement), port: claimed.commandPort, token }
 
-      await waitUntilReady({ port: claimed.commandPort, token })
+      await waitUntilReady(target)
 
       await db
         .update(promoBrowserSessions)
         .set({ status: "running", lastActivityAt: new Date() })
         .where(eq(promoBrowserSessions.id, sessionId))
 
-      await keepIdentity(profile, { port: claimed.commandPort, token }, db)
+      await keepIdentity(profile, target, db)
 
-      return {
-        id: sessionId,
-        profileId,
-        target: { port: claimed.commandPort, token },
-      }
+      return { id: sessionId, profileId, target }
     } catch (error) {
       // A half-started session must not hold its ports or look live, or the next
       // attempt loses the unique index to a container that is not there.
@@ -634,6 +668,43 @@ export async function removeOrphanContainers(
   return removed
 }
 
+/**
+ * Removes cookie volumes whose profile was deleted. Live server only.
+ *
+ * On a Mac the site deletes a profile's volume itself. On the live server the
+ * site has no Docker to ask, so it deletes the row and this, run by the
+ * browser program, removes the volume a moment later. Only volumes carrying
+ * this database's mark are looked at, and one a container still holds is
+ * left for the next pass.
+ */
+export async function removeOrphanVolumes(db: CustomShellDb = defaultDb): Promise<number> {
+  const connection = dockerConnection()
+  const filters = JSON.stringify({ label: [`${OWNER_LABEL}=${OWNER}`] })
+  const listed = await dockerRequest<{ Volumes?: Array<{ Name: string }> | null }>(
+    connection,
+    "GET",
+    `/volumes?filters=${encodeURIComponent(filters)}`
+  )
+  const volumes = listed.Volumes ?? []
+  if (!volumes.length) return 0
+
+  const named = new Set(
+    (await db.select({ volumeName: promoProfiles.volumeName }).from(promoProfiles)).map((row) => row.volumeName)
+  )
+  let removed = 0
+  for (const volume of volumes) {
+    if (named.has(volume.Name)) continue
+    try {
+      await dockerRequest(connection, "DELETE", `/volumes/${encodeURIComponent(volume.Name)}`)
+      removed += 1
+    } catch (error) {
+      if (error instanceof DockerRequestError && (error.status === 404 || error.status === 409)) continue
+      console.error(`The cookie volume ${volume.Name} of a deleted profile could not be removed`, error)
+    }
+  }
+  return removed
+}
+
 /** Moves a session's clock forward, so the reaper leaves it alone. */
 export async function touchSession(
   sessionId: string,
@@ -650,8 +721,10 @@ function containerEnv(
   proxy: typeof promoProxies.$inferSelect | null,
   token: string,
   streamPassword: string,
-  ports: { commandPort: number; webrtcPort: number }
+  ports: { commandPort: number; webrtcPort: number },
+  placement: BrowserPlacement
 ) {
+  const onNetwork = placement.where === "network"
   const env = [
     "NEKO_DESKTOP_SCREEN=1920x1080@30",
     "NEKO_MEMBER_PROVIDER=multiuser",
@@ -663,7 +736,11 @@ function containerEnv(
     // "Failed to listen udp" and showed Neko's sign-in page until the browser
     // restarted (14 Dec 2026).
     `NEKO_WEBRTC_UDPMUX=${ports.webrtcPort}`,
-    `NEKO_WEBRTC_NAT1TO1=${BIND_HOST}`,
+    // On the live server the same number over TCP too, for a viewer whose
+    // network blocks UDP, and the server's public address, which is the one
+    // a viewer's computer sends the picture's packets to.
+    ...(onNetwork ? [`NEKO_WEBRTC_TCPMUX=${ports.webrtcPort}`] : []),
+    `NEKO_WEBRTC_NAT1TO1=${onNetwork ? placement.publicIp : BIND_HOST}`,
     "NEKO_WEBRTC_ICELITE=true",
     `COMMAND_PORT=${ports.commandPort}`,
     `COMMAND_TOKEN=${token}`,

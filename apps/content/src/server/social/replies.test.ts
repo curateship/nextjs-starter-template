@@ -34,7 +34,7 @@ const { redditCommentCheck, redditReply } = await import("@/server/browser/comma
 const readComment = vi.mocked(redditCommentCheck)
 const sendToReddit = vi.mocked(redditReply)
 
-const target = { port: 1, token: "t" } as Parameters<typeof postReply>[1]
+const target = { host: "127.0.0.1", port: 1, token: "t" } as Parameters<typeof postReply>[1]
 const DAY_MS = 86_400_000
 const COMMENT_URL = "https://www.reddit.com/r/SaaS/comments/abc/a_post/def/"
 const THEIR_REPLY = {

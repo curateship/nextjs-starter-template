@@ -37,7 +37,7 @@ const { queueVideoComments, loadVideoComments } = await import("@/server/viral/c
 const { dailyRecheckTick } = await import("@/server/viral/daily-checks")
 const { addSearcher } = await import("@/server/social/x/searchers")
 
-const readerTarget = { port: 7910, token: "reader-key" }
+const readerTarget = { host: "127.0.0.1", port: 7910, token: "reader-key" }
 
 /** One post as the routine answers it, with what a test cares about set. */
 function find(overrides: Partial<IgFind> & { code: string }): IgFind {

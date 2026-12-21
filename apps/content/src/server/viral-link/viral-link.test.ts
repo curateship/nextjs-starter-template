@@ -199,7 +199,7 @@ describe("Promo's link with Viral", () => {
     })
 
     describe("a Reddit post New post opened with a Viral draft", () => {
-      const target = { port: 1, token: "t" } as Parameters<typeof submitOwnPost>[3]
+      const target = { host: "127.0.0.1", port: 1, token: "t" } as Parameters<typeof submitOwnPost>[3]
       let accountId: string
 
       beforeEach(async () => {

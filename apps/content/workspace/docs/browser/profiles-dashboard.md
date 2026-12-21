@@ -56,8 +56,12 @@ one look that moves the page, to Reddit's front page; the row updates when it
 finishes. Closing the window leaves the browser running, so a sign-in is there
 the next time it is opened.
 
-The stream is published on this computer only. Reaching it from the server is
-file 05's part 20, and only the address the window is handed has to change.
+On a Mac the window is the stream's own port on this computer. On the live
+site it is `/browser-window/<session>/` under Content's own address, behind
+Content's sign-in, and the browser runs on server1. While the server builds
+the browser after an update, the window says so instead of "Waiting for the
+browser program". [The isolated browser](isolated-sessions.md), "On the live
+server", has the details.
 
 ## A profile on the right
 

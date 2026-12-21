@@ -30,7 +30,7 @@ const { redditSearch, redditThread } = await import("@/server/browser/command")
 const searchReddit = vi.mocked(redditSearch)
 const readThread = vi.mocked(redditThread)
 
-const target = { port: 1, token: "t" } as Parameters<typeof runKeywordSearch>[2]
+const target = { host: "127.0.0.1", port: 1, token: "t" } as Parameters<typeof runKeywordSearch>[2]
 
 /**
  * A post as the browser hands it back. `fresh` makes it today's with one

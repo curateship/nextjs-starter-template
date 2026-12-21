@@ -5,8 +5,8 @@ import { callPhone, PhoneActionError, type PhoneTarget } from "@/server/phones/d
 /**
  * The typed way to talk to a running browser container.
  *
- * The container exposes a handful of named routines over HTTP on a port bound
- * to 127.0.0.1, each one belonging to a network: `reddit/search`,
+ * The container exposes a handful of named routines over HTTP on its command
+ * port, each one belonging to a network: `reddit/search`,
  * `reddit/thread` and so on. This file is the only caller, and it parses every
  * answer before handing it on, so a redesign that changes the shape of what
  * comes back fails here with a sentence rather than three layers later with
@@ -56,7 +56,13 @@ export class BrowserCommandError extends Error {
 }
 
 export type BrowserTarget = {
-  /** The published port on 127.0.0.1. */
+  /**
+   * Where the command port answers: 127.0.0.1 on a Mac, where it is
+   * published, or the container's name on the live server's Docker network
+   * (`placement.ts`).
+   */
+  host: string
+  /** The command port. */
   port: number
   /** The shared secret the container was started with. */
   token: string
@@ -112,7 +118,7 @@ export async function call<T>(
 
   let response: Response
   try {
-    response = await fetch(`http://127.0.0.1:${target.port}/${routine}`, {
+    response = await fetch(`http://${target.host}:${target.port}/${routine}`, {
       method: args === null ? "GET" : "POST",
       headers: {
         "x-promo-token": target.token,
@@ -131,7 +137,7 @@ export async function call<T>(
       0,
       stuck
         ? `The browser did not answer ${routine} within ${Math.round(timeoutMs / 1000)} seconds.`
-        : `The browser is not listening on port ${target.port}. ${
+        : `The browser is not listening on ${target.host}:${target.port}. ${
             error instanceof Error ? error.message : String(error)
           }`
     )

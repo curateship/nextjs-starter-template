@@ -776,8 +776,10 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
 - [The isolated browser](browser/isolated-sessions.md) — Camoufox in a container,
   the pinned image, one identity per profile, checking what a website sees,
   signing in once, the proxy, the limit on how many run at once, profiles
-  working side by side, why only the browser program opens one, and how a dead
-  or leftover one is cleared.
+  working side by side, why only the browser program opens one, how a dead
+  or leftover one is cleared, and how the browsers run on the live server:
+  Content Browser, the window under Content's own address, the picture's
+  ports and the image built on server1.
 - [The Jobs window](browser/jobs-dashboard.md): the Jobs button on a
   project's Reddit module. Whether the browser program is running and how to start it, and
   every search, read, comment and check it is running, waiting to run,

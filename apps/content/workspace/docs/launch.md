@@ -35,6 +35,14 @@ registrar sitting was needed. It went live the same day.
   `https://content.barelycompany.com`, https forced. Build stage `web`.
 - **Content Worker** (`izu3vowsrrg1upcpav0onccb`) has no address. Build stage
   `worker`. Content's background loop runs here, the left menu job with it.
+- **Content Browser** runs the profile browsers, serves their windows at
+  `https://content.barelycompany.com/browser-window/` and builds the browser
+  image ([browser/isolated-sessions.md](browser/isolated-sessions.md), "On the
+  live server"). It builds from `apps/content/docker/program/Dockerfile`, base
+  `/`, port 3000, with a Host File Mount of `/var/run/docker.sock`, and
+  exactly one copy runs. Not created yet: it is made at the first deploy of
+  task Features/12, which also adds it to the deploy skill's `apps.json` as
+  `browser`, after the worker.
 - **Content DB** (`ggtert73ireccs0ftyc32ooi`), Postgres 18, no public port,
   user and database both `content`. The deploy skill's scripts open a port on
   it for a minute at a time (`live-db.mjs`).
@@ -85,6 +93,13 @@ copies are in `apps/content/.env.live`, which git ignores.
 | `APP` | `content`, build time, both |
 | `WORKER_PACKAGES` | `ffmpeg yt-dlp`, build time, worker only |
 | `WEB_PACKAGES` | `ffmpeg`, build time, website only: it draws a thumbnail's frame (saved-frames.md) |
+| `PROMO_BROWSER_NETWORK` | `coolify`, website and Content Browser: the browsers run on server1 (browser/isolated-sessions.md) |
+| `PROMO_BROWSER_PUBLIC_IP` | `185.55.243.241`, Content Browser only: where a viewer's computer sends the window's picture |
+
+Content Browser also gets `CUSTOM_SHELL_DATABASE_URL`,
+`CUSTOM_SHELL_SECRET_ENCRYPTION_KEY`, the four R2 values (profile backups) and
+`CUSTOM_SHELL_API_ENV`, the same as the worker, and the AI keys it needs are
+read from the database like the worker's.
 
 The worker calls `ffmpeg`, `ffprobe` (renders) and `yt-dlp` (YT Channel
 Tracker's and Research's keyless reads). The ffmpeg is whatever Alpine ships on
@@ -108,9 +123,9 @@ What used the memory was one 4K decoder per video clip, all open at once;
 an export with more than three video clips now makes its picture in parts
 ([export-in-parts.md](export-in-parts.md)).
 
-The browser program that reads
-Instagram and posts to the networks runs on Tyler's Mac
-(`npm run social:browser`), not on the server.
+The browser program that opens profile browsers, reads Instagram and posts to
+the networks is Content Browser on server1 once task Features/12 ships. Until
+then it runs on Tyler's Mac (`npm run social:browser`).
 
 ## Deploying
 

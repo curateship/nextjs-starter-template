@@ -46,7 +46,7 @@ const { promoAccounts } = await import("../schema")
 const { promoLinkedinPosts } = await import("./schema")
 const { saveLinkedinPost, queueLinkedinPublish, runLinkedinPublish } = await import("./posts")
 
-const target = { port: 7910, token: "account-key" }
+const target = { host: "127.0.0.1", port: 7910, token: "account-key" }
 const SRT = "1\n00:00:00,000 --> 00:00:02,500\nNight mode is out.\n"
 
 describe("LinkedIn posts from the Archive", () => {

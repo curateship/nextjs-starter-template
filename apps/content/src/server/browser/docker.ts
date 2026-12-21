@@ -311,7 +311,13 @@ export type ContainerSpec = {
   env: string[]
   labels: Record<string, string>
   volumeName: string
-  /** Published to this address only, never 0.0.0.0. */
+  /**
+   * The Docker network the browser joins on the live server, or null on a
+   * Mac. On a network only the video port is published; the rest is reached
+   * by the container's name.
+   */
+  network: string | null
+  /** On a Mac, the address the three ports are published to, never 0.0.0.0. */
   bindHost: string
   commandPort: number
   streamPort: number
@@ -322,43 +328,47 @@ export type ContainerSpec = {
   nanoCpus: number
 }
 
+type PortBindings = Record<string, Array<{ HostIp: string; HostPort: string }>>
+
 /**
- * The create payload. Three ports are published and nothing else: the command
- * port the app drives through, the stream port a person watches on, and one
- * UDP port for the video itself.
+ * The create payload.
+ *
+ * **On a Mac** three ports are published on `bindHost` and nothing else: the
+ * command port the app drives through, the stream port a person watches on,
+ * and one UDP port for the video itself.
+ *
+ * **On the live server** the container joins `network` and only the video
+ * port is published, on every address, UDP and TCP on the same number: the
+ * picture has to reach a viewer's own computer, and a network that blocks UDP
+ * still gets it over TCP. The command and stream ports are reached by the
+ * container's name on the network and are never on the server's address.
  *
  * `ShmSize` is 2GB because Firefox crashes on the Docker default of 64MB.
  */
 export function dockerCreateOptions(spec: ContainerSpec) {
-  const exposedPorts: Record<string, Record<string, never>> = {
-    "8080/tcp": {},
-    [`${spec.commandPort}/tcp`]: {},
-    [`${spec.webrtcPort}/udp`]: {},
-  }
-
-  const portBindings: Record<
-    string,
-    Array<{ HostIp: string; HostPort: string }>
-  > = {
-    "8080/tcp": [{ HostIp: spec.bindHost, HostPort: String(spec.streamPort) }],
-    [`${spec.commandPort}/tcp`]: [
-      { HostIp: spec.bindHost, HostPort: String(spec.commandPort) },
-    ],
-    [`${spec.webrtcPort}/udp`]: [
-      { HostIp: spec.bindHost, HostPort: String(spec.webrtcPort) },
-    ],
-  }
+  const video = String(spec.webrtcPort)
+  const ports: PortBindings = spec.network
+    ? {
+        [`${video}/udp`]: [{ HostIp: "0.0.0.0", HostPort: video }],
+        [`${video}/tcp`]: [{ HostIp: "0.0.0.0", HostPort: video }],
+      }
+    : {
+        "8080/tcp": [{ HostIp: spec.bindHost, HostPort: String(spec.streamPort) }],
+        [`${spec.commandPort}/tcp`]: [{ HostIp: spec.bindHost, HostPort: String(spec.commandPort) }],
+        [`${video}/udp`]: [{ HostIp: spec.bindHost, HostPort: video }],
+      }
 
   return {
     Image: spec.image,
     name: spec.name,
     Env: spec.env,
     Labels: spec.labels,
-    ExposedPorts: exposedPorts,
+    ExposedPorts: Object.fromEntries(Object.keys(ports).map((port) => [port, {}])),
     HostConfig: {
       Binds: [`${spec.volumeName}:/data/profile`],
       ShmSize: 2 * 1024 * 1024 * 1024,
-      PortBindings: portBindings,
+      PortBindings: ports,
+      ...(spec.network ? { NetworkMode: spec.network } : {}),
       // A ceiling per browser, so one runaway Firefox cannot take the machine.
       // MemorySwap equal to Memory means no swap on top: past the line the
       // container's process is stopped, which the dead-browser check reports.

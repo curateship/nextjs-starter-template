@@ -19,7 +19,8 @@ import {
 import { recordProfileEvent } from "./events"
 import { Refusal } from "./refusal"
 import { promoProfileBackups, promoProfiles } from "./schema"
-import { APP_LABEL, IMAGE, liveSessionRow } from "./session"
+import { browserImage, ensureBrowserImage } from "./image"
+import { liveSessionRow, VOLUME_LABELS } from "./session"
 
 const gzip = promisify(gzipCallback)
 const gunzip = promisify(gunzipCallback)
@@ -212,7 +213,7 @@ async function putBack(
   }
   await dockerRequest(connection, "POST", "/volumes/create", {
     Name: profile.volumeName,
-    Labels: { [APP_LABEL]: "promo" },
+    Labels: VOLUME_LABELS,
   })
   // Docker named the archive's top folder after the one it read, "profile",
   // so it is unpacked one level up and lands back in /data/profile.
@@ -275,13 +276,17 @@ async function withHelper<T>(
   work: (containerId: string) => Promise<T>
 ): Promise<T> {
   const name = `promo-backup-${profile.id.slice(0, 8)}`
+  // The helper borrows the browser image, which on the live server may still
+  // be being built after a deploy; then the job waits for it.
+  await ensureBrowserImage()
+  const image = await browserImage()
   await removeHelper(connection, name)
   const created = await dockerRequest<{ Id?: string }>(
     connection,
     "POST",
     `/containers/create?name=${encodeURIComponent(name)}`,
     {
-      Image: IMAGE,
+      Image: image,
       Entrypoint: ["true"],
       Labels: { "com.systemeverything.promo-helper": "backup" },
       HostConfig: { Binds: [`${profile.volumeName}:/data/profile${readOnly ? ":ro" : ""}`] },

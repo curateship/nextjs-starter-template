@@ -21,19 +21,25 @@ export type BrowserProgramState = {
   seenAt: Date | null
   /** When the copy that checked in last started. */
   startedAt: Date | null
+  /** When that copy started building the browser image, or null when it is not building. */
+  imageBuildingSince: Date | null
 }
 
-/** A copy's check-in: here, and how many jobs it may run side by side. */
+/**
+ * A copy's check-in: here, how many jobs it may run side by side, and
+ * whether it is building the browser image.
+ */
 export async function checkInBrowserProgram(
   id: string,
   lanes: number,
+  imageBuildingSince: Date | null = null,
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ): Promise<void> {
   await db
     .insert(promoBrowserProgram)
-    .values({ id, startedAt: now, seenAt: now, lanes })
-    .onConflictDoUpdate({ target: promoBrowserProgram.id, set: { seenAt: now, lanes } })
+    .values({ id, startedAt: now, seenAt: now, lanes, imageBuildingSince })
+    .onConflictDoUpdate({ target: promoBrowserProgram.id, set: { seenAt: now, lanes, imageBuildingSince } })
 }
 
 /** A copy stopped cleanly, so it no longer counts as running. */
@@ -57,14 +63,21 @@ export async function readBrowserProgram(
   now: Date = new Date()
 ): Promise<BrowserProgramState> {
   const [row] = await db
-    .select({ seenAt: promoBrowserProgram.seenAt, startedAt: promoBrowserProgram.startedAt })
+    .select({
+      seenAt: promoBrowserProgram.seenAt,
+      startedAt: promoBrowserProgram.startedAt,
+      imageBuildingSince: promoBrowserProgram.imageBuildingSince,
+    })
     .from(promoBrowserProgram)
     .orderBy(desc(promoBrowserProgram.seenAt))
     .limit(1)
-  if (!row) return { running: false, seenAt: null, startedAt: null }
+  if (!row) return { running: false, seenAt: null, startedAt: null, imageBuildingSince: null }
+  const running = now.getTime() - row.seenAt.getTime() < PROGRAM_STALE_MS
   return {
-    running: now.getTime() - row.seenAt.getTime() < PROGRAM_STALE_MS,
+    running,
     seenAt: row.seenAt,
     startedAt: row.startedAt,
+    // A copy that stopped checking in is not building anything.
+    imageBuildingSince: running ? row.imageBuildingSince : null,
   }
 }

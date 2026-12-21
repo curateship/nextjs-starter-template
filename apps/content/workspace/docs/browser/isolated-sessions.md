@@ -95,8 +95,10 @@ sits on UTC.
 
 ## How code drives it
 
-The container runs a small server on a port bound to this machine only, and it
-accepts named instructions and nothing else. Reddit's are:
+The container runs a small server on its command port, and it accepts named
+instructions and nothing else. On a Mac the port is published on this machine
+only; on the live server it is reached by the container's name on a private
+Docker network ("On the live server" below). Reddit's are:
 
 - **what it can see** — signed in as whom, and whether a challenge is in the way.
   Goes to Reddit's front page to find out.
@@ -212,9 +214,11 @@ the browser answers: the browser program to pick the job up, then the container.
 **Nobody types the window's password.** The stream asks for a name and a password
 before it shows anything, and Neko's own page reads both from `?usr=` and `?pwd=`
 in its address. The window is handed that address. The password is new every
-time the browser opens, only works on this computer, and is stored on the
-session row encrypted with the shell's `encryptSecret`, because the dashboard is
-not the program that opened the browser.
+time the browser opens and is stored on the session row encrypted with the
+shell's `encryptSecret`, because the dashboard is not the program that opened
+the browser. On a Mac the address is the stream's own port on this computer,
+with the real password in it. On the live site the password in the address is
+only a stand-in and the real one never reaches the page (below).
 
 **A cold start takes a while.** The image has to come up, Neko has to bring up a
 display, and Camoufox has to launch a patched Firefox on it: between 30 and 90
@@ -393,3 +397,133 @@ With one owner there is no other program's browser to close by mistake.
 
 The shared loop keeps only the quick jobs: re-testing a proxy every ten minutes,
 and the three browser checks above, none of which needs a key.
+
+## On the live server
+
+A profile's browser opens on content.barelycompany.com the same way it opens on
+a Mac. Tyler, 14 Dec 2026: "it doesnt make sense to use browser on my mac".
+The browsers run on server1, the window shows inside Content, and a person can
+take control, type and sign in, for example to make an email through the
+profile's own proxy.
+
+**Content Browser is a third Content app** on server1, beside Content Web and
+Content Worker (Tyler: "server1"). It is the browser program above, built from
+Content's own `docker/program/Dockerfile`, and exactly one copy runs. It
+reaches the server's Docker through `/var/run/docker.sock`, mounted in by
+Coolify, and it has the live database and the same encryption key as Content
+Web, because it writes the window's password on the session row and Content
+Web reads it.
+
+**One switch says where browsers run.** `PROMO_BROWSER_NETWORK` names the
+Docker network the browsers join, `coolify` on server1, and both live apps get
+it (`src/server/browser/placement.ts`). On a Mac it is not set and nothing has
+changed: ports on 127.0.0.1, the window on the stream's own port.
+
+| | On a Mac | On server1 |
+| --- | --- | --- |
+| A browser's command port | published on 127.0.0.1 | reached by its container's name, never published |
+| The window | the stream's own port on this computer | `/browser-window/<session>/` on Content's address |
+| The video port | published on 127.0.0.1 | published on the server's public address, UDP and TCP |
+| Idle, dead and leftover browsers | Content Web's ticker | Content Browser, every 15 seconds |
+| A deleted profile's cookies | removed by Content Web at once | removed by Content Browser on its next pass |
+| The browser image | built by hand (`docker build -t promo-browser:latest docker/browser`) | built by Content Browser |
+
+**A deploy restarts it.** Browsers already open keep running and their
+windows keep working, because the window needs only the password on the
+session row. The new copy holds no command key for them, so the next job for
+one of those profiles closes it and opens a fresh one on the same cookies,
+and one nobody uses still closes after an hour.
+
+**What it can reach.** Content Browser runs as root with the server's Docker,
+which is the same as root on server1, and it also serves the windows to the
+internet. A flaw in the window's server would therefore be a flaw on the
+whole server, which is why it checks the sign-in before anything else and
+passes nothing on but Neko's own page.
+
+The network is shared with every app on server1, so a container on it could
+knock on a browser. What keeps it out is what kept everything out on a Mac:
+the command key, which lives only in Content Browser's memory, and Neko's
+password, which is new at every open.
+
+### The window, through Content's own address
+
+Tyler, 14 Dec 2026: "Content's own address". The window opens at
+`/browser-window/<session id>/` on content.barelycompany.com, and Content
+Browser serves it (`src/server/browser/window-gateway.ts`). Content Web cannot:
+the picture and the keyboard travel over a websocket, and passing one on from
+Content Web would mean changing the shell every app shares (Tyler, 20 Dec
+2026: "Content Browser").
+
+- **Who gets through.** Every request, the websocket included, needs Content's
+  sign-in cookie, of an admin who owns that browser's profile, and the browser
+  has to be running. Somebody signed out is sent to Content's sign-in page.
+  Anybody else, another admin included, gets "Not found". Nobody ever sees
+  Neko's own sign-in page.
+- **The password never reaches the page.** The address carries `pwd=content`,
+  a stand-in, because Neko's page only signs in by itself when it has a
+  password. Neko's page sends it back when it opens its websocket, and the
+  window's server swaps it for the real password on the way to the browser.
+  Copying the address gives nobody anything.
+- **Content's cookie never reaches Neko.** It is taken off every request
+  before it goes to the browser.
+- **A websocket from another site is refused,** even with the owner's cookie:
+  it has to come from a page on the same address.
+- **When a viewer leaves, both connections close.** Node keeps a server's
+  connection open after the other side finishes, so the window's server ends
+  both sides as soon as either goes.
+- **Where the browser is** comes from the session row, never from the
+  address.
+
+Coolify sends `content.barelycompany.com/browser-window/...` to Content
+Browser and everything else to Content Web, because the longer route wins.
+
+### The picture
+
+The video does not go through Content: it goes straight from the browser to
+the viewer's computer, which is why it needs a port of its own.
+
+- Each browser's video port, 9900, 9901 and 9902 for three browsers, is
+  published on server1's public address for UDP, and the same number for TCP
+  (`NEKO_WEBRTC_TCPMUX`), so a network that blocks UDP still gets a picture.
+- Neko is told server1's address, 185.55.243.241 (`PROMO_BROWSER_PUBLIC_IP`,
+  set as `NEKO_WEBRTC_NAT1TO1`), because that is where a viewer's computer
+  sends its packets.
+- Nothing else of a browser is on the server's address.
+- The video port only carries the picture. Joining it takes the keys Neko
+  hands out over the signed-in websocket.
+
+### The image, built on the server
+
+Tyler, 20 Dec 2026: "Build on server1". Nothing is published to a registry
+(`src/server/browser/image.ts`).
+
+- **Content Browser carries `docker/browser/`** and builds the image itself,
+  with Docker's own `docker build`. The image is named from its files
+  (`content-browser:<12 characters>`), so a deploy that changed any of them
+  names an image that is not there yet and builds it, and a deploy that
+  changed none builds nothing.
+- **It builds when it starts.** A cold build takes about ten minutes. An Open
+  pressed meanwhile goes back on the queue untried every 30 seconds, and the
+  window says "The server is building the browser after an update". The
+  program writes when its build started on its check-in row
+  (`promo_browser_program.image_building_since`, `drizzle/0318`), which is how
+  the window knows.
+- **A failed build is not started again for ten minutes.** Jobs in that time
+  fail with the reason ("The browser image could not be built on the server
+  (...)"), rather than a build starting every 30 seconds all night. The whole
+  build is in Content Browser's log.
+- **The nightly clean-up leaves it.** Coolify removes, at midnight UTC, every
+  image no container uses, and with no browser open the image would be one.
+  So a keeper container, `content-browser-keeper`, runs on the image doing
+  nothing (`sleep`, 32MB, no network). When the image changes, the keeper
+  moves to the new one, and the old image goes in that night's clean-up.
+- **Cookies are safe from the clean-up.** It keeps unused volumes, which is
+  what a closed profile's cookie volume is (`delete_unused_volumes` is off on
+  server1, checked 20 Dec 2026).
+
+### The limits on server1
+
+The same as on a Mac: 3 browsers open at once (the saved Settings value is
+the one used), 2,560MB and one processor each, so at most 7.5GB of server1's
+32GB. A fourth Open says the limit message. A browser nobody used for an hour
+still closes on its own.

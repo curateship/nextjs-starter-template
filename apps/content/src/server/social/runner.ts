@@ -10,6 +10,7 @@ import { heldBy } from "@/server/browser/proxy-hold"
 import { Refusal } from "@/server/browser/refusal"
 import { promoProfiles } from "@/server/browser/schema"
 import { backupProfile, restoreProfile } from "@/server/browser/backups"
+import { BrowserImageNotReady, IMAGE_RECHECK_MS } from "@/server/browser/image"
 import { deleteProfileSignIn } from "@/server/browser/profiles"
 import { runSiteCheck } from "@/server/browser/site-check"
 import {
@@ -160,6 +161,13 @@ export async function runOneJob(
   } catch (error) {
     if (error instanceof PutBack) {
       await putJobBack(job.id, claimToken, error.change, db)
+      return { did: "put back", kind: job.kind, jobId: job.id, why: error.message }
+    }
+    // The live server is still building the browser image after a deploy.
+    // Nothing ran, so the job waits for it untried instead of holding a lane
+    // for ten minutes (`src/server/browser/image.ts`).
+    if (error instanceof BrowserImageNotReady) {
+      await putJobBack(job.id, claimToken, { runAfter: new Date(Date.now() + IMAGE_RECHECK_MS) }, db)
       return { did: "put back", kind: job.kind, jobId: job.id, why: error.message }
     }
     const message = error instanceof Error ? error.message : String(error)

@@ -68,7 +68,7 @@ describe("sending a comment", () => {
     await client.close()
   })
 
-  const target = { port: 1, token: "t" }
+  const target = { host: "127.0.0.1", port: 1, token: "t" }
 
   it("records the comment and marks the post replied to", async () => {
     sendToReddit.mockResolvedValue({ commentUrl: "https://reddit.com/x/comment/1", visit: null })

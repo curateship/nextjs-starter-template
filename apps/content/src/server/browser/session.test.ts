@@ -66,7 +66,7 @@ const {
   markDeadSessions,
   removeOrphanContainers,
   stopSession,
-  streamWindow,
+  windowUrl,
 } = await import("./session")
 
 /**
@@ -326,6 +326,56 @@ describe("looking after the browsers", () => {
     expect(options.HostConfig.NanoCpus).toBe(1e9)
   })
 
+  it("publishes a Mac's three ports on 127.0.0.1 and reaches the browser there", async () => {
+    dockerThatStarts()
+
+    const live = await ensureSession(userId, profileId, db)
+
+    const options = docker.mock.calls.find(([, , path]) => path.startsWith("/containers/create"))?.[3] as {
+      Env: string[]
+      HostConfig: { PortBindings: Record<string, Array<{ HostIp: string }>>; NetworkMode?: string }
+    }
+    expect(Object.keys(options.HostConfig.PortBindings).sort()).toEqual(["7900/tcp", "8080/tcp", "9900/udp"])
+    expect(Object.values(options.HostConfig.PortBindings).flat().every((each) => each.HostIp === "127.0.0.1")).toBe(true)
+    expect(options.HostConfig.NetworkMode).toBeUndefined()
+    expect(options.Env).toContain("NEKO_WEBRTC_NAT1TO1=127.0.0.1")
+    expect(live.target.host).toBe("127.0.0.1")
+  })
+
+  it("on the live server joins the network, publishes only the video port, and is reached by name", async () => {
+    vi.stubEnv("PROMO_BROWSER_NETWORK", "coolify")
+    vi.stubEnv("PROMO_BROWSER_PUBLIC_IP", "185.55.243.241")
+    try {
+      dockerThatStarts()
+
+      const live = await ensureSession(userId, profileId, db)
+
+      const [, , path, body] = docker.mock.calls.find(([, , each]) => each.startsWith("/containers/create"))!
+      const options = body as {
+        Env: string[]
+        HostConfig: { PortBindings: Record<string, Array<{ HostIp: string; HostPort: string }>>; NetworkMode?: string }
+      }
+      expect(options.HostConfig.NetworkMode).toBe("coolify")
+      expect(options.HostConfig.PortBindings).toEqual({
+        "9900/udp": [{ HostIp: "0.0.0.0", HostPort: "9900" }],
+        "9900/tcp": [{ HostIp: "0.0.0.0", HostPort: "9900" }],
+      })
+      expect(options.Env).toEqual(
+        expect.arrayContaining([
+          "NEKO_WEBRTC_UDPMUX=9900",
+          "NEKO_WEBRTC_TCPMUX=9900",
+          "NEKO_WEBRTC_NAT1TO1=185.55.243.241",
+        ])
+      )
+      const name = `promo-browser-${live.id.slice(0, 8)}`
+      expect(path).toBe(`/containers/create?name=${name}`)
+      expect(live.target).toMatchObject({ host: name, port: 7900 })
+    } finally {
+      vi.unstubAllEnvs()
+      vi.stubEnv("CUSTOM_SHELL_SECRET_ENCRYPTION_KEY", "a key for these tests only")
+    }
+  })
+
   it("moves to the next ports when Docker says one is taken, leaving no failed run behind", async () => {
     let starts = 0
     docker.mockImplementation(async (_connection, method, path) => {
@@ -487,10 +537,16 @@ describe("looking after the browsers", () => {
     expect(docker).not.toHaveBeenCalled()
   })
 
-  it("hands a dashboard the window's address and its password from the row", () => {
-    expect(
-      streamWindow({ streamPort: 8901, streamPasswordEncrypted: encryptSecret("watch-me") })
-    ).toEqual({ streamUrl: "http://127.0.0.1:8901/", streamPassword: "watch-me" })
-    expect(streamWindow({ streamPort: 8901, streamPasswordEncrypted: "" })).toBeNull()
+  it("hands a Mac's window its own port with the real password in it", () => {
+    const row = { id: "0b0c3b8e-1111-4222-8333-944455556666", streamPort: 8901, streamPasswordEncrypted: encryptSecret("watch-me") }
+    expect(windowUrl(row, { where: "this machine" })).toBe("http://127.0.0.1:8901/?usr=promo&pwd=watch-me")
+    expect(windowUrl({ ...row, streamPasswordEncrypted: "" }, { where: "this machine" })).toBeNull()
+  })
+
+  it("hands the live site's window Content's own address, with a stand-in password", () => {
+    const row = { id: "0b0c3b8e-1111-4222-8333-944455556666", streamPort: 8901, streamPasswordEncrypted: encryptSecret("watch-me") }
+    const url = windowUrl(row, { where: "network", network: "coolify", publicIp: "185.55.243.241" })
+    expect(url).toBe("/browser-window/0b0c3b8e-1111-4222-8333-944455556666/?usr=promo&pwd=content")
+    expect(url).not.toContain("watch-me")
   })
 })

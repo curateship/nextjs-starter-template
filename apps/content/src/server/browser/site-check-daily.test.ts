@@ -30,7 +30,7 @@ describe("the daily site check", () => {
     userId = (await insertUser(db, { role: "admin" })).id
     profileId = await createProfile(userId, { name: "Main" }, db)
     await db.insert(promoBrowserSessions).values({ id: uuid(), userId, profileId, status: "running" })
-    vi.mocked(session.findLiveSession).mockResolvedValue({ id: "s", profileId, target: { port: 1, token: "t" } })
+    vi.mocked(session.findLiveSession).mockResolvedValue({ id: "s", profileId, target: { host: "127.0.0.1", port: 1, token: "t" } })
   })
 
   afterEach(async () => {

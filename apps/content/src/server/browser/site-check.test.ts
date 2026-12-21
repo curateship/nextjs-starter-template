@@ -74,7 +74,7 @@ describe("checking what a site sees", () => {
       timezone: "Europe/London",
     })
 
-    await runSiteCheck(userId, id, { port: 1, token: "t" }, db)
+    await runSiteCheck(userId, id, { host: "127.0.0.1", port: 1, token: "t" }, db)
 
     const [profile] = await db.select().from(promoProfiles)
     expect(profile.siteCheckedAt).toBeInstanceOf(Date)
@@ -92,7 +92,7 @@ describe("checking what a site sees", () => {
     const id = await createProfile(userId, { name: "Main" }, db)
     await db.update(promoProfiles).set({ fingerprint: { id: "machine-1", renew: true } })
 
-    await runSiteCheck(userId, id, { port: 1, token: "t" }, db)
+    await runSiteCheck(userId, id, { host: "127.0.0.1", port: 1, token: "t" }, db)
 
     const [profile] = await db.select().from(promoProfiles)
     expect(profile.fingerprint).toMatchObject({ id: "machine-1", renew: true })
@@ -103,6 +103,6 @@ describe("checking what a site sees", () => {
     const other = (await insertUser(db, { role: "admin" })).id
     const id = await createProfile(other, { name: "Theirs" }, db)
 
-    await expect(runSiteCheck(userId, id, { port: 1, token: "t" }, db)).rejects.toThrow("does not exist")
+    await expect(runSiteCheck(userId, id, { host: "127.0.0.1", port: 1, token: "t" }, db)).rejects.toThrow("does not exist")
   })
 })

@@ -161,9 +161,9 @@ describe("warming up a new account", () => {
     const [row] = await db.select().from(promoAccounts).where(eq(promoAccounts.id, accountId))
 
     // Two today, from the random draw.
-    await runWarmUp(userId, row, { port: 1, token: "t" }, db, () => 0.9)
+    await runWarmUp(userId, row, { host: "127.0.0.1", port: 1, token: "t" }, db, () => 0.9)
 
-    expect(warmUpVisit).toHaveBeenCalledWith({ port: 1, token: "t" }, { subreddits: ["startups", "smallbusiness"] })
+    expect(warmUpVisit).toHaveBeenCalledWith({ host: "127.0.0.1", port: 1, token: "t" }, { subreddits: ["startups", "smallbusiness"] })
     const [saved] = await db.select().from(promoAccounts).where(eq(promoAccounts.id, accountId))
     expect([...saved.joinedSubreddits].sort()).toEqual(["saas", "smallbusiness", "startups"])
   })

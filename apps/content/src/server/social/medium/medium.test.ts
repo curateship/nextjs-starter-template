@@ -66,8 +66,8 @@ const { mediumSpend } = await import("./cost")
 const { queueMediumSignIn } = await import("./sign-in")
 const drafts = await import("./drafts")
 
-const target = { port: 7900, token: "key" }
-const readerTarget = { port: 7901, token: "reader-key" }
+const target = { host: "127.0.0.1", port: 7900, token: "key" }
+const readerTarget = { host: "127.0.0.1", port: 7901, token: "reader-key" }
 const DAY = 86_400_000
 
 /** Waking hours around now, UTC, so a test is awake whenever it runs. */

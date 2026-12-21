@@ -67,7 +67,7 @@ describe("a phone comment's link", () => {
       { author: "someone", text: "We keep it in one board.", score: 1, permalink: "https://www.reddit.com/r/productivity/comments/1abc234/a_post/copy1/" },
       { author: "promo_tester", text: "We keep it in one board.", score: 1, permalink: "https://www.reddit.com/r/productivity/comments/1abc234/a_post/new1/" },
     ]
-    const target = { port: 1, token: "t" }
+    const target = { host: "127.0.0.1", port: 1, token: "t" }
     expect(await findCommentLink(userId, { commentId }, target, db)).toBe(
       "https://www.reddit.com/r/productivity/comments/1abc234/a_post/new1/"
     )
@@ -78,10 +78,10 @@ describe("a phone comment's link", () => {
 
   it("fails, to be tried again, when Reddit does not show it yet", async () => {
     thread.replies = []
-    await expect(findCommentLink(userId, { commentId }, { port: 1, token: "t" }, db)).rejects.toThrow(
+    await expect(findCommentLink(userId, { commentId }, { host: "127.0.0.1", port: 1, token: "t" }, db)).rejects.toThrow(
       "The reader did not find u/Promo_Tester's comment among the post's newest 50 replies yet."
     )
-    await expect(findCommentLink(userId, { commentId }, { port: 1, token: "t" }, db)).rejects.toBeInstanceOf(TryAgainLater)
+    await expect(findCommentLink(userId, { commentId }, { host: "127.0.0.1", port: 1, token: "t" }, db)).rejects.toBeInstanceOf(TryAgainLater)
   })
 
   it("compares the words without spacing or case, and only their start", () => {
