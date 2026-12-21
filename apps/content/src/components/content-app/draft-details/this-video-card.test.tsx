@@ -21,13 +21,13 @@ import type { VideoDraftDetails } from "@/lib/content-app/draft-details"
 let root: Root | null = null
 let host: HTMLDivElement | null = null
 
-function draw(node: React.ReactNode, guest = false) {
+function draw(node: React.ReactNode, guest = false, where: "editor" | "content" = "editor") {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
   act(() =>
     root?.render(
-      <DraftPlaceProvider value={{ where: "editor", card: "panel", guest, showVideo: () => undefined }}>{node}</DraftPlaceProvider>
+      <DraftPlaceProvider value={{ where, card: "panel", guest, showVideo: () => undefined }}>{node}</DraftPlaceProvider>
     )
   )
 }
@@ -53,6 +53,7 @@ const details = {
   saved: null,
   exports: { jobs: [], sharedIds: [] },
   wentOut: [],
+  thumbnails: [],
   fromRun: { runId: "run-1", flowName: "Transcript to video" },
 } as unknown as VideoDraftDetails
 
@@ -87,27 +88,72 @@ describe("the flow that made a video", () => {
   })
 })
 
-// Tyler, 20 Dec 2026: "Move the status card into the video card", and "Remove the what ai made card and move under
-// here in the video card", of AI spent.
-describe("Status and What AI made in the Video card", () => {
-  const ready = { id: "e1", title: "Yonge Street walk", status: "ready", ai_parts: [], ai_hand_edited: false }
+// Tyler's picture, 21 Dec 2026: "revamp video card".
+describe("the Video card's parts", () => {
+  const ready = { id: "e1", title: "Yonge Street walk", status: "ready", duration_ms: 30_000, ai_parts: [], ai_hand_edited: false }
   const exported = { ...details, exports: { ...details.exports, ready } } as unknown as VideoDraftDetails
-  const spend = { total_cents: 12, limit_cents: null, project_total_cents: 40, by_tool: [] }
-  const headings = () => [...document.querySelectorAll("section[aria-label]")].map((each) => each.getAttribute("aria-label"))
+  const spend = { total_cents: 12, limit_cents: null, project_total_cents: 40, by_tool: [{ label: "Voiceover", cents: 12 }] }
+  const parts = () => [...document.querySelectorAll("section[aria-label]")].map((each) => each.getAttribute("aria-label"))
+  const text = () => document.body.textContent ?? ""
 
-  it("sits after the facts, with What AI made under AI spent, in the editor too", () => {
-    draw(<ThisVideoCard details={exported} live={null} sounds={[]} spend={spend} status={<p>Exported, not posted.</p>} />)
-    expect(headings()).toEqual(["Status", "Music and voices", "AI spent", "What AI made"])
-    expect(document.querySelector("section[aria-label=Status]")?.textContent).toContain("Exported, not posted.")
+  it("plays the export on Content, says where it stands and when it changed, and has Edit and Download", () => {
+    draw(<ThisVideoCard details={exported} live={null} sounds={[]} spend={spend} />, false, "content")
+    // The export's own length, not the video's minute.
+    expect(document.querySelector("button[aria-label=Play]")?.textContent).toBe("0:30")
+    expect(text()).toContain("Exported, not posted")
+    expect(text()).toContain("Edited just now")
+    expect([...document.querySelectorAll("button")].some((each) => each.textContent === "Edit")).toBe(true)
+    expect(document.querySelector("a[download]")?.textContent).toBe("Download")
+    expect(parts()).toEqual(["Facts", "Music and voices", "AI"])
   })
 
-  it("leaves both out for a video with no status given and no finished export", () => {
-    draw(<ThisVideoCard details={details} live={null} sounds={[]} spend={spend} />)
-    expect(headings()).toEqual(["Music and voices", "AI spent"])
+  it("has no player, buttons or standing in the editor, which has them itself, and still says when it changed", () => {
+    draw(<ThisVideoCard details={exported} live={null} sounds={[]} spend={spend} />)
+    expect(document.querySelector("video")).toBeNull()
+    expect(document.querySelector("a[download]")).toBeNull()
+    expect(text()).not.toContain("Exported, not posted")
+    expect(text()).toContain("Edited just now")
   })
 
-  it("keeps What AI made for a guest, who has no AI spent", () => {
-    draw(<ThisVideoCard details={exported} live={null} sounds={[]} spend={null} />, true)
-    expect(headings()).toEqual(["Music and voices", "What AI made"])
+  it("keeps a finished video's posts and drafts in a part of their own, and says its copy's words", () => {
+    draw(
+      <ThisVideoCard details={exported} live={null} sounds={[]} spend={spend} status={{ words: "Posted to YouTube", more: <p>YouTube as Sam</p> }} />,
+      false,
+      "content"
+    )
+    expect(text()).toContain("Posted to YouTube")
+    expect(text()).not.toContain("not posted")
+    expect(parts()).toEqual(["Status", "Facts", "Music and voices", "AI"])
+  })
+
+  it("says there is none with no music, and lists each sound otherwise", () => {
+    draw(<ThisVideoCard details={details} live={null} sounds={[]} spend={null} />)
+    expect(document.querySelector("section[aria-label='Music and voices']")?.textContent).toBe("Music and voicesNone in this video")
+    act(() => root?.unmount())
+    host?.remove()
+    draw(<ThisVideoCard details={details} live={null} sounds={[{ clipId: "s1", name: "Rain", startMs: 5_000 }]} spend={null} />)
+    expect(document.querySelector("section[aria-label='Music and voices']")?.textContent).toBe("Music and voices1 in this videoRain0:05")
+  })
+
+  it("has what AI made and what was spent under AI, by tool too", () => {
+    draw(<ThisVideoCard details={exported} live={null} sounds={[]} spend={spend} />)
+    const ai = document.querySelector("section[aria-label=AI]")?.textContent ?? ""
+    expect(ai).toContain("Nothing here was made by AI.")
+    expect(ai).toContain("Video spend$0.12")
+    expect(ai).toContain("Project spend$0.40")
+    expect(ai).toContain("LimitNone")
+    expect(ai).toContain("Voiceover$0.12")
+  })
+
+  it("shows a guest what AI made and no spend, and no AI part before the first export", () => {
+    draw(<ThisVideoCard details={exported} live={null} sounds={[]} spend={null} />, true, "content")
+    expect(parts()).toEqual(["Facts", "Music and voices", "AI"])
+    expect(text()).not.toContain("spend")
+    // A guest is never told where it went out.
+    expect(text()).not.toContain("not posted")
+    act(() => root?.unmount())
+    host?.remove()
+    draw(<ThisVideoCard details={details} live={null} sounds={[]} spend={null} />, true)
+    expect(parts()).toEqual(["Facts", "Music and voices"])
   })
 })

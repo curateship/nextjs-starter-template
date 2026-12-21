@@ -60,6 +60,62 @@ export function FactRows({ rows }: { rows: [string, React.ReactNode][] }) {
 }
 
 /**
+ * One part of a card in a grey box of its own, such as a video's facts
+ * (Tyler's picture, 21 Dec 2026: "revamp video card again").
+ */
+export function CardTile({ label, children }: { label?: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={label} className="@container grid grid-cols-[minmax(0,1fr)] gap-3 rounded-lg bg-muted/50 p-3.5">
+      {children}
+    </section>
+  )
+}
+
+/**
+ * Short facts three across, each name small over its value. In a panel at its
+ * narrowest they go two across under the first, which is the longest, such as
+ * "3840 × 2160". Drawn inside `CardTile`, whose width it goes by.
+ */
+export function FactGrid({ facts }: { facts: [string, React.ReactNode][] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-2 gap-y-3.5 @[14rem]:grid-cols-[1.3fr_1fr_0.65fr]">
+      {facts.map(([label, value]) => (
+        <div key={label} className="grid min-w-0 content-start gap-0.5 first:col-span-2 @[14rem]:first:col-span-1">
+          <dt className="text-xs text-muted-foreground">{label}</dt>
+          <dd className="text-sm leading-snug font-medium break-words tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** Rows under a heading: the name muted, its value dark at the right. */
+export function MutedRows({ rows, label }: { rows: [string, React.ReactNode][]; label?: string }) {
+  return (
+    <dl className="grid gap-2 text-sm" aria-label={label}>
+      {rows.map(([name, value]) => (
+        <div key={name} className="flex min-w-0 items-baseline justify-between gap-3">
+          <dt className="text-muted-foreground">{name}</dt>
+          <dd className="text-right font-medium tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/**
+ * A card's two buttons side by side whenever both fit, about 264px, and one
+ * above the other below that, as at the panel's narrowest, about 170px (Tyler,
+ * 7 Dec 2026: "why does it need 2 row"). One alone takes the whole width.
+ */
+export function CardButtons({ children }: { children: React.ReactNode }) {
+  return <div className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2">{children}</div>
+}
+
+/** A button in `CardButtons`: full width, and a label wraps rather than runs past its button. */
+export const WIDE_CARD_BUTTON = "h-auto min-h-9 w-full min-w-0 py-1.5 whitespace-normal"
+
+/**
  * A button inside one of the cards. The editor's panel can be 197px wide, so
  * a long label wraps rather than pushing the card past the edge of the
  * screen, as the ban card's buttons do.

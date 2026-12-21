@@ -167,6 +167,14 @@ export function standingWords(exports: DraftExports, wentOut: DraftArchiveCopy[]
   return null
 }
 
+/** The same without its day, for the Video card, which has when it was edited beside it. */
+export function shortStandingWords(exports: DraftExports, wentOut: DraftArchiveCopy[], guest: boolean): string | null {
+  const standing = draftStanding(exports, wentOut)
+  if (standing.kind === "posted") return `Posted to ${networkNames(standing.networks)}`
+  if (standing.kind === "exported") return guest ? "Exported" : "Exported, not posted"
+  return null
+}
+
 /**
  * The Archive copy of a video's newest export that Post to YouTube opens New
  * post with (Features/08 Part 6): in the video's own project, a video, fully

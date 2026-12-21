@@ -33,7 +33,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   worked out from exports and posts.
 - [draft-panel.md](draft-panel.md) — a draft's right panel, the same cards
   on a project's Content tab and in its editor with nothing picked: where it
-  stands, the export playing at the foot of This video, the Thumbnail card,
+  stands, the export playing at the top of the Video card, the Thumbnail card,
   exports, where it went out, AI made, sounds, the ⋮ with its share link,
   languages and route,
   and the carousel and thumbnail cards.

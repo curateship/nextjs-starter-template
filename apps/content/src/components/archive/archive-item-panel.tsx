@@ -26,8 +26,8 @@ import { MenuAction } from "@/components/shared/folding-menu"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu, type MySettingsTab } from "@/components/shared/notes/tabbed-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
-import { FactRows } from "@/components/content-app/draft-details/draft-card"
-import { CardPlayer } from "@/components/content-app/draft-details/video-thumbnail-card"
+import { CardTile, FactGrid } from "@/components/content-app/draft-details/draft-card"
+import { CardPlayer, StandingLine } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { MoveToRow } from "@/components/content-app/draft-details/move-to-row"
 import { moveProjectVideos } from "@/lib/api/video/project-videos"
 import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
@@ -64,6 +64,7 @@ import {
 import { writeArchiveCaptions } from "@/lib/api/archive/posting"
 import { ARCHIVE_KIND_LABELS, BIN_DAYS, CAPTION_NETWORKS, fileSizeText, type ArchiveItemKind, type CaptionNetwork } from "@/lib/archive/items"
 import { formatDate } from "@/lib/format/format-time"
+import { networkNames } from "@/lib/content-app/draft-details"
 import { archiveItemStatus, CONTENT_STATUS_LABELS } from "@/lib/video/project-videos"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { CAPTION_MAX, captionProblem } from "@/lib/social/phone-apps"
@@ -80,6 +81,9 @@ const KIND_ICONS: Record<ArchiveItemKind, React.ComponentType<{ className?: stri
 }
 
 type Item = ArchiveItemView & { canDownload: boolean }
+
+/** A video copy's status for its Video card: where it stands in a few words, then its posts, drafts and views when it has any. */
+export type CopyStatus = { words: string; more: React.ReactNode }
 
 /**
  * The right panel of the Archive (`workspace/docs/archive.md`): the open
@@ -113,9 +117,9 @@ export function ArchiveItemPanel({
    * A finished video's or carousel's own cards (`FinishedDraftPanel`), given the copy on show; without them a video
    * has the Video card of what its file says (`FileVideoCard`). A video's are given
    * its status too, which goes in its Video card (Tyler, 20 Dec 2026: "Move the status card into the video card");
-   * null for a carousel, whose Status card is above them.
+   * nothing for a carousel, whose Status card is above them.
    */
-  cards?: (copy: ArchiveItemView, status: React.ReactNode) => React.ReactNode
+  cards?: (copy: ArchiveItemView, status: CopyStatus | undefined) => React.ReactNode
   /** More of the ⋮'s actions, after Open in the editor, for a card with an editor behind it. */
   menuActions?: (close: () => void) => React.ReactNode
   /** More of the ⋮'s tabs, last, such as a walk's Route. */
@@ -170,9 +174,10 @@ export function ArchiveItemPanel({
   }
 
   const shown = item && item.id === shownId ? item : null
-  const status = shown ? <StatusLines item={shown} canManage={canManage} onDrafts={(drafts) => setItem({ ...shown, drafts })} /> : null
+  const lines = shown ? <StatusLines item={shown} canManage={canManage} onDrafts={(drafts) => setItem({ ...shown, drafts })} /> : null
   // Every video has its status in its Video card; a carousel and a picture have a Status card.
   const isVideo = shown?.kind === "video"
+  const status = shown && isVideo ? { words: standsAs(shown), more: hasStatusLines(shown, canManage) ? lines : null } : undefined
   const Icon = shown ? KIND_ICONS[shown.kind] : FilmIcon
   return (
     <CoveredPanel>
@@ -250,13 +255,14 @@ export function ArchiveItemPanel({
                   <p className="text-sm whitespace-pre-wrap">{shown.caption}</p>
                 </PanelCard>
               ) : null}
-              {isVideo && !cards ? <FileVideoCard item={shown} status={status} /> : null}
+              {status && !cards ? <FileVideoCard item={shown} status={status} /> : null}
               {isVideo ? null : (
                 <PanelCard icon={<SendIcon />} storageId="promo-archive-posted" title="Status" badge={shown.posts.length ? shown.posts.length : undefined}>
-                  {status}
+                  {shown.posts.length ? null : <p className="text-sm text-muted-foreground">{standsAs(shown)}.</p>}
+                  {hasStatusLines(shown, canManage) ? lines : null}
                 </PanelCard>
               )}
-              {cards?.(shown, isVideo ? <div>{status}</div> : null)}
+              {cards?.(shown, status)}
             </div>
           </div>
         )}
@@ -292,35 +298,44 @@ function factRows(item: Item): [string, string][] {
 }
 
 /**
- * The Video card of a video with no editor behind it here, such as an upload:
- * what its file says, its status, then the file playing with Download under
- * it, in the order of an editor video's (`ThisVideoCard`; Tyler, 20 Dec 2026,
- * picking the same Video card for uploads). They share one fold.
+ * The Video card of a video with no editor behind it here, such as an upload,
+ * laid out as an editor video's is (`ThisVideoCard`; Tyler, 20 Dec 2026,
+ * picking the same Video card for uploads): the file playing, where it stands
+ * and when it was added, Download, then what its file says. They share one
+ * fold.
  */
-function FileVideoCard({ item, status }: { item: Item; status: React.ReactNode }) {
-  const facts = new Map(factRows(item))
-  const rows: [string, React.ReactNode][] = [
-    ["Shape", facts.get("Shape")],
+function FileVideoCard({ item, status }: { item: Item; status: CopyStatus }) {
+  const known = new Map(factRows(item))
+  const facts: [string, React.ReactNode][] = [
     // Size is the picture's, as on an editor video's card, so the file's is named.
     ["Size", item.width && item.height ? `${item.width} × ${item.height}` : ""],
-    ["Length", facts.get("Length")],
-    ["File size", facts.get("Size")],
-    ["Language", facts.get("Language")],
-    ["Subtitles", facts.get("Subtitles")],
-    ["Came from", facts.get("Came from")],
-    ["Added", formatDate(item.createdAt)],
+    ["Shape", known.get("Shape")],
+    ["Length", known.get("Length")],
+    ["File size", known.get("Size")],
+    ["Language", known.get("Language")],
+    ["Subtitles", known.get("Subtitles")],
+    ["Came from", known.get("Came from")],
   ]
+  const line = <StandingLine standing={status.words} when={`Added ${formatDate(item.createdAt)}`} />
   return (
     <PanelCard icon={<ClapperboardIcon />} storageId="draft-this-video" title="Video">
-      <div className="grid gap-2">
-        <FactRows rows={rows.filter(([, value]) => value)} />
-        <section className="grid gap-2" aria-label="Status">
-          <p className="text-sm font-medium">Status</p>
-          <div>{status}</div>
-        </section>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
         {item.status !== "copying" && item.fileUrl ? (
-          <CardPlayer id={item.id} src={item.fileUrl} poster={item.coverUrl || undefined} download={item.canDownload ? item.fileUrl : null} />
-        ) : null}
+          <CardPlayer
+            id={item.id}
+            src={item.fileUrl}
+            poster={item.coverUrl || undefined}
+            durationMs={item.durationMs}
+            download={item.canDownload ? item.fileUrl : null}
+            line={line}
+          />
+        ) : (
+          line
+        )}
+        {status.more ? <CardTile label="Status">{status.more}</CardTile> : null}
+        <CardTile label="Facts">
+          <FactGrid facts={facts.filter(([, value]) => value)} />
+        </CardTile>
       </div>
     </PanelCard>
   )
@@ -478,6 +493,22 @@ function CaptionsFields({ item, onSaved }: { item: Item; onSaved: (captions: Ite
   )
 }
 
+/** Where it stands: "Posted to YouTube", or the same word as its card, Exported or Uploaded, and that it is not posted (Polish/13 Part 21). */
+function standsAs(item: Item): string {
+  const posted = [...new Set(item.posts.filter((post) => post.postedAt).map((post) => post.network))]
+  return posted.length ? `Posted to ${networkNames(posted)}` : `${CONTENT_STATUS_LABELS[archiveItemStatus({ source: item.source, posted: 0 })]}, not posted`
+}
+
+/** Whether there are networks to tick for it, which only the owner does, and not in the Bin. */
+function canPickDrafts(item: Item, canManage: boolean) {
+  return canManage && item.draftChoices.length > 0 && !item.deletedAt
+}
+
+/** Whether `StatusLines` has anything to say: posts, drafts, or networks to tick. */
+function hasStatusLines(item: Item, canManage: boolean) {
+  return item.posts.length > 0 || item.drafts.length > 0 || canPickDrafts(item, canManage)
+}
+
 /**
  * Where it went out, and the networks a draft waits in for it (parts 35 and
  * 41). The owner ticks those here, where Add to project's window used to set
@@ -500,15 +531,10 @@ function StatusLines({ item, canManage, onDrafts }: { item: Item; canManage: boo
       .finally(() => setSaving(false))
   }
   return (
-    <>
-      {item.posts.length ? (
-        <PostList posts={item.posts} />
-      ) : (
-        // The same word as its card, Exported or Uploaded, then what it means here (Polish/13 Part 21).
-        <p className="text-sm text-muted-foreground">{CONTENT_STATUS_LABELS[archiveItemStatus(item)]}, not posted.</p>
-      )}
-      {canManage && item.draftChoices.length && !item.deletedAt ? (
-        <fieldset className="mt-3 grid gap-2" disabled={saving}>
+    <div className="grid gap-3">
+      {item.posts.length ? <PostList posts={item.posts} /> : null}
+      {canPickDrafts(item, canManage) ? (
+        <fieldset className="grid gap-2" disabled={saving}>
           <legend className="mb-1 text-xs text-muted-foreground">Draft waiting in</legend>
           {item.draftChoices.map((network) => (
             <div key={network} className="flex items-center gap-2">
@@ -520,12 +546,12 @@ function StatusLines({ item, canManage, onDrafts }: { item: Item; canManage: boo
           ))}
         </fieldset>
       ) : item.drafts.length ? (
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Draft waiting in {item.drafts.map((network) => NETWORK_NAMES[network as Network] ?? network).join(", ")}.
         </p>
       ) : null}
       <ViewsByDay posts={item.posts} />
-    </>
+    </div>
   )
 }
 
@@ -577,7 +603,7 @@ export function ViewsByDay({ posts }: { posts: Item["posts"] }) {
     ...Object.fromEntries(lines.map((line, lineAt) => [keys[lineAt], line.views[index] ?? null])),
   }))
   return (
-    <div className="mt-3 grid gap-2">
+    <div className="grid gap-2">
       <span className="text-xs font-medium text-muted-foreground">Views, day by day</span>
       <DayLines data={data} config={config} lines={keys} className="h-[160px]" />
       {/* Which line is which post. */}

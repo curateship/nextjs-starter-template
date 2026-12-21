@@ -5,6 +5,8 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const navigate = vi.fn()
+const showErrorToast = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast, dismissErrorToast: vi.fn() }))
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
   useRouter: () => null,
@@ -65,6 +67,7 @@ function button(name: string) {
 beforeEach(() => {
   localStorage.clear()
   navigate.mockClear()
+  showErrorToast.mockClear()
 })
 afterEach(() => {
   act(() => root?.unmount())
@@ -125,8 +128,30 @@ describe("the export's player", () => {
     expect(localStorage.getItem(keptKey("export-player-at", "guest", "e1"))).toBe("0")
   })
 
+  it("has a Play button with the file's length until it is clicked, then the browser's own controls", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined)
+    draw(<ExportPlayer job={{ ...job, duration_ms: 1_530_000 }} poster={undefined} details={details([])} />)
+    expect(video().controls).toBe(false)
+    const button = document.querySelector<HTMLButtonElement>("button[aria-label=Play]")
+    expect(button?.textContent).toBe("25:30")
+    await act(async () => button?.click())
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(video().controls).toBe(true)
+    expect(document.querySelector("button[aria-label=Play]")).toBeNull()
+    expect(showErrorToast).not.toHaveBeenCalled()
+    play.mockRestore()
+  })
+
+  it("says so when the file can't be played", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(new DOMException("gone", "NotSupportedError"))
+    draw(<ExportPlayer job={job} poster={undefined} details={details([])} />)
+    await act(async () => document.querySelector<HTMLButtonElement>("button[aria-label=Play]")?.click())
+    expect(showErrorToast).toHaveBeenCalledWith("The video could not be played. Try again.")
+    play.mockRestore()
+  })
+
   it("plays and downloads the posting copy it is given", () => {
-    draw(<CopyPlayer copy={{ id: "c1", fileUrl: "https://media.test/tall.mp4", coverUrl: "" }} details={details([])} />)
+    draw(<CopyPlayer copy={{ id: "c1", fileUrl: "https://media.test/tall.mp4", coverUrl: "", durationMs: null }} details={details([])} />)
     expect(video().getAttribute("src")).toBe("https://media.test/tall.mp4")
     const download = host?.querySelector("a[download]")
     expect(download?.getAttribute("href")).toBe("https://media.test/tall.mp4")
