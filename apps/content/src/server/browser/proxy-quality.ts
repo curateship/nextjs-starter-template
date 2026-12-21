@@ -2,6 +2,7 @@ import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "dri
 
 import {
   gradeProxy,
+  joinWords,
   qualityLines,
   type GradeFacts,
   type ProxyGrade,
@@ -91,6 +92,25 @@ export function neighbours(a: string, b: string): boolean {
   return left.length === 4 && right.length === 4 && left.slice(0, 3).join(".") === right.slice(0, 3).join(".")
 }
 
+/** The address each of a person's proxies last came out on, with the proxy's name. */
+async function latestAddresses(userId: string, db: CustomShellDb): Promise<Array<{ id: string; ip: string; name: string; badPending: boolean }>> {
+  const rows = await db
+    .selectDistinctOn([promoProxyAddresses.proxyId], {
+      id: promoProxyAddresses.proxyId,
+      ip: promoProxyAddresses.ip,
+      label: promoProxies.label,
+      host: promoProxies.host,
+      badPendingSince: promoProxies.badPendingSince,
+    })
+    .from(promoProxyAddresses)
+    .innerJoin(promoProxies, eq(promoProxies.id, promoProxyAddresses.proxyId))
+    .where(eq(promoProxies.userId, userId))
+    .orderBy(promoProxyAddresses.proxyId, desc(promoProxyAddresses.seenAt))
+  return rows
+    .map((row) => ({ id: row.id, ip: row.ip, name: row.label || row.host, badPending: Boolean(row.badPendingSince) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }))
+}
+
 /** The site-check lines that count as a leak: an address offered outside the proxy. */
 const LEAK_LABELS = new Set(["Video-call addresses", "DNS servers", "IPv6"])
 
@@ -118,9 +138,11 @@ export async function loadGradeExtras(userId: string, rows: ProxyRow[], db: Cust
     entry.heldMinutes = typicalHold(mine.map((row) => row.seenAt))
     if (mine[0]) latest.set(id, mine[0].ip)
   }
-  const names = new Map(rows.map((row) => [row.id, row.label || row.host]))
+  // Set against every saved proxy, not just `rows`: grading one proxy passes
+  // only that one, and it would never find a neighbour.
+  const everyone = await latestAddresses(userId, db)
   for (const [id, ip] of latest) {
-    extras.get(id)!.sharedWith = [...latest].filter(([other, otherIp]) => other !== id && neighbours(ip, otherIp)).map(([other]) => names.get(other) ?? "")
+    extras.get(id)!.sharedWith = everyone.filter((other) => other.id !== id && neighbours(ip, other.ip)).map((other) => other.name)
   }
 
   const profiles = await db
@@ -460,6 +482,40 @@ export async function afterAddressChange(row: ProxyRow, result: ProxyTestResult,
     return
   }
   await runQualityChecks(fresh, "address", {}, db, now)
+}
+
+/**
+ * After a proxy comes out on an address it was not on before: when another
+ * saved proxy is on that address or in its block of 256, the bell rings and
+ * the others are graded again, so both sides show it at once.
+ *
+ * It rings for a proxy's first address whatever "Its address" says, because
+ * a new proxy starts on "May change" until a person sets it. After that only
+ * one that stays the same rings, or a rotating proxy would ring all day. A
+ * block has one notice, so ten proxies bought together leave one, not nine.
+ */
+export async function afterNewAddress(row: ProxyRow, ip: string, first: boolean, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const others = (await latestAddresses(row.userId, db)).filter((other) => other.id !== row.id && neighbours(ip, other.ip))
+  if (!others.length) return
+  if (first || row.fixedAddress) {
+    const name = row.label || row.host
+    const block = ip.includes(".") ? ip.split(".").slice(0, 3).join(".") : ip
+    await ringBell(
+      row.userId,
+      {
+        kind: "proxy_block",
+        targetId: `${row.userId}:${block}`,
+        message: `${NOTICE_HEADINGS.proxy_block} ${name}`,
+        detail: `The proxy ${name} comes out on ${ip}, the same or a neighbouring address as ${joinWords(others.map((other) => other.name))}. That links the accounts on them. Ask the seller for an address in another block.`,
+        href: `/admin/anti-detect?section=proxies&open=${encodeURIComponent(row.id)}`,
+      },
+      db,
+      now
+    )
+  }
+  // One waiting on its second look is graded by that look: grading it here
+  // could store the Bad before its checks have run again.
+  for (const other of others) if (!other.badPending) await regradeProxy(other.id, {}, db, now)
 }
 
 /**

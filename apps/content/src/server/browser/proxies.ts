@@ -22,6 +22,7 @@ import {
   factsFor,
   kindFromCheck,
   loadGradeExtras,
+  afterNewAddress,
   regradeProxy,
   runQualityChecks,
   sweepProxyQuality,
@@ -663,7 +664,8 @@ export async function testAndRecordProxy(
     .where(eq(promoProxies.id, row.id))
 
   if (result.ok && result.ip) {
-    await recordAddress(row.id, result.ip, result.country ?? "", db)
+    const recorded = await recordAddress(row.id, result.ip, result.country ?? "", db)
+    if (recorded) await afterNewAddress(row, result.ip, recorded === "first", db)
   }
   if (proxyBecameDead(row.lastTestResult, result)) {
     await writeProxyDeadNotice(row.userId, row, result, db)
@@ -680,20 +682,23 @@ export async function testAndRecordProxy(
   return result
 }
 
-/** Adds an address to the proxy's record when it differs from the last one. */
+/**
+ * Adds an address to the proxy's record when it differs from the last one.
+ * Says whether it was the proxy's first, a changed one, or null for the same.
+ */
 async function recordAddress(
   proxyId: string,
   ip: string,
   country: string,
   db: CustomShellDb
-): Promise<void> {
+): Promise<"first" | "changed" | null> {
   const [last] = await db
     .select({ ip: promoProxyAddresses.ip })
     .from(promoProxyAddresses)
     .where(eq(promoProxyAddresses.proxyId, proxyId))
     .orderBy(desc(promoProxyAddresses.seenAt))
     .limit(1)
-  if (last?.ip === ip) return
+  if (last?.ip === ip) return null
 
   await db.insert(promoProxyAddresses).values({
     id: uuid(),
@@ -715,6 +720,7 @@ async function recordAddress(
     .where(
       and(eq(promoProxyAddresses.proxyId, proxyId), notInArray(promoProxyAddresses.id, keep))
     )
+  return last ? "changed" : "first"
 }
 
 /** How many proxies one ticker pass re-tests. */

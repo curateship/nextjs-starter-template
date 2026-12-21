@@ -26,6 +26,9 @@ acts on a bad reading". Tyler picked this the same day.
   Projects dashboard for an account in no project.
 - **A proxy renewing in the next three days**: "Renews soon: US residential 3",
   with the day and the cost. Once per renewal date. Opens the proxy.
+- **A proxy in the same block of 256 addresses as another**: "Same address
+  block: US-3", naming the others. One notice per block. Opens the proxy.
+  [A proxy's quality](browser/proxy-quality.md) says when it rings.
 - **A phone or the rack in trouble**: "Phone offline:", "Phone running hot:",
   "Phone has no signal:", "Phone storage nearly full:" and "Rack not checking
   in:". Each is raised once and taken out of the bell when the problem ends.

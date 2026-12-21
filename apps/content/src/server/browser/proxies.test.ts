@@ -236,6 +236,89 @@ describe("the Proxies dashboard's records", () => {
     })
   })
 
+  describe("proxies in the same block of 256", () => {
+    const fixed = (host: string) => ({ ...line(host), fixedAddress: true })
+    const blockNotices = async () =>
+      (await db.select().from(customShellNotifications)).filter((notice) => notice.message?.startsWith("Same address block:"))
+
+    async function comesOutOn(id: string, ip: string) {
+      probeTest.mockResolvedValue(works(ip))
+      await testProxy(userId, id, db)
+    }
+
+    it("grades both Watch, naming each other, and rings once", async () => {
+      const one = await createProxy(userId, fixed("one.example.test"), db)
+      const two = await createProxy(userId, fixed("two.example.test"), db)
+      await comesOutOn(one, "203.0.113.5")
+      expect((await row(one)).grade).toBe("good")
+      expect(await blockNotices()).toHaveLength(0)
+
+      await comesOutOn(two, "203.0.113.9")
+      expect(await row(one)).toMatchObject({ grade: "watch", gradeReasons: [expect.stringContaining("two.example.test")] })
+      expect(await row(two)).toMatchObject({ grade: "watch", gradeReasons: [expect.stringContaining("one.example.test")] })
+      const [notice] = await blockNotices()
+      expect(notice.message).toBe("Same address block: two.example.test")
+      expect(notice.detail).toContain("neighbouring address as one.example.test.")
+
+      // The same address again is no news.
+      await db.update(customShellNotifications).set({ readAt: new Date() })
+      await comesOutOn(two, "203.0.113.9")
+      await comesOutOn(one, "203.0.113.5")
+      const after = await blockNotices()
+      expect(after).toHaveLength(1)
+      expect(after[0].readAt).not.toBeNull()
+    })
+
+    it("leaves proxies in different blocks alone", async () => {
+      const one = await createProxy(userId, fixed("one.example.test"), db)
+      const two = await createProxy(userId, fixed("two.example.test"), db)
+      await comesOutOn(one, "203.0.113.5")
+      await comesOutOn(two, "203.0.114.5")
+      expect((await row(one)).grade).toBe("good")
+      expect((await row(two)).grade).toBe("good")
+      expect(await blockNotices()).toHaveLength(0)
+    })
+
+    it("rings for a new proxy still on May change, but not each time it moves after that", async () => {
+      const one = await createProxy(userId, line("one.example.test"), db)
+      const two = await createProxy(userId, line("two.example.test"), db)
+      await comesOutOn(one, "203.0.113.5")
+      await comesOutOn(two, "203.0.113.9")
+      expect(await blockNotices()).toHaveLength(1)
+      expect((await row(two)).grade).toBe("good")
+
+      await db.update(customShellNotifications).set({ readAt: new Date() })
+      await comesOutOn(two, "203.0.113.10")
+      expect((await blockNotices())[0].readAt).not.toBeNull()
+    })
+
+    it("leaves a neighbour waiting on its second look to that look", async () => {
+      const one = await createProxy(userId, fixed("one.example.test"), db)
+      const two = await createProxy(userId, fixed("two.example.test"), db)
+      await comesOutOn(one, "203.0.113.5")
+      // Its last test failed, and the minute before the second look is up.
+      await db
+        .update(promoProxies)
+        .set({ lastTestResult: fails, badPendingSince: new Date(Date.now() - 65_000) })
+        .where(eq(promoProxies.id, one))
+
+      await comesOutOn(two, "203.0.113.9")
+      expect((await row(one)).grade).toBe("good")
+      expect((await row(one)).badPendingSince).not.toBeNull()
+    })
+
+    it("never compares with another person's proxies", async () => {
+      const other = (await insertUser(db, { role: "admin" })).id
+      const theirs = await createProxy(other, fixed("theirs.example.test"), db)
+      probeTest.mockResolvedValue(works("203.0.113.5"))
+      await testProxy(other, theirs, db)
+      const mine = await createProxy(userId, fixed("mine.example.test"), db)
+      await comesOutOn(mine, "203.0.113.9")
+      expect((await row(mine)).grade).toBe("good")
+      expect(await blockNotices()).toHaveLength(0)
+    })
+  })
+
   describe("the regular re-test", () => {
     it("reaches ten never-tested proxies within four passes, untested first", async () => {
       for (let index = 0; index < 10; index += 1) {

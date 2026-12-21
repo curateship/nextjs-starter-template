@@ -500,7 +500,7 @@ export function sellerNote(name: string, endpoint: string, lines: QualityLine[],
   ].join("\n")
 }
 
-function joinWords(words: readonly string[]): string {
+export function joinWords(words: readonly string[]): string {
   if (words.length <= 1) return words[0] ?? ""
   return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`
 }

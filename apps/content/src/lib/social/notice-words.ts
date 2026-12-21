@@ -53,6 +53,7 @@ export type PromoNoticeKind =
   | "mailbox_disabled"
   | "proxy_quality"
   | "proxy_address"
+  | "proxy_block"
   | "ipqs_lookups"
   | "site_leak"
   | "texted_code"
@@ -117,6 +118,7 @@ export const NOTICE_HEADINGS: Record<PromoNoticeKind, string> = {
   mailbox_disabled: "Mailbox disabled:",
   proxy_quality: "Proxy quality dropped:",
   proxy_address: "Fixed proxy changed address:",
+  proxy_block: "Same address block:",
   ipqs_lookups: "Blacklist lookups nearly used:",
   site_leak: "Leak found:",
   // The Numbers task (workspace/tasks/Numbers/01-texted-code-numbers.md): a code came, and a balance ran low.

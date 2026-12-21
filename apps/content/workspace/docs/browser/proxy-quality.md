@@ -85,7 +85,9 @@ Some lines come from facts rather than checks:
 - **Sticky for.** Minutes the seller promised a session holds. An address held
   for less is Watch.
 - **Shared.** Another saved proxy on the same address, or the same block of
-  256, is Watch. On a proxy that changes address, it is only noted.
+  256, is Watch. On a proxy that changes address, it is only noted. Each proxy
+  is compared with every other saved proxy of the same person. When one comes
+  out on a new address, the others in that block are graded again at once.
 - **Leaks.** A profile on the proxy whose site check, in the last two days,
   found video-call addresses, DNS servers or IPv6 outside the proxy. This is
   Bad.
@@ -128,6 +130,15 @@ The grade is stored in `promo_proxies.grade`, with its reasons in
   starts failing. The heading is "Proxy quality dropped:" and the notice opens
   the proxy. A proxy that only stopped answering does not ring here, since
   "stopped working" already did.
+- **The bell for a shared block** (Tyler, 20 Dec 2026). "Same address block:
+  US-3" rings when a proxy comes out next to another saved one, and names the
+  others. It opens the proxy.
+  - A proxy's first address rings whatever **Its address** says, because a new
+    proxy starts on "May change". The Grade only drops to Watch once it is set
+    to "Stays the same".
+  - After its first address, only a proxy set to "Stays the same" rings.
+  - A block has one notice. Another proxy landing in it brings that notice
+    back as unread.
 - **A changed address.** The network check and the blacklists run on the new
   address. A proxy that changes address more than twice a day only gets the
   free lookups, so it cannot use up the month's IPQualityScore lookups in an
