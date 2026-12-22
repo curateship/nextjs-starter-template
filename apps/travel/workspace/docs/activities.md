@@ -115,7 +115,9 @@ grouped grey rows inside the ⋮. The code is
   15rem the value sits under its name; from 15rem the name takes a 7rem
   column and the value sits beside it.
 - **One press picks.** A line with choices drops them from the line, the
-  current one ticked, and a pick saves and closes. The list is only as wide
+  current one ticked, and a pick saves and closes. A long list, such as Day
+  on a 30-day trip, opens scrolled to the ticked row (see
+  [The trip's left panel](the-trip-panel.md), Trip settings). The list is only as wide
   as its longest choice, at least 10rem, and starts at the line's left edge,
   not the line's whole width (Tyler, 20 Dec 2026: "reduce the width"). A typed value opens a
   small box with its fields. Escape closes that box.
@@ -386,7 +388,10 @@ Tyler, 4 Nov 2026: "Only fill if empty".
 ## A place already on the trip
 
 Tyler, 4 Nov 2026: "Skip it, say where". Adding a place the trip already has
-is skipped, with a message such as "Kinkaku-ji is already on Day 2."
+is skipped, with a message such as "Kinkaku-ji is already on Day 2.", or
+"Kinkaku-ji is already in Ideas." for one not on a day yet. Paste Maps links
+lists either under Skipped, on any day up to the trip's 365th
+(`ALREADY_ON_TRIP` in `src/lib/travel/errors.ts`).
 
 - **Two places are the same** when Google's id for them is the same. When
   either has no Google id, the names are compared, ignoring case and spaces:
@@ -469,7 +474,12 @@ the saved place, and editing the saved place never changes a copy.
   only"). Each place has Add to trip, which copies it into the trip's Ideas
   with no cost, rating or Done. The button then reads "Added" with a tick until
   the window closes, so a second press adds nothing. Opening the window again
-  offers Add to trip again. Its bin moves a saved place to Places' Bin.
+  offers Add to trip again. Its bin moves a saved place to Places' Bin. The
+  bookmark on the Ideas column opens the same window.
+- **The window's search box,** above the tabs, narrows both lists by name or
+  address as you type. It filters the lists already loaded, so nothing is
+  asked of the server. When nothing matches it says "No places match that
+  search." with Clear filters, and each opening starts with the box empty.
 - **Go again** lists every place ticked "Would go again" in its Rating
   section, on any of the person's trips not in the Bin, newest trip first,
   each with its trip and day (`listGoAgain` in `src/server/travel/saved-places.ts`).

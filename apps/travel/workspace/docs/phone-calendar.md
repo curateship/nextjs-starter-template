@@ -16,8 +16,10 @@ calendar next checks the link.
   will be empty." The count and the calendar file use one rule, `calendarSlot`
   in `src/lib/travel/phone-calendar.ts`.
 - **A trip with no start date has no link.** Its days have no dates to put
-  events on, so the window says "Add a start date first" instead. The server
-  refuses to make a link for it too.
+  events on, so the window shows "Add a start date, and the link shows here."
+  with the same date picker the Calendar tab has. Picking a date saves it to
+  the trip, and the link appears in the same window. The server refuses to
+  make a link for a trip with no start date too.
 - **The link is made the first time someone asks for it** and then stays the
   same, so a calendar already subscribed keeps working.
 - **The address is `/api/travel/calendar/<secret>`** on the app's own address,

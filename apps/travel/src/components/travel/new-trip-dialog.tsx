@@ -22,9 +22,9 @@ import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { makeTrip } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { isoToLocalDate, localDateToIso } from "@/lib/travel/dates"
+import { formatDayDate, isoToLocalDate, lastDate, localDateToIso } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
-import { CURRENCIES, MAX_TRIP_DAYS, TRIP_NAME_MAX, type Currency } from "@/lib/travel/rules"
+import { CURRENCIES, currencyLabel, MAX_TRIP_DAYS, TRIP_NAME_MAX, type Currency } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
@@ -56,6 +56,7 @@ export function NewTripDialog({
   const [destinationInvalid, setDestinationInvalid] = React.useState(false)
   const [run, saving] = useAsyncAction(getTravelErrorMessage)
   const dirty = Boolean(name.trim() || destination.trim() || startDate)
+  const endDate = lastDate(startDate, days)
 
   function close() {
     setName("")
@@ -153,12 +154,13 @@ export function NewTripDialog({
                       <Label htmlFor="new-trip-currency">Currency</Label>
                       <Select value={currency} onValueChange={(value) => setCurrency(value as Currency)}>
                         <SelectTrigger id="new-trip-currency" className="w-full sm:w-fit">
-                          <SelectValue />
+                          {/* The list names each currency; the picked one stays the short code. */}
+                          <SelectValue>{currency}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           {CURRENCIES.map((code) => (
                             <SelectItem key={code} value={code}>
-                              {code}
+                              {currencyLabel(code)}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -173,6 +175,8 @@ export function NewTripDialog({
                       placeholder="No dates yet"
                       onChange={(date) => setStartDate(localDateToIso(date))}
                     />
+                    {/* The last day, worked out from Days and Start date (Travel polish 4, part 7). */}
+                    {endDate ? <p className="text-sm text-muted-foreground">Ends {formatDayDate(endDate)}</p> : null}
                   </div>
                   <div className="flex items-center gap-2">
                     <Checkbox

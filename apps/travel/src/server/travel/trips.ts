@@ -91,6 +91,11 @@ export type TripPage = {
   beenHere: BeenHere[]
   /** Cards whose place is already in Saved places. */
   savedIds: string[]
+  /**
+   * Every tag on the person's trips outside the bin, A to Z, for Trip settings to offer (Travel polish 4,
+   * part 16). A copy of the page kept in the browser from before that has none.
+   */
+  tagsInUse?: string[]
 }
 
 function toTrip(row: TripRow): Trip {
@@ -173,7 +178,7 @@ export async function createTrip(userId: string, input: CreateTripInput, databas
 
 export async function loadTripPage(userId: string, tripId: string, database: CustomShellDb = db): Promise<TripPage> {
   const trip = await requireTrip(userId, tripId, database)
-  const [activities, types, notes, bin, notesInBin, everyTripViews, thisTripViews, photos] = await Promise.all([
+  const [activities, types, notes, bin, notesInBin, everyTripViews, thisTripViews, photos, tagged] = await Promise.all([
     database
       .select()
       .from(travelActivities)
@@ -197,6 +202,10 @@ export async function loadTripPage(userId: string, tripId: string, database: Cus
     listSavedViews(userId, ALL_TRIPS_VIEW_SCREEN, database),
     listSavedViews(userId, tripViewScreen(tripId), database),
     listTripPhotos(tripId, database),
+    database
+      .select({ tags: travelTrips.tags })
+      .from(travelTrips)
+      .where(and(eq(travelTrips.ownerUserId, userId), isNull(travelTrips.deletedAt))),
   ])
   const [beenHere, savedIds] = await Promise.all([
     listBeenHere(userId, tripId, activities, database),
@@ -218,6 +227,7 @@ export async function loadTripPage(userId: string, tripId: string, database: Cus
     photos,
     beenHere,
     savedIds,
+    tagsInUse: [...new Set(tagged.flatMap((row) => row.tags))].sort((a, b) => a.localeCompare(b)),
   }
 }
 

@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label"
 import type { Activity } from "@/lib/api/travel/trips"
 import { TYPE_COLOR_CHIP } from "@/lib/travel/activity-types"
 import { formatTime } from "@/lib/travel/board"
+import { todaysDay } from "@/lib/travel/dates"
 import { cardRainLine } from "@/lib/travel/rainy-day"
 import { weatherRow } from "@/lib/travel/weather"
 import { WEATHER_ICON } from "@/lib/travel/weather-icons"
@@ -122,6 +123,7 @@ export function ActivityTitle({ activity }: { activity: Activity }) {
 export function ActivityDetails({ activity }: { activity: Activity }) {
   const { page, typesById, weather, readOnly } = useTrip()
   const { trip } = page
+  const today = todaysDay(trip)
   const actions = useBoardActions()
   const [save] = useSaveActivity(activity.id)
   const [saveMustDo, savingMustDo] = useSaveActivity(activity.id)
@@ -196,13 +198,13 @@ export function ActivityDetails({ activity }: { activity: Activity }) {
         icon={<CalendarIcon />}
         label="Day"
         disabled={readOnly}
-        value={activity.day === null ? "Ideas" : dayLabel(activity.day, trip.startDate)}
+        value={activity.day === null ? "Ideas" : dayLabel(activity.day, trip.startDate, today)}
         selected={activity.day === null ? IDEAS : String(activity.day)}
         options={[
           { value: IDEAS, label: "Ideas" },
           ...Array.from({ length: trip.days }, (_, index) => ({
             value: String(index + 1),
-            label: dayLabel(index + 1, trip.startDate),
+            label: dayLabel(index + 1, trip.startDate, today),
           })),
         ]}
         onPick={(value) => void actions.moveTo(activity, value === IDEAS ? null : Number(value))}

@@ -5,21 +5,27 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getGoogleUse, type GoogleUse } from "@/lib/api/travel/google-use"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { googleCountStartsAt } from "@/lib/travel/google-day"
 
 type Loaded = GoogleUse & { googleOn: boolean }
 
 // Held for the page's life, so moving between Settings tabs never shows a load (UI standard, "Settings").
 let heldUse: Loaded | null = null
 
+const neverChanges = () => () => {}
+
 /**
  * Settings → App settings → Google use (Travel features 4, part 4; Tyler,
  * 6 Nov 2026: "100 a day", then "Travel's App settings tab"). Read only: how
  * many Google lookups everyone used today and this month, and the five people
  * who used the most this month. Each opening reads the numbers again, showing
- * the last ones meanwhile.
+ * the last ones meanwhile. The first line says when the count starts over on
+ * the reader's own clock (Travel polish 4, part 30).
  */
 export default function GoogleUseSettings() {
   const [use, setUseState] = React.useState<Loaded | null>(heldUse)
+  // On this computer's own clock, so it is read in the browser only: the server's clock would say another time.
+  const startsAt = React.useSyncExternalStore(neverChanges, googleCountStartsAt, () => null)
   const [failed, setFailed] = React.useState<string | null>(null)
   // Bumped by Try again, to read the numbers again after a failed load.
   const [ask, setAsk] = React.useState(0)
@@ -44,8 +50,9 @@ export default function GoogleUseSettings() {
       <CardHeader>
         <CardTitle>Google use</CardTitle>
         <CardDescription>
-          Each person gets 100 Google lookups a day, counted from midnight UTC. Picking a place, filling a card from a
-          Maps link, a place in a drafted plan, a place's photo and a new travel time each count as one.
+          Each person gets 100 Google lookups a day.{startsAt ? ` The count starts again at ${startsAt}.` : ""} Picking a
+          place, filling a card from a Maps link, a place in a drafted plan, a place's photo and a new travel time each
+          count as one.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -93,7 +100,7 @@ export default function GoogleUseSettings() {
             }}
           />
         ) : (
-          <LoadingRow label="Loading Google use" />
+          <LoadingRow label="Loading Google use…" />
         )}
       </CardContent>
     </Card>

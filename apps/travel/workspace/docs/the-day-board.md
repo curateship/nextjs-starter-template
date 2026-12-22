@@ -20,7 +20,9 @@ second line when they don't fit.
   gone ("Remove this text"). The day's description is under it, written in
   place: click it, type, then Enter or click away; Escape puts it back. The
   box closes once the save is in, so a refused save leaves it open with the
-  words still in it. An
+  words still in it. The box is as tall as its words and grows while you
+  type, so all 200 letters show while it is open; closed, the board still cuts
+  it after two lines. It holds no line breaks, so Enter always saves. An
   empty one shows "Add a description" only while the column is pointed at.
   Days no longer have a city; one saved before 3 Nov 2026 is ignored.
 - **How full the day is** (Tyler, 5 Nov 2026: "12 hours, warn past it"): a
@@ -123,7 +125,11 @@ second line when they don't fit.
   carry both this line and the Move button above. The rule is `cardRainLine`
   in `src/lib/travel/rainy-day.ts`, and Open-Meteo's hourly chances come with
   the daily forecast in `src/server/travel/weather.ts`.
-- **Must do** cards carry a flag after the name, and one still in Ideas once
+- **Buttons with no words** say their name when pointed at or tabbed to: a
+  day's "+" ("Add an activity to Day 3"), the fold arrows, and "Day before"
+  and "Day after" on the Day tab and on a phone.
+- **Must do** cards carry a flag after the name, on the List, Day and
+  Calendar tabs too, and one still in Ideas once
   a dated trip has started reads "Must do, not on a day yet" in red (see
   [Activities](activities.md)).
 - **Google's rating** shows on cards whose place came from Google, such as
@@ -168,11 +174,23 @@ second line when they don't fit.
   are, the cards a filter hides included), fills it with
   AI, puts it in its best order, copies its cards onto another day (Copy day to
   folds open into the other days), or removes it. Removing a day with cards asks
-  whether to send them to Ideas or delete them to the bin. The button pressed
+  whether to send them to Ideas or delete them to the bin, and with one card
+  it says "it" ("Delete it"). The button pressed
   spins, and the window stays open until the day is gone. The menu counts every
   card on the day, so it still asks when a filter hides them all, and so do Best
   order and Copy day to. Later days move back by one, with their descriptions,
   and a dated trip ends a day sooner.
+- **No row in a day's menu is greyed out.** A row that can't run changes
+  nothing when clicked and says why in the red error message (Tyler's rule:
+  never grey out a button for an idle or empty state):
+  - Add a day after, at 365 days: "A trip can have at most 365 days."
+  - Mark the day done, on an empty day: "Day 3 has no activities to mark
+    done."
+  - Best order, with fewer than two: "Best order needs two activities on the
+    day."
+  - Copy day to, on an empty day: "Day 3 has no activities to copy." On a
+    one-day trip: "The trip has no other day to copy to."
+  - Remove this day, on a one-day trip: "A trip needs at least one day."
 - **Fill this day** (Tyler, 4 Nov 2026: "Timed, in the gaps") asks AI for
   sights and meals in the day's free time, around what it already holds. The
   free time is every gap of 45 minutes or more between 8:00 AM and 10:00 PM,
@@ -250,11 +268,30 @@ second line when they don't fit.
   card is already done, then Save to saved places, Move to day and Delete. Mark done is one request
   the same as the single tick. The cards change on the board and
   nothing pops up.
-- **Today.** While a dated trip is on, the board opens on today's column and
-  marks it Today. Today is worked out in the trip's time zone, from Trip
+- **Today.** While a dated trip is on, the board opens on today's column,
+  unless it opens with an activity open (next), and marks it Today. Today is worked out in the trip's time zone, from Trip
   settings, or the reader's own when none is set. Going to a day, on opening
   or from Jump to a day, scrolls the board alone and never the page around it
   (`scrollBoardTo` in `day-board.tsx`).
+- **Opening on an activity.** When the trip page loads with an activity open,
+  after a click on the Trips dashboard (an Itinerary row, a Must do row, a
+  photo or a map pin) or a reload, the board lists that activity's day and
+  opens on it, so the ringed card is in view. Its day wins over today (Tyler,
+  22 Dec 2026, asked which day a reload on Day 3 with a Day 12 activity open
+  should show: "Day 12"). A long trip lists as many days as it takes to reach
+  it, an idea opens on Ideas, and a phone shows that day. An idea while Ideas
+  is hidden has no column to open on, so the board opens on today as it does
+  with nothing open. The day is read once
+  as the board opens, so
+  a card clicked or dragged afterwards never moves the board.
+- **Today in lists of days.** While the trip is on, every list you pick a day
+  from marks today's row, such as "Day 3 · Wed 12 Mar · Today": Jump to a
+  day, Move to day in Mass select and in a card's right-click, an activity's
+  Day line, the List tab's headings, the Day and Map tabs' day pickers, Copy
+  day to, and Day in New activity and Paste a booking. The Bin, Rate the trip
+  and a note's card picker say where an activity is, not which day to pick, so
+  they leave it out. One function writes the row, `dayLabel` in
+  `new-activity.tsx`.
 
 ## Search, Filter and Views
 
@@ -351,7 +388,10 @@ second line when they don't fit.
     it moves. The times are the card's own, so the Board shows the same ones.
   - Cards with no start time, and stays, sit in a strip above the hours. One
     dragged down takes the time it is let go at, and loses its part of the day.
-    A stay stays in the strip, showing that time.
+    A stay stays in the strip, showing that time. While a card in the strip
+    has no time, the strip starts with a grey line, "No time yet. Drag one
+    onto the hours." With a finger or with no signal it reads "No time yet."
+    alone, because nothing drags there.
   - Only a mouse drags, as on the Calendar tab. On a phone a tap opens a card
     and a finger scrolls, and times change from the card's ⋮.
   - It shows no travel times. The search and Filter apply, as on every tab.
@@ -396,10 +436,15 @@ The last button in the header is "+ Add" (Tyler, 3 Nov 2026: "Rename the
 "new activity" button to "+ Add" clicking on this opens a dropdown to give me
 3 options: New activity, Paste a booking, Add to calender").
 
-- **New activity** opens the New activity dropdown in the same place, set to
-  Day 1, with the cursor in Name.
+- **New activity** opens the New activity dropdown in the same place, with
+  the cursor in Name. Day is set to today's day while the trip is on, and to
+  Day 1 before it, after it, and on a trip with no dates. A day's own "+"
+  still opens on that day.
 - **Paste Maps links** opens a window that takes up to 20 Google Maps links
   at once (see [Activities](activities.md)).
+- **Saved places** opens the Saved places window (see
+  [Activities](activities.md)), the same one the bookmark on the Ideas column
+  opens, so it is still reachable with Ideas hidden.
 - **Draft a plan** asks AI for sights and meals on each empty day (see
   [Drafting a plan with AI](drafting-a-plan.md)).
 - **Paste a booking** opens its window ([Booking emails](booking-emails.md)).
@@ -418,7 +463,13 @@ Deleted cards and deleted trip notes (Travel features 4, part 6; see
 [The trip's left panel](the-trip-panel.md)) stay in the trip's bin for 30
 days, newest first, then go for good when the bin is next opened. Put back
 returns a card to the end of its old day, or to Ideas when that day no longer
-exists, and a note to the notes list. Delete for good asks on the row itself
+exists, and a note to the notes list. With two rows or more, "Put all back"
+at the left of the window's foot returns every activity and note in one go,
+by the same rules, and opens none of them. It is all of them or none: past
+the trip's 500 activities or 200 notes nothing moves and the window says why
+(`restoreAllFromBin` in `src/server/travel/trip-admin.ts`). A row in its last
+7 days starts its grey line with the time left, such as "3 days left · Day 2
+· deleted 27 days ago", and "Goes today" on its last day. Delete for good asks on the row itself
 ("Delete for good" and Cancel), since it can't be undone, and spins until the
 row goes. A delete that fails says why and brings Put back again. It
 empties one now (6 Nov 2026; before then it didn't ask). The count after Bin

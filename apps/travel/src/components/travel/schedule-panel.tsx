@@ -130,7 +130,9 @@ export function SchedulePanel({
   const mapDay = mapPick.tripId === trip.id && mapPick.day !== null && mapPick.day <= trip.days ? mapPick.day : null
   // The Day tab's day, held the same way. It starts on today during the trip, otherwise on Day 1.
   const [dayPick, setDayPick] = React.useState<{ tripId: string; day: number } | null>(null)
-  const pickedDay = dayPick?.tripId === trip.id && dayPick.day <= trip.days ? dayPick.day : (todaysDay(trip) ?? 1)
+  // The trip's day that is today, which every list of days marks (Travel polish 4, part 5).
+  const today = todaysDay(trip)
+  const pickedDay = dayPick?.tripId === trip.id && dayPick.day <= trip.days ? dayPick.day : (today ?? 1)
   const shown = React.useMemo(() => filterActivities(page.activities, search, page.types), [page.activities, page.types, search])
   const filtering = filterCount(search) > 0 || Boolean(search.q)
   const selectedIds = [...selected].filter((id) => shown.some((activity) => activity.id === id))
@@ -307,7 +309,7 @@ export function SchedulePanel({
                               .then((ok) => (ok ? setSelected(new Set()) : undefined))
                           }}
                         >
-                          {day === null ? "Ideas" : dayLabel(day, trip.startDate)}
+                          {day === null ? "Ideas" : dayLabel(day, trip.startDate, today)}
                         </SelectedMenuRow>
                       ))}
                     </>
@@ -321,7 +323,7 @@ export function SchedulePanel({
           <HeaderSearch
             name="activity-search"
             label="Search activities"
-            placeholder="Search activities…"
+            placeholder="Search activities"
             value={search.q ?? ""}
             onChange={(q) => onSearch({ q: q || undefined })}
           />
@@ -356,7 +358,7 @@ export function SchedulePanel({
               <TooltipContent>{layout.ideasHidden ? "Show Ideas" : "Hide Ideas"}</TooltipContent>
             </Tooltip>
           ) : null}
-          {view === "board" ? <JumpToDay days={trip.days} startDate={trip.startDate} onJump={layout.jumpTo} /> : null}
+          {view === "board" ? <JumpToDay days={trip.days} startDate={trip.startDate} today={today} onJump={layout.jumpTo} /> : null}
           <FilterPopover
             count={filterCount(search)}
             open={filterOpen}
@@ -473,7 +475,9 @@ export function SchedulePanel({
           />
           {readOnly ? null : <AddMenu
             newActivity={newActivity}
+            startDay={today ?? 1}
             onLinks={() => setWindowOpen("links")}
+            onSaved={() => setWindowOpen("saved")}
             onDraft={() => setWindowOpen("draft")}
             onGaps={() => setWindowOpen("gaps")}
             onIdeas={() => setWindowOpen("ideas")}
@@ -589,6 +593,7 @@ export function SchedulePanel({
         tripId={trip.id}
         days={trip.days}
         startDate={trip.startDate}
+        today={today}
         types={page.types}
         currency={trip.currency}
         onCreated={(id) => {
@@ -747,14 +752,19 @@ function BoardCorner({
  * activity" button to "+ Add" clicking on this opens a dropdown to give me 3
  * options: New activity, Paste a booking, Add to calender"). New activity
  * opens the New activity dropdown in the same place; the others open their
- * windows. Paste Maps links, Draft a plan, Fill every gap and Suggest Ideas
- * (Travel features parts 6 and 7, Travel features 4 part 10, Travel features
- * 3 part 9) sit after New activity, as the other ways to add places. In a
- * narrow panel the button is the + alone.
+ * windows. Paste Maps links, Saved places, Draft a plan, Fill every gap and
+ * Suggest Ideas (Travel features parts 6 and 7, Travel features 4 part 10,
+ * Travel features 3 part 9) sit after New activity, as the other ways to add
+ * places. Saved places is here as well as on the Ideas column, so hiding
+ * Ideas doesn't hide it (Travel polish 4, part 12). New activity starts on
+ * today's day during the trip, otherwise on Day 1 (Travel polish 4, part 3).
+ * In a narrow panel the button is the + alone.
  */
 function AddMenu({
   newActivity,
+  startDay,
   onLinks,
+  onSaved,
   onDraft,
   onGaps,
   onIdeas,
@@ -762,7 +772,9 @@ function AddMenu({
   onCalendar,
 }: {
   newActivity: ReturnType<typeof useNewActivity>
+  startDay: number
   onLinks: () => void
+  onSaved: () => void
   onDraft: () => void
   onGaps: () => void
   onIdeas: () => void
@@ -795,7 +807,7 @@ function AddMenu({
           onClick={() => {
             handingOff.current = true
             setOpen(false)
-            newActivity.open("header", 1)
+            newActivity.open("header", startDay)
           }}
         >
           New activity
@@ -808,6 +820,15 @@ function AddMenu({
           }}
         >
           Paste Maps links
+        </MenuAction>
+        <MenuAction
+          icon={<BookmarkIcon className="size-4" />}
+          onClick={() => {
+            setOpen(false)
+            onSaved()
+          }}
+        >
+          Saved places
         </MenuAction>
         <MenuAction
           icon={<SparklesIcon className="size-4" />}
@@ -857,7 +878,7 @@ function AddMenu({
       </FoldingMenu>
       {/* The New activity dropdown hangs from "+ Add" too. Its own trigger is this see-through cover, which
           lets clicks through to "+ Add" underneath. */}
-      {newActivity("header", 1, <span aria-hidden tabIndex={-1} className="pointer-events-none absolute inset-0" />)}
+      {newActivity("header", startDay, <span aria-hidden tabIndex={-1} className="pointer-events-none absolute inset-0" />)}
     </div>
   )
 }
@@ -868,7 +889,17 @@ function AddMenu({
  * dates. Picking one scrolls the board to it and opens it if it was folded; on
  * a phone it switches to that day.
  */
-function JumpToDay({ days, startDate, onJump }: { days: number; startDate: string | null; onJump: (day: number) => void }) {
+function JumpToDay({
+  days,
+  startDate,
+  today,
+  onJump,
+}: {
+  days: number
+  startDate: string | null
+  today: number | null
+  onJump: (day: number) => void
+}) {
   const [open, setOpen] = React.useState(false)
   return (
     // The tooltip and the menu both hang from the one button.
@@ -895,7 +926,7 @@ function JumpToDay({ days, startDate, onJump }: { days: number; startDate: strin
               onJump(day)
             }}
           >
-            {dayLabel(day, startDate)}
+            {dayLabel(day, startDate, today)}
           </MenuAction>
         ))}
       </FoldingMenu>

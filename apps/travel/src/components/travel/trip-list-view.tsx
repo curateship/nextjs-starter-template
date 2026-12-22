@@ -13,6 +13,7 @@ import {
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { CheckIcon, ChevronDownIcon, CircleCheckIcon, CircleIcon, GripVerticalIcon, PlusIcon } from "lucide-react"
 
+import { MustDoMark } from "@/components/travel/activity-card"
 import type { BoardActions } from "@/components/travel/board-actions"
 import { CardMenu, DragCount } from "@/components/travel/board-card"
 import { dayLabel } from "@/components/travel/new-activity"
@@ -35,6 +36,7 @@ import { Table, TableBody, TableCell, TableGroupRow, TableRow } from "@/componen
 import type { Activity } from "@/lib/api/travel/trips"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { boardColumns, columnKey, draggedCards, formatWhen, placeCards } from "@/lib/travel/board"
+import { todaysDay } from "@/lib/travel/dates"
 import { listFoldsKey } from "@/lib/travel/panel-keys"
 import { formatMoney } from "@/lib/travel/rules"
 import { cn } from "@/lib/utils"
@@ -102,6 +104,7 @@ export function TripListView({
 }) {
   const { page, typesById, openActivity, openActivityId, readOnly } = useTrip()
   const { trip } = page
+  const today = todaysDay(trip)
   const { sort, direction, toggleSort } = useTableSort<Column>("order")
   const folds = useListFolds(listFoldsKey(trip.id))
   const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
@@ -141,11 +144,11 @@ export function TripListView({
     const days = Array.from({ length: trip.days }, (_, index) => index + 1).map((day) => ({
       key: columnKey(day),
       day,
-      label: dayLabel(day, trip.startDate),
+      label: dayLabel(day, trip.startDate, today),
       ...rowsOf(columnKey(day)),
     }))
     return [...days, { key: columnKey(null), day: null, label: "Ideas", ...rowsOf(columnKey(null)) }]
-  }, [activities, all, direction, sort, trip.days, trip.startDate, typesById])
+  }, [activities, all, direction, sort, today, trip.days, trip.startDate, typesById])
 
   const byId = React.useMemo(() => new Map(activities.map((activity) => [activity.id, activity])), [activities])
   // Select all ticks only the rows in view, never those under a folded day.
@@ -462,6 +465,7 @@ function ActivityRow({
             </Button>
           )}
           <span className={cn("truncate font-medium", done && "line-through")}>{activity.title}</span>
+          {activity.mustDo ? <MustDoMark /> : null}
           {activity.nights && activity.nights > 1 ? (
             <span className="shrink-0 text-xs text-muted-foreground">{activity.nights} nights</span>
           ) : null}

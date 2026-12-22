@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { Activity } from "@/lib/api/travel/trips"
 import { boardColumns } from "@/lib/travel/board"
+import { todaysDay } from "@/lib/travel/dates"
 import { cn } from "@/lib/utils"
 
 const ALL_DAYS = "all"
@@ -35,6 +36,7 @@ export function TripMapView({
 }) {
   const { page, typesById, openActivity, openActivityId } = useTrip()
   const { trip } = page
+  const today = todaysDay(trip)
   const columns = boardColumns(trip.days, activities)
   columns.delete("ideas")
   const days = [...columns.entries()]
@@ -74,7 +76,7 @@ export function TripMapView({
               <SelectItem value={ALL_DAYS}>Every day</SelectItem>
               {Array.from({ length: trip.days }, (_, index) => (
                 <SelectItem key={index} value={String(index + 1)}>
-                  {dayLabel(index + 1, trip.startDate)}
+                  {dayLabel(index + 1, trip.startDate, today)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -86,7 +88,7 @@ export function TripMapView({
           lines={lines}
           openId={openActivityId}
           onPick={openActivity}
-          emptyText="No activity here has an address from Google yet. Pick one under Place in an activity's ⋮."
+          emptyText="No activity here has an address from Google yet. Pick one on an activity's Place line."
         />
         {unplaced.length ? (
           <div className="grid gap-1">

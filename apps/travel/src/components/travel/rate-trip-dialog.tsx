@@ -64,7 +64,9 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
           <DialogTitle>Rate the trip</DialogTitle>
           <DialogDescription>
             {ids.length === 0
-              ? "Every card marked Done already has a rating."
+              ? page.activities.some((activity) => activity.done)
+                ? "Every card marked Done already has a rating."
+                : "Nothing is marked Done yet. Mark an activity Done, then rate it here."
               : finished
                 ? `That's all ${ids.length} done.`
                 : `Card ${at + 1} of ${ids.length} marked Done with no rating.`}

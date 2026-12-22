@@ -270,24 +270,34 @@ function PhotoViewer({
           )}
           {photos.length > 1 ? (
             <>
-          <Button
-            type="button"
-            variant="outline"
-            aria-label="Previous photo"
-            disabled={at === null || at === 0}
-            onClick={() => at !== null && onMove(at - 1)}
-          >
-            <ChevronLeftIcon className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            aria-label="Next photo"
-            disabled={at === null || at >= photos.length - 1}
-            onClick={() => at !== null && onMove(at + 1)}
-          >
-            <ChevronRightIcon className="size-4" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Previous photo"
+                disabled={at === null || at === 0}
+                onClick={() => at !== null && onMove(at - 1)}
+              >
+                <ChevronLeftIcon className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Previous photo</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Next photo"
+                disabled={at === null || at >= photos.length - 1}
+                onClick={() => at !== null && onMove(at + 1)}
+              >
+                <ChevronRightIcon className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Next photo</TooltipContent>
+          </Tooltip>
             </>
           ) : null}
           <Button type="button" onClick={onClose}>

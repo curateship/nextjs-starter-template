@@ -45,7 +45,7 @@ import { countdown, formatTripDates } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { TRIP_STATUS_LABEL } from "@/lib/travel/rules"
 import { binGoesLine, TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
-import { MONTH_GROUPS, monthGroupOf, tabOf, usualCurrency, yearGroupsOf } from "@/lib/travel/trips-lists"
+import { MONTH_GROUPS, monthGroupOf, NO_TAGS_LINE, tabOf, usualCurrency, yearGroupsOf } from "@/lib/travel/trips-lists"
 import { TRIP_TABS, type TripTab, type TripsSearch } from "@/lib/travel/trips-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -351,21 +351,26 @@ export function TripsTableSection({
         massSelect={readOnly ? null : { on: massSelect, onToggle: () => toggleMassSelect() }}
         filter={
           <FilterPopover count={tag ? 1 : 0} onClear={() => setListSearch({ tag: undefined })} save={null} contentClassName="w-60">
-            <FilterRow id="trips-tag" label="Tag">
-              <Select value={tag || "all"} onValueChange={(value) => setListSearch({ tag: value === "all" ? undefined : value })}>
-                <SelectTrigger id="trips-tag" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Every tag</SelectItem>
-                  {allTags.map((each) => (
-                    <SelectItem key={each} value={each}>
-                      {each}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FilterRow>
+            {allTags.length === 0 && !tag ? (
+              // A dropdown holding "Every tag" alone filters nothing, so the Tags block's own line shows (Travel polish 4, part 28).
+              <p className="text-sm text-muted-foreground">{NO_TAGS_LINE}</p>
+            ) : (
+              <FilterRow id="trips-tag" label="Tag">
+                <Select value={tag || "all"} onValueChange={(value) => setListSearch({ tag: value === "all" ? undefined : value })}>
+                  <SelectTrigger id="trips-tag" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Every tag</SelectItem>
+                    {allTags.map((each) => (
+                      <SelectItem key={each} value={each}>
+                        {each}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FilterRow>
+            )}
           </FilterPopover>
         }
         primary={

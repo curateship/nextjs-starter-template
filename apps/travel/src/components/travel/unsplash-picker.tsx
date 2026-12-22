@@ -13,10 +13,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { pickUnsplashPhoto, searchUnsplash, type UnsplashPhoto } from "@/lib/api/travel/services"
-import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { getTravelErrorMessage, UNKNOWN_ERROR } from "@/lib/travel/errors"
 import type { PhotoCredit } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -109,16 +110,18 @@ function UnsplashSearch({
   const [page, setPage] = React.useState(0)
   const [more, setMore] = React.useState(false)
   const [loading, setLoading] = React.useState(false)
-  const [failed, setFailed] = React.useState(false)
+  // Why the last search failed. With no photos on screen it shows in their place, with Try again (Travel polish 4, part 29).
+  const [failed, setFailed] = React.useState<string | null>(null)
   const [picking, setPicking] = React.useState<string | null>(null)
   const latest = React.useRef(0)
 
-  const run = React.useCallback(async (words: string, nextPage: number) => {
+  /** `onScreen` is how many photos show as it starts: with some, a failure has no row of its own and the toast says it. */
+  const run = React.useCallback(async (words: string, nextPage: number, onScreen: number) => {
     const text = words.trim()
     if (!text) return
     const ask = ++latest.current
     setLoading(true)
-    setFailed(false)
+    setFailed(null)
     try {
       const found = await searchUnsplash(text, nextPage)
       if (ask !== latest.current) return
@@ -132,8 +135,11 @@ function UnsplashSearch({
       })
     } catch (error) {
       if (ask !== latest.current) return
-      setFailed(true)
-      showErrorToast(getTravelErrorMessage(error))
+      const reason = getTravelErrorMessage(error)
+      // One of the app's own sentences says more than "couldn't be loaded", such as the search not being set up.
+      const message = reason === UNKNOWN_ERROR ? "The photos couldn't be loaded." : reason
+      setFailed(message)
+      if (onScreen > 0) showErrorToast(message)
     } finally {
       if (ask === latest.current) setLoading(false)
     }
@@ -141,7 +147,7 @@ function UnsplashSearch({
 
   // The first search starts just after the window draws, not during it.
   React.useEffect(() => {
-    const timer = window.setTimeout(() => void run(startQuery, 1), 0)
+    const timer = window.setTimeout(() => void run(startQuery, 1, 0), 0)
     return () => window.clearTimeout(timer)
   }, [run, startQuery])
 
@@ -172,7 +178,7 @@ function UnsplashSearch({
               className="grid gap-2"
               onSubmit={(event) => {
                 event.preventDefault()
-                void run(query, 1)
+                void run(query, 1, photos.length)
               }}
             >
               <Label htmlFor="unsplash-search">Search</Label>
@@ -196,9 +202,7 @@ function UnsplashSearch({
                 <Loader2Icon aria-label="Loading photos" className="size-5 animate-spin text-muted-foreground" />
               </div>
             ) : failed && photos.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                The photos couldn't be loaded. Press Search to try again.
-              </p>
+              <ErrorRow message={failed} onRetry={() => void run(query.trim() || searched || startQuery, 1, 0)} className="py-10" />
             ) : photos.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
                 {searched ? `No photos for "${searched}". Try other words.` : "Type a few words and press Search."}
@@ -238,7 +242,7 @@ function UnsplashSearch({
                   type="button"
                   variant="outline"
                   disabled={loading}
-                  onClick={() => void run(searched, page + 1)}
+                  onClick={() => void run(searched, page + 1, photos.length)}
                 >
                   {loading ? <Loader2Icon className="animate-spin" /> : null}
                   Load more

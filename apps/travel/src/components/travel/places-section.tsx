@@ -276,7 +276,7 @@ export function PlacesSection({
     ) : rows.length > 0 ? null : q || typeFilter ? (
       <NoMatchLine onClear={() => setListSearch({ q: undefined, type: undefined })}>No places match that search.</NoMatchLine>
     ) : tab === "saved" ? (
-      <EmptyLine>{"No saved places yet. Save one from an activity's How was it, or make one with New place."}</EmptyLine>
+      <EmptyLine>{"No saved places yet. Click Save to saved places under an activity's Rating, or make one with New place."}</EmptyLine>
     ) : tab === "again" ? (
       <EmptyLine>{"Nothing here yet. Tick Would go again on an activity you've done."}</EmptyLine>
     ) : tab === "been" ? (

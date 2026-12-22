@@ -80,9 +80,24 @@ export function TripsOverview({
       case "year":
         return <YearWidget trips={trips} />
       case "must-do":
-        return <CardsWidget read={figures} pick={(read) => read.mustDo.filter((card) => card.tripId === nextTrip?.id)} empty={nextTrip ? `Nothing on ${nextTrip.name} is marked Must do and still to do.` : "No trip coming up."} />
+        return (
+          <CardsWidget
+            read={figures}
+            pick={(read) => read.mustDo.filter((card) => card.tripId === nextTrip?.id)}
+            // Every row is on the next trip, so the line says the day and not the trip's name again.
+            line={(card) => dayLine(card.day, nextTrip?.startDate ?? null)}
+            empty={nextTrip ? `Nothing on ${nextTrip.name} is marked Must do and still to do.` : "No trip coming up."}
+          />
+        )
       case "ideas":
-        return <CardsWidget read={figures} pick={(read) => upcomingIdeas(read, trips)} empty="No ideas waiting on an upcoming trip." />
+        return (
+          <CardsWidget
+            read={figures}
+            pick={(read) => upcomingIdeas(read, trips)}
+            line={(card) => `${card.tripName} · ${dayLine(card.day, null)}`}
+            empty="No ideas waiting on an upcoming trip."
+          />
+        )
       case "weather":
         return <WeatherWidget trip={nextTrip} read={weather} />
       case "holidays":
@@ -227,14 +242,30 @@ function upcomingIdeas(read: OverviewFigures, trips: readonly TripListRow[]) {
   return read.ideas.filter((card) => upcoming.has(card.tripId))
 }
 
-/** Must do or Ideas: cards, each opening on its trip. */
+/** "Day 3 · Tue 19 Jan", "Day 3" on a trip with no dates, or "Ideas". */
+function dayLine(day: number | null, startDate: string | null) {
+  if (day === null) return "Ideas"
+  const date = dateOfDay(startDate, day)
+  return `Day ${day}${date ? ` · ${formatDayDate(date)}` : ""}`
+}
+
+/** A list cut at its first 50 rows says how many it left out, such as "12 more" (Travel polish 4, part 25). */
+function MoreLine({ total }: { total: number }) {
+  return total > LIST_MAX ? (
+    <p className="px-1.5 py-1.5 text-xs text-muted-foreground">{(total - LIST_MAX).toLocaleString()} more</p>
+  ) : null
+}
+
+/** Must do or Ideas: cards, each opening on its trip, with the grey line its widget gives. */
 function CardsWidget({
   read,
   pick,
+  line,
   empty,
 }: {
   read: Read<OverviewFigures>
   pick: (read: OverviewFigures) => OverviewCard[]
+  line: (card: OverviewCard) => string
   empty: string
 }) {
   return (
@@ -250,9 +281,10 @@ function CardsWidget({
                 tripId={card.tripId}
                 open={card.activityId}
                 title={card.title}
-                line={`${card.tripName} · ${card.day === null ? "Ideas" : `Day ${card.day}`}`}
+                line={line(card)}
               />
             ))}
+            <MoreLine total={cards.length} />
           </Scroll>
         )
       }}
@@ -346,6 +378,7 @@ function BestRatedWidget({ read }: { read: Read<TripPlace[]> }) {
                 }
               />
             ))}
+            <MoreLine total={rated.length} />
           </Scroll>
         )
       }}

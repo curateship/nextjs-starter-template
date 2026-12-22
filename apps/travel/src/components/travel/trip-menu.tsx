@@ -20,6 +20,7 @@ import { daysBetween, formatLongDate, lastDate } from "@/lib/travel/dates"
 import { tripCoverTiles } from "@/lib/travel/trip-cover"
 import {
   CURRENCIES,
+  currencyLabel,
   MAX_TRIP_DAYS,
   TRAVEL_MODES,
   TRAVEL_MODE_LABEL,
@@ -137,17 +138,7 @@ export function TripMenu({ actions = [] }: {
             />
           </PickRow>
           <PickRow label="Tags" empty={trip.tags.length === 0} value={trip.tags.join(", ") || "None"}>
-            <Label htmlFor="trip-tags" className="sr-only">
-              Tags
-            </Label>
-            <SavingInput
-              id="trip-tags"
-              value={trip.tags.join(", ")}
-              maxLength={340}
-              autoFocus
-              placeholder="Family, Beach (a comma between)"
-              onSave={(text) => save({ tags: readTags(text) })}
-            />
+            <TagsField tags={trip.tags} inUse={page.tagsInUse ?? []} onSave={(tags) => save({ tags })} />
           </PickRow>
           {/* The shell's own row, as the Trips page has: None, Sky, the trip's pictures, then + (Tyler, 19 Dec
               2026: "the cover photo for trip is not using the default cover photos pattern"). */}
@@ -222,7 +213,7 @@ export function TripMenu({ actions = [] }: {
             label="Currency"
             value={trip.currency}
             selected={trip.currency}
-            options={CURRENCIES.map((code) => ({ value: code, label: code }))}
+            options={CURRENCIES.map((code) => ({ value: code, label: currencyLabel(code) }))}
             onPick={(currency) => void save({ currency: currency as Currency })}
             foot={hasAmounts ? "Amounts stay the same. Only the currency sign changes." : undefined}
           />
@@ -296,6 +287,7 @@ export function TripMenu({ actions = [] }: {
         <RemoveDaysDialog
           open={ending !== null}
           title={`End the trip on ${formatLongDate(asked.endDate)}?`}
+          count={asked.count}
           description={`${asked.from === trip.days ? `Day ${asked.from} comes` : `Days ${asked.from} to ${trip.days} come`} off the end, with ${asked.count === 1 ? "1 activity" : `${asked.count} activities`} on ${asked.from === trip.days ? "it" : "them"}.`}
           onRemove={(cards) => saveEnd(asked.endDate, cards)}
           onClose={() => setEnding(null)}
@@ -336,6 +328,67 @@ function LockBlocksButton() {
       {locked ? <LockOpenIcon className="size-4" /> : <LockIcon className="size-4" />}
       {locked ? "Unlock blocks" : "Lock blocks"}
     </Button>
+  )
+}
+
+/**
+ * The Tags box, with the tags on the person's other trips as buttons under it (Travel polish 4, part 16),
+ * so a tag is picked instead of typed again with a slip in it. A click adds the tag after what is in the
+ * box. A save the box started by being left goes first, so neither undoes the other.
+ */
+export function TagsField({
+  tags,
+  inUse,
+  onSave,
+}: {
+  tags: string[]
+  inUse: string[]
+  onSave: (tags: string[]) => Promise<boolean>
+}) {
+  const box = React.useRef<HTMLInputElement>(null)
+  const typed = React.useRef<Promise<unknown>>(Promise.resolve())
+  const offered = inUse.filter((tag) => !tags.includes(tag))
+  return (
+    <>
+      <Label htmlFor="trip-tags" className="sr-only">
+        Tags
+      </Label>
+      <SavingInput
+        ref={box}
+        id="trip-tags"
+        value={tags.join(", ")}
+        maxLength={340}
+        autoFocus
+        placeholder="Family, Beach (a comma between)"
+        onSave={(text) => {
+          const saving = onSave(readTags(text))
+          typed.current = saving
+          return saving
+        }}
+      />
+      {offered.length ? (
+        <div className="grid gap-2">
+          <p className="text-xs text-muted-foreground">On your other trips</p>
+          <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+            {offered.map((tag) => (
+              <Button
+                key={tag}
+                type="button"
+                variant="outline"
+                size="xs"
+                className="max-w-full"
+                onClick={() => {
+                  const text = box.current?.value ?? tags.join(", ")
+                  void typed.current.then(() => onSave(readTags(`${text}, ${tag}`)))
+                }}
+              >
+                <span className="truncate">{tag}</span>
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </>
   )
 }
 

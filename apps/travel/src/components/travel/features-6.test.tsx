@@ -384,7 +384,12 @@ describe("One day by the hour (part 9)", () => {
     open()
     expect([...host.querySelectorAll("[data-activity-id]")].map((each) => each.getAttribute("data-activity-id"))).toEqual(["Tea"])
     expect([block("Tea")!.style.top, block("Tea")!.style.height]).toEqual(["504px", "56px"])
-    expect([...host.querySelectorAll("li")].map((each) => each.textContent)).toEqual(["WalkMorning", "Hotel3:00 PM · 2 nights"])
+    // The strip starts with what it is (Travel polish 4, part 24).
+    expect([...host.querySelectorAll("li")].map((each) => each.textContent)).toEqual([
+      "No time yet.\u00a0Drag one onto the hours.",
+      "WalkMorning",
+      "Hotel3:00 PM · 2 nights",
+    ])
   })
 
   it("drags a 9:00 card to 10:30, holding it there while it saves", async () => {

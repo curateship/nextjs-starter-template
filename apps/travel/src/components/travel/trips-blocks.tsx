@@ -7,6 +7,7 @@ import { blockNode, keepOnPage, type AppBlock } from "@/components/shared/notes/
 import { SideRows } from "@/components/shared/notes/side-rows"
 import { orderSections } from "@/lib/layout/styling-values"
 import { TRIPS_SECTIONS, TRIPS_SECTION_LABELS, type TripsSection } from "@/lib/travel/trips-search"
+import { NO_TAGS_LINE } from "@/lib/travel/trips-lists"
 import { TRIPS_SECTIONS_NODE, TRIPS_TAGS_NODE } from "@/lib/travel/trips-page"
 
 /**
@@ -118,7 +119,7 @@ function TagsBlock() {
   if (!blocks) return <NotHere />
   return (
     <SideRows
-      empty="No tags yet. Trip settings in a trip's ⋮ gives it some."
+      empty={NO_TAGS_LINE}
       rows={blocks.tags.map(({ tag, count }) => ({
         key: tag,
         name: tag,

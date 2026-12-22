@@ -56,6 +56,23 @@ export const CURRENCIES = [
 ] as const
 export type Currency = (typeof CURRENCIES)[number]
 
+/** The browser's list of currency names, made once and kept for every row. */
+let currencyNames: Intl.DisplayNames | undefined
+
+/**
+ * A currency list's row: "ISK · Icelandic Króna", the name from the browser's own list, or the code alone
+ * where it has none (Travel polish 4, part 18). The picked value still shows as the code.
+ */
+export function currencyLabel(code: string) {
+  try {
+    currencyNames ??= new Intl.DisplayNames(["en"], { type: "currency" })
+    const name = currencyNames.of(code)
+    return name && name !== code ? `${code} · ${name}` : code
+  } catch {
+    return code
+  }
+}
+
 /**
  * A place as Google or a person typed it. `placeId` is Google's, when it came
  * from there. The last four come only from Google, and only on places picked

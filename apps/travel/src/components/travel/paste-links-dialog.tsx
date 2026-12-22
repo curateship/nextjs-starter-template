@@ -105,8 +105,10 @@ export function PasteLinksDialog({
         if (!isCurrent()) break
         const reason = getTravelErrorMessage(error)
         // The 60 fills in 10 minutes, or the day's 100 Google lookups (Travel features 4, part 4), are used up:
-        // every link after this would fail the same way.
-        if (reason === TRAVEL_ERRORS.tooManySearches || reason === TRAVEL_ERRORS.googleLimit) {
+        // every link after this would fail the same way. The server's own sentence is checked, since the one
+        // shown for the lookups names a time.
+        const sent = error instanceof Error ? error.message : ""
+        if (sent === TRAVEL_ERRORS.tooManySearches || sent === TRAVEL_ERRORS.googleLimit) {
           setStoppedFor(reason)
           break
         }

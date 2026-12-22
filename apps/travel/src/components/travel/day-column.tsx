@@ -22,9 +22,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { addTripDay, removeTripDay } from "@/lib/api/travel/days"
 import { saveDayInfo } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { FULL_DAY_MINUTES, formatMinutes } from "@/lib/travel/board"
-import { formatDayDate } from "@/lib/travel/dates"
-import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { formatDayDate, todaysDay } from "@/lib/travel/dates"
+import { getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS, type DayInfo } from "@/lib/travel/rules"
 import { cn } from "@/lib/utils"
 
@@ -114,9 +115,14 @@ export function DayColumn({
           isToday && "border-foreground"
         )}
       >
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={`Unfold ${label}`} onClick={onFold}>
-          <ChevronsLeftRightIcon className="size-4" />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Unfold ${label}`} onClick={onFold}>
+              <ChevronsLeftRightIcon className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Unfold {label}</TooltipContent>
+        </Tooltip>
         <h3 id={headingId} className="text-sm font-medium whitespace-nowrap [writing-mode:vertical-rl]">
           {label}
           {date ? <span className="font-normal text-muted-foreground"> · {formatDayDate(date)}</span> : null}
@@ -175,16 +181,21 @@ export function DayColumn({
           )}
         </div>
         {day !== null ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Fold ${label}`}
-            className="opacity-0 group-hover/column:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-            onClick={onFold}
-          >
-            <ChevronsRightLeftIcon className="size-4" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Fold ${label}`}
+                className="opacity-0 group-hover/column:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                onClick={onFold}
+              >
+                <ChevronsRightLeftIcon className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Fold {label}</TooltipContent>
+          </Tooltip>
         ) : null}
         {addButton}
         {day !== null && !readOnly ? <DayMenu day={day} count={count} onCopyDay={onCopyDay} dayDone={dayDone} onMarkDone={onMarkDone} onBestOrder={onBestOrder} onFillDay={onFillDay} /> : null}
@@ -330,9 +341,9 @@ function DayHeading({
 /**
  * A short piece of text written in place: shown as text, and a box to type in
  * once clicked. An empty one shows its placeholder only while the column is
- * pointed at, so empty days stay quiet. The box closes once the save is in:
- * a refused one leaves it open with the words still in it (Travel polish 3,
- * part 4).
+ * pointed at, so empty days stay quiet. The box grows to show every word of
+ * it (Travel polish 4, part 4), and closes once the save is in: a refused one
+ * leaves it open with the words still in it (Travel polish 3, part 4).
  */
 function InlineText({
   label,
@@ -354,6 +365,11 @@ function InlineText({
   const [saving, setSaving] = React.useState(false)
   // Enter saves, and leaving the box while that save runs mustn't save again.
   const pending = React.useRef(false)
+  const box = React.useRef<HTMLTextAreaElement>(null)
+  // The box opens with the cursor after the last word.
+  React.useEffect(() => {
+    if (editing) box.current?.setSelectionRange(box.current.value.length, box.current.value.length)
+  }, [editing])
 
   async function commit() {
     if (pending.current) return
@@ -371,8 +387,10 @@ function InlineText({
 
   if (editing) {
     return (
-      <input
+      <textarea
+        ref={box}
         autoFocus
+        rows={1}
         aria-label={label}
         value={draft}
         maxLength={maxLength}
@@ -382,7 +400,8 @@ function InlineText({
         // The column's heading drags the day; typing here mustn't start a drag.
         onPointerDown={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
-        onChange={(event) => setDraft(event.target.value)}
+        // One paragraph: a pasted line break becomes a space, and Enter saves.
+        onChange={(event) => setDraft(event.target.value.replace(/\s*\n\s*/g, " "))}
         onBlur={() => void commit()}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
@@ -396,7 +415,7 @@ function InlineText({
             setEditing(false)
           }
         }}
-        className="w-full min-w-0 rounded-sm border-0 bg-transparent p-0 text-xs text-foreground outline-none ring-1 ring-ring/60"
+        className="block field-sizing-content w-full min-w-0 resize-none rounded-sm border-0 bg-transparent p-0 text-xs break-words text-foreground outline-none ring-1 ring-ring/60"
       />
     )
   }
@@ -444,6 +463,7 @@ function DayMenu({
 }) {
   const { page, refresh } = useTrip()
   const { trip } = page
+  const today = todaysDay(trip)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const [open, setOpen] = React.useState(false)
   const [copying, setCopying] = React.useState(false)
@@ -468,6 +488,11 @@ function DayMenu({
     action()
   }
 
+  // No row sits greyed: one that can't run says why and changes nothing (Travel polish 4, part 1).
+  const orSay = (why: string | false, action: () => void) => pick(() => (why ? showErrorToast(why) : action()))
+  const nothingTo = (verb: string) => count === 0 && `Day ${day} has no activities to ${verb}.`
+  const cantCopy = nothingTo("copy") || (trip.days < 2 && "The trip has no other day to copy to.")
+
   return (
     // The menu and the window sit in the day's heading and over the board: a press in them mustn't drag the day,
     // fold it, pan the board or, on a phone, swipe to another day.
@@ -490,10 +515,13 @@ function DayMenu({
           </Button>
         }
       >
-        <MenuAction icon={<PlusIcon className="size-4" />} disabled={trip.days >= MAX_TRIP_DAYS} onClick={pick(() => void addAfter())}>
+        <MenuAction
+          icon={<PlusIcon className="size-4" />}
+          onClick={orSay(trip.days >= MAX_TRIP_DAYS && TRAVEL_ERRORS.tooManyDays, () => void addAfter())}
+        >
           Add a day after
         </MenuAction>
-        <MenuAction icon={<CircleCheckIcon className="size-4" />} disabled={count === 0} onClick={pick(onMarkDone)}>
+        <MenuAction icon={<CircleCheckIcon className="size-4" />} onClick={orSay(nothingTo("mark done"), onMarkDone)}>
           {dayDone ? "Mark the day not done" : "Mark the day done"}
         </MenuAction>
         {/* More Travel features part 6: "Timed, in the gaps". Without an AI key the window says so. */}
@@ -501,27 +529,31 @@ function DayMenu({
           Fill this day
         </MenuAction>
         {/* Tyler, 3 Nov 2026: "From the hotel". Without a Google key it says so when pressed. */}
-        <MenuAction icon={<RouteIcon className="size-4" />} disabled={count < 2} onClick={pick(onBestOrder)}>
+        <MenuAction
+          icon={<RouteIcon className="size-4" />}
+          onClick={orSay(count < 2 && "Best order needs two activities on the day.", onBestOrder)}
+        >
           Best order
         </MenuAction>
-        {/* The shared folding row has no off state of its own; a fieldset switches its button off. */}
-        <fieldset disabled={count === 0 || trip.days < 2} className="min-w-0 disabled:opacity-50">
-          <MenuSection label="Copy day to" value="" open={copying} onToggle={() => setCopying((was) => !was)}>
-            {Array.from({ length: trip.days }, (_, index) => index + 1)
-              .filter((other) => other !== day)
-              .map((other) => (
-                <MenuAction key={other} icon={null} onClick={pick(() => onCopyDay(other))}>
-                  {dayLabel(other, trip.startDate)}
-                </MenuAction>
-              ))}
-          </MenuSection>
-        </fieldset>
+        <MenuSection
+          label="Copy day to"
+          value=""
+          open={copying}
+          onToggle={() => (cantCopy ? showErrorToast(cantCopy) : setCopying((was) => !was))}
+        >
+          {Array.from({ length: trip.days }, (_, index) => index + 1)
+            .filter((other) => other !== day)
+            .map((other) => (
+              <MenuAction key={other} icon={null} onClick={pick(() => onCopyDay(other))}>
+                {dayLabel(other, trip.startDate, today)}
+              </MenuAction>
+            ))}
+        </MenuSection>
         <MenuLine />
         <MenuAction
           icon={<Trash2Icon className="size-4" />}
           destructive
-          disabled={trip.days < 2}
-          onClick={pick(() => (count === 0 ? void remove("ideas") : setRemoving(true)))}
+          onClick={orSay(trip.days < 2 && TRAVEL_ERRORS.lastDay, () => (count === 0 ? void remove("ideas") : setRemoving(true)))}
         >
           Remove this day
         </MenuAction>
@@ -529,6 +561,7 @@ function DayMenu({
       <RemoveDaysDialog
         open={removing}
         title={`Remove Day ${day}?`}
+        count={count}
         description={`Day ${day} has ${count === 1 ? "1 activity" : `${count} activities`}. Later days move back by one${trip.startDate ? ", and the trip ends a day sooner" : ""}.`}
         onRemove={remove}
         onClose={() => setRemoving(false)}

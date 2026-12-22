@@ -73,7 +73,13 @@ spot change it, and so does the left ⋮'s Widgets tab.
   - Trips with no dates can't be placed, so a line says how many there are.
   - It was the Trips table's Year tab until 12 Nov 2026.
 - **Must do:** the next trip's cards marked Must do and not done yet, each
-  opening on the trip.
+  opening on the trip. Every row is on that one trip, so its grey line says
+  the day and not the trip's name: "Day 3 · Tue 19 Jan", "Day 3" on a trip
+  with no dates, or "Ideas". The Ideas widget covers every upcoming trip, so
+  its rows keep the trip's name.
+- **A list cut short says so.** Must do, Ideas and Best rated show their
+  first 50 rows, and a longer list ends with how many it left out, such as
+  "12 more".
 - **Weather:** the next trip's days with their forecast when they're within 14
   days, or what that time of year is usually like. It is the same reading the
   trip's board shows, and needs the trip's dates and destination.
@@ -121,7 +127,9 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
     nothing, the line says so with Clear filters beside it, which brings the
     rows back on the same tab.
   - Mass select.
-  - Filter, with one tag.
+  - Filter, with one tag. While no trip has a tag it shows the Tags block's
+    own line, "No tags yet. Trip settings in a trip's ⋮ gives it some.", and
+    no dropdown.
   - New trip.
 - **The columns,** each sorting when its heading is pressed. The sort is kept
   in the address (`?order=days&direction=asc`), so a reload keeps it:
@@ -148,7 +156,10 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
 - **The table has no actions column.** A row's right-click menu has Mass
   select, Open trip, Copy, Archive or Bring back, and Delete.
 - **New trip** opens the New trip window. It asks for the name, destination,
-  number of days (1 to 365), currency and an optional start date.
+  number of days (1 to 365), currency and an optional start date. With a
+  start date picked, a grey line under it says the last day, such as "Ends
+  Sat 23 Jan", and follows Days as it changes. The currency list names each
+  one, such as "ISK · Icelandic Króna"; the closed control keeps the code.
   - **The currency starts on the one you used last** (Tyler, 24 Nov 2026,
     picked from a round of feature ideas). That is the currency of the newest
     trip you made, archived trips included. The Tokyo sample and trips in the
@@ -342,7 +353,8 @@ switch on the map, until 12 Nov 2026.
   - A place already on the trip is skipped, and the error says where the
     first one is, such as "Haneda Airport is already on Day 1."
   - A card from Been can be added only once it is ticked Would go again, as
-    on the trip page.
+    on the trip page. Until then a grey line under Would go again says "Tick
+    this to add the place to a trip."
   - The bin, on a saved place.
 
 Inside a trip, "+ Add" still has Saved places, a window for adding a saved or

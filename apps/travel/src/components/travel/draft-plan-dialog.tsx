@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { createPlan, draftPlan, fillDay, fillGaps, type DraftItem, type TripDraft } from "@/lib/api/travel/trip-draft"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
@@ -171,6 +172,17 @@ export function DraftPlanDialog({
   const byDay = new Map<number, Row[]>()
   for (const row of rows) byDay.set(row.day, [...(byDay.get(row.day) ?? []), row])
 
+  // Select all, and a tick on each day's heading for that day's rows (Travel polish 4, part 6).
+  const tickState = (list: Row[]) => {
+    const on = list.filter((row) => row.ticked).length
+    return on === list.length ? true : on ? "indeterminate" : false
+  }
+  const tickAll = (list: Row[], on: boolean) => {
+    const keys = new Set(list.map((row) => row.key))
+    setEdited(true)
+    setRows((was) => was.map((row) => (keys.has(row.key) ? { ...row, ticked: on } : row)))
+  }
+
   return (
     <FormDialog open={open} dirty={edited} busy={busy} onClose={close}>
       {(requestClose) => (
@@ -220,10 +232,22 @@ export function DraftPlanDialog({
                       : ""}
                   </p>
                 ) : null}
+                {/* One day's own tick is already "all" when the plan is for a single day. */}
+                {byDay.size > 1 ? (
+                  <Label className="w-fit">
+                    <Checkbox checked={tickState(rows)} onCheckedChange={(on) => tickAll(rows, on === true)} />
+                    Select all
+                  </Label>
+                ) : null}
                 {[...byDay.entries()].map(([day, dayRows]) => (
                   <Card key={day} size="sm">
                     <CardHeader>
-                      <CardTitle>{dayLabel(day, startDate)}</CardTitle>
+                      <CardTitle>
+                        <label className="flex w-fit items-center gap-2">
+                          <Checkbox checked={tickState(dayRows)} onCheckedChange={(on) => tickAll(dayRows, on === true)} />
+                          {dayLabel(day, startDate)}
+                        </label>
+                      </CardTitle>
                     </CardHeader>
                     <CardContent className="grid gap-2">
                       {dayRows.map((row) => (

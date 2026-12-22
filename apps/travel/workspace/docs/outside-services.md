@@ -83,14 +83,24 @@ count. Google bills every lookup and anyone can sign up, so each person gets
 - **What doesn't count:** the typing itself, travel times already saved, and
   everything on a server with no `GOOGLE_MAPS_API_KEY`.
 - **At the limit** the person sees "You've used today's 100 Google lookups.
-  Try again tomorrow." A paste of Maps links stops there. Places in a drafted
+  They start again at 7:00 PM.", with the time on their own clock. The server
+  counts a day from midnight UTC and doesn't know that clock, so its own
+  sentence ends "Try again tomorrow." and the browser swaps it for the one
+  with the time (`googleLimitLine` in `src/lib/travel/errors.ts`). Midnight
+  UTC is 7:00 PM in Toronto in winter and 12:00 AM in London, and it moves an
+  hour when the clocks change, so the time is worked out each time it shows
+  (`googleCountStartsAt` in `src/lib/travel/google-day.ts`). A paste of Maps
+  links stops there. Places in a drafted
   plan past the limit are made with their name alone, like a place Google
   can't find, and a place's photo is left off.
 - **The count and the check are one statement**, so two lookups at once can't
   both take the hundredth. One row per person per day is kept in
   `travel_google_lookups` (`drizzle/0106_travel_google_lookups.sql`).
 - **Settings → App settings → Google use** (admins only) shows the lookups
-  today, this month, and the five people who used the most this month. On a
+  today, this month, and the five people who used the most this month. Its
+  first line says when the count starts over, on the reader's own clock:
+  "Each person gets 100 Google lookups a day. The count starts again at 7:00
+  PM." On a
   server with no key it says nothing is looked up yet. When the numbers don't
   load it says so with Try again.
 - The code is `spendGoogleLookup` and `loadGoogleUse` in
@@ -101,7 +111,11 @@ count. Google bills every lookup and anyone can sign up, so each person gets
 
 An "Unsplash" button sits next to Upload for a trip's cover and an activity's
 picture. It opens a search that starts from the activity's title or the trip's
-destination, with 20 photos a page and a Load more button.
+destination, with 20 photos a page and a Load more button. A search that
+fails shows "The photos couldn't be loaded." with Try again, which runs the
+same search again; a reason of the app's own shows in its place when there is
+one. A failed Load more keeps the photos already on screen and says why in the
+red error message.
 
 A new trip with a destination also gets the top photo for it as its cover,
 with no button pressed (see

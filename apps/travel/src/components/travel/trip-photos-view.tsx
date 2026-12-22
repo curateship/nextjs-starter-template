@@ -43,7 +43,7 @@ export function TripPhotosView({ activities }: { activities: Activity[] }) {
       <div className="grid flex-1 content-center justify-items-center gap-2 p-6 text-center">
         <ImagesIcon className="size-5 text-muted-foreground" aria-hidden />
         <p className="max-w-72 text-sm text-muted-foreground">
-          No photos yet. Give a card a picture from its ⋮ menu, or type "/" in any note and pick Image.
+          No photos yet. Add one to an activity's row of photos, or type "/" in any note and pick Image.
         </p>
       </div>
     )

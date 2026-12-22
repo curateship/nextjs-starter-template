@@ -2,6 +2,7 @@ import * as React from "react"
 import { CheckIcon, Loader2Icon, MapPinIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import { CoverImage } from "@/components/travel/cover-image"
+import { NoMatchLine } from "@/components/travel/no-match-line"
 import { SavedPlaceEditor } from "@/components/travel/saved-place-editor"
 import { useTrip } from "@/components/travel/trip-context"
 import { Button } from "@/components/ui/button"
@@ -16,6 +17,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
@@ -33,7 +36,7 @@ import { getTravelErrorMessage } from "@/lib/travel/errors"
 
 /**
  * Saved places (task part 41) from inside a trip: the person's favourite
- * places, saved from an activity's "How was it" card, each with "Add to trip",
+ * places, saved from under an activity's Rating, each with "Add to trip",
  * which drops a copy into the trip's Ideas; the copy is its own record from
  * then on. Away from a trip, saved places live in the Trips dashboard's
  * Places section (12 Nov 2026), so this window opens only from a trip.
@@ -44,6 +47,9 @@ import { getTravelErrorMessage } from "@/lib/travel/errors"
  *
  * Clicking a saved place's name opens it here to change its name, type,
  * picture and notes (Travel features 4, part 11: "Opens in the window").
+ *
+ * The search box above the tabs narrows both lists by name or address, in the
+ * browser, since both are already loaded (Travel polish 4, part 17).
  */
 export function SavedPlacesDialog({
   open,
@@ -75,8 +81,13 @@ export function SavedPlacesDialog({
   const [working, setWorking] = React.useState<string | null>(null)
   // Places added since the window opened read "Added" until it closes (Travel polish 3, part 23).
   const [added, setAdded] = React.useState<ReadonlySet<string>>(new Set())
+  const [q, setQ] = React.useState("")
+  const needle = q.trim().toLowerCase()
+  const matches = (row: { title: string; place: { address?: string | null } | null }) =>
+    !needle || row.title.toLowerCase().includes(needle) || (row.place?.address ?? "").toLowerCase().includes(needle)
+  const noMatch = <NoMatchLine onClear={() => setQ("")}>No places match that search.</NoMatchLine>
 
-  // Each opening starts on Saved.
+  // Each opening starts on Saved, with nothing searched.
   const [wasOpen, setWasOpen] = React.useState(open)
   if (wasOpen !== open) {
     setWasOpen(open)
@@ -86,6 +97,7 @@ export function SavedPlacesDialog({
       setGoAgainFailed(null)
       setEditingId(null)
       setAdded(new Set())
+      setQ("")
     }
   }
 
@@ -174,6 +186,18 @@ export function SavedPlacesDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
+          <div className="grid gap-2">
+            <Label htmlFor="saved-places-search" className="sr-only">
+              Search saved places by name or address
+            </Label>
+            <Input
+              id="saved-places-search"
+              type="search"
+              value={q}
+              placeholder="Search saved places"
+              onChange={(event) => setQ(event.target.value)}
+            />
+          </div>
           <Tabs value={tab} onValueChange={(next) => setTab(next as "saved" | "again")}>
             <TabsList aria-label="Which places">
               <TabsTrigger value="saved">Saved</TabsTrigger>
@@ -196,11 +220,13 @@ export function SavedPlacesDialog({
                   <LoadingRow label="Loading places to go again…" />
                 ) : goAgain.length === 0 ? (
                   <p className="py-2 text-sm text-muted-foreground">
-                    Nothing here yet. Once an activity is done, tick Would go again in its How was it section.
+                    Nothing here yet. Once an activity is done, tick Would go again under its Rating.
                   </p>
+                ) : !goAgain.some(matches) ? (
+                  noMatch
                 ) : (
                   <ul className="grid grid-cols-[minmax(0,1fr)] divide-y">
-                    {goAgain.map((place) => (
+                    {goAgain.filter(matches).map((place) => (
                       <li key={place.id} className="flex min-w-0 items-center gap-3 py-2">
                         <PlacePicture url={place.photoUrl} />
                         <span className="grid min-w-0 flex-1">
@@ -251,9 +277,11 @@ export function SavedPlacesDialog({
                 <p className="py-2 text-sm text-muted-foreground">
                   No saved places yet. Rate an activity you've done, then press Save to saved places.
                 </p>
+              ) : !places.some(matches) ? (
+                noMatch
               ) : (
                 <ul className="grid grid-cols-[minmax(0,1fr)] divide-y">
-                  {places.map((place) => (
+                  {places.filter(matches).map((place) => (
                     <li key={place.id} className="flex min-w-0 items-center gap-3 py-2">
                       <PlacePicture url={place.photoUrl} />
                       <button

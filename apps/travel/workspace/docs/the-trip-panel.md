@@ -60,6 +60,12 @@ This replaced the note icon of 2 Nov 2026 in the header.
 - **A note opens over the description,** in the whole panel, with Back to notes
   under it. A note opened from the Photos tab or the Trips dashboard on a trip
   with no Notes block says Back to description instead.
+- **An open note has Pin, Duplicate and Delete at its foot,** as buttons with
+  words (Tyler's rule for side panels: words at the foot, no ⋮ for a few
+  items). They are the same three a right-click on its row gives. Pin stays on
+  the note and turns into Unpin. Duplicate opens the copy. Delete sends the
+  note to the trip's bin and goes back to the list. One that is refused says
+  why and leaves the note open. With no signal they are hidden.
 - With no notes, the block has one dashed area, Add a note, that makes the
   first one.
 - With notes, they're listed by first line and the day each last changed,
@@ -78,7 +84,8 @@ This replaced the note icon of 2 Nov 2026 in the header.
   cards"), and does not ask first, because Put back returns it. The note waits 30 days in the same Bin as deleted cards (the
   ⋮ after the board's tabs), listed as "Note", with Put back and Delete for
   good (which asks on the row first), then goes for good the next time the
-  Bin opens after 30 days. A binned note isn't in
+  Bin opens after 30 days. Put all back returns notes with the cards (see
+  [The day board](the-day-board.md), "The bin"). A binned note isn't in
   the list or the Photos tab, can't be written in, and doesn't count toward
   the 200. Putting one back when the trip already holds 200 is refused. The
   bin is `deleted_at` on `travel_trip_notes`
@@ -133,7 +140,15 @@ setting.
     box over them ("tok" finds Asia/Tokyo, Enter takes the first match).
   - **Details:** Status, Currency and Getting around (walk, transit or drive,
     used for travel times). Each drops its choices from the row, the current
-    one ticked, and one press picks and saves.
+    one ticked, and one press picks and saves. Currency's list names each
+    one, such as "ISK · Icelandic Króna", from the browser's own list of
+    names (`currencyLabel` in `src/lib/travel/rules.ts`); the row itself keeps
+    the short code.
+  - **A long list opens on its ticked row.** Currency, an activity's Day line
+    and the Time zone list open scrolled so the ticked row is in the middle,
+    and the cursor stays in the Time zone list's search box. Only the list's
+    own box moves, never the page behind (`tickedRowRef` in
+    `src/lib/travel/ticked-row.ts`).
 - **Under the groups:** Rate the trip, Lock blocks (Unlock blocks while
   locked), then Delete trip in red under a line of its own.
 - **Saving:** every field saves itself. There is no Save button. An empty
@@ -143,7 +158,12 @@ setting.
   open. Using a box opened from inside, such as the media library or
   Unsplash, doesn't close the menu.
 - Tags go in with a comma between them, and the Trips dashboard's Tags block
-  and Filter narrow the Trips table by them.
+  and Filter narrow the Trips table by them. Under the box, "On your other
+  trips" lists the tags your other trips already carry and this one doesn't,
+  A to Z, as buttons. A click adds that tag after what is in the box and
+  saves, so a tag is picked instead of typed again with a slip in it. Someone
+  with no tags sees no buttons. The list is the person's own trips outside the
+  Bin only, sent with the trip page as `tagsInUse`.
 - Delete trip moves the trip to the Trips table's Bin, then opens Trips on its
   Bin tab with the trip picked (see [The Trips dashboard](trips-dashboard.md)).
 - The same Trip settings, without Delete trip, is the ⋮ of a trip picked on

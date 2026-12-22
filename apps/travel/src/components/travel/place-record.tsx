@@ -81,7 +81,7 @@ export function PlaceRecord({
           <PlaceDetails facts={facts} />
           {row.kind === "trip" ? (
             <>
-              <TripCardFields card={row.card} readOnly={readOnly} onChange={onCardChange} />
+              <TripCardFields card={row.card} readOnly={readOnly} addHint={!again && !readOnly} onChange={onCardChange} />
               {row.visits.length > 1 ? <Visits visits={row.visits} /> : null}
             </>
           ) : !binned && !readOnly ? (
@@ -192,10 +192,13 @@ function PlaceDetails({ facts }: { facts: ReturnType<typeof placeFacts> }) {
 function TripCardFields({
   card,
   readOnly,
+  addHint,
   onChange,
 }: {
   card: TripPlace
   readOnly: boolean
+  /** Add to a trip is missing until the place is ticked Would go again, so a line says so (Travel polish 4, part 8). */
+  addHint: boolean
   onChange: (card: TripPlace) => void
 }) {
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
@@ -235,6 +238,7 @@ function TripCardFields({
         />
         <Label htmlFor={`go-again-${card.id}`}>Would go again</Label>
       </div>
+      {addHint ? <p className="px-1 text-xs text-muted-foreground">Tick this to add the place to a trip.</p> : null}
       <Link
         to="/trips/$tripId"
         params={{ tripId: card.tripId }}

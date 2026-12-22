@@ -13,6 +13,7 @@ import {
 } from "@dnd-kit/core"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
+import { MustDoMark } from "@/components/travel/activity-card"
 import type { BoardActions } from "@/components/travel/board-actions"
 import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
@@ -21,8 +22,10 @@ import { useDropped } from "@/components/travel/use-dropped"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Activity } from "@/lib/api/travel/trips"
 import { formatTime, formatWhen, minutesOf, sortColumn } from "@/lib/travel/board"
+import { todaysDay } from "@/lib/travel/dates"
 import { hourBlocks, isBlock, movedBy, startAt, stretchedBy, timeOfMinutes, type CardTimes, type HourBlock } from "@/lib/travel/day-hours"
 import { cn } from "@/lib/utils"
 
@@ -64,6 +67,7 @@ export function TripDayView({
 }) {
   const { page, typesById, readOnly } = useTrip()
   const { trip } = page
+  const today = todaysDay(trip)
   // A block stays where it was let go while its save runs, as a card does on the board.
   const { activities: all, hold } = useDropped(page)
   const onDayNow = React.useMemo(() => sortColumn(all.filter((activity) => activity.day === day)), [all, day])
@@ -123,9 +127,14 @@ export function TripDayView({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b px-3 py-2">
-        <Button type="button" variant="outline" size="icon" aria-label="Day before" disabled={day <= 1} onClick={() => onDay(day - 1)}>
-          <ChevronLeftIcon className="size-4" />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="button" variant="outline" size="icon" aria-label="Day before" disabled={day <= 1} onClick={() => onDay(day - 1)}>
+              <ChevronLeftIcon className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Day before</TooltipContent>
+        </Tooltip>
         <Select value={String(day)} onValueChange={(value) => onDay(Number(value))}>
           <SelectTrigger className="w-fit min-w-0" aria-label="Day">
             <SelectValue />
@@ -133,14 +142,19 @@ export function TripDayView({
           <SelectContent>
             {Array.from({ length: trip.days }, (_, index) => (
               <SelectItem key={index} value={String(index + 1)}>
-                {dayLabel(index + 1, trip.startDate)}
+                {dayLabel(index + 1, trip.startDate, today)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <Button type="button" variant="outline" size="icon" aria-label="Day after" disabled={day >= trip.days} onClick={() => onDay(day + 1)}>
-          <ChevronRightIcon className="size-4" />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="button" variant="outline" size="icon" aria-label="Day after" disabled={day >= trip.days} onClick={() => onDay(day + 1)}>
+              <ChevronRightIcon className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Day after</TooltipContent>
+        </Tooltip>
         {cards.length === 0 ? (
           <span className="min-w-0 truncate text-xs text-muted-foreground">{hidden ? `${hidden} hidden by the filter` : "Nothing planned"}</span>
         ) : null}
@@ -159,6 +173,13 @@ export function TripDayView({
         {strip.length ? (
           <ScrollArea className="shrink-0 border-b" viewportClassName="max-h-32">
             <ul aria-label="No time yet, and stays" className="flex flex-wrap gap-1 px-3 py-2">
+              {/* Says what the row is and what a drag does (Travel polish 4, part 24). Only a mouse drags here. */}
+              {strip.some((card) => !card.startTime) ? (
+                <li className="flex items-center pr-1 text-xs text-muted-foreground">
+                  No time yet.
+                  {readOnly ? null : <span className="[@media(hover:none)]:hidden">&nbsp;Drag one onto the hours.</span>}
+                </li>
+              ) : null}
               {strip.map((card) => (
                 <StripCard key={card.id} activity={card} locked={readOnly} />
               ))}
@@ -278,6 +299,7 @@ function HourCard({
         <span className={cn("flex w-full min-w-0 items-center gap-1.5", activity.done && "text-muted-foreground line-through")}>
           <ActivityTypeIcon type={typeOf(activity, typesById)} className="size-3" />
           <span className="truncate font-medium">{activity.title}</span>
+          {activity.mustDo ? <MustDoMark className="size-3" /> : null}
         </span>
         {height >= 40 || times ? (
           <span className="w-full truncate text-muted-foreground tabular-nums">{formatWhen({ ...activity, ...times })}</span>
@@ -322,6 +344,7 @@ function StripCard({ activity, locked }: { activity: Activity; locked: boolean }
       >
         <ActivityTypeIcon type={typeOf(activity, typesById)} className="size-3" />
         <span className={cn("truncate", activity.done && "text-muted-foreground line-through")}>{activity.title}</span>
+        {activity.mustDo ? <MustDoMark className="size-3" /> : null}
         {line ? <span className="shrink-0 text-muted-foreground tabular-nums">{line}</span> : null}
       </button>
     </li>

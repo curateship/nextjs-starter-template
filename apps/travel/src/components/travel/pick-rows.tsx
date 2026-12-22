@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { PROPERTY_ROW } from "@/lib/travel/property-row"
+import { tickedRowRef } from "@/lib/travel/ticked-row"
 import { cn } from "@/lib/utils"
 
 /**
@@ -113,10 +114,13 @@ const RowButton = React.forwardRef<HTMLButtonElement, RowLook & { open: boolean 
   }
 )
 
+const showTicked = tickedRowRef('[data-slot="dropdown-menu-content"]')
+
 /**
  * A row whose choices open at once, one press to pick (Tyler, 6 Nov 2026: "It
  * doesnt need 2 steps to select. It should be one step to select"): the list
  * drops from the row, the current one ticked, and a pick saves and closes.
+ * A long list opens on the ticked row (Travel polish 4, part 23).
  * `foot` is a line that stays at the list's foot while the choices scroll.
  */
 export function PickMenuRow({
@@ -147,7 +151,11 @@ export function PickMenuRow({
         aria-describedby={foot ? footId : undefined}
       >
         {options.map((option) => (
-          <DropdownMenuItem key={option.value} onSelect={() => option.value !== selected && onPick(option.value)}>
+          <DropdownMenuItem
+            key={option.value}
+            ref={option.value === selected ? showTicked : undefined}
+            onSelect={() => option.value !== selected && onPick(option.value)}
+          >
             {option.label}
             {option.value === selected ? <CheckIcon className="ml-auto size-4" aria-label="Picked" /> : null}
           </DropdownMenuItem>

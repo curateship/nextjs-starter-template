@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
+import { todaysDay } from "@/lib/travel/dates"
 import { cn } from "@/lib/utils"
 
 /** A point on the page for a menu to open from, in the page's body so no scroller shifts it off the mouse. */
@@ -75,6 +76,7 @@ export function CardMenu({
   onClose: () => void
 }) {
   const { page: trip } = useTrip()
+  const today = todaysDay(trip.trip)
   const placeSaved = trip.savedIds.includes(activity.id)
   // "Move to day" steps into a list of days in the same menu, with a way back.
   const [page, setPage] = React.useState<"main" | "days">("main")
@@ -86,7 +88,8 @@ export function CardMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
-        className="w-52 overflow-hidden"
+        // The list of days is a little wider, so "Day 12 · Wed 12 Mar · Today" fits on one line.
+        className={cn("overflow-hidden", page === "days" ? "w-60" : "w-52")}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <ScrollArea viewportClassName="max-h-[min(24rem,calc(var(--radix-dropdown-menu-content-available-height)-0.5rem))]">
@@ -111,7 +114,7 @@ export function CardMenu({
                   disabled={activity.day === day}
                   onSelect={() => void actions.moveTo(activity, day)}
                 >
-                  {dayLabel(day, startDate)}
+                  {dayLabel(day, startDate, today)}
                 </DropdownMenuItem>
               ))}
             </>

@@ -9,6 +9,7 @@ import {
   listBin,
   loadTripPins,
   loadVisitedPins,
+  restoreAllFromBin,
   restoreFromBin,
   setTripArchived,
 } from "@/server/travel/trip-admin"
@@ -50,6 +51,11 @@ const restoreFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ activityId: id }))
   .handler(async ({ data, context }) => restoreFromBin(context.user.id, data.activityId))
 
+const restoreAllFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ tripId: id }))
+  .handler(async ({ data, context }) => restoreAllFromBin(context.user.id, data.tripId))
+
 const purgeFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ activityId: id }))
@@ -74,6 +80,10 @@ export function loadBin(tripId: string) {
 }
 export function restoreActivity(activityId: string) {
   return restoreFn({ data: { activityId } })
+}
+/** Put all back: every activity and note in the trip's bin, in one request (Travel polish 4, part 26). */
+export function restoreWholeBin(tripId: string) {
+  return restoreAllFn({ data: { tripId } })
 }
 export function purgeActivity(activityId: string) {
   return purgeFn({ data: { activityId } })

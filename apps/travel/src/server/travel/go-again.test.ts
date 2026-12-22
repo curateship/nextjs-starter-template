@@ -58,7 +58,7 @@ describe("Go again (More Travel features part 14)", () => {
     const copy = (await loadTripPage(anna.id, again, database)).activities.find((item) => item.id === id)!
     expect(copy).toMatchObject({ title: "Fuunji", day: null, done: false, rating: null, goAgain: false, costCents: null })
     await expect(addGoAgainToTrip(anna.id, { tripId: again, activityId: ramen.id }, database)).rejects.toThrow(
-      "Fuunji is already on Ideas."
+      "Fuunji is already in Ideas."
     )
     const plain = await createActivity(anna.id, { tripId: tokyo, day: 1, title: "Plain" }, database)
     await expect(addGoAgainToTrip(anna.id, { tripId: again, activityId: plain.id }, database)).rejects.toThrow(

@@ -10,17 +10,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { makeActivityFromLink } from "@/lib/api/travel/maps-link"
 import { makeActivity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { dateOfDay, formatDayDate } from "@/lib/travel/dates"
+import { dateOfDay, formatDayDate, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { missingLine } from "@/lib/travel/maps-fill"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const IDEAS = "ideas"
 
-/** "Day 2 · Tue 4 Mar", or "Day 2" on a trip with no dates. */
-export function dayLabel(day: number, startDate: string | null) {
+/**
+ * "Day 2 · Tue 4 Mar", or "Day 2" on a trip with no dates. A list of days to
+ * pick from passes `today`, the trip's day that is today, and that day's row
+ * ends "· Today" (Travel polish 4, part 5).
+ */
+export function dayLabel(day: number, startDate: string | null, today: number | null = null) {
   const date = dateOfDay(startDate, day)
-  return date ? `Day ${day} · ${formatDayDate(date)}` : `Day ${day}`
+  return `Day ${day}${date ? ` · ${formatDayDate(date)}` : ""}${day === today ? " · Today" : ""}`
 }
 
 /**
@@ -31,6 +35,7 @@ export function dayLabel(day: number, startDate: string | null) {
  */
 export function useNewActivity() {
   const { page, refresh, openActivity } = useTrip()
+  const today = todaysDay(page.trip)
   const [anchor, setAnchor] = React.useState<string | null>(null)
   const [title, setTitle] = React.useState("")
   const [day, setDay] = React.useState<string>("1")
@@ -147,7 +152,7 @@ export function useNewActivity() {
               <SelectItem value={IDEAS}>Ideas</SelectItem>
               {Array.from({ length: page.trip.days }, (_, index) => (
                 <SelectItem key={index} value={String(index + 1)}>
-                  {dayLabel(index + 1, page.trip.startDate)}
+                  {dayLabel(index + 1, page.trip.startDate, today)}
                 </SelectItem>
               ))}
             </SelectContent>

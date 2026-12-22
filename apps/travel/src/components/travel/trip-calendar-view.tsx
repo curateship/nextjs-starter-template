@@ -11,6 +11,7 @@ import {
 } from "@dnd-kit/core"
 import { CalendarDaysIcon } from "lucide-react"
 
+import { MustDoMark } from "@/components/travel/activity-card"
 import { useBoardActions } from "@/components/travel/board-actions"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { useSaveTrip } from "@/components/travel/trip-budget-card"
@@ -189,7 +190,11 @@ function CalendarCard({ activity, locked }: { activity: Activity; locked: boolea
       ) : activity.dayPart ? (
         <span className="shrink-0 text-muted-foreground">{DAY_PART_LABEL[activity.dayPart]}</span>
       ) : null}
-      <span className="truncate @max-3xl:basis-full">{activity.title}</span>
+      {/* The flag stays on the name's line where a narrow week gives the name a line of its own. */}
+      <span className="flex min-w-0 items-center gap-1 @max-3xl:basis-full">
+        <span className="truncate">{activity.title}</span>
+        {activity.mustDo ? <MustDoMark className="size-3" /> : null}
+      </span>
     </button>
   )
 }

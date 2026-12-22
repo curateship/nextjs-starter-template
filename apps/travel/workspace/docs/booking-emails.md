@@ -16,7 +16,10 @@ saved until Create activity.
 - **The day comes from the email's date and the trip's start date.** A date
   off the trip, or a trip with no dates yet, puts the activity in Ideas, and
   the window says which date the email gave.
-- **Nights are kept for a hotel only.**
+- **Nights are kept for a hotel only.** The window asks for Nights only when
+  Type is the person's Hotel type or the email gave a number of nights, as an
+  activity's own Time box does. Changing Type to Hotel shows it, and while it
+  is hidden no nights are saved.
 - **A price is copied only in the trip's money.** A $120 price on a trip kept
   in yen isn't copied, because it would add the wrong number to the trip's
   total. The window says what the email's price was.
@@ -25,6 +28,10 @@ saved until Create activity.
   gives "The booking email couldn't be read."
 - **Create activity** makes the activity on its day, then saves the place,
   nights and cost. The new activity opens in the right panel.
+- **Back to the email,** at the left of the window's foot once the email is
+  read, returns to the box with the pasted text still in it. Read email then
+  reads again and fills the fields again, which is a second AI call. Cancel
+  still asks before a read booking is thrown away.
 
 ## The AI call
 

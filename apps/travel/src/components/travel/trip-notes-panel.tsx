@@ -1,10 +1,10 @@
-import { ArrowLeftIcon } from "lucide-react"
+import { ArrowLeftIcon, CopyIcon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react"
 
 import { SavingDocument } from "@/components/travel/saving-document"
 import { useTrip } from "@/components/travel/trip-context"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { saveNote } from "@/lib/api/travel/trip-notes"
+import { copyNote, pinNote, removeNote, saveNote } from "@/lib/api/travel/trip-notes"
 import type { TripNote } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
@@ -17,6 +17,11 @@ import { cn } from "@/lib/utils"
  * way back right under it (Tyler, 3 Nov 2026: "add a link here that says Back
  * to notes"). A trip with no Notes block has no list to go back to, so it
  * reads Back to description there.
+ *
+ * Pin, Duplicate and Delete sit at its foot as buttons with words, the same
+ * three a right-click on the note's row gives (Travel polish 4, part 13). Pin
+ * stays on the note, Duplicate opens the copy, and Delete sends the note to
+ * the trip's bin and goes back. With no signal they are hidden.
  */
 export function OpenTripNote({
   note,
@@ -31,8 +36,24 @@ export function OpenTripNote({
   hasList: boolean
   onBack: () => void
 }) {
-  const { refresh, readOnly } = useTrip()
+  const { refresh, readOnly, openTripNote } = useTrip()
   const [runSave] = useAsyncAction(getTravelErrorMessage)
+  const [run, busy] = useAsyncAction(getTravelErrorMessage)
+  /** A refused change says why in the error toast and leaves the note open. */
+  const change = (work: () => Promise<unknown>, then?: () => void) =>
+    void run(async () => {
+      await work()
+      await refresh()
+    }).then((ok) => (ok ? then?.() : undefined))
+  function duplicate() {
+    let copy = ""
+    change(
+      async () => {
+        copy = (await copyNote(note.id)).id
+      },
+      () => openTripNote(copy)
+    )
+  }
   return (
     <ScrollArea className="relative min-h-0 flex-1" viewportClassName="h-full">
       <div data-side-panel-body="" className={cn(PANEL_GUTTER, "grid grid-cols-[minmax(0,1fr)] gap-1")}>
@@ -53,6 +74,22 @@ export function OpenTripNote({
             {hasList ? "Back to notes" : "Back to description"}
           </Button>
         </div>
+        {readOnly ? null : (
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => change(() => pinNote(note.id, !note.pinned))}>
+              {note.pinned ? <PinOffIcon className="size-4" /> : <PinIcon className="size-4" />}
+              {note.pinned ? "Unpin" : "Pin"}
+            </Button>
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={duplicate}>
+              <CopyIcon className="size-4" />
+              Duplicate
+            </Button>
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => change(() => removeNote(note.id), onBack)}>
+              <Trash2Icon className="size-4" />
+              Delete
+            </Button>
+          </div>
+        )}
       </div>
     </ScrollArea>
   )

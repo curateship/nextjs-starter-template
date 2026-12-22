@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { fillActivityFromMapsLink } from "@/lib/api/travel/maps-link"
 import { fillPlacePhoto } from "@/lib/api/travel/services"
 import type { Activity } from "@/lib/api/travel/trips"
@@ -195,11 +196,16 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
               onSave={(next) => save({ phone: next.trim() || null })}
             />
             {activity.phone ? (
-              <Button asChild type="button" variant="outline" size="icon" aria-label={`Call ${activity.phone}`}>
-                <a href={`tel:${activity.phone.replace(/[^\d+]/g, "")}`}>
-                  <PhoneIcon className="size-4" />
-                </a>
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button asChild type="button" variant="outline" size="icon" aria-label={`Call ${activity.phone}`}>
+                    <a href={`tel:${activity.phone.replace(/[^\d+]/g, "")}`}>
+                      <PhoneIcon className="size-4" />
+                    </a>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Call {activity.phone}</TooltipContent>
+              </Tooltip>
             ) : null}
           </div>
         </div>
@@ -236,18 +242,23 @@ function LinkField({
             // A bare "example.com" is read as https://example.com.
             const full = /^https?:\/\//i.test(text) ? text : `https://${text}`
             if (!webAddress.safeParse(full).success) {
-              showErrorToast("Type a full web address, starting with https://.")
+              showErrorToast("Type a web address, such as example.com.")
               return false
             }
             return onSave(full)
           }}
         />
         {value ? (
-          <Button asChild type="button" variant="outline" size="icon" aria-label={`Open ${label.toLowerCase()} in a new tab`}>
-            <a href={value} target="_blank" rel="noopener noreferrer">
-              <ExternalLinkIcon className="size-4" />
-            </a>
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button asChild type="button" variant="outline" size="icon" aria-label={`Open ${label.toLowerCase()} in a new tab`}>
+                <a href={value} target="_blank" rel="noopener noreferrer">
+                  <ExternalLinkIcon className="size-4" />
+                </a>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Open {label.toLowerCase()} in a new tab</TooltipContent>
+          </Tooltip>
         ) : null}
       </div>
     </div>

@@ -303,7 +303,7 @@ describe("pasting several Maps links (Travel features part 6)", () => {
     // New activity keeps a card whose link can't be read, but never one already on the trip.
     await expect(
       addActivityFromMapsLink(anna.id, { tripId, link, day: 2, title: "Ramen" }, database, { keepOnFailure: true })
-    ).rejects.toThrow("Fuunji is already on Ideas.")
+    ).rejects.toThrow("Fuunji is already in Ideas.")
     expect((await loadTripPage(anna.id, tripId, database)).activities).toHaveLength(1)
   })
 

@@ -19,9 +19,12 @@ const DAY_PART_ICON: Record<DayPart, LucideIcon> = {
   night: MoonIcon,
 }
 
-/** The Must do mark after a card's name (More Travel features part 4): a flag, never a star, so it can't pass for a rating. */
-function MustDoMark() {
-  return <FlagIcon role="img" aria-label="Must do" className="mt-0.5 size-3.5 shrink-0 fill-current text-foreground" />
+/**
+ * The Must do mark after a card's name (More Travel features part 4): a flag, never a star, so it can't pass for a
+ * rating. The List, Day and Calendar tabs draw the same one (Travel polish 4, part 21).
+ */
+export function MustDoMark({ className }: { className?: string }) {
+  return <FlagIcon role="img" aria-label="Must do" className={cn("size-3.5 shrink-0 fill-current text-foreground", className)} />
 }
 
 /** The Been here mark after a card's name (Travel features 3, part 10): its place was done on another trip. */
@@ -74,7 +77,7 @@ export function ActivityCardContent({
           <span className="shrink-0 text-xs text-muted-foreground">{DAY_PART_LABEL[part]}</span>
         ) : null}
         <span className={cn("truncate font-medium", activity.done && "line-through")}>{activity.title}</span>
-        {activity.mustDo ? <MustDoMark /> : null}
+        {activity.mustDo ? <MustDoMark className="mt-0.5" /> : null}
         {beenHere ? <BeenHereMark label={beenHere} /> : null}
       </span>
     )
@@ -98,7 +101,7 @@ export function ActivityCardContent({
         <span className={cn("min-w-0 font-medium break-words", activity.done && "line-through")}>
           {activity.title}
         </span>
-        {activity.mustDo ? <MustDoMark /> : null}
+        {activity.mustDo ? <MustDoMark className="mt-0.5" /> : null}
         {beenHere ? <BeenHereMark label={beenHere} /> : null}
       </span>
       {time || part || warning || rain || nights ? (
