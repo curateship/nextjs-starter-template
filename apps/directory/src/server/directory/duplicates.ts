@@ -81,7 +81,17 @@ async function candidatePairs(workspaceId: string, database: CustomShellDb): Pro
 }
 
 /** One side of a pair, with what helps decide which one to keep. */
-export type DuplicateSide = {
+/** What each side of a pair would bring to a merge. */
+type SideFacts = {
+  /** The approved owner's name, or null when nobody looks after it. */
+  owner: string | null
+  saves: number
+  events: number
+  deals: number
+  jobs: number
+}
+
+export type DuplicateSide = SideFacts & {
   id: string
   title: string
   slug: string
@@ -91,11 +101,6 @@ export type DuplicateSide = {
   phone: string
   website: string
   createdAt: Date
-  /** The approved owner's name, or null when nobody looks after it. */
-  owner: string | null
-  saves: number
-  events: number
-  deals: number
 }
 
 export type DuplicatePair = {
@@ -176,16 +181,17 @@ export async function duplicatesOfListing(
   })
 }
 
-/** The owner, saves, events and deals of the listings on one page of pairs. */
+/** The owner, saves, events, deals and jobs of the listings on one page of pairs. */
 async function sideFacts(workspaceId: string, ids: string[], database: CustomShellDb) {
-  if (!ids.length) return new Map<string, { owner: string | null; saves: number; events: number; deals: number }>()
+  if (!ids.length) return new Map<string, SideFacts>()
   const result = await database.execute(sql`
     SELECT listing.id,
       (SELECT claim.claimant_name FROM directory_claims claim
         WHERE claim.listing_id = listing.id AND claim.status = 'approved' LIMIT 1) AS owner,
       (SELECT count(*)::int FROM directory_save_items item WHERE item.listing_id = listing.id) AS saves,
       (SELECT count(*)::int FROM events event WHERE event.listing_id = listing.id) AS events,
-      (SELECT count(*)::int FROM promotions deal WHERE deal.listing_id = listing.id) AS deals
+      (SELECT count(*)::int FROM promotions deal WHERE deal.listing_id = listing.id) AS deals,
+      (SELECT count(*)::int FROM jobs job WHERE job.listing_id = listing.id AND job.changes_job_id IS NULL) AS jobs
     FROM directory_listings listing
     WHERE listing.workspace_id = ${workspaceId}
       AND listing.id IN (${sql.join(
@@ -194,9 +200,15 @@ async function sideFacts(workspaceId: string, ids: string[], database: CustomShe
       )})
   `)
   return new Map(
-    (result.rows as { id: string; owner: string | null; saves: number; events: number; deals: number }[]).map((row) => [
+    (result.rows as ({ id: string } & SideFacts)[]).map((row) => [
       row.id,
-      { owner: row.owner, saves: Number(row.saves), events: Number(row.events), deals: Number(row.deals) },
+      {
+        owner: row.owner,
+        saves: Number(row.saves),
+        events: Number(row.events),
+        deals: Number(row.deals),
+        jobs: Number(row.jobs),
+      },
     ])
   )
 }
@@ -237,7 +249,7 @@ export async function listDuplicatePairs(
     phone: links.menuLinks.find((link) => link.type === "phone")?.value ?? "",
     website: links.menuLinks.find((link) => link.type === "website")?.value ?? "",
     createdAt: row.createdAt,
-    ...(facts.get(row.id) ?? { owner: null, saves: 0, events: 0, deals: 0 }),
+    ...(facts.get(row.id) ?? { owner: null, saves: 0, events: 0, deals: 0, jobs: 0 }),
   })
   return {
     pairs: shown.map((pair) => ({ id: pair.id, first: side(pair.first), second: side(pair.second), matched: pair.matched })),
@@ -277,7 +289,7 @@ export function mergedSpotNote(keptTitle: string) {
  * changes nothing.
  *
  * The kept listing keeps its own fields. It takes over everything that
- * pointed at the other one: saves, follows, events placed there, deals, guide
+ * pointed at the other one: saves, follows, events placed there, deals, jobs, guide
  * entries, reports, owner messages and requests, outreach sent, the
  * submission it came from, the listing cards in posts, and the owner's claim
  * when the kept one has none. Where both had the same thing (one saved list
@@ -383,6 +395,7 @@ export async function mergeListings(
       "event_submissions",
       "promotions",
       "promotion_requests",
+      "jobs",
     ]) {
       await run(sql`UPDATE ${sql.identifier(table)} SET listing_id = ${keepId} WHERE listing_id = ${mergeId}`)
     }

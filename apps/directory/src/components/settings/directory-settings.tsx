@@ -27,6 +27,7 @@ import {
   getDirectorySettingsErrorMessage,
   loadDirectorySettings,
   saveBrowseSettings,
+  saveJobPayRequired,
   saveMapEnabled,
   saveNeighbourhoodCategory,
   saveOwnerMessagesEnabled,
@@ -180,6 +181,17 @@ export function DirectorySettings() {
     (ownerMessagesEnabled: boolean) => {
       const queued = saveQueue.current.then(() =>
         save(() => saveOwnerMessagesEnabled(ownerMessagesEnabled))
+      )
+      saveQueue.current = queued
+      return queued
+    },
+    [save]
+  )
+
+  const persistJobPayRequired = React.useCallback(
+    (jobPayRequired: boolean) => {
+      const queued = saveQueue.current.then(() =>
+        save(() => saveJobPayRequired(jobPayRequired))
       )
       saveQueue.current = queued
       return queued
@@ -702,9 +714,35 @@ export function DirectorySettings() {
       </CollapsibleSettingsCard>
 
       <CollapsibleSettingsCard
+        storageId="directory-jobs"
+        title="Jobs"
+        description="The jobs you add and the ones owners send you."
+        contentClassName="space-y-6"
+      >
+        <SettingsSwitchRow
+          id="directory-job-pay-required"
+          checked={settings.jobPayRequired}
+          disabled={saving}
+          label="Pay must be shown"
+          hint="With this on, a job without its pay can't be sent or published. Ontario requires pay on job ads from employers with 25 or more people. Jobs already open stay open."
+          onCheckedChange={(jobPayRequired) => {
+            const previous = settings.jobPayRequired
+            setSettings({ ...settings, jobPayRequired })
+            void persistJobPayRequired(jobPayRequired).then((saved) => {
+              if (!saved) {
+                setSettings((current) =>
+                  current ? { ...current, jobPayRequired: previous } : current
+                )
+              }
+            })
+          }}
+        />
+      </CollapsibleSettingsCard>
+
+      <CollapsibleSettingsCard
         storageId="directory-cache"
         title="Every public page"
-        description="This site's public pages are remembered for two minutes at a time so a busy page is not rebuilt for every visitor. Saving a listing, an event, a deal, a post or a home page row already forgets them."
+        description="This site's public pages are remembered for two minutes at a time so a busy page is not rebuilt for every visitor. Saving a listing, an event, a deal, a job, a post or a home page row already forgets them."
       >
         <Button
           type="button"

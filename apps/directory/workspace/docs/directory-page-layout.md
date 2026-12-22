@@ -457,6 +457,7 @@ pages.
   still has it. `posts.md` describes the page.
 - **Events and deals pages** — the site's time zone, which is what their times
   are read in and what decides when one is over.
+- **Jobs:** "Pay must be shown", which `jobs.md` explains.
 - **Every public page** — the button that forgets this site's saved public
   pages.
 

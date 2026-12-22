@@ -27,6 +27,8 @@ import { eventSearchResults, eventSitemapFiles } from "@/server/events/public"
 import { runRepeatTopUps } from "@/server/events/repeats"
 import { runEventNoticePass } from "@/server/events/schedule"
 import { runWaitingListPass } from "@/server/events/waiting-list"
+import { jobSearchResults, jobSitemapFiles } from "@/server/jobs/public"
+import { jobsTick } from "@/server/jobs/upkeep"
 import { postSearchResults, postSitemapFiles } from "@/server/posts/public"
 import {
   guideSearchResults,
@@ -99,7 +101,7 @@ export const appServerOptions: AppServerOptions = {
   },
   sitemap: {
     // Category pages and guides, of which no site has thousands. Listings,
-    // events and posts are in the numbered files below.
+    // events, posts and open jobs are in the numbered files below.
     extraEntries: async (workspaceId) =>
       (
         await Promise.all([
@@ -113,6 +115,7 @@ export const appServerOptions: AppServerOptions = {
           directorySitemapChunkFiles(workspaceId),
           eventSitemapFiles(workspaceId),
           postSitemapFiles(workspaceId),
+          jobSitemapFiles(workspaceId),
         ])
       ).flat(),
   },
@@ -122,6 +125,7 @@ export const appServerOptions: AppServerOptions = {
       postSearchResults,
       eventSearchResults,
       guideSearchResults,
+      jobSearchResults,
     ],
   },
   background: {
@@ -156,6 +160,13 @@ export const appServerOptions: AppServerOptions = {
         tick: async () => {
           await runEventNoticePass()
         },
+      },
+      {
+        // At most once a minute: closes jobs whose 30 days have ended, deletes
+        // applications 90 days after that, and their files from storage (task
+        // jobs/01). Public pages check the closing time themselves.
+        name: "jobs closing and clean-up",
+        tick: jobsTick,
       },
       {
         // Asks at most once a minute: an email waits for an hour of quiet

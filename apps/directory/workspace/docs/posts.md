@@ -216,9 +216,9 @@ A published post appears in all of these and a draft in none of them.
 - **Category pages:** the 6 newest posts filed under a category show below its
   listings, under "Posts about <category>". A category's listing count does not
   change, because every listing count reads only listing rows.
-- **The feed** at `/feed.xml`: the newest 20 listings, posts, events and
-  guides together, newest first. It is called "New listings, posts, events and
-  guides".
+- **The feed** at `/feed.xml`: the newest 20 listings, posts, events,
+  guides and jobs together, newest first. It is called "New listings, posts,
+  events, guides and jobs".
 - **The sitemap:** `/posts` is in the flat part with the site's pages, and
   every published post is in numbered files at `/post-sitemaps/0` and on.
   `sitemap-files.md` covers the files.

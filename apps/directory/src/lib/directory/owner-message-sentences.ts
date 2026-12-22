@@ -22,7 +22,14 @@ export const OWNER_MESSAGE_VISITOR_BUSY =
 export const OWNER_MESSAGE_LISTING_BUSY =
   "This listing has had a lot of messages in the last hour. Please try again later."
 
+/** The same form on a job's page, "Ask about this job" (task jobs/01, Part 15). */
+export const JOB_QUESTIONS_CLOSED = "This job is not taking questions any more."
+export const JOB_QUESTION_BUSY =
+  "This job has had a lot of questions in the last hour. Please try again later."
+
 const VISITOR_SENTENCES = new Set([
+  JOB_QUESTIONS_CLOSED,
+  JOB_QUESTION_BUSY,
   OWNER_MESSAGES_CLOSED,
   OWNER_MESSAGE_FAILED,
   OWNER_MESSAGE_NEEDS_NAME,

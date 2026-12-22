@@ -65,6 +65,19 @@ const NOUNS: Record<CustomSectionKind, { one: string; many: string; page: string
     page: "an event's page",
     shows: "An event shows only the ones it has filled in.",
   },
+  job: {
+    one: "job",
+    many: "jobs",
+    page: "a job's page",
+    shows: "A job shows only the ones it has filled in.",
+  },
+}
+
+/** An example name for a new section. */
+const SECTION_EXAMPLES: Record<CustomSectionKind, string> = {
+  listing: "The wine",
+  event: "Good to know",
+  job: "Perks",
 }
 
 /**
@@ -72,8 +85,8 @@ const NOUNS: Record<CustomSectionKind, { one: string; many: string; page: string
  * listings, in the order they sit on a listing's page. It was the Listing
  * fields page, whose rows opened a window with Save. The Events dashboard
  * has the same row for the event fields, a list of their own (task
- * events/07; Tyler, 19 Nov 2026: "Own row on Events"), so `kind` picks the
- * list and the words.
+ * events/07; Tyler, 19 Nov 2026: "Own row on Events"), and so has the Jobs
+ * dashboard (task jobs/01), so `kind` picks the list and the words.
  *
  * - **Header:** "N selected" (Delete), search, Select, New section. At the
  *   most a site may have, New section still opens, and says so (Tyler's
@@ -433,7 +446,7 @@ function NewSectionDropdown({
             id="new-section-name"
             autoFocus
             maxLength={CUSTOM_SECTION_NAME_MAX}
-            placeholder={kind === "event" ? "Good to know" : "The wine"}
+            placeholder={SECTION_EXAMPLES[kind]}
             value={name}
             disabled={saving}
             onChange={(event) => setName(event.target.value)}

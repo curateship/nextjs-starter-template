@@ -17,6 +17,7 @@ import {
   saveDirectoryPostCoverImage,
   directoryGeocodingKeyStatus,
   directoryMapDisplayKeyStatus,
+  saveDirectoryJobPayRequired,
   saveDirectoryMapEnabled,
   saveDirectoryOwnerMessagesEnabled,
   saveDirectoryTimeZone,
@@ -215,6 +216,21 @@ const saveOwnerMessagesEnabledFn = createServerFn({ method: "POST" })
 /** Turns "Message the owner" on or off for this site's owned listings. */
 export function saveOwnerMessagesEnabled(ownerMessagesEnabled: boolean) {
   return saveOwnerMessagesEnabledFn({ data: { ownerMessagesEnabled } })
+}
+
+const saveJobPayRequiredFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ jobPayRequired: z.boolean() }))
+  .handler(async ({ data, context }) =>
+    saveDirectoryJobPayRequired(
+      await workspaceIdForRequest(context.user.id),
+      data.jobPayRequired
+    )
+  )
+
+/** Whether a job on this site has to show its pay. */
+export function saveJobPayRequired(jobPayRequired: boolean) {
+  return saveJobPayRequiredFn({ data: { jobPayRequired } })
 }
 
 export type { DirectorySettings }

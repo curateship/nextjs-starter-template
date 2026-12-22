@@ -47,6 +47,7 @@ import {
   directorySubmissions,
 } from "@/server/directory/schema"
 import { siteEvents } from "@/server/events/schema"
+import { siteJobs } from "@/server/jobs/schema"
 import { promotionRequests, sitePromotions } from "@/server/promotions/schema"
 
 /**
@@ -352,13 +353,14 @@ export async function needsYou(
     database
       .select({
         id: directoryListingReports.id,
-        name: sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, '')`,
+        name: sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, ${siteJobs.title}, '')`,
         at: directoryListingReports.createdAt,
       })
       .from(directoryListingReports)
       .leftJoin(directoryListings, eq(directoryListings.id, directoryListingReports.listingId))
       .leftJoin(siteEvents, eq(siteEvents.id, directoryListingReports.eventId))
       .leftJoin(sitePromotions, eq(sitePromotions.id, directoryListingReports.promotionId))
+      .leftJoin(siteJobs, eq(siteJobs.id, directoryListingReports.jobId))
       .where(and(eq(directoryListingReports.workspaceId, workspaceId), eq(directoryListingReports.status, "open")))
       .orderBy(asc(directoryListingReports.createdAt), asc(directoryListingReports.id))
       .limit(NEEDS_EACH),

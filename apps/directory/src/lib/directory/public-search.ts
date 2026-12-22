@@ -240,10 +240,11 @@ export const DIRECTORY_SUGGESTION_DELAY_MS = 200
 export const DIRECTORY_SUGGESTION_LISTING_LIMIT = 5
 export const DIRECTORY_SUGGESTION_CATEGORY_LIMIT = 3
 export const DIRECTORY_SUGGESTION_EVENT_LIMIT = 3
+export const DIRECTORY_SUGGESTION_JOB_LIMIT = 3
 
-/** One row under the search box: a listing, a category page, or an event. */
+/** One row under the search box: a listing, a category page, an event or an open job. */
 export type DirectorySuggestion = {
-  kind: "listing" | "category" | "event"
+  kind: "listing" | "category" | "event" | "job"
   title: string
   slug: string
   /** An event's first day, "2026-09-26", shown beside its title. */
@@ -255,15 +256,17 @@ export type DirectorySuggestions = {
   categories: Array<{ title: string; slug: string }>
   /** Events not over yet, soonest first. */
   events: Array<{ title: string; slug: string; startDate: string }>
+  /** Open jobs, each named with its place. */
+  jobs: Array<{ title: string; slug: string }>
 }
 
 /**
- * Categories first, then listings, then events.
+ * Categories first, then listings, then events, then jobs.
  *
  * A category is a whole page of results and a listing is one shop, so somebody
  * typing "pizz" is more often after "Pizza" than after any single pizzeria.
- * Events come last because the box sits above the listings, which are what it
- * searches when Enter is pressed.
+ * Events and jobs come last because the box sits above the listings, which are
+ * what it searches when Enter is pressed.
  */
 export function directorySuggestionRows(
   answer: DirectorySuggestions
@@ -272,5 +275,6 @@ export function directorySuggestionRows(
     ...answer.categories.map((row) => ({ kind: "category" as const, ...row })),
     ...answer.listings.map((row) => ({ kind: "listing" as const, ...row })),
     ...answer.events.map((row) => ({ kind: "event" as const, ...row })),
+    ...answer.jobs.map((row) => ({ kind: "job" as const, ...row })),
   ]
 }

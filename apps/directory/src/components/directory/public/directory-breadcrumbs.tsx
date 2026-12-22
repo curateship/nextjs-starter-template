@@ -28,7 +28,8 @@ const BREADCRUMB_BOTTOM_SPACE = 24
 /**
  * Where a page sits: site home → Directory → its category → itself, or site
  * home → Posts → the post, site home → Events → the event, site home →
- * Deals → the deal, or site home → Awards → the vote.
+ * Deals → the deal, site home → Jobs → the job, or site home → Awards → the
+ * vote.
  *
  * The last step is the page you are on, so it is plain text with
  * `aria-current` rather than a link back to where you already are.
@@ -42,6 +43,7 @@ export type Crumb = {
   deals?: boolean
   guides?: boolean
   awards?: boolean
+  jobs?: boolean
 }
 
 export function DirectoryBreadcrumbs({
@@ -152,6 +154,13 @@ function CrumbLink({ crumb }: { crumb: Crumb }) {
   if (crumb.deals) {
     return (
       <Link to="/deals" search={{}} className={className}>
+        {crumb.label}
+      </Link>
+    )
+  }
+  if (crumb.jobs) {
+    return (
+      <Link to="/jobs" search={{}} className={className}>
         {crumb.label}
       </Link>
     )

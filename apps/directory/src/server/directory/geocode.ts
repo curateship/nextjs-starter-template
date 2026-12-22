@@ -14,6 +14,7 @@ type GoogleGeocodingResponse = {
   results?: Array<{
     formatted_address?: string
     geometry?: { location?: { lat?: number; lng?: number } }
+    address_components?: Array<{ short_name?: string; types?: string[] }>
   }>
 }
 
@@ -111,7 +112,8 @@ async function askGoogle(
 }
 
 /**
- * Where an event's typed street address is, for the map on its page.
+ * Where a typed street address is, for the map on an event's page and a
+ * listing's, and the country it is in, which a job's Google details need.
  *
  * "not-found" is Google's own answer and is kept, so the same address is not
  * asked about again. "unavailable" is no key, no network or a refusal, which
@@ -123,7 +125,7 @@ export async function locateAddress(
   address: string,
   database: CustomShellDb = db
 ): Promise<
-  | { found: true; latitude: number; longitude: number }
+  | { found: true; latitude: number; longitude: number; country?: string }
   | { found: false; reason: "not-found" | "unavailable" }
 > {
   const apiKey = await directoryGeocodingKey(workspaceId, database).catch(
@@ -148,7 +150,15 @@ export async function locateAddress(
     return { found: false, reason: "not-found" }
   }
   const round = (value: number) => Math.round(value * 1_000_000) / 1_000_000
-  return { found: true, latitude: round(latitude), longitude: round(longitude) }
+  const country = body.results?.[0]?.address_components?.find((part) =>
+    part.types?.includes("country")
+  )?.short_name
+  return {
+    found: true,
+    latitude: round(latitude),
+    longitude: round(longitude),
+    ...(country && /^[A-Z]{2}$/.test(country) ? { country } : {}),
+  }
 }
 
 /** Turns Google's response into the only public fields the browse page needs. */

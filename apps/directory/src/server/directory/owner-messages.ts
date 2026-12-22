@@ -5,6 +5,7 @@ import {
   OWNER_MESSAGE_NAME_MAX,
 } from "@/lib/directory/field-lengths"
 import {
+  JOB_QUESTION_BUSY,
   OWNER_MESSAGE_BAD_EMAIL,
   OWNER_MESSAGE_FAILED,
   OWNER_MESSAGE_LISTING_BUSY,
@@ -17,7 +18,7 @@ import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import { now, uuid } from "@/server/auth/security"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { db, type CustomShellDb } from "@/server/db"
-import { sendDirectoryEmail } from "@/server/directory/mail"
+import { sendDirectoryEmail, type DirectoryEmail } from "@/server/directory/mail"
 import {
   directoryClaims,
   directoryListings,
@@ -53,7 +54,7 @@ const PER_LISTING_PER_HOUR = 20
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-type OwnerMessageInput = {
+export type OwnerMessageInput = {
   name: string
   email: string
   message: string
@@ -120,7 +121,7 @@ export async function countOwnerMessageAttempt(
   siteId: string,
   from: string,
   email: string,
-  listingId: string,
+  about: { listingId: string } | { jobId: string },
   database: CustomShellDb = db
 ) {
   await countAttempt(
@@ -135,12 +136,21 @@ export async function countOwnerMessageAttempt(
     OWNER_MESSAGE_VISITOR_BUSY,
     database
   )
-  await countAttempt(
-    `directory-owner-message-listing:${siteId}:${listingId}`,
-    PER_LISTING_PER_HOUR,
-    OWNER_MESSAGE_LISTING_BUSY,
-    database
-  )
+  // A visitor's own two counts are shared with messages to owners, so writing
+  // to a job and to its listing is not twice the allowance.
+  await ("jobId" in about
+    ? countAttempt(
+        `directory-owner-message-job:${siteId}:${about.jobId}`,
+        PER_LISTING_PER_HOUR,
+        JOB_QUESTION_BUSY,
+        database
+      )
+    : countAttempt(
+        `directory-owner-message-listing:${siteId}:${about.listingId}`,
+        PER_LISTING_PER_HOUR,
+        OWNER_MESSAGE_LISTING_BUSY,
+        database
+      ))
 }
 
 /**
@@ -188,50 +198,33 @@ async function listingOwnerForMessage(
 
 type SendEmail = typeof sendDirectoryEmail
 
+type PassOnOptions = { database?: CustomShellDb; send?: SendEmail; timestamp?: Date }
+
 /**
- * Passes one message on: the owner's email, the row, then the visitor's copy.
+ * Passes one message on: the email to whoever it is for, the row, then the
+ * visitor's copy. Shared by a listing's messages and a job's questions, so
+ * both keep the same promises.
  *
- * A failed email to the owner leaves a failed row and tells the visitor in a
- * plain sentence. A failed copy to the visitor changes nothing: the owner has
- * the message, which is the part that matters.
+ * A failed email leaves a failed row and tells the visitor in a plain
+ * sentence. A failed copy to the visitor changes nothing: the message has
+ * arrived, which is the part that matters.
  */
-export async function sendOwnerMessage(
-  site: { id: string; name: string; url: string },
-  listingId: string,
-  input: OwnerMessageInput,
-  options: {
-    database?: CustomShellDb
-    send?: SendEmail
-    timestamp?: Date
-  } = {}
+export async function passMessageOn(
+  message: {
+    siteId: string
+    about: { listingId: string } | { jobId: string }
+    from: OwnerMessageInput
+    to: Pick<DirectoryEmail, "to" | "subject" | "lines" | "action">
+    copy: Pick<DirectoryEmail, "subject" | "lines">
+  },
+  options: PassOnOptions = {}
 ): Promise<void> {
   const database = options.database ?? db
   const send = options.send ?? sendDirectoryEmail
-  const timestamp = options.timestamp ?? now()
-  const { name, email, message } = cleanOwnerMessageInput(input)
-
-  const owner = await listingOwnerForMessage(site.id, listingId, database)
-  if (!owner) throw new Error(OWNER_MESSAGES_CLOSED)
-
-  const listingUrl = `${site.url}/directory/${owner.slug}`
+  const { siteId, about, from } = message
   let error = ""
   try {
-    await send(
-      {
-        workspaceId: site.id,
-        to: owner.ownerEmail,
-        replyTo: email,
-        subject: `${name} sent a message about ${owner.title}`,
-        lines: [
-          `${name} wrote to you through ${owner.title}'s page on ${site.name}:`,
-          ...message.split(/\r?\n/).filter((line) => line.trim()),
-          `Reply to this email to answer ${name} at ${email}. Your reply goes straight to them, and ${site.name} does not see it.`,
-          `${site.name} passed this on because you look after the listing. It never shows your email address to visitors.`,
-        ],
-        action: { label: "Open the listing", url: listingUrl },
-      },
-      database
-    )
+    await send({ workspaceId: siteId, replyTo: from.email, ...message.to }, database)
   } catch (failure) {
     error =
       (failure instanceof Error ? failure.message : String(failure)) ||
@@ -240,23 +233,53 @@ export async function sendOwnerMessage(
 
   await database.insert(directoryOwnerMessages).values({
     id: uuid(),
-    workspaceId: site.id,
-    listingId,
-    senderName: name,
-    senderEmail: email,
-    message,
+    workspaceId: siteId,
+    ...about,
+    senderName: from.name,
+    senderEmail: from.email,
+    message: from.message,
     status: error ? "failed" : "sent",
     error: error.slice(0, 500),
-    createdAt: timestamp,
+    createdAt: options.timestamp ?? now(),
   })
 
   if (error) throw new Error(OWNER_MESSAGE_FAILED)
 
   try {
-    await send(
-      {
-        workspaceId: site.id,
-        to: email,
+    await send({ workspaceId: siteId, to: from.email, ...message.copy }, database)
+  } catch {
+    // A courtesy. The message has arrived already.
+  }
+}
+
+/** One visitor's message to a listing's owner. */
+export async function sendOwnerMessage(
+  site: { id: string; name: string; url: string },
+  listingId: string,
+  input: OwnerMessageInput,
+  options: PassOnOptions = {}
+): Promise<void> {
+  const from = cleanOwnerMessageInput(input)
+  const owner = await listingOwnerForMessage(site.id, listingId, options.database)
+  if (!owner) throw new Error(OWNER_MESSAGES_CLOSED)
+  const { name, email, message } = from
+  await passMessageOn(
+    {
+      siteId: site.id,
+      about: { listingId },
+      from,
+      to: {
+        to: owner.ownerEmail,
+        subject: `${name} sent a message about ${owner.title}`,
+        lines: [
+          `${name} wrote to you through ${owner.title}'s page on ${site.name}:`,
+          ...message.split(/\r?\n/).filter((line) => line.trim()),
+          `Reply to this email to answer ${name} at ${email}. Your reply goes straight to them, and ${site.name} does not see it.`,
+          `${site.name} passed this on because you look after the listing. It never shows your email address to visitors.`,
+        ],
+        action: { label: "Open the listing", url: `${site.url}/directory/${owner.slug}` },
+      },
+      copy: {
         subject: `Your message about ${owner.title} was sent`,
         lines: [
           `We passed your message on to the people who look after ${owner.title} on ${site.name}.`,
@@ -264,11 +287,9 @@ export async function sendOwnerMessage(
           "If you did not write to them, somebody typed your address into the form. You can ignore this email.",
         ],
       },
-      database
-    )
-  } catch {
-    // A courtesy. The owner already has the message.
-  }
+    },
+    options
+  )
 }
 
 /**

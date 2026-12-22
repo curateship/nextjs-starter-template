@@ -13,6 +13,7 @@ import {
   LISTING_CONTENT_TYPE,
 } from "@/server/directory/schema"
 import type { CustomShellDb } from "@/server/db"
+import { jobKinds } from "@/server/jobs/schema"
 import { customShellPageBlocks } from "@/server/schema"
 import {
   cleanCategoriesRowSettings,
@@ -70,8 +71,8 @@ export async function copyDirectoryWorkspace({
       sourceSections.map((section) => ({
         id: uuid(),
         workspaceId: newWorkspaceId,
-        // Event sections come across as event sections, though the events
-        // themselves never do.
+        // Event and job sections come across as what they are, though the
+        // events and jobs themselves never do.
         kind: section.kind,
         name: section.name,
         // The slug is copied rather than made afresh: it is the key each
@@ -99,6 +100,23 @@ export async function copyDirectoryWorkspace({
       sourceTypes.map((type) => ({
         ...type,
         id: typeIds.get(type.id)!,
+        workspaceId: newWorkspaceId,
+        createdAt: at,
+        updatedAt: at,
+      }))
+    )
+  }
+
+  // And its kinds of job, though the jobs themselves stay behind.
+  const sourceKinds = await database
+    .select()
+    .from(jobKinds)
+    .where(eq(jobKinds.workspaceId, sourceWorkspaceId))
+  if (sourceKinds.length) {
+    await database.insert(jobKinds).values(
+      sourceKinds.map((kind) => ({
+        ...kind,
+        id: uuid(),
         workspaceId: newWorkspaceId,
         createdAt: at,
         updatedAt: at,

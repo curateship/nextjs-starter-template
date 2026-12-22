@@ -1,0 +1,63 @@
+# The Jobs dashboard
+
+Admin → Jobs, at `/admin/jobs`, is one three-panel dashboard laid out as the
+Events dashboard is (`events-dashboard.md`). Task jobs/01, Part 1, built 21 Dec
+2026 from its mock (https://claude.ai/artifact/Q9VufH7BGoa4CNHrDEJWWt).
+`jobs.md` holds Tyler's rules and what a job does.
+
+- **Getting to it:** no menu links to it until an admin adds `/admin/jobs` in
+  Settings, the same as every other dashboard of this app.
+- **Where the code is:** `src/components/jobs/jobs-dashboard/`. The frame is
+  `jobs-dashboard.tsx`, each row is a file in `sections/`, and the job on the
+  right is `job-record.tsx`.
+- **The address:** `src/lib/jobs/jobs-dashboard-search.ts`. Jobs is the row with
+  no `section`. The open record is `?open=`.
+
+## The rows
+
+- **Overview:** widgets, no right panel. Waiting jobs, Applications this week and
+  Open jobs on top, then Closing this week and Most applied.
+- **Jobs:** four tabs, each with its count.
+  - **Open** and **Closed** start with the newest date, and **Draft** with the
+    last saved.
+  - **Waiting** holds owners' new jobs and changes, whoever has waited longest
+    first. The date turns amber from three days.
+  - Search, Filter (one kind), and Select: Set a kind, Close and Delete. Waiting
+    offers only Delete, because each job is approved on its own.
+  - Its pill counts every row on the four tabs.
+- **Applications:** everybody who applied, newest first. Filter shows one stage or
+  one job. A job's Applications line opens this row with only its people.
+- **Kinds:** the site's kinds, each a name and a colour. Deleting one leaves its
+  jobs with no kind, and the question counts them first.
+- **Custom fields:** the site's own job fields, such as "Smart Serve needed". It
+  is the Listings dashboard's Custom fields row with a list of its own. Owners
+  fill these in too.
+
+The Dashboards block's ⋮ hides any row but Overview and drags them into order.
+
+## The left page
+
+One page of blocks per site, shared by its admins, in `directory_job_pages`.
+
+- **Dashboards:** the rows above. It cannot be deleted.
+- **Needs you:** the jobs and changes that wait, longest first, with an amber dot
+  from three days. Pressing one opens it under Waiting.
+- **Kinds:** pressing one narrows the Jobs row to it. Pressing it again lets go.
+
+## The job on the right
+
+- **Fields are lines** in the panel, as a listing's are. Each opens a small box.
+  The description opens in a window. The title is renamed by clicking the name
+  in the header.
+- **It saves itself** 700ms after the last change. The footer says "Saved", or
+  what is stopping the save. An open job with its pay taken off is not saved,
+  and the footer says why.
+- **A waiting job** has `Reject` and `Approve and publish`. Reject asks for a
+  note, which is optional and goes to the owner.
+- **A waiting change** shows only the lines that differ, the old answer crossed
+  out over the new one. Its button is `Approve the change`.
+- **Same job twice:** a card on top says the place already has an open or waiting
+  job with the same title, ignoring capitals and spacing. It only warns.
+- **A new job** starts as a draft. People apply to the admin's own email address
+  until somebody changes the Apply line.
+- **The site's own fields** are folding cards under the lines, one per section.

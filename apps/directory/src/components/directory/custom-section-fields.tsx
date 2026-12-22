@@ -122,8 +122,8 @@ export function FieldRow({
   const filterId = `custom-field-filter-${field.id}`
 
   return (
-    <div className="grid gap-4 rounded-md border p-3">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+    <div className="@container/field grid gap-4 rounded-md border p-3">
+      <div className="flex flex-col gap-4 @md/field:flex-row @md/field:items-end">
         <div className="grid flex-1 gap-2">
           <Label htmlFor={labelId}>Field name</Label>
           <Input
@@ -148,7 +148,7 @@ export function FieldRow({
             {/* A set width rather than content-width: these sit in a column of
                 identical rows, and letting each one size to its own words
                 leaves every row's name box a different length. */}
-            <SelectTrigger id={typeId} className="w-full sm:w-40">
+            <SelectTrigger id={typeId} className="w-full @md/field:w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -346,9 +346,9 @@ function RepeaterEditor({
         </p>
       ) : null}
       {field.fields.map((rowField, index) => (
-        <div key={rowField.id} className="flex flex-col gap-2 sm:flex-row">
+        <div key={rowField.id} className="flex flex-col gap-2 @md/field:flex-row">
           <Input
-            className="sm:flex-1"
+            className="@md/field:flex-1"
             value={rowField.label}
             maxLength={CUSTOM_FIELD_LABEL_MAX}
             placeholder="Class"
@@ -383,7 +383,7 @@ function RepeaterEditor({
               }
             >
               <SelectTrigger
-                className="w-full sm:w-40"
+                className="w-full @md/field:w-40"
                 aria-label={`Row field ${index + 1} kind`}
               >
                 <SelectValue />

@@ -78,6 +78,11 @@ export type DirectorySettings = {
    * Off until an admin switches it on.
    */
   ownerMessagesEnabled: boolean
+  /**
+   * Whether a job must show its pay before it can be sent or published. On to
+   * start with: Ontario asks employers with 25 or more people to show it.
+   */
+  jobPayRequired: boolean
 }
 
 /** The wording a site gets before anybody changes it. */
@@ -107,6 +112,7 @@ export const DIRECTORY_SETTING_DEFAULTS: DirectorySettings = {
   postCoverImage: true,
   // Off: a site starts passing strangers' messages on only when an admin says so.
   ownerMessagesEnabled: false,
+  jobPayRequired: true,
 }
 
 /**
@@ -201,6 +207,7 @@ export async function directorySettingsFor(
     timeZone: row.timeZone,
     postCoverImage: row.postCoverImage,
     ownerMessagesEnabled: row.ownerMessagesEnabled,
+    jobPayRequired: row.jobPayRequired,
   }
 }
 
@@ -372,6 +379,7 @@ export async function savedDirectorySettings(
         timeZone: row.timeZone,
         postCoverImage: row.postCoverImage,
         ownerMessagesEnabled: row.ownerMessagesEnabled,
+        jobPayRequired: row.jobPayRequired,
       }
     : {
         claimsEnabled: DIRECTORY_SETTING_DEFAULTS.claimsEnabled,
@@ -396,6 +404,7 @@ export async function savedDirectorySettings(
         timeZone: DIRECTORY_SETTING_DEFAULTS.timeZone,
         postCoverImage: DIRECTORY_SETTING_DEFAULTS.postCoverImage,
         ownerMessagesEnabled: DIRECTORY_SETTING_DEFAULTS.ownerMessagesEnabled,
+        jobPayRequired: DIRECTORY_SETTING_DEFAULTS.jobPayRequired,
       }
 }
 
@@ -723,4 +732,37 @@ export async function saveDirectoryTimeZone(
   // are cached.
   clearPublicDirectoryCache(workspaceId)
   return directorySettingsFor(workspaceId, database)
+}
+
+/**
+ * Whether a job must show its pay. Read on its own, because every save of an
+ * open job asks and none of them wants the rest of the row.
+ */
+export async function siteJobPayRequired(
+  workspaceId: string,
+  database: CustomShellDb = db
+): Promise<boolean> {
+  const [row] = await database
+    .select({ jobPayRequired: directorySettings.jobPayRequired })
+    .from(directorySettings)
+    .where(eq(directorySettings.workspaceId, workspaceId))
+    .limit(1)
+  return row?.jobPayRequired ?? DIRECTORY_SETTING_DEFAULTS.jobPayRequired
+}
+
+/** Changes only whether a job must show its pay. Jobs already open stay open. */
+export async function saveDirectoryJobPayRequired(
+  workspaceId: string,
+  jobPayRequired: boolean,
+  database: CustomShellDb = db
+) {
+  const at = now()
+  await database
+    .insert(directorySettings)
+    .values({ workspaceId, jobPayRequired, createdAt: at, updatedAt: at })
+    .onConflictDoUpdate({
+      target: directorySettings.workspaceId,
+      set: { jobPayRequired, updatedAt: at },
+    })
+  return { jobPayRequired }
 }

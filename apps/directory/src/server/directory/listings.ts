@@ -83,6 +83,10 @@ import { forgetDealAddressesAtListings } from "@/server/promotions/promotions"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { endFeaturedSpotsOfClosedListing } from "@/server/directory/featured"
 import { keepListingPlaceOnEvents } from "@/server/events/events"
+import {
+  closeJobsAtListings,
+  forgetJobAddressesAtListings,
+} from "@/server/jobs/jobs"
 import { LISTING_TITLE_MAX } from "@/lib/directory/field-lengths"
 import { customShellTrafficDailyFacts } from "@/server/schema"
 
@@ -625,7 +629,8 @@ export async function updateListing(
  * The listing window's save, by an admin. Saved as closed, the listing's paid
  * spots end in the same transaction: a listing that closed while its spot kept
  * running would be paying for a place in lists it is no longer in. Tyler's
- * call on 17 Oct 2026, and the window warns before the save.
+ * call on 17 Oct 2026, and the window warns before the save. Its open jobs
+ * close too: nobody can start work at a place that has shut.
  */
 export async function saveListingAsAdmin(
   workspaceId: string,
@@ -638,6 +643,7 @@ export async function saveListingAsAdmin(
     const saved = await updateListing(workspaceId, id, input, tx)
     if (saved.status === "closed") {
       await endFeaturedSpotsOfClosedListing(workspaceId, id, adminId, tx)
+      await closeJobsAtListings(workspaceId, [id], tx)
     }
     return saved
   })
@@ -781,6 +787,8 @@ export async function deleteListings(
     await keepListingPlaceOnEvents(workspaceId, ids, tx)
     // Their deals go with them by cascade, and so do the deals' old addresses.
     await forgetDealAddressesAtListings(workspaceId, ids, tx)
+    // And so do their jobs, with everybody who applied.
+    await forgetJobAddressesAtListings(workspaceId, ids, tx)
     const deleted = await tx
       .delete(directoryListings)
       .where(

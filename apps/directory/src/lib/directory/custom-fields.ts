@@ -40,9 +40,10 @@ export const CUSTOM_SECTION_LAYOUTS = ["stack", "card", "two-column"] as const
 
 /**
  * Whose fields a section holds. Each kind is a list of its own (Tyler, 19 Nov
- * 2026: "Own row on Events"), so a listing's "Cuisine" never shows on an event.
+ * 2026: "Own row on Events"), so a listing's "Cuisine" never shows on an event,
+ * and a job's "Smart Serve needed" never shows on a listing.
  */
-export const CUSTOM_SECTION_KINDS = ["listing", "event"] as const
+export const CUSTOM_SECTION_KINDS = ["listing", "event", "job"] as const
 
 export type CustomSectionKind = (typeof CUSTOM_SECTION_KINDS)[number]
 

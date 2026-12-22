@@ -1,14 +1,15 @@
-# Sitemap files for a site of thousands of listings, events or posts
+# Sitemap files for a site of thousands of listings, events, jobs or posts
 
 ## Completed behavior
 
-- A site with anything published in its listings, events or posts serves a
+- A site with anything published in its listings, events, jobs or posts serves a
   sitemap index at `/sitemap.xml` rather than one flat file. The shell owns
   that switch. The repo's `docs/shell/public-files.md` describes it, and this
   file covers only the numbered files CMS itself serves.
-- Three kinds of record come in numbered files, 5,000 addresses each:
+- Four kinds of record come in numbered files, 5,000 addresses each:
   - listings at `/directory-sitemaps/0`, `/directory-sitemaps/1` and so on;
   - events at `/event-sitemaps/0` and on;
+  - jobs at `/job-sitemaps/0` and on;
   - posts at `/post-sitemaps/0` and on.
 - The ceiling is 50,000 addresses per file, so 5,000 leaves room for a long
   address and never gets near the 50MB limit either.
@@ -29,6 +30,8 @@
   the site's calendar, and none at all while the Events page is not open to
   everyone. A private event and a draft are never in any file. `events.md`
   covers the 30 days.
+- **Jobs:** every open job, and none while the Jobs page is not open to
+  everyone. A job leaves the file the moment it closes (`jobs.md`).
 - **Posts:** every published post, and none while the Posts page is not open
   to everyone. A draft is never in any file.
 
@@ -45,7 +48,7 @@
 
 - Listings go in address order. An address is unique within a site, so a
   listing cannot fall between two files or turn up in both.
-- Events and posts go oldest first, by when each was created, with the record's
+- Events, jobs and posts go oldest first, by when each was created, with the record's
   id breaking a tie. A new event or post lands at the end of the last file and
   moves nothing else.
 - An event passing its 30 days moves every later event down one place, so the
@@ -56,7 +59,7 @@
 ## The index
 
 - Every file appears in the index once. A kind with nothing to list adds no
-  file at all, which is how a small site with no listings, events or posts
+  file at all, which is how a small site with no listings, events, jobs or posts
   keeps the single flat `/sitemap.xml`.
 - Each file's date in the index is the most recent change among the records
   inside it, not the site's last change. A search engine refetches only the

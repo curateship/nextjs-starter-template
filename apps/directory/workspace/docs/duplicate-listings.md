@@ -43,7 +43,7 @@ Tyler's rule, 24 Nov 2026: "Same address + close name".
 ## The right panel
 
 - **The two listings side by side**, the older one first, each in its own
-  card: status, address, phone, website, owner, saves, events, deals and the
+  card: status, address, phone, website, owner, saves, events, deals, jobs and the
   day it was added. That is what helps pick the one to keep.
 - **Keep this one** on a card asks first, because a merge cannot be undone.
   The question says what goes, what moves and where the old address leads.
@@ -61,7 +61,7 @@ One database transaction, so a failure halfway changes nothing.
   hours, write-up, links and categories. Nothing is copied across from the
   other one.
 - **Everything that pointed at the other one moves to it**: saves, follows,
-  events held there, event suggestions, deals and deal requests, guide
+  events held there, event suggestions, deals and deal requests, jobs, guide
   entries, reports, owner messages, owner change requests, claim invitations
   sent, and the submission it came from.
 - **Held once.** A saved list holding both, a person following both, a guide

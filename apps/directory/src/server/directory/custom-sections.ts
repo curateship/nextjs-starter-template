@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import {
   cleanCustomFields,
@@ -22,6 +22,7 @@ import {
   type DirectoryCustomSectionRow,
 } from "@/server/directory/schema"
 import { siteEvents } from "@/server/events/schema"
+import { siteJobs } from "@/server/jobs/schema"
 
 /**
  * The sections of extra fields a site invented for its listings and, as a
@@ -56,13 +57,27 @@ function toSection(row: DirectoryCustomSectionRow): CustomSection {
 
 /** The answers column a kind's values are kept in, and the rows it is on. */
 function answersOf(kind: CustomSectionKind) {
-  return kind === "event"
-    ? { table: siteEvents, values: siteEvents.customValues, site: siteEvents.workspaceId }
-    : {
+  switch (kind) {
+    case "job":
+      return {
+        table: siteJobs,
+        values: siteJobs.customValues,
+        // An owner's waiting change repeats its job's answers, so it is not counted.
+        onSite: (workspaceId: string) => and(eq(siteJobs.workspaceId, workspaceId), isNull(siteJobs.changesJobId)),
+      }
+    case "event":
+      return {
+        table: siteEvents,
+        values: siteEvents.customValues,
+        onSite: (workspaceId: string) => eq(siteEvents.workspaceId, workspaceId),
+      }
+    case "listing":
+      return {
         table: directoryListings,
         values: directoryListings.customValues,
-        site: directoryListings.workspaceId,
+        onSite: (workspaceId: string) => eq(directoryListings.workspaceId, workspaceId),
       }
+  }
 }
 
 function sameKind(workspaceId: string, kind: CustomSectionKind) {
@@ -97,7 +112,7 @@ export async function listCustomSections(
 }
 
 /**
- * A section plus how many listings, or events for an event section, have
+ * A section plus how many listings, or events or jobs for one of theirs, have
  * filled anything in under it.
  */
 export type CustomSectionSummary = CustomSection & { used: number }
@@ -273,7 +288,7 @@ export async function reorderCustomSections(
   clearPublicDirectoryCache(workspaceId)
 }
 
-/** How many listings, or events, have filled anything in under this section. */
+/** How many listings, events or jobs have filled anything in under this section. */
 export async function customSectionUsage(
   workspaceId: string,
   slug: string,
@@ -286,7 +301,7 @@ export async function customSectionUsage(
     .from(answers.table)
     .where(
       and(
-        eq(answers.site, workspaceId),
+        answers.onSite(workspaceId),
         // Blank answers are never stored, so the key being there *is* the
         // question — see `cleanCustomValues`.
         sql`jsonb_exists(${answers.values}, ${slug})`
@@ -295,7 +310,7 @@ export async function customSectionUsage(
   return row?.count ?? 0
 }
 
-/** How many listings, or events, have filled in one particular field. */
+/** How many listings, events or jobs have filled in one particular field. */
 export async function customFieldUsage(
   workspaceId: string,
   slug: string,
@@ -309,7 +324,7 @@ export async function customFieldUsage(
     .from(answers.table)
     .where(
       and(
-        eq(answers.site, workspaceId),
+        answers.onSite(workspaceId),
         sql`jsonb_exists(${answers.values} -> ${slug}, ${key})`
       )
     )
@@ -403,7 +418,7 @@ export async function deleteCustomSection(
       .set({ customValues: sql`${answers.values} - ${section.slug}` })
       .where(
         and(
-          eq(answers.site, workspaceId),
+          answers.onSite(workspaceId),
           sql`jsonb_exists(${answers.values}, ${section.slug})`
         )
       )

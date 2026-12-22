@@ -247,7 +247,8 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   listing removed outside the app made Food read 2 in the table and 0 in its
   own Listings card. A listing deleted in the app takes its links with it.
 - **Custom fields** lists the listing sections only; the Events dashboard has
-  the same row for the events' own list (`events.md`). They keep the order
+  the same row for the events' own list (`events.md`), and the Jobs dashboard
+  for the jobs' (`jobs-dashboard.md`). They keep the order
   they have on a listing's page. Move up and
   Move down are in a row's right-click menu and its ⋮. New section never
   greys out: at twelve sections it opens and says "A site can have 12

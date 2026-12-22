@@ -199,8 +199,9 @@ export const directoryCustomSections = pgTable(
      */
     slug: varchar("slug", { length: 80 }).notNull(),
     /**
-     * Whose fields these are, 'listing' or 'event', from 0158. Each kind is a
-     * list of its own, so a listing's "Cuisine" never shows on an event.
+     * Whose fields these are, 'listing', 'event' (from 0158) or 'job' (from
+     * 0175). Each kind is a list of its own, so a listing's "Cuisine" never
+     * shows on an event.
      */
     kind: varchar("kind", { length: 20 }).notNull().default("listing"),
     /** 'stack', 'card' or 'two-column' — how this section's fields sit. */
@@ -226,7 +227,7 @@ export const directoryCustomSections = pgTable(
     ),
     check(
       "directory_custom_sections_kind_check",
-      sql`${table.kind} IN ('listing', 'event')`
+      sql`${table.kind} IN ('listing', 'event', 'job')`
     ),
   ]
 )
@@ -628,6 +629,8 @@ export const directorySettings = pgTable(
     timeZone: varchar("time_zone", { length: 64 })
       .notNull()
       .default("America/Toronto"),
+    /** Whether a job must show its pay before it can be sent or published, from 0175. */
+    jobPayRequired: boolean("job_pay_required").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -1060,8 +1063,8 @@ export const directoryClaimOutreachOptOuts = pgTable(
 )
 
 /**
- * A problem a visitor spotted on a listing or an event. Exactly one of
- * `listingId` and `eventId` is set, and a check in the database holds it.
+ * A problem a visitor spotted on a listing, an event, a deal or a job. Exactly
+ * one of their ids is set, and a check in the database holds it.
  *
  * A report is a tip-off and nothing more. It is never shown to the public, it
  * never changes the listing by itself, and it needs no account — the person
@@ -1097,6 +1100,8 @@ export const directoryListingReports = pgTable(
      * to `promotions` lives in the SQL for the same reason as the event's.
      */
     promotionId: varchar("promotion_id", { length: 36 }),
+    /** The job, for a report about one, from migration 0175, linked in the SQL as the two above are. */
+    jobId: varchar("job_id", { length: 36 }),
     /** One of the fixed reasons in `lib/directory/report-reasons.ts`. */
     reason: varchar("reason", { length: 30 }).notNull(),
     note: varchar("note", { length: 1000 }).notNull().default(""),
@@ -1126,13 +1131,14 @@ export const directoryListingReports = pgTable(
     index("ix_directory_listing_reports_listing").on(table.listingId),
     index("ix_directory_listing_reports_event").on(table.eventId),
     index("ix_directory_listing_reports_promotion").on(table.promotionId),
+    index("ix_directory_listing_reports_job").on(table.jobId),
     check(
       "directory_listing_reports_subject_check",
-      sql`(${table.listingId} IS NOT NULL)::int + (${table.eventId} IS NOT NULL)::int + (${table.promotionId} IS NOT NULL)::int = 1`
+      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.jobId}) = 1`
     ),
     check(
       "directory_listing_reports_reason_check",
-      sql`(${table.listingId} IS NOT NULL AND ${table.reason} IN ('wrong_hours', 'wrong_contact', 'closed', 'other')) OR (${table.eventId} IS NOT NULL AND ${table.reason} IN ('wrong_time', 'cancelled', 'wrong_place', 'other')) OR (${table.promotionId} IS NOT NULL AND ${table.reason} IN ('not_honoured', 'ended', 'wrong_details', 'other'))`
+      sql`(${table.listingId} IS NOT NULL AND ${table.reason} IN ('wrong_hours', 'wrong_contact', 'closed', 'other')) OR (${table.eventId} IS NOT NULL AND ${table.reason} IN ('wrong_time', 'cancelled', 'wrong_place', 'other')) OR (${table.promotionId} IS NOT NULL AND ${table.reason} IN ('not_honoured', 'ended', 'wrong_details', 'other')) OR (${table.jobId} IS NOT NULL AND ${table.reason} IN ('filled', 'wrong_details', 'fake', 'other'))`
     ),
     check(
       "directory_listing_reports_status_check",
@@ -1145,8 +1151,9 @@ export type DirectoryListingReportRow =
   typeof directoryListingReports.$inferSelect
 
 /**
- * One message a visitor sent to a listing's owner through the site, from
- * migration 0127.
+ * One message a visitor sent through the site to a listing's owner, from
+ * migration 0127, or to a job's employer ("Ask about this job"), from 0175.
+ * Exactly one of `listingId` and `jobId` is set.
  *
  * The site passes the message on by email and keeps this row as the record
  * that it did. The visitor's name, address and words are emptied 30 days after
@@ -1159,9 +1166,12 @@ export const directoryOwnerMessages = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    listingId: varchar("listing_id", { length: 36 })
-      .notNull()
-      .references(() => directoryListings.id, { onDelete: "cascade" }),
+    listingId: varchar("listing_id", { length: 36 }).references(
+      () => directoryListings.id,
+      { onDelete: "cascade" }
+    ),
+    /** Its foreign key to `jobs` lives in the SQL, because the jobs schema imports this file. */
+    jobId: varchar("job_id", { length: 36 }),
     senderName: varchar("sender_name", { length: 120 }).notNull().default(""),
     senderEmail: varchar("sender_email", { length: 255 })
       .notNull()
@@ -1180,6 +1190,11 @@ export const directoryOwnerMessages = pgTable(
       table.createdAt
     ),
     index("ix_directory_owner_messages_listing").on(table.listingId),
+    index("ix_directory_owner_messages_job").on(table.jobId),
+    check(
+      "directory_owner_messages_subject_check",
+      sql`num_nonnulls(${table.listingId}, ${table.jobId}) = 1`
+    ),
     check(
       "directory_owner_messages_status_check",
       sql`${table.status} IN ('sent', 'failed')`
@@ -1188,7 +1203,7 @@ export const directoryOwnerMessages = pgTable(
 )
 
 /**
- * An address a listing, event, post or deal used to have, and the one it has
+ * An address a listing, event, post, deal, guide or job used to have, and the one it has
  * now. Written by `server/directory/old-addresses.ts` whenever a record's
  * address changes; read by the four public pages only after the address they
  * were asked for found nothing. Migration 0129.
@@ -1200,7 +1215,7 @@ export const oldAddresses = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    /** 'listing', 'event', 'post', 'promotion' or 'guide'. */
+    /** 'listing', 'event', 'post', 'promotion', 'guide' or 'job'. */
     kind: varchar("kind", { length: 20 }).notNull(),
     oldSlug: varchar("old_slug", { length: 160 }).notNull(),
     /** The record's address today, so every old address is one hop away. */
@@ -1220,7 +1235,7 @@ export const oldAddresses = pgTable(
     ),
     check(
       "old_addresses_kind_check",
-      sql`${table.kind} IN ('listing', 'event', 'post', 'promotion', 'guide')`
+      sql`${table.kind} IN ('listing', 'event', 'post', 'promotion', 'guide', 'job')`
     ),
     check(
       "old_addresses_not_itself_check",

@@ -29,6 +29,14 @@ export function deleteWords(confirm: DeleteImpact) {
     confirm.deals
       ? `${confirm.deals === 1 ? "One deal goes" : `${confirm.deals} deals go`} with it, because a deal belongs to its listing.`
       : null,
+    // The people who applied to them lose what they sent, so they are counted too.
+    confirm.jobs
+      ? `${confirm.jobs === 1 ? "One job goes" : `${confirm.jobs} jobs go`} with it${
+          confirm.applications
+            ? `, and so ${confirm.applications === 1 ? "does one application, its résumé included" : `do ${confirm.applications} applications, résumés included`}`
+            : ""
+        }.`
+      : null,
     confirm.pendingFeatured
       ? `${plural(confirm.pendingFeatured, "One featured checkout is still open", `${confirm.pendingFeatured} featured checkouts are still open`)}, so deleting waits until ${confirm.pendingFeatured === 1 ? "it finishes or expires" : "they finish or expire"}.`
       : null,

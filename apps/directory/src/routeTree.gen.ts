@@ -23,6 +23,7 @@ import { Route as EventsDoticsRouteImport } from './routes/events[.]ics'
 import { Route as FeedDotxmlRouteImport } from './routes/feed[.]xml'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as GuidesRouteImport } from './routes/guides'
+import { Route as JobsRouteImport } from './routes/jobs'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
@@ -42,6 +43,7 @@ import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedChangelogRouteImport } from './routes/_authenticated/changelog'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
+import { Route as AuthenticatedMyApplicationsRouteImport } from './routes/_authenticated/my-applications'
 import { Route as AuthenticatedMyListingsRouteImport } from './routes/_authenticated/my-listings'
 import { Route as AuthenticatedSavedListingsRouteImport } from './routes/_authenticated/saved-listings'
 import { Route as AuthenticatedWorkspacesRouteImport } from './routes/_authenticated/workspaces'
@@ -58,6 +60,8 @@ import { Route as DirectorySlugRouteImport } from './routes/directory_.$slug'
 import { Route as EventSitemapsChunkRouteImport } from './routes/event-sitemaps.$chunk'
 import { Route as EventsSlugRouteImport } from './routes/events_.$slug'
 import { Route as GuidesSlugRouteImport } from './routes/guides_.$slug'
+import { Route as JobSitemapsChunkRouteImport } from './routes/job-sitemaps.$chunk'
+import { Route as JobsSlugRouteImport } from './routes/jobs_.$slug'
 import { Route as PostSitemapsChunkRouteImport } from './routes/post-sitemaps.$chunk'
 import { Route as PostsSlugRouteImport } from './routes/posts_.$slug'
 import { Route as ProfileProfileIdRouteImport } from './routes/profile_.$profileId'
@@ -75,6 +79,7 @@ import { Route as AuthenticatedAdminDevOutboxRouteImport } from './routes/_authe
 import { Route as AuthenticatedAdminEventSubmissionsRouteImport } from './routes/_authenticated/admin/event-submissions'
 import { Route as AuthenticatedAdminEventsRouteImport } from './routes/_authenticated/admin/events'
 import { Route as AuthenticatedAdminFeedbackRouteImport } from './routes/_authenticated/admin/feedback'
+import { Route as AuthenticatedAdminJobsRouteImport } from './routes/_authenticated/admin/jobs'
 import { Route as AuthenticatedAdminListingClaimsRouteImport } from './routes/_authenticated/admin/listing-claims'
 import { Route as AuthenticatedAdminListingFeaturedRouteImport } from './routes/_authenticated/admin/listing-featured'
 import { Route as AuthenticatedAdminListingFieldsRouteImport } from './routes/_authenticated/admin/listing-fields'
@@ -120,6 +125,7 @@ import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api/auth/goo
 import { Route as ApiV1MediaResizedRouteImport } from './routes/api/v1/media/resized'
 import { Route as ApiV1NotificationsStreamRouteImport } from './routes/api/v1/notifications/stream'
 import { Route as ApiV1TrafficViewRouteImport } from './routes/api/v1/traffic/view'
+import { Route as ApiV1JobsResumesApplicationIdRouteImport } from './routes/api/v1/jobs/resumes/$applicationId'
 import { Route as ApiV1MediaMediaIdFileRouteImport } from './routes/api/v1/media/$mediaId/file'
 import { Route as ApiV1CrmFilesMessageIdIndexRouteImport } from './routes/api/v1/crm/files/$messageId/$index'
 
@@ -190,6 +196,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const GuidesRoute = GuidesRouteImport.update({
   id: '/guides',
   path: '/guides',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobsRoute = JobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -287,6 +298,12 @@ const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
   path: '/home',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedMyApplicationsRoute =
+  AuthenticatedMyApplicationsRouteImport.update({
+    id: '/my-applications',
+    path: '/my-applications',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedMyListingsRoute = AuthenticatedMyListingsRouteImport.update({
   id: '/my-listings',
   path: '/my-listings',
@@ -367,6 +384,16 @@ const EventsSlugRoute = EventsSlugRouteImport.update({
 const GuidesSlugRoute = GuidesSlugRouteImport.update({
   id: '/guides_/$slug',
   path: '/guides/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobSitemapsChunkRoute = JobSitemapsChunkRouteImport.update({
+  id: '/job-sitemaps/$chunk',
+  path: '/job-sitemaps/$chunk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobsSlugRoute = JobsSlugRouteImport.update({
+  id: '/jobs_/$slug',
+  path: '/jobs/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PostSitemapsChunkRoute = PostSitemapsChunkRouteImport.update({
@@ -465,6 +492,11 @@ const AuthenticatedAdminFeedbackRoute =
     path: '/feedback',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminJobsRoute = AuthenticatedAdminJobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
 const AuthenticatedAdminListingClaimsRoute =
   AuthenticatedAdminListingClaimsRouteImport.update({
     id: '/listing-claims',
@@ -717,6 +749,12 @@ const ApiV1TrafficViewRoute = ApiV1TrafficViewRouteImport.update({
   path: '/api/v1/traffic/view',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1JobsResumesApplicationIdRoute =
+  ApiV1JobsResumesApplicationIdRouteImport.update({
+    id: '/api/v1/jobs/resumes/$applicationId',
+    path: '/api/v1/jobs/resumes/$applicationId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1MediaMediaIdFileRoute = ApiV1MediaMediaIdFileRouteImport.update({
   id: '/api/v1/media/$mediaId/file',
   path: '/api/v1/media/$mediaId/file',
@@ -743,6 +781,7 @@ export interface FileRoutesByFullPath {
   '/feed.xml': typeof FeedDotxmlRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/guides': typeof GuidesRoute
+  '/jobs': typeof JobsRoute
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
@@ -762,6 +801,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/changelog': typeof AuthenticatedChangelogRoute
   '/home': typeof AuthenticatedHomeRoute
+  '/my-applications': typeof AuthenticatedMyApplicationsRoute
   '/my-listings': typeof AuthenticatedMyListingsRoute
   '/saved-listings': typeof AuthenticatedSavedListingsRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
@@ -778,6 +818,8 @@ export interface FileRoutesByFullPath {
   '/event-sitemaps/$chunk': typeof EventSitemapsChunkRoute
   '/events/$slug': typeof EventsSlugRouteWithChildren
   '/guides/$slug': typeof GuidesSlugRoute
+  '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
+  '/jobs/$slug': typeof JobsSlugRoute
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts/$slug': typeof PostsSlugRoute
   '/profile/$profileId': typeof ProfileProfileIdRoute
@@ -794,6 +836,7 @@ export interface FileRoutesByFullPath {
   '/admin/event-submissions': typeof AuthenticatedAdminEventSubmissionsRoute
   '/admin/events': typeof AuthenticatedAdminEventsRoute
   '/admin/feedback': typeof AuthenticatedAdminFeedbackRoute
+  '/admin/jobs': typeof AuthenticatedAdminJobsRoute
   '/admin/listing-claims': typeof AuthenticatedAdminListingClaimsRoute
   '/admin/listing-featured': typeof AuthenticatedAdminListingFeaturedRoute
   '/admin/listing-fields': typeof AuthenticatedAdminListingFieldsRoute
@@ -840,6 +883,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/media/resized': typeof ApiV1MediaResizedRoute
   '/api/v1/notifications/stream': typeof ApiV1NotificationsStreamRoute
   '/api/v1/traffic/view': typeof ApiV1TrafficViewRoute
+  '/api/v1/jobs/resumes/$applicationId': typeof ApiV1JobsResumesApplicationIdRoute
   '/api/v1/media/$mediaId/file': typeof ApiV1MediaMediaIdFileRoute
   '/api/v1/crm/files/$messageId/$index': typeof ApiV1CrmFilesMessageIdIndexRoute
 }
@@ -857,6 +901,7 @@ export interface FileRoutesByTo {
   '/feed.xml': typeof FeedDotxmlRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/guides': typeof GuidesRoute
+  '/jobs': typeof JobsRoute
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
@@ -875,6 +920,7 @@ export interface FileRoutesByTo {
   '/account': typeof AuthenticatedAccountRouteWithChildren
   '/changelog': typeof AuthenticatedChangelogRoute
   '/home': typeof AuthenticatedHomeRoute
+  '/my-applications': typeof AuthenticatedMyApplicationsRoute
   '/my-listings': typeof AuthenticatedMyListingsRoute
   '/saved-listings': typeof AuthenticatedSavedListingsRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
@@ -891,6 +937,8 @@ export interface FileRoutesByTo {
   '/event-sitemaps/$chunk': typeof EventSitemapsChunkRoute
   '/events/$slug': typeof EventsSlugRouteWithChildren
   '/guides/$slug': typeof GuidesSlugRoute
+  '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
+  '/jobs/$slug': typeof JobsSlugRoute
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts/$slug': typeof PostsSlugRoute
   '/profile/$profileId': typeof ProfileProfileIdRoute
@@ -907,6 +955,7 @@ export interface FileRoutesByTo {
   '/admin/event-submissions': typeof AuthenticatedAdminEventSubmissionsRoute
   '/admin/events': typeof AuthenticatedAdminEventsRoute
   '/admin/feedback': typeof AuthenticatedAdminFeedbackRoute
+  '/admin/jobs': typeof AuthenticatedAdminJobsRoute
   '/admin/listing-claims': typeof AuthenticatedAdminListingClaimsRoute
   '/admin/listing-featured': typeof AuthenticatedAdminListingFeaturedRoute
   '/admin/listing-fields': typeof AuthenticatedAdminListingFieldsRoute
@@ -953,6 +1002,7 @@ export interface FileRoutesByTo {
   '/api/v1/media/resized': typeof ApiV1MediaResizedRoute
   '/api/v1/notifications/stream': typeof ApiV1NotificationsStreamRoute
   '/api/v1/traffic/view': typeof ApiV1TrafficViewRoute
+  '/api/v1/jobs/resumes/$applicationId': typeof ApiV1JobsResumesApplicationIdRoute
   '/api/v1/media/$mediaId/file': typeof ApiV1MediaMediaIdFileRoute
   '/api/v1/crm/files/$messageId/$index': typeof ApiV1CrmFilesMessageIdIndexRoute
 }
@@ -972,6 +1022,7 @@ export interface FileRoutesById {
   '/feed.xml': typeof FeedDotxmlRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/guides': typeof GuidesRoute
+  '/jobs': typeof JobsRoute
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
@@ -991,6 +1042,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/changelog': typeof AuthenticatedChangelogRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
+  '/_authenticated/my-applications': typeof AuthenticatedMyApplicationsRoute
   '/_authenticated/my-listings': typeof AuthenticatedMyListingsRoute
   '/_authenticated/saved-listings': typeof AuthenticatedSavedListingsRoute
   '/_authenticated/workspaces': typeof AuthenticatedWorkspacesRoute
@@ -1007,6 +1059,8 @@ export interface FileRoutesById {
   '/event-sitemaps/$chunk': typeof EventSitemapsChunkRoute
   '/events_/$slug': typeof EventsSlugRouteWithChildren
   '/guides_/$slug': typeof GuidesSlugRoute
+  '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
+  '/jobs_/$slug': typeof JobsSlugRoute
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts_/$slug': typeof PostsSlugRoute
   '/profile_/$profileId': typeof ProfileProfileIdRoute
@@ -1023,6 +1077,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/event-submissions': typeof AuthenticatedAdminEventSubmissionsRoute
   '/_authenticated/admin/events': typeof AuthenticatedAdminEventsRoute
   '/_authenticated/admin/feedback': typeof AuthenticatedAdminFeedbackRoute
+  '/_authenticated/admin/jobs': typeof AuthenticatedAdminJobsRoute
   '/_authenticated/admin/listing-claims': typeof AuthenticatedAdminListingClaimsRoute
   '/_authenticated/admin/listing-featured': typeof AuthenticatedAdminListingFeaturedRoute
   '/_authenticated/admin/listing-fields': typeof AuthenticatedAdminListingFieldsRoute
@@ -1069,6 +1124,7 @@ export interface FileRoutesById {
   '/api/v1/media/resized': typeof ApiV1MediaResizedRoute
   '/api/v1/notifications/stream': typeof ApiV1NotificationsStreamRoute
   '/api/v1/traffic/view': typeof ApiV1TrafficViewRoute
+  '/api/v1/jobs/resumes/$applicationId': typeof ApiV1JobsResumesApplicationIdRoute
   '/api/v1/media/$mediaId/file': typeof ApiV1MediaMediaIdFileRoute
   '/api/v1/crm/files/$messageId/$index': typeof ApiV1CrmFilesMessageIdIndexRoute
 }
@@ -1088,6 +1144,7 @@ export interface FileRouteTypes {
     | '/feed.xml'
     | '/forgot-password'
     | '/guides'
+    | '/jobs'
     | '/login'
     | '/maintenance'
     | '/manifest.webmanifest'
@@ -1107,6 +1164,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/changelog'
     | '/home'
+    | '/my-applications'
     | '/my-listings'
     | '/saved-listings'
     | '/workspaces'
@@ -1123,6 +1181,8 @@ export interface FileRouteTypes {
     | '/event-sitemaps/$chunk'
     | '/events/$slug'
     | '/guides/$slug'
+    | '/job-sitemaps/$chunk'
+    | '/jobs/$slug'
     | '/post-sitemaps/$chunk'
     | '/posts/$slug'
     | '/profile/$profileId'
@@ -1139,6 +1199,7 @@ export interface FileRouteTypes {
     | '/admin/event-submissions'
     | '/admin/events'
     | '/admin/feedback'
+    | '/admin/jobs'
     | '/admin/listing-claims'
     | '/admin/listing-featured'
     | '/admin/listing-fields'
@@ -1185,6 +1246,7 @@ export interface FileRouteTypes {
     | '/api/v1/media/resized'
     | '/api/v1/notifications/stream'
     | '/api/v1/traffic/view'
+    | '/api/v1/jobs/resumes/$applicationId'
     | '/api/v1/media/$mediaId/file'
     | '/api/v1/crm/files/$messageId/$index'
   fileRoutesByTo: FileRoutesByTo
@@ -1202,6 +1264,7 @@ export interface FileRouteTypes {
     | '/feed.xml'
     | '/forgot-password'
     | '/guides'
+    | '/jobs'
     | '/login'
     | '/maintenance'
     | '/manifest.webmanifest'
@@ -1220,6 +1283,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/changelog'
     | '/home'
+    | '/my-applications'
     | '/my-listings'
     | '/saved-listings'
     | '/workspaces'
@@ -1236,6 +1300,8 @@ export interface FileRouteTypes {
     | '/event-sitemaps/$chunk'
     | '/events/$slug'
     | '/guides/$slug'
+    | '/job-sitemaps/$chunk'
+    | '/jobs/$slug'
     | '/post-sitemaps/$chunk'
     | '/posts/$slug'
     | '/profile/$profileId'
@@ -1252,6 +1318,7 @@ export interface FileRouteTypes {
     | '/admin/event-submissions'
     | '/admin/events'
     | '/admin/feedback'
+    | '/admin/jobs'
     | '/admin/listing-claims'
     | '/admin/listing-featured'
     | '/admin/listing-fields'
@@ -1298,6 +1365,7 @@ export interface FileRouteTypes {
     | '/api/v1/media/resized'
     | '/api/v1/notifications/stream'
     | '/api/v1/traffic/view'
+    | '/api/v1/jobs/resumes/$applicationId'
     | '/api/v1/media/$mediaId/file'
     | '/api/v1/crm/files/$messageId/$index'
   id:
@@ -1316,6 +1384,7 @@ export interface FileRouteTypes {
     | '/feed.xml'
     | '/forgot-password'
     | '/guides'
+    | '/jobs'
     | '/login'
     | '/maintenance'
     | '/manifest.webmanifest'
@@ -1335,6 +1404,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/changelog'
     | '/_authenticated/home'
+    | '/_authenticated/my-applications'
     | '/_authenticated/my-listings'
     | '/_authenticated/saved-listings'
     | '/_authenticated/workspaces'
@@ -1351,6 +1421,8 @@ export interface FileRouteTypes {
     | '/event-sitemaps/$chunk'
     | '/events_/$slug'
     | '/guides_/$slug'
+    | '/job-sitemaps/$chunk'
+    | '/jobs_/$slug'
     | '/post-sitemaps/$chunk'
     | '/posts_/$slug'
     | '/profile_/$profileId'
@@ -1367,6 +1439,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/event-submissions'
     | '/_authenticated/admin/events'
     | '/_authenticated/admin/feedback'
+    | '/_authenticated/admin/jobs'
     | '/_authenticated/admin/listing-claims'
     | '/_authenticated/admin/listing-featured'
     | '/_authenticated/admin/listing-fields'
@@ -1413,6 +1486,7 @@ export interface FileRouteTypes {
     | '/api/v1/media/resized'
     | '/api/v1/notifications/stream'
     | '/api/v1/traffic/view'
+    | '/api/v1/jobs/resumes/$applicationId'
     | '/api/v1/media/$mediaId/file'
     | '/api/v1/crm/files/$messageId/$index'
   fileRoutesById: FileRoutesById
@@ -1432,6 +1506,7 @@ export interface RootRouteChildren {
   FeedDotxmlRoute: typeof FeedDotxmlRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   GuidesRoute: typeof GuidesRoute
+  JobsRoute: typeof JobsRoute
   LoginRoute: typeof LoginRoute
   MaintenanceRoute: typeof MaintenanceRoute
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
@@ -1460,6 +1535,8 @@ export interface RootRouteChildren {
   EventSitemapsChunkRoute: typeof EventSitemapsChunkRoute
   EventsSlugRoute: typeof EventsSlugRouteWithChildren
   GuidesSlugRoute: typeof GuidesSlugRoute
+  JobSitemapsChunkRoute: typeof JobSitemapsChunkRoute
+  JobsSlugRoute: typeof JobsSlugRoute
   PostSitemapsChunkRoute: typeof PostSitemapsChunkRoute
   PostsSlugRoute: typeof PostsSlugRoute
   ProfileProfileIdRoute: typeof ProfileProfileIdRoute
@@ -1476,6 +1553,7 @@ export interface RootRouteChildren {
   ApiV1MediaResizedRoute: typeof ApiV1MediaResizedRoute
   ApiV1NotificationsStreamRoute: typeof ApiV1NotificationsStreamRoute
   ApiV1TrafficViewRoute: typeof ApiV1TrafficViewRoute
+  ApiV1JobsResumesApplicationIdRoute: typeof ApiV1JobsResumesApplicationIdRoute
   ApiV1MediaMediaIdFileRoute: typeof ApiV1MediaMediaIdFileRoute
   ApiV1CrmFilesMessageIdIndexRoute: typeof ApiV1CrmFilesMessageIdIndexRoute
 }
@@ -1578,6 +1656,13 @@ declare module '@tanstack/react-router' {
       path: '/guides'
       fullPath: '/guides'
       preLoaderRoute: typeof GuidesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jobs': {
+      id: '/jobs'
+      path: '/jobs'
+      fullPath: '/jobs'
+      preLoaderRoute: typeof JobsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -1713,6 +1798,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHomeRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/my-applications': {
+      id: '/_authenticated/my-applications'
+      path: '/my-applications'
+      fullPath: '/my-applications'
+      preLoaderRoute: typeof AuthenticatedMyApplicationsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/my-listings': {
       id: '/_authenticated/my-listings'
       path: '/my-listings'
@@ -1823,6 +1915,20 @@ declare module '@tanstack/react-router' {
       path: '/guides/$slug'
       fullPath: '/guides/$slug'
       preLoaderRoute: typeof GuidesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/job-sitemaps/$chunk': {
+      id: '/job-sitemaps/$chunk'
+      path: '/job-sitemaps/$chunk'
+      fullPath: '/job-sitemaps/$chunk'
+      preLoaderRoute: typeof JobSitemapsChunkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jobs_/$slug': {
+      id: '/jobs_/$slug'
+      path: '/jobs/$slug'
+      fullPath: '/jobs/$slug'
+      preLoaderRoute: typeof JobsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/post-sitemaps/$chunk': {
@@ -1942,6 +2048,13 @@ declare module '@tanstack/react-router' {
       path: '/feedback'
       fullPath: '/admin/feedback'
       preLoaderRoute: typeof AuthenticatedAdminFeedbackRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/jobs': {
+      id: '/_authenticated/admin/jobs'
+      path: '/jobs'
+      fullPath: '/admin/jobs'
+      preLoaderRoute: typeof AuthenticatedAdminJobsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/listing-claims': {
@@ -2259,6 +2372,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1TrafficViewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/jobs/resumes/$applicationId': {
+      id: '/api/v1/jobs/resumes/$applicationId'
+      path: '/api/v1/jobs/resumes/$applicationId'
+      fullPath: '/api/v1/jobs/resumes/$applicationId'
+      preLoaderRoute: typeof ApiV1JobsResumesApplicationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/media/$mediaId/file': {
       id: '/api/v1/media/$mediaId/file'
       path: '/api/v1/media/$mediaId/file'
@@ -2316,6 +2436,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminEventSubmissionsRoute: typeof AuthenticatedAdminEventSubmissionsRoute
   AuthenticatedAdminEventsRoute: typeof AuthenticatedAdminEventsRoute
   AuthenticatedAdminFeedbackRoute: typeof AuthenticatedAdminFeedbackRoute
+  AuthenticatedAdminJobsRoute: typeof AuthenticatedAdminJobsRoute
   AuthenticatedAdminListingClaimsRoute: typeof AuthenticatedAdminListingClaimsRoute
   AuthenticatedAdminListingFeaturedRoute: typeof AuthenticatedAdminListingFeaturedRoute
   AuthenticatedAdminListingFieldsRoute: typeof AuthenticatedAdminListingFieldsRoute
@@ -2361,6 +2482,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
     AuthenticatedAdminEventSubmissionsRoute,
   AuthenticatedAdminEventsRoute: AuthenticatedAdminEventsRoute,
   AuthenticatedAdminFeedbackRoute: AuthenticatedAdminFeedbackRoute,
+  AuthenticatedAdminJobsRoute: AuthenticatedAdminJobsRoute,
   AuthenticatedAdminListingClaimsRoute: AuthenticatedAdminListingClaimsRoute,
   AuthenticatedAdminListingFeaturedRoute:
     AuthenticatedAdminListingFeaturedRoute,
@@ -2405,6 +2527,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedChangelogRoute: typeof AuthenticatedChangelogRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
+  AuthenticatedMyApplicationsRoute: typeof AuthenticatedMyApplicationsRoute
   AuthenticatedMyListingsRoute: typeof AuthenticatedMyListingsRoute
   AuthenticatedSavedListingsRoute: typeof AuthenticatedSavedListingsRoute
   AuthenticatedWorkspacesRoute: typeof AuthenticatedWorkspacesRoute
@@ -2416,6 +2539,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedChangelogRoute: AuthenticatedChangelogRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
+  AuthenticatedMyApplicationsRoute: AuthenticatedMyApplicationsRoute,
   AuthenticatedMyListingsRoute: AuthenticatedMyListingsRoute,
   AuthenticatedSavedListingsRoute: AuthenticatedSavedListingsRoute,
   AuthenticatedWorkspacesRoute: AuthenticatedWorkspacesRoute,
@@ -2465,6 +2589,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedDotxmlRoute: FeedDotxmlRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   GuidesRoute: GuidesRoute,
+  JobsRoute: JobsRoute,
   LoginRoute: LoginRoute,
   MaintenanceRoute: MaintenanceRoute,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
@@ -2493,6 +2618,8 @@ const rootRouteChildren: RootRouteChildren = {
   EventSitemapsChunkRoute: EventSitemapsChunkRoute,
   EventsSlugRoute: EventsSlugRouteWithChildren,
   GuidesSlugRoute: GuidesSlugRoute,
+  JobSitemapsChunkRoute: JobSitemapsChunkRoute,
+  JobsSlugRoute: JobsSlugRoute,
   PostSitemapsChunkRoute: PostSitemapsChunkRoute,
   PostsSlugRoute: PostsSlugRoute,
   ProfileProfileIdRoute: ProfileProfileIdRoute,
@@ -2509,6 +2636,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1MediaResizedRoute: ApiV1MediaResizedRoute,
   ApiV1NotificationsStreamRoute: ApiV1NotificationsStreamRoute,
   ApiV1TrafficViewRoute: ApiV1TrafficViewRoute,
+  ApiV1JobsResumesApplicationIdRoute: ApiV1JobsResumesApplicationIdRoute,
   ApiV1MediaMediaIdFileRoute: ApiV1MediaMediaIdFileRoute,
   ApiV1CrmFilesMessageIdIndexRoute: ApiV1CrmFilesMessageIdIndexRoute,
 }

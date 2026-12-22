@@ -13,8 +13,8 @@ import { sitePosts } from "@/server/posts/schema"
 /**
  * Old addresses keep working.
  *
- * When a listing, event, post, deal or guide changes its address, the address it left
- * is kept with the one it has now. A public page asked for an address nobody
+ * When a listing, event, post, deal, guide or job changes its address, the
+ * address it left is kept with the one it has now. A public page asked for an address nobody
  * has looks here, and only then, and forwards with a permanent redirect.
  *
  * The admin never types a rule. The save that changes an address writes the
@@ -39,6 +39,7 @@ export const OLD_ADDRESS_KINDS = [
   "post",
   "promotion",
   "guide",
+  "job",
 ] as const
 
 export type OldAddressKind = (typeof OLD_ADDRESS_KINDS)[number]
@@ -186,9 +187,9 @@ export async function currentAddressFor(
 /**
  * Whether a record of this kind has a public page at this address.
  *
- * Events and deals are asked through their own `public.ts`, the one file
+ * Events, deals and jobs are asked through their own `public.ts`, the one file
  * allowed to decide what a visitor may see of them. Loaded when needed, so
- * this file and the event and deal modules never load each other.
+ * this file and those modules never load each other.
  */
 async function pageExists(
   siteId: string,
@@ -203,6 +204,10 @@ async function pageExists(
   if (kind === "promotion") {
     const { dealPageExists } = await import("@/server/promotions/public")
     return dealPageExists(siteId, slug, database)
+  }
+  if (kind === "job") {
+    const { jobPageExists } = await import("@/server/jobs/public")
+    return jobPageExists(siteId, slug, database)
   }
   const [found] = await (kind === "listing"
     ? database

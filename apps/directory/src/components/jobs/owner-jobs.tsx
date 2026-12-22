@@ -1,0 +1,242 @@
+import * as React from "react"
+import { useRouter } from "@tanstack/react-router"
+import { BriefcaseBusinessIcon, CheckIcon, PlusIcon, RotateCcwIcon, SettingsIcon, UsersIcon } from "lucide-react"
+
+import { OwnerJobDialog } from "@/components/jobs/owner-job-dialog"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { DisabledReason } from "@/components/ui/disabled-reason"
+import type { OwnedListing } from "@/lib/api/directory/claims"
+import {
+  getOwnerJobErrorMessage,
+  markMyJobFilled,
+  postMyJobAgain,
+  type OwnerJob,
+  type OwnerJobs,
+} from "@/lib/api/jobs/owner"
+import { formatDate } from "@/lib/format/format-time"
+import { plural } from "@/lib/format/plural"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { JOB_HOURS_LABELS, JOB_OPEN_DAYS, payText } from "@/lib/jobs/job-fields"
+import { focusRing } from "@/lib/layout/focus-ring"
+
+/**
+ * "Jobs at Harbour Table" on My listings (task jobs/01, Parts 4 to 7): the
+ * jobs an owner has posted at their own listing, each with where it stands,
+ * and "Add job", drawn as the deals above it are.
+ *
+ * A new job, a change and a job posted again all wait for the site's admin.
+ * "Mark as filled" is the one thing that works at once.
+ */
+export function OwnerJobsCard({
+  listing,
+  owner,
+  onApplicants,
+}: {
+  listing: OwnedListing
+  owner: OwnerJobs
+  onApplicants: (jobId: string) => void
+}) {
+  const router = useRouter()
+  /** The job being changed or fixed, "new" for a new one, or null while closed. */
+  const [editing, setEditing] = React.useState<OwnerJob | "new" | null>(null)
+  const [filling, setFilling] = React.useState<OwnerJob | null>(null)
+  const [run, busy] = useAsyncAction(getOwnerJobErrorMessage)
+  const jobs = owner.jobs[listing.listingId] ?? []
+  const jobsOn = owner.sites[listing.siteId]?.jobsOn ?? false
+
+  const fill = (job: OwnerJob) =>
+    void run(async () => {
+      const result = await markMyJobFilled(job.id)
+      if (!result.filled) throw new Error(result.problem)
+      await router.invalidate()
+      setFilling(null)
+    })
+  const postAgain = (job: OwnerJob) =>
+    void run(async () => {
+      const result = await postMyJobAgain(job.id)
+      if (!result.sent) throw new Error(result.problem)
+      await router.invalidate()
+    })
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <BriefcaseBusinessIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <CardTitle>Jobs at {listing.title}</CardTitle>
+          </div>
+          {jobsOn ? (
+            <Button type="button" variant="outline" onClick={() => setEditing("new")}>
+              <PlusIcon />
+              Add job
+            </Button>
+          ) : null}
+        </div>
+        <CardDescription>
+          {jobsOn
+            ? `Each job and each change goes to ${listing.siteName}'s admin. Once it is approved, it is on the Jobs page for ${JOB_OPEN_DAYS} days.`
+            : `${listing.siteName} has its Jobs page switched off, so jobs cannot be added here.`}
+        </CardDescription>
+      </CardHeader>
+      {jobs.length || jobsOn ? (
+        <CardContent>
+          {jobs.length ? (
+            <ul className="-mx-4 divide-y border-t">
+              {jobs.map((job) => (
+                <OwnerJobRow
+                  key={job.id}
+                  job={job}
+                  siteUrl={listing.siteUrl}
+                  canAct={jobsOn}
+                  busy={busy}
+                  onChange={() => setEditing(job)}
+                  onFilled={() => setFilling(job)}
+                  onAgain={() => postAgain(job)}
+                  onApplicants={() => onApplicants(job.id)}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">No jobs yet. Add one, and it goes to the admin to approve.</p>
+          )}
+        </CardContent>
+      ) : null}
+
+      <OwnerJobDialog
+        open={editing !== null}
+        listing={listing}
+        job={editing === "new" ? null : editing}
+        onClose={() => setEditing(null)}
+      />
+      <ConfirmDialog
+        open={filling !== null}
+        onOpenChange={(open) => {
+          if (!open) setFilling(null)
+        }}
+        title={`Mark ${filling?.details.title ?? "this job"} as filled?`}
+        description={`It leaves the Jobs page straight away. The people who applied stay in your list for 90 days.${filling?.change?.status === "waiting" ? " The change you sent is dropped." : ""}`}
+        confirmLabel="Filled"
+        loading={busy}
+        onConfirm={() => {
+          if (filling) fill(filling)
+        }}
+      />
+    </Card>
+  )
+}
+
+function badgeOf(job: OwnerJob): { words: string; variant: "default" | "secondary" | "outline" } {
+  if (job.status === "open") return { words: "Open", variant: "secondary" }
+  if (job.status === "waiting") return { words: "Waiting for approval", variant: "default" }
+  if (job.status === "refused") return { words: "Not approved", variant: "outline" }
+  return { words: job.closeReason === "filled" ? "Filled" : "Closed", variant: "outline" }
+}
+
+function datesOf(job: OwnerJob): string {
+  if (job.status === "waiting") return `Its ${JOB_OPEN_DAYS} days start when the admin approves it.`
+  if (job.status === "refused") return "Fix it and send it again."
+  if (job.status === "closed") return job.closedAt ? `Closed ${formatDate(job.closedAt)}.` : ""
+  return [
+    job.openedAt ? `Open since ${formatDate(job.openedAt)}.` : "",
+    job.closesAt ? `Closes ${formatDate(job.closesAt)}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
+}
+
+function OwnerJobRow({
+  job,
+  siteUrl,
+  canAct,
+  busy,
+  onChange,
+  onFilled,
+  onAgain,
+  onApplicants,
+}: {
+  job: OwnerJob
+  siteUrl: string
+  /** The site's Jobs page is on, so there is somewhere for a job to go. */
+  canAct: boolean
+  busy: boolean
+  onChange: () => void
+  onFilled: () => void
+  onAgain: () => void
+  onApplicants: () => void
+}) {
+  const { details, change } = job
+  const badge = badgeOf(job)
+  const open = job.status === "open"
+  const closed = job.status === "closed"
+  const changeWaiting = change?.status === "waiting"
+  const line = [payText(details), details.hours ? JOB_HOURS_LABELS[details.hours] : ""].filter(Boolean).join(" · ")
+  return (
+    <li className="grid gap-1 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 truncate text-sm font-medium">{details.title}</span>
+        <Badge variant={badge.variant}>{badge.words}</Badge>
+        {open && changeWaiting ? <Badge variant="outline">Change waiting for approval</Badge> : null}
+        {open ? (
+          <a
+            href={`${siteUrl}/jobs/${job.slug}`}
+            target="_blank"
+            rel="noreferrer"
+            className={`rounded-sm text-sm underline-offset-4 hover:underline ${focusRing}`}
+          >
+            See its page
+          </a>
+        ) : null}
+      </div>
+      {line ? <p className="text-xs text-muted-foreground">{line}</p> : null}
+      <p className="text-xs text-muted-foreground">
+        {datesOf(job)}
+        {open && details.applyBy === "form" && !job.applicants ? " No applicants yet." : null}
+      </p>
+      {job.reviewNote ? (
+        <p className="text-xs whitespace-pre-wrap text-muted-foreground">The admin said: {job.reviewNote}</p>
+      ) : null}
+      {open && change?.status === "refused" ? (
+        <p className="text-xs whitespace-pre-wrap text-muted-foreground">
+          Your last change was not made.{change.note ? ` The admin said: ${change.note}` : ""}
+        </p>
+      ) : null}
+      {job.applicants || open || (canAct && job.status !== "waiting") ? (
+        <div className="flex flex-wrap gap-2 pt-1">
+          {job.applicants ? (
+            <Button type="button" variant="outline" size="sm" onClick={onApplicants}>
+              <UsersIcon />
+              {job.applicants.toLocaleString()} {plural(job.applicants, "applicant")}
+            </Button>
+          ) : null}
+          {canAct && (open || job.status === "refused") ? (
+            <DisabledReason
+              disabled={changeWaiting}
+              reason="Your last change is still waiting for the admin. You can send another once it has been read."
+            >
+              <Button type="button" variant="outline" size="sm" disabled={changeWaiting} onClick={onChange}>
+                <SettingsIcon />
+                Change
+              </Button>
+            </DisabledReason>
+          ) : null}
+          {open ? (
+            <Button type="button" variant="ghost" size="sm" onClick={onFilled}>
+              <CheckIcon />
+              Mark as filled
+            </Button>
+          ) : null}
+          {closed && canAct ? (
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onAgain}>
+              <RotateCcwIcon />
+              Post again
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  )
+}

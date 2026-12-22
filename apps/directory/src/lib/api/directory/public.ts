@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import {
   DIRECTORY_SORTS,
+  DIRECTORY_SUGGESTION_JOB_LIMIT,
   type DirectorySort,
   type DirectorySuggestions,
   parseDirectoryNearPoint,
@@ -62,6 +63,7 @@ import {
   readUpcomingEvents,
   type PublicEventCard,
 } from "@/server/events/public"
+import { readJobSuggestions } from "@/server/jobs/public"
 
 import { createErrorMessage } from "../error-message"
 
@@ -272,6 +274,7 @@ const readDirectorySuggestionsFn = createServerFn({ method: "GET" })
       listings: [],
       categories: [],
       events: [],
+      jobs: [],
     }
 
     const site = await visitorSite()
@@ -286,15 +289,16 @@ const readDirectorySuggestionsFn = createServerFn({ method: "GET" })
       return nothing
     }
 
-    const [directory, events] = await Promise.all([
+    const [directory, events, jobs] = await Promise.all([
       readDirectorySuggestions(site.id, data.query),
       readEventSuggestions(site.id, data.query, new Date()),
+      readJobSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_JOB_LIMIT),
     ])
-    return { ...directory, events }
+    return { ...directory, events, jobs }
   })
 
 /**
- * The few listings, categories and events the search box offers as somebody
+ * The few listings, categories, events and jobs the search box offers as somebody
  * types.
  */
 export function loadDirectorySuggestions(query: string) {

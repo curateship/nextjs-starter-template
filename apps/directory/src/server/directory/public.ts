@@ -515,7 +515,7 @@ export async function readDirectorySuggestions(
   siteId: string,
   rawQuery: string,
   database: CustomShellDb = db
-): Promise<Omit<DirectorySuggestions, "events">> {
+): Promise<Omit<DirectorySuggestions, "events" | "jobs">> {
   const query = rawQuery.trim()
   if (query.length < DIRECTORY_SUGGESTION_MIN_LENGTH) {
     return { listings: [], categories: [] }

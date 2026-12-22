@@ -50,7 +50,9 @@ time, and whether the email to the owner was sent or failed.
 - **A failed copy to the visitor** changes nothing. The owner already has the
   message.
 
-There is no admin screen for these rows yet.
+There is no admin screen for these rows yet. Questions from "Ask about this
+job" are kept in the same table, with the job in place of the listing
+(`jobs.md`).
 
 ## What stops it being used for spam
 

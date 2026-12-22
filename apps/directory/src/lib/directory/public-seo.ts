@@ -16,6 +16,8 @@ import {
 import { eventShareImageUrl } from "@/lib/events/event-share-image"
 import { guideShareImageUrl } from "@/lib/directory/guides"
 import { eventMomentText, type EventWhen } from "@/lib/events/event-time"
+import { currencyOfCountry } from "@/lib/jobs/job-country"
+import type { ApplyBy, JobHours, PayPer } from "@/lib/jobs/job-fields"
 
 /**
  * What a public directory page tells a browser and a search engine about
@@ -134,7 +136,7 @@ export function directoryHead(
       {
         rel: "alternate",
         type: "application/rss+xml",
-        title: "New listings, posts, events and guides",
+        title: "New listings, posts, events, guides and jobs",
         href: "/feed.xml",
       },
     ],
@@ -444,6 +446,92 @@ export function eventJsonLd(
   }
 
   return graph([organisation, page])
+}
+
+/** Google's words for ours (task jobs/01, Part 16). */
+const GOOGLE_JOB_HOURS: Record<JobHours, string> = {
+  full: "FULL_TIME",
+  part: "PART_TIME",
+  seasonal: "TEMPORARY",
+  casual: "OTHER",
+}
+
+/**
+ * The same for an open job, which is what Google reads to list it in its job
+ * search. Null when Google would refuse it: a job that has closed, one with no
+ * description, or one whose country nobody knows.
+ *
+ * Tips are never in the pay figure, because Google wants the base pay alone,
+ * and a pay figure needs a currency, which only a country gives.
+ */
+export function jobJsonLd(input: {
+  siteUrl: string
+  open: boolean
+  job: {
+    id: string
+    title: string
+    slug: string
+    description: string
+    hours: JobHours | null
+    payFromCents: number | null
+    payToCents: number | null
+    payPer: PayPer
+    applyBy: ApplyBy
+    placeName: string
+    placeAddress: string
+    placeCountry: string | null
+    openedAt: Date | string | null
+    closesAt: Date | string | null
+  }
+}): JsonLdNode | null {
+  const { job } = input
+  const words = job.description.trim()
+  if (!input.open || !words || !job.placeCountry || !job.openedAt || !job.closesAt) return null
+
+  const page: JsonLdNode = {
+    "@type": "JobPosting",
+    title: job.title,
+    url: siteUrlFor(input.siteUrl, `/jobs/${job.slug}`),
+    identifier: { "@type": "PropertyValue", name: job.placeName, value: job.id },
+    // Google asks for the description as HTML, paragraphs and all.
+    description: words
+      .split(/\n{2,}/)
+      .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, "<br>")}</p>`)
+      .join(""),
+    datePosted: asDate(job.openedAt),
+    validThrough: asDate(job.closesAt),
+    hiringOrganization: { "@type": "Organization", name: job.placeName },
+    jobLocation: {
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        ...(job.placeAddress ? { streetAddress: job.placeAddress } : {}),
+        addressCountry: job.placeCountry,
+      },
+    },
+    // Whether somebody can apply on this very page.
+    directApply: job.applyBy === "form",
+  }
+  if (job.hours) page.employmentType = GOOGLE_JOB_HOURS[job.hours]
+  const currency = currencyOfCountry(job.placeCountry)
+  if (job.payFromCents !== null && currency) {
+    page.baseSalary = {
+      "@type": "MonetaryAmount",
+      currency,
+      value: {
+        "@type": "QuantitativeValue",
+        ...(job.payToCents === null
+          ? { value: job.payFromCents / 100 }
+          : { minValue: job.payFromCents / 100, maxValue: job.payToCents / 100 }),
+        unitText: job.payPer.toUpperCase(),
+      },
+    }
+  }
+  return { "@context": "https://schema.org", ...page }
+}
+
+function escapeHtml(text: string) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 }
 
 function organisationJsonLd(siteName: string, siteUrl: string): JsonLdNode {

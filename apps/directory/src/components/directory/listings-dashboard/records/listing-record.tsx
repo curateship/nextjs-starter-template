@@ -31,6 +31,7 @@ import {
   AutoSaveWords,
   PickGroup,
   RecordMenu,
+  SavesWhenLeft,
   useAutoSave,
   type MenuAction,
 } from "@/components/directory/listings-dashboard/section-parts"
@@ -704,29 +705,6 @@ function CategoryChips({ categories, primaryId }: { categories: Category[]; prim
       </PropertyChip>
       {more ? <span className="shrink-0 text-muted-foreground">+{more} more</span> : null}
     </span>
-  )
-}
-
-/** A box whose words are kept when it is left or Enter is pressed, not with every key. */
-function SavesWhenLeft({
-  value,
-  onSave,
-  ...props
-}: { value: string; onSave: (value: string) => void } & Pick<React.ComponentProps<"input">, "id" | "inputMode">) {
-  const [draft, setDraft] = React.useState<string | null>(null)
-  return (
-    <Input
-      {...props}
-      value={draft ?? value}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => {
-        if (draft !== null) onSave(draft)
-        setDraft(null)
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur()
-      }}
-    />
   )
 }
 

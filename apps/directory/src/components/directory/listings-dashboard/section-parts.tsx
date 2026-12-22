@@ -9,6 +9,7 @@ import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu, type MySettingsTab } from "@/components/shared/notes/tabbed-menu"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
+import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { buildUrlHref } from "@/lib/directory/contact-links"
 import type { ListingsSearch } from "@/lib/directory/listings-dashboard-search"
@@ -189,6 +190,29 @@ export function SwitchRow({
       </FieldLabel>
       <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
     </div>
+  )
+}
+
+/** A box whose words are kept when it is left or Enter is pressed, not with every key. */
+export function SavesWhenLeft({
+  value,
+  onSave,
+  ...props
+}: { value: string; onSave: (value: string) => void } & Pick<React.ComponentProps<"input">, "id" | "inputMode" | "maxLength" | "placeholder">) {
+  const [draft, setDraft] = React.useState<string | null>(null)
+  return (
+    <Input
+      {...props}
+      value={draft ?? value}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        if (draft !== null) onSave(draft)
+        setDraft(null)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur()
+      }}
+    />
   )
 }
 

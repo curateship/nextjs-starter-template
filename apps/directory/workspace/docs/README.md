@@ -116,6 +116,13 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   the site's own event fields like "Age limit", cancelled and postponed
   events and the emails they send, and the view counts on Admin → Events and
   on an owner's own events.
+- `jobs.md`: each site's jobs: Tyler's rules for them, pay and the switch that
+  requires it, how a job opens and closes, owners posting jobs from My
+  listings, applying with no account, how a résumé stays private, the 90 days
+  an application is kept, where jobs appear, and what Google and Ontario ask.
+- `jobs-dashboard.md`: Admin → Jobs as one three-panel dashboard: its Overview,
+  Jobs, Applications, Kinds and Custom fields rows, the left page and its
+  blocks, and the job record that saves itself.
 - `closed-listings.md` — marking a listing permanently closed: what its page
   keeps and hides, the lists it leaves, why it stays in the sitemap, and how
   closing ends a featured spot with no refund.

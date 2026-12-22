@@ -49,6 +49,7 @@ with no refund, and the admin is told before the save.
 - **Hidden:** the opening hours card, the phone row, every directions row,
   Save, Claim this listing, Message the owner, Follow for deals, "Deals here"
   and "What's on here".
+- **Its open jobs close,** and stay closed if the mark is undone (`jobs.md`).
 - **Kept:** the photo, rating, address, website and other links, social
   profiles, the write-up, the site's own fields, "Also nearby" and "Report a
   problem". A report is how a visitor says the place has reopened.

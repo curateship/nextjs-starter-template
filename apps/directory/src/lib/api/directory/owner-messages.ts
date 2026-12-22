@@ -70,7 +70,7 @@ const messageOwnerFn = createServerFn({ method: "POST" })
       site.id,
       requestIp(),
       input.email,
-      data.listingId
+      { listingId: data.listingId }
     )
 
     await sendOwnerMessage(site, data.listingId, input)

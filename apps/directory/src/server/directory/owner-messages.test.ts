@@ -252,7 +252,7 @@ describe("the form's checks", () => {
         alpha.id,
         "203.0.113.9",
         `person${index}@example.test`,
-        `listing-${index}`,
+        { listingId: `listing-${index}` },
         database
       )
     }
@@ -261,7 +261,7 @@ describe("the form's checks", () => {
         alpha.id,
         "203.0.113.9",
         "someone-else@example.test",
-        "another-listing",
+        { listingId: "another-listing" },
         database
       )
     ).rejects.toThrow("You have sent a lot of messages")
@@ -273,7 +273,7 @@ describe("the form's checks", () => {
         alpha.id,
         `203.0.113.${index}`,
         "priya@example.test",
-        `listing-${index}`,
+        { listingId: `listing-${index}` },
         database
       )
     }
@@ -282,7 +282,7 @@ describe("the form's checks", () => {
         alpha.id,
         "198.51.100.1",
         "priya@example.test",
-        "another-listing",
+        { listingId: "another-listing" },
         database
       )
     ).rejects.toThrow("You have sent a lot of messages")

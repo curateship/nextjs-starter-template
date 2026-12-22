@@ -14,6 +14,7 @@ import {
   LISTING_CONTENT_TYPE,
 } from "@/server/directory/schema"
 import { newestEventsForFeed } from "@/server/events/public"
+import { newestJobsForFeed } from "@/server/jobs/public"
 import { newestPostsForFeed } from "@/server/posts/public"
 import { newestGuidesForFeed } from "@/server/directory/guides"
 
@@ -24,9 +25,9 @@ export const DIRECTORY_FEED_CACHE_CONTROL =
   "public, max-age=120, stale-while-revalidate=120"
 
 /**
- * A new listing, post, event or guide. `path` is where it lives on the site. An
- * event is placed by the day it was published, not the day it happens, so the
- * feed stays "what is new on the site".
+ * A new listing, post, event, guide or open job. `path` is where it lives on the
+ * site. An event is placed by the day it was published, not the day it happens,
+ * and a job by the day it opened, so the feed stays "what is new on the site".
  */
 export type DirectoryFeedEntry = {
   title: string
@@ -52,7 +53,7 @@ async function readDirectoryFeedUncached(
   siteId: string,
   database: CustomShellDb
 ): Promise<DirectoryFeedEntry[]> {
-  const [listings, posts, events, guides] = await Promise.all([
+  const [listings, posts, events, guides, jobs] = await Promise.all([
     database
       .select({
         id: directoryListings.id,
@@ -74,6 +75,7 @@ async function readDirectoryFeedUncached(
     newestPostsForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
     newestEventsForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
     newestGuidesForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
+    newestJobsForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
   ])
 
   const categoryFor = new Map<string, string>()
@@ -87,7 +89,7 @@ async function readDirectoryFeedUncached(
     }
   }
 
-  // Twenty of each were read, so the newest twenty of the four together are
+  // Twenty of each were read, so the newest twenty of the five together are
   // all here, whichever kind they turn out to be.
   return [
     ...listings.map((listing) => ({
@@ -121,6 +123,13 @@ async function readDirectoryFeedUncached(
       publishedAt: guide.publishedAt,
       category: "Guide",
       description: firstSentence(guide.intro),
+    })),
+    ...jobs.map((job) => ({
+      title: job.title,
+      path: `/jobs/${job.slug}`,
+      publishedAt: job.openedAt,
+      category: job.kind ?? "Job",
+      description: firstSentence(job.description),
     })),
   ]
     .sort(
@@ -160,8 +169,8 @@ async function listingCategoryRows(
 }
 
 /**
- * The newest published listings, posts, events and guides on one site, held by the
- * public-page cache.
+ * The newest published listings, posts, events, guides and open jobs on one site,
+ * held by the public-page cache.
  */
 export function readDirectoryFeed(
   siteId: string,
@@ -220,7 +229,7 @@ export function renderDirectoryFeedXml(input: {
       .join("")
   })
 
-  const title = `${input.siteName}: New listings, posts, events and guides`
+  const title = `${input.siteName}: New listings, posts, events, guides and jobs`
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
@@ -228,7 +237,7 @@ export function renderDirectoryFeedXml(input: {
     `<title>${escapeXml(title)}</title>`,
     `<link>${escapeXml(homeUrl)}</link>`,
     `<atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />`,
-    `<description>${escapeXml(`Newest listings, posts, events and guides from ${input.siteName}.`)}</description>`,
+    `<description>${escapeXml(`Newest listings, posts, events, guides and jobs from ${input.siteName}.`)}</description>`,
     ...(input.entries[0]
       ? [
           `<lastBuildDate>${input.entries[0].publishedAt.toUTCString()}</lastBuildDate>`,

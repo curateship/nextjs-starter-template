@@ -56,6 +56,7 @@ beforeEach(async () => {
     categories: [{ title: "Pizza", slug: "pizza" }],
     listings: [{ title: "Luigi's Pizza", slug: "luigis" }],
     events: [],
+    jobs: [],
   })
   host = document.createElement("div")
   document.body.append(host)
@@ -177,6 +178,7 @@ describe("directory search suggestions", () => {
       events: [
         { title: "Night market", slug: "night-market", startDate: "2026-09-26" },
       ],
+      jobs: [],
     })
     await type("night")
     await settle()
@@ -229,6 +231,7 @@ describe("directory search suggestions", () => {
       categories: [],
       listings: [],
       events: [],
+      jobs: [],
     })
     await type("pizza")
     await settle()

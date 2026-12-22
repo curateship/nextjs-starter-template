@@ -7,6 +7,7 @@ import {
   loadMyListings,
 } from "@/lib/api/directory/claims"
 import { loadMyListingEvents } from "@/lib/api/events/submissions"
+import { loadMyListingJobs } from "@/lib/api/jobs/owner"
 import { loadMyListingDeals } from "@/lib/api/promotions/owner"
 
 /**
@@ -28,6 +29,8 @@ import { loadMyListingDeals } from "@/lib/api/promotions/owner"
 type MyListingsSearch = {
   featured_session?: string
   featured_checkout?: "cancelled"
+  /** The job whose applicants are open. The email about an application links to it. */
+  applicants?: string
 }
 
 export const Route = createFileRoute("/_authenticated/my-listings")({
@@ -38,26 +41,32 @@ export const Route = createFileRoute("/_authenticated/my-listings")({
         ? search.featured_session
         : undefined,
     featured_checkout: search.featured_checkout === "cancelled" ? "cancelled" : undefined,
+    applicants:
+      typeof search.applicants === "string" && /^[A-Za-z0-9-]{1,36}$/.test(search.applicants)
+        ? search.applicants
+        : undefined,
   }),
   loader: async () => {
-    const [listings, ownerEvents, ownerDeals] = await Promise.all([
+    const [listings, ownerEvents, ownerDeals, ownerJobs] = await Promise.all([
       loadMyListings(),
       loadMyListingEvents(),
       loadMyListingDeals(),
+      loadMyListingJobs(),
     ])
-    return { listings, ownerEvents, ownerDeals }
+    return { listings, ownerEvents, ownerDeals, ownerJobs }
   },
   component: MyListingsRoute,
   errorComponent: routeErrorComponent(getClaimErrorMessage),
 })
 
 function MyListingsRoute() {
-  const { listings, ownerEvents, ownerDeals } = Route.useLoaderData()
+  const { listings, ownerEvents, ownerDeals, ownerJobs } = Route.useLoaderData()
   return (
     <MyListings
       listings={listings}
       ownerEvents={ownerEvents}
       ownerDeals={ownerDeals}
+      ownerJobs={ownerJobs}
       checkout={Route.useSearch()}
     />
   )

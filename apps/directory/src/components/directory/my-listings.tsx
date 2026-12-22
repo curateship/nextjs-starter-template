@@ -12,6 +12,8 @@ import { ListingViewsPanel } from "@/components/directory/listing-views-panel"
 import { rankSentence } from "@/lib/directory/listing-rank"
 import { hasNoPhoto } from "@/lib/directory/needs-work"
 import { OwnerEventsCard } from "@/components/events/owner-events"
+import { OwnerApplicantsDialog } from "@/components/jobs/owner-applicants-dialog"
+import { OwnerJobsCard } from "@/components/jobs/owner-jobs"
 import { OwnerDealsCard } from "@/components/promotions/owner-deals"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Badge } from "@/components/ui/badge"
@@ -41,6 +43,7 @@ import {
   type OwnedListing,
 } from "@/lib/api/directory/claims"
 import type { OwnerEvents } from "@/lib/api/events/submissions"
+import type { OwnerJobs } from "@/lib/api/jobs/owner"
 import type { OwnerDeals } from "@/lib/api/promotions/owner"
 import type { ContactLinks } from "@/lib/directory/contact-links"
 import {
@@ -76,6 +79,7 @@ export function MyListings({
   listings,
   ownerEvents,
   ownerDeals,
+  ownerJobs,
   checkout,
 }: {
   listings: OwnedListing[]
@@ -83,7 +87,9 @@ export function MyListings({
   ownerEvents: OwnerEvents
   /** The deals this account sent for its listings, and each site's switch. */
   ownerDeals: OwnerDeals
-  checkout?: { featured_session?: string; featured_checkout?: "cancelled" }
+  /** The jobs this account posted at its listings, and each site's switch. */
+  ownerJobs: OwnerJobs
+  checkout?: { featured_session?: string; featured_checkout?: "cancelled"; applicants?: string }
 }) {
   const navigate = useNavigate()
   const router = useRouter()
@@ -132,7 +138,7 @@ export function MyListings({
           aria-label={listing.title}
           className="grid gap-2 md:gap-3"
         >
-          {/* With more than one listing the four cards of each ran into the
+          {/* With more than one listing the cards of each ran into the
               next listing's with nothing between them. One listing needs no
               heading: its own card already opens with the name. */}
           {listings.length > 1 ? (
@@ -143,12 +149,21 @@ export function MyListings({
           <OwnedListingCard listing={listing} />
           <OwnerEventsCard listing={listing} owner={ownerEvents} />
           <OwnerDealsCard listing={listing} owner={ownerDeals} />
+          <OwnerJobsCard
+            listing={listing}
+            owner={ownerJobs}
+            onApplicants={(applicants) => void navigate({ to: "/my-listings", search: { applicants } })}
+          />
           <ListingViewsPanel
             listingId={listing.listingId}
             listingTitle={listing.title}
           />
         </section>
       ))}
+      <OwnerApplicantsDialog
+        jobId={checkout?.applicants}
+        onClose={() => void navigate({ to: "/my-listings", search: {}, replace: true })}
+      />
     </div>
   )
 }
