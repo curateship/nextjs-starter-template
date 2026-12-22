@@ -1,11 +1,11 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { DownloadIcon, ImageIcon, Loader2Icon, PencilLineIcon, PlusIcon } from "lucide-react"
+import { CircleCheckIcon, DownloadIcon, ImageIcon, Loader2Icon, PencilIcon, PlayIcon, PlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { CoverImage } from "@/components/viral/cover-image"
 import { ThumbnailFill } from "@/components/video-thumbnails/thumbnail-fill"
-import { DraftCard } from "@/components/content-app/draft-details/draft-card"
+import { CardButtons, DraftCard, WIDE_CARD_BUTTON } from "@/components/content-app/draft-details/draft-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { downloadThumbnailJpeg, getThumbnailErrorMessage } from "@/lib/api/video/thumbnails"
 import type { RenderJobSummary } from "@/server/video/render-queue"
@@ -15,6 +15,7 @@ import type { ArchiveItemView } from "@/lib/api/archive/items"
 import type { VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { mainThumbnail } from "@/lib/video/main-thumbnail"
+import { formatClock } from "@/lib/video/timeline-utils"
 
 /**
  * The video's main thumbnail, under Description (Tyler, 7 Dec 2026: "add
@@ -40,9 +41,9 @@ export function ThumbnailCard({ details }: { details: VideoDraftDetails }) {
   return (
     <DraftCard id="thumbnail" title="Thumbnail" icon={<ImageIcon />}>
       {made ? (
-        <div className="grid gap-2">
+        <div className="grid gap-3">
           <span
-            className="flex w-full items-center justify-center overflow-hidden rounded-md bg-muted"
+            className="flex w-full items-center justify-center overflow-hidden rounded-lg bg-muted"
             style={{ aspectRatio: shapeRatio(made.shape === "wide" ? "16:9" : "9:16") }}
           >
             {made.picture_url ? (
@@ -59,13 +60,13 @@ export function ThumbnailCard({ details }: { details: VideoDraftDetails }) {
             )}
           </span>
           {/* The card's title says what they act on, so they are just Edit and Download (Tyler, 7 Dec 2026). */}
-          <div className={BUTTON_ROW}>
-              <Button type="button" variant="outline" className={THUMBNAIL_BUTTON} onClick={() => openThumbnails(made.id)}>
-                <PencilLineIcon />
-                Edit
-              </Button>
+          <CardButtons>
+            <Button type="button" variant="outline" className={WIDE_CARD_BUTTON} onClick={() => openThumbnails(made.id)}>
+              <PencilIcon />
+              Edit
+            </Button>
             <DownloadThumbnailButton thumbnailId={made.id} />
-          </div>
+          </CardButtons>
         </div>
       ) : (
         <div className="grid justify-items-start gap-2">
@@ -79,17 +80,6 @@ export function ThumbnailCard({ details }: { details: VideoDraftDetails }) {
     </DraftCard>
   )
 }
-
-/** Edit and Download: full width, and a label wraps rather than runs past its button. */
-const THUMBNAIL_BUTTON = "h-auto min-h-9 w-full min-w-0 whitespace-normal"
-
-/**
- * Edit and Download side by side whenever both fit, about 264px, and one above
- * the other below that, as at the panel's narrowest, about 170px (Tyler, 7 Dec
- * 2026: "why does it need 2 row", of a card about 317px wide, when the rule
- * was 320px for the longer labels).
- */
-const BUTTON_ROW = "grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2"
 
 /**
  * The YouTube-ready JPEG of the video's thumbnail, the same file the
@@ -114,7 +104,7 @@ function DownloadThumbnailButton({ thumbnailId }: { thumbnailId: string }) {
     }
   }
   return (
-    <Button type="button" variant="outline" className={THUMBNAIL_BUTTON} disabled={busy} onClick={() => void download()}>
+    <Button type="button" className={WIDE_CARD_BUTTON} disabled={busy} onClick={() => void download()}>
       {busy ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
       Download
     </Button>
@@ -122,27 +112,56 @@ function DownloadThumbnailButton({ thumbnailId }: { thumbnailId: string }) {
 }
 
 /**
- * The newest finished export, at the foot of the Video card (Tyler, 7 Dec
- * 2026: "Move the video into the "this video block""; he picked the bottom,
- * under the rows), with Edit and Download under it as the Thumbnail card has
+ * The newest finished export, at the top of the Video card (Tyler's picture,
+ * 21 Dec 2026), with Edit and Download under it as the Thumbnail card has
  * (Tyler, 7 Dec 2026: "Same for videos"). It carries on from where it was
  * stopped, per export, in this browser (polish batch 3).
  */
-export function ExportPlayer({ job, poster, details }: { job: RenderJobSummary; poster: string | undefined; details: VideoDraftDetails }) {
+export function ExportPlayer({
+  job,
+  poster,
+  details,
+  line,
+}: {
+  job: RenderJobSummary
+  poster: string | undefined
+  details: VideoDraftDetails
+  line?: React.ReactNode
+}) {
   return (
     <CardPlayer
       id={job.id}
       src={`/api/v1/video/exports/${job.id}/file`}
       poster={job.has_thumbnail ? `/api/v1/video/exports/${job.id}/cover` : poster}
+      durationMs={job.duration_ms}
       download={`/api/v1/video/exports/${job.id}/file?filename=${encodeURIComponent(job.title ?? details.name)}`}
       edit={<EditVideoButton details={details} />}
+      line={line}
     />
   )
 }
 
 /** A posting copy in the same place, for a video whose Wide and Tall are switched at the panel's top, or whose export is gone. */
-export function CopyPlayer({ copy, details }: { copy: Pick<ArchiveItemView, "id" | "fileUrl" | "coverUrl">; details: VideoDraftDetails }) {
-  return <CardPlayer id={copy.id} src={copy.fileUrl} poster={copy.coverUrl || undefined} download={copy.fileUrl} edit={<EditVideoButton details={details} />} />
+export function CopyPlayer({
+  copy,
+  details,
+  line,
+}: {
+  copy: Pick<ArchiveItemView, "id" | "fileUrl" | "coverUrl" | "durationMs">
+  details: VideoDraftDetails
+  line?: React.ReactNode
+}) {
+  return (
+    <CardPlayer
+      id={copy.id}
+      src={copy.fileUrl}
+      poster={copy.coverUrl || undefined}
+      durationMs={copy.durationMs}
+      download={copy.fileUrl}
+      edit={<EditVideoButton details={details} />}
+      line={line}
+    />
+  )
 }
 
 /** Opens the video in its editor, a guest's own one for a guest. */
@@ -153,7 +172,7 @@ function EditVideoButton({ details }: { details: VideoDraftDetails }) {
     <Button
       type="button"
       variant="outline"
-      className={THUMBNAIL_BUTTON}
+      className={WIDE_CARD_BUTTON}
       onClick={() =>
         void navigate({
           to: guest ? "/guest/video-editor/$projectId" : "/admin/video-editor/$projectId",
@@ -162,41 +181,108 @@ function EditVideoButton({ details }: { details: VideoDraftDetails }) {
         })
       }
     >
-      <PencilLineIcon />
+      <PencilIcon />
       Edit
     </Button>
   )
 }
 
 /**
- * The player at the foot of a Video card, which carries on from where it was
- * stopped, with its buttons under it: Edit for a video with an editor behind
- * it, and Download where the person may have the file.
+ * Where the video stands at the left, after a green tick, and when it last
+ * changed at the right. In a narrow panel the second goes under the first.
+ */
+export function StandingLine({ standing, when }: { standing: string | null; when: string }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px]">
+      {standing ? (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <CircleCheckIcon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+          {standing}
+        </span>
+      ) : null}
+      <span className="text-muted-foreground">{when}</span>
+    </div>
+  )
+}
+
+/**
+ * The top of a Video card: the player, `line` under it, then its buttons:
+ * Edit for a video with an editor behind it, and Download where the person may
+ * have the file.
  */
 export function CardPlayer({
   id,
   src,
   poster,
+  durationMs,
   download,
   edit,
+  line,
 }: {
   id: string
   src: string
   poster: string | undefined
+  /** The file's own length, which an export of part of a video has shorter than the video's. */
+  durationMs: number | null
   download: string | null
   edit?: React.ReactNode
+  line?: React.ReactNode
 }) {
-  const key = keptKey("export-player-at", useKeptOwner(), id)
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-3">
+      {/* By its id, so another file starts on its own Play button. */}
+      <Player key={id} id={id} src={src} poster={poster} durationMs={durationMs} />
+      {line}
+      {edit || download ? (
+        <CardButtons>
+          {edit}
+          {/* A posting copy's file is on the storage's own address, where a browser opens it rather than saves it, so in a tab of its own, as the ⋮'s Download. */}
+          {download ? (
+            <Button asChild className={WIDE_CARD_BUTTON}>
+              <a href={download} download {...(download.startsWith("/") ? {} : { target: "_blank", rel: "noreferrer" })}>
+                <DownloadIcon />
+                Download
+              </a>
+            </Button>
+          ) : null}
+        </CardButtons>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * The video with a round Play button and its length over it, and the
+ * browser's own controls once Play is clicked. It carries on from where it
+ * was stopped.
+ */
+function Player({ id, src, poster, durationMs }: { id: string; src: string; poster: string | undefined; durationMs: number | null }) {
+  const key = keptKey("export-player-at", useKeptOwner(), id)
+  const player = React.useRef<HTMLVideoElement>(null)
+  const [started, setStarted] = React.useState(false)
+
+  function play() {
+    setStarted(true)
+    // The button goes once clicked, so the keyboard carries on in the player.
+    player.current?.focus()
+    player.current?.play().catch((failure: unknown) => {
+      // Paused or left before it began is not a fault.
+      if (failure instanceof DOMException && failure.name === "AbortError") return
+      showErrorToast("The video could not be played. Try again.")
+    })
+  }
+
+  return (
+    <div className="relative overflow-hidden rounded-lg bg-black">
       <video
-        key={id}
+        ref={player}
         src={src}
         poster={poster}
-        controls
+        controls={started}
+        tabIndex={started ? 0 : -1}
         playsInline
         preload="metadata"
-        className="max-h-[60vh] w-full rounded-md bg-black"
+        className="max-h-[60vh] w-full"
         onLoadedMetadata={(event) => {
           const at = readKept(key, isNumber)
           const video = event.currentTarget
@@ -206,20 +292,18 @@ export function CardPlayer({
         onPause={(event) => writeKept(key, Math.round(event.currentTarget.currentTime * 10) / 10)}
         onEnded={() => writeKept(key, 0)}
       />
-      {edit || download ? (
-        <div className={BUTTON_ROW}>
-          {edit}
-          {/* A posting copy's file is on the storage's own address, where a browser opens it rather than saves it, so in a tab of its own, as the ⋮'s Download. */}
-          {download ? (
-            <Button asChild variant="outline" className={THUMBNAIL_BUTTON}>
-              <a href={download} download {...(download.startsWith("/") ? {} : { target: "_blank", rel: "noreferrer" })}>
-                <DownloadIcon />
-                Download
-              </a>
-            </Button>
+      {started ? null : (
+        <button type="button" aria-label="Play" className="group/play absolute inset-0 flex cursor-pointer items-center justify-center outline-none" onClick={play}>
+          <span className="flex size-12 items-center justify-center rounded-full bg-white text-black transition-transform group-hover/play:scale-105 group-focus-visible/play:ring-3 group-focus-visible/play:ring-ring">
+            <PlayIcon className="size-5 fill-current" aria-hidden />
+          </span>
+          {durationMs ? (
+            <span className="absolute right-2 bottom-2 rounded-md bg-black/75 px-1.5 py-0.5 text-xs font-medium text-white tabular-nums">
+              {formatClock(durationMs)}
+            </span>
           ) : null}
-        </div>
-      ) : null}
+        </button>
+      )}
     </div>
   )
 }

@@ -20,8 +20,10 @@ The parts he picked are in `workspace/tasks/Content/06-one-draft-panel.md`.
   thumbnail and Another language in its ⋮ ([archive.md](archive.md), "One
   list"). A finished video keeps every card a draft has
   (`FinishedDraftPanel`), and what its posting copy says of its posts is
-  **Status**, in the Video card after its facts (Tyler, 20 Dec 2026: "Move the
-  status card into the video card"). An uploaded video has a Video card with
+  in the Video card (Tyler, 20 Dec 2026: "Move the
+  status card into the video card"): where it stands under the player, and its
+  posts, Draft waiting in and views in a part of their own under the buttons,
+  left out when it has none. An uploaded video has a Video card with
   Status too ([archive.md](archive.md), "The right panel"). A carousel and a
   picture have none, so theirs is still a Status card.
   Where it went out leaves out the copy whose Status is above it, so
@@ -60,7 +62,7 @@ An Archived video has a panel of its own, with no player, Video card, Exports
 or share link ([archived-videos.md](archived-videos.md), "Its right panel").
 
 **Above the cards, on Content and the Editors block:** nothing of its own.
-The newest export plays at the foot of the Video card (on a finished video, the
+The newest export plays at the top of the Video card (on a finished video, the
 Wide or Tall copy picked at the top when it has both, or its posting copy when
 the export itself has been deleted), the thumbnail is the
 Thumbnail card, and Open in the editor and Export are in the ⋮ (Tyler, 7 Dec
@@ -93,68 +95,69 @@ they all have icons"). A tool's card cannot be written without one: its
 `icon` is required (`ToolCard`, `tool-panel-frame.tsx`), and so is the
 phones' section card's, the Viral breakdown's and the phone screen's.
 
-**Above the cards, in both places:**
+**What it says of itself:**
 
-- **Where it stands:** "Exported 2 Dec, not posted" or "Posted to TikTok and
-  YouTube". Posted wins over exported. An export counts once it has a file,
+- **Where it stands:** "Exported, not posted" or "Posted to TikTok and
+  YouTube", after a green tick under the Video card's player (Tyler's picture,
+  21 Dec 2026). A carousel says it above its cards, with the day. Posted wins over exported. An export counts once it has a file,
   even when newer tries failed. Nothing is said before the first export
   (Tyler, 3 Dec 2026, of "Not exported yet": "remove this label"); the
   Exports card says it. A guest, who is not shown where it went out, reads
-  "Exported 2 Dec" alone.
+  "Exported" alone.
   - **In the video editor it sits in the header,** after the video's name,
-    not above the cards (Tyler, 9 Dec 2026: "move this label here beside the
+    with the day, and not in the Video card (Tyler, 9 Dec 2026: "move this label here beside the
     title"), so it stays on screen while a clip is picked. It gives way to
     the name, and a header under 36rem, a phone's, leaves it out. The header
     and the right panel share one read of the video's details
     (`EditorDraftDetailsProvider`, `editor-draft-cards.tsx`), read again
     after each save as the panel always was.
-- **Clips getting ready:** "2 clips are still getting ready to scrub." while
+- **Clips getting ready:** above the cards, "2 clips are still getting ready to scrub." while
   any video file on the saved timeline is still being prepared. The panel
   reads again every ten seconds until none are.
 
 **The cards, in order:**
 
 1. **Video** (named "This video" until Tyler, 7 Dec 2026: "Renaeme "This
-   video" label to "Video""; a fold kept from before still holds): Shape, Size, Length, Clips, Lanes, Frame rate (off the
-   editor only, since the editor's Frame rate card sits below), Edited ("2
-   hours ago by Sam" when someone else made the last change), and Template
-   when the video was made from one that still exists. The template's name
-   opens the editor's Templates panel. **Flow** when a flow's run made the
-   video: the flow's name, which opens the run on the project's Flow tab; a
-   guest gets the name only. It was a line over the cards, "Made by the flow
-   … Open the run", until Tyler, 20 Dec 2026: "put this in the video card".
-   **Size** is the biggest file the
-   video can be exported at: 3840 × 2160 for a wide video when a clip on its
-   saved timeline was filmed in 4K, Best's 1920 × 1080 otherwise, and each
-   shape's own pair the same way (`videoSizeText`, [4k-export.md](4k-export.md)).
-   Tyler, 6 Dec 2026, on a walk filmed in 4K: "why is the size 1080p when
-   the real size is 4k?". In the editor it follows the last save. A long value wraps under itself
-   instead of being cut ("60 frames …" until 5 Dec 2026), as every other
-   right panel's facts do (`FactRows` in `draft-details/draft-card.tsx`).
-   Under them, as close as the rows, in
-   the same card (Tyler, 3 Dec 2026: "these 2 cards should share the "This
-   video" card"):
-   - **Music and voices:** the songs, sound effects and voiceovers on the
-     timeline by name, each name once, in the order they play. In the editor
-     a name picks its clip. With none, the heading stands alone.
-   - **AI spent** (not for a guest): what the video has spent on AI, its
-     spend limit, the whole project's total and the spend by tool.
-   - **What AI made:** the newest finished export's list of what AI made, with
-     Copy as one paragraph ([say-what-ai-made.md](say-what-ai-made.md)). In the
-     editor too, and for a guest, who has no AI spent over it. Nothing before
-     the first finished export. It was a card of its own until Tyler, 20 Dec
-     2026: "Remove the what ai made card and move under here in the video
-     card".
-   - **The newest finished export** plays last, under the rows (Tyler, 7 Dec
-     2026: "Move the video into the "this video block""; he picked the
-     bottom). It carries on from where it was stopped, per export, in this
-     browser, and starts again from 0:00 once played to the end. With no
-     finished export there is no player. The editor has none, since it plays
-     the video itself (`ExportPlayer` in `draft-details/video-thumbnail-card.tsx`).
-     Under it, as under the Thumbnail card's picture, are **Edit**, which
-     opens this video in the video editor, and **Download**, that export's
-     file under its name (Tyler, 7 Dec 2026: "Same for videos"). They sit
-     side by side by the same rule as the Thumbnail card's.
+   video" label to "Video""; a fold kept from before still holds). Its layout
+   is Tyler's picture of 21 Dec 2026 ("revamp video card again"): the player,
+   its line and its buttons, then a very light grey box for each part that has something
+   to say (`CardTile` in `draft-details/draft-card.tsx`):
+   - **The newest finished export** plays at the top, with a round Play button
+     and the file's own length over it. A click on it plays the video and
+     brings the browser's controls. It carries on from where it was stopped,
+     per export, in this browser, and starts again from 0:00 once played to
+     the end. A file that can't be played says so. With no finished export
+     there is no player and no buttons. The editor has neither, since it plays
+     the video itself (`CardPlayer` in `draft-details/video-thumbnail-card.tsx`).
+   - **Where it stands,** and **Edited** at the right ("Edited 2 hours ago by
+     Sam" when someone else made the last change). The second goes under the
+     first when both don't fit. The editor shows Edited alone.
+   - **Edit,** which opens this video in the video editor, and **Download**,
+     the filled one, that export's file under its name (Tyler, 7 Dec 2026:
+     "Same for videos").
+   - **Its posts and drafts,** on a finished video that has any.
+   - **Facts,** three across, or two under Size in a panel at its narrowest: Size, Shape,
+     Clips, Frame rate ("60 fps"; off the editor only, since the editor's
+     Frame rate card sits below), Length and Tracks. **Size** is the biggest
+     file the video can be exported at: 3840 × 2160 for a wide video when a
+     clip on its saved timeline was filmed in 4K, Best's 1920 × 1080
+     otherwise, and each shape's own pair the same way (`videoSizeText`,
+     [4k-export.md](4k-export.md)). Tyler, 6 Dec 2026, on a walk filmed in 4K:
+     "why is the size 1080p when the real size is 4k?". In the editor it
+     follows the last save.
+   - **Flow** and **Template,** as rows under the facts, when there is one.
+     Flow is the flow whose run made the video, and its name opens the run on
+     the project's Flow tab; a guest gets the name only (Tyler, 20 Dec 2026:
+     "put this in the video card"). A template's name opens the editor's
+     Templates panel.
+   - **Music and voices:** how many are in the video, or "None in this
+     video", then the songs, sound effects and voiceovers on the timeline by
+     name, each name once, in the order they play. In the editor a name picks its clip.
+   - **AI:** the newest finished export's list of what AI made, with Copy as
+     one paragraph ([say-what-ai-made.md](say-what-ai-made.md)), then, under
+     a line, Video spend, Project spend and Limit, and the video's spend by
+     tool. A guest sees the list and no spend. Before the first finished
+     export there is no list, so a guest has no AI part then.
 2. **Description:** the video's YouTube description (Tyler, 7 Dec 2026:
    "add a new block for the discription under this video block"). The words
    fold after six lines with Show all; with none it says "No description
@@ -169,7 +172,7 @@ phones' section card's, the Viral breakdown's and the phone screen's.
    typed only in Tools ([youtube-description.md](youtube-description.md)).
 3. **Thumbnail:** the video's main thumbnail, the starred one or else the
    newest, in its own shape, with **Edit**, which opens it in the Thumbnail
-   editor, and **Download**, the same YouTube-ready JPEG the Thumbnail
+   editor, and **Download**, filled since Tyler's picture of 21 Dec 2026, the same YouTube-ready JPEG the Thumbnail
    editor's Download gives (named "Edit thumbnail" and "Download thumbnail"
    until Tyler, 7 Dec 2026, asked for just "Edit" and "Download") (Tyler, 7 Dec 2026: "add another
    block called "Thumbnail" under the discription block"; he picked the main
@@ -193,8 +196,9 @@ phones' section card's, the Viral breakdown's and the phone screen's.
    at 1440 and was cut at 1280 in the editor) what was asked for in the project, or the script
    and notes sent from Research with a link to the idea in the Vault. Long
    text folds after four lines with Show all. Hidden when there is none.
-6. **Exports:** the newest three, each with its picture, shape, size and day,
-   and Download. One waiting or being made is the running-export card, with
+6. **Exports:** the newest three, each with its picture whole in a wide box,
+   its name on up to two lines, its shape, size and day, and Download as an
+   icon button (Tyler's picture, 21 Dec 2026: "revamp export card"). One waiting or being made is the running-export card, with
    its bar, how much is exported and Stop ([export-progress.md](export-progress.md)). A failed one says
    why in red, with Try again beside it; a failed one with no reason is one
    red line, "Failed · 16:9 · 3 Dec" (it took three lines of "Failed: The
@@ -202,8 +206,8 @@ phones' section card's, the Viral breakdown's and the phone screen's.
    Exports panel. With none it says "Not exported yet." with **Open Exports**,
    the same panel, where Export is at the top. A running export's picture is
    the video's main thumbnail until it has a cover of its own.
-   - **Post to YouTube** (Features/08 Part 6, 9 Dec 2026) sits beside All
-     exports once the newest export's copy is in the video's project's
+   - **Post to YouTube** (Features/08 Part 6, 9 Dec 2026), the filled button,
+     sits beside All exports once the newest export's copy is in the video's project's
      Archive ([archive.md](archive.md), "A finished video export lands here
      by itself"). It opens the project's YouTube with New post open and that
      Archive item picked as the video, its starred wide thumbnail filled as
@@ -217,8 +221,8 @@ phones' section card's, the Viral breakdown's and the phone screen's.
      into the Archive" in its place, and the panel reads again every 10
      seconds until the copy is in.
    - **A project with no YouTube channel** still says **Post to YouTube**,
-     named for what it opens, with the note "This project has no YouTube
-     channel yet." New post's channel list offers one to add.
+     named for what it opens, under a grey box: "No YouTube channel yet. Add
+     one from the channel list in New post."
      The button opens the same New post, whose foot lists the channels not in
      a project yet, each with Add to this project.
    - **An export with no posting copy,** such as one finished before

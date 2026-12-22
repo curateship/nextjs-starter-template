@@ -6,24 +6,26 @@ import {
   FileTextIcon,
   ImageIcon,
   LightbulbIcon,
+  MusicIcon,
   PencilIcon,
   SendIcon,
   SubtitlesIcon,
 } from "lucide-react"
 
-import { CARD_BUTTON, CardNote, DraftCard, FactRows } from "@/components/content-app/draft-details/draft-card"
+import { CARD_BUTTON, CardNote, CardTile, DraftCard, FactGrid, MutedRows } from "@/components/content-app/draft-details/draft-card"
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
-import { CopyPlayer, ExportPlayer, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
+import { CopyPlayer, ExportPlayer, StandingLine, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { AiMadeLines, ExportsCard, RetentionCard } from "@/components/content-app/draft-details/draft-export-cards"
 import { Button } from "@/components/ui/button"
 import { CoverImage } from "@/components/viral/cover-image"
 import { useKeptDescription } from "@/components/video-editor/subtitles-description"
 import { SubtitleDownloadMenu } from "@/components/video-editor/subtitle-file-actions"
-import { editedWhen, upperFirst } from "@/lib/content-app/edited-when"
+import { editedWhen } from "@/lib/content-app/edited-when"
 import {
   networkNames,
+  shortStandingWords,
   standingWords,
   newestReadyExport,
   timelineSounds,
@@ -40,6 +42,7 @@ import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
 import { videoFrameRate } from "@/lib/video/footage-frame-rate"
 import { formatCents, type VideoSpend } from "@/lib/video/project-spend"
 import type { RenderJobSummary } from "@/lib/api/video/exports"
+import type { CopyStatus } from "@/components/archive/archive-item-panel"
 import type { ArchiveItemView } from "@/lib/api/archive/items"
 import type { Subtitle } from "@/lib/video/subtitles"
 import { formatClock } from "@/lib/video/timeline-utils"
@@ -72,10 +75,10 @@ export type LiveVideo = {
 }
 
 /**
- * Where the draft stands, and what is still on its way (Parts 11 and 20).
- * Drawn above the cards in both places; the editor leaves out where it stands
- * (`standing={false}`), because its header says that beside the video's name.
- * The flow that made it is a row of the Video card.
+ * Where the draft stands, and what is still on its way (Parts 11 and 20),
+ * above the cards. A video leaves out where it stands (`standing={false}`):
+ * its Video card says that on Content, and the editor's header beside the
+ * video's name. A carousel says it here.
  */
 export function DraftStandingLines({
   exports,
@@ -125,8 +128,8 @@ export function VideoDraftCards({
   postedCopyId?: string
   /** The posting copy on show on a finished video's panel, for the Video card's player. */
   copy?: ArchiveItemView
-  /** Where that copy went out and the drafts it waits in (`StatusLines`), for the Video card. */
-  status?: React.ReactNode
+  /** Where that copy stands, went out and waits as a draft, for the Video card. */
+  status?: CopyStatus
 }) {
   const { guest } = useDraftPlace()
   return (
@@ -273,13 +276,12 @@ export function SubtitlesCard({
 }
 
 /**
- * Shape, size, length, clips, lanes, frame rate, template, and who changed it
- * last (Parts 1, 6 and 7), then the music and voices on it (Part 19) and what
- * it spent on AI, in the one card (Tyler, 3 Dec 2026: "these 2 cards should
- * share the "This video" card"). Two more were cards of their own until
- * 20 Dec 2026: a finished video's Status, after the facts ("Move the status
- * card into the video card"), and what the AI made in its newest finished
- * export, under AI spent.
+ * The video at a glance, laid out as Tyler drew it on 21 Dec 2026 ("revamp
+ * video card again"): its newest finished export playing, where it stands and
+ * when it changed, Edit and Download, then a grey box for each part: where it
+ * went out, its facts, its music and voices, and AI. The editor plays the video
+ * itself and says where it stands in its header, so there the card starts on
+ * when it changed.
  */
 export function ThisVideoCard({
   details,
@@ -295,41 +297,39 @@ export function ThisVideoCard({
   /** Null for a guest, who uses no AI. */
   spend: VideoSpend | null
   copy?: ArchiveItemView
-  status?: React.ReactNode
+  status?: CopyStatus
 }) {
   const { guest, openPanel, where } = useDraftPlace()
   const newest = newestReadyExport(details.exports)
-  // The newest finished export plays at the foot; the editor plays the video itself, so it has none.
   const ready = where === "editor" ? null : newest
   // The copy itself when Wide or Tall is picked above, or when its export has been deleted and only the copy is left.
   const played = copy?.fileUrl && (copy.shapes.length > 1 || !ready) ? copy : null
   const aspect = live?.aspect ?? details.aspect
   const saved = details.saved
-  const frameRate = live?.frameRate ?? (saved ? `${videoFrameRate(saved.frameRate.picked, saved.frameRate.footage)} frames a second` : "")
-  const edited = `${upperFirst(editedWhen(details.updatedAt))}${details.lastEditedBy ? ` by ${details.lastEditedBy}` : ""}`
-  const rows: [string, React.ReactNode][] = [
-    ["Shape", aspect],
+  const frameRate = live?.frameRate ?? (saved ? `${videoFrameRate(saved.frameRate.picked, saved.frameRate.footage)} fps` : "")
+  const facts: [string, React.ReactNode][] = [
     ["Size", videoSizeText(aspect, details.footage4k, details.originalsDeleted)],
-    ["Length", formatClock(live?.durationMs ?? details.durationMs)],
+    ["Shape", aspect],
     ["Clips", String(live?.clips ?? details.clipCount)],
-    ["Tracks", String(live?.lanes ?? details.lanes)],
     ...(frameRate ? ([["Frame rate", frameRate]] as [string, React.ReactNode][]) : []),
-    ["Edited", edited],
+    ["Length", formatClock(live?.durationMs ?? details.durationMs)],
+    ["Tracks", String(live?.lanes ?? details.lanes)],
   ]
+  const madeFrom: [string, React.ReactNode][] = []
   // The flow that made it, in the card rather than over the cards (Tyler, 20 Dec 2026: "put this in the video
   // card"). Its name opens the run on the project's Flow tab, to make a step again (Tyler, 28 Nov 2026). A guest
   // has no Flow tab, so the name is all they see.
   if (details.fromRun) {
-    rows.push([
+    madeFrom.push([
       "Flow",
       guest ? (
-        details.fromRun.flowName
+        <span className="[overflow-wrap:anywhere]">{details.fromRun.flowName}</span>
       ) : (
         <Link
           to="/admin/projects/$projectId"
           params={{ projectId: details.projectId }}
           search={{ pane: "flow", run: details.fromRun.runId }}
-          className="truncate underline-offset-2 hover:text-foreground hover:underline"
+          className="[overflow-wrap:anywhere] underline-offset-2 hover:underline"
         >
           {details.fromRun.flowName}
         </Link>
@@ -337,38 +337,45 @@ export function ThisVideoCard({
     ])
   }
   if (details.template) {
-    rows.push([
+    madeFrom.push([
       "Template",
       // A guest has no Templates panel, so the name is all they see.
       guest || !openPanel ? (
-        details.template.name
+        <span className="[overflow-wrap:anywhere]">{details.template.name}</span>
       ) : (
-        <button type="button" className="truncate underline-offset-2 hover:text-foreground hover:underline" onClick={() => openPanel("templates")}>
+        <button type="button" className="text-right [overflow-wrap:anywhere] underline-offset-2 hover:underline" onClick={() => openPanel("templates")}>
           {details.template.name}
         </button>
       ),
     ])
   }
+  const standing = where === "editor" ? null : (status?.words ?? shortStandingWords(details.exports, details.wentOut, guest))
+  const line = (
+    <StandingLine standing={standing} when={`Edited ${editedWhen(details.updatedAt)}${details.lastEditedBy ? ` by ${details.lastEditedBy}` : ""}`} />
+  )
   return (
     // "Video" since Tyler, 7 Dec 2026 ("Renaeme "This video" label to "Video""); the id keeps its folded state.
     <DraftCard id="this-video" title="Video" icon={<ClapperboardIcon />}>
-      {/* One list, the headings as close as the rows (Tyler, 3 Dec 2026: "why is there spacing above and below it"). */}
-      <div className="grid gap-2">
-        <FactRows rows={rows} />
-        {status ? (
-          <section className="grid gap-2" aria-label="Status">
-            <p className="text-sm font-medium">Status</p>
-            {status}
-          </section>
-        ) : null}
-        <SoundLines sounds={sounds} pickSound={live?.pickSound} />
-        {spend ? <AiSpentLines spend={spend} /> : null}
-        {newest ? <AiMadeSection job={newest} /> : null}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
         {played ? (
-          <CopyPlayer copy={played} details={details} />
+          <CopyPlayer copy={played} details={details} line={line} />
         ) : ready ? (
-          <ExportPlayer job={ready} details={details} poster={details.thumbnails.find((one) => one.is_main)?.picture_url ?? undefined} />
-        ) : null}
+          <ExportPlayer
+            job={ready}
+            details={details}
+            poster={details.thumbnails.find((one) => one.is_main)?.picture_url ?? undefined}
+            line={line}
+          />
+        ) : (
+          line
+        )}
+        {status?.more ? <CardTile label="Status">{status.more}</CardTile> : null}
+        <CardTile label="Facts">
+          <FactGrid facts={facts} />
+          {madeFrom.length ? <MutedRows rows={madeFrom} /> : null}
+        </CardTile>
+        <SoundLines sounds={sounds} pickSound={live?.pickSound} />
+        {spend || newest ? <AiSection spend={spend} job={newest} /> : null}
       </div>
     </DraftCard>
   )
@@ -530,13 +537,19 @@ export function LanguagesList({ details, showVideo }: { details: VideoDraftDetai
   )
 }
 
-/** The songs, sound effects and voiceovers on the timeline, by name (Part 19). In the editor a name picks its clip. */
+/** The songs, sound effects and voiceovers on the timeline, by name (Part 19), or that there are none. In the editor a name picks its clip. */
 function SoundLines({ sounds, pickSound }: { sounds: LiveVideo["sounds"]; pickSound?: (clipId: string) => void }) {
-  // The heading stays when the timeline has none, with no sentence under it (Tyler, 3 Dec 2026: "I said to remove
-  // the text, not the heading").
   return (
-    <section className="grid gap-2" aria-label="Music and voices">
-      <p className="text-sm font-medium">Music and voices</p>
+    <CardTile label="Music and voices">
+      <div className="flex items-center gap-3 text-sm">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-background text-muted-foreground">
+          <MusicIcon className="size-4" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="font-medium">Music and voices</p>
+          <p className="text-muted-foreground">{sounds.length || "None"} in this video</p>
+        </div>
+      </div>
       {sounds.length ? (
         <ul className="grid gap-2 text-sm">
           {sounds.map((sound) => (
@@ -553,42 +566,37 @@ function SoundLines({ sounds, pickSound }: { sounds: LiveVideo["sounds"]; pickSo
           ))}
         </ul>
       ) : null}
-    </section>
+    </CardTile>
   )
 }
 
-/** What the AI made in the newest finished export, under what it spent. */
-function AiMadeSection({ job }: { job: RenderJobSummary }) {
+/**
+ * What the AI made in the newest finished export, then what the video has
+ * spent on AI, by tool, against its limit and the whole project's (Part 1). A
+ * guest, who uses no AI, has no spend; a video never exported has no list.
+ */
+function AiSection({ spend, job }: { spend: VideoSpend | null; job: RenderJobSummary | null }) {
   return (
-    <section className="grid gap-2" aria-label="What AI made">
-      <p className="text-sm font-medium">What AI made</p>
-      <AiMadeLines job={job} />
-    </section>
-  )
-}
-
-/** What the video has spent on AI, by tool, against its limit and the whole project's (Part 1). */
-function AiSpentLines({ spend }: { spend: VideoSpend }) {
-  return (
-    <section className="grid gap-2" aria-label="AI spent">
-      <p className="text-sm font-medium">AI spent</p>
-      <FactRows
-        rows={[
-          ["This video", formatCents(spend.total_cents)],
-          ["Spend limit", spend.limit_cents === null ? "None" : formatCents(spend.limit_cents)],
-          ["Whole project", formatCents(spend.project_total_cents)],
-        ]}
-      />
-      {spend.by_tool.length ? (
-        <ul className="grid gap-2" aria-label="AI spent on this video, by tool">
-          {spend.by_tool.map((line) => (
-            <li key={line.label} className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
-              <span className="truncate">{line.label}</span>
-              <span className="tabular-nums">{formatCents(line.cents)}</span>
-            </li>
-          ))}
-        </ul>
+    <CardTile label="AI">
+      <div className="grid gap-1">
+        <p className="text-sm font-medium">AI</p>
+        {job ? <AiMadeLines job={job} /> : null}
+      </div>
+      {spend ? (
+        // The line runs to the box's edges.
+        <div className="-mx-3.5 grid gap-3 border-t px-3.5 pt-3">
+          <FactGrid
+            facts={[
+              ["Video spend", formatCents(spend.total_cents)],
+              ["Project spend", formatCents(spend.project_total_cents)],
+              ["Limit", spend.limit_cents === null ? "None" : formatCents(spend.limit_cents)],
+            ]}
+          />
+          {spend.by_tool.length ? (
+            <MutedRows label="Video spend by tool" rows={spend.by_tool.map((line) => [line.label, formatCents(line.cents)])} />
+          ) : null}
+        </div>
       ) : null}
-    </section>
+    </CardTile>
   )
 }

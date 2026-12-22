@@ -342,15 +342,15 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
   panel, YouTube's two and X's frame drew a plain header until 28 Nov 2026).
 - **Body:**
   - the carousel swiped a slide at a time, or the picture shown. A video plays
-    once, at the foot of its Video card, and not up here too (Tyler, 19 Dec
+    once, at the top of its Video card, and not up here too (Tyler, 19 Dec
     2026: "we already have the video in the video card");
   - **Video**, for every video. One made in the editor has the card its draft
     has ([draft-panel.md](draft-panel.md)). An upload, a copy whose editor
     video is gone, and any video a guest sees have the same card with what the
-    file says (`FileVideoCard`; Tyler, 20 Dec 2026): Shape, Size, Length, File
-    size, Language, Subtitles, Came from and Added, a row only where it is
-    known; then Status; then the file playing, with Download under it for
-    whoever may have it;
+    file says (`FileVideoCard`; Tyler, 20 Dec 2026): the file playing, where
+    it stands with Added at the right, and Download for whoever may have it;
+    then its posts and drafts when it has any; then Size, Shape, Length, File
+    size, Language, Subtitles and Came from, each only where it is known;
   - Caption from the editor, the caption sent with it;
   - **Status** ("Posted" until 19 Dec 2026), which lists every post made from
     the item and the drafts waiting for it, then its views day by day, a line
@@ -365,8 +365,8 @@ worker marks it ready, with no window, as a carousel's does (Tyler, 9 Dec
   the top; each shows that copy, and the Video card plays it. Status lists the posts of every copy of
   the video, newest first, so a post from the tall one shows on the wide one's
   tab too.
-- **Status is in the Video card** for a video, after its facts, and a card of
-  its own for a carousel and a picture. "Status card" in this file means
+- **Status is in the Video card** for a video, its words under the player and
+  its posts, drafts and views under the buttons, and a card of its own for a carousel and a picture. "Status card" in this file means
   either.
 - **Draft waiting in** sits in the Status card: a tick box for each network the
   project uses that keeps drafts (Instagram, TikTok, LinkedIn, and X for a

@@ -10,7 +10,7 @@ import {
   UploadIcon,
 } from "lucide-react"
 
-import { CARD_BUTTON, CardNote, DraftCard } from "@/components/content-app/draft-details/draft-card"
+import { CARD_BUTTON, CardButtons, CardNote, DraftCard, WIDE_CARD_BUTTON } from "@/components/content-app/draft-details/draft-card"
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { copyText } from "@/components/content-app/copy-text"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
@@ -106,7 +106,7 @@ export function ExportsCard({
           ) : null}
         </>
       ) : (
-        <ul className="grid gap-2">
+        <ul className="@container grid gap-3">
           {exports.newest.map((job) =>
             isExportActive(job) ? (
               <li key={job.id} className="min-w-0">
@@ -119,21 +119,21 @@ export function ExportsCard({
                 />
               </li>
             ) : (
-            <li key={job.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2">
-              <span className="flex size-10 items-center justify-center overflow-hidden rounded-md bg-muted">
+            <li key={job.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 @[15rem]:grid-cols-[4rem_minmax(0,1fr)_auto] @[15rem]:gap-3">
+              <span className="flex aspect-video items-center justify-center overflow-hidden rounded-md bg-muted">
                 {job.has_thumbnail ? (
-                  <ExportCover exportId={job.id} className="size-full object-cover" fallback={<FilmIcon className="size-4 text-muted-foreground" />} />
+                  <ExportCover exportId={job.id} className="size-full object-contain" fallback={<FilmIcon className="size-4 text-muted-foreground" />} />
                 ) : (
                   <FilmIcon className="size-4 text-muted-foreground" />
                 )}
               </span>
               <span className="grid min-w-0 gap-0.5">
-                <span className="truncate text-sm font-medium">{exportName(job)}</span>
+                <span className="line-clamp-2 text-sm leading-snug font-medium break-words">{exportName(job)}</span>
                 <ExportLine job={job} shared={exports.sharedIds.includes(job.id)} />
               </span>
               {job.status === "ready" ? (
                 <Hint label="Download">
-                  <Button asChild variant="ghost" size="icon-sm">
+                  <Button asChild variant="outline" size="icon">
                     <a
                       href={`/api/v1/video/exports/${job.id}/file?filename=${encodeURIComponent(exportName(job))}`}
                       download
@@ -148,8 +148,8 @@ export function ExportsCard({
                 <Hint label="Try again">
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="icon-sm"
+                    variant="outline"
+                    size="icon"
                     aria-label={`Try ${exportName(job)} again`}
                     disabled={busyId === job.id}
                     onClick={() => void retry(job)}
@@ -166,12 +166,15 @@ export function ExportsCard({
         </ul>
       )}
       {copy && youtube && !youtube.channels ? (
-        <CardNote>This project has no YouTube channel yet. New post&apos;s channel list offers one to add.</CardNote>
+        <div className="grid gap-0.5 rounded-lg bg-muted/50 p-3 text-sm">
+          <p className="font-medium">No YouTube channel yet</p>
+          <p className="text-muted-foreground">Add one from the channel list in New post.</p>
+        </div>
       ) : null}
       {(exports.total && openPanel) || copy || arriving ? (
-        <div className="flex flex-wrap gap-2">
+        <CardButtons>
           {exports.total && openPanel ? (
-            <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} onClick={() => openPanel("exports")}>
+            <Button type="button" variant="outline" className={WIDE_CARD_BUTTON} onClick={() => openPanel("exports")}>
               {exports.total > exports.newest.length ? `All ${exports.total} exports` : "All exports"}
             </Button>
           ) : null}
@@ -179,9 +182,7 @@ export function ExportsCard({
           {copy && youtube ? (
             <Button
               type="button"
-              variant="outline"
-              size="sm"
-              className={CARD_BUTTON}
+              className={WIDE_CARD_BUTTON}
               onClick={() =>
                 void navigate({
                   to: "/admin/projects/$projectId",
@@ -190,17 +191,17 @@ export function ExportsCard({
                 })
               }
             >
-              {/* It opens New post either way; with no channel the note above says where to add one (Polish/13 Part 27). */}
+              {/* It opens New post either way; with no channel the box above says where to add one (Polish/13 Part 27). */}
               Post to YouTube
             </Button>
           ) : null}
           {arriving ? (
-            <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} disabled>
+            <Button type="button" className={WIDE_CARD_BUTTON} disabled>
               <Loader2Icon className="animate-spin" aria-hidden />
               Getting it ready to post
             </Button>
           ) : null}
-        </div>
+        </CardButtons>
       ) : null}
     </DraftCard>
   )
@@ -220,15 +221,14 @@ function ExportLine({ job, shared }: { job: RenderJobSummary; shared: boolean })
     )
   }
   const facts = [job.aspect, job.file_size ? formatFileSize(job.file_size) : null, formatDate(job.finished_at ?? job.created_at), shared ? "shared by link" : null]
-  return <span className="truncate text-xs text-muted-foreground tabular-nums">{facts.filter(Boolean).join(" · ")}</span>
+  return <span className="text-xs text-muted-foreground tabular-nums">{facts.filter(Boolean).join(" · ")}</span>
 }
 
 /**
  * What the AI made in an export, and one paragraph to paste into YouTube or
- * TikTok (Part 14): in the Video card under what it spent on AI (Tyler,
- * 20 Dec 2026: "Remove the what ai made card and move under here in the video
- * card"), and in a card of its own on an Archived video, which has no Video
- * card.
+ * TikTok (Part 14): in the Video card's AI part (Tyler, 20 Dec 2026: "Remove
+ * the what ai made card and move under here in the video card"), and in a card
+ * of its own on an Archived video, which has no Video card.
  */
 export function AiMadeLines({ job }: { job: RenderJobSummary }) {
   const parts = job.ai_parts
@@ -242,7 +242,7 @@ export function AiMadeLines({ job }: { job: RenderJobSummary }) {
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <div>
+      <div className="mt-1">
         <Button
           type="button"
           variant="outline"

@@ -385,7 +385,7 @@ function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDelete
       top={
         <>
           {shown ? (
-            <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} preparing={shown.preparing} />
+            <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} preparing={shown.preparing} standing={false} />
           ) : null}
           {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : !shown ? <LoadingRow label="Reading the video…" /> : null}
         </>
