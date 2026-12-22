@@ -32,6 +32,12 @@ describe("the Anti Detect dashboard's address", () => {
     expect(readAntiDetectSearch({ section: "racks" })).toEqual({})
   })
 
+  it("shows a profile's browser only while that profile is the open row", () => {
+    expect(readAntiDetectSearch({ section: "profiles", open: "f1", browser: "f1" })).toEqual({ section: "profiles", open: "f1", browser: "f1" })
+    expect(readAntiDetectSearch({ section: "profiles", open: "f2", browser: "f1" })).toEqual({ section: "profiles", open: "f2" })
+    expect(readAntiDetectSearch({ section: "profiles", browser: "f1" })).toEqual({ section: "profiles" })
+  })
+
   it("starts a section afresh, keeping only the project", () => {
     expect(antiDetectSectionSearch("profiles", { project: "p1" })).toEqual({ section: "profiles", project: "p1" })
     expect(antiDetectSectionSearch("bans")).toEqual({ section: "bans" })

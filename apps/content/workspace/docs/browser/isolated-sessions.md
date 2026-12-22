@@ -192,23 +192,26 @@ steady, so it is the fallback, and a search says which of the two answered.
 ## Signing in happens once
 
 Open the profile's browser in the Anti Detect dashboard's Profiles and the browser
-shows inside the app, in a large window over the list. Press the keyboard button
-under the picture to take control, sign in to Reddit, and the cookies land in the
-profile's own storage, which outlives every restart of the container. It is not
-asked again. Then press **Check who is signed in**, so the Projects dashboard
-knows the name. [The Anti Detect dashboard's Profiles](profiles-dashboard.md) has the
-details.
+shows inside the app, in the middle panel in place of the list. Click the
+picture, sign in, and the cookies land in the profile's own storage, which
+outlives every restart of the container. It is not asked again. Then press
+**Check who is signed in**, so the Projects dashboard knows the name.
+[The Anti Detect dashboard's Profiles](profiles-dashboard.md) has the details.
 
-**The keyboard button takes control; the switch beside it does not.** The
-switch locks control to you once you have it, and it stays greyed out until
-then. Until 14 Dec 2026 the window told a person to turn on the switch, which
-cannot be turned on before control is taken. Checked that day: pressing the
-keyboard button showed "You took the controls", and text typed into Firefox's
-address bar appeared there. Capitals typed with Shift held, punctuation and @
-came through as typed ("AbC-123 @#").
+**A click on the picture takes the mouse and keyboard.** Neko lets one view of
+a browser hold them at a time. Each browser is started with
+`NEKO_SESSION_IMPLICIT_HOSTING=true`, so clicking in another view, such as
+**Open in a new tab**, moves them there, and clicking back moves them back.
+Until 22 Dec 2026 a person had to press Neko's keyboard button, and whichever
+view pressed it first kept control: in a new tab both the mouse and the keyboard
+were greyed out while the picture inside Content held them. The browser
+program hands it over when a browser starts, so it needs the program rebuilt and
+restarted, then a Stop and an Open for a browser that was already running.
+Checked that day with two views of one browser: "AbC-123 @#" typed in the new
+tab and "XyZ-9 @#" typed back inside the frame both arrived as typed.
 
 **Pressing Open does not open anything itself.** It writes an `open` job, and the
-browser program opens the browser. The window says what it is waiting for until
+browser program opens the browser. The panel says what it is waiting for until
 the browser answers: the browser program to pick the job up, then the container.
 
 **Nobody types the window's password.** The stream asks for a name and a password

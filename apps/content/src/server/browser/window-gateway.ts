@@ -228,7 +228,7 @@ export function createWindowGateway(db: CustomShellDb = defaultDb): Server {
       outgoing.on("error", (error) => {
         console.error(`The window of browser session ${asked.sessionId} could not reach the browser`, error.message)
         if (!response.headersSent) {
-          response.writeHead(502, { "content-type": "text/plain" }).end("The browser is not answering. Close the window and open it again.")
+          response.writeHead(502, { "content-type": "text/plain" }).end("The browser is not answering. Stop it in Content's Profiles, then open it again.")
         } else {
           response.destroy()
         }

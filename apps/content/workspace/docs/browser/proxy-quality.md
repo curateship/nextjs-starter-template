@@ -188,7 +188,7 @@ from an image older than these reads shows "Not read" on all three.
 
 An open browser's ⋮ on Profiles has **Open whoer.net** and **Open
 browserleaks**. Each opens that page in a new tab of the profile's own browser
-and shows the browser window, for a person to read. Only those two pages can
+and shows the browser, for a person to read. Only those two pages can
 be opened this way.
 
 These reads need the browser image rebuilt before they run anywhere. Until

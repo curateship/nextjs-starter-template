@@ -158,8 +158,10 @@ Where the Browser profiles screen was ([the record](browser/profiles.md)).
   title; the foot counts only the ones signed in for real, with a handle read
   and nothing in the way (`isSignedIn` in `lib/browser/wording.ts`), else
   "Nobody signed in".
-- **Windows** stay for the live browser, Folders and labels, and a new
-  profile.
+- **The live browser** shows in the middle in place of the list, with a back
+  arrow (Tyler, 22 Dec 2026; [the browser, inside the
+  app](browser/profiles-dashboard.md#the-browser-inside-the-app)). Folders and
+  labels stays a window.
 
 ## Proxies
 

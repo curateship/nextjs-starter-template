@@ -339,6 +339,8 @@ describe("looking after the browsers", () => {
     expect(Object.values(options.HostConfig.PortBindings).flat().every((each) => each.HostIp === "127.0.0.1")).toBe(true)
     expect(options.HostConfig.NetworkMode).toBeUndefined()
     expect(options.Env).toContain("NEKO_WEBRTC_NAT1TO1=127.0.0.1")
+    // A click takes control, so a second tab is never left without the mouse and keyboard.
+    expect(options.Env).toContain("NEKO_SESSION_IMPLICIT_HOSTING=true")
     expect(live.target.host).toBe("127.0.0.1")
   })
 

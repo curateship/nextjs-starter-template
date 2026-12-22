@@ -730,6 +730,10 @@ function containerEnv(
     "NEKO_MEMBER_PROVIDER=multiuser",
     `NEKO_MEMBER_MULTIUSER_USER_PASSWORD=${streamPassword}`,
     `NEKO_MEMBER_MULTIUSER_ADMIN_PASSWORD=${randomBytes(12).toString("hex")}`,
+    // A click on the picture takes the mouse and keyboard, from another view
+    // of the same browser too. Without it the picture inside Content kept
+    // them, and "Open in a new tab" showed both greyed out (22 Dec 2026).
+    "NEKO_SESSION_IMPLICIT_HOSTING=true",
     // One socket every viewer shares. With a range of one port (the old
     // NEKO_WEBRTC_EPR) each viewer bound the port for itself, and a viewer
     // that left mid-connection kept it: every later window failed with

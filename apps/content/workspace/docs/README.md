@@ -804,7 +804,7 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
   banned on an app refused for it, rentals, the under-$5 bell, and Numbers in
   Anti Detect.
 - [The Anti Detect dashboard's Profiles](browser/profiles-dashboard.md) — the table,
-  the browser inside the app, a profile's backups and history, folders, labels
+  the browser in the middle panel, a profile's backups and history, folders, labels
   and tags.
 - [Backing a profile up](browser/backups.md) — the volume, encrypted with the
   server's key and kept in R2, restoring it here or on another machine, and the

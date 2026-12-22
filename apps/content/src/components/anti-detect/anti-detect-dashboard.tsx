@@ -165,6 +165,8 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
   const blocks: AntiDetectBlocks = {
     section,
     onPickSection: (next) => goTo(antiDetectSectionSearch(next, keep)),
+    // Profiles clicked while a profile's browser shows: back to the list, its filters kept.
+    onRepickSection: search.browser ? () => goTo({ ...search, browser: undefined }) : undefined,
     hiddenSections: sections.hidden,
     sectionOrder: sections.order,
     onSectionsChange: changeSections,

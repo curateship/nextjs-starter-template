@@ -43,6 +43,8 @@ const profilesApi = vi.hoisted(() => ({
   changeProfiles: vi.fn(async () => {}),
   copyProfile: vi.fn(async () => ({ id: "f9" })),
   loadProfilesPage: vi.fn(),
+  loadProfileBackups: vi.fn(async () => ({ backups: [], job: null })),
+  loadProfileBrowser: vi.fn(),
   loadProfileHistory: vi.fn(async () => []),
   profileJob: vi.fn(async () => {}),
   removeProfiles: vi.fn(async () => ({ kept: [] })),
@@ -350,6 +352,22 @@ describe("the Anti Detect dashboard", () => {
       await draw(<ProfilesSection initial={PROFILES} search={{}} reach={null} frame={frame} />)
       await act(async () => buttonByText("Open the browser of Main")?.click())
       expect(profilesApi.profileJob).toHaveBeenCalledWith("f1", "open")
+      const [{ search }] = navigation.navigate.mock.calls.at(-1)!
+      expect(search({ section: "profiles", open: "f2" })).toEqual({ section: "profiles", open: "f1", browser: "f1" })
+    })
+
+    it("shows the browser in place of the list, and the back arrow brings the list back", async () => {
+      profilesApi.loadProfileBrowser.mockResolvedValue({ state: "stopped", windowUrl: null, closing: false, checking: false, waitingFor: null, lastError: "" })
+      await draw(<ProfilesSection initial={PROFILES} search={{ open: "f1", browser: "f1" }} reach={null} frame={frame} />)
+      expect(rows()).toHaveLength(0)
+      expect(container.textContent).toContain("The browser is not running.")
+      expect(document.querySelector("[role=dialog]")).toBeNull()
+      await act(async () => buttonByText("Back to the profiles")?.click())
+      const [{ search }] = navigation.navigate.mock.calls.at(-1)!
+      expect(search({ open: "f1", browser: "f1" })).toEqual({ open: "f1" })
+      // A profile that is gone falls back to the list.
+      await draw(<ProfilesSection initial={PROFILES} search={{ open: "gone", browser: "gone" }} reach={null} frame={frame} />)
+      expect(rows()).toHaveLength(2)
     })
 
     it("filters Proxies by their last test, and tests one from its row", async () => {

@@ -269,6 +269,8 @@ export type ProfileBrowser = {
    * and its password is a stand-in (`windowUrl` in `session.ts`).
    */
   windowUrl: string | null
+  /** True while a close is waiting or running. */
+  closing: boolean
   /** True while a check a person asked for is waiting or running. */
   checking: boolean
   /**
@@ -289,6 +291,8 @@ const browserFn = createServerFn({ method: "GET" })
     const userId = context.user.id
     if (!(await ownsProfile(userId, data.id))) throw new Error("That browser profile does not exist.")
 
+    // Read before the session, so a close that ends in between reads as stopped, never as open again.
+    const closing = await hasPendingJob(userId, "close", data.id)
     const session = await liveSessionRow(data.id)
     const url = session?.status === "running" ? windowUrl(session) : null
     const pendingOpen = await hasPendingJob(userId, "open", data.id)
@@ -296,6 +300,7 @@ const browserFn = createServerFn({ method: "GET" })
     return {
       state,
       windowUrl: url,
+      closing,
       checking: await hasPendingJob(userId, "check", data.id),
       waitingFor:
         state !== "opening"

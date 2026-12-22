@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useRouter } from "@tanstack/react-router"
+import { useNavigate, useRouter } from "@tanstack/react-router"
 import {
   CopyIcon,
   ExternalLinkIcon,
@@ -15,7 +15,7 @@ import {
 
 import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
 import { ProfileRecord } from "@/components/anti-detect/profile-record"
-import { BrowserWindowDialog } from "@/components/browser/browser-window-dialog"
+import { BrowserPanel } from "@/components/browser/browser-panel"
 import { NewProfileDropdown } from "@/components/browser/profile-dialog"
 import { ProfileGroupsDialog } from "@/components/browser/profile-groups-dialog"
 import { ProxyGradeBadge } from "@/components/browser/proxy-grade-badge"
@@ -121,7 +121,9 @@ const WORDS_WHOLE = "w-max max-w-40 truncate @4xl:max-w-44 @5xl:max-w-56"
  * - **A row** opens the profile on the right (`ProfileRecord`). Its actions
  *   column opens the browser, or shows it while it runs, and has the bin;
  *   its right-click menu adds Stop and Duplicate.
- * - The live browser, Folders and labels and a new profile stay windows.
+ * - **The live browser** takes the list's place in the middle (`BrowserPanel`),
+ *   with a back arrow, and is in the address as `?browser=`.
+ * - Folders and labels stays a window.
  *
  * Open and Stop write a job for the browser program, and the rows follow
  * what it saves: the list is read again every two seconds while a browser
@@ -140,6 +142,7 @@ export function ProfilesSection({
   frame: CrmFrame
 }) {
   const router = useRouter()
+  const navigate = useNavigate()
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
   // Its own copy, read again while a browser changes; a new read of the route replaces it.
@@ -163,7 +166,6 @@ export function ProfilesSection({
   const [busy, setBusy] = React.useState(false)
   const [creating, setCreating] = React.useState(false)
   const [groupsOpen, setGroupsOpen] = React.useState(false)
-  const [windowFor, setWindowFor] = React.useState<string | null>(null)
   const [deleteTargets, setDeleteTargets] = React.useState<ProfileRow[]>([])
   const [tagging, setTagging] = React.useState(false)
   const [tagText, setTagText] = React.useState("")
@@ -236,6 +238,11 @@ export function ProfilesSection({
     setOpen(id)
   }
 
+  // A step of its own in the history, so the browser's Back button returns to the list.
+  const showBrowser = (id: string) =>
+    void navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, open: id, browser: id }) })
+  const browserShown = openProfile && search.browser === openProfile.id ? openProfile : null
+
   const listKey = `${q}|${search.folder}|${search.label}|${search.tag}|${reach ? [...reach.profiles].join(",") : ""}`
   useClearSelectionOnListChange(selection.setSelected, listKey)
   const selected = profiles.filter((profile) => selection.selected.has(profile.id))
@@ -251,11 +258,11 @@ export function ProfilesSection({
   }
 
   async function openBrowser(profile: ProfileRow) {
-    // The job is written before the window opens, so the window's first read
+    // The job is written before the browser shows, so its panel's first read
     // already says "opening" rather than "not running".
     try {
       if (profile.browser === "stopped") await profileJob(profile.id, "open")
-      setWindowFor(profile.id)
+      showBrowser(profile.id)
       await refresh()
     } catch (failure) {
       showErrorToast(getProfileErrorMessage(failure))
@@ -328,7 +335,7 @@ export function ProfilesSection({
   async function openPage(profile: ProfileRow, which: "whoer" | "browserleaks") {
     try {
       await openCheckPage(profile.id, which)
-      setWindowFor(profile.id)
+      showBrowser(profile.id)
     } catch (failure) {
       showErrorToast(getProfileErrorMessage(failure))
     }
@@ -337,7 +344,7 @@ export function ProfilesSection({
   const actionsFor = (profile: ProfileRow): RowMenuItem[] => [
     profile.browser === "stopped"
       ? { label: "Open the browser", icon: <MonitorIcon className="size-4" />, onSelect: () => void openBrowser(profile) }
-      : { label: "Show the browser", icon: <MonitorIcon className="size-4" />, onSelect: () => setWindowFor(profile.id) },
+      : { label: "Show the browser", icon: <MonitorIcon className="size-4" />, onSelect: () => showBrowser(profile.id) },
     ...(profile.browser !== "stopped" && !profile.closing
       ? [
           { label: "Stop the browser", icon: <SquareIcon className="size-4" />, onSelect: () => void stopBrowser(profile) },
@@ -357,7 +364,14 @@ export function ProfilesSection({
   ]
   const filterCount = [search.folder, search.label, search.tag].filter(Boolean).length
 
-  const middle = (
+  const middle = browserShown ? (
+    <BrowserPanel
+      key={`browser-${browserShown.id}`}
+      profile={browserShown}
+      onBack={() => setListSearch({ browser: undefined })}
+      onChanged={() => refresh()}
+    />
+  ) : (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <ListHeader
         tabs={<MiddleHeading icon={MonitorIcon} label="Profiles" />}
@@ -582,7 +596,7 @@ export function ProfilesSection({
               cog={
                 profile.browser === "stopped"
                   ? { label: `Open the browser of ${profile.name}`, icon: <MonitorIcon className="size-4" />, onPress: () => void openBrowser(profile) }
-                  : { label: `Show the browser of ${profile.name}`, icon: <MonitorIcon className="size-4" />, onPress: () => setWindowFor(profile.id) }
+                  : { label: `Show the browser of ${profile.name}`, icon: <MonitorIcon className="size-4" />, onPress: () => showBrowser(profile.id) }
               }
               onDelete={() => setDeleteTargets([profile])}
               onRightClick={(x, y) => setRightClick({ id: profile.id, x, y })}
@@ -653,7 +667,8 @@ export function ProfilesSection({
 
   return frame({
     ids,
-    showMiddleFor: listKey,
+    // The browser comes to the front on a phone, from the profile's own button too.
+    showMiddleFor: `${listKey}|${browserShown?.id ?? ""}`,
     showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
     middle,
     right: {
@@ -665,7 +680,7 @@ export function ProfilesSection({
           profile={openProfile}
           page={page}
           actions={actionsFor(openProfile)}
-          onOpenBrowser={() => (openProfile.browser === "stopped" ? void openBrowser(openProfile) : setWindowFor(openProfile.id))}
+          onOpenBrowser={() => (openProfile.browser === "stopped" ? void openBrowser(openProfile) : showBrowser(openProfile.id))}
           onRestart={restart}
           onChanged={() => refresh()}
         />
@@ -680,11 +695,6 @@ export function ProfilesSection({
     },
     windows: (
       <>
-        <BrowserWindowDialog
-          profile={profiles.find((profile) => profile.id === windowFor) ?? null}
-          onClose={() => setWindowFor(null)}
-          onChanged={() => refresh()}
-        />
         <ProfileGroupsDialog
           open={groupsOpen}
           folders={page.folders}

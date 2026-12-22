@@ -69,6 +69,11 @@ export type AntiDetectSearch = {
   open?: string
   /** Words to find, in the section showing. */
   q?: string
+  /**
+   * Profiles: the profile whose browser shows in the middle, in place of the
+   * list. Always the open row's id, so any other row opening brings the list back.
+   */
+  browser?: string
   /** Profiles: one folder's id, or `NO_GROUP`. */
   folder?: string
   /** Profiles: one label's id, or `NO_GROUP`. */
@@ -137,6 +142,8 @@ export function readAntiDetectSearch(search: Record<string, unknown>): AntiDetec
   if (project) out.project = project
   const { open } = readOpenSearch(search)
   if (open && ID.test(open)) out.open = open
+  const browser = id(search.browser)
+  if (browser && browser === out.open) out.browser = browser
   const q = readSearchText(search.q)
   if (q) out.q = q
   const folder = search.folder === NO_GROUP ? NO_GROUP : id(search.folder)

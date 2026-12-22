@@ -10,7 +10,7 @@ isolation is an app wide feature, not just a reddit feature."
 The behaviour is copied from anti-detect's profiles dashboard. Since 12 Nov
 2026 the table is `src/components/anti-detect/profiles-section.tsx` and a
 profile opens on the right (`profile-record.tsx`); `profile-dialog.tsx` holds
-New profile's popover, `browser-window-dialog.tsx` the
+New profile's popover, `browser-panel.tsx` the
 browser itself, and `profile-groups-dialog.tsx` folders and labels, in
 `src/components/browser/`. [Browser profiles](profiles.md) explains the record.
 
@@ -29,8 +29,11 @@ browser itself, and `profile-groups-dialog.tsx` folders and labels, in
 - **Browser.** Open, Opening, Stopping or Stopped, from the session row and the
   job queue. "On its old proxy" when the open browser went out through a proxy
   the profile no longer uses.
-- **Signed in.** "Reddit: u/name", read from what the browser program saved after
-  its last job. The dashboard never asks a browser.
+- **Signed in.** Every account that uses the profile, on any network, with who
+  it is signed in as: "Reddit: u/name", "X: name", "YouTube: signed out". A
+  profile whose only account is a Reddit one names Reddit alone. It is read from
+  what the browser program saved after its last job. The dashboard never asks a
+  browser.
 - **Last ran.** When its newest browser run started.
 - **Actions.** Open the browser, or show it while it runs, and delete. Stop
   and Duplicate are in the row's right-click menu and the profile's ⋮. While
@@ -43,23 +46,37 @@ closing, being checked or being backed up, and stops when nothing is changing.
 
 ## The browser, inside the app
 
-Pressing Open writes an `open` job and shows a large window over the list. The
-window frames Neko's own page with the name and the password already in its
-address, so nobody types either. While it opens, it says what it is waiting for
+Tyler, 22 Dec 2026: "Don't open this modal rather open it within the middle
+panel itself". Pressing Open writes an `open` job and the browser takes the
+list's place in the middle panel, with the left page and the profile's record
+still beside it. The panel frames Neko's own page with the name and the
+password already in its address, so nobody types either. While it opens, it says what it is waiting for
 in words: the browser program to pick the job up, then the container, which
 takes 30 to 90 seconds cold. If the open failed, it says why, for example that
 the proxy failed its last test.
 
-Beside the picture are **Stop the browser**, **Open in a new tab** and **Check
-who is signed in**. Stop swaps the picture for "Stopping" at once. Check is the
-one look that moves the page, to Reddit's front page; the row updates when it
-finishes. Closing the window leaves the browser running, so a sign-in is there
-the next time it is opened.
+Above the picture are the back arrow, the profile's name, **Stop the browser**,
+**Open in a new tab** and **Check who is signed in**. No line says who is signed
+in or how to take control: the record on the right has the accounts, and a click
+on the picture takes the mouse and keyboard. Stop swaps the picture for
+"Stopping" at once. Check is the one look that moves the page: it visits the
+front page of each network the profile has an account on, and the row updates
+when it finishes. A stopped browser says so, or why it did not open, with
+**Open browser** under it.
 
-On a Mac the window is the stream's own port on this computer. On the live
+- **Back to the list:** the back arrow, the browser's own Back button, or
+  Profiles on the left page. The browser keeps running, so a sign-in is there
+  the next time it is shown.
+- **The address** holds the profile whose browser shows, `?browser=<id>`, always
+  the same as the open row, so a reload or coming back shows it again.
+- **Dragging a side panel over the picture** works because the picture lets the
+  pointer through while a press that began outside it is held. Without that it
+  swallowed the drag.
+
+On a Mac the picture's address is the stream's own port on this computer. On the live
 site it is `/browser-window/<session>/` under Content's own address, behind
 Content's sign-in, and the browser runs on server1. While the server builds
-the browser after an update, the window says so instead of "Waiting for the
+the browser after an update, the panel says so instead of "Waiting for the
 browser program". [The isolated browser](isolated-sessions.md), "On the live
 server", has the details.
 
