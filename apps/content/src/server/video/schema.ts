@@ -758,7 +758,7 @@ export const videoProjectVideos = pgTable(
     // deleted a day later (archived-videos.md, drizzle/0315). It wins over
     // every other status.
     markedArchivedAt: timestamp("marked_archived_at", { withTimezone: true }),
-    // The two addresses typed on an Archived video's "YouTube and cloud drive" card.
+    // The two addresses typed on an Archived video's Addresses card.
     youtubeUrl: text("youtube_url"),
     cloudDriveUrl: text("cloud_drive_url"),
     // In the project's Bin since then, with its exports and posts; gone for good 30 days later (0312).

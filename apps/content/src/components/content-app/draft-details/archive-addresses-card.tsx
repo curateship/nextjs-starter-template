@@ -14,11 +14,13 @@ import { archiveAddress, ARCHIVE_ADDRESS_MAX, type AddressBox } from "@/lib/vide
  * Where an Archived video lives now (`workspace/docs/archived-videos.md`;
  * Tyler, 19 Dec 2026: "Add a new card for me to input a youtube url where
  * this video was posted and another url for cloud drive where I stored the
- * video"). First in the panel, on Archived videos only.
+ * video"). First in the panel, on Archived videos only. Titled "Addresses":
+ * "YouTube and cloud drive" read "YouTube and clou…" in the panel at its
+ * narrowest (Polish/18 Part 8). The id is kept, so a folded card stays folded.
  */
 export function ArchiveAddressesCard({ videoId, saved }: { videoId: string; saved: ArchivedDetails }) {
   return (
-    <DraftCard id="archive-addresses" title="YouTube and cloud drive" icon={<LinkIcon />}>
+    <DraftCard id="archive-addresses" title="Addresses" icon={<LinkIcon />}>
       <div className="grid gap-4">
         <AddressField
           videoId={videoId}

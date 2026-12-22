@@ -152,6 +152,7 @@ function profile(patch: Partial<ProfileRow>): ProfileRow {
     checking: false,
     siteChecking: false,
     backingUp: false,
+    waitingForProgram: false,
     ...patch,
   } as unknown as ProfileRow
 }
@@ -327,6 +328,15 @@ describe("the Anti Detect dashboard", () => {
       expect(words).toContain("Dead one")
     })
 
+    // Polish/18 Part 4: an open the stopped browser program never started sat under Running now as "Opening".
+    it("leaves a browser that waits on a stopped browser program out of Running now", async () => {
+      const waiting = profile({ id: "f9", name: "Waiting one", browser: "opening", waitingForProgram: true })
+      const data = { ...DATA, profiles: { ...PROFILES, profiles: [waiting] } } as unknown as AntiDetectData
+      await draw(<AntiDetectOverview data={data} reach={null} projectId="" layout={LAYOUT} onChange={() => {}} />)
+      expect(container.textContent).toContain("No browser is open.")
+      expect(container.textContent).not.toContain("Waiting one")
+    })
+
     it("answers an unknown screen and releases the brake from Waiting on you", async () => {
       await draw(<AntiDetectOverview data={DATA} reach={null} projectId="" layout={LAYOUT} onChange={() => {}} />)
       await act(async () => buttonByText("It's a ban")?.click())
@@ -354,6 +364,20 @@ describe("the Anti Detect dashboard", () => {
       expect(profilesApi.profileJob).toHaveBeenCalledWith("f1", "open")
       const [{ search }] = navigation.navigate.mock.calls.at(-1)!
       expect(search({ section: "profiles", open: "f2" })).toEqual({ section: "profiles", open: "f1", browser: "f1" })
+    })
+
+    it("says Waiting with no spinner for an open the stopped browser program never started, and Opening otherwise", async () => {
+      const opening = profile({ id: "f8", name: "Opening one", browser: "opening" })
+      const waiting = profile({ id: "f9", name: "Waiting one", browser: "opening", waitingForProgram: true })
+      const page = { ...PROFILES, profiles: [opening, waiting] }
+      profilesApi.loadProfilesPage.mockResolvedValue(page)
+      await draw(<ProfilesSection initial={page} search={{}} reach={null} frame={frame} />)
+      const [first, second] = [...container.querySelectorAll("tbody tr")]
+      expect(first.textContent).toContain("Opening")
+      expect(first.querySelector(".animate-spin")).not.toBeNull()
+      expect(second.textContent).toContain("Waiting")
+      expect(second.textContent).not.toContain("Opening")
+      expect(second.querySelector(".animate-spin")).toBeNull()
     })
 
     it("shows the browser in place of the list, and the back arrow brings the list back", async () => {

@@ -28,7 +28,9 @@ browser itself, and `profile-groups-dialog.tsx` folders and labels, in
   Failed first.
 - **Browser.** Open, Opening, Stopping or Stopped, from the session row and the
   job queue. "On its old proxy" when the open browser went out through a proxy
-  the profile no longer uses.
+  the profile no longer uses. **Waiting**, with no spinner, is an open that
+  nothing is working on, because the browser program has stopped checking in
+  (see "When the browser program is not running" below).
 - **Signed in.** Every account that uses the profile, on any network, with who
   it is signed in as: "Reddit: u/name", "X: name", "YouTube: signed out". A
   profile whose only account is a Reddit one names Reddit alone. It is read from
@@ -63,6 +65,32 @@ on the picture takes the mouse and keyboard. Stop swaps the picture for
 front page of each network the profile has an account on, and the row updates
 when it finishes. A stopped browser says so, or why it did not open, with
 **Open browser** under it.
+
+### When the browser program is not running
+
+An open is a job the browser program picks up. With the program stopped the
+job just sat there: the row said Opening, Overview listed the profile under
+"Running now", and the panel's spinner turned for good beside "If this stays for more
+than a few seconds, the browser program is not running." Since 22 Dec 2026
+(Polish/18 Part 4):
+
+- **The panel** has no spinner and says "The browser program is not running.
+  The browser opens when it is back.", with **Stop waiting** under it. The
+  header has no Stop the browser then, since a stop would only wait behind
+  the open.
+- **Stop waiting** takes the open off the queue, and a stop left waiting
+  behind it, so the profile is Stopped again with Open browser under it. A
+  browser that already has a container is left alone
+  (`dropWaitingOpen` in `src/server/social/jobs.ts`).
+- **Left alone,** the open is still on the queue, and the browser opens when
+  the program is back.
+- **The row** says Waiting, its ⋮ has Show the browser and no Stop the
+  browser, and Overview leaves it out of "Running now".
+- **How Content knows.** The program checks in every 15 seconds
+  (`promo_browser_program`), and counts as stopped after two minutes without
+  one. Only that says it, never how long the open has waited, so a slow
+  start is not read as a stop. A program stopped a moment ago still reads
+  "Waiting for the browser program to pick this up." for up to two minutes.
 
 - **Back to the list:** the back arrow, the browser's own Back button, or
   Profiles on the left page. The browser keeps running, so a sign-in is there

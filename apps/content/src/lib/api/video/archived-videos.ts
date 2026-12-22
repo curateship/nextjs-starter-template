@@ -9,7 +9,7 @@ import { archivePlans, archiveSizes, saveArchiveAddresses, startArchive, undoArc
 /**
  * Archived videos (`workspace/docs/archived-videos.md`): the Archived row on a
  * finished video's ⋮ and right-click and on ticked videos, its Undo, and the
- * YouTube and cloud drive card. The owner's alone, as it deletes files for good: a guest sent
+ * Addresses card. The owner's alone, as it deletes files for good: a guest sent
  * from Project never sees an Archived video, and every call is of the asker's
  * own videos.
  */
@@ -67,7 +67,7 @@ export function undoArchivedVideo(videoId: string) {
   return undoFn({ data: { videoId } })
 }
 
-/** Saves one box of the YouTube and cloud drive card, "" to empty it. */
+/** Saves one box of the Addresses card, "" to empty it. */
 export function saveArchivedAddresses(videoId: string, typed: { youtube?: string; drive?: string }) {
   return addressesFn({ data: { videoId, ...typed } })
 }

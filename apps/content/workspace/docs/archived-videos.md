@@ -102,12 +102,15 @@ file's times are read through them.
 
 ## Its right panel
 
-No player, Video card, Exports or share link. In order: YouTube and cloud
-drive, Status, Description, Thumbnail, Subtitles, What AI made (when the
+No player, Video card, Exports or share link. In order: Addresses, Status,
+Description, Thumbnail, Subtitles, What AI made (when the
 export kept a list), Came from and Watched on YouTube. Status and What AI made
 are cards here, since there is no Video card to hold them.
 
-- **YouTube and cloud drive** has two boxes. Each saves itself 700ms after
+- **Addresses** has two boxes, "YouTube address" and "Cloud drive address".
+  The card was titled "YouTube and cloud drive" until 22 Dec 2026, which read
+  "YouTube and clou…" in the panel at its narrowest (Polish/18 Part 8). A
+  card folded before then is still folded. Each saves itself 700ms after
   typing stops, and at once on Enter or when the box is left. The first takes
   only the link to a YouTube video. The second takes any https link, and adds
   https:// to one typed without it. Open is under each once it is saved.

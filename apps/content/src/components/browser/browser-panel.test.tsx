@@ -9,6 +9,7 @@ import type { ProfileBrowser, ProfileRow } from "@/lib/api/browser/profiles"
 const api = vi.hoisted(() => ({
   loadProfileBrowser: vi.fn<(id: string) => Promise<ProfileBrowser>>(),
   profileJob: vi.fn(async () => {}),
+  stopWaitingForBrowser: vi.fn(async () => {}),
 }))
 vi.mock("@/lib/api/browser/profiles", () => ({ ...api, getProfileErrorMessage: () => "failed" }))
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: () => {}, useErrorToast: () => {} }))
@@ -72,6 +73,36 @@ describe("the browser panel", () => {
 
   it("still says it waits for the browser program", async () => {
     expect(await show(browser({ waitingFor: "program" }))).toContain("Waiting for the browser program to pick this up.")
+  })
+
+  // Polish/18 Part 4: the spinner turned for good beside "If this stays for more than a few seconds…".
+  it("says the browser program is not running, with no spinner, and Stop waiting takes it back to stopped", async () => {
+    const text = await show(browser({ waitingFor: "program-stopped" }))
+    expect(text).toContain("The browser program is not running. The browser opens when it is back.")
+    expect(document.querySelector(".animate-spin")).toBeNull()
+    // A stop would only wait behind the open, so the header has none.
+    expect(button("Stop the browser")).toBeUndefined()
+    api.loadProfileBrowser.mockResolvedValue(browser({ state: "stopped", waitingFor: null }))
+    await act(async () => button("Stop waiting")?.click())
+    expect(api.stopWaitingForBrowser).toHaveBeenCalledWith("p1")
+    expect(api.profileJob).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain("The browser is not running.")
+    expect(button("Open browser")).toBeDefined()
+  })
+
+  it("says the same of a stop left waiting behind that open, never Stopping", async () => {
+    const text = await show(browser({ waitingFor: "program-stopped", closing: true }))
+    expect(text).toContain("The browser program is not running.")
+    expect(text).not.toContain("Stopping the browser.")
+    expect(button("Stop waiting")).toBeDefined()
+  })
+
+  it("has a spinner and no Stop waiting while a running browser program has yet to pick it up", async () => {
+    const text = await show(browser({ waitingFor: "program" }))
+    expect(text).not.toContain("is not running")
+    expect(document.querySelector(".animate-spin")).not.toBeNull()
+    expect(button("Stop waiting")).toBeUndefined()
+    expect(button("Stop the browser")).toBeDefined()
   })
 
   it("still says it waits for the container", async () => {

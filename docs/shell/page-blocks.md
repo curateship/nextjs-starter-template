@@ -116,6 +116,10 @@ All of them are in `src/components/shared/notes/`, with their rules in
   every page's ⋮ holds. Project's `PickDayRow` also has quick days above its
   month. The shell's has the month alone, until a screen here needs the quick
   days.
+  A row's value given as bare words is cut at its end with "…" and still
+  sits at the right of its row. Until 22 Dec 2026 a long one lost its first
+  letters instead, with no "…". A value given as an element, such as a dot
+  beside its words, lays itself out.
 - **`page-cover.tsx`, `PageCover`, and `cover-sky.tsx`.** The cover, lying
   faintly behind the panel header: a picture, or the sky. The sky is
   Project's Daily card sky (sunrise, day, golden hour, sunset, night with

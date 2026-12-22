@@ -2,16 +2,15 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { NUMBER_APPS, NUMBER_KINDS, NUMBER_SERVICES } from "@/lib/phone-numbers/options"
-import { passReaderWritten } from "@/lib/social/refusal-words"
 import { NETWORKS } from "@/lib/social/networks"
 import { adminGet, adminPost } from "@/server/guards"
 import type { NumberQuote } from "@/server/phone-numbers/numbers"
 import type { NumberAccount, NumbersPage, NumberView } from "@/server/phone-numbers/page"
 import type { NumberKeyStatus, NumberServiceSettings } from "@/server/phone-numbers/settings"
 
-import { createErrorMessage } from "./error-message"
-
 export type { NumberAccount, NumberKeyStatus, NumberQuote, NumberServiceSettings, NumbersPage, NumberView }
+/** What a failure says, kept with the words themselves (`src/lib/phone-numbers/failure.ts`). */
+export { getNumbersErrorMessage } from "@/lib/phone-numbers/failure"
 
 /**
  * The Numbers task's endpoints (workspace/tasks/Numbers/01-texted-code-numbers.md).
@@ -19,58 +18,6 @@ export type { NumberAccount, NumberKeyStatus, NumberQuote, NumberServiceSettings
  * comes back to a page, only its last four characters, and a price the box
  * showed is checked again on the server before anything is bought.
  */
-
-/** The words of a refusal written for the reader, passed through as they are. */
-const READER_WRITTEN = [
-  "Settings, Numbers",
-  "TextVerified said:",
-  "SMSPool said:",
-  "TextVerified did not",
-  "SMSPool did not",
-  "TextVerified would not",
-  "TextVerified signed in",
-  "TextVerified took the order",
-  "TextVerified refused it",
-  "SMSPool refused it",
-  "SMSPool sent an answer",
-  "TextVerified has no",
-  "SMSPool has no",
-  "TextVerified sent a link",
-  "is asking Content to slow down",
-  "That number is not there any more",
-  "That account is not there any more",
-  "That phone is not there any more",
-  "That browser profile is not there any more",
-  "Important accounts run on a phone",
-  "has its own SIM",
-  "This account is retired",
-  "Pick where the account runs",
-  "Pick a proxy for it first",
-  "Numbers are bought for",
-  "This number was used by a banned",
-  "price went up",
-  "and Content refused it",
-  "is not cancelled",
-  "not waiting for a code",
-  "Only a rented number renews",
-  "so it keeps that number",
-  "TextVerified's Email is the one",
-]
-
-const describe = passReaderWritten(
-  createErrorMessage(
-    {
-      EMPTY_KEY: "Paste a key first.",
-      ENCRYPTION_NOT_CONFIGURED: "The server has no encryption key set, so a key cannot be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
-    },
-    "That did not work. Try again in a moment."
-  )
-)
-
-export function getNumbersErrorMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : typeof error === "string" ? error : ""
-  return READER_WRITTEN.some((words) => message.includes(words)) ? message : describe(error)
-}
 
 const id = z.string().min(1).max(36)
 const target = z.union([

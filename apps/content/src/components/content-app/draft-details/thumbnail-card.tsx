@@ -1,44 +1,29 @@
-import * as React from "react"
-import { DownloadIcon, ImageIcon, Loader2Icon } from "lucide-react"
+import { ImageIcon, PencilIcon } from "lucide-react"
 
-import { CARD_BUTTON, DraftCard, FactRows } from "@/components/content-app/draft-details/draft-card"
+import { CardButtons, DraftCard, FactRows, WIDE_CARD_BUTTON } from "@/components/content-app/draft-details/draft-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
+import { DownloadThumbnailButton } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { Button } from "@/components/ui/button"
-import { downloadThumbnailJpeg, getThumbnailErrorMessage } from "@/lib/api/video/thumbnails"
 import { editedWhen, upperFirst } from "@/lib/content-app/edited-when"
-import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { THUMBNAIL_SIZES, type ThumbnailShape } from "@/lib/video/thumbnails"
 
 /**
  * What a thumbnail is (Part 24, `workspace/docs/draft-panel.md`): the video
  * it is for, its size and when it changed, the same card on a project's
- * Content tab and under the Thumbnail editor's Board card. Content adds
- * Download; the Thumbnail editor has its own in its header.
+ * Content tab and under the Thumbnail editor's Board card. Content adds Edit
+ * and Download, the pair a video's Thumbnail card has (Polish/18 Part 7); the
+ * Thumbnail editor is the editor, and has its own Download in its header.
  */
 export function ThisThumbnailCard({
   thumbnail,
+  onEdit,
 }: {
   thumbnail: { id: string; shape: ThumbnailShape; forVideo: string | null; updatedAt: string }
+  /** Opens it in the Thumbnail editor, from Content. */
+  onEdit?: () => void
 }) {
   const { where } = useDraftPlace()
-  const [busy, setBusy] = React.useState(false)
   const size = THUMBNAIL_SIZES[thumbnail.shape]
-
-  async function download() {
-    setBusy(true)
-    dismissErrorToast()
-    try {
-      const file = await downloadThumbnailJpeg(thumbnail.id)
-      const link = document.createElement("a")
-      link.href = file.data_url
-      link.download = file.file_name
-      link.click()
-    } catch (error) {
-      showErrorToast(getThumbnailErrorMessage(error))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   return (
     <DraftCard id="this-thumbnail" title="This thumbnail" icon={<ImageIcon />}>
@@ -50,12 +35,15 @@ export function ThisThumbnailCard({
         ]}
       />
       {where === "content" ? (
-        <div>
-          <Button type="button" variant="outline" size="sm" className={CARD_BUTTON} disabled={busy} onClick={() => void download()}>
-            {busy ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
-            Download
-          </Button>
-        </div>
+        <CardButtons>
+          {onEdit ? (
+            <Button type="button" variant="outline" className={WIDE_CARD_BUTTON} onClick={onEdit}>
+              <PencilIcon />
+              Edit
+            </Button>
+          ) : null}
+          <DownloadThumbnailButton thumbnailId={thumbnail.id} />
+        </CardButtons>
       ) : null}
     </DraftCard>
   )

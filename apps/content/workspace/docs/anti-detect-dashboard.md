@@ -99,7 +99,9 @@ Bans in 30 days on top, Browsers and proxies and Racks under them.
   opening Bans filtered to it, then each seller's bans out of how many were
   bought and the dollars lost, each opening that seller's bans. Between the
   two, bans by the proxy's kind and the check most bans came after.
-- **Browsers and proxies:** every browser running now, every proxy whose last
+- **Browsers and proxies:** every browser running now (not one whose open
+  waits on a browser program that has stopped, see
+  [Profiles](browser/profiles-dashboard.md)), every proxy whose last
   test failed, and what the proxies with a cost come to a month, the figure
   the old Proxies toolbar showed. Then the grade counts, the spare proxies,
   a warning when most proxies sit on one network, and each seller's line.

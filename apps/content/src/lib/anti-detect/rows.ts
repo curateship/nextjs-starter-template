@@ -14,8 +14,13 @@ import { handleWords } from "@/lib/social/networks"
  * 2026).
  */
 
-/** The browser's state in words, as the Browser column says it. */
+/**
+ * The browser's state in words, as the Browser column says it. "Waiting" is
+ * an open that nothing is working on, because the browser program has stopped
+ * checking in (Polish/18 Part 4).
+ */
 export function browserWords(profile: ProfileRow): string {
+  if (profile.waitingForProgram) return "Waiting"
   if (profile.closing) return "Stopping"
   if (profile.browser === "opening") return "Opening"
   if (profile.browser === "open") return profile.onOldProxy ? "Open, on its old proxy" : "Open"

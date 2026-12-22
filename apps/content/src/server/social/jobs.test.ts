@@ -11,6 +11,7 @@ import {
 
 import {
   claimNextJob,
+  dropWaitingOpen,
   failExpiredClaims,
   failJob,
   finishJob,
@@ -390,5 +391,38 @@ describe("the browser work queue", () => {
 
     expect((await jobCounts(userId, db)).queued).toBe(1)
     expect((await jobCounts(other, db)).queued).toBe(1)
+  })
+
+  // Polish/18 Part 4: Stop waiting, for an open the stopped browser program never started.
+  describe("an open nobody waits for any more", () => {
+    const left = async () => (await db.select({ id: promoJobs.id }).from(promoJobs)).map((row) => row.id).sort()
+
+    it("comes off the queue with the stop behind it, and nothing else does", async () => {
+      const profileId = await createProfile(userId, { name: "Persona" }, db)
+      const otherProfile = await createProfile(userId, { name: "Other" }, db)
+      const someone = (await insertUser(db)).id
+      await queueJob(userId, "open", { profileId }, db)
+      await queueJob(userId, "close", { profileId }, db)
+      const kept = [
+        await queueJob(userId, "check", { profileId }, db),
+        await queueJob(userId, "open", { profileId: otherProfile }, db),
+        // Another person's job that names the same profile is not this person's to take.
+        await queueJob(someone, "open", { profileId }, db),
+      ]
+
+      expect(await dropWaitingOpen(userId, profileId, false, db)).toBe(2)
+      expect(await left()).toEqual([...kept].sort())
+    })
+
+    it("leaves a job a running browser program has started, and takes one a stopped program left part-way", async () => {
+      const profileId = await createProfile(userId, { name: "Persona" }, db)
+      const open = await queueJob(userId, "open", { profileId }, db)
+      expect((await claimNextJob(uuid(), db))?.id).toBe(open)
+
+      expect(await dropWaitingOpen(userId, profileId, true, db)).toBe(0)
+      expect(await left()).toEqual([open])
+      expect(await dropWaitingOpen(userId, profileId, false, db)).toBe(1)
+      expect(await left()).toEqual([])
+    })
   })
 })

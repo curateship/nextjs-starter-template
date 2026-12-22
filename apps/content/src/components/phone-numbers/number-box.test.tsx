@@ -120,6 +120,33 @@ describe("Get a number box", () => {
     expect(text()).toContain("Paste your TextVerified API key in Settings, Numbers first.")
     expect(text()).toContain("Open Settings, Numbers")
     expect(button("Get a number")).toBeUndefined()
+    // A real refusal: asking again changes nothing, so there is no Try again.
+    expect(button("Try again")).toBeUndefined()
+  })
+
+  // Polish/18 Part 9: a failed read said "Try again in a moment." and had nothing to click.
+  it("offers Try again under a read that failed, and a click brings the price and the buy button back", async () => {
+    api.quoteNumber.mockRejectedValue(new Error("fetch failed"))
+    await render()
+    expect(text()).toContain("That did not work. Try again in a moment.")
+    expect(button("Get a number")).toBeUndefined()
+    // The dropdowns stay: a failed read is not a no to this app or kind.
+    expect(dropdowns()).toHaveLength(2)
+    api.quoteNumber.mockResolvedValue({ service: "textverified", country: "US", priceCents: 65, balanceCents: 1240 })
+    await act(async () => button("Try again")?.click())
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400)
+    })
+    expect(api.quoteNumber).toHaveBeenCalledTimes(2)
+    expect(button("Try again")).toBeUndefined()
+    expect(button("Get a number")?.textContent).toContain("Get a number · $0.65")
+  })
+
+  it("offers it when the service faltered too", async () => {
+    api.quoteNumber.mockRejectedValue(new Error("SMSPool is asking Content to slow down. Try again in a minute."))
+    await render()
+    expect(text()).toContain("SMSPool is asking Content to slow down.")
+    expect(button("Try again")).toBeDefined()
   })
 
   it("shows only the sentence when no app or kind would change the answer, and nothing else while it waits", async () => {

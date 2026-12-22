@@ -192,7 +192,10 @@ function EmailsWidget({ page, projectId, go }: { page: EmailsPage; projectId: st
 
 /** Browsers and proxies: every browser running now, then every proxy whose last test failed, and what the proxies cost a month. */
 function BrowsersWidget({ data, reach, go }: { data: AntiDetectData; reach: ProjectReach | null; go: Go }) {
-  const running = data.profiles.profiles.filter((profile) => profile.browser !== "stopped" && (!reach || reach.profiles.has(profile.id)))
+  // An open the stopped browser program has not started is not a browser running now.
+  const running = data.profiles.profiles.filter(
+    (profile) => profile.browser !== "stopped" && !profile.waitingForProgram && (!reach || reach.profiles.has(profile.id))
+  )
   const proxies = data.proxies.filter((proxy) => !reach || reach.proxies.has(proxy.id))
   const failing = proxies.filter((proxy) => proxyTestOf(proxy) === "failed")
   const costed = proxies.filter((proxy) => proxy.monthlyCost !== null)

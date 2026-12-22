@@ -86,7 +86,7 @@ export function ThumbnailCard({ details }: { details: VideoDraftDetails }) {
  * Thumbnail editor's Download gives (Tyler, 5 Dec 2026: "add another button
  * here that says "Download thumbnail"").
  */
-function DownloadThumbnailButton({ thumbnailId }: { thumbnailId: string }) {
+export function DownloadThumbnailButton({ thumbnailId }: { thumbnailId: string }) {
   const [busy, setBusy] = React.useState(false)
   async function download() {
     setBusy(true)
@@ -165,7 +165,7 @@ export function CopyPlayer({
 }
 
 /** Opens the video in its editor, a guest's own one for a guest. */
-function EditVideoButton({ details }: { details: VideoDraftDetails }) {
+export function EditVideoButton({ details }: { details: VideoDraftDetails }) {
   const navigate = useNavigate()
   const { guest } = useDraftPlace()
   return (

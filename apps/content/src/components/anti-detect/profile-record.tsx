@@ -252,8 +252,8 @@ export function ProfileRecord({
               {signedIn ? `${signedIn} signed in` : "Nobody signed in"}
             </span>
           </FooterState>
-          <Button type="button" disabled={profile.closing} onClick={onOpenBrowser}>
-            {profile.browser === "opening" || profile.closing ? <Loader2Icon className="animate-spin" /> : <MonitorIcon />}
+          <Button type="button" disabled={profile.closing && !profile.waitingForProgram} onClick={onOpenBrowser}>
+            {(profile.browser === "opening" || profile.closing) && !profile.waitingForProgram ? <Loader2Icon className="animate-spin" /> : <MonitorIcon />}
             {running ? "Show browser" : "Open browser"}
           </Button>
         </>

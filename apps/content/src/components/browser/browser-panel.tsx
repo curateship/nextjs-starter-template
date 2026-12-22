@@ -12,6 +12,7 @@ import {
   getProfileErrorMessage,
   loadProfileBrowser,
   profileJob,
+  stopWaitingForBrowser,
   type ProfileBrowser,
   type ProfileRow,
 } from "@/lib/api/browser/profiles"
@@ -39,6 +40,10 @@ const WORDS = "@max-3xl:sr-only"
  * Opening, stopping and checking are jobs for the browser program; this panel
  * only reads the rows it writes. Going back to the list leaves the browser
  * running, so a sign-in is there the next time it is shown.
+ *
+ * An open waiting on a browser program that has stopped checking in says so,
+ * with no spinner, and offers Stop waiting, which takes the open off the
+ * queue (Polish/18 Part 4). Left alone, it opens when the program is back.
  *
  * On a Mac the address is the stream's own port on this computer. On the live
  * site it is `/browser-window/<session>/` under Content's own address, served
@@ -119,10 +124,11 @@ export function BrowserPanel({
     }
   }, [])
 
-  async function ask(kind: "open" | "close" | "check") {
+  async function ask(kind: "open" | "close" | "check" | "stop-waiting") {
     setAsking(true)
     try {
-      await profileJob(profileId, kind)
+      if (kind === "stop-waiting") await stopWaitingForBrowser(profileId)
+      else await profileJob(profileId, kind)
       await read()
       await onChanged()
     } catch (error) {
@@ -133,8 +139,10 @@ export function BrowserPanel({
   }
 
   const state = browser?.state
+  // Nothing is opening or stopping it: the browser program has stopped checking in, and there is no container.
+  const programStopped = browser?.waitingFor === "program-stopped"
   // The picture goes as soon as a close is asked for, rather than the stream dying inside the frame.
-  const closing = Boolean(browser?.closing) && state !== "stopped"
+  const closing = Boolean(browser?.closing) && state !== "stopped" && !programStopped
   const windowUrl = state === "open" && !closing ? browser?.windowUrl : null
 
   return (
@@ -147,7 +155,8 @@ export function BrowserPanel({
           </Button>
         </Hint>
         <h2 className={cn("min-w-0 flex-1 truncate", dashboardCardHeadingClassName)}>{profile.name}</h2>
-        {state && state !== "stopped" && !closing ? (
+        {/* Not while the browser program is stopped: a stop would only wait behind the open. Stop waiting is below. */}
+        {state && state !== "stopped" && !closing && !programStopped ? (
           <DashboardToolbarButton
             type="button"
             variant="outline"
@@ -202,6 +211,14 @@ export function BrowserPanel({
                 Open browser
               </Button>
             </>
+          ) : programStopped ? (
+            <>
+              <p className="max-w-md text-muted-foreground">The browser program is not running. The browser opens when it is back.</p>
+              <Button type="button" variant="outline" disabled={asking} onClick={() => void ask("stop-waiting")}>
+                <SquareIcon />
+                Stop waiting
+              </Button>
+            </>
           ) : (
             <>
               <Loader2Icon className="size-5 animate-spin text-muted-foreground" />
@@ -224,5 +241,6 @@ function waitingWords(browser: ProfileBrowser | null, closing: boolean): string 
   if (browser.waitingFor === "image") {
     return "The server is building the browser after an update. That takes about ten minutes, once, and the browser opens by itself when it is done."
   }
-  return "Waiting for the browser program to pick this up. If this stays for more than a few seconds, the browser program is not running."
+  // A browser program that has stopped checking in has its own line and no spinner, above.
+  return "Waiting for the browser program to pick this up."
 }

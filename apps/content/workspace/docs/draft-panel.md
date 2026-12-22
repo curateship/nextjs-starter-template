@@ -127,8 +127,12 @@ phones' section card's, the Viral breakdown's and the phone screen's.
      brings the browser's controls. It carries on from where it was stopped,
      per export, in this browser, and starts again from 0:00 once played to
      the end. A file that can't be played says so. With no finished export
-     there is no player and no buttons. The editor has neither, since it plays
-     the video itself (`CardPlayer` in `draft-details/video-thumbnail-card.tsx`).
+     there is no player and no Download, since there is no file yet, and
+     **Edit** sits under the Edited line by itself, so a draft opens in its
+     editor from the card as a finished video does. Until 22 Dec 2026 a draft
+     had no button, and opened only by a double click or its ⋮ (Polish/18
+     Part 1). The editor has no player and no buttons, since it plays the
+     video itself (`CardPlayer` in `draft-details/video-thumbnail-card.tsx`).
    - **Where it stands,** and **Edited** at the right ("Edited 2 hours ago by
      Sam" when someone else made the last change). The second goes under the
      first when both don't fit. The editor shows Edited alone.
@@ -351,9 +355,13 @@ should fill the width"), then the same lines above the cards and the ⋮. Its ca
 On Content and the Editors block its picture shows, and its ⋮ holds Open in
 the editor. **This thumbnail** says
 the video it is for, its size (1280 × 720 or 1080 × 1920) and when it
-changed. On Content it has **Download**, the same YouTube-ready JPEG as the
-Thumbnail editor's header button; in the Thumbnail editor that header button
-is the download.
+changed. On Content it has **Edit**, which opens it in the Thumbnail editor,
+and **Download**, the filled one, the same YouTube-ready JPEG as the Thumbnail
+editor's header button. They are the pair a video's Thumbnail card has, side
+by side when both fit and one above the other in a narrow panel. Until
+22 Dec 2026 the card had a small outline Download and no Edit (Polish/18
+Part 7). In the Thumbnail editor the card has no buttons: it is the editor,
+and its header button is the download.
 
 ## Guests sent from Project
 

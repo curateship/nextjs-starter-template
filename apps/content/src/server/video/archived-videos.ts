@@ -323,7 +323,7 @@ export async function undoArchive(userId: string, videoId: string, db: CustomShe
   throw new Error(video.markedArchivedAt ? ARCHIVE_UNDO_TOO_LATE_MESSAGE : NOT_ARCHIVED_MESSAGE)
 }
 
-/** Saves what is typed on the YouTube and cloud drive card. Answers the addresses as they are kept. */
+/** Saves what is typed on the Addresses card. Answers the addresses as they are kept. */
 export async function saveArchiveAddresses(
   userId: string,
   videoId: string,

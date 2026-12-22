@@ -141,7 +141,11 @@ serve?", also outrank the code:
   still say it, in the same words (`editedWhen` in `src/lib/content-app/edited-when.ts`); until
   28 Nov 2026 the month came out lowercase ("nov 27") and Overview said
   "Yesterday". The List look shows the same picture, small, beside each
-  draft's and each item's name.
+  draft's and each item's name. A picture, a carousel's drawn first slide
+  and a bare icon all sit in one box, 24px wide and as tall as an upload's
+  pin button, so every name starts at one place and every one-line row is
+  one height. Until 22 Dec 2026 a row was 29, 32 or 36px tall and its name
+  started in one of three places (Polish/18 Part 3).
 - **An empty project's Content** says "Nothing in Six City yet. Press Add to
   create a video or a carousel, or to upload a file.", with an Add button
   under it that opens the header's Add menu, as an empty Status Draft's line
@@ -234,7 +238,12 @@ serve?", also outrank the code:
   binned videos and carousels ("Video, with its exports and posts") and
   uploads, newest first, each with Put back and Delete for good (which asks
   first: its files leave storage and it can't be put back), and says they go
-  for good 30 days after deleting anyway. It is read each time the tab opens.
+  for good 30 days after deleting anyway. Each row ends with how long it has
+  left: "Gone in 12 days", "Gone tomorrow", then "Gone today" on its last
+  day and until the upkeep pass reaches it (`binGoneWords` in
+  `src/lib/archive/items.ts`). The days are counted on this computer's
+  calendar and are never cut: in a narrow menu the words before them give
+  way first. It is read each time the tab opens.
   Old addresses with `?bin=1` open Content. See [The Bin for videos and
   carousels](#the-bin-for-videos-and-carousels).
 - **No zip.** "Download everything as a zip" went on 27 Nov 2026 (Tyler:

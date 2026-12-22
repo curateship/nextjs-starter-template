@@ -611,6 +611,37 @@ export async function lastBackupJob(
   }
 }
 
+/**
+ * Takes a profile's waiting open off the queue, and a stop waiting behind it,
+ * for a person who gives up on a browser program that is not running. A stop
+ * asked of a browser that never started would only sit there too, saying
+ * "Stopping" for good.
+ *
+ * With the program running, only what it has not picked up goes: a job it has
+ * started is its to finish. With the program stopped, a job it left
+ * part-way goes as well, since nothing is working on it. Answers how many
+ * jobs went.
+ */
+export async function dropWaitingOpen(
+  userId: string,
+  profileId: string,
+  programRunning: boolean,
+  db: CustomShellDb = defaultDb
+): Promise<number> {
+  const removed = await db
+    .delete(promoJobs)
+    .where(
+      and(
+        eq(promoJobs.userId, userId),
+        inArray(promoJobs.kind, ["open", "close"]),
+        programRunning ? eq(promoJobs.status, "queued") : inArray(promoJobs.status, ["queued", "running"]),
+        sql`${promoJobs.payload}->>'profileId' = ${profileId}`
+      )
+    )
+    .returning({ id: promoJobs.id })
+  return removed.length
+}
+
 /** The jobs a profile's row on the dashboard waits on, by profile. */
 export async function pendingProfileJobs(
   userId: string,

@@ -132,6 +132,19 @@ edited. Tyler's answers of 12 Nov 2026 are in
   at the right. Until 18 Dec 2026 the word itself broke, "Overvie / w" and
   "Messag / es" at 1280 (Polish/15 Part 3). Anti Detect's left menu does the
   same. The block headings themselves are the shell's and still cut.
+- **A click never changes a row's height.** The picked row's black bar lies
+  over the row, and the name moves across by the bar's 20px without taking
+  that room from the count, so a row is laid out the same picked or not.
+  A name keeps some room free after it for that move: 10px with no count, so
+  "Thumbnail editor" takes two lines in the narrowest left panel whether it
+  is picked or not, and 6px before a count. A picked name can then sit up to
+  6px inside its count's grey box, which has 10px before its number, as
+  "Profiles 6" does at 1280. At 1280 "Projects 3" has its count under it at
+  rest for the same reason, where before it dropped only when picked.
+  Until 22 Dec 2026 the bar took its 20px beside the name: a click on
+  Overview, Accounts or Messages dropped the count under the name, the row
+  went from 34px to 53px, and every row below it moved (Polish/18 Part 2).
+  The rows are the shell's, so this too is set from `WRAP_ROW_NAMES`.
 - **Viral is one row** for Vault, Hooks and Formats (Tyler, 27 Nov 2026: "remove the viral block and add a "Viral" link in the dashboard. Clicking on that link will show 3 middle tabs "Vault, hooks and format""). Pressing it opens
   the one of the three last shown, Vault the first time, with the three as
   tabs first in the middle's header; the row stays picked on each. In a

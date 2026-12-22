@@ -17,6 +17,7 @@ vi.mock("@/lib/api/video/thumbnails", () => ({
 }))
 
 import { DraftPlaceProvider } from "@/components/content-app/draft-details/draft-card"
+import { ThisThumbnailCard } from "@/components/content-app/draft-details/thumbnail-card"
 import { CopyPlayer, ExportPlayer, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import type { VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { keptKey } from "@/lib/content-app/kept-in-browser"
@@ -27,13 +28,13 @@ import type { RenderJobSummary } from "@/server/video/render-queue"
 let root: Root | null = null
 let host: HTMLDivElement | null = null
 
-function draw(node: React.ReactNode) {
+function draw(node: React.ReactNode, where: "content" | "editor" = "content") {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
   act(() =>
     root?.render(
-      <DraftPlaceProvider value={{ where: "content", card: "panel", guest: false, showVideo: () => undefined }}>{node}</DraftPlaceProvider>
+      <DraftPlaceProvider value={{ where, card: "panel", guest: false, showVideo: () => undefined }}>{node}</DraftPlaceProvider>
     )
   )
 }
@@ -97,6 +98,27 @@ describe("the Thumbnail card", () => {
       params: { projectId: "p1" },
       search: { video: "v1" },
     })
+  })
+})
+
+// Polish/18 Part 7: the card had a small outline Download and no Edit.
+describe("a thumbnail's own card", () => {
+  const own = { id: "t1", shape: "wide" as const, forVideo: "Rain walk", updatedAt: "2026-12-07T00:00:00Z" }
+  // The card's heading is a button too: it folds the card.
+  const names = () => [...document.querySelectorAll("button")].map((each) => each.textContent).filter((name) => name !== "This thumbnail")
+
+  it("has Edit, which opens it, and Download on Content", () => {
+    const onEdit = vi.fn()
+    draw(<ThisThumbnailCard thumbnail={own} onEdit={onEdit} />)
+    expect(names()).toEqual(["Edit", "Download"])
+    act(() => button("Edit").click())
+    expect(onEdit).toHaveBeenCalledTimes(1)
+  })
+
+  it("has no buttons in the Thumbnail editor, whose header has the download", () => {
+    draw(<ThisThumbnailCard thumbnail={own} />, "editor")
+    expect(document.body.textContent).toContain("This thumbnail")
+    expect(names()).toEqual([])
   })
 })
 

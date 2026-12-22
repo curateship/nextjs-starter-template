@@ -12,10 +12,10 @@ import {
   SubtitlesIcon,
 } from "lucide-react"
 
-import { CARD_BUTTON, CardNote, CardTile, DraftCard, FactGrid, MutedRows } from "@/components/content-app/draft-details/draft-card"
+import { CARD_BUTTON, CardButtons, CardNote, CardTile, DraftCard, FactGrid, MutedRows } from "@/components/content-app/draft-details/draft-card"
 import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
-import { CopyPlayer, ExportPlayer, StandingLine, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
+import { CopyPlayer, EditVideoButton, ExportPlayer, StandingLine, ThumbnailCard } from "@/components/content-app/draft-details/video-thumbnail-card"
 import { useDraftPlace } from "@/components/content-app/draft-details/draft-place"
 import { AiMadeLines, ExportsCard, RetentionCard } from "@/components/content-app/draft-details/draft-export-cards"
 import { Button } from "@/components/ui/button"
@@ -279,9 +279,10 @@ export function SubtitlesCard({
  * The video at a glance, laid out as Tyler drew it on 21 Dec 2026 ("revamp
  * video card again"): its newest finished export playing, where it stands and
  * when it changed, Edit and Download, then a grey box for each part: where it
- * went out, its facts, its music and voices, and AI. The editor plays the video
- * itself and says where it stands in its header, so there the card starts on
- * when it changed.
+ * went out, its facts, its music and voices, and AI. A video with no finished
+ * export has no player and no Download, and keeps Edit. The editor plays the
+ * video itself and says where it stands in its header, so there the card starts
+ * on when it changed and has no buttons.
  */
 export function ThisVideoCard({
   details,
@@ -366,8 +367,16 @@ export function ThisVideoCard({
             poster={details.thumbnails.find((one) => one.is_main)?.picture_url ?? undefined}
             line={line}
           />
-        ) : (
+        ) : where === "editor" ? (
           line
+        ) : (
+          // A draft has no file to play or download yet, and still opens in its editor (Polish/18 Part 1).
+          <div className="grid gap-3">
+            {line}
+            <CardButtons>
+              <EditVideoButton details={details} />
+            </CardButtons>
+          </div>
         )}
         {status?.more ? <CardTile label="Status">{status.more}</CardTile> : null}
         <CardTile label="Facts">

@@ -9,9 +9,36 @@
  * name too long to sit beside its count keeps its line and the count goes
  * under it, at the right; breaking inside the word read "Overvie / w" and
  * "Messag / es" at 1280 (Polish/15 Part 3).
+ *
+ * A click never changes a row's height (Polish/18 Part 2). The picked row's
+ * bar took 20px beside the name, so "Overview 6" dropped its count under the
+ * name and went from 34px to 53px, and every row below moved. Here the bar
+ * lies over the row and the name is moved across by those 20px without
+ * taking them, so a row is laid out the same picked or not.
+ *
+ * A name keeps some room free after it for that move: 10px with no count, so
+ * a picked name never passes its row, and 6px before a count. With the 8px
+ * gap that leaves a picked name up to 6px inside the count's grey box, which
+ * has 10px before its number. Keeping the whole 20px free would put the
+ * count under "Overview", "Accounts" and "Messages" at rest at 1440, where
+ * a name has 79px beside its count and they are 64, 63 and 68px. The move
+ * slides only when the shell's bar does (`press-motion.ts`): armed by a
+ * click, and never with less motion asked for.
  */
+// Each class is written out whole: Tailwind finds a class by reading this file, and can't read one put together here.
 export const WRAP_ROW_NAMES =
   "[&_.truncate]:leading-snug [&_.truncate]:whitespace-normal " +
   "[&_[data-side-rows-all]>button]:flex [&_[data-side-rows-all]>button]:flex-wrap " +
   "[&_[data-side-rows-all]>button]:gap-x-2 [&_[data-side-rows-all]>button]:gap-y-0.5 " +
-  "[&_[data-side-rows-all]>button>span:nth-child(2)]:ml-auto"
+  "[&_[data-side-rows-all]>button>span:nth-child(2)]:ml-auto " +
+  // The bar, out of the line and in the middle of the name's height.
+  "[&_[data-side-rows-all]>button>span:first-child]:relative " +
+  // The room a name keeps free for its move: 10px with no count, 6px before a count.
+  "[&_[data-side-rows-all]>button>span:only-child]:pr-2.5 [&_[data-side-rows-all]>button>span:first-child:not(:only-child)]:pr-1.5 " +
+  "[&_[data-side-rows-all]_[data-dashboards-bar]]:absolute [&_[data-side-rows-all]_[data-dashboards-bar]]:top-1/2 " +
+  "[&_[data-side-rows-all]_[data-dashboards-bar]]:left-0 [&_[data-side-rows-all]_[data-dashboards-bar]]:-translate-y-1/2 " +
+  // The picked name, across by the bar's 12px and its 8px gap.
+  "[&_[data-side-rows-all]>button[aria-current=true]_.truncate]:translate-x-5 " +
+  "motion-safe:[&_[data-slide-armed]+span]:transition-transform " +
+  "motion-safe:[&_[data-slide-armed]+span]:duration-[220ms] " +
+  "motion-safe:[&_[data-slide-armed]+span]:ease-[cubic-bezier(0.2,0.8,0.2,1)]"

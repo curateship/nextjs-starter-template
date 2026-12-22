@@ -73,7 +73,7 @@ import {
   type ArchiveCard,
   type BinnedThing,
 } from "@/lib/api/archive/items"
-import { ARCHIVE_KIND_LABELS, BIN_DAYS, fileSizeText, SHORT_ASPECT, type ArchiveItemKind } from "@/lib/archive/items"
+import { ARCHIVE_KIND_LABELS, BIN_DAYS, binGoneWords, fileSizeText, SHORT_ASPECT, type ArchiveItemKind } from "@/lib/archive/items"
 import { archiveFilterCount, type ArchiveSearch } from "@/lib/archive/search"
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -722,7 +722,8 @@ export function ArchiveItemsPanel({
  * newest first, each with Put back and Delete for good, which asks first.
  * A video's posting copies went in with it and come back with it, so they
  * have no row of their own (Tyler, 16 Dec 2026: "Bin for 30 days"). They go
- * for good 30 days after deleting anyway. Read each time the tab opens.
+ * for good 30 days after deleting anyway, and each row says how long it has
+ * left. Read each time the tab opens.
  */
 function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => void }) {
   const [rows, setRows] = React.useState<BinRow[] | null>(null)
@@ -783,6 +784,7 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
       ) : (
         rows.map((row) => {
           const Icon = row.item ? KIND_ICONS[row.item.kind] : row.thing?.kind === "carousel" ? GalleryHorizontalIcon : FilmIcon
+          const gone = binGoneWords(row.at)
           return (
             <div key={row.key} className="flex min-h-11 min-w-0 items-center gap-2.5 px-1 py-1">
               <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
@@ -790,7 +792,11 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
               </span>
               <span className="grid min-w-0 flex-1 leading-tight">
                 <span className="truncate text-sm">{row.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{row.line}</span>
+                {/* Its days left are never cut: in a narrow menu what it is gives way first (Polish/18 Part 6). */}
+                <span className="flex min-w-0 gap-1 text-xs text-muted-foreground">
+                  <span className="truncate">{row.line}</span>
+                  {gone ? <span className="shrink-0">· {gone}</span> : null}
+                </span>
               </span>
               <Button
                 type="button"
@@ -1186,15 +1192,19 @@ function ContentTable({
           >
             <MainCell
               lead={
-                picture ? (
-                  <CoverImage src={picture} className="size-6 shrink-0 rounded object-cover" fallback={<Icon className="size-4 text-muted-foreground" />} />
-                ) : drawnSlide && row.type === "draft" ? (
-                  <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded">
-                    <DraftPicture draft={row.draft} iconClassName="size-4" />
-                  </span>
-                ) : (
-                  <Icon className="size-4 text-muted-foreground" />
-                )
+                // One box for a picture, a drawn slide and a bare icon, as tall as an upload's pin button: a
+                // row was 29, 32 or 36px and its name began in one of three places (Polish/18 Part 3).
+                <span className="flex h-7 w-6 shrink-0 items-center justify-center">
+                  {picture ? (
+                    <CoverImage src={picture} className="size-6 rounded object-cover" fallback={<Icon className="size-4 text-muted-foreground" />} />
+                  ) : drawnSlide && row.type === "draft" ? (
+                    <span className="flex size-6 items-center justify-center overflow-hidden rounded">
+                      <DraftPicture draft={row.draft} iconClassName="size-4" />
+                    </span>
+                  ) : (
+                    <Icon className="size-4 text-muted-foreground" />
+                  )}
+                </span>
               }
               name={row.name}
             >

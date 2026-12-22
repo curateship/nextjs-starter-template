@@ -107,6 +107,20 @@ describe("the Video card's parts", () => {
     expect(parts()).toEqual(["Facts", "Music and voices", "AI"])
   })
 
+  // Polish/18 Part 1: a draft opened only by a double click or its ⋮.
+  it("gives a draft Edit on Content, with no player and no Download, and no button in the editor", () => {
+    const hasEdit = () => [...document.querySelectorAll("button")].some((each) => each.textContent === "Edit")
+    draw(<ThisVideoCard details={details} live={null} sounds={[]} spend={null} />, false, "content")
+    expect(hasEdit()).toBe(true)
+    expect(document.querySelector("video")).toBeNull()
+    expect(document.querySelector("a[download]")).toBeNull()
+    act(() => root?.unmount())
+    host?.remove()
+
+    draw(<ThisVideoCard details={details} live={null} sounds={[]} spend={null} />)
+    expect(hasEdit()).toBe(false)
+  })
+
   it("has no player, buttons or standing in the editor, which has them itself, and still says when it changed", () => {
     draw(<ThisVideoCard details={exported} live={null} sounds={[]} spend={spend} />)
     expect(document.querySelector("video")).toBeNull()

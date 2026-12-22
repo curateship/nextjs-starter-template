@@ -20,6 +20,7 @@ import {
   type NumberTargetInput,
   type NumberView,
 } from "@/lib/api/phone-numbers"
+import { numbersFailure, type NumbersFailure } from "@/lib/phone-numbers/failure"
 import { countryName } from "@/lib/account-emails/mailbox"
 import { formatTimeAgo } from "@/lib/format/format-time"
 import {
@@ -307,10 +308,14 @@ function BuyForm({
   const key = target ? JSON.stringify(target) : ""
   // The price is kept with what it was asked for, so a stale answer is never shown for a new choice.
   const askedFor = `${key}|${app}|${kind}`
-  const [answer, setAnswer] = React.useState<{ askedFor: string; quote: NumberQuote | null; refusal: string | null } | null>(null)
-  const current = answer?.askedFor === askedFor ? answer : null
+  // Try again asks for the same choice once more, so each go is told apart from the last.
+  const [tries, setTries] = React.useState(0)
+  const asking = `${askedFor}|${tries}`
+  const [answer, setAnswer] = React.useState<{ askedFor: string; quote: NumberQuote | null; failure: NumbersFailure | null } | null>(null)
+  const current = answer?.askedFor === asking ? answer : null
   const quote = current?.quote ?? null
-  const refusal = current?.refusal ?? null
+  const failure = current?.failure ?? null
+  const refusal = failure?.message ?? null
   const quoting = Boolean(key) && !current
   // One purchase key per price shown, kept until that purchase succeeds: a press repeated after a failure is the same order.
   const pending = React.useRef<{ asked: string; key: string } | null>(null)
@@ -328,10 +333,10 @@ function BuyForm({
     const timer = setTimeout(() => {
       quoteNumber({ target: JSON.parse(key) as NumberTargetInput, app, kind }).then(
         (next) => {
-          if (live) setAnswer({ askedFor, quote: next, refusal: null })
+          if (live) setAnswer({ askedFor: asking, quote: next, failure: null })
         },
         (error: unknown) => {
-          if (live) setAnswer({ askedFor, quote: null, refusal: getNumbersErrorMessage(error) })
+          if (live) setAnswer({ askedFor: asking, quote: null, failure: numbersFailure(error) })
         }
       )
     }, QUOTE_DELAY_MS)
@@ -339,7 +344,7 @@ function BuyForm({
       live = false
       clearTimeout(timer)
     }
-  }, [key, app, kind, askedFor])
+  }, [key, app, kind, asking])
 
   if (!target) return <DetailNote>Pick where it runs first. The number comes from that proxy&apos;s country.</DetailNote>
   // Until the first answer for this account comes, nothing is shown that the answer might take away:
@@ -415,6 +420,15 @@ function BuyForm({
           {kind === "one_time" ? " One code, then the number is done." : " Yours for a month, and renews monthly until you stop it."}
           {short ? " The balance is under the price: top up first." : ""}
         </p>
+      ) : null}
+      {/* A read that failed is asked again from here, where before only a change of dropdown did it
+          (Polish/18 Part 9). While it is read again the buy button below shows it, as for a new choice. */}
+      {failure?.kind === "failed" ? (
+        <div>
+          <Button type="button" variant="outline" size="sm" onClick={() => setTries((count) => count + 1)}>
+            Try again
+          </Button>
+        </div>
       ) : null}
       {/* Refused, the note says why and there is no button to press. */}
       {refusal ? null : (

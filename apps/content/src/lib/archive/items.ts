@@ -57,6 +57,22 @@ export type ArchivePending = {
 export const BIN_DAYS = 30
 
 /**
+ * When a thing in the Bin goes for good, for its row: "Gone in 12 days",
+ * "Gone tomorrow", or "Gone today" on its last day and while the clean-up has
+ * yet to reach it. Counted in days of the calendar on this computer, so
+ * "tomorrow" is tomorrow. Null when the delete date can't be read.
+ */
+export function binGoneWords(deletedAt: string, now: Date = new Date()): string | null {
+  const deleted = new Date(deletedAt)
+  if (Number.isNaN(deleted.getTime())) return null
+  const goes = new Date(deleted.getTime() + BIN_DAYS * 86_400_000)
+  const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const days = Math.round((day(goes) - day(now)) / 86_400_000)
+  if (days <= 0) return "Gone today"
+  return days === 1 ? "Gone tomorrow" : `Gone in ${days} days`
+}
+
+/**
  * The biggest single file the Archive copies in: the bucket's own ceiling,
  * about 5TB, the same as Content's video uploads (`media.videoMaxBytes:
  * "bucket"`). Tyler, 16 Dec 2026: "remove the 5gb limit", after a 6.16 GB

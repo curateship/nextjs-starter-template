@@ -496,7 +496,7 @@ function CarouselSlides({ projectId, carouselId, updatedAt }: { projectId: strin
 function ThumbnailPanel({ draft, onOpen }: { draft: Extract<ContentDraft, { kind: "thumbnail" }>; onOpen: () => void }) {
   return (
     <DraftPanelFrame draft={draft} menu={<ThumbnailMenu onOpen={onOpen} />} top={<Picture draft={draft} />}>
-      <ThisThumbnailCard thumbnail={{ id: draft.id, shape: draft.shape, forVideo: draft.forVideo, updatedAt: draft.updatedAt }} />
+      <ThisThumbnailCard thumbnail={{ id: draft.id, shape: draft.shape, forVideo: draft.forVideo, updatedAt: draft.updatedAt }} onEdit={onOpen} />
     </DraftPanelFrame>
   )
 }

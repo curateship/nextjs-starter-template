@@ -8,7 +8,7 @@ import { DraftPlaceProvider } from "@/components/content-app/draft-details/draft
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { YOUTUBE_ADDRESS_MESSAGE } from "@/lib/video/archived-videos"
 
-/** The YouTube and cloud drive card (archived-videos.md): each box saves itself, and keeps what was typed when it can't. */
+/** The Addresses card (archived-videos.md): each box saves itself, and keeps what was typed when it can't. */
 const calls = vi.hoisted(() => ({ save: vi.fn(), toast: vi.fn() }))
 vi.mock("@/lib/api/video/archived-videos", () => ({
   saveArchivedAddresses: calls.save,
@@ -72,7 +72,7 @@ async function type(label: string, text: string) {
   })
 }
 
-describe("the YouTube and cloud drive card", () => {
+describe("the Addresses card", () => {
   it("saves one box on its own and then offers to open it", async () => {
     calls.save.mockResolvedValue({ youtubeUrl: null, cloudDriveUrl: "https://drive.google.com/a" })
     await mount()

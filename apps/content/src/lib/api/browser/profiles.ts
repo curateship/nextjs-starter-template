@@ -33,8 +33,9 @@ import {
 import { listProxies } from "@/server/browser/proxies"
 import { lastRunStartedAt, liveSessionRow, windowUrl } from "@/server/browser/session"
 import { accountsByProfile, hasPendingJob } from "@/server/social/accounts"
-import { readBrowserProgram } from "@/server/social/browser-program"
+import { readBrowserProgram, type BrowserProgramState } from "@/server/social/browser-program"
 import {
+  dropWaitingOpen,
   lastBackupJob,
   lastFailedProfileJob,
   pendingProfileJobs,
@@ -78,6 +79,12 @@ export type ProfileRow = ProfileRecord & {
   siteChecking: boolean
   /** A backup or a restore is waiting or running. */
   backingUp: boolean
+  /**
+   * Its open is waiting for a browser program that has stopped checking in,
+   * so nothing is opening it: the row says Waiting, not Opening, and it is
+   * not a browser running now.
+   */
+  waitingForProgram: boolean
 }
 
 export type ProfilesPage = {
@@ -103,11 +110,12 @@ const listFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .handler(async ({ context }): Promise<ProfilesPage> => {
     const userId = context.user.id
-    const [profiles, groups, proxies, pending] = await Promise.all([
+    const [profiles, groups, proxies, pending, program] = await Promise.all([
       listProfiles(userId),
       listFoldersAndLabels(userId),
       listProxies(userId),
       pendingProfileJobs(userId),
+      readBrowserProgram(),
     ])
     const accounts = await accountsByProfile(userId, profiles.map((profile) => profile.id))
     const waiting = (kind: string, id: string) =>
@@ -118,6 +126,8 @@ const listFn = createServerFn({ method: "GET" })
         // An open written but not yet picked up is already "opening": the
         // person pressed Open, and "stopped" would read as nothing happened.
         browser: profile.browser === "stopped" && waiting("open", profile.id) ? "opening" : profile.browser,
+        // By the check-in alone, never by how long it has waited: a slow start is not a stop.
+        waitingForProgram: profile.browser === "stopped" && waiting("open", profile.id) && !program.running,
         closing: waiting("close", profile.id),
         checking: waiting("check", profile.id),
         siteChecking: waiting("site_check", profile.id),
@@ -275,10 +285,11 @@ export type ProfileBrowser = {
   checking: boolean
   /**
    * What an opening browser is waiting for: the live server to finish
-   * building the browser image, the browser program to pick the job up, or
-   * the container to come up. Null when not opening.
+   * building the browser image, the browser program to pick the job up, a
+   * browser program that has stopped checking in, or the container to come
+   * up. Null when not opening.
    */
-  waitingFor: "image" | "program" | "container" | null
+  waitingFor: "image" | "program" | "program-stopped" | "container" | null
   /** Why the last open failed, when the newest run ended that way. */
   lastError: string
 }
@@ -302,14 +313,7 @@ const browserFn = createServerFn({ method: "GET" })
       windowUrl: url,
       closing,
       checking: await hasPendingJob(userId, "check", data.id),
-      waitingFor:
-        state !== "opening"
-          ? null
-          : session
-            ? "container"
-            : (await readBrowserProgram()).imageBuildingSince
-              ? "image"
-              : "program",
+      waitingFor: state !== "opening" ? null : session ? "container" : waitingOn(await readBrowserProgram()),
       lastError:
         state === "stopped"
           ? ((await lastFailedProfileJob(userId, "open", data.id, await lastRunStartedAt(data.id))) ?? "")
@@ -319,6 +323,36 @@ const browserFn = createServerFn({ method: "GET" })
 
 export function loadProfileBrowser(id: string) {
   return browserFn({ data: { id } })
+}
+
+/**
+ * What an open with no container yet waits on. The check-in alone says the
+ * program has stopped, never how long the open has waited, so a slow start
+ * is not read as a stop. A program that stopped is not building anything
+ * (`readBrowserProgram`).
+ */
+function waitingOn(program: BrowserProgramState): "image" | "program" | "program-stopped" {
+  if (!program.running) return "program-stopped"
+  return program.imageBuildingSince ? "image" : "program"
+}
+
+/**
+ * Stops waiting for a browser that has no container yet: its open comes off
+ * the queue, with a stop waiting behind it. A browser that has a container is
+ * left alone, since Stop the browser is what ends that one.
+ */
+const stopWaitingFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: z.string().min(1) }))
+  .handler(async ({ context, data }): Promise<void> => {
+    const userId = context.user.id
+    if (!(await ownsProfile(userId, data.id))) throw new Error("That browser profile does not exist.")
+    if (await liveSessionRow(data.id)) return
+    await dropWaitingOpen(userId, data.id, (await readBrowserProgram()).running)
+  })
+
+export function stopWaitingForBrowser(id: string) {
+  return stopWaitingFn({ data: { id } })
 }
 
 /**

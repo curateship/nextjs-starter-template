@@ -345,7 +345,8 @@ export function ProfilesSection({
     profile.browser === "stopped"
       ? { label: "Open the browser", icon: <MonitorIcon className="size-4" />, onSelect: () => void openBrowser(profile) }
       : { label: "Show the browser", icon: <MonitorIcon className="size-4" />, onSelect: () => showBrowser(profile.id) },
-    ...(profile.browser !== "stopped" && !profile.closing
+    // Not for an open the stopped browser program has not started: its panel has Stop waiting instead.
+    ...(profile.browser !== "stopped" && !profile.closing && !profile.waitingForProgram
       ? [
           { label: "Stop the browser", icon: <SquareIcon className="size-4" />, onSelect: () => void stopBrowser(profile) },
           // What those pages see, read by a person in the profile's own window (Proxy quality, part 22).
@@ -627,7 +628,7 @@ export function ProfilesSection({
                 {profile.proxy ? <ProxyTestBadge result={profile.proxy.lastTestResult} compact /> : null}
               </TableCell>
               <TableCell column="meta" className={cn(TIGHT_COLUMN, "hidden text-sm whitespace-nowrap md:hidden @lg:table-cell")}>
-                {profile.closing || profile.browser === "opening" ? (
+                {(profile.closing || profile.browser === "opening") && !profile.waitingForProgram ? (
                   <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                     <Loader2Icon className="size-3.5 animate-spin" />
                     {browserWords(profile)}

@@ -53,7 +53,16 @@ export type RowLook = {
   disabled?: boolean
 }
 
-/** The row itself: its name on the left, its value on the right with an arrow. */
+/**
+ * The row itself: its name on the left, its value on the right with an arrow.
+ *
+ * A value given as bare words is cut at its end with "…" and still sits at
+ * the right. Until 22 Dec 2026 the words lay straight in the right-aligned
+ * box, which pushed a long name out at its left: "3 moves for people who sit
+ * all day" read "oves for people who sit all day", with no "…" (Content,
+ * Polish/18 Part 5). A value given as an element, such as a dot beside its
+ * words, lays itself out and is left as it is.
+ */
 export const RowButton = React.forwardRef<HTMLButtonElement, RowLook & { open: boolean } & Omit<React.ComponentProps<"button">, "value">>(
   function RowButton({ label, value, empty = false, disabled = false, open, className, ...props }, ref) {
     return (
@@ -71,7 +80,7 @@ export const RowButton = React.forwardRef<HTMLButtonElement, RowLook & { open: b
       >
         <span className="shrink-0 text-muted-foreground">{label}</span>
         <span className={cn("flex min-w-0 flex-1 items-center justify-end gap-2 truncate", empty && "text-muted-foreground/70")}>
-          {value}
+          {typeof value === "string" || typeof value === "number" ? <span className="min-w-0 truncate">{value}</span> : value}
         </span>
         {disabled ? null : <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/70" aria-hidden />}
       </button>

@@ -98,6 +98,18 @@ sentence alone, without the two dropdowns. Until the first price or refusal
 comes, the box shows only "Reading the price", so nothing appears that the
 answer then takes away.
 
+A price that could not be read is not a no, so it gets **Try again** under
+its sentence: "That did not work. Try again in a moment." when nothing said
+why, and the service's own words when it faltered (it would not sign in,
+asked Content to slow down, or sent an answer that can't be read). A click
+asks for the same app and kind again, and the price and the button come back.
+A real refusal, such as no key yet, keeps its sentence and its link and has
+no Try again, since asking again changes nothing. Until 22 Dec 2026 a failed
+read had no button, and only a change of dropdown asked again (Polish/18
+Part 9). Which failure is which is decided in one place, `numbersFailure` in
+`src/lib/phone-numbers/failure.ts`, and Try again never changes the purchase
+key, so a buy repeated after it is still the same order.
+
 After buying, it shows the number with Copy and "Waiting for the code", with
 Cancel. Cancelling before a code comes puts the money back. While the box is
 open it asks the service every 5 seconds, or every 20 for a rental. The upkeep

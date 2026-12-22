@@ -484,7 +484,7 @@ describe("what is refused", () => {
   })
 })
 
-describe("the YouTube and cloud drive card", () => {
+describe("the Addresses card", () => {
   it("keeps each address on its own, empties one, and refuses what isn't an address", async () => {
     const video = await finishedVideo([(await footage("walk.mov")).id])
     await expect(saveArchiveAddresses(userId, video.id, { youtube: "https://youtu.be/abcdefghijk" }, db)).rejects.toThrow(NOT_ARCHIVED_MESSAGE)
