@@ -1,9 +1,11 @@
+import { Fragment } from "react"
 
 import { WrittenPageBody } from "@/components/pages/written-page-body"
 import {
   type EditRequestSummary,
 } from "@/lib/api/directory/claims"
 import { menuLinkLabel } from "@/lib/directory/contact-links"
+import { formatListingDayHours, LISTING_WEEKDAY_LABELS, LISTING_WEEKDAYS } from "@/lib/directory/listing-details"
 import { OWNER_EDITABLE_FIELDS } from "@/lib/directory/review-status"
 
 /**
@@ -61,6 +63,23 @@ export function ChangedValue({
         <WrittenPageBody body={changes.body} />
       </div>
     ) : null
+  }
+
+  if (field === "hours") {
+    const hours = changes.hours
+    if (!hours) return null
+    // The whole week, in the words the public page prints, so the week the
+    // listing has now and the week asked for read down side by side.
+    return (
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+        {LISTING_WEEKDAYS.map((day) => (
+          <Fragment key={day}>
+            <dt className="text-muted-foreground">{LISTING_WEEKDAY_LABELS[day]}</dt>
+            <dd>{formatListingDayHours(hours[day]) || "Closed"}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    )
   }
 
   const value = field === "title" ? changes.title : changes.metaDescription

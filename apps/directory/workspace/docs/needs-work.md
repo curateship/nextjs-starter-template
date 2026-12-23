@@ -39,18 +39,23 @@ closed listing has no page to improve.
 
 Tyler's rule, 24 Nov 2026: "Only gaps they can fix".
 
-- **An owner's change form on My listings has a Photo box** and no hours,
-  write-up or categories. So an owner sees only the missing photo: "Your
-  listing has no photo yet. Add one here, then send the change for
-  approval.", straight above the Photo box.
-- **The other three gaps are the site's team's** to fill from this row.
+- **An owner's change form on My listings has a Photo box and an Opening
+  hours box**, and none for the write-up or the categories. So an owner sees
+  two of the four gaps.
+- **A missing photo:** "Your listing has no photo yet. Add one here, then
+  send the change for approval.", straight above the Photo box.
+- **Missing opening hours:** "Your listing has no opening hours yet. Add them
+  here, then send the change for approval.", straight above the Opening hours
+  box. The box joined the form on 23 Dec 2026 (`owner-opening-hours.md`), and
+  until then an owner saw only the missing photo.
+- **The other two gaps are the site's team's** to fill from this row.
 
 ## Where it is in the code
 
 - `src/lib/directory/needs-work.ts`: the four gaps, their words,
-  `listingGaps` for the open listing's amber lines, and `hasNoPhoto` for My
-  listings. `needs-work.test.ts` holds `listingGaps` and the row's query to the
-  same answer.
+  `listingGaps` for the open listing's amber lines, and `hasNoPhoto` and
+  `hasNoHours` for My listings. `needs-work.test.ts` holds `listingGaps`,
+  `hasNoHours` and the row's query to the same answer.
 - `src/server/directory/needs-work.ts`: the query and the pill's count.
 - `src/components/directory/listings-dashboard/sections/needs-work-section.tsx`:
   the row.

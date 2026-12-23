@@ -360,6 +360,101 @@ describe("changes an owner asks for", () => {
       )
     ).rejects.toThrow(/already dealt with/i)
   })
+
+  /**
+   * Opening hours (task directory/51). The week is cleaned at the door like
+   * every other field, so what the admin reads is what would go live.
+   */
+  const weekdays = { open: "09:00", close: "17:00" }
+  const closedWeek = {
+    monday: null,
+    tuesday: null,
+    wednesday: null,
+    thursday: null,
+    friday: null,
+    saturday: null,
+    sunday: null,
+  }
+
+  it("carry opening hours and nothing else, with the junk taken out", async () => {
+    const claimId = await ownItAll()
+    await requestOwnerEdit(
+      joe,
+      claimId,
+      {
+        hours: {
+          monday: weekdays,
+          // The second stretch a day could carry before 25 Sep 2026.
+          tuesday: { open: "12:00", close: "14:30", second: { open: "17:00", close: "22:00" } },
+          // Half a pair is not a day's hours.
+          wednesday: { open: "", close: "17:00" },
+          thursday: { open: "25:00", close: "17:00" },
+          // Open all day and night.
+          saturday: { open: "00:00", close: "00:00" },
+          funday: weekdays,
+        },
+      },
+      database
+    )
+
+    const [waiting] = await listEditRequests(alpha, { status: "pending" }, database)
+    expect(waiting?.changes).toEqual({
+      hours: {
+        ...closedWeek,
+        monday: weekdays,
+        tuesday: { open: "12:00", close: "14:30" },
+        saturday: { open: "00:00", close: "00:00" },
+      },
+    })
+    // Still nothing on the page, or on the owner's own form.
+    expect((await findListing(alpha, listingId, database))?.hours).toEqual(closedWeek)
+    expect((await listingsOwnedBy(joe, database))[0]?.hours).toEqual(closedWeek)
+  })
+
+  it("put the hours on the listing once an admin approves them", async () => {
+    const claimId = await ownItAll()
+    await requestOwnerEdit(joe, claimId, { hours: { monday: weekdays, friday: weekdays } }, database)
+    const [waiting] = await listEditRequests(alpha, { status: "pending" }, database)
+
+    await reviewEditRequest(alpha, waiting?.id ?? "", { decision: "approve", reviewerId: admin }, database)
+
+    const week = { ...closedWeek, monday: weekdays, friday: weekdays }
+    const listing = await findListing(alpha, listingId, database)
+    expect(listing?.hours).toEqual(week)
+    // Only the hours moved.
+    expect(listing?.title).toBe("Joe's Diner")
+    expect((await listingsOwnedBy(joe, database))[0]?.hours).toEqual(week)
+  })
+
+  it("leave the listing's hours alone when the admin says no", async () => {
+    const claimId = await ownItAll()
+    await updateListing(alpha, listingId, { hours: { monday: weekdays } }, database)
+    // Every day switched off, which an owner may ask for.
+    await requestOwnerEdit(joe, claimId, { hours: closedWeek }, database)
+    const [waiting] = await listEditRequests(alpha, { status: "pending" }, database)
+    expect(waiting?.changes).toEqual({ hours: closedWeek })
+
+    await reviewEditRequest(alpha, waiting?.id ?? "", { decision: "reject", reviewerId: admin }, database)
+
+    expect((await findListing(alpha, listingId, database))?.hours).toEqual({ ...closedWeek, monday: weekdays })
+  })
+
+  it("lose waiting hours to a second change, as every waiting field is lost", async () => {
+    const claimId = await ownItAll()
+    await requestOwnerEdit(joe, claimId, { hours: { monday: weekdays } }, database)
+    await requestOwnerEdit(joe, claimId, { title: "Joe's Cafe" }, database)
+
+    const waiting = await listEditRequests(alpha, { status: "pending" }, database)
+    expect(waiting).toHaveLength(1)
+    expect(waiting[0]?.changes).toEqual({ title: "Joe's Cafe" })
+  })
+
+  it("refuse hours from somebody who does not own the listing", async () => {
+    const claimId = await ownItAll()
+    await expect(requestOwnerEdit(sam, claimId, { hours: { monday: weekdays } }, database)).rejects.toThrow(
+      "You do not look after that listing."
+    )
+  })
 })
 
 describe("claims stay on their own site", () => {

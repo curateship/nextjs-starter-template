@@ -11,6 +11,7 @@ import type {
   ReviewStatus,
 } from "@/lib/directory/review-status"
 import { CLAIM_MESSAGE_MAX } from "@/lib/directory/field-lengths"
+import { cleanListingHours, type ListingHours } from "@/lib/directory/listing-details"
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import {
   cleanWrittenPageBody,
@@ -586,6 +587,7 @@ export type OwnedListing = {
    */
   contactLinks: ContactLinks
   body: WrittenPageNode
+  hours: ListingHours
   siteName: string
   siteId: string
   siteUrl: string
@@ -740,6 +742,7 @@ export async function listingsOwnedBy(
     },
     contactLinks: cleanContactLinks(row.listing.contactLinks),
     body: cleanWrittenPageBody(row.listing.body),
+    hours: cleanListingHours(row.listing.hours),
     siteName: row.siteName,
     siteId: row.listing.workspaceId,
     siteUrl: siteUrlOf(row),
@@ -764,6 +767,8 @@ export type OwnerChanges = {
   featuredImage?: string
   contactLinks?: ContactLinks
   body?: WrittenPageNode
+  /** The whole week, never one day: a day left out of it is a closed day. */
+  hours?: ListingHours
 }
 
 /**
@@ -785,6 +790,7 @@ export async function requestOwnerEdit(
     featuredImage?: string
     contactLinks?: unknown
     body?: unknown
+    hours?: unknown
   },
   database: CustomShellDb = db
 ): Promise<{ id: string; listingTitle: string; workspaceId: string }> {
@@ -829,6 +835,9 @@ export async function requestOwnerEdit(
   }
   if (changes.body !== undefined) {
     proposed.body = cleanWrittenPageBody(changes.body)
+  }
+  if (changes.hours !== undefined) {
+    proposed.hours = cleanListingHours(changes.hours)
   }
 
   if (Object.keys(proposed).length === 0) {

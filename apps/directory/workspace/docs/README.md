@@ -193,7 +193,10 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
   the same place and why the rule needs the same street address, Not a
   duplicate, and everything a merge moves, refuses and forwards.
 - `needs-work.md` — the Needs work row: the four gaps a published listing can
-  have, filling them in place, and the one gap an owner sees on My listings.
+  have, filling them in place, and the two gaps an owner sees on My listings.
+- `owner-opening-hours.md` — the Opening hours box on My listings: what an
+  owner sends, the day that is refused for missing a time, what the server
+  cleans, and the two weeks the admin reads before approving.
 - `where-my-listing-ranks.md` — the line on My listings that says where an
   owner's listing stands in its category over 30 days, and why only the top
   ten say anything.

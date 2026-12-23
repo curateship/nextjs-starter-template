@@ -20,6 +20,7 @@ export function WeekdayHoursFields({
   words,
   newDay,
   hours,
+  invalidDay,
   disabled,
   onChange,
 }: {
@@ -30,6 +31,8 @@ export function WeekdayHoursFields({
   /** The times a day gets when it is switched on. */
   newDay: ListingShift
   hours: ListingHours
+  /** A day refused for missing a time: its empty box is marked. */
+  invalidDay?: ListingWeekday
   disabled: boolean
   onChange: (hours: ListingHours) => void
 }) {
@@ -54,6 +57,7 @@ export function WeekdayHoursFields({
             newDay={newDay}
             day={day}
             value={hours[day]}
+            invalid={day === invalidDay}
             disabled={disabled}
             onChange={(next) => updateDay(day, next)}
           />
@@ -93,6 +97,7 @@ function WeekdayRow({
   newDay,
   day,
   value,
+  invalid,
   disabled,
   onChange,
 }: {
@@ -101,6 +106,7 @@ function WeekdayRow({
   newDay: ListingShift
   day: ListingWeekday
   value: ListingHours[ListingWeekday]
+  invalid: boolean
   disabled: boolean
   onChange: (value: ListingHours[ListingWeekday]) => void
 }) {
@@ -132,6 +138,7 @@ function WeekdayRow({
           id={openId}
           type="time"
           value={value?.open ?? ""}
+          aria-invalid={(invalid && !value?.open) || undefined}
           disabled={disabled || !value}
           onChange={(event) =>
             value && onChange({ ...value, open: event.target.value })
@@ -146,6 +153,7 @@ function WeekdayRow({
           id={closeId}
           type="time"
           value={value?.close ?? ""}
+          aria-invalid={(invalid && !value?.close) || undefined}
           disabled={disabled || !value}
           onChange={(event) =>
             value && onChange({ ...value, close: event.target.value })

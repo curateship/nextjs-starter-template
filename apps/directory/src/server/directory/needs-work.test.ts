@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { listingGaps } from "@/lib/directory/needs-work"
+import { hasNoHours, listingGaps } from "@/lib/directory/needs-work"
 import { createCategory } from "@/server/directory/categories"
 import { categoriesForListing, createListing, findListing, setListingCategories, updateListing } from "@/server/directory/listings"
 import { listNeedsWork, needsWorkCount } from "@/server/directory/needs-work"
@@ -68,6 +68,8 @@ describe("the open listing's amber lines", () => {
       const row = (await listNeedsWork(site, {}, database)).listings.find((each) => each.id === listing.id)
       const panel = await gapsOnThePanel(listing.id)
       expect(panel).toEqual(row?.gaps ?? [])
+      // The owner's "no opening hours yet" line on My listings goes by the row's rule too.
+      expect(hasNoHours((await findListing(site, listing.id, database))!)).toBe((row?.gaps ?? []).includes("hours"))
       counts.push(panel.length)
     }
     expect(counts).toEqual([4, 4, 3, 2, 1, 0])

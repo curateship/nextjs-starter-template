@@ -364,7 +364,8 @@ opens the first row, and after that the dashboard remembers the record.
   rest. Pressing a listing opens it on the Listings row, narrowed to this
   category and on that listing's own status tab.
 - **An owner change** shows each field they touched twice: what the listing
-  says now, then what they asked for.
+  says now, then what they asked for. Opening hours show as two weeks of
+  seven days each (`owner-opening-hours.md`).
 - **Links never leave the dashboard.** A claim, report, placement or saved
   list opens its listing on the Listings row. Events and deals open on their
   own admin pages, which are not part of Listings.

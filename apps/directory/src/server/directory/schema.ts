@@ -504,7 +504,7 @@ export const directoryOwnerEditRequests = pgTable(
     listingId: varchar("listing_id", { length: 36 })
       .notNull()
       .references(() => directoryListings.id, { onDelete: "cascade" }),
-    /** { title?, metaDescription?, featuredImage?, contactLinks?, body? } and nothing else. */
+    /** { title?, metaDescription?, featuredImage?, contactLinks?, body?, hours? } and nothing else. */
     changes: jsonb("changes").notNull(),
     status: varchar("status", { length: 20 }).notNull().default("pending"),
     reviewedByUserId: varchar("reviewed_by_user_id", { length: 36 }).references(

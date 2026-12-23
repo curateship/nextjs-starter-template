@@ -55,7 +55,7 @@ export function listingGaps(listing: {
   if (listing.status !== "published") return []
   const missing: Record<NeedsWorkGap, boolean> = {
     photo: hasNoPhoto(listing),
-    hours: !Object.values(listing.hours).some((day) => day?.open && day.close),
+    hours: hasNoHours(listing),
     writeUp: !hasWords(listing.body),
     category: listing.categories === 0,
   }
@@ -63,10 +63,15 @@ export function listingGaps(listing: {
 }
 
 /**
- * The one gap a listing's owner can fill from My listings, which is the
- * photo: their change form has no hours, write-up or categories (Tyler,
- * 24 Nov 2026: "Only gaps they can fix").
+ * The two gaps a listing's owner can fill from My listings are the photo and
+ * the opening hours: their change form has a box for each, and none for the
+ * write-up or the categories (Tyler, 24 Nov 2026: "Only gaps they can fix").
  */
 export function hasNoPhoto(listing: { featuredImage: string }): boolean {
   return !listing.featuredImage.trim()
+}
+
+/** No day with both an opening and a closing time. */
+export function hasNoHours(listing: { hours: ListingHours }): boolean {
+  return !Object.values(listing.hours).some((day) => day?.open && day.close)
 }

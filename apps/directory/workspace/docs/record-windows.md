@@ -76,7 +76,8 @@ There used to be an "Add a second time on Monday" button under each open day,
 for a restaurant that serves lunch, shuts, and opens again for dinner. Tyler
 removed it on 25 Sep 2026. `src/components/shared/weekday-hours-fields.tsx`
 draws the days for both the listing's record and the deal window, so both lost it
-at once.
+at once. An owner's Opening hours box on My listings is the same control
+(`owner-opening-hours.md`), so an owner cannot ask for a second stretch either.
 
 **A second stretch saved before then is ignored, not deleted.**
 `cleanListingHours` reads a day's start and end and stops there, so a listing

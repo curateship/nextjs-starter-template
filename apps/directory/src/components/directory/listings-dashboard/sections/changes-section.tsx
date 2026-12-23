@@ -345,6 +345,7 @@ function ChangeRecord({ change, onDecided }: { change: Change; onDecided: () => 
                               featuredImage: now.featuredImage,
                               contactLinks: now.contactLinks,
                               body: now.body,
+                              hours: now.hours,
                             }}
                           />
                         </div>

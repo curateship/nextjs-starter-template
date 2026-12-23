@@ -10,7 +10,7 @@ import {
 import { FeaturedPlansPopover } from "@/components/directory/featured-plans-popover"
 import { ListingViewsPanel } from "@/components/directory/listing-views-panel"
 import { rankSentence } from "@/lib/directory/listing-rank"
-import { hasNoPhoto } from "@/lib/directory/needs-work"
+import { hasNoHours, hasNoPhoto } from "@/lib/directory/needs-work"
 import { OwnerEventsCard } from "@/components/events/owner-events"
 import { OwnerApplicantsDialog } from "@/components/jobs/owner-applicants-dialog"
 import { OwnerJobsCard } from "@/components/jobs/owner-jobs"
@@ -18,6 +18,7 @@ import { OwnerPeopleDialog } from "@/components/real-estate/owner-people-dialog"
 import { OwnerRealEstateCard } from "@/components/real-estate/owner-real-estate"
 import { OwnerDealsCard } from "@/components/promotions/owner-deals"
 import { ImageUpload } from "@/components/shared/image-upload"
+import { WeekdayHoursFields } from "@/components/shared/weekday-hours-fields"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -31,6 +32,7 @@ import {
 import { CharacterCount } from "@/components/shared/character-count"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import {
   Select,
@@ -49,6 +51,7 @@ import type { OwnerJobs } from "@/lib/api/jobs/owner"
 import type { OwnerDeals } from "@/lib/api/promotions/owner"
 import type { OwnerProperties } from "@/lib/api/real-estate/owner"
 import type { ContactLinks } from "@/lib/directory/contact-links"
+import { LISTING_WEEKDAY_LABELS, LISTING_WEEKDAYS, type ListingHours, type ListingWeekday } from "@/lib/directory/listing-details"
 import {
   buildListingBadgeSnippet,
   listingBadgePath,
@@ -202,7 +205,7 @@ export function MyListings({
   )
 }
 
-function OwnedListingCard({ listing }: { listing: OwnedListing }) {
+export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
   const router = useRouter()
   const [title, setTitle] = React.useState(listing.title)
   const [metaDescription, setMetaDescription] = React.useState(
@@ -212,6 +215,9 @@ function OwnedListingCard({ listing }: { listing: OwnedListing }) {
   const [contactLinks, setContactLinks] = React.useState<ContactLinks>(
     listing.contactLinks
   )
+  const [hours, setHours] = React.useState<ListingHours>(listing.hours)
+  // The day a send was refused for, marked until its missing time is filled in.
+  const [refusedDay, setRefusedDay] = React.useState<ListingWeekday>()
   const [send, sending] = useAsyncAction(getClaimErrorMessage)
 
   // Back to what the listing actually says whenever the record underneath
@@ -219,7 +225,7 @@ function OwnedListingCard({ listing }: { listing: OwnedListing }) {
   // otherwise leave them typing over values that no longer exist, and
   // `whatChanged()` comparing against the new ones would report differences
   // they never made. Same reset the edit windows elsewhere in this app use.
-  const stamp = `${listing.listingId}:${listing.title}:${listing.metaDescription}:${listing.featuredImage}`
+  const stamp = `${listing.listingId}:${listing.title}:${listing.metaDescription}:${listing.featuredImage}:${JSON.stringify(listing.hours)}`
   const [loadedFrom, setLoadedFrom] = React.useState(stamp)
   if (loadedFrom !== stamp) {
     setLoadedFrom(stamp)
@@ -227,6 +233,8 @@ function OwnedListingCard({ listing }: { listing: OwnedListing }) {
     setMetaDescription(listing.metaDescription)
     setFeaturedImage(listing.featuredImage)
     setContactLinks(listing.contactLinks)
+    setHours(listing.hours)
+    setRefusedDay(undefined)
   }
 
   const waiting = Boolean(listing.pendingRequestId)
@@ -235,10 +243,12 @@ function OwnedListingCard({ listing }: { listing: OwnedListing }) {
    * Only what they actually changed.
    *
    * Sending every field each time would be simpler here and wrong on the
-   * admin's screen: a request that lists all five fields makes them hunt for
+   * admin's screen: a request that lists every field makes them hunt for
    * the one that moved, and a photo that was always empty would be reported as
    * "removed". Comparing the links as text is enough — they are small, already
    * cleaned, and the alternative is a deep-compare that says the same thing.
+   * The week is compared the same way, and sent whole: one changed day still
+   * sends seven, because a day left out of a week is a closed day.
    */
   function whatChanged() {
     const changes: {
@@ -246,6 +256,7 @@ function OwnedListingCard({ listing }: { listing: OwnedListing }) {
       metaDescription?: string
       featuredImage?: string
       contactLinks?: ContactLinks
+      hours?: ListingHours
     } = {}
     if (title !== listing.title) changes.title = title
     if (metaDescription !== listing.metaDescription) {
@@ -259,8 +270,18 @@ function OwnedListingCard({ listing }: { listing: OwnedListing }) {
     ) {
       changes.contactLinks = contactLinks
     }
+    if (JSON.stringify(hours) !== JSON.stringify(listing.hours)) {
+      changes.hours = hours
+    }
     return changes
   }
+
+  // A day switched on with one of its times rubbed out. The server keeps only
+  // a complete pair, so sending it would ask the admin to close that day.
+  const halfFilledDay = LISTING_WEEKDAYS.find((day) => {
+    const shift = hours[day]
+    return shift ? !(shift.open && shift.close) : false
+  })
 
   return (
     <Card>
@@ -318,7 +339,7 @@ function OwnedListingCard({ listing }: { listing: OwnedListing }) {
             uploader rather than a second one — the label sits outside the cap
             or it wraps. */}
         <div className="grid gap-2">
-          {/* The one gap an owner can fill from here (Tyler, 24 Nov 2026: "Only gaps they can fix"). */}
+          {/* One of the two gaps an owner can fill from here (Tyler, 24 Nov 2026: "Only gaps they can fix"). */}
           {hasNoPhoto(listing) ? (
             <p className="text-sm text-muted-foreground">
               Your listing has no photo yet. Add one here, then send the change for approval.
@@ -333,6 +354,28 @@ function OwnedListingCard({ listing }: { listing: OwnedListing }) {
               onChange={(url) => setFeaturedImage(url)}
             />
           </div>
+        </div>
+
+        <div className="grid gap-2" role="group" aria-labelledby={`owner-hours-${listing.claimId}-label`}>
+          {/* The shared label's look on a name for the whole week: no one box is "the" hours field. */}
+          <Label asChild>
+            <span id={`owner-hours-${listing.claimId}-label`}>Opening hours</span>
+          </Label>
+          {/* The other gap an owner can fill from here, in the photo line's words. */}
+          {hasNoHours(listing) ? (
+            <p className="text-sm text-muted-foreground">
+              Your listing has no opening hours yet. Add them here, then send the change for approval.
+            </p>
+          ) : null}
+          <WeekdayHoursFields
+            idPrefix={`owner-hours-${listing.claimId}`}
+            words={{ start: "Opens", end: "Closes" }}
+            newDay={{ open: "09:00", close: "17:00" }}
+            hours={hours}
+            invalidDay={refusedDay}
+            disabled={sending}
+            onChange={setHours}
+          />
         </div>
 
         <div className="grid gap-2">
@@ -375,6 +418,10 @@ function OwnedListingCard({ listing }: { listing: OwnedListing }) {
             disabled={sending}
             onClick={() =>
               void send(async () => {
+                setRefusedDay(halfFilledDay)
+                if (halfFilledDay) {
+                  throw new Error(`${LISTING_WEEKDAY_LABELS[halfFilledDay]} needs both an opening and a closing time.`)
+                }
                 // The server refuses an empty one with a sentence, which is
                 // the right answer for "you pressed send without changing
                 // anything" — better than a button that greys itself out and

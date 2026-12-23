@@ -1,0 +1,93 @@
+# An owner's opening hours
+
+An owner sets their listing's opening hours from My listings. The hours go to
+the site's admin first, and they reach the public page when the admin approves
+them. Tyler picked "Owners set opening hours" on 23 Dec 2026.
+
+## What the owner sees
+
+- **An Opening hours box on each listing's card**, under Photo and above
+  Address. It is the week the listing has now: a tick per open day, and that
+  day's Opens and Closes times.
+- **A day is off, or has one start and one end.** The box is the same control
+  the admin's listing record uses, so the two can never disagree about what a
+  day may hold. `record-windows.md` has that rule.
+- **A day switched on starts at 9 AM to 5 PM**, the same as the admin's
+  record.
+- **A listing with no hours says so above the box**: "Your listing has no
+  opening hours yet. Add them here, then send the change for approval." The
+  line goes once any day has both times. `needs-work.md` covers which gaps an
+  owner is told about.
+
+## Sending the hours
+
+- **The card's one button sends them**: "Send these changes for approval".
+  There is no button for hours alone.
+- **Only what changed is sent.** A week nobody touched is left out, so an
+  owner who only fixed the name sends only the name.
+- **The week is sent whole.** One changed day still sends all seven, because a
+  day left out of a week is a closed day.
+- **Nothing pops up when it works.** The card's "A change is waiting to be
+  read" badge is the answer.
+- **A day with one time rubbed out is refused before it is sent**: "Tuesday
+  needs both an opening and a closing time." The server keeps only a complete
+  pair, so sending half a day would have asked the admin to close it. The empty
+  time box is marked red until it is filled in, and what the owner typed stays.
+- **An owner may switch every day off.** A place that opens by appointment has
+  no hours to give. The admin sees the request and can turn it down.
+- **Sending again replaces the change already waiting**, as the card says.
+  An owner who sent hours, reloads the page and then sends a new name loses
+  the waiting hours. Every field an owner can change behaves that way.
+
+## What the admin sees
+
+- **Admin → Listings → Owner changes** lists the change with "Opening hours"
+  among the fields the owner touched.
+- **The Before and after card shows two weeks**: the seven days the listing
+  has now, then the seven days asked for. Each day reads the way the public
+  page prints it, such as "9 AM–5 PM", "Open 24 hours" or "Closed".
+- **Approve puts the hours on the listing at once.** The public page's
+  Business hours card and the Open now chip read them from there.
+- **Turn down leaves the listing's hours as they were.**
+
+## What is cleaned on the way in
+
+The server cleans the week before it stores the request, so what the admin
+reads is what would go live.
+
+- A day that is not a weekday is dropped.
+- A day with only one time, or a time that is not a real clock time, becomes a
+  closed day.
+- A second stretch in one day is dropped. A day saved with one before
+  25 Sep 2026 shows and sends its first stretch only.
+- Open all day and night is `00:00` to `00:00` and is kept.
+
+## Where it is in the code
+
+- `src/components/directory/my-listings.tsx`: `OwnedListingCard` holds the
+  week, compares it with the listing's own and sends it.
+- `src/components/shared/weekday-hours-fields.tsx`: the week of boxes, shared
+  with the admin's record and a deal's times.
+- `src/server/directory/claims.ts`: `requestOwnerEdit` cleans and stores the
+  week, and `listingsOwnedBy` hands the owner's form the listing's hours.
+- `src/lib/directory/review-status.ts`: `OWNER_EDITABLE_FIELDS` names the
+  fields an owner may change.
+- `src/components/directory/edit-request-parts.tsx`: `ChangedValue` draws the
+  two weeks.
+- `src/lib/directory/needs-work.ts`: `hasNoHours`, the one rule behind the
+  admin's amber Hours line and the owner's line.
+
+## Checking it
+
+1. Sign in as the owner of a listing and open
+   `http://localhost:3015/my-listings`. The local test account owns 43 Down on
+   Eat Drink Toronto.
+2. Tick Monday in Opening hours and click "Send these changes for approval".
+   The "A change is waiting to be read" badge appears and nothing pops up.
+3. Open `http://localhost:3015/admin/listings?section=changes`. The change
+   shows Monday as Closed under Now and 9 AM–5 PM under Asked for.
+4. Click Approve, then open
+   `http://eat-drink-toronto.localhost:3015/directory/43-down`. Business hours
+   shows Monday 9 AM–5 PM.
+5. Rub out one of a ticked day's times and click the button. The error names
+   the day and nothing is sent.

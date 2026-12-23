@@ -356,6 +356,7 @@ const proposeListingChangeFn = createServerFn({ method: "POST" })
       // arrive; only the allowed shapes survive.
       contactLinks: z.unknown().optional(),
       body: z.unknown().optional(),
+      hours: z.unknown().optional(),
     })
   )
   .handler(async ({ data, context }): Promise<{ id: string }> => {
@@ -383,6 +384,7 @@ export function proposeListingChange(input: {
   featuredImage?: string
   contactLinks?: unknown
   body?: unknown
+  hours?: unknown
 }) {
   return proposeListingChangeFn({ data: input })
 }

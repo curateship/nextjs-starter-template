@@ -55,6 +55,7 @@ export const OWNER_EDITABLE_FIELDS = [
   { key: "featuredImage", label: "Photo" },
   { key: "contactLinks", label: "Contact details" },
   { key: "body", label: "About this business" },
+  { key: "hours", label: "Opening hours" },
 ] as const
 
 export type OwnerEditableField = (typeof OWNER_EDITABLE_FIELDS)[number]["key"]
