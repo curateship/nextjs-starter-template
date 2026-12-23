@@ -285,6 +285,11 @@ second line when they don't fit.
   settings, or the reader's own when none is set. Going to a day, on opening
   or from Jump to a day, scrolls the board alone and never the page around it
   (`scrollBoardTo` in `day-board.tsx`).
+  Today's column, folded or not, is raised off the board: a white fill (a
+  lighter grey in dark mode), a shadow and 4px of lift. Its border is the same
+  light one every day has (Tyler, 23 Dec 2026: "replace this border on
+  selected date with a shadow bg and raise affect"). The dark border is only
+  on the activity that's open.
 - **Opening on an activity.** When the trip page loads with an activity open,
   after a click on the Trips dashboard (an Itinerary row, a Must do row, a
   photo or a map pin) or a reload, the board lists that activity's day and

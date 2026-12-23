@@ -37,6 +37,15 @@ const FOLDED_WIDTH = 40
 export const COLUMN_GAP = 12
 
 /**
+ * Today's column sits raised off the board: the card's fill, a shadow and 4px
+ * of lift, with the same light border as every other day (Tyler, 23 Dec 2026:
+ * "replace this border on selected date with a shadow bg and raise affect").
+ * Dark mode takes a lighter grey, since a shadow barely shows on black.
+ * The lift is `translate`, so it never meets the drag's own `transform`.
+ */
+const TODAY_RAISED = "-translate-y-1 bg-card shadow-lg dark:bg-muted dark:shadow-black/50"
+
+/**
  * One column of the board. A day's heading reads "Day 2 · Tue 4 Mar · Kyoto"
  * (task part 7), the date only on a dated trip, with the day's note under it.
  * The description is written in place. The heading drags the whole
@@ -112,7 +121,7 @@ export function DayColumn({
         className={cn(
           "flex min-h-56 shrink-0 flex-col items-center gap-2 rounded-lg border bg-muted/40 py-2",
           isOver && "ring-2 ring-ring",
-          isToday && "border-foreground"
+          isToday && TODAY_RAISED
         )}
       >
         <Tooltip>
@@ -149,7 +158,7 @@ export function DayColumn({
       className={cn(
         "group/column flex min-h-56 shrink-0 flex-col gap-2 rounded-lg border bg-muted/40 p-2",
         isOver && "ring-2 ring-ring",
-        isToday && "border-foreground bg-card ring-1 ring-foreground",
+        isToday && TODAY_RAISED,
         // The column being moved floats over the others as they make room.
         sortable.isDragging && "relative z-10 shadow-lg"
       )}
