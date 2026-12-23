@@ -1,50 +1,65 @@
 import { createServerFn } from "@tanstack/react-start"
-import { and, eq, ne } from "drizzle-orm"
+import { z } from "zod"
 
-import { datingSettingsShape, type DatingSettings } from "@/lib/dating/settings"
-import { requestAccount } from "@/server/dating/accounts"
-import { readDatingSettings, saveDatingSettings } from "@/server/dating/settings"
+import { DATING_APPS, type DatingApp } from "@/lib/dating/options"
+import { datingRulesShape, datingYouShape, spendCapShape, type DatingMemberSettings, type DatingRules, type DatingYou } from "@/lib/dating/settings"
+import { listAccounts, ownApp } from "@/server/dating/accounts"
+import { requestMember } from "@/server/dating/members"
+import { readMemberSettings, rulesByAccount, saveDatingRules, saveDatingYou, saveSpendCap } from "@/server/dating/settings"
 import { inWords } from "@/server/dating/words"
-import { db } from "@/server/db"
 import { userGet, userPost } from "@/server/guards"
-import { dateAccounts } from "@/server/dating/schema"
-import { dateMatches } from "@/server/tinder/schema"
 
-/** The open profile's Dating settings: read once per page, saved whole on every change. */
+/**
+ * The Dating settings, read once per page: You and the AI spend cap, typed
+ * once for every app, and each app's own Rules. The three are saved apart, so
+ * a change to one never writes over another.
+ */
+
+/** Everything the left ⋮'s You and Rules tabs show. `rules` has an entry for each app set up. */
+export type DatingSettingsRead = { you: DatingMemberSettings; rules: Partial<Record<DatingApp, DatingRules>> }
 
 const loadFn = createServerFn({ method: "GET" })
   .middleware([userGet])
-  .handler(async ({ context }): Promise<DatingSettings> =>
-    inWords(async () => readDatingSettings((await requestAccount(context.user.id)).id))
+  .handler(async ({ context }): Promise<DatingSettingsRead> =>
+    inWords(async () => {
+      const member = await requestMember(context.user.id)
+      const [you, accounts, rules] = await Promise.all([readMemberSettings(member), listAccounts(member), rulesByAccount(member)])
+      return { you, rules: Object.fromEntries(accounts.map((account) => [account.app, rules.get(account.id)])) }
+    })
   )
 
 export function loadDatingSettings() {
   return loadFn()
 }
 
-const saveFn = createServerFn({ method: "POST" })
+const saveYouFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(datingSettingsShape)
-  .handler(async ({ data, context }): Promise<DatingSettings> =>
-    inWords(async () => {
-      const account = await requestAccount(context.user.id)
-      const before = await readDatingSettings(account.id)
-      const saved = await saveDatingSettings(account, data)
-      // Automate switched off: drafts keep their words but lose their send
-      // time, so switching it on again later never sends an old draft at once.
-      if (before.automate && !saved.automate) {
-        await db
-          .update(dateMatches)
-          .set({ draftSendAt: null })
-          .where(and(eq(dateMatches.accountId, account.id), ne(dateMatches.draft, "")))
-      }
-      // The app's own filters follow Date's: the phone sets them on its next free pass.
-      const filtersChanged = before.maxDistanceKm !== saved.maxDistanceKm || before.ageMin !== saved.ageMin || before.ageMax !== saved.ageMax
-      if (filtersChanged) await db.update(dateAccounts).set({ discoveryOwed: true }).where(eq(dateAccounts.id, account.id))
-      return saved
-    })
+  .inputValidator(datingYouShape)
+  .handler(async ({ data, context }): Promise<DatingYou> => inWords(async () => saveDatingYou(await requestMember(context.user.id), data)))
+
+/** Saves You, for every app. */
+export function saveDatingYouNow(values: DatingYou) {
+  return saveYouFn({ data: datingYouShape.parse(values) })
+}
+
+const saveCapFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ dollars: spendCapShape }))
+  .handler(async ({ data, context }) => inWords(async () => saveSpendCap(await requestMember(context.user.id), data.dollars)))
+
+/** Saves the one monthly cap on AI spend. */
+export function saveSpendCapNow(dollars: number) {
+  return saveCapFn({ data: { dollars } })
+}
+
+const saveRulesFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ app: z.enum(DATING_APPS), rules: datingRulesShape }))
+  .handler(async ({ data, context }): Promise<DatingRules> =>
+    inWords(async () => saveDatingRules(await ownApp(await requestMember(context.user.id), data.app), data.rules))
   )
 
-export function saveDatingSettingsNow(values: DatingSettings) {
-  return saveFn({ data: values })
+/** Saves one app's Rules. */
+export function saveDatingRulesNow(app: DatingApp, rules: DatingRules) {
+  return saveRulesFn({ data: { app, rules } })
 }

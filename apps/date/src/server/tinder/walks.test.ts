@@ -21,13 +21,11 @@ vi.mock("@/server/media/storage", () => ({
 }))
 
 import type { DatingAccount } from "@/server/dating/accounts"
-import { insertAccount } from "@/server/tinder/fixtures/accounts"
-import { saveDatingSettings } from "@/server/dating/settings"
-import { DEFAULT_DATING_SETTINGS } from "@/lib/dating/settings"
+import { insertAccount, saveTestSettings } from "@/server/tinder/fixtures/accounts"
 import { datePhones } from "@/server/phone/schema"
 
 import { fakeCard, FakeTinder, type FakeTinderSetup } from "./fixtures/fake-tinder"
-import { claimNextWalk, expireWalkLeases, queueWalk, resumeProfile, runWalk, runWalkList } from "./jobs"
+import { claimNextWalk, expireWalkLeases, queueWalk, resumeApp, runWalk, runWalkList } from "./jobs"
 import { dateAccounts } from "@/server/dating/schema"
 import { dateMatches, dateMessages, dateOwnProfiles, dateProfiles, dateWalks } from "./schema"
 import { createOutgoingMessage } from "./store"
@@ -247,7 +245,7 @@ describe("Tinder walks", () => {
       phone({ verificationWall: true })
       expect((await run("read-card")).status).toBe("failed")
       expect((await db.select().from(dateAccounts))[0].stoppedReason).toBe("verification")
-      const id = await resumeProfile(account, db, clock)
+      const id = await resumeApp(account, db, clock)
       const walk = await claimNextWalk(phoneId, db, clock)
       expect(walk?.id).toBe(id)
       await runWalk(walk!, db, { drive: fake.drive, now: () => clock })
@@ -557,7 +555,7 @@ describe("Tinder walks", () => {
 
     it("stops at the hourly swipe limit and keeps swipes 4 to 9 seconds apart", async () => {
       phone({ cards: [fakeCard("Maya"), fakeCard("Ines"), fakeCard("Lea")] })
-      await saveDatingSettings(account, { ...DEFAULT_DATING_SETTINGS, swipesPerHour: 1 }, db, clock)
+      await saveTestSettings(account, { swipesPerHour: 1 }, db, clock)
       await run("read-card")
       const first = await onlyProfile()
       await run("pass", { profileId: first.id })
@@ -568,7 +566,7 @@ describe("Tinder walks", () => {
       )
 
       // The gap only makes a swipe wait its turn.
-      await saveDatingSettings(account, DEFAULT_DATING_SETTINGS, db, clock)
+      await saveTestSettings(account, {}, db, clock)
       const [lastSwipe] = (await db.select().from(dateProfiles)).filter((row) => row.swipe !== "none")
       const justAfter = new Date(lastSwipe.swipedAt!.getTime() + 1_000)
       await queueWalk({ userId, accountId: account.id, phoneId, kind: "like", input: { profileId: second.id }, askedBy: "ai" }, db, justAfter)

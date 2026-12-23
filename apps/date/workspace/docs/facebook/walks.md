@@ -8,7 +8,7 @@ Facebook opens on its feed or wherever it was left. Every walk first opens Faceb
 
 ## Staying inside Dating
 
-After every step, a screen must carry a Dating mark: two of Dating's tabs (Suggested, Likes, Matches) side by side, "It's a match", the weekly match's heading, or "Dating" (or "Dating settings") written across the top. One tab alone is not enough, because Facebook's feed shows its own "Suggested for you". A screen without one stops the profile with "Left Facebook Dating", and nothing is pressed on it. A Dating screen the walks have never seen also stops it. That is the safe side, and the fix is a mark added in `insideDating`.
+After every step, a screen must carry a Dating mark: two of Dating's tabs (Suggested, Likes, Matches) side by side, "It's a match", the weekly match's heading, or "Dating" (or "Dating settings") written across the top. One tab alone is not enough, because Facebook's feed shows its own "Suggested for you". A screen without one stops Facebook Dating with "Left Facebook Dating", and nothing is pressed on it. A Dating screen the walks have never seen also stops it. That is the safe side, and the fix is a mark added in `insideDating`.
 
 ## The walks
 
@@ -20,7 +20,7 @@ After every step, a screen must carry a Dating mark: two of Dating's tabs (Sugge
 - **Set Dating's distance and ages**: Dating's settings from the gear, each slider dragged and read back. The slider ends (`FACEBOOK_SLIDERS`) are guesses.
 - **Turn the break on or off**: Take a break in Dating's settings, tapped when it is wrong, read back.
 - **Check the buttons after an update**: Suggested's Like and Pass and Dating's tabs, the Matches headings, and one conversation's message box, Send and menu, only looked at.
-- **Who is signed in**: closes and opens Facebook so the way in passes its menu, reads the member's own name there, and stops the profile ("Facebook is signed in as Sam Lee now, not Tyler Pham.") when it differs from the last name read.
+- **Who is signed in**: closes and opens Facebook so the way in passes its menu, reads the member's own name there, and stops Facebook Dating ("Facebook is signed in as Sam Lee now, not Tyler Pham.") when it differs from the last name read.
 
 A like or pass counts only when Facebook moved on: someone else in front, nobody left to suggest, or back on the list without them. A screen that only hides the person, such as a box asking "Are you sure?", is not recorded.
 

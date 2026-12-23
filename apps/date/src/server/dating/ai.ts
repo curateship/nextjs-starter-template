@@ -1,17 +1,19 @@
-import { and, asc, desc, eq, isNotNull, isNull, lt, or } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm"
 import sharp from "sharp"
 
 import {
+  appGoneWords,
   DATING_APP_WORDS,
   isLike,
   MUTUAL_FRIENDS_PASS,
   STOPPING_FLAGS,
   type CardFlag,
+  type DatingApp,
   type DraftTone,
   type MatchFlag,
   type SwipeDecision,
 } from "@/lib/dating/options"
-import type { DatingSettings, KnownPerson } from "@/lib/dating/settings"
+import type { DatingRules, DatingSettings, KnownPerson } from "@/lib/dating/settings"
 import { getAiKey } from "@/server/ai/keys"
 import { uuid } from "@/server/auth/security"
 import { runAiCall } from "@/server/ai/usage"
@@ -42,8 +44,10 @@ import {
 } from "./prompts/draft-reply"
 import { readCardAnswer, readCardJsonSchema, readCardSystem, readCardText, type OverruledCard } from "./prompts/read-card"
 import { reviewAnswer, reviewJsonSchema, REVIEW_SYSTEM, reviewText } from "./prompts/review-profile"
-import { readDatingSettings } from "./settings"
-import { DATING_FEATURE_PREFIX, aiSpendStopped, type SpendOwner } from "./spend"
+import { memberIsOwner, type DatingMember } from "./members"
+import { samePersonCards } from "./same-people"
+import { readDatingSettings, readMemberSettings, rulesByAccount } from "./settings"
+import { DATING_FEATURE_PREFIX, aiSpendStopped, memberSpendStopped } from "./spend"
 
 /**
  * Date's AI jobs: reading a card, deciding the swipe, drafting a reply, an
@@ -73,17 +77,23 @@ async function askWithStoredKey<T>(question: Omit<ClaudeQuestion<T>, "apiKey">):
   return askClaude({ ...question, apiKey })
 }
 
-/** One call through the shell's meter, so it shows on the AI usage screen and counts toward its profile's cap. */
+/**
+ * One call through the shell's meter, so it shows on the AI usage screen and
+ * counts toward the member's one cap. It says which site and which app it was
+ * for; a call about every app at once names no app.
+ */
 async function metered<T>(
-  owner: SpendOwner,
+  owner: DatingMember & { accountId?: string },
   job: string,
   metadata: Record<string, unknown>,
   question: DatingQuestion<T>,
-  deps: AiDeps
+  deps: AiDeps,
+  db: CustomShellDb
 ): Promise<ClaudeAnswer<T>> {
   const ask = deps.ask ?? askWithStoredKey
   const model = question.model ?? DATING_MODEL
-  return runAiCall({ userId: owner.userId, provider: "anthropic", model, feature: `${DATING_FEATURE_PREFIX}${job}`, metadata: { ...metadata, accountId: owner.accountId } }, async () => {
+  const forApp = owner.accountId ? { app: await appOf(owner.accountId, db) } : {}
+  return runAiCall({ userId: owner.userId, provider: "anthropic", model, feature: `${DATING_FEATURE_PREFIX}${job}`, metadata: { ...metadata, workspaceId: owner.workspaceId, ...forApp } }, async () => {
     const answer = await ask({ ...question, model })
     return { result: answer, usage: { inputTokens: answer.inputTokens, outputTokens: answer.outputTokens } }
   })
@@ -107,11 +117,15 @@ async function photosForAi(userId: string, ids: string[], db: CustomShellDb): Pr
 
 export type AiOutcome = { status: "done" | "busy" | "cap" | "failed" | "skipped"; words: string }
 
-/** The profile's app's name, such as "Facebook Dating", for the prompts. */
-async function appNameOf(accountId: string, db: CustomShellDb): Promise<string> {
+async function appOf(accountId: string, db: CustomShellDb): Promise<DatingApp> {
   const [account] = await db.select({ app: dateAccounts.app }).from(dateAccounts).where(eq(dateAccounts.id, accountId)).limit(1)
-  if (!account) throw new Error("That profile is gone.")
-  return DATING_APP_WORDS[account.app].name
+  if (!account) throw new Error(appGoneWords())
+  return account.app
+}
+
+/** The app's name, such as "Facebook Dating", for the prompts. */
+async function appNameOf(accountId: string, db: CustomShellDb): Promise<string> {
+  return DATING_APP_WORDS[await appOf(accountId, db)].name
 }
 
 function wordsOf(error: unknown): string {
@@ -121,7 +135,7 @@ function wordsOf(error: unknown): string {
 /**
  * The flags a card shows by itself, without the AI. On Facebook Dating, 3 or
  * more mutual friends (part 11, "Pass at 3 or more"), and anyone the member
- * passed on another profile (part 15, "Passed there means pass here").
+ * passed on another app (part 15, "Passed there means pass here").
  */
 export function cardOwnFlags(
   card: { bio: string; photoIds: string[]; age: number | null; mutualFriends?: number | null; seenOnOutcome?: string | null },
@@ -150,23 +164,24 @@ export function isKnownPerson(card: { name: string; age: number | null }, people
 export const OVERRULED_EXAMPLES = 10
 
 /**
- * The member's last cards where they swiped against the AI: liked a card the
- * rule would pass, or passed one it would like, judged by the like line as it
- * is now. Cards the AI swiped, cards it would not read, people on the People I
+ * The member's last cards where they swiped against the AI, on every app,
+ * since the taste is one person's (Tyler, 23 Dec 2026): liked a card the rule
+ * would pass, or passed one it would like, judged by the like line its own
+ * app has now. Cards the AI swiped, cards it would not read, people on the People I
  * know list and sample cards are left out. Newest first.
  */
 export async function overruledCards(
-  accountId: string,
-  settings: Pick<DatingSettings, "likeAbove">,
+  rules: ReadonlyMap<string, Pick<DatingRules, "likeAbove">>,
   db: CustomShellDb,
   exceptId: string | null = null
 ): Promise<Array<OverruledCard & { id: string }>> {
+  if (!rules.size) return []
   const rows = await db
-    .select({ id: dateProfiles.id, swipe: dateProfiles.swipe, aiScore: dateProfiles.aiScore, aiFlags: dateProfiles.aiFlags, aiRead: dateProfiles.aiRead })
+    .select({ id: dateProfiles.id, accountId: dateProfiles.accountId, swipe: dateProfiles.swipe, aiScore: dateProfiles.aiScore, aiFlags: dateProfiles.aiFlags, aiRead: dateProfiles.aiRead })
     .from(dateProfiles)
     .where(
       and(
-        eq(dateProfiles.accountId, accountId),
+        inArray(dateProfiles.accountId, [...rules.keys()]),
         eq(dateProfiles.swipedBy, "member"),
         eq(dateProfiles.sample, false),
         isNotNull(dateProfiles.aiScore),
@@ -179,7 +194,8 @@ export async function overruledCards(
   for (const row of rows) {
     if (row.id === exceptId || row.swipe === "none" || row.aiFlags.includes("ai_declined") || row.aiFlags.some((flag) => ALWAYS_PASS.includes(flag) && flag !== "dealbreaker")) continue
     const liked = isLike(row.swipe)
-    if ((decideSwipe(row, settings) === "like") === liked) continue
+    const line = rules.get(row.accountId)
+    if (!line || (decideSwipe(row, line) === "like") === liked) continue
     examples.push({ id: row.id, score: row.aiScore as number, read: row.aiRead, liked })
     if (examples.length === OVERRULED_EXAMPLES) break
   }
@@ -252,7 +268,7 @@ export async function scoreCard(
   try {
     const photos = await photosForAi(card.userId, card.photoIds, db)
     const instagram = await photosForAi(card.userId, card.instagramPhotoIds, db)
-    const overruled = await overruledCards(card.accountId, settings, db, card.id)
+    const overruled = await overruledCards(await rulesByAccount(card, db), db, card.id)
     const question = {
       system: readCardSystem(settings, await appNameOf(card.accountId, db)),
       text: readCardText({ ...card, photos: photos.length, instagramPhotos: instagram.length }, overruled),
@@ -263,7 +279,7 @@ export async function scoreCard(
       label: `Reading ${card.name}'s card`,
     }
     let model: DatingModel = FIRST_LOOK_MODEL
-    let answer = await metered(card, "read-card", { profileId: card.id, look: "first" }, { ...question, model }, deps)
+    let answer = await metered(card, "read-card", { profileId: card.id, look: "first" }, { ...question, model }, deps, db)
     if (!answer.refused && Math.abs(answer.value.score - settings.likeAbove) <= SECOND_LOOK_WITHIN) {
       // The first look is paid for and is not saved: on a close card only Opus's score counts.
       const capNow = await aiSpendStopped(card, settings.spendCapDollars, db, now)
@@ -272,7 +288,7 @@ export async function scoreCard(
         return { status: "cap", words: capNow }
       }
       model = DATING_MODEL
-      answer = await metered(card, "read-card", { profileId: card.id, look: "second" }, { ...question, model }, deps)
+      answer = await metered(card, "read-card", { profileId: card.id, look: "second" }, { ...question, model }, deps, db)
     }
     if (answer.refused) {
       await db
@@ -319,7 +335,7 @@ export const SUPER_LIKE_SCORE = 95
  * Like or pass, from the score and the member's rule. No AI call: a score at
  * or above the member's number is a like, below is a pass, and a card that
  * hits a dealbreaker, is someone on the People I know list, has 3 or more
- * mutual friends or was passed on another profile is always a pass. A card
+ * mutual friends or was passed on another app is always a pass. A card
  * the AI has not read has no decision yet. Whether a like is a Super Like is
  * the loop's call, because it depends on the day.
  */
@@ -345,19 +361,20 @@ const LEARNED_SENDS = 10
 const PHONE_NUMBER = /\+?\d[\d\s().-]{6,}\d/
 
 /**
- * The member's last messages that were their own words, from other chats:
- * typed on the dashboard with no draft, or a draft they changed before
- * sending. One-word messages and anything with a phone number are left out.
+ * The member's last messages that were their own words, from other chats on
+ * every app, since the voice is one person's (Tyler, 23 Dec 2026): typed on
+ * the dashboard with no draft, or a draft they changed before sending.
+ * One-word messages and anything with a phone number are left out.
  * Tyler's choice, 18 Oct 2026, part 8 of "features/01-chats-and-replies".
  */
-export async function learnedSends(accountId: string, exceptMatchId: string | null, db: CustomShellDb): Promise<string[]> {
+export async function learnedSends(member: DatingMember, exceptMatchId: string | null, db: CustomShellDb): Promise<string[]> {
   const rows = await db
     .select({ text: dateMessages.text, draftText: dateMessages.draftText, matchId: dateMessages.matchId })
     .from(dateMessages)
     .innerJoin(dateMatches, eq(dateMatches.id, dateMessages.matchId))
     .where(
       and(
-        eq(dateMatches.accountId, accountId),
+        memberIsOwner(dateMatches, member),
         eq(dateMessages.direction, "out"),
         eq(dateMessages.sentBy, "member"),
         eq(dateMessages.status, "sent"),
@@ -415,20 +432,30 @@ function draftBlockedWords(match: MatchRow): string | null {
   return null
 }
 
+/**
+ * What this person told the member, one line each: in this chat, and in the
+ * chat with the same person on another app once the member said they are the
+ * same (part 15 of "features/09").
+ */
+async function factsAbout(match: MatchRow, db: CustomShellDb): Promise<string[]> {
+  const others = match.profileId ? await samePersonCards(match.profileId, db) : []
+  const chats = others.length ? await db.select({ facts: dateMatches.facts }).from(dateMatches).where(inArray(dateMatches.profileId, others)) : []
+  const lines = [match, ...chats].flatMap((chat) => chat.facts.filter((fact) => !fact.deleted).map((fact) => fact.text))
+  return [...new Set(lines)]
+}
+
 /** The chat as the AI is given it. Messages still on their way, or not sent, are left out. */
 async function conversationFor(match: MatchRow, db: CustomShellDb) {
   const messages = (await db.select().from(dateMessages).where(eq(dateMessages.matchId, match.id)).orderBy(asc(dateMessages.position))).filter(
     (message) => message.direction === "in" || message.status === "sent"
   )
   const [card] = match.profileId ? await db.select().from(dateProfiles).where(eq(dateProfiles.id, match.profileId)).limit(1) : []
-  return { messages, card: card ?? null, appName: await appNameOf(match.accountId, db) }
+  return { messages, card: card ?? null, appName: await appNameOf(match.accountId, db), facts: await factsAbout(match, db) }
 }
 
 function chatForAi(
   match: MatchRow,
-  messages: Array<typeof dateMessages.$inferSelect>,
-  card: typeof dateProfiles.$inferSelect | null,
-  appName: string,
+  { messages, card, appName, facts }: Awaited<ReturnType<typeof conversationFor>>,
   extra: Pick<ConversationForAi, "mode" | "notThis" | "tone" | "three" | "roughText">
 ): ConversationForAi {
   return {
@@ -436,7 +463,7 @@ function chatForAi(
     theirName: match.theirName,
     theirRead: card?.aiRead ?? [],
     theirCard: card ? cardLines(card) : [],
-    facts: match.facts.filter((fact) => !fact.deleted).map((fact) => fact.text),
+    facts,
     memberNote: match.memberNote,
     theirLikeComment: card?.theirComment ?? "",
     memberLikeComment: card?.likeComment ?? "",
@@ -464,7 +491,8 @@ async function askForDraft(
   chat: ConversationForAi,
   settings: DatingSettings,
   learned: string[],
-  deps: AiDeps
+  deps: AiDeps,
+  db: CustomShellDb
 ): Promise<{ refused: true } | { refused: false; answer: DraftAnswer }> {
   const emojiAllowed = settings.examples.some(usesEmoji)
   for (let tries = 0; tries < 2; tries += 1) {
@@ -480,7 +508,8 @@ async function askForDraft(
         effort: "medium",
         label: chat.mode === "tidy" ? `Tidying your reply to ${match.theirName}` : `Drafting a reply to ${match.theirName}`,
       },
-      deps
+      deps,
+      db
     )
     if (asked.refused) return { refused: true }
     const value = asked.value
@@ -535,7 +564,8 @@ export async function draftReply(
     await release({})
     return { status: "skipped", words: blocked }
   }
-  const { messages, card, appName } = await conversationFor(match, db)
+  const conversation = await conversationFor(match, db)
+  const { messages } = conversation
   const newest = messages[messages.length - 1]
   const mode = options.mode ?? (messages.length ? "reply" : "opener")
   if (mode === "reply" && !options.anyTurn && (!newest || newest.direction !== "in")) {
@@ -558,11 +588,11 @@ export async function draftReply(
     await release({})
     return { status: "cap", words: cap }
   }
-  const learned = settings.learnFromSends ? await learnedSends(match.accountId, match.id, db) : []
-  const chat = chatForAi(match, messages, card, appName, { mode, notThis, tone: options.tone ?? null, three: Boolean(options.three), roughText: "" })
+  const learned = settings.learnFromSends ? await learnedSends(match, match.id, db) : []
+  const chat = chatForAi(match, conversation, { mode, notThis, tone: options.tone ?? null, three: Boolean(options.three), roughText: "" })
 
   try {
-    const asked = await askForDraft(match, chat, settings, learned, deps)
+    const asked = await askForDraft(match, chat, settings, learned, deps, db)
     if (asked.refused) {
       await release({ aiError: "The AI would not write a reply to this conversation. Write it yourself." })
       return { status: "failed", words: "The AI would not write a reply to this conversation." }
@@ -642,7 +672,7 @@ export async function writeLikeComment(profileId: string, db: CustomShellDb = de
     return { status: "cap", words: cap }
   }
   const appName = await appNameOf(card.accountId, db)
-  const learned = settings.learnFromSends ? await learnedSends(card.accountId, null, db) : []
+  const learned = settings.learnFromSends ? await learnedSends(card, null, db) : []
   const chat: ConversationForAi = {
     appName,
     theirName: card.name,
@@ -675,7 +705,8 @@ export async function writeLikeComment(profileId: string, db: CustomShellDb = de
         effort: "medium",
         label: `Writing the comment for ${card.name}'s like`,
       },
-      deps
+      deps,
+      db
     )
     const text = !asked.refused && asked.value.kind === "draft" ? cleanDraft(asked.value.text, settings.examples.some(usesEmoji)) : ""
     if (!text || text.length > LIKE_COMMENT_MAX_CHARS || asked.refused) {
@@ -710,11 +741,11 @@ export async function tidyReply(
   const settings = await readDatingSettings(match.accountId, db)
   const cap = await aiSpendStopped(match, settings.spendCapDollars, db, now)
   if (cap) return { status: "cap", words: cap, text: "" }
-  const { messages, card, appName } = await conversationFor(match, db)
-  const learned = settings.learnFromSends ? await learnedSends(match.accountId, match.id, db) : []
-  const chat = chatForAi(match, messages, card, appName, { mode: "tidy", notThis: "", tone: null, three: false, roughText: words })
+  const conversation = await conversationFor(match, db)
+  const learned = settings.learnFromSends ? await learnedSends(match, match.id, db) : []
+  const chat = chatForAi(match, conversation, { mode: "tidy", notThis: "", tone: null, three: false, roughText: words })
   try {
-    const asked = await askForDraft(match, chat, settings, learned, deps)
+    const asked = await askForDraft(match, chat, settings, learned, deps, db)
     if (asked.refused || asked.answer.kind !== "draft") return { status: "failed", words: "The AI would not tidy this. Send it as you wrote it, or change it yourself.", text: "" }
     return { status: "done", words: "", text: asked.answer.text }
   } catch (error) {
@@ -785,7 +816,8 @@ export async function readChatNotes(
         effort: "low",
         label: `Reading ${match.theirName}'s chat for notes`,
       },
-      deps
+      deps,
+      db
     )
     if (asked.refused) {
       // Nothing to note is not a failure of the chat: it is marked read so it is not asked again.
@@ -859,7 +891,8 @@ export async function makeDateBrief(
         effort: "low",
         label: `Making the brief for your date with ${match.theirName}`,
       },
-      deps
+      deps,
+      db
     )
     const lines = asked.refused ? [] : asked.value.lines.map((line) => line.trim()).filter(Boolean).slice(0, 3)
     await db.update(dateMatches).set({ briefLines: lines, updatedAt: now }).where(eq(dateMatches.id, match.id))
@@ -872,9 +905,9 @@ export async function makeDateBrief(
 
 export type MatchAnswer = { matchId: string; theirName: string; why: string }
 
-/** Ask Date: a question about the member's matches, answered from the facts each told them. */
+/** Ask Date: a question about the member's matches on every app, answered from the facts each told them. */
 export async function askAboutMatches(
-  owner: SpendOwner,
+  member: DatingMember,
   question: string,
   db: CustomShellDb = defaultDb,
   now: Date = new Date(),
@@ -882,14 +915,14 @@ export async function askAboutMatches(
 ): Promise<MatchAnswer[]> {
   const words = question.trim()
   if (!words) throw new Error("Ask something first, such as who said they like hiking.")
-  const settings = await readDatingSettings(owner.accountId, db)
-  const cap = await aiSpendStopped(owner, settings.spendCapDollars, db, now)
+  const { spendCapDollars } = await readMemberSettings(member, db)
+  const cap = await memberSpendStopped(member, spendCapDollars, db, now)
   if (cap) throw new Error(cap)
   const matches = (
     await db
       .select({ id: dateMatches.id, theirName: dateMatches.theirName, facts: dateMatches.facts })
       .from(dateMatches)
-      .where(and(eq(dateMatches.accountId, owner.accountId), eq(dateMatches.sample, false), isNull(dateMatches.unmatchedAt)))
+      .where(and(memberIsOwner(dateMatches, member), eq(dateMatches.sample, false), isNull(dateMatches.unmatchedAt)))
       .orderBy(desc(dateMatches.lastMessageAt))
       .limit(200)
   )
@@ -897,7 +930,7 @@ export async function askAboutMatches(
     .filter((match) => match.facts.length)
   if (!matches.length) throw new Error("None of your matches has told you anything Date has noted yet, so there is nothing to search.")
   const asked = await metered(
-    owner,
+    member,
     "ask-matches",
     { matches: matches.length },
     {
@@ -908,7 +941,8 @@ export async function askAboutMatches(
       effort: "low",
       label: "Asking about your matches",
     },
-    deps
+    deps,
+    db
   )
   if (asked.refused) throw new Error("The AI would not answer that question.")
   const seen = new Set<string>()
@@ -964,7 +998,8 @@ export async function reviewOwnProfile(
         effort: "medium",
         label: "Reviewing your profile",
       },
-      deps
+      deps,
+      db
     )
     if (answer.refused) throw new Error("The AI would not review this profile.")
     const { photoOrder, bio, notes } = answer.value

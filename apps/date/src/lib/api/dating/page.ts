@@ -7,7 +7,7 @@ import { datingErrorMessage } from "@/lib/dating/errors"
 import { LEAD_TABS } from "@/lib/dating/leads"
 import { PAGE_MAX_LENGTH, type StoredPage } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
-import { requestAccount } from "@/server/dating/accounts"
+import { requestMember } from "@/server/dating/members"
 import {
   getDatingPage,
   getDatingSections,
@@ -24,9 +24,9 @@ import { userGet, userPost } from "@/server/guards"
 
 /**
  * The Dating dashboard's left page and Overview's widget layout (task
- * "features/07-three-panel-design"). Every one is behind sign-in and acts on
- * the open profile the server keeps for the member, never on an id sent from
- * the browser.
+ * "features/07-three-panel-design"), one per member for every app. Every one
+ * is behind sign-in and acts on the signed-in member's own, never on an id
+ * sent from the browser.
  */
 
 /** The left page and the Dashboards block's hidden rows and order. */
@@ -36,8 +36,8 @@ const loadPageFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }): Promise<DatingPageRead> =>
     inWords(async () => {
-      const account = await requestAccount(context.user.id)
-      const [page, sections] = await Promise.all([getDatingPage(account), getDatingSections(account)])
+      const member = await requestMember(context.user.id)
+      const [page, sections] = await Promise.all([getDatingPage(member), getDatingSections(member)])
       return { page, sections }
     })
   )
@@ -47,7 +47,7 @@ const savePageFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ body: z.string().max(PAGE_MAX_LENGTH) }))
   .handler(async ({ data, context }) =>
     inWords(async () => {
-      await saveDatingPageBody(await requestAccount(context.user.id), data.body)
+      await saveDatingPageBody(await requestMember(context.user.id), data.body)
       return { saved: true }
     })
   )
@@ -57,7 +57,7 @@ const setLockFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ locked: z.boolean() }))
   .handler(async ({ data, context }) =>
     inWords(async () => {
-      await setDatingPageLock(await requestAccount(context.user.id), data.locked)
+      await setDatingPageLock(await requestMember(context.user.id), data.locked)
       return { locked: data.locked }
     })
   )
@@ -69,14 +69,14 @@ const setCoverFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     inWords(async () => {
       const cover = { coverUrl: data.coverUrl || null, coverImages: data.coverImages }
-      await setDatingPageCover(await requestAccount(context.user.id), cover)
+      await setDatingPageCover(await requestMember(context.user.id), cover)
       return cover
     })
   )
 
 const loadWidgetsFn = createServerFn({ method: "GET" })
   .middleware([userGet])
-  .handler(async ({ context }): Promise<WidgetLayout> => inWords(async () => getDatingWidgets(await requestAccount(context.user.id))))
+  .handler(async ({ context }): Promise<WidgetLayout> => inWords(async () => getDatingWidgets(await requestMember(context.user.id))))
 
 const spot = z.enum(DATING_WIDGET_IDS as [string, ...string[]]).nullable()
 const row = z.object({ columns: z.number().int().min(0).max(4), spots: z.array(spot).max(4) })
@@ -85,7 +85,7 @@ const saveWidgetsFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ top: row, bottom: row }))
   .handler(async ({ data, context }): Promise<WidgetLayout> =>
-    inWords(async () => saveDatingWidgets(await requestAccount(context.user.id), data))
+    inWords(async () => saveDatingWidgets(await requestMember(context.user.id), data))
   )
 
 const sectionList = z.array(z.enum(LEAD_TABS)).max(LEAD_TABS.length)
@@ -93,12 +93,12 @@ const sectionList = z.array(z.enum(LEAD_TABS)).max(LEAD_TABS.length)
 const saveHiddenFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ hidden: sectionList }))
-  .handler(async ({ data, context }) => inWords(async () => saveDatingHiddenSections(await requestAccount(context.user.id), data.hidden)))
+  .handler(async ({ data, context }) => inWords(async () => saveDatingHiddenSections(await requestMember(context.user.id), data.hidden)))
 
 const saveOrderFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ order: sectionList }))
-  .handler(async ({ data, context }) => inWords(async () => saveDatingSectionOrder(await requestAccount(context.user.id), data.order)))
+  .handler(async ({ data, context }) => inWords(async () => saveDatingSectionOrder(await requestMember(context.user.id), data.order)))
 
 /** The left page and the Dashboards block's hidden rows and order, together. */
 export function loadDatingPage() {

@@ -4,10 +4,10 @@ How the score learns from the member, what it costs, when swiping runs, and what
 
 ## Learning from the member's swipes
 
-- **An overruled card** is one the member liked when the rule would pass it, or passed when it would like it. The like line as it is now decides, so moving the line changes which cards count.
+- **An overruled card** is one the member liked when the rule would pass it, or passed when it would like it. The like line its app has now decides, so moving the line changes which cards count. Swipes on every app count, because the taste is one person's.
 - **The AI sees the last 10** each time it scores a card, as their short read, their score and "the member liked it" or "passed it". No photos, to keep the cost down, about a cent a card more (`overruledCards` in `src/server/dating/ai.ts`).
 - **Left out**: cards the AI swiped, cards it would not read, people on the People I know list, and samples.
-- **The Swiping section of the dashboard's phone panel says** "Learning from 7 of your swipes".
+- **The AI card of the dashboard's phone panel says** "Learning from 7 of your swipes".
 
 ## Two looks at a card
 
@@ -28,14 +28,14 @@ How the score learns from the member, what it costs, when swiping runs, and what
 
 ## The swiping schedule
 
-One window every day, set in the Dating settings as "Swipe every day from" and "Until", on the phone's own clock. Empty means no schedule.
+One window every day for each app, set under its Rules in the Dating settings as "Swipe every day from" and "Until", on the phone's own clock. Empty means no schedule.
 
 - **Inside the window the schedule starts the loop once**, when the phone is here, paired, in control, not stopped on a Tinder screen, and the cap has room. The Swiping card says "started by the schedule".
 - **It never resumes a stop screen.** Out of likes, a ban and the rest still need Resume.
 - **An hour's swipes running out** ends the loop as before, and the schedule starts it again once the limit allows, inside the window. A phone that went away gets it started again once it is back.
 - **Anything else that ends it holds until the next day**: Stop pressed inside the window, a failed walk, Tinder having nobody new, the daily limit, the cap.
 - **At the window's end** the schedule stops any loop that started inside the window, by the schedule or by hand, saying "Schedule: swiping ends at 22:00". A loop started by hand outside the window is left alone.
-- The state is on `date_phones`: who started the loop, the window the schedule last started or Stop held, and when a limit allows it again (`scheduleStep` in `src/server/dating/worker.ts`).
+- The state is on the app's row, `date_accounts`: who started the loop, the window the schedule last started or Stop held, and when a limit allows it again (`scheduleStep` in `src/server/dating/worker.ts`).
 
 ## Tinder's own filters
 
@@ -59,6 +59,6 @@ One window every day, set in the Dating settings as "Swipe every day from" and "
 
 ## What a match costs
 
-- **The dashboard's AI spend section shows this month's AI spend per match and per date**, such as "$4.20 for 3 matches, $1.40 a match". A month with none says "no matches yet" instead of dividing by zero.
+- **Overview's AI spend widget shows this month's AI spend per match and per date**, such as "$4.20 for 3 matches, $1.40 a match". A month with none says "no matches yet" instead of dividing by zero.
 - **This month** is the meter's own, from the 1st in UTC. Matches count by when they matched, dates by when they said yes. Samples are left out.
 - **The dollars are estimates** until a real AI call goes through (`spend.md`).

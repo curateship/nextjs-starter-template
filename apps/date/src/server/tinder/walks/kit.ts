@@ -261,7 +261,7 @@ export function walkKit(ctx: WalkContext) {
     },
 
     /**
-     * Brings the profile's app to the front and onto its dating screens: for
+     * Brings the walk's app to the front and onto its dating screens: for
      * Tinder its cards, for Facebook the Dating part of the app. Not installed
      * stops the profile; another app still in front after a second look
      * fails the walk.

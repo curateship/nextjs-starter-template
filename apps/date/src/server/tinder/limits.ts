@@ -19,11 +19,11 @@ import { dateMatches, dateMessages, dateProfiles } from "./schema"
  * swipes a day and 20 an hour, 8 to 20 seconds apart, whatever the settings
  * say, because a ban there loses the whole Facebook account.
  *
- * Every count is the profile's own, so two profiles on one phone each keep
- * their own limits (part 2 of "facebook/01").
+ * Every count is one app's own, so two apps on one phone each keep their own
+ * limits (part 2 of "facebook/01").
  */
 
-/** Whose limits these are: the profile, its app, and its phone's clock. */
+/** Whose limits these are: the app's account, the app, and its phone's clock. */
 export type LimitOwner = { accountId: string; app: DatingApp; timeZone: string }
 
 /** The walks that swipe a card, and so count against the swipe limits. */
@@ -37,7 +37,7 @@ function swipeGap(app: DatingApp): { min: number; max: number } {
   return app === "facebook" ? FACEBOOK_PACE.gapMs : SWIPE_GAP_MS
 }
 
-/** The swipes allowed a day and an hour on this profile: its settings, never over Facebook's pace on Facebook. */
+/** The swipes allowed a day and an hour on this app: its Rules, never over Facebook's pace on Facebook. */
 export function swipeLimits(app: DatingApp, settings: Pick<DatingSettings, "swipesPerDay" | "swipesPerHour">): { perDay: number; perHour: number } {
   if (app !== "facebook") return { perDay: settings.swipesPerDay, perHour: settings.swipesPerHour }
   return { perDay: Math.min(settings.swipesPerDay, FACEBOOK_PACE.swipesPerDay), perHour: Math.min(settings.swipesPerHour, FACEBOOK_PACE.swipesPerHour) }
@@ -89,7 +89,7 @@ export function phoneMidnight(timeZone: string, now: Date): Date {
   return new Date(now.getTime() - intoDay)
 }
 
-/** Swipes on this profile since midnight on its phone's clock. */
+/** Swipes on this app since midnight on its phone's clock. */
 export async function swipesToday(owner: Pick<LimitOwner, "accountId" | "timeZone">, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
@@ -120,7 +120,7 @@ export function swipeGapAfter(profileId: string, app: DatingApp): number {
   return Math.round(gap.min + draw * (gap.max - gap.min))
 }
 
-/** Swipes on this profile in the last hour, and the latest one. */
+/** Swipes on this app in the last hour, and the latest one. */
 export async function recentSwipes(
   accountId: string,
   db: CustomShellDb = defaultDb,
@@ -146,7 +146,7 @@ export async function recentSwipes(
   }
 }
 
-/** Messages of ours that went, or are going, from this profile in the last hour, and the oldest of them. */
+/** Messages of ours that went, or are going, from this app in the last hour, and the oldest of them. */
 export async function recentMessages(
   accountId: string,
   db: CustomShellDb = defaultDb,
@@ -170,7 +170,7 @@ export async function recentMessages(
 }
 
 /**
- * Whether a walk may run for this profile now, or the limit that stops it in
+ * Whether a walk may run for this app now, or the limit that stops it in
  * words, with when it is allowed again. Quiet hours stop every walk; the
  * daily and hourly numbers stop swipes, the hourly one sends; the gap only
  * delays a swipe.

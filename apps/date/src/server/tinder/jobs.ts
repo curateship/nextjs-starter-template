@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, lt, sql } from "drizzle-orm"
 
-import { DATING_APP_WORDS, PROFILE_PAUSED_WORDS, stopReasonWords, WALK_KINDS, type DatingApp, type WalkKind } from "@/lib/dating/options"
+import { appGoneWords, DATING_APP_WORDS, noPhoneWords, pausedRefusal, stopReasonWords, WALK_KINDS, type DatingApp, type WalkKind } from "@/lib/dating/options"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { FACEBOOK_SCREENS } from "@/server/facebook/screen-words"
@@ -9,6 +9,7 @@ import { addStepPictures, callPhone, forgetWalkScreenshots, PhoneActionError } f
 import { cancelPhoneActions } from "@/server/phone/link"
 import { keepPicture } from "@/server/phone/pictures"
 import { datePhoneActions, datePhones } from "@/server/phone/schema"
+import { pauseOn } from "@/server/dating/members"
 import { dateAccounts } from "@/server/dating/schema"
 import { readDatingSettings } from "@/server/dating/settings"
 
@@ -28,11 +29,11 @@ import { FrozenError, StopScreenError, walkKit, WalkError, type PhoneDriver, typ
  * nowhere else; the shell's background pass hands each phone its oldest
  * waiting walk, one at a time, and runs it.
  *
- * A walk belongs to a profile, and the profile's app decides which walks it
+ * A walk belongs to one of the member's apps, which decides which walks it
  * has and how its screens look: Tinder's here, Facebook Dating's in
- * `src/server/facebook/` (task "facebook/01"). Two profiles can share one
- * phone; the phone still runs one walk at a time, but a stop screen, the
- * limits and the loop are each profile's own (part 2).
+ * `src/server/facebook/` (task "facebook/01"). Two apps can share one phone;
+ * the phone still runs one walk at a time, but a stop screen, the limits and
+ * the loop are each app's own (part 2).
  *
  * A walk is run apart from the pass, so a card that takes a minute to read
  * never holds up the shell's emails and automations. The walk row's lease is
@@ -65,12 +66,12 @@ const APPS: Record<DatingApp, { screens: AppScreens | null; walks: Partial<Recor
   facebook: { screens: FACEBOOK_SCREENS, walks: FACEBOOK_WALKS },
 }
 
-/** Whether the profile's app has this walk. */
+/** Whether the app has this walk. */
 export function appHasWalk(app: DatingApp, kind: WalkKind): boolean {
   return Boolean(APPS[app].walks[kind])
 }
 
-/** A paused profile may still have Facebook Dating's break set, which is what Pause asks for (part 22). */
+/** A paused app may still have Facebook Dating's break set, which is what Pause asks for (part 22). */
 const ALLOWED_WHILE_PAUSED: readonly WalkKind[] = ["set-break"]
 
 /** How long a walk may go between steps before it counts as dropped. Longer than one step's longest wait. */
@@ -78,7 +79,7 @@ const LEASE_MS = 5 * 60_000
 
 export type WalkRequest = {
   userId: string
-  /** The profile whose walk it is, which must run on this phone. */
+  /** The app's account whose walk it is, which must run on this phone. */
   accountId: string
   phoneId: string
   kind: WalkKind
@@ -88,9 +89,9 @@ export type WalkRequest = {
 
 /**
  * Whether a walk may go on this phone's list now, refused in words for a
- * walk the profile's app does not have, a paused profile, a phone that is not
- * the profile's, not paired or switched off, a profile stopped on one of its
- * app's screens, and a walk a limit stops right now. The few seconds between
+ * walk the app does not have, a paused app, a phone that is not the app's,
+ * not paired or switched off, an app stopped on one of its own screens, and a
+ * walk a limit stops right now. The few seconds between
  * swipes are not a refusal: a swipe waits its turn on the list. Returns the
  * phone.
  */
@@ -107,16 +108,17 @@ export async function checkWalkAllowed(
       .where(and(eq(datePhones.id, request.phoneId), eq(datePhones.userId, request.userId)))
       .limit(1),
     db
-      .select({ phoneId: dateAccounts.phoneId, pausedAt: dateAccounts.pausedAt, app: dateAccounts.app, stoppedReason: dateAccounts.stoppedReason })
+      .select({ phoneId: dateAccounts.phoneId, app: dateAccounts.app, stoppedReason: dateAccounts.stoppedReason })
       .from(dateAccounts)
       .where(and(eq(dateAccounts.id, request.accountId), eq(dateAccounts.userId, request.userId)))
       .limit(1),
   ])
   if (!phone) throw new Error("That phone does not exist.")
-  if (!account) throw new Error("That profile is gone.")
+  if (!account) throw new Error(appGoneWords())
   if (!appHasWalk(account.app, request.kind)) throw new Error(`Date does not do that on ${DATING_APP_WORDS[account.app].name}.`)
-  if (account.phoneId !== phone.id) throw new Error(`${phone.name} is not this profile's phone.`)
-  if (account.pausedAt && !ALLOWED_WHILE_PAUSED.includes(request.kind)) throw new Error(PROFILE_PAUSED_WORDS)
+  if (account.phoneId !== phone.id) throw new Error(`${phone.name} is not the phone ${DATING_APP_WORDS[account.app].name} runs on.`)
+  const paused = ALLOWED_WHILE_PAUSED.includes(request.kind) ? null : await pauseOn(request.accountId, db)
+  if (paused) throw new Error(pausedRefusal(paused))
   if (!phone.keyEncrypted) throw new Error(`${phone.name} is not paired. Pair it in the dashboard's Phone panel first.`)
   if (!phone.inControl) throw new Error(`Date is switched off for ${phone.name}. Switch it on in the dashboard's Phone panel first.`)
   if (account.stoppedReason) {
@@ -170,8 +172,8 @@ type WalkRow = typeof dateWalks.$inferSelect
 
 /**
  * Takes the phone's oldest waiting walk, when none is running on it, in one
- * statement, so two processes never run the same walk. A walk whose profile
- * is paused or stopped, or that a limit stops now, is cancelled with the
+ * statement, so two processes never run the same walk. A walk whose app is
+ * paused or stopped, or that a limit stops now, is cancelled with the
  * reason, except a swipe waiting out the few seconds between swipes, which
  * waits.
  */
@@ -187,11 +189,11 @@ export async function claimNextWalk(phoneId: string, db: CustomShellDb = default
     const [phone] = await db.select().from(datePhones).where(eq(datePhones.id, phoneId)).limit(1)
     if (!phone || !phone.keyEncrypted || !phone.inControl) return null
     const [account] = await db.select().from(dateAccounts).where(eq(dateAccounts.id, next.accountId)).limit(1)
-    const settings = await readDatingSettings(next.accountId, db)
+    const [settings, paused] = await Promise.all([readDatingSettings(next.accountId, db), ALLOWED_WHILE_PAUSED.includes(next.kind) ? null : pauseOn(next.accountId, db)])
     const refusal = !account
-      ? { limit: "gone" as const, words: "The profile is gone." }
-      : account.pausedAt && !ALLOWED_WHILE_PAUSED.includes(next.kind)
-        ? { limit: "paused" as const, words: PROFILE_PAUSED_WORDS }
+      ? { limit: "gone" as const, words: appGoneWords() }
+      : paused
+        ? { limit: "paused" as const, words: pausedRefusal(paused) }
         : account.stoppedReason
           ? { limit: "stopped" as const, words: `${stopReasonWords(account.stoppedReason, account.app)}, so this was not done.` }
           : await walkRefusal({ accountId: account.id, app: account.app, timeZone: phone.timeZone }, next.kind, settings, db, now)
@@ -293,14 +295,14 @@ export async function runWalk(walk: WalkRow, db: CustomShellDb = defaultDb, opti
     let shot: Buffer | null = kit.lastSeen?.shot ?? null
     if (error instanceof StopScreenError && error.reason === "left_dating") {
       // Tyler, 22 Oct 2026, "Stop until Resume": a step that left Dating stops everything on the phone,
-      // so every profile on it stops, each until its own Resume.
+      // so every app on it stops, each until its own Resume.
       const onPhone = await db.select({ id: dateAccounts.id, userId: dateAccounts.userId, app: dateAccounts.app }).from(dateAccounts).where(eq(dateAccounts.phoneId, phone.id))
-      for (const profile of onPhone) await stopProfileForScreen({ ...profile, phoneId: phone.id }, error, db, clock())
+      for (const each of onPhone) await stopAppForScreen({ ...each, phoneId: phone.id }, error, db, clock())
       words = `${stopReasonWords(error.reason, account.app)}. Everything on the phone has stopped until you click Resume in the dashboard's Phone panel.`
       shot = null
     } else if (error instanceof StopScreenError) {
-      await stopProfileForScreen({ id: walk.accountId, userId: walk.userId, app: account.app, phoneId: phone.id }, error, db, clock())
-      words = `${stopReasonWords(error.reason, account.app)}. Everything for this profile has stopped until you click Resume in the dashboard's Phone panel.`
+      await stopAppForScreen({ id: walk.accountId, userId: walk.userId, app: account.app, phoneId: phone.id }, error, db, clock())
+      words = `${stopReasonWords(error.reason, account.app)}. Everything on ${DATING_APP_WORDS[account.app].name} has stopped until you click Resume in the dashboard's Phone panel.`
       shot = null
     } else if (error instanceof FrozenError) {
       words = kit.committed
@@ -347,7 +349,7 @@ async function keepFailurePicture(walk: WalkRow, shot: Buffer, db: CustomShellDb
 /**
  * What a finished walk leads to: a chat list with changed conversations has
  * each one read; a check after an update marks the version checked; Facebook
- * Dating's break, read back, is kept on the profile.
+ * Dating's break, read back, is kept on the app's account.
  */
 async function followUp(walk: WalkRow, result: Record<string, unknown>, db: CustomShellDb, now: Date): Promise<void> {
   if (walk.kind === "check-labels" && typeof result.version === "string") {
@@ -372,13 +374,12 @@ async function followUp(walk: WalkRow, result: Record<string, unknown>, db: Cust
 }
 
 /**
- * A stop screen: the profile stops doing anything until Resume. Its loop is
+ * A stop screen: the app stops doing anything until Resume. Its loop is
  * switched off, its walks waiting are cancelled, what was waiting on the
  * phone for it is called off, and the screen is kept so the dashboard's Phone
- * panel shows what the app said. Another profile on the same phone carries
- * on.
+ * panel shows what the app said. Another app on the same phone carries on.
  */
-async function stopProfileForScreen(
+async function stopAppForScreen(
   account: { id: string; userId: string; app: DatingApp; phoneId: string },
   stop: StopScreenError,
   db: CustomShellDb = defaultDb,
@@ -407,7 +408,7 @@ async function stopProfileForScreen(
       updatedAt: now,
     })
     .where(eq(dateAccounts.id, account.id))
-  await cancelProfileWalks(account.id, `${words}, so this was not done.`, db, now)
+  await cancelAppWalks(account.id, `${words}, so this was not done.`, db, now)
   await cancelPhoneActions(account.phoneId, `${words}.`, db, now)
 }
 
@@ -421,8 +422,8 @@ function outOfLikesWaitWords(words: string, app: DatingApp): string {
   return `${DATING_APP_WORDS[app].name} gives likes again in about ${parts.filter(Boolean).join(" ")}.`
 }
 
-/** Cancels every walk still waiting for one profile, with the reason. A send that never ran is marked not sent. */
-export async function cancelProfileWalks(accountId: string, reason: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+/** Cancels every walk still waiting for one app, with the reason. A send that never ran is marked not sent. */
+export async function cancelAppWalks(accountId: string, reason: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
   const cancelled = await db
     .update(dateWalks)
     .set({ status: "cancelled", error: reason, finishedAt: now })
@@ -432,21 +433,21 @@ export async function cancelProfileWalks(accountId: string, reason: string, db: 
 }
 
 /**
- * Resume in the dashboard's Phone panel: the profile's stop is cleared and
+ * Resume in the dashboard's Phone panel: the app's stop is cleared and
  * the app is looked at again at once. If the same screen is still there, it
  * stops again, with how long the app says is left. A stop for buttons that
  * went missing after an update runs the check again instead (part 7). The
  * app's distance and ages are set again from Date's on the next pass after
  * that.
  */
-export async function resumeProfile(
-  account: { id: string; userId: string; phoneId: string | null },
+export async function resumeApp(
+  account: { id: string; userId: string; app: DatingApp; phoneId: string | null },
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ): Promise<string> {
-  if (!account.phoneId) throw new Error("No phone is paired for this profile yet. Pair one in the dashboard's Phone panel first.")
+  if (!account.phoneId) throw new Error(noPhoneWords(account.app))
   const [before] = await db.select().from(dateAccounts).where(and(eq(dateAccounts.id, account.id), eq(dateAccounts.userId, account.userId))).limit(1)
-  if (!before) throw new Error("That profile is gone.")
+  if (!before) throw new Error(appGoneWords(account.app))
   const [phone] = await db.select().from(datePhones).where(and(eq(datePhones.id, account.phoneId), eq(datePhones.userId, account.userId))).limit(1)
   if (!phone) throw new Error("That phone does not exist.")
   await db
@@ -506,7 +507,7 @@ export async function runWalkList(db: CustomShellDb = defaultDb, now: Date = new
   return started
 }
 
-/** Whether a phone has a walk running or waiting, for any of its profiles. */
+/** Whether a phone has a walk running or waiting, for any app on it. */
 export async function phoneIsBusy(phoneId: string, db: CustomShellDb = defaultDb): Promise<boolean> {
   const [busy] = await db
     .select({ id: dateWalks.id })

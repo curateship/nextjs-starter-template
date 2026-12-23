@@ -7,14 +7,13 @@ import {
   PHONE_AWAY_MS,
   PHONE_CHECK_IN_SECONDS,
   PHONE_CLOCK_WINDOW_SECONDS,
-  type DatingApp,
   type PhoneActionKind,
   type PhoneActionStatus,
-  type StopReason,
 } from "@/lib/dating/options"
 import { decryptSecret, encryptSecret } from "@/server/auth/encryption"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
+import { memberIsOwner, type DatingMember } from "@/server/dating/members"
 import { dateAccounts } from "@/server/dating/schema"
 
 import { deletePictures, keepPicture } from "./pictures"
@@ -49,9 +48,9 @@ export class PhoneRefusal extends Error {
  * kept. A million codes, each good once for ten minutes, and the pairing
  * address allows ten tries in fifteen minutes from one address.
  *
- * The code is made for one profile. A profile that already has a phone pairs
- * that phone again, keeping its history; one with none gets a new phone when
- * the code is used.
+ * The code is made for one app. An app that already has a phone pairs that
+ * phone again, keeping its history; one with none gets a new phone when the
+ * code is used.
  */
 export async function createPairingCode(
   account: { id: string; userId: string; workspaceId: string; phoneId: string | null },
@@ -91,7 +90,7 @@ export type PairInput = { code: string; model: string; android: string; appVersi
  * Swaps a code for the phone's key. The code is spent in the same statement
  * that checks it, so two phones racing with one code cannot both win. The key
  * goes back once, in this answer, and is kept encrypted. The phone becomes
- * the phone of the profile the code was made for.
+ * the phone of the app the code was made for.
  */
 export async function pairPhone(
   input: PairInput,
@@ -157,56 +156,28 @@ export async function pairPhone(
   return { phoneId, key }
 }
 
-/** The paired phone becomes its profile's. */
+/** The paired phone becomes its app's. */
 async function giveToAccount(accountId: string, phoneId: string, db: CustomShellDb, now: Date): Promise<void> {
   await db.update(dateAccounts).set({ phoneId, updatedAt: now }).where(eq(dateAccounts.id, accountId))
 }
 
 /**
- * A second profile on a phone that is already paired (part 2 of
- * "facebook/01"): a Facebook profile joins the phone a Tinder profile runs
- * on, with no new code, because the phone already has its key. Refused for a
- * phone that is not the member's or not paired, one that already carries a
- * profile of this app, or one whose other profile's swiping hours share an
- * hour with this one's (checked by the caller, which knows the settings).
+ * A second app on a phone that is already paired (part 2 of "facebook/01"):
+ * Facebook Dating joins the phone Tinder runs on, with no new code, because
+ * the phone already has its key. Refused for a phone that is not the member's
+ * or not paired, and by the caller, which knows the Rules, for one whose
+ * other app's swiping hours share an hour with this one's.
  */
 export async function shareAPhone(
-  account: { id: string; userId: string; workspaceId: string; app: DatingApp; phoneId: string | null },
+  account: DatingMember & { id: string; phoneId: string | null },
   phoneId: string,
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ): Promise<void> {
-  if (account.phoneId) throw new Error("This profile already has a phone.")
-  const phone = await ownPhone(account.userId, phoneId, db)
-  // A phone of the member's on another site is not offered here, and is refused the same as one that is not theirs.
-  if (phone.workspaceId !== account.workspaceId) throw new Error("That phone does not exist.")
+  if (account.phoneId) throw new Error("That app already has a phone.")
+  const phone = await ownPhone(account, phoneId, db)
   if (!phone.keyEncrypted) throw new Error(`${phone.name} is not paired. Pair it with a code first.`)
-  const [same] = await db
-    .select({ name: dateAccounts.name })
-    .from(dateAccounts)
-    .where(and(eq(dateAccounts.phoneId, phone.id), eq(dateAccounts.app, account.app)))
-    .limit(1)
-  if (same) throw new Error(`${phone.name} already runs a profile of this app (${same.name}). A phone carries one of each.`)
   await giveToAccount(account.id, phone.id, db, now)
-}
-
-/** The member's paired phones another profile could share, for the Phone panel's "Use a phone you already paired". */
-export async function phonesToShare(
-  account: { userId: string; workspaceId: string; app: DatingApp },
-  db: CustomShellDb = defaultDb
-): Promise<Array<{ id: string; name: string }>> {
-  const phones = await db
-    .select({ id: datePhones.id, name: datePhones.name, keyEncrypted: datePhones.keyEncrypted })
-    .from(datePhones)
-    .where(and(eq(datePhones.userId, account.userId), eq(datePhones.workspaceId, account.workspaceId)))
-    .orderBy(asc(datePhones.createdAt))
-  if (!phones.length) return []
-  const taken = await db
-    .select({ phoneId: dateAccounts.phoneId })
-    .from(dateAccounts)
-    .where(and(inArray(dateAccounts.phoneId, phones.map((phone) => phone.id)), eq(dateAccounts.app, account.app)))
-  const busy = new Set(taken.map((row) => row.phoneId))
-  return phones.filter((phone) => phone.keyEncrypted && !busy.has(phone.id)).map((phone) => ({ id: phone.id, name: phone.name }))
 }
 
 export type VerifiedPhone = { id: string; userId: string; workspaceId: string; key: string }
@@ -474,7 +445,7 @@ export function phoneIsHere(lastSeenAt: Date | null, now: Date = new Date()): bo
   return Boolean(lastSeenAt && now.getTime() - lastSeenAt.getTime() < PHONE_AWAY_MS)
 }
 
-/** The phone as the dashboard's Phone panel shows it for one profile: the phone itself, and that profile's loop and stop. */
+/** One phone as the dashboard's Phone panel shows it. What runs on it is each app's own (`AppView` in `src/server/dating/dashboard.ts`). */
 export type PhoneView = {
   id: string
   name: string
@@ -494,25 +465,9 @@ export type PhoneView = {
   facebookInFront: boolean
   inControl: boolean
   phoneSwitchOn: boolean
-  running: boolean
-  runningSince: Date | null
-  /** Who started the loop running now: the member's Start, or the swiping schedule. */
-  startedBy: "member" | "schedule" | null
-  stopWhy: string
-  stopWhyAt: Date | null
-  stoppedReason: StopReason | null
-  stoppedAt: Date | null
-  stoppedWords: string
-  stoppedPictureId: string | null
 }
 
-/** The open profile's part of the Phone panel: its loop and its stop. */
-export type ProfileLoop = Pick<
-  typeof dateAccounts.$inferSelect,
-  "running" | "runningSince" | "startedBy" | "stopWhy" | "stopWhyAt" | "stoppedReason" | "stoppedAt" | "stoppedWords" | "stoppedPictureId"
->
-
-export function phoneView(row: typeof datePhones.$inferSelect, loop: ProfileLoop, now: Date = new Date()): PhoneView {
+export function phoneView(row: typeof datePhones.$inferSelect, now: Date = new Date()): PhoneView {
   return {
     id: row.id,
     name: row.name,
@@ -531,28 +486,19 @@ export function phoneView(row: typeof datePhones.$inferSelect, loop: ProfileLoop
     facebookInFront: row.facebookInFront,
     inControl: row.inControl,
     phoneSwitchOn: row.phoneSwitchOn,
-    running: loop.running,
-    runningSince: loop.runningSince,
-    startedBy: loop.startedBy ?? null,
-    stopWhy: loop.stopWhy,
-    stopWhyAt: loop.stopWhyAt,
-    stoppedReason: loop.stoppedReason,
-    stoppedAt: loop.stoppedAt,
-    stoppedWords: loop.stoppedWords,
-    stoppedPictureId: loop.stoppedPictureId,
   }
 }
 
-/** One of this member's phones, or a refusal. */
+/** One of this member's phones on this site, or a refusal. Another member's is refused in the same words. */
 export async function ownPhone(
-  userId: string,
+  member: DatingMember,
   phoneId: string,
   db: CustomShellDb = defaultDb
 ): Promise<typeof datePhones.$inferSelect> {
   const [phone] = await db
     .select()
     .from(datePhones)
-    .where(and(eq(datePhones.id, phoneId), eq(datePhones.userId, userId)))
+    .where(and(eq(datePhones.id, phoneId), memberIsOwner(datePhones, member)))
     .limit(1)
   if (!phone) throw new Error("That phone does not exist.")
   return phone
@@ -571,8 +517,8 @@ export async function cancelPhoneActions(
     .where(and(eq(datePhoneActions.phoneId, phoneId), inArray(datePhoneActions.status, ["waiting", "running"])))
 }
 
-/** Every profile on a phone stops its loop, with the reason, when the phone itself goes or is switched off. */
-async function stopProfilesOnPhone(phoneId: string, why: string, db: CustomShellDb, now: Date): Promise<void> {
+/** Every app on a phone stops its loop, with the reason, when the phone itself goes or is switched off. */
+async function stopAppsOnPhone(phoneId: string, why: string, db: CustomShellDb, now: Date): Promise<void> {
   await db
     .update(dateAccounts)
     .set({ running: false, stopWhy: why, stopWhyAt: now, updatedAt: now })
@@ -581,12 +527,12 @@ async function stopProfilesOnPhone(phoneId: string, why: string, db: CustomShell
 
 /**
  * Cancels the phone's key at once. Every message it sends from now on is
- * refused and every action waiting for it is cancelled, and every profile on
- * it stops. The phone's record, its history and what it read stay; Pair
+ * refused and every action waiting for it is cancelled, and every app on it
+ * stops. The phone's record, its history and what it read stay; Pair
  * again gives it a new key.
  */
 export async function unpairPhone(
-  userId: string,
+  member: DatingMember,
   phoneId: string,
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
@@ -594,10 +540,10 @@ export async function unpairPhone(
   const [phone] = await db
     .update(datePhones)
     .set({ keyEncrypted: null, updatedAt: now })
-    .where(and(eq(datePhones.id, phoneId), eq(datePhones.userId, userId)))
+    .where(and(eq(datePhones.id, phoneId), memberIsOwner(datePhones, member)))
     .returning({ id: datePhones.id })
   if (!phone) throw new Error("That phone does not exist.")
-  await stopProfilesOnPhone(phoneId, "The phone was unpaired.", db, now)
+  await stopAppsOnPhone(phoneId, "The phone was unpaired.", db, now)
   await cancelPhoneActions(phoneId, "The phone was unpaired.", db, now)
 }
 
@@ -607,7 +553,7 @@ export async function unpairPhone(
  * stops. On again, nothing restarts by itself.
  */
 export async function setInControl(
-  userId: string,
+  member: DatingMember,
   phoneId: string,
   on: boolean,
   db: CustomShellDb = defaultDb,
@@ -616,11 +562,11 @@ export async function setInControl(
   const [phone] = await db
     .update(datePhones)
     .set({ inControl: on, updatedAt: now })
-    .where(and(eq(datePhones.id, phoneId), eq(datePhones.userId, userId)))
+    .where(and(eq(datePhones.id, phoneId), memberIsOwner(datePhones, member)))
     .returning({ id: datePhones.id })
   if (!phone) throw new Error("That phone does not exist.")
   if (on) return
-  await stopProfilesOnPhone(phoneId, "Date was switched off in the dashboard's Phone panel.", db, now)
+  await stopAppsOnPhone(phoneId, "Date was switched off in the dashboard's Phone panel.", db, now)
   await cancelPhoneActions(phoneId, "Date was switched off in the dashboard's Phone panel.", db, now)
 }
 

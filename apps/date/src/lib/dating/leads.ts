@@ -1,12 +1,14 @@
-import type { CardSource, ChatTrend, MatchFlag, SwipeDecision } from "@/lib/dating/options"
-import { isLike } from "@/lib/dating/options"
+import type { CardSource, ChatTrend, DatingApp, MatchFlag, SwipeDecision } from "@/lib/dating/options"
+import { DATING_APPS, isLike } from "@/lib/dating/options"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
 
 /**
  * Leads: the Dating dashboard's middle list (task "features/05-dashboard-layout",
  * Tyler, 20 Oct 2026: "middle is a list of all the leads and its status"). A
  * lead is one person: the card the phone read, and the chat once they match.
- * A chat whose card Date never read is a lead of its own.
+ * A chat whose card Date never read is a lead of its own. Every app's leads
+ * are one list, and a person the member said is the same on two apps is one
+ * lead made of two halves (Tyler, 23 Dec 2026: "One row after you confirm").
  *
  * Everything here is worked out from the rows the dashboard already reads, so
  * the browser filters and sorts without asking the server again.
@@ -39,12 +41,16 @@ export const LEAD_OVER_WORDS: Record<LeadOverWhy, string> = {
 /**
  * What a lead waits on the member for: a draft to send, a flag to look at,
  * the AI's question, or a card the member decides because they met this
- * person on another profile and matched or chatted there (part 15 of
- * "facebook/01", "Matched or chatted there means Tyler decides").
+ * person on another app and matched or chatted there (part 15 of
+ * "facebook/01", "Matched or chatted there means Tyler decides"). The most
+ * urgent first, which is the one a joined person's row shows.
  */
-export type LeadWaiting = "draft" | "flag" | "question" | "decide"
+const WAITING_BY_URGENCY = ["flag", "question", "draft", "decide"] as const
+export type LeadWaiting = (typeof WAITING_BY_URGENCY)[number]
 
-export type LeadListItem = {
+/** A person on one app. */
+export type LeadHalf = {
+  app: DatingApp
   /** The card's id, or the chat's when Date never read the card. `?open=` holds it. */
   id: string
   profileId: string | null
@@ -73,9 +79,23 @@ export type LeadListItem = {
   source: CardSource | null
 }
 
+/**
+ * One row of the list. For somebody on one app it is that app's own card and
+ * chat. For a joined person `app` and `matchId` are the chat that moved last,
+ * `profileId` and what the row shows of them the newer card, and the rest is
+ * worked out from both (`joinHalves`).
+ */
+export type LeadListItem = LeadHalf & {
+  /** Every app this person is on, in the apps' own order. */
+  apps: DatingApp[]
+  /** A joined person's halves, the one that moved last first. Empty for anybody on one app. */
+  halves: LeadHalf[]
+}
+
 /** A card as the dashboard reads it, for `buildLeads`. */
 export type LeadCard = {
   id: string
+  app: DatingApp
   name: string
   age: number | null
   photoId: string | null
@@ -86,13 +106,14 @@ export type LeadCard = {
   readAt: Date
   sample: boolean
   source?: CardSource
-  /** Met on another profile and matched or chatted there: the member likes or passes it. */
+  /** Met on another app and matched or chatted there: the member likes or passes it. */
   yourCall?: boolean
 }
 
 /** A chat as the dashboard reads it, for `buildLeads`. */
 export type LeadChat = {
   id: string
+  app: DatingApp
   profileId: string | null
   theirName: string
   photoId: string | null
@@ -144,12 +165,13 @@ function chatWaiting(chat: LeadChat, over: boolean): LeadWaiting | null {
 
 /**
  * One lead per person: each chat joined to the card it came from, then every
- * card with no chat. Newest change first.
+ * card with no chat, then the cards the member said are one person (`pairs`)
+ * joined into one row. Newest change first.
  */
-export function buildLeads(cards: LeadCard[], chats: LeadChat[]): LeadListItem[] {
+export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: ReadonlyArray<readonly [string, string]> = []): LeadListItem[] {
   const cardsById = new Map(cards.map((card) => [card.id, card]))
   const chatted = new Set<string>()
-  const leads: LeadListItem[] = []
+  const leads: LeadHalf[] = []
   for (const chat of chats) {
     // A second chat tied to a card that already has one is a lead of its own,
     // so no two leads share an id. A card outside the ones read in here still
@@ -159,6 +181,7 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[]): LeadListItem[]
     if (cardId) chatted.add(cardId)
     const { status, overWhy } = chatStatus(chat)
     leads.push({
+      app: chat.app,
       id: cardId ?? chat.id,
       profileId: cardId,
       matchId: chat.id,
@@ -185,6 +208,7 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[]): LeadListItem[]
   for (const card of cards) {
     if (chatted.has(card.id)) continue
     leads.push({
+      app: card.app,
       id: card.id,
       profileId: card.id,
       matchId: null,
@@ -208,7 +232,89 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[]): LeadListItem[]
       source: card.source ?? "card",
     })
   }
-  return leads.sort((a, b) => b.changedAt.getTime() - a.changedAt.getTime())
+  leads.sort((a, b) => b.changedAt.getTime() - a.changedAt.getTime())
+  return joinPeople(leads, pairs, (half) => cardsById.get(half.profileId ?? "")?.readAt.getTime() ?? 0)
+}
+
+/** The further along of a joined person's halves is their status, so one that ended never hides one still going. */
+const STATUS_BY_PROGRESS = ["date", "chatting", "matched", "liked", "new", "over", "passed"] as const satisfies readonly LeadStatus[]
+
+function joinPeople(leads: LeadHalf[], pairs: ReadonlyArray<readonly [string, string]>, readAt: (half: LeadHalf) => number): LeadListItem[] {
+  // Every card of one person points at the same first card, so three apps join as well as two.
+  const person = new Map<string, string>()
+  const personOf = (id: string): string => {
+    const next = person.get(id)
+    return next === undefined ? id : personOf(next)
+  }
+  for (const [a, b] of pairs) {
+    const [first, second] = [personOf(a), personOf(b)]
+    if (first !== second) person.set(second, first)
+  }
+
+  const joined = new Map<string, LeadHalf[]>()
+  for (const lead of leads) {
+    const key = lead.profileId ? personOf(lead.profileId) : lead.id
+    joined.set(key, [...(joined.get(key) ?? []), lead])
+  }
+  // The halves came newest change first, and so do the people.
+  return [...joined.values()].map((halves) => (halves.length === 1 ? { ...halves[0], apps: [halves[0].app], halves: [] } : joinHalves(halves, readAt)))
+}
+
+function joinHalves(halves: LeadHalf[], readAt: (half: LeadHalf) => number): LeadListItem {
+  const newer = halves.reduce((best, half) => (readAt(half) > readAt(best) ? half : best))
+  const chat = halves.find((half) => half.matchId) ?? halves[0]
+  const furthest = halves.reduce((best, half) => (STATUS_BY_PROGRESS.indexOf(half.status) < STATUS_BY_PROGRESS.indexOf(best.status) ? half : best))
+  const withDate = halves.find((half) => half.dateAccepted && half.dateAt) ?? halves.find((half) => half.dateAccepted)
+  return {
+    app: chat.app,
+    apps: DATING_APPS.filter((app) => halves.some((half) => half.app === app)),
+    halves,
+    id: newer.id,
+    profileId: newer.profileId,
+    matchId: chat.matchId,
+    name: newer.name,
+    age: newer.age ?? chat.age,
+    photoId: newer.photoId ?? chat.photoId,
+    score: newer.score ?? chat.score,
+    swipe: newer.swipe,
+    swipedBy: newer.swipedBy,
+    status: furthest.status,
+    overWhy: furthest.overWhy,
+    waiting: WAITING_BY_URGENCY.find((need) => halves.some((half) => half.waiting === need)) ?? null,
+    lastLine: chat.lastLine,
+    changedAt: halves[0].changedAt,
+    unreadCount: halves.reduce((sum, half) => sum + half.unreadCount, 0),
+    trend: chat.trend,
+    dateAccepted: withDate !== undefined,
+    dateAt: withDate?.dateAt ?? null,
+    datePlace: withDate?.datePlace ?? "",
+    sample: halves.every((half) => half.sample),
+    source: newer.source,
+  }
+}
+
+/** Every app's half of a lead, one for somebody on one app. */
+export function leadHalves(lead: LeadListItem): LeadHalf[] {
+  return lead.halves.length ? lead.halves : [lead]
+}
+
+/**
+ * The half still to like or pass, or none. Facebook's weekly surprise match is
+ * a match already, and so is a card with a chat, whoever swiped it.
+ */
+export function halfToSwipe(lead: LeadListItem): LeadHalf | undefined {
+  return leadHalves(lead).find((half) => half.profileId !== null && half.matchId === null && half.swipe === "none" && half.source !== "weekly")
+}
+
+/** The card the right panel opens: the one still to like or pass, or the newer of the two. */
+export function leadCard(lead: LeadListItem): string | null {
+  return halfToSwipe(lead)?.profileId ?? lead.profileId
+}
+
+/** The lead an address names, by its own id or either half's card or chat. */
+export function findLead(leads: LeadListItem[], id: string | undefined): LeadListItem | undefined {
+  if (!id) return undefined
+  return leads.find((lead) => lead.id === id) ?? leads.find((lead) => leadHalves(lead).some((half) => half.id === id || half.matchId === id))
 }
 
 // ------------------------------------------------------------- The view --
@@ -242,6 +348,8 @@ export const LEAD_SCORE_FLOORS = [50, 60, 70, 80, 90] as const
 /** What the address can hold about the list, every one optional. The defaults stay out. */
 export type LeadView = {
   tab?: Exclude<LeadTab, "all">
+  /** One app's leads: the middle header's tab, and a row of the Apps block. All of them when left out. */
+  app?: DatingApp
   q?: string
   group?: LeadGroup
   /** Who swiped. */
@@ -262,7 +370,7 @@ export function defaultLeadDirection(sort: LeadSort): "asc" | "desc" {
   return sort === "name" ? "asc" : "desc"
 }
 
-/** How many of the Filter's own rows are set, for its button. */
+/** How many of the Filter's own rows are set, for its button. The app is a tab, so it is not one of them. */
 export function leadFilterCount(view: LeadView): number {
   return [view.group, view.by, view.score, view.over, view.real].filter((value) => value !== undefined && value !== false).length
 }
@@ -288,6 +396,7 @@ function inGroup(lead: LeadListItem, group: LeadGroup): boolean {
  */
 export function shownLeads(leads: LeadListItem[], view: LeadView): LeadListItem[] {
   const shown = leads.filter((lead) => {
+    if (view.app && !lead.apps.includes(view.app)) return false
     if (view.tab === "matches" && !lead.matchId) return false
     if (view.tab === "dates" && !lead.dateAccepted) return false
     if (lead.status === "over" && !view.over && view.group !== "over") return false
@@ -304,6 +413,13 @@ export function shownLeads(leads: LeadListItem[], view: LeadView): LeadListItem[
   // A card the AI has not scored goes last either way.
   if (sort === "score") return shown.sort((a, b) => (a.score === null ? 1 : 0) - (b.score === null ? 1 : 0) || ((a.score ?? 0) - (b.score ?? 0)) * up)
   return shown.sort((a, b) => Number(b.waiting !== null) - Number(a.waiting !== null) || (a.changedAt.getTime() - b.changedAt.getTime()) * up)
+}
+
+/** How many leads of this view each app's tab shows, and All. A joined person is once in All and once under each of their apps. */
+export function leadAppCounts(leads: LeadListItem[], view: LeadView): Record<DatingApp | "all", number> {
+  const shown = shownLeads(leads, { ...view, app: undefined })
+  const counts = Object.fromEntries(DATING_APPS.map((app) => [app, shown.filter((lead) => lead.apps.includes(app)).length])) as Record<DatingApp, number>
+  return { all: shown.length, ...counts }
 }
 
 /** The counts on the left page's Leads block, over every lead that is not hidden as over. */
@@ -327,6 +443,8 @@ export function readLeadView(values: Record<string, unknown>): LeadView {
   const view: LeadView = {}
   const tab = readOneOf(values.tab, LEAD_TABS)
   if (tab && tab !== "all") view.tab = tab
+  const app = readOneOf(values.app, DATING_APPS)
+  if (app) view.app = app
   const q = readSearchText(values.q)?.trim()
   if (q) view.q = q
   const group = readOneOf(values.group, LEAD_GROUPS)

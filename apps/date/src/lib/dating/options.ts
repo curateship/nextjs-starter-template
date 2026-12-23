@@ -121,10 +121,10 @@ export const WALK_STATUSES = ["waiting", "running", "done", "failed", "cancelled
 export type WalkStatus = (typeof WALK_STATUSES)[number]
 
 /**
- * Screens that stop everything for a profile until Tyler presses Resume in
- * the Phone panel. The words are what the dashboard says about each, with the
- * profile's app named. `tinder_missing` is stored as it was first named and
- * means the profile's app is not installed, whichever app that is.
+ * Screens that stop an app until the member clicks Resume in the Phone panel.
+ * The words are what the dashboard says about each, with the app named.
+ * `tinder_missing` is stored as it was first named and means the app is not
+ * installed, whichever app that is.
  */
 export const STOP_REASONS = [
   "out_of_likes",
@@ -155,7 +155,7 @@ const STOP_REASON_TEMPLATES: Record<StopReason, (app: string) => string> = {
   app_changed: (app) => `${app} changed after an update, and some of its buttons can't be found`,
 }
 
-/** What the dashboard says about a stop, for the profile's app. */
+/** What the dashboard says about a stop, with the app named. */
 export function stopReasonWords(reason: StopReason, app: DatingApp): string {
   return STOP_REASON_TEMPLATES[reason](DATING_APP_WORDS[app].name)
 }
@@ -267,7 +267,7 @@ export const CARD_FLAG_WORDS: Record<CardFlag, string> = {
   ai_declined: "The AI would not read this card",
   known_person: "On your People I know list",
   mutual_friends: "3 or more mutual friends",
-  passed_elsewhere: "You passed them on another profile",
+  passed_elsewhere: "You passed them on another app",
 }
 
 /** On What's working, a band of scores with fewer likes than this says "not enough yet" instead of its numbers. */
@@ -297,9 +297,9 @@ export type GoogleReturn = keyof typeof GOOGLE_RETURN_WORDS
 export const GOOGLE_RETURNS = Object.keys(GOOGLE_RETURN_WORDS) as GoogleReturn[]
 
 /**
- * The dating apps a profile can be (task "features/06-profiles"). A profile is
- * one app's account, so one phone carries at most one of each. Hinge can be
- * named but not made until its walks are built (task "features/04").
+ * The dating apps, in the order the dashboard's tabs show them. A member sets
+ * each one up at most once (Tyler, 23 Dec 2026: "One account per app"). Hinge
+ * can be named but not set up until its walks are built (task "features/04").
  */
 export const DATING_APPS = ["tinder", "hinge", "facebook"] as const
 export type DatingApp = (typeof DATING_APPS)[number]
@@ -311,8 +311,8 @@ export const DATING_APP_WORDS: Record<DatingApp, { name: string; letter: string;
 
 /**
  * Facebook Dating's pace, Tyler's choice of 22 Oct 2026 ("50 a day"): a ban
- * there loses the whole Facebook account, so it is a third of Tinder's. The
- * profile's own settings can only go lower.
+ * there loses the whole Facebook account, so it is a third of Tinder's. Its
+ * Rules can only go lower.
  */
 export const FACEBOOK_PACE = { swipesPerDay: 50, swipesPerHour: 20, gapMs: { min: 8_000, max: 20_000 } } as const
 
@@ -341,8 +341,27 @@ export const MESSAGE_KIND_WORDS: Record<Exclude<MessageKind, "text">, string> = 
   gif: "Sent a GIF",
 }
 
-/** A profile's name, as typed in New profile. */
-export const PROFILE_NAME_MAX = 60
+/** An app paused by itself, or every app by Pause everything. */
+export type PauseOf = DatingApp | "everything"
 
-/** Why a paused profile refuses to swipe, walk or call the AI. */
-export const PROFILE_PAUSED_WORDS = "This profile is paused. Resume it in the Dating settings first."
+/** "Tinder is paused." or "Everything is paused." */
+export function pausedWords(paused: PauseOf): string {
+  return paused === "everything" ? "Everything is paused." : `${DATING_APP_WORDS[paused].name} is paused.`
+}
+
+/** Why a paused app refuses to swipe, walk or call the AI, and where to resume it. */
+export function pausedRefusal(paused: PauseOf): string {
+  return paused === "everything"
+    ? `${pausedWords(paused)} Click Resume everything in the Dating settings first.`
+    : `${pausedWords(paused)} Click Resume on its row in the Apps block first.`
+}
+
+/** An app the member has not set up, or no longer has. */
+export function appGoneWords(app?: DatingApp): string {
+  return `${app ? DATING_APP_WORDS[app].name : "That app"} is not set up any more.`
+}
+
+/** An app with no phone to run on. */
+export function noPhoneWords(app: DatingApp): string {
+  return `No phone is paired for ${DATING_APP_WORDS[app].name} yet. Pair one in the dashboard's Phone panel first.`
+}

@@ -21,8 +21,8 @@ vi.mock("@/server/media/storage", () => ({
 }))
 
 import type { DatingAccount } from "@/server/dating/accounts"
-import { insertAccount } from "@/server/tinder/fixtures/accounts"
-import { DEFAULT_DATING_SETTINGS, type DatingSettings } from "@/lib/dating/settings"
+import { insertAccount, saveTestSettings, TEST_SETTINGS } from "@/server/tinder/fixtures/accounts"
+import type { DatingSettings } from "@/lib/dating/settings"
 import { datePhones } from "@/server/phone/schema"
 import { customShellAiUsageEvents } from "@/server/schema"
 import { fakeCard, FakeTinder, type FakeTinderSetup } from "@/server/tinder/fixtures/fake-tinder"
@@ -32,8 +32,7 @@ import { messageHash } from "@/server/tinder/store"
 
 import { decideSwipe, draftReply, reviewOwnProfile, scoreCard, type AiAsk } from "./ai"
 import { DATING_MODEL, FIRST_LOOK_MODEL } from "./model"
-import { saveDatingSettings } from "./settings"
-import { monthSpendDollars } from "./spend"
+import { monthSpend } from "./spend"
 import { runDatingPass, startLoop, stopLoopByHand } from "./worker"
 
 const T0 = new Date("2099-01-01T12:00:00Z")
@@ -94,9 +93,9 @@ describe("the AI and the swipe loop", () => {
   })
 
   async function settings(change: Partial<DatingSettings> = {}) {
-    await saveDatingSettings(
+    await saveTestSettings(
       account,
-      { ...DEFAULT_DATING_SETTINGS, lookingFor: "Someone outdoorsy who reads", dealbreakers: "Smokers", ...change },
+      { lookingFor: "Someone outdoorsy who reads", dealbreakers: "Smokers", ...change },
       db,
       clock
     )
@@ -171,7 +170,7 @@ describe("the AI and the swipe loop", () => {
       await scoreCard(id, db, clock, { ask })
       const [card] = await db.select().from(dateProfiles)
       expect(card.aiFlags).toEqual(["no_bio", "ai_declined"])
-      expect(decideSwipe(card, DEFAULT_DATING_SETTINGS)).toBe("pass")
+      expect(decideSwipe(card, TEST_SETTINGS)).toBe("pass")
     })
 
     it("likes at the member's number or more, passes below, and always passes a dealbreaker", () => {
@@ -195,14 +194,14 @@ describe("the AI and the swipe loop", () => {
         costCents: 0,
         status: "success",
         monthStart: "2099-01-01",
-        metadata: { accountId: account.id },
+        metadata: { workspaceId, app: "tinder" },
         createdAt: clock,
       })
-      expect(await monthSpendDollars({ userId, accountId: account.id }, db, clock)).toBe(24)
+      expect(await monthSpend({ userId, workspaceId }, db, clock)).toEqual({ dollars: 24, byApp: [{ app: "tinder", dollars: 24 }] })
       const id = await seededCard()
       const outcome = await scoreCard(id, db, clock, { ask })
       expect(outcome.status).toBe("cap")
-      expect(outcome.words).toBe("Spend cap reached, $20 this month. The AI starts again on the 1st, or when the cap is raised in the Dating settings.")
+      expect(outcome.words).toBe("Spend cap reached, $20 this month across your apps. The AI starts again on the 1st, or when the cap is raised in the Dating settings.")
       expect(asked).toHaveLength(0)
       // A pause, not a failure: the card is left to be read once there is room.
       const [card] = await db.select().from(dateProfiles)

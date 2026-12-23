@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react"
+import { act, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -14,35 +14,35 @@ vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSa
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
 const saved = vi.hoisted(() => [] as unknown[])
 vi.mock("@/lib/api/dating/settings", async () => {
-  const { DEFAULT_DATING_SETTINGS } = await import("@/lib/dating/settings")
+  const { DEFAULT_DATING_RULES, DEFAULT_DATING_YOU } = await import("@/lib/dating/settings")
+  const keep = (part: string) => async (...values: unknown[]) => {
+    saved.push([part, ...values])
+  }
   return {
-    loadDatingSettings: async () => DEFAULT_DATING_SETTINGS,
-    saveDatingSettingsNow: async (values: unknown) => {
-      saved.push(values)
-      return values
-    },
+    loadDatingSettings: async () => ({
+      you: { ...DEFAULT_DATING_YOU, spendCapDollars: 20 },
+      rules: { tinder: DEFAULT_DATING_RULES, facebook: { ...DEFAULT_DATING_RULES, swipesPerDay: 50, swipesPerHour: 20 } },
+    }),
+    saveDatingYouNow: keep("you"),
+    saveSpendCapNow: keep("cap"),
+    saveDatingRulesNow: keep("rules"),
   }
 })
 vi.mock("@/lib/api/dating/phone", () => ({}))
-const renamed = vi.hoisted(() => [] as string[])
-vi.mock("@/lib/api/dating/profiles", () => ({
-  renameProfile: async (name: string) => {
-    renamed.push(name)
-  },
-  createProfile: async () => ({ accountId: "new", code: "123456", expiresAt: new Date() }),
-}))
 vi.mock("@/lib/api/dating/chats", () => ({
   loadGoogleCalendar: async () => ({ connected: false, available: false, email: "", lastError: "" }),
   disconnectGoogleCalendar: async () => {},
 }))
 
 import { DatesMonth } from "@/components/dating/dates-month"
-import { DatingBlocksProvider, PhoneBlock, ProfilesBlock, type DatingBlocks } from "@/components/dating/dating-blocks"
+import { AppsBlock, DatingBlocksProvider, NeedsYouBlock, PhoneBlock, type DatingBlocks } from "@/components/dating/dating-blocks"
 import { DatingOverview } from "@/components/dating/dating-overview"
-import { DatingRulesTab, DatingYouTab } from "@/components/dating/dating-settings"
-import { SwipingDetails } from "@/components/dating/phone-panel"
+import { DatingRulesTab, DatingYouTab, useDatingSettings } from "@/components/dating/dating-settings"
+import { AiDetails, SwipingDetails } from "@/components/dating/phone-panel"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
+import { buildLeads, type LeadCard } from "@/lib/dating/leads"
+import type { DatingApp } from "@/lib/dating/options"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -57,71 +57,103 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 
 const at = new Date("2099-01-01T19:00:00Z")
 
-const dashboard: DatingDashboard = {
-  profile: { id: "account", name: "Tyler", app: "tinder", paused: false },
-  profiles: [{ id: "account", name: "Tyler", app: "tinder", paused: false, phone: { id: "phone", name: "Pixel 8a", here: true }, waiting: 0, photoId: null }],
-  phone: {
-    id: "phone",
-    name: "Pixel 8a",
-    model: "",
-    androidVersion: "",
-    appVersion: "",
-    paired: true,
-    pairedAt: at,
-    lastSeenAt: at,
-    here: true,
-    batteryPercent: 80,
-    timeZone: "UTC",
-    tinderVersion: "15.0",
-    tinderInFront: true,
-    facebookVersion: "",
-    facebookInFront: false,
-    inControl: true,
-    phoneSwitchOn: true,
-    running: true,
-    runningSince: at,
-    startedBy: "schedule",
-    stopWhy: "",
-    stopWhyAt: null,
-    stoppedReason: null,
-    stoppedAt: null,
-    stoppedWords: "",
-    stoppedPictureId: null,
-  },
-  settings: {
+/** Tinder, swiping on the schedule. */
+const tinder: DatingDashboard["apps"][number] = {
+  app: "tinder",
+  paused: false,
+  phoneId: "phone",
+  running: true,
+  runningSince: at,
+  startedBy: "schedule",
+  stopWhy: "",
+  stopWhyAt: null,
+  stopped: null,
+  rules: {
     likeAbove: 70,
     automate: false,
     swipesPerHour: 60,
     messagesPerHour: 20,
-    spendCapDollars: 20,
     quietStart: 1,
     quietEnd: 7,
     timeZone: "UTC",
     swipesPerDay: 150,
     scheduleStart: 19,
     scheduleEnd: 22,
-    maxDistanceKm: 25,
-    ageMin: 28,
-    ageMax: 36,
   },
   hour: { swipes: 12, messages: 1, swipesToday: 47 },
-  spendDollars: 4.2,
+  discovery: { state: "set", distance: "25 km", ageMin: 28, ageMax: 36, at },
+  walks: { current: null, waiting: 0, recent: [] },
+  appBreak: { on: null, at: null },
+}
+
+const facebook: DatingDashboard["apps"][number] = {
+  ...tinder,
+  app: "facebook",
+  phoneId: null,
+  running: false,
+  runningSince: null,
+  startedBy: null,
+  rules: { ...tinder.rules, swipesPerDay: 50, swipesPerHour: 20 },
+  hour: { swipes: 0, messages: 0, swipesToday: 3 },
+}
+
+const dashboard: DatingDashboard = {
+  siteId: "site",
+  apps: [tinder],
+  everythingPaused: false,
+  phones: [
+    {
+      id: "phone",
+      name: "Pixel 8a",
+      model: "",
+      androidVersion: "",
+      appVersion: "",
+      paired: true,
+      pairedAt: at,
+      lastSeenAt: at,
+      here: true,
+      batteryPercent: 80,
+      timeZone: "UTC",
+      tinderVersion: "15.0",
+      tinderInFront: true,
+      facebookVersion: "",
+      facebookInFront: false,
+      inControl: true,
+      phoneSwitchOn: true,
+    },
+  ],
+  filters: { maxDistanceKm: 25, ageMin: 28, ageMax: 36 },
+  spend: { dollars: 4.2, byApp: [{ app: "tinder", dollars: 4.2 }], capDollars: 20 },
   matchCost: { dollars: 4.2, matches: 3, dates: 0, perMatch: 1.4, perDate: null },
   learningFrom: 7,
   bands: [
     { from: 80, to: 89, likes: 40, matches: 9, replied: 5 },
     { from: 70, to: 79, likes: 3, matches: 1, replied: 0 },
   ],
-  discovery: { state: "set", distance: "25 km", ageMin: 28, ageMax: 36, at },
-  walks: { current: null, waiting: 0, recent: [] },
   leads: [],
   own: null,
   tally: [{ day: "2099-01-01", swipes: 47, likes: 20, matches: 3, messages: 4, datesProposed: 0 }],
   drafts: { unchanged: 0, of: 0 },
   openers: [],
   secondLook: [],
-  compare: { rows: [], moveHours: null, words: "" },
+  compare: { rows: [], moveHours: null },
   calendarConnected: false,
+}
+
+function card(id: string, app: DatingApp, patch: Partial<LeadCard> = {}): LeadCard {
+  return { id, app, name: id, age: 30, photoId: null, score: 70, swipe: "none", swipedBy: null, swipedAt: null, readAt: at, sample: false, ...patch }
+}
+
+/** Both apps: one lead waiting on Tinder, two on Facebook Dating. */
+const both: DatingDashboard = {
+  ...dashboard,
+  apps: [tinder, facebook],
+  spend: { dollars: 7, byApp: [{ app: "tinder", dollars: 4.2 }, { app: "facebook", dollars: 2.8 }], capDollars: 20 },
+  leads: buildLeads([card("Ana", "tinder", { yourCall: true }), card("Bea", "facebook", { yourCall: true }), card("Cleo", "facebook", { yourCall: true }), card("Dia", "facebook")], []),
+  compare: {
+    rows: (["tinder", "facebook"] as const).map((app) => ({ app, likes: 100, matches: 9, perHundred: 9, replied: 3, dates: 0, dollars: 3, perMatch: 0.33 })),
+    moveHours: { to: "facebook", words: "Facebook Dating made 9 matches out of 100 likes this month, Tinder 4. Give Facebook Dating more hours?" },
+  },
 }
 
 let host: HTMLDivElement
@@ -147,7 +179,8 @@ describe("the Phone view's Swiping and the left panel", () => {
   it("shows today's swipes, the learning count and Tinder's filters, and leaves the rules to Settings", async () => {
     await mount(
       <div>
-        <SwipingDetails data={dashboard} />
+        <SwipingDetails data={dashboard} app={tinder} />
+        <AiDetails data={dashboard} />
       </div>
     )
     const shown = text()
@@ -178,6 +211,35 @@ describe("the Phone view's Swiping and the left panel", () => {
     expect(shown).toContain("80 to 899 of 40 likes matched, 5 replied")
     expect(shown).toContain("70 to 793 likes, not enough yet")
   })
+
+  const overview = (data: DatingDashboard, spots: string[], over: { onReadCard?: (app: DatingApp) => void; onChangeHours?: (app: DatingApp) => void } = {}) => (
+    <DatingOverview
+      data={data}
+      layout={{ top: { columns: 1, spots }, bottom: { columns: 0, spots: [] } }}
+      busy={null}
+      onChange={vi.fn()}
+      onReadCard={over.onReadCard ?? vi.fn()}
+      onReadChats={vi.fn()}
+      onChangeHours={over.onChangeHours ?? vi.fn()}
+    />
+  )
+
+  it("adds both apps up on Today and splits the one cap's spend between them", async () => {
+    await mount(overview(both, ["today"]))
+    expect(text()).toContain("Swipes50 of 200")
+    await act(async () => root.render(<TooltipProvider>{overview(both, ["spend"])}</TooltipProvider>))
+    expect(text()).toContain("$7.00 of $20")
+    expect(text()).toContain("Tinder $4.20 · Facebook Dating $2.80")
+  })
+
+  it("opens the better app's hours from Compare apps", async () => {
+    const hours = vi.fn()
+    await mount(overview(both, ["compare"], { onChangeHours: hours }))
+    expect(text()).toContain("Give Facebook Dating more hours?")
+    const button = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === "Change hours") as HTMLButtonElement
+    await act(async () => button.click())
+    expect(hours).toHaveBeenCalledWith("facebook")
+  })
 })
 
 /** The blocks' values, as the dashboard hands them down. */
@@ -195,69 +257,75 @@ function blocksFor(data: DatingDashboard, change: Partial<DatingBlocks> = {}): D
     onGroup: vi.fn(),
     openId: undefined,
     onOpen: vi.fn(),
-    onPickProfile: vi.fn(),
-    onNewProfile: vi.fn(),
-    onResumeProfile: vi.fn(),
+    app: undefined,
+    onPickApp: vi.fn(),
+    onAddApp: vi.fn(),
+    onDeleteApp: vi.fn(),
+    onPause: vi.fn(),
     busy: null,
     onSecondLookLike: vi.fn(),
     ...change,
   }
 }
 
-describe("profiles on the Dating dashboard", () => {
-  const two: DatingDashboard = {
-    ...dashboard,
-    profiles: [
-      ...dashboard.profiles,
-      { id: "hinge", name: "Weekends", app: "tinder", paused: true, phone: null, waiting: 3, photoId: null },
-    ],
-  }
+describe("the apps on the Dating dashboard", () => {
+  const blocks = (element: React.ReactElement, data: DatingDashboard, change: Partial<DatingBlocks> = {}) => mount(<DatingBlocksProvider value={blocksFor(data, change)}>{element}</DatingBlocksProvider>)
+  const row = (name: string) => [...host.querySelectorAll("button")].find((button) => button.textContent?.trim().startsWith(name)) as HTMLButtonElement
 
-  it("lists every profile with what waits, picks the open one, and switches on a press", async () => {
+  it("lists each app with what waits there, picks the narrowed one, and narrows on a click", async () => {
     const pick = vi.fn()
-    await mount(
-      <DatingBlocksProvider value={blocksFor(two, { onPickProfile: pick })}>
-        <ProfilesBlock />
-      </DatingBlocksProvider>
-    )
-    const shown = text()
-    expect(shown).toContain("Weekends")
-    expect(shown).toContain("Tinder, paused")
-    expect(shown).toContain("Tinder, paused3")
-    const rows = [...host.querySelectorAll("button")].filter((button) => /Tinder/.test(button.textContent ?? ""))
-    expect(rows[0].getAttribute("aria-current")).toBe("true")
-    await act(async () => rows[0].click())
-    expect(pick).not.toHaveBeenCalled()
-    await act(async () => rows[1].click())
-    expect(pick).toHaveBeenCalledWith("hinge")
+    await blocks(<AppsBlock />, { ...both, apps: [tinder, { ...facebook, paused: true }] }, { app: "tinder", onPickApp: pick })
+    expect(row("Tinder").textContent).toBe("Tinder1")
+    expect(text()).toContain("Paused")
+    expect(row("Tinder").getAttribute("aria-current")).toBe("true")
+    expect(row("Facebook Dating").getAttribute("aria-current")).not.toBe("true")
+    await act(async () => row("Facebook Dating").click())
+    expect(pick).toHaveBeenCalledWith("facebook")
   })
 
-  it("says a paused profile is paused in the Phone block, with Resume", async () => {
-    const resume = vi.fn()
-    await mount(
-      <DatingBlocksProvider value={blocksFor({ ...dashboard, profile: { ...dashboard.profile, paused: true } }, { onResumeProfile: resume })}>
-        <PhoneBlock />
-      </DatingBlocksProvider>
+  it("offers Add an app only while there is one left to add", async () => {
+    const add = vi.fn()
+    await blocks(<AppsBlock />, dashboard, { onAddApp: add })
+    await act(async () => row("Add an app").click())
+    expect(add).toHaveBeenCalled()
+    await act(async () =>
+      root.render(
+        <TooltipProvider>
+          <DatingBlocksProvider value={blocksFor(both)}>
+            <AppsBlock />
+          </DatingBlocksProvider>
+        </TooltipProvider>
+      )
     )
-    expect(text()).toContain("Paused. Nothing runs until Resume.")
-    expect(text()).toContain("swiping, 47 of 150")
-    const button = [...host.querySelectorAll("button")].find((item) => item.textContent === "Resume") as HTMLButtonElement
-    await act(async () => button.click())
-    expect(resume).toHaveBeenCalled()
+    expect(text()).not.toContain("Add an app")
   })
 
-  it("puts New profile under the Profiles block's rows", async () => {
-    const make = vi.fn()
-    await mount(
-      <DatingBlocksProvider value={blocksFor(dashboard, { onNewProfile: make })}>
-        <ProfilesBlock />
-      </DatingBlocksProvider>
-    )
-    const buttons = [...host.querySelectorAll("button")]
-    const last = buttons[buttons.length - 1] as HTMLButtonElement
-    expect(last.textContent?.trim()).toBe("New profile")
-    await act(async () => last.click())
-    expect(make).toHaveBeenCalled()
+  it("marks whose app each lead is on in Needs you, and only once there are two apps", async () => {
+    await blocks(<NeedsYouBlock />, both)
+    expect(text()).toContain("Ana")
+    const marks = () => [...host.querySelectorAll(".sr-only")].map((mark) => mark.textContent?.trim()).filter((mark) => mark === "Tinder" || mark === "Facebook Dating")
+    expect(marks().sort()).toEqual(["Facebook Dating", "Facebook Dating", "Tinder"])
+    act(() => root.unmount())
+    host.remove()
+    await blocks(<NeedsYouBlock />, { ...both, apps: [tinder] })
+    expect(text()).toContain("Ana")
+    expect(marks()).toEqual([])
+  })
+
+  it("says what is paused under the phone, with a Resume of its own", async () => {
+    const pause = vi.fn()
+    await blocks(<PhoneBlock />, { ...both, apps: [{ ...tinder, paused: true }, facebook] }, { onPause: pause })
+    expect(text()).toContain("swiping Tinder, 47 of 150")
+    await act(async () => row("Resume").click())
+    expect(pause).toHaveBeenCalledWith("tinder", false)
+  })
+
+  it("says everything is paused once, with Resume everything", async () => {
+    const pause = vi.fn()
+    await blocks(<PhoneBlock />, { ...both, everythingPaused: true, apps: [{ ...tinder, paused: true }, facebook] }, { onPause: pause })
+    expect(host.querySelectorAll("button").length).toBe(2)
+    await act(async () => row("Resume everything").click())
+    expect(pause).toHaveBeenCalledWith("everything", false)
   })
 })
 
@@ -281,9 +349,19 @@ describe("the month on Dates", () => {
   })
 })
 
+/** The left ⋮'s You and Rules tabs over their one store, as the dashboard holds them. */
+function YouTab() {
+  return <DatingYouTab store={useDatingSettings()} />
+}
+
+function RulesTab({ first }: { first: DatingApp }) {
+  const [app, setApp] = useState<DatingApp>(first)
+  return <DatingRulesTab store={useDatingSettings()} apps={["tinder", "facebook"]} app={app} onApp={setApp} />
+}
+
 describe("the Dating settings", () => {
   it("shows Furthest away, swipes a day and no schedule, and saves a People I know line once it reads", async () => {
-    await mount(<DatingYouTab profile={dashboard.profile} />)
+    await mount(<YouTab />)
     expect(text()).toContain("Furthest away25 km")
     const row = [...host.querySelectorAll("button")].find((button) => button.textContent?.startsWith("People I know")) as HTMLButtonElement
     await act(async () => row.click())
@@ -304,12 +382,17 @@ describe("the Dating settings", () => {
     await type("Sarah, 31")
     expect(box.getAttribute("aria-invalid")).toBeNull()
     await act(async () => box.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
-    expect(saved.at(-1)).toMatchObject({ knownPeople: [{ name: "Sarah", age: 31 }] })
+    expect(saved.at(-1)).toMatchObject(["you", { knownPeople: [{ name: "Sarah", age: 31 }] }])
   })
 
-  it("shows the swipes a day and that there is no schedule on the Rules tab", async () => {
-    await mount(<DatingRulesTab profile={dashboard.profile} />)
+  it("shows the swipes a day and that there is no schedule on the Rules tab, and each app's own on its own set", async () => {
+    await mount(<RulesTab first="tinder" />)
+    expect(text()).toContain("Monthly cap$20")
     expect(text()).toContain("Swipes a day150")
     expect(text()).toContain("No schedule: swiping runs when you click Start swiping.")
+    const pill = [...host.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Facebook Dating") as HTMLElement
+    await act(async () => pill.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })))
+    expect(text()).toContain("Swipes a day50")
+    expect(text()).toContain("Monthly cap$20")
   })
 })

@@ -2,17 +2,17 @@ import { boolean, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueInde
 import { sql } from "drizzle-orm"
 
 import type { DatingApp, StopReason } from "@/lib/dating/options"
-import type { DatingSettings } from "@/lib/dating/settings"
+import type { DatingMemberSettings, DatingRules } from "@/lib/dating/settings"
 import { datePhones } from "@/server/phone/schema"
 import { customShellUsers, customShellWorkspaces } from "@/server/schema"
 
 /**
- * One profile: one dating app's account, run by one member on one site
- * (task "features/06-profiles", Tyler, 20 Oct 2026). Its cards, chats, walks,
- * own profile, settings, Google Calendar and AI spend are its own. It is
- * called an account here because `date_profiles` already means a card; on
- * screen it is always "profile". The phone is null until one is paired for
- * it, and a phone carries at most one profile of each app. The SQL is
+ * One dating app set up by one member on one site: their Tinder, or their
+ * Facebook Dating. A member has one account per app (Tyler, 23 Dec 2026),
+ * which `drizzle/0152_date_one_account_per_app.sql` holds to. Its cards,
+ * chats, walks, own profile and Rules are its own; what is the member's
+ * across every app is on `dateMembers`. On screen it goes by the app's name.
+ * The phone is null until one is paired for it. The SQL is
  * `drizzle/0108_date_profiles.sql`.
  */
 export const dateAccounts = pgTable(
@@ -26,12 +26,13 @@ export const dateAccounts = pgTable(
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
     app: varchar("app", { length: 10 }).$type<DatingApp>().notNull().default("tinder"),
+    /** What the member once called it. Not shown since 23 Dec 2026: an account goes by its app's name. */
     name: varchar("name", { length: 80 }).notNull(),
     phoneId: varchar("phone_id", { length: 36 }).references(() => datePhones.id, { onDelete: "set null" }),
-    /** Pause: no swipes, no replies and no AI calls until Resume. */
+    /** This app's own pause: no swipes, no replies and no AI calls until Resume. Pause everything is on `dateMembers`. */
     pausedAt: timestamp("paused_at", { withTimezone: true }),
     /**
-     * The swipe loop's state, the profile's own so two profiles share one
+     * The swipe loop's state, the app's own so two apps share one
      * phone (`drizzle/0112_date_loop_per_profile.sql`, task "facebook/01"
      * part 2). Start and Stop on the dashboard: the AI swiping and drafting
      * with the phone in a pocket.
@@ -53,7 +54,7 @@ export const dateAccounts = pgTable(
     resumeAt: timestamp("resume_at", { withTimezone: true }),
     /** The app's distance and ages need setting from Date's: a setting changed, or Resume was pressed. */
     discoveryOwed: boolean("discovery_owed").notNull().default(true),
-    /** A screen of the app's that stops this profile until Resume. Null while nothing is stopping it. */
+    /** A screen of the app's that stops it until Resume. Null while nothing is stopping it. */
     stoppedReason: varchar("stopped_reason", { length: 40 }).$type<StopReason>(),
     stoppedAt: timestamp("stopped_at", { withTimezone: true }),
     /** The words on the screen that stopped it. */
@@ -71,13 +72,20 @@ export const dateAccounts = pgTable(
   },
   (table) => [
     index("ix_date_accounts_user").on(table.userId, table.workspaceId, table.createdAt),
+    uniqueIndex("ux_date_accounts_member_app").on(table.userId, table.workspaceId, table.app),
     uniqueIndex("ux_date_accounts_phone_app").on(table.phoneId, table.app).where(sql`${table.phoneId} is not null`),
   ]
 )
 
-/** The profile the member last picked on the Dating dashboard, one per member per site. */
-export const dateAccountPicks = pgTable(
-  "date_account_picks",
+/**
+ * The member on one site, across every app: what they typed under You and the
+ * one AI spend cap (`values`, read through `datingMemberShape`), and Pause
+ * everything, which is a switch of its own beside each app's pause (Tyler,
+ * 23 Dec 2026: "You once, Rules per app", "One cap for everything"). No row
+ * is every value's default. The SQL is `drizzle/0153_date_one_dashboard.sql`.
+ */
+export const dateMembers = pgTable(
+  "date_members",
   {
     userId: varchar("user_id", { length: 36 })
       .notNull()
@@ -85,19 +93,20 @@ export const dateAccountPicks = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    accountId: varchar("account_id", { length: 36 })
-      .notNull()
-      .references(() => dateAccounts.id, { onDelete: "cascade" }),
+    values: jsonb("values").$type<Partial<DatingMemberSettings>>().notNull().default({}),
+    /** Pause everything: no app swipes, replies or calls the AI until Resume everything. */
+    pausedAt: timestamp("paused_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.workspaceId] })]
 )
 
 /**
- * A profile's Dating settings, one row per profile. The values are one JSON
- * object read through `datingSettingsShape`, so a value not saved yet takes
- * its default. The SQL is `drizzle/0098_date_settings.sql`, keyed by profile
- * since `drizzle/0108_date_profiles.sql`.
+ * One app's Rules, one row per account. The values are one JSON object read
+ * through `datingRulesShape`, so a value not saved yet takes its default. The
+ * SQL is `drizzle/0098_date_settings.sql`, keyed by account since
+ * `drizzle/0108_date_profiles.sql`; the values that are the member's own
+ * moved to `dateMembers` in `drizzle/0153_date_one_dashboard.sql`.
  */
 export const dateSettings = pgTable(
   "date_settings",
@@ -111,23 +120,20 @@ export const dateSettings = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    values: jsonb("values").$type<Partial<DatingSettings>>().notNull().default({}),
+    values: jsonb("values").$type<Partial<DatingRules>>().notNull().default({}),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   }
 )
 
 /**
- * A profile's Google Calendar, connected one way: Date writes an event for
- * each agreed date and never reads the calendar. The SQL is
- * `drizzle/0100_date_chats.sql`, keyed by profile since
- * `drizzle/0108_date_profiles.sql`.
+ * The member's Google Calendar, one for every app, connected one way: Date
+ * writes an event for each agreed date and never reads the calendar. The SQL
+ * is `drizzle/0100_date_chats.sql`, keyed by member and site since
+ * `drizzle/0153_date_one_dashboard.sql`.
  */
 export const dateGoogleCalendars = pgTable(
   "date_google_calendars",
   {
-    accountId: varchar("account_id", { length: 36 })
-      .primaryKey()
-      .references(() => dateAccounts.id, { onDelete: "cascade" }),
     userId: varchar("user_id", { length: 36 })
       .notNull()
       .references(() => customShellUsers.id, { onDelete: "cascade" }),
@@ -140,30 +146,37 @@ export const dateGoogleCalendars = pgTable(
     connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
     /** Why the last write to Google failed, in words, or empty. */
     lastError: text("last_error").notNull().default(""),
-  }
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.workspaceId] })]
 )
 
 /**
- * The Dating dashboard's left page, one per profile (task
- * "features/07-three-panel-design", Tyler, 18 Nov 2026: "Revamp the dating
- * dashboard to the new 3 panel design patters"), in the shape of the shell's
- * `automation_pages`: the editor document as JSON text, its cover photo and
- * cover pictures, its lock, the Overview's widget layout, and the Dashboards
- * block's hidden rows and order. "" is a page
+ * The Dating dashboard's left page, one per member per site (Tyler, 18 Nov
+ * 2026: "Revamp the dating dashboard to the new 3 panel design patters"), in
+ * the shape of the shell's `automation_pages`: the editor document as JSON
+ * text, its cover photo and cover pictures, its lock, the Overview's widget
+ * layout, and the Dashboards block's hidden rows and order. "" is a page
  * nobody has written on, which shows the starting blocks; a null layout is
- * the starting widgets. The SQL is `drizzle/0143_date_pages.sql`.
+ * the starting widgets. The SQL is `drizzle/0153_date_one_dashboard.sql`.
  */
-export const datePages = pgTable("date_pages", {
-  accountId: varchar("account_id", { length: 36 })
-    .primaryKey()
-    .references(() => dateAccounts.id, { onDelete: "cascade" }),
-  body: text("body").notNull().default(""),
-  coverUrl: text("cover_url"),
-  coverImages: jsonb("cover_images").$type<string[]>().notNull().default([]),
-  locked: boolean("locked").notNull().default(false),
-  widgets: jsonb("widgets"),
-  /** The Dashboards block's rows hidden from its ⋮, and their dragged order. */
-  hiddenSections: jsonb("hidden_sections").$type<string[]>().notNull().default([]),
-  sectionOrder: jsonb("section_order").$type<string[]>().notNull().default([]),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
-})
+export const datePages = pgTable(
+  "date_member_pages",
+  {
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    body: text("body").notNull().default(""),
+    coverUrl: text("cover_url"),
+    coverImages: jsonb("cover_images").$type<string[]>().notNull().default([]),
+    locked: boolean("locked").notNull().default(false),
+    widgets: jsonb("widgets"),
+    /** The Dashboards block's rows hidden from its ⋮, and their dragged order. */
+    hiddenSections: jsonb("hidden_sections").$type<string[]>().notNull().default([]),
+    sectionOrder: jsonb("section_order").$type<string[]>().notNull().default([]),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.workspaceId] })]
+)

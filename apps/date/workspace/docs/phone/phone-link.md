@@ -13,11 +13,11 @@ The server half is copied from Promo's rack link and trimmed to one phone talkin
 
 ## Pairing
 
-- **Pair a phone** in the dashboard's phone panel shows a six-digit code that works once, for ten minutes. Only its hash is kept. The code is made for the open profile, and the phone it pairs becomes that profile's phone (`../profiles.md`). New profile shows one too.
+- **Pair a phone** in the dashboard's phone panel shows a six-digit code that works once, for ten minutes. Only its hash is kept. The code is made for one app, and the phone it pairs becomes that app's phone (`../profiles.md`). Add an app shows one too.
 - **The phone posts the code** to `/api/phone/pair` and gets its key back once. The key is kept encrypted with the server's key.
 - **Ten tries per address per fifteen minutes**, so a code cannot be guessed.
-- **Unpair** stops the key at once, cancels everything waiting and stops every profile's loop on it. The phone's record and history stay; Pair it again gives a new key.
-- **A second profile on a paired phone** needs no code: its Phone panel lists the member's paired phones with **Use this phone** (`shareAPhone` in `src/server/phone/link.ts`). A phone carries one profile of each app, and the two profiles' swiping hours may not overlap.
+- **Unpair** stops the key at once, cancels everything waiting and stops every app's loop on it. The phone's record and history stay; Pair it again gives a new key.
+- **A second app on a paired phone** needs no code: the Phone panel offers each paired phone by name, **Use Pixel 8a** (`shareAPhone` in `src/server/phone/link.ts`). The two apps' swiping hours may not overlap.
 - **The server needs `CUSTOM_SHELL_SECRET_ENCRYPTION_KEY`** set, or pairing is refused with words saying so.
 
 ## The signed messages

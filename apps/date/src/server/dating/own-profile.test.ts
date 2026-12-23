@@ -21,16 +21,14 @@ vi.mock("@/server/media/storage", () => ({
 }))
 
 import type { DatingAccount } from "@/server/dating/accounts"
-import { DEFAULT_DATING_SETTINGS } from "@/lib/dating/settings"
 import { datePhones } from "@/server/phone/schema"
-import { insertAccount } from "@/server/tinder/fixtures/accounts"
+import { insertAccount, saveTestSettings } from "@/server/tinder/fixtures/accounts"
 import { FakeTinder } from "@/server/tinder/fixtures/fake-tinder"
 import { queueWalk } from "@/server/tinder/jobs"
 import { dateMatches, dateOwnProfiles, datePhotoTests, dateProfiles, dateWalks, type OwnProfileReview } from "@/server/tinder/schema"
 
 import { reviewOwnProfile, type AiAsk } from "./ai"
 import { applySuggestion, photoTestView, photoTestWinner, PHOTO_TEST_WEEK_MS, startPhotoTest, stopPhotoTest, undoLastApply } from "./own-profile"
-import { saveDatingSettings } from "./settings"
 import { runDatingPass } from "./worker"
 
 const T0 = new Date("2099-01-01T12:00:00Z")
@@ -155,7 +153,7 @@ describe("your profile", () => {
     ]
 
     async function seed(aboutMe: string) {
-      await saveDatingSettings(account, { ...DEFAULT_DATING_SETTINGS, aboutMe }, db, clock)
+      await saveTestSettings(account, { aboutMe }, db, clock)
       await db.insert(dateOwnProfiles).values({ accountId: account.id, phoneId, userId, workspaceId, name: "Tyler", bio: "Product person who cooks too much.", sections: SECTIONS })
     }
 

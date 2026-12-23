@@ -124,7 +124,7 @@ describe("the phone link", () => {
 
     it("pairs the same phone again after it was unpaired, keeping its record", async () => {
       const phone = await paired()
-      await unpairPhone(userId, phone.id, db, later(10))
+      await unpairPhone(account, phone.id, db, later(10))
       const { code } = await createPairingCode({ ...account, phoneId: phone.id }, db, later(20))
       const again = await pairPhone({ code, model: "Pixel 8a", android: "16", appVersion: "1.0.1" }, db, later(20))
       expect(again.phoneId).toBe(phone.id)
@@ -134,7 +134,7 @@ describe("the phone link", () => {
       expect(rows[0].androidVersion).toBe("16")
     })
 
-    it("makes the paired phone the phone of the profile the code was made for", async () => {
+    it("makes the paired phone the phone of the app the code was made for", async () => {
       const phone = await paired()
       const [row] = await db.select().from(dateAccounts).where(eq(dateAccounts.id, account.id))
       expect(row.phoneId).toBe(phone.id)
@@ -166,7 +166,7 @@ describe("the phone link", () => {
 
     it("refuses every message from an unpaired phone", async () => {
       const phone = await paired()
-      await unpairPhone(userId, phone.id, db, T0)
+      await unpairPhone(account, phone.id, db, T0)
       await expect(verifyPhoneRequest(signed(phone, "/api/phone/check-in", "{}"), db, T0)).rejects.toThrow(/unpaired/)
     })
   })
@@ -229,7 +229,7 @@ describe("the phone link", () => {
     it("hands nothing out while Date is switched off, and switching off cancels what waits", async () => {
       const phone = await paired()
       const id = await queueAction(userId, phone.id, "screenshot", {}, db, T0)
-      await setInControl(userId, phone.id, false, db, T0)
+      await setInControl(account, phone.id, false, db, T0)
       expect((await nextAction(phone, { waitSeconds: 0, watching: false }, db, noWait)).action).toBeNull()
       const [row] = await db.select().from(datePhoneActions).where(eq(datePhoneActions.id, id))
       expect(row).toMatchObject({ status: "cancelled", error: "Date was switched off in the dashboard's Phone panel." })

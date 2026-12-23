@@ -1,5 +1,5 @@
 import * as React from "react"
-import { KeyRoundIcon, Loader2Icon, MessageSquareShareIcon, PlayIcon, RefreshCwIcon, SquareIcon, TriangleAlertIcon, UserRoundXIcon } from "lucide-react"
+import { KeyRoundIcon, Loader2Icon, MessageSquareShareIcon, PlayIcon, PlusIcon, RefreshCwIcon, SquareIcon, TriangleAlertIcon, UserRoundXIcon } from "lucide-react"
 
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { CrmGroupRow, CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
@@ -27,28 +27,31 @@ import {
   LEAD_STATUSES,
   defaultLeadDirection,
   leadFilterCount,
+  leadHalves,
   readLeadView,
   type LeadGroup,
   type LeadListItem,
   type LeadSort,
   type LeadView,
 } from "@/lib/dating/leads"
-import { DATING_APP_WORDS, stopReasonWords } from "@/lib/dating/options"
+import { DATING_APPS, DATING_APP_WORDS, stopReasonWords, type DatingApp } from "@/lib/dating/options"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSort } from "@/lib/nav/list-search"
 import { savedViewScreen, type SavedViewValues } from "@/lib/saved-views"
 import { cn } from "@/lib/utils"
 
+import { AppPicker } from "./apps"
 import { DatesMonth, DatesSplit } from "./dates-month"
 import { LeadAvatar } from "./lead-avatar"
 import { NeedsBadge, StatusPill } from "./lead-status"
+import { appList, appNames, phoneOf } from "./phone-apps"
 import { dateDayWords, nameAndAge, whenWords } from "./words"
 
-/** The open profile's saved views: each profile keeps its own. */
-function viewsHere(accountId: string): SavedViewsScreen {
+/** The member's own saved views on this site, one set for every app. A view keeps its app's tab. */
+function viewsHere(siteId: string): SavedViewsScreen {
   return {
-    screen: savedViewScreen(DATING_SAVED_VIEW_KIND, accountId),
+    screen: savedViewScreen(DATING_SAVED_VIEW_KIND, siteId),
     describe: (filters) => describeLeadView(readLeadView(filters)),
     kept: (filters) => readLeadView(filters) as SavedViewValues,
   }
@@ -78,16 +81,22 @@ function headingOf(lead: LeadListItem): LeadGroup {
  * header (`CrmListHeader`) and table (`CrmTable`). Every lead and its status
  * (Tyler, 20 Oct 2026: "middle is a list of all the leads and its status").
  *
- * - **Header:** the reopen button for a shut left panel, the section's icon
- *   and name, the "N selected" button while rows are ticked, the search box,
- *   Select, Filter and Views, then Start swiping as the one primary button
- *   (Tyler, 18 Nov 2026: "move the start swiping button here", after Views),
- *   then the reopen button for a shut right panel.
+ * - **Header:** the reopen button for a shut left panel, All and a tab per
+ *   app (the section's icon and name with one app), the "N selected" button
+ *   while rows are ticked, the search box, Select, Filter and Views, then
+ *   Start swiping as the one primary button (Tyler, 18 Nov 2026: "move the
+ *   start swiping button here", after Views), then the reopen button for a
+ *   shut right panel.
+ * - **Start swiping** starts the app whose tab shows. On All with two apps it
+ *   drops a small menu to pick one, and while any app swipes it is Stop
+ *   swiping, which stops whatever runs.
  * - **Rows** fold under status headings with counts (Over starts folded), or
  *   run as one list once a column is sorted; a third click on that column
  *   lets the sort go and the headings come back. Each is the lead's photo,
- *   name and line, its status, what it needs from the member, its score, who
- *   swiped and the last change; the columns drop out as the panel narrows.
+ *   name and line, its status, its app, what it needs from the member, its
+ *   score, who swiped and the last change; the columns drop out as the panel
+ *   narrows. The app shows on All only, since an app's own tab says it, and
+ *   leads the grey line while its column has no room.
  *   There is no cog column: a click on the row is the only way in, and the
  *   cog only did the same (task "features/08-dashboard-polish", part 14).
  * - **Right-click** a row: Mass select, Read the chat again, Moved to text,
@@ -104,6 +113,7 @@ export function LeadList({
   openId,
   busy,
   heading,
+  headingRow,
   headingEnd,
   onView,
   onOpen,
@@ -114,7 +124,9 @@ export function LeadList({
   onMovedToText,
   onClearDead,
   onRowAction,
-  onStartOrStop,
+  onStart,
+  onStop,
+  onAddApp,
   onPairPhone,
   onAddSamples,
 }: {
@@ -125,8 +137,10 @@ export function LeadList({
   views: SavedView[]
   openId: string | undefined
   busy: string | null
-  /** The reopen button for a shut left panel, then the section's icon and name. */
+  /** The reopen button for a shut left panel, then the apps' tabs, or the section's icon and name. */
   heading: React.ReactNode
+  /** The apps' tabs again, in a row under the header, for a list too narrow to hold them in it. */
+  headingRow: React.ReactNode
   /** The reopen button for a shut right panel. */
   headingEnd: React.ReactNode
   onView: (patch: Record<string, unknown>) => void
@@ -135,14 +149,17 @@ export function LeadList({
   onRows: (ids: string[]) => void
   /** The pointer is heading for this lead's row. */
   onPrefetch: (id: string) => void
-  onResume: () => void
+  /** Resume, for an app a screen stopped. */
+  onResume: (app: DatingApp) => void
   onOpenPicture: (picture: { id: string; title: string; description?: string }) => void
   /** Resolves true once the ticked chats moved. */
   onMovedToText: (matchIds: string[]) => Promise<boolean>
   onClearDead: (ticked: LeadListItem[]) => void
   onRowAction: (action: LeadRowAction, lead: LeadListItem) => void
-  /** Start swiping, or Stop while the phone swipes. */
-  onStartOrStop: (run: boolean) => void
+  onStart: (app: DatingApp) => void
+  /** Stop: one app, or on All whatever is running. */
+  onStop: (app: DatingApp | null) => void
+  onAddApp: () => void
   /** The empty list's Pair a phone: the Phone panel, where pairing is. */
   onPairPhone: () => void
   /** The empty list's Add sample data, the same as the Phone panel's button. */
@@ -161,8 +178,11 @@ export function LeadList({
   }
   const [filterOpen, setFilterOpen] = React.useState(false)
   const [savingView, setSavingView] = React.useState(false)
-  const here = React.useMemo(() => viewsHere(data.profile.id), [data.profile.id])
-  const appName = DATING_APP_WORDS[data.profile.app].name
+  const here = React.useMemo(() => viewsHere(data.siteId), [data.siteId])
+  /** The apps this list is of: the tab's, or all of them. */
+  const appsHere = view.app ? data.apps.filter((item) => item.app === view.app) : data.apps
+  // An app's own tab says the app already, and so does having only one.
+  const showApp = appsHere.length > 1
 
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
@@ -200,14 +220,18 @@ export function LeadList({
   React.useEffect(() => {
     onRowsRef.current = onRows
   })
+  // Again for another app's tab even when its rows are the same, since the
+  // dashboard waits for each tab's own report.
   React.useEffect(() => {
     onRowsRef.current(idsText ? idsText.split("\n") : [])
-  }, [idsText])
+  }, [idsText, view.app])
 
   const ticked = leads.filter((lead) => selection.selected.has(lead.id))
+  // A person on two apps is over text on both, so every chat of theirs counts.
   const tickedChats = ticked.filter((lead) => lead.matchId)
+  const chatIds = (items: LeadListItem[]) => items.flatMap((lead) => leadHalves(lead).flatMap((half) => half.matchId ?? []))
 
-  const filters = readLeadView({ ...view, tab: undefined, q: undefined, sort: undefined, direction: undefined })
+  const filters = readLeadView({ ...view, tab: undefined, app: undefined, q: undefined, sort: undefined, direction: undefined })
   const currentView = readLeadView({ ...view, tab: undefined }) as SavedViewValues
 
   const editViewFields: EditFields = ({ filters: values, change }) => (
@@ -222,6 +246,23 @@ export function LeadList({
           onChange={(event) => change({ q: event.target.value || undefined })}
         />
       </div>
+      {data.apps.length > 1 ? (
+        <FilterRow id="edit-lead-view-app" label="App">
+          <Select value={typeof values.app === "string" ? values.app : ANY} onValueChange={(next) => change({ app: next === ANY ? undefined : next })}>
+            <SelectTrigger id="edit-lead-view-app" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ANY}>All</SelectItem>
+              {data.apps.map(({ app }) => (
+                <SelectItem key={app} value={app}>
+                  {DATING_APP_WORDS[app].name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterRow>
+      ) : null}
       <LeadFilterRows idPrefix="edit-lead-view" view={readLeadView(values)} onChange={change} />
     </>
   )
@@ -230,28 +271,32 @@ export function LeadList({
     // The preset 320px minimum is for a full page; this table sits in a panel.
     { key: "name", label: "Lead", column: "main", className: "min-w-40" },
     { key: "status", label: "Status", sortable: false, column: "meta", className: "hidden @md/list:table-cell" },
+    ...(showApp ? [{ key: "app", label: "App", sortable: false, column: "meta", className: "hidden @xl/list:table-cell" } as const] : []),
     { key: "needs", label: "Needs", sortable: false, column: "meta", className: "hidden @2xl/list:table-cell" },
     { key: "score", label: "Score", column: "meta", className: "hidden text-right @lg/list:table-cell" },
     { key: "by", label: "Swiped by", sortable: false, column: "meta", className: "hidden @5xl/list:table-cell" },
     { key: "changed", label: "Last change", column: "meta", className: "hidden text-right @4xl/list:table-cell" },
   ]
 
-  const stopped = data.phone?.paired ? data.phone.stoppedReason : null
-  const running = Boolean(data.phone?.running)
+  const running = appsHere.some((item) => item.running)
+  // On the chat that moved last. For a person on two apps each row names the app it acts on.
   const rowMenuItems = (lead: LeadListItem): RowMenuItem[] => {
-    if (!lead.matchId || lead.overWhy === "unmatched-them" || lead.overWhy === "unmatched-you") return []
-    const moved = lead.overWhy === "moved"
+    const chat = leadHalves(lead).find((half) => half.matchId !== null && half.matchId === lead.matchId)
+    if (!chat || chat.overWhy === "unmatched-them" || chat.overWhy === "unmatched-you") return []
+    const moved = chat.overWhy === "moved"
+    const appName = DATING_APP_WORDS[chat.app].name
+    const on = lead.halves.length ? ` on ${appName}` : ""
     const movedRow: RowMenuItem = {
-      label: moved ? `Back on ${appName}` : "Moved to text",
+      label: moved ? `Back on ${appName}` : `Moved to text${on && ` from ${appName}`}`,
       icon: <MessageSquareShareIcon className="size-4" />,
       onSelect: () => onRowAction(moved ? "back" : "moved", lead),
     }
     // A sample has no phone to read its chat or unmatch it, and a menu row has no room to say so.
     if (lead.sample) return [movedRow]
     return [
-      { label: "Read the chat again", icon: <RefreshCwIcon className="size-4" />, onSelect: () => onRowAction("read-chat", lead) },
+      { label: `Read the chat again${on}`, icon: <RefreshCwIcon className="size-4" />, onSelect: () => onRowAction("read-chat", lead) },
       movedRow,
-      { label: "Unmatch", icon: <UserRoundXIcon className="size-4" />, destructive: true, onSelect: () => onRowAction("unmatch", lead) },
+      { label: `Unmatch${on}`, icon: <UserRoundXIcon className="size-4" />, destructive: true, onSelect: () => onRowAction("unmatch", lead) },
     ]
   }
   const rightClickLead = rightClick ? leads.find((lead) => lead.id === rightClick.id) : undefined
@@ -285,6 +330,7 @@ export function LeadList({
               ) : null}
             </span>
             <span className="line-clamp-1 min-w-0 break-all text-xs text-muted-foreground">
+              {showApp ? <span className="@xl/list:hidden">{appNames(lead.apps)}, </span> : null}
               {lead.status === "date" && lead.dateAt ? (
                 // The day leads while the Needs column, which holds it, is hidden; it says "Date", so the status is left out.
                 <span className="@2xl/list:hidden">{dateDayWords(lead.dateAt)}, </span>
@@ -301,6 +347,16 @@ export function LeadList({
       <TableCell column="meta" className="hidden @md/list:table-cell">
         <StatusPill status={lead.status} />
       </TableCell>
+      {showApp ? (
+        <TableCell column="mutedMeta" className="hidden @xl/list:table-cell">
+          {/* Somebody on two apps has a line for each. */}
+          <span className="grid leading-tight whitespace-nowrap">
+            {lead.apps.map((app) => (
+              <span key={app}>{DATING_APP_WORDS[app].name}</span>
+            ))}
+          </span>
+        </TableCell>
+      ) : null}
       <TableCell column="meta" className="hidden @2xl/list:table-cell">
         <NeedsBadge lead={lead} />
       </TableCell>
@@ -355,7 +411,7 @@ export function LeadList({
                     <SelectedMenuRow
                       onClick={() => {
                         menu.close()
-                        void onMovedToText(tickedChats.map((lead) => lead.matchId as string)).then((ok) => ok && selection.clear())
+                        void onMovedToText(chatIds(tickedChats)).then((ok) => ok && selection.clear())
                       }}
                     >
                       Moved to text{tickedChats.length < ticked.length ? `, ${tickedChats.length} of them are chats` : ""}
@@ -371,7 +427,7 @@ export function LeadList({
                   </>
                 ) : (
                   <p className="px-2 py-1.5 text-sm text-muted-foreground">
-                    None of these is a chat. Cards are swiped one at a time, because {appName} swipes only the card on the phone's screen.
+                    None of these is a chat. Cards are swiped one at a time, because an app swipes only the card on the phone's screen.
                   </p>
                 )
               }
@@ -401,11 +457,27 @@ export function LeadList({
           </FilterPopover>
         }
         primary={
-          <DashboardToolbarButton type="button" disabled={busy === "loop"} onClick={() => onStartOrStop(!running)}>
-            {busy === "loop" ? <Loader2Icon className="animate-spin" /> : running ? <SquareIcon /> : <PlayIcon />}
-            {/* In a narrow header the words drop and the icon stays, as Filter's do. */}
-            <span className="@max-3xl:sr-only">{running ? "Stop swiping" : "Start swiping"}</span>
-          </DashboardToolbarButton>
+          running ? (
+            <DashboardToolbarButton type="button" disabled={busy === "loop"} onClick={() => onStop(view.app ?? null)}>
+              {busy === "loop" ? <Loader2Icon className="animate-spin" /> : <SquareIcon />}
+              {/* In a narrow header the words drop and the icon stays, as Filter's do. */}
+              <span className="@max-3xl:sr-only">Stop swiping</span>
+            </DashboardToolbarButton>
+          ) : appsHere.length ? (
+            <AppPicker label="Start swiping, on which app" data={data} apps={appsHere} onPick={onStart}>
+              {(onClick) => (
+                <DashboardToolbarButton type="button" disabled={busy === "loop"} onClick={onClick}>
+                  {busy === "loop" ? <Loader2Icon className="animate-spin" /> : <PlayIcon />}
+                  <span className="@max-3xl:sr-only">Start swiping</span>
+                </DashboardToolbarButton>
+              )}
+            </AppPicker>
+          ) : (
+            <DashboardToolbarButton type="button" onClick={onAddApp}>
+              <PlusIcon />
+              <span className="@max-3xl:sr-only">Add an app</span>
+            </DashboardToolbarButton>
+          )
         }
         view={
           <SavedViewsControls
@@ -414,7 +486,7 @@ export function LeadList({
             filters={currentView}
             onOpen={(saved) => {
               const next = readLeadView(saved.filters)
-              onView({ q: undefined, group: undefined, by: undefined, score: undefined, over: undefined, real: undefined, sort: undefined, direction: undefined, ...next, tab: view.tab })
+              onView({ app: undefined, q: undefined, group: undefined, by: undefined, score: undefined, over: undefined, real: undefined, sort: undefined, direction: undefined, ...next, tab: view.tab })
             }}
             editFields={editViewFields}
             saveButton={false}
@@ -422,31 +494,32 @@ export function LeadList({
           />
         }
       />
-      {stopped && data.phone ? (
-        <div role="alert" className="flex flex-wrap items-center gap-2 border-b bg-destructive/10 px-4 py-2 text-sm">
-          <TriangleAlertIcon className="size-4 shrink-0 text-destructive" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="font-medium">{stopReasonWords(stopped, data.profile.app)}.</span> Nothing runs for this profile until you sort it out on the phone and click Resume.
-          </span>
-          {data.phone.stoppedPictureId ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                onOpenPicture({ id: data.phone?.stoppedPictureId as string, title: `What ${appName} showed`, description: stopReasonWords(stopped, data.profile.app) })
-              }
-            >
-              See what {appName} showed
+      {headingRow}
+      {appsHere.map((item) => {
+        const { app, stopped } = item
+        if (!stopped || !phoneOf(data, item)) return null
+        const appName = DATING_APP_WORDS[app].name
+        const why = stopReasonWords(stopped.reason, app)
+        const pictureId = stopped.pictureId
+        return (
+          <div key={app} role="alert" className="flex flex-wrap items-center gap-2 border-b bg-destructive/10 px-4 py-2 text-sm">
+            <TriangleAlertIcon className="size-4 shrink-0 text-destructive" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="font-medium">{why}.</span> Nothing runs on {appName} until you sort it out on the phone and click Resume.
+            </span>
+            {pictureId ? (
+              <Button type="button" variant="ghost" size="sm" onClick={() => onOpenPicture({ id: pictureId, title: `What ${appName} showed`, description: why })}>
+                See what {appName} showed
+              </Button>
+            ) : null}
+            <Button type="button" size="sm" disabled={busy === `resume:${app}`} onClick={() => onResume(app)}>
+              {busy === `resume:${app}` ? <Loader2Icon className="animate-spin" /> : <PlayIcon />}
+              Resume
             </Button>
-          ) : null}
-          <Button type="button" size="sm" disabled={busy === "resume"} onClick={onResume}>
-            {busy === "resume" ? <Loader2Icon className="animate-spin" /> : <PlayIcon />}
-            Resume
-          </Button>
-        </div>
-      ) : null}
-      <DatesSplit month={view.tab === "dates" ? <DatesMonth leads={data.leads} onOpen={onOpen} /> : null}>
+          </div>
+        )
+      })}
+      <DatesSplit month={view.tab === "dates" ? <DatesMonth leads={view.app ? data.leads.filter((lead) => lead.apps.includes(view.app as DatingApp)) : data.leads} onOpen={onOpen} /> : null}>
         <div
           className="flex h-full min-h-0 flex-1 flex-col"
           onPointerOver={(event) => prefetchFrom(event.target)}
@@ -468,7 +541,7 @@ export function LeadList({
                   }
                 : null
             }
-            empty={leads.length ? undefined : <EmptyWords data={data} view={view} busy={busy} onView={onView} onPairPhone={onPairPhone} onAddSamples={onAddSamples} />}
+            empty={leads.length ? undefined : <EmptyWords data={data} view={view} busy={busy} onView={onView} onPairPhone={onPairPhone} onAddSamples={onAddSamples} onAddApp={onAddApp} />}
           >
             {grouped
               ? groups.map((entry) => (
@@ -505,10 +578,13 @@ function secondLine(lead: LeadListItem): string {
   // The date's day and time are in Needs, or lead this line while Needs is hidden, so the line holds the place.
   if (lead.status === "date") return lead.datePlace || lead.lastLine || "Said yes to a date"
   if (lead.matchId) return lead.lastLine || (lead.source === "weekly" ? "Weekly surprise match" : "No messages yet")
-  if (lead.waiting === "decide") return "Met on another profile"
+  if (lead.waiting === "decide") return "Met on another app"
   if (lead.status === "new") return lead.source === "likes_you" ? "Liked you first" : "Not swiped yet"
   return `Read ${whenWords(lead.changedAt)}`
 }
+
+/** The apps Date can run today, for the words on a dashboard with none. */
+const READY_APPS = DATING_APPS.filter((app) => DATING_APP_WORDS[app].ready)
 
 /** What the list says with no rows, with the button that brings rows back where one does. */
 function EmptyWords({
@@ -518,6 +594,7 @@ function EmptyWords({
   onView,
   onPairPhone,
   onAddSamples,
+  onAddApp,
 }: {
   data: DatingDashboard
   view: LeadView
@@ -525,9 +602,20 @@ function EmptyWords({
   onView: (patch: Record<string, unknown>) => void
   onPairPhone: () => void
   onAddSamples: () => void
+  onAddApp: () => void
 }) {
+  if (!data.apps.length) {
+    return (
+      <span className="grid justify-items-center gap-2">
+        <span>No app yet. Date runs {appList(READY_APPS)}, one account of each.</span>
+        <Button type="button" size="sm" onClick={onAddApp}>
+          <PlusIcon /> Add an app
+        </Button>
+      </span>
+    )
+  }
   if (!data.leads.length) {
-    if (data.phone?.paired) return <>No leads yet. Start swiping, at the top of this list, has the AI read cards and swipe by your rules.</>
+    if (data.phones.some((phone) => phone.paired)) return <>No leads yet. Start swiping, at the top of this list, has the AI read cards and swipe by your rules.</>
     return (
       <span className="grid justify-items-center gap-2">
         <span>No leads yet. Pair a phone to start, or add sample data to look around first.</span>
@@ -558,6 +646,7 @@ function EmptyWords({
       </span>
     )
   }
+  if (view.app && !data.leads.some((lead) => lead.apps.includes(view.app as DatingApp))) return <>No leads on {DATING_APP_WORDS[view.app].name} yet.</>
   if (view.tab === "dates") return <>No dates yet. When someone says yes to the drink or coffee the AI offered, they show here.</>
   if (view.tab === "matches") return <>No matches yet.</>
   return (

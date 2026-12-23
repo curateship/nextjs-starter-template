@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "dr
 import { chatTrend, TREND_NEEDS_FROM_THEM, type TrendMessage, type TrendRead } from "@/lib/dating/chat-trend"
 import { buildLeads, type LeadListItem } from "@/lib/dating/leads"
 import {
-  DATING_APP_WORDS,
+  DATING_APPS,
   isLike,
   SECOND_LOOK_POINTS,
   type CardFlag,
@@ -15,10 +15,12 @@ import {
   type MessageSender,
   type MessageStatus,
   type OpenerStyle,
+  type StopReason,
   type SwipeDecision,
   type WalkKind,
   type WalkStatus,
 } from "@/lib/dating/options"
+import { DEFAULT_DATING_RULES, type DatingMemberSettings, type DatingRules } from "@/lib/dating/settings"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { phoneView, type PhoneView } from "@/server/phone/link"
 import { datePhones } from "@/server/phone/schema"
@@ -35,20 +37,24 @@ import {
   type SeenOutcome,
 } from "@/server/tinder/schema"
 
-import { listProfiles, type DatingAccount, type ProfileListItem } from "./accounts"
+import { listAccounts, type DatingAccount } from "./accounts"
 import { ALWAYS_PASS, NO_LIKE_COMMENT, overruledCards } from "./ai"
-import { compareProfiles, type Comparison } from "./compare"
-import { dateAccounts, dateGoogleCalendars } from "./schema"
+import { compareApps, type Comparison } from "./compare"
+import { calendarConnection } from "./google-calendar"
+import { everythingPausedAt, memberIsOwner, type DatingMember } from "./members"
 import { DATING_MODEL } from "./model"
+import { ownCard, ownMatch } from "./owned"
 import { ownProfileView, type OwnProfileView } from "./own-profile"
-import { readDatingSettings } from "./settings"
-import { accountOwner, monthMatchCost, type MatchCost } from "./spend"
+import { samePairs, samePersonCards } from "./same-people"
+import { dateAccounts } from "./schema"
+import { readMemberSettings, rulesByAccount } from "./settings"
+import { monthMatchCost, monthSpend, type MatchCost, type MonthSpend } from "./spend"
 
 /**
- * What the Dating dashboard draws for the open profile: its phone and loop,
- * the cards read and the matches, one card or conversation in full, its own
- * profile and the daily tally, and the member's other profiles for the
- * picker. Reads only.
+ * What the Dating dashboard draws: every app of the member's on one list
+ * (Tyler, 23 Dec 2026, on one dashboard for all apps). The leads, the tally
+ * and the spend are the member's; the loop, the limits and the phone come per
+ * app (`apps`). Also one card or one conversation in full. Reads only.
  */
 
 /** How many openers of one kind went out, and how many got an answer within three days. */
@@ -72,7 +78,7 @@ export type DayTally = { day: string; swipes: number; likes: number; matches: nu
 /** How liked cards of one band of scores turned out: matches, and matches that replied. */
 export type ScoreBand = { from: number; to: number; likes: number; matches: number; replied: number }
 
-/** Tinder's own distance and ages on the phone, as the last `set-discovery` walk left them. */
+/** The app's own distance and ages on the phone, as the last `set-discovery` walk left them. */
 export type DiscoveryView =
   | { state: "never" | "owed" | "setting" }
   | { state: "set"; distance: string; ageMin: number; ageMax: number; at: Date | null }
@@ -84,41 +90,56 @@ export type SecondLookItem = { id: string; name: string; age: number | null; pho
 /** Second Look keeps passes this many days. */
 const SECOND_LOOK_DAYS = 14
 
-export type DatingDashboard = {
-  /** The open profile. */
-  profile: { id: string; name: string; app: DatingApp; paused: boolean }
-  /** Every profile of the member's on this site, the open one too, oldest first. */
-  profiles: ProfileListItem[]
-  phone: PhoneView | null
-  settings: {
-    likeAbove: number
-    automate: boolean
-    swipesPerHour: number
-    messagesPerHour: number
-    spendCapDollars: number
-    quietStart: number
-    quietEnd: number
-    timeZone: string
-    swipesPerDay: number
-    scheduleStart: number | null
-    scheduleEnd: number | null
-    maxDistanceKm: number
-    ageMin: number
-    ageMax: number
-  }
+/** Cards, and chats, read for each app. */
+const LEADS_PER_APP = 300
+
+/** One app of the member's: what is its own, because the apps are separate on the phone. */
+export type AppView = {
+  app: DatingApp
+  /** Paused by itself. Pause everything is `everythingPaused`, a switch of its own. */
+  paused: boolean
+  /** The phone it runs on, one of `phones`. */
+  phoneId: string | null
+  running: boolean
+  runningSince: Date | null
+  /** Who started the loop running now: the member's Start swiping, or the swiping schedule. */
+  startedBy: "member" | "schedule" | null
+  stopWhy: string
+  stopWhyAt: Date | null
+  /** The screen that stopped it until Resume. */
+  stopped: { reason: StopReason; at: Date | null; words: string; pictureId: string | null } | null
+  /** Its Rules, held to the app's own pace. */
+  rules: Pick<DatingRules, "likeAbove" | "automate" | "swipesPerHour" | "swipesPerDay" | "messagesPerHour" | "quietStart" | "quietEnd" | "scheduleStart" | "scheduleEnd"> & { timeZone: string }
   hour: { swipes: number; messages: number; swipesToday: number }
-  spendDollars: number
+  discovery: DiscoveryView
+  /** The walk on the phone now, and the ones waiting. */
+  walks: { current: WalkView | null; waiting: number; recent: WalkView[] }
+  /** Facebook Dating's own break as last read back (part 22 of "facebook/01"): on, off, or null before it ever was. */
+  appBreak: { on: boolean | null; at: Date | null }
+}
+
+export type DatingDashboard = {
+  /** The site it is for, which the member's saved views are kept against. */
+  siteId: string
+  /** The apps set up, in the apps' own order. */
+  apps: AppView[]
+  /** Pause everything is on. */
+  everythingPaused: boolean
+  /** Every phone the member's apps run on, each once. */
+  phones: PhoneView[]
+  /** Who the member looks for, on every app. */
+  filters: Pick<DatingMemberSettings, "maxDistanceKm" | "ageMin" | "ageMax">
+  /** This month's AI spend on every app together, against the one cap. */
+  spend: MonthSpend & { capDollars: number }
   /** This month's spend over this month's matches and agreed dates. */
   matchCost: MatchCost
   /** How many of the member's overruled cards the AI is shown when it scores, up to 10. */
   learningFrom: number
   /** Liked cards by band of 10 points, best first, with how they turned out. */
   bands: ScoreBand[]
-  discovery: DiscoveryView
-  /** The walk on the phone now, and the ones waiting. */
-  walks: { current: WalkView | null; waiting: number; recent: WalkView[] }
-  /** Every person: their card, and their chat once they match (`src/lib/dating/leads.ts`). */
+  /** Every person on every app: their card, and their chat once they match (`src/lib/dating/leads.ts`). */
   leads: LeadListItem[]
+  /** The member's own Tinder profile. */
   own: OwnProfileView | null
   tally: DayTally[]
   /** Of the member's last 20 sends that started as the AI's draft, how many went unchanged. */
@@ -126,12 +147,11 @@ export type DatingDashboard = {
   openers: OpenerTally[]
   /** Facebook Dating only: passes just under the like line, for the member to like after all. */
   secondLook: SecondLookItem[]
-  /** Every profile of the member's side by side this month, and whether to move hours (parts 23 and 24). */
+  /** The apps side by side this month, and whether to move hours (parts 23 and 24 of "facebook/01"). */
   compare: Comparison
-  /** Whether the open profile has Google Calendar connected, so a date's button only promises a calendar when there is one. */
+  /** Whether a Google Calendar is connected, so a date's button only promises a calendar when there is one. */
   calendarConnected: boolean
 }
-
 
 /** The calendar day a moment falls on in a time zone, as "2099-01-01". */
 function dayOf(at: Date, timeZone: string): string {
@@ -156,81 +176,128 @@ function walkView(row: typeof dateWalks.$inferSelect): WalkView {
   }
 }
 
-export async function loadDashboard(account: DatingAccount, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<DatingDashboard> {
-  const [phoneRows, settings, matchCost, profiles, calendars] = await Promise.all([
-    account.phoneId ? db.select().from(datePhones).where(eq(datePhones.id, account.phoneId)).limit(1) : Promise.resolve([]),
-    readDatingSettings(account.id, db),
-    monthMatchCost(accountOwner(account), db, now),
-    listProfiles(account.userId, account.workspaceId, db, now),
-    db.select({ accountId: dateGoogleCalendars.accountId }).from(dateGoogleCalendars).where(eq(dateGoogleCalendars.accountId, account.id)).limit(1),
-  ])
-  const phone = phoneRows[0] ? phoneView(phoneRows[0], account, now) : null
+type CardRow = typeof dateProfiles.$inferSelect
+type ChatRow = typeof dateMatches.$inferSelect
 
-  const [profileRows, matchRows, ownRow, walkRows, hour, secondLook, compare] = await Promise.all([
-    db.select().from(dateProfiles).where(eq(dateProfiles.accountId, account.id)).orderBy(desc(dateProfiles.readAt)).limit(300),
-    db
-      .select()
-      .from(dateMatches)
-      .where(eq(dateMatches.accountId, account.id))
-      .orderBy(desc(dateMatches.lastMessageAt), desc(dateMatches.matchedAt))
-      .limit(300),
-    db.select().from(dateOwnProfiles).where(eq(dateOwnProfiles.accountId, account.id)).limit(1),
+/** What one app adds to the dashboard: its own part, and its newest cards and chats. */
+async function loadApp(account: DatingAccount, rules: DatingRules, phone: PhoneView | undefined, db: CustomShellDb, now: Date): Promise<{ view: AppView; cards: CardRow[]; chats: ChatRow[] }> {
+  const timeZone = phone?.timeZone ?? ""
+  const [cards, chats, walks, hour, discovery] = await Promise.all([
+    db.select().from(dateProfiles).where(eq(dateProfiles.accountId, account.id)).orderBy(desc(dateProfiles.readAt)).limit(LEADS_PER_APP),
+    db.select().from(dateMatches).where(eq(dateMatches.accountId, account.id)).orderBy(desc(dateMatches.lastMessageAt), desc(dateMatches.matchedAt)).limit(LEADS_PER_APP),
     db.select().from(dateWalks).where(eq(dateWalks.accountId, account.id)).orderBy(desc(dateWalks.createdAt)).limit(20),
-    phone ? hourCounts({ accountId: account.id, timeZone: phone.timeZone }, db, now) : Promise.resolve({ swipes: 0, messages: 0, swipesToday: 0 }),
-    account.app === "facebook" ? secondLookList(account.id, settings.likeAbove, db, now) : Promise.resolve([]),
-    compareProfiles(account.userId, account.workspaceId, db, now),
-  ])
-
-  // Each match's last line: the newest message kept, or what the chat list showed.
-  const [newest, trends, drafts, openers, overruled, bands, discovery] = await Promise.all([
-    newestMessages(matchRows.map((match) => match.id), db),
-    // A chat with fewer messages from them than a trend needs is too early to tell, so its messages are not read.
-    trendsFor(matchRows.filter((match) => !match.unmatchedAt && match.messagesFromThem >= TREND_NEEDS_FROM_THEM).map((match) => match.id), db),
-    draftsSentUnchanged(account.id, db),
-    openerTally(account.id, db),
-    overruledCards(account.id, settings, db),
-    scoreBands(account.id, db),
+    phone ? hourCounts({ accountId: account.id, timeZone }, db, now) : Promise.resolve({ swipes: 0, messages: 0, swipesToday: 0 }),
     phone ? discoveryView(account, db) : Promise.resolve<DiscoveryView>({ state: "never" }),
   ])
-  const lastLines = new Map(newest.map((message) => [message.matchId, message.text]))
-
-  const timeZone = phone?.timeZone ?? ""
-  // What the limits really are: on Facebook Dating never over its pace, whatever the settings say.
-  const limits = swipeLimits(account.app, settings)
+  // What the limits really are: on Facebook Dating never over its pace, whatever the Rules say.
+  const limits = swipeLimits(account.app, rules)
+  const current = walks.find((walk) => walk.status === "running")
   return {
-    profile: { id: account.id, name: account.name, app: account.app, paused: account.pausedAt !== null },
-    profiles,
-    phone,
-    settings: {
-      likeAbove: settings.likeAbove,
-      automate: settings.automate,
-      swipesPerHour: limits.perHour,
-      messagesPerHour: settings.messagesPerHour,
-      spendCapDollars: settings.spendCapDollars,
-      quietStart: settings.quietStart,
-      quietEnd: settings.quietEnd,
-      timeZone,
-      swipesPerDay: limits.perDay,
-      scheduleStart: settings.scheduleStart,
-      scheduleEnd: settings.scheduleEnd,
-      maxDistanceKm: settings.maxDistanceKm,
-      ageMin: settings.ageMin,
-      ageMax: settings.ageMax,
+    cards,
+    chats,
+    view: {
+      app: account.app,
+      paused: account.pausedAt !== null,
+      phoneId: phone?.id ?? null,
+      running: account.running,
+      runningSince: account.runningSince,
+      startedBy: account.startedBy ?? null,
+      stopWhy: account.stopWhy,
+      stopWhyAt: account.stopWhyAt,
+      stopped: account.stoppedReason ? { reason: account.stoppedReason, at: account.stoppedAt, words: account.stoppedWords, pictureId: account.stoppedPictureId } : null,
+      rules: {
+        likeAbove: rules.likeAbove,
+        automate: rules.automate,
+        swipesPerHour: limits.perHour,
+        swipesPerDay: limits.perDay,
+        messagesPerHour: rules.messagesPerHour,
+        quietStart: rules.quietStart,
+        quietEnd: rules.quietEnd,
+        scheduleStart: rules.scheduleStart,
+        scheduleEnd: rules.scheduleEnd,
+        timeZone,
+      },
+      hour,
+      discovery,
+      walks: { current: current ? walkView(current) : null, waiting: walks.filter((walk) => walk.status === "waiting").length, recent: walks.slice(0, 8).map(walkView) },
+      appBreak: { on: account.appBreak, at: account.appBreakAt },
     },
-    hour,
-    spendDollars: matchCost.dollars,
+  }
+}
+
+/** The cards and chats of joined people that fell outside the newest ones read above, so both halves of a person are always there. */
+async function joinedRows(pairs: ReadonlyArray<readonly [string, string]>, cards: CardRow[], chats: ChatRow[], db: CustomShellDb): Promise<{ cards: CardRow[]; chats: ChatRow[] }> {
+  const ids = [...new Set(pairs.flat())]
+  if (!ids.length) return { cards, chats }
+  const haveCards = new Set(cards.map((card) => card.id))
+  const haveChats = new Set(chats.map((chat) => chat.id))
+  const missing = ids.filter((id) => !haveCards.has(id))
+  const [moreCards, joinedChats] = await Promise.all([
+    missing.length ? db.select().from(dateProfiles).where(inArray(dateProfiles.id, missing)) : Promise.resolve([]),
+    db.select().from(dateMatches).where(inArray(dateMatches.profileId, ids)),
+  ])
+  return { cards: [...cards, ...moreCards], chats: [...chats, ...joinedChats.filter((chat) => !haveChats.has(chat.id))] }
+}
+
+export async function loadDashboard(member: DatingMember, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<DatingDashboard> {
+  const [accounts, rules, settings, pausedAt, pairs, spend, calendar] = await Promise.all([
+    listAccounts(member, db).then((rows) => [...rows].sort((a, b) => DATING_APPS.indexOf(a.app) - DATING_APPS.indexOf(b.app))),
+    rulesByAccount(member, db),
+    readMemberSettings(member, db),
+    everythingPausedAt(member, db),
+    samePairs(member, db),
+    monthSpend(member, db, now),
+    calendarConnection(member, db),
+  ])
+  const ids = accounts.map((account) => account.id)
+  const phoneIds = [...new Set(accounts.flatMap((account) => (account.phoneId ? [account.phoneId] : [])))]
+  const phoneRows = phoneIds.length ? await db.select().from(datePhones).where(inArray(datePhones.id, phoneIds)).orderBy(asc(datePhones.createdAt), asc(datePhones.id)) : []
+  const phones = phoneRows.map((row) => phoneView(row, now))
+  const rulesOf = (accountId: string) => rules.get(accountId) ?? DEFAULT_DATING_RULES
+
+  const loaded = await Promise.all(accounts.map((account) => loadApp(account, rulesOf(account.id), phones.find((phone) => phone.id === account.phoneId), db, now)))
+  const { cards, chats } = await joinedRows(
+    pairs,
+    loaded.flatMap((app) => app.cards),
+    loaded.flatMap((app) => app.chats),
+    db
+  )
+  const facebook = accounts.find((account) => account.app === "facebook")
+  const tinder = accounts.find((account) => account.app === "tinder")
+
+  const [newest, trends, drafts, openers, overruled, bands, tally, matchCost, compare, secondLook, [own]] = await Promise.all([
+    newestMessages(chats.map((chat) => chat.id), db),
+    // A chat with fewer messages from them than a trend needs is too early to tell, so its messages are not read.
+    trendsFor(chats.filter((chat) => !chat.unmatchedAt && chat.messagesFromThem >= TREND_NEEDS_FROM_THEM).map((chat) => chat.id), db),
+    draftsSentUnchanged(ids, db),
+    openerTally(ids, db),
+    overruledCards(rules, db),
+    scoreBands(ids, db),
+    // One person has one calendar day, their first phone's.
+    dailyTally(ids, phones[0]?.timeZone ?? "", db, now),
+    monthMatchCost(spend.dollars, ids, db, now),
+    compareApps(accounts, spend.byApp, db, now),
+    facebook ? secondLookList(facebook.id, rulesOf(facebook.id).likeAbove, db, now) : Promise.resolve([]),
+    tinder ? db.select().from(dateOwnProfiles).where(eq(dateOwnProfiles.accountId, tinder.id)).limit(1) : Promise.resolve([]),
+  ])
+  // Each chat's last line: the newest message kept, or what the chat list showed.
+  const lastLines = new Map(newest.map((message) => [message.matchId, message.text]))
+  const appOf = new Map(accounts.map((account) => [account.id, account.app]))
+
+  return {
+    siteId: member.workspaceId,
+    apps: loaded.map((app) => app.view),
+    everythingPaused: pausedAt !== null,
+    phones,
+    filters: { maxDistanceKm: settings.maxDistanceKm, ageMin: settings.ageMin, ageMax: settings.ageMax },
+    spend: { ...spend, capDollars: settings.spendCapDollars },
     matchCost,
     learningFrom: overruled.length,
     bands,
-    discovery,
-    walks: {
-      current: walkRows.find((walk) => walk.status === "running") ? walkView(walkRows.find((walk) => walk.status === "running")!) : null,
-      waiting: walkRows.filter((walk) => walk.status === "waiting").length,
-      recent: walkRows.slice(0, 8).map(walkView),
-    },
     leads: buildLeads(
-      profileRows.map((row) => ({
+      cards.map((row) => ({
         id: row.id,
+        app: appOf.get(row.accountId) as DatingApp,
         name: row.name,
         age: row.age,
         photoId: row.photoIds[0] ?? null,
@@ -243,8 +310,9 @@ export async function loadDashboard(account: DatingAccount, db: CustomShellDb = 
         source: row.source,
         yourCall: row.swipe === "none" && (row.seenOnOutcome === "matched" || row.seenOnOutcome === "chatted"),
       })),
-      matchRows.map((row) => ({
+      chats.map((row) => ({
         id: row.id,
+        app: appOf.get(row.accountId) as DatingApp,
         profileId: row.profileId,
         theirName: row.theirName,
         photoId: row.photoId,
@@ -253,7 +321,7 @@ export async function loadDashboard(account: DatingAccount, db: CustomShellDb = 
         matchedAt: row.matchedAt,
         unreadCount: row.unreadCount,
         hasDraft: row.draft !== "",
-        draftSendsItself: settings.automate && row.draftSendAt !== null,
+        draftSendsItself: rulesOf(row.accountId).automate && row.draftSendAt !== null,
         flagged: row.flaggedReason,
         messagesFromThem: row.messagesFromThem,
         messagesFromUs: row.messagesFromUs,
@@ -266,24 +334,25 @@ export async function loadDashboard(account: DatingAccount, db: CustomShellDb = 
         datePlace: row.datePlace,
         trend: trends.get(row.id)?.trend ?? "too_early",
         sample: row.sample,
-      }))
+      })),
+      pairs
     ),
     drafts,
     openers,
-    own: ownRow[0] ? await ownProfileView(ownRow[0], db, now) : null,
-    tally: await dailyTally(account.id, timeZone, db, now),
+    own: own ? await ownProfileView(own, db, now) : null,
+    tally,
     secondLook,
     compare,
-    calendarConnected: calendars.length > 0,
+    calendarConnected: calendar.connected,
   }
 }
 
 /**
  * Which cards are on Second Look (part 14, Tyler's "You decide"): passed by
- * the AI this profile's like line by 5 points or fewer in the last two
+ * the AI under Facebook Dating's like line by 5 points or fewer in the last two
  * weeks, never one the member passed or already took back, and never one a
  * rule passes whatever the score (a dealbreaker, People I know, 3 or more
- * mutual friends, passed on another profile) or the AI would not read. The
+ * mutual friends, passed on another app) or the AI would not read. The
  * list and its Like button both ask this, so they never disagree.
  */
 export function onSecondLook(accountId: string, likeAbove: number, now: Date) {
@@ -304,7 +373,7 @@ export function onSecondLook(accountId: string, likeAbove: number, now: Date) {
   )
 }
 
-/** Second Look's cards, best first. Nothing is liked until the member presses Like. */
+/** Second Look's cards, best first. Nothing is liked until the member clicks Like. */
 export async function secondLookList(accountId: string, likeAbove: number, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<SecondLookItem[]> {
   const rows = await db
     .select()
@@ -322,7 +391,7 @@ export async function secondLookList(accountId: string, likeAbove: number, db: C
  * both count. A match is tied to its card when the like came back "It's a
  * Match!", or later by name on the chat list. Sample cards are left out.
  */
-export async function scoreBands(accountId: string, db: CustomShellDb = defaultDb): Promise<ScoreBand[]> {
+export async function scoreBands(accountIds: string[], db: CustomShellDb = defaultDb): Promise<ScoreBand[]> {
   // Counted in the database, because the dashboard asks every few seconds and the likes only grow. A score of 100 joins the 90s.
   const band = sql<number>`(least(${dateProfiles.aiScore}, 99) / 10) * 10`
   const rows = await db
@@ -336,7 +405,7 @@ export async function scoreBands(accountId: string, db: CustomShellDb = defaultD
     .leftJoin(dateMatches, and(eq(dateMatches.profileId, dateProfiles.id), eq(dateMatches.sample, false)))
     .where(
       and(
-        eq(dateProfiles.accountId, accountId),
+        inArray(dateProfiles.accountId, accountIds),
         eq(dateProfiles.sample, false),
         inArray(dateProfiles.swipe, ["like", "super"]),
         isNotNull(dateProfiles.aiScore)
@@ -347,7 +416,7 @@ export async function scoreBands(accountId: string, db: CustomShellDb = defaultD
   return rows.map((row) => ({ from: row.from, to: row.from === 90 ? 100 : row.from + 9, likes: row.likes, matches: row.matches, replied: row.replied }))
 }
 
-/** Where the app's own distance and ages stand for this profile. */
+/** Where the app's own distance and ages stand on the phone. */
 async function discoveryView(account: DatingAccount, db: CustomShellDb): Promise<DiscoveryView> {
   const [last] = await db
     .select()
@@ -396,14 +465,14 @@ async function trendsFor(matchIds: string[], db: CustomShellDb = defaultDb): Pro
 /** How many of the member's last sends, of the ones that began as the AI's draft, went exactly as drafted. */
 const READY_TO_AUTOMATE_OF = 20
 
-export async function draftsSentUnchanged(accountId: string, db: CustomShellDb = defaultDb): Promise<{ unchanged: number; of: number }> {
+export async function draftsSentUnchanged(accountIds: string[], db: CustomShellDb = defaultDb): Promise<{ unchanged: number; of: number }> {
   const rows = await db
     .select({ text: dateMessages.text, draftText: dateMessages.draftText })
     .from(dateMessages)
     .innerJoin(dateMatches, eq(dateMatches.id, dateMessages.matchId))
     .where(
       and(
-        eq(dateMatches.accountId, accountId),
+        inArray(dateMatches.accountId, accountIds),
         eq(dateMessages.direction, "out"),
         eq(dateMessages.sentBy, "member"),
         eq(dateMessages.status, "sent"),
@@ -420,14 +489,14 @@ export async function draftsSentUnchanged(accountId: string, db: CustomShellDb =
 const OPENER_REPLY_WITHIN_MS = 3 * 86_400_000
 
 /** Which kinds of first message got an answer within three days. Sample chats are left out. */
-export async function openerTally(accountId: string, db: CustomShellDb = defaultDb): Promise<OpenerTally[]> {
+export async function openerTally(accountIds: string[], db: CustomShellDb = defaultDb): Promise<OpenerTally[]> {
   const openers = await db
     .select({ matchId: dateMessages.matchId, style: dateMessages.openerStyle, position: dateMessages.position, sentAt: dateMessages.sentAt })
     .from(dateMessages)
     .innerJoin(dateMatches, eq(dateMatches.id, dateMessages.matchId))
     .where(
       and(
-        eq(dateMatches.accountId, accountId),
+        inArray(dateMatches.accountId, accountIds),
         eq(dateMatches.sample, false),
         eq(dateMessages.direction, "out"),
         eq(dateMessages.status, "sent"),
@@ -458,7 +527,7 @@ export async function openerTally(accountId: string, db: CustomShellDb = default
  * likes, matches, messages sent and dates proposed. Sample records are left out.
  */
 export async function dailyTally(
-  accountId: string,
+  accountIds: string[],
   timeZone: string,
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
@@ -474,18 +543,18 @@ export async function dailyTally(
     db
       .select({ at: dateProfiles.swipedAt, swipe: dateProfiles.swipe })
       .from(dateProfiles)
-      .where(and(eq(dateProfiles.accountId, accountId), eq(dateProfiles.sample, false), gte(dateProfiles.swipedAt, since))),
+      .where(and(inArray(dateProfiles.accountId, accountIds), eq(dateProfiles.sample, false), gte(dateProfiles.swipedAt, since))),
     db
       .select({ matchedAt: dateMatches.matchedAt, proposedAt: dateMatches.dateProposedAt })
       .from(dateMatches)
-      .where(and(eq(dateMatches.accountId, accountId), eq(dateMatches.sample, false))),
+      .where(and(inArray(dateMatches.accountId, accountIds), eq(dateMatches.sample, false))),
     db
       .select({ at: dateMessages.sentAt })
       .from(dateMessages)
       .innerJoin(dateMatches, eq(dateMatches.id, dateMessages.matchId))
       .where(
         and(
-          eq(dateMatches.accountId, accountId),
+          inArray(dateMatches.accountId, accountIds),
           eq(dateMatches.sample, false),
           eq(dateMessages.direction, "out"),
           eq(dateMessages.status, "sent"),
@@ -513,8 +582,15 @@ export async function dailyTally(
   return days
 }
 
+/** The app an account is for. */
+async function appOf(accountId: string, db: CustomShellDb): Promise<DatingApp> {
+  const [account] = await db.select({ app: dateAccounts.app }).from(dateAccounts).where(eq(dateAccounts.id, accountId)).limit(1)
+  return account.app
+}
+
 export type ProfileDetail = {
   id: string
+  app: DatingApp
   /** Where the card came from: the cards in front, Facebook's Likes you list, or its weekly match. */
   source: CardSource
   /** What they wrote with their like, and what it was on (part 16). */
@@ -530,8 +606,8 @@ export type ProfileDetail = {
   instagramPhotoIds: string[]
   /** Liked from Second Look after the AI passed it. */
   secondLookAt: Date | null
-  /** The same person on another of the member's profiles, and what happened there (part 15). */
-  seenOn: { profileName: string; app: DatingApp | null; outcome: SeenOutcome } | null
+  /** Someone who looks the same on another of the member's apps, and what happened there (part 15 of "facebook/01"). */
+  seenOn: { app: DatingApp; outcome: SeenOutcome } | null
   name: string
   age: number | null
   distance: string
@@ -562,9 +638,8 @@ export type ProfileDetail = {
   checkedTwice: boolean
 }
 
-export async function loadProfileDetail(userId: string, profileId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<ProfileDetail> {
-  const [row] = await db.select().from(dateProfiles).where(and(eq(dateProfiles.id, profileId), eq(dateProfiles.userId, userId))).limit(1)
-  if (!row) throw new Error("That card is gone.")
+export async function loadProfileDetail(member: DatingMember, profileId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<ProfileDetail> {
+  const row = await ownCard(member, profileId, db)
   const pending = row.phoneId
     ? await db
         .select({ kind: dateWalks.kind, input: dateWalks.input })
@@ -572,9 +647,10 @@ export async function loadProfileDetail(userId: string, profileId: string, db: C
         .where(and(eq(dateWalks.phoneId, row.phoneId), inArray(dateWalks.status, ["waiting", "running"]), inArray(dateWalks.kind, ["like", "super-like", "pass"])))
     : []
   const swipeWalk = pending.find((walk) => walk.input.profileId === row.id)
-  const [seenOn] = row.seenOnOutcome && row.seenOnAccountId ? await db.select({ name: dateAccounts.name, app: dateAccounts.app }).from(dateAccounts).where(eq(dateAccounts.id, row.seenOnAccountId)).limit(1) : []
+  const [app, seenOn] = await Promise.all([appOf(row.accountId, db), row.seenOnAccountId ? appOf(row.seenOnAccountId, db) : null])
   return {
     id: row.id,
+    app,
     source: row.source,
     theirComment: row.theirComment,
     theirCommentOn: row.theirCommentOn,
@@ -585,9 +661,7 @@ export async function loadProfileDetail(userId: string, profileId: string, db: C
     sharedGroups: row.sharedGroups,
     instagramPhotoIds: row.instagramPhotoIds,
     secondLookAt: row.secondLookAt,
-    seenOn: row.seenOnOutcome
-      ? { profileName: seenOn ? `${DATING_APP_WORDS[seenOn.app].name} (${seenOn.name})` : "another profile", app: seenOn?.app ?? null, outcome: row.seenOnOutcome }
-      : null,
+    seenOn: row.seenOnOutcome && seenOn ? { app: seenOn, outcome: row.seenOnOutcome } : null,
     name: row.name,
     age: row.age,
     distance: row.distance,
@@ -631,6 +705,7 @@ export type MessageView = {
 
 export type MatchDetail = {
   id: string
+  app: DatingApp
   theirName: string
   photoId: string | null
   matchedAt: Date
@@ -652,6 +727,8 @@ export type MatchDetail = {
   draftChoices: string[]
   /** What they told the member. Deleted ones are left out. */
   facts: MatchFact[]
+  /** What the same person said in their chats on the member's other apps, once joined. */
+  otherFacts: Array<{ matchId: string; app: DatingApp; facts: MatchFact[] }>
   memberNote: string
   aiOff: boolean
   endedAt: Date | null
@@ -678,10 +755,21 @@ export type MatchDetail = {
   canReport: boolean
 }
 
-export async function loadMatchDetail(userId: string, matchId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<MatchDetail> {
-  const [row] = await db.select().from(dateMatches).where(and(eq(dateMatches.id, matchId), eq(dateMatches.userId, userId))).limit(1)
-  if (!row) throw new Error("That match is gone.")
-  const [messages, profile, pending, [account]] = await Promise.all([
+/** What a joined person said in their other chats, one entry per chat that has any. */
+async function factsElsewhere(match: ChatRow, db: CustomShellDb): Promise<MatchDetail["otherFacts"]> {
+  const cards = match.profileId ? await samePersonCards(match.profileId, db) : []
+  if (!cards.length) return []
+  const rows = await db
+    .select({ matchId: dateMatches.id, facts: dateMatches.facts, app: dateAccounts.app })
+    .from(dateMatches)
+    .innerJoin(dateAccounts, eq(dateAccounts.id, dateMatches.accountId))
+    .where(inArray(dateMatches.profileId, cards))
+  return rows.map((row) => ({ ...row, facts: row.facts.filter((fact) => !fact.deleted) })).filter((row) => row.facts.length > 0)
+}
+
+export async function loadMatchDetail(member: DatingMember, matchId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<MatchDetail> {
+  const row = await ownMatch(member, matchId, db)
+  const [messages, profile, pending, app, otherFacts] = await Promise.all([
     db.select().from(dateMessages).where(eq(dateMessages.matchId, row.id)).orderBy(asc(dateMessages.position)),
     row.profileId ? db.select().from(dateProfiles).where(eq(dateProfiles.id, row.profileId)).limit(1) : Promise.resolve([]),
     row.phoneId
@@ -690,11 +778,13 @@ export async function loadMatchDetail(userId: string, matchId: string, db: Custo
           .from(dateWalks)
           .where(and(eq(dateWalks.phoneId, row.phoneId), inArray(dateWalks.status, ["waiting", "running"])))
       : Promise.resolve([]),
-    db.select({ app: dateAccounts.app }).from(dateAccounts).where(eq(dateAccounts.id, row.accountId)).limit(1),
+    appOf(row.accountId, db),
+    factsElsewhere(row, db),
   ])
   const card = profile[0]
   return {
     id: row.id,
+    app,
     theirName: row.theirName,
     photoId: row.photoId,
     matchedAt: row.matchedAt,
@@ -724,6 +814,7 @@ export async function loadMatchDetail(userId: string, matchId: string, db: Custo
     draftKind: row.draftKind,
     draftChoices: row.draftChoices,
     facts: row.facts.filter((fact) => !fact.deleted),
+    otherFacts,
     memberNote: row.memberNote,
     aiOff: row.aiOff,
     endedAt: row.endedAt,
@@ -747,7 +838,7 @@ export async function loadMatchDetail(userId: string, matchId: string, db: Custo
     profile: card ? { id: card.id, age: card.age, score: card.aiScore, read: card.aiRead, flags: card.aiFlags, photoIds: card.photoIds } : null,
     pending: pending.filter((walk) => walk.input.matchId === row.id).map((walk) => walk.kind),
     reportedAt: row.reportedAt,
-    canReport: row.flaggedReason === "scam" && !row.reportedAt && !row.unmatchedAt && account?.app === "facebook",
+    canReport: row.flaggedReason === "scam" && !row.reportedAt && !row.unmatchedAt && app === "facebook",
   }
 }
 
@@ -771,6 +862,6 @@ export async function newestMessages(matchIds: string[], db: CustomShellDb = def
 }
 
 /** Opening a conversation on the dashboard is reading it: its unread count goes back to none. */
-export async function markMatchSeen(userId: string, matchId: string, db: CustomShellDb = defaultDb): Promise<void> {
-  await db.update(dateMatches).set({ unreadCount: 0 }).where(and(eq(dateMatches.id, matchId), eq(dateMatches.userId, userId)))
+export async function markMatchSeen(member: DatingMember, matchId: string, db: CustomShellDb = defaultDb): Promise<void> {
+  await db.update(dateMatches).set({ unreadCount: 0 }).where(and(eq(dateMatches.id, matchId), memberIsOwner(dateMatches, member)))
 }

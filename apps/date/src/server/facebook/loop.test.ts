@@ -21,17 +21,16 @@ vi.mock("@/server/media/storage", () => ({
 }))
 
 import { FACEBOOK_PACKAGE, type PhoneActionKind } from "@/lib/dating/options"
-import { DEFAULT_DATING_SETTINGS, type DatingSettings } from "@/lib/dating/settings"
-import { setAccountPaused, type DatingAccount } from "@/server/dating/accounts"
+import type { DatingSettings } from "@/lib/dating/settings"
+import { addApp, setAppPaused, type DatingAccount } from "@/server/dating/accounts"
 import { decideSwipe, draftReply, readChatNotes, scoreCard, type AiAsk } from "@/server/dating/ai"
-import { compareProfiles } from "@/server/dating/compare"
+import { compareApps } from "@/server/dating/compare"
 import { loadDashboard, secondLookList } from "@/server/dating/dashboard"
-import { addSamples } from "@/server/dating/samples"
+import { addSamplesToApps } from "@/server/dating/samples"
 import { dateAccounts } from "@/server/dating/schema"
-import { saveDatingSettings } from "@/server/dating/settings"
 import { runDatingPass, startLoop } from "@/server/dating/worker"
 import { datePhones } from "@/server/phone/schema"
-import { insertAccount } from "@/server/tinder/fixtures/accounts"
+import { insertAccount, saveTestSettings, TEST_SETTINGS } from "@/server/tinder/fixtures/accounts"
 import { fakeCard, FakeTinder } from "@/server/tinder/fixtures/fake-tinder"
 import { walkRefusal } from "@/server/tinder/limits"
 import { dateMatches, dateMessages, dateProfiles, dateWalks } from "@/server/tinder/schema"
@@ -48,7 +47,7 @@ type Asked = { system: string; text: string; images: number; label: string }
  * and a Facebook profile sharing one phone (part 2), Facebook's pace (4),
  * waiting a day when it has nobody left (5), the check after an update (7),
  * Likes you first (9), the comment on a high-score like (10), mutual friends
- * (11), Instagram for the AI (12), the same person on two profiles (15), a
+ * (11), Instagram for the AI (12), the same person on two apps (15), a
  * comment the opener answers (16), a call request (19), Pause and the break
  * (22), the comparison (23, 24) and the sample leads (8). Claude is stood in
  * for by answers the test chooses.
@@ -113,7 +112,7 @@ describe("Facebook Dating in the loop", () => {
   })
 
   async function settings(account: DatingAccount, change: Partial<DatingSettings> = {}) {
-    await saveDatingSettings(account, { ...DEFAULT_DATING_SETTINGS, lookingFor: "Someone outdoorsy who reads", ...change }, db, clock)
+    await saveTestSettings(account, { lookingFor: "Someone outdoorsy who reads", ...change }, db, clock)
   }
 
   async function pass(step = 15_000) {
@@ -134,7 +133,7 @@ describe("Facebook Dating in the loop", () => {
   const goodCard = { score: 82, read: ["A climber who bakes.", "Loves the outdoors, which you asked for.", "Nothing that clashes."], flags: [], dealbreakers: [] }
 
   describe("part 2, Tinder and Facebook on one phone", () => {
-    it("runs each profile in its own hours, one app at a time", async () => {
+    it("runs each app in its own hours, one app at a time", async () => {
       tf = new FakeTinder({ cards: [fakeCard("Maya")], chats: [] })
       fb = new FakeFacebook({ profiles: [fakeProfile("Ines")] })
       await settings(tinder, { scheduleStart: 19, scheduleEnd: 21 })
@@ -156,7 +155,7 @@ describe("Facebook Dating in the loop", () => {
       expect(walks.map((walk) => walk.kind)).toContain("read-card")
     })
 
-    it("never has the schedule start a profile while another on the phone swipes", async () => {
+    it("never has the schedule start an app while another on the phone swipes", async () => {
       tf = new FakeTinder({ cards: [fakeCard("Maya")], chats: [] })
       fb = new FakeFacebook({ profiles: [fakeProfile("Ines")] })
       await settings(tinder)
@@ -170,13 +169,13 @@ describe("Facebook Dating in the loop", () => {
       expect((await row(facebook)).running).toBe(false)
     })
 
-    it("keeps one profile's stop screen its own, and refuses Start while the other swipes", async () => {
+    it("keeps one app's stop screen its own, and refuses Start while the other swipes", async () => {
       fb = new FakeFacebook({ checkpoint: true })
       tf = new FakeTinder({ cards: [fakeCard("Maya")], chats: [] })
       await settings(tinder)
       await settings(facebook)
       await startLoop(facebook, db, clock)
-      await expect(startLoop(tinder, db, clock)).rejects.toThrow("Facebook Dating (Facebook) is swiping on Pixel 8a now. Stop it first; the phone runs one app at a time.")
+      await expect(startLoop(tinder, db, clock)).rejects.toThrow("Facebook Dating is swiping on Pixel 8a now. Stop it first; the phone runs one app at a time.")
       for (let passes = 0; passes < 4; passes += 1) await pass()
       expect(await row(facebook)).toMatchObject({ stoppedReason: "verification", running: false })
       expect((await row(tinder)).stoppedReason).toBeNull()
@@ -188,7 +187,7 @@ describe("Facebook Dating in the loop", () => {
   describe("part 4, Facebook's pace", () => {
     it("allows 50 swipes a day and 20 an hour on Facebook whatever the settings say, 8 to 20 seconds apart", async () => {
       const owner = { accountId: facebook.id, app: "facebook" as const, timeZone: "UTC" }
-      const open = { ...DEFAULT_DATING_SETTINGS, quietStart: 0, quietEnd: 0 }
+      const open = { ...TEST_SETTINGS, quietStart: 0, quietEnd: 0 }
       for (let index = 0; index < 20; index += 1) {
         await db.insert(dateProfiles).values({ id: uuid(), accountId: facebook.id, userId, workspaceId, phoneId, name: `Hour${index}`, swipe: "pass", swipedBy: "ai", swipedAt: new Date(T0.getTime() - (index + 1) * 60_000) })
       }
@@ -206,10 +205,10 @@ describe("Facebook Dating in the loop", () => {
       expect(soon).toMatchObject({ limit: "gap", words: expect.stringMatching(/^Swipes are kept 8 to 20 seconds apart/) })
     })
 
-    it("starts a new Facebook profile at Facebook's pace", async () => {
-      const { createAccount } = await import("@/server/dating/accounts")
+    it("starts Facebook Dating at Facebook's pace when it is added beside Tinder", async () => {
+      await db.delete(dateAccounts).where(eq(dateAccounts.id, facebook.id))
       await settings(tinder, { swipesPerDay: 150, swipesPerHour: 60 })
-      const made = await createAccount(tinder, { name: "Second Facebook", app: "facebook" }, db, clock)
+      const made = await addApp({ userId, workspaceId }, "facebook", db, clock)
       const { readDatingSettings } = await import("@/server/dating/settings")
       expect(await readDatingSettings(made.id, db)).toMatchObject({ swipesPerDay: 50, swipesPerHour: 20 })
     })
@@ -229,7 +228,7 @@ describe("Facebook Dating in the loop", () => {
   })
 
   describe("part 7, a new Facebook version", () => {
-    it("checks the buttons before the profile swipes again, then marks the version checked", async () => {
+    it("checks the buttons before the app swipes again, then marks the version checked", async () => {
       fb = new FakeFacebook({ profiles: [fakeProfile("Ines")] })
       await settings(facebook)
       await db.update(datePhones).set({ facebookVersion: "541.0", facebookVersionChecked: "540.0" }).where(eq(datePhones.id, phoneId))
@@ -297,7 +296,7 @@ describe("Facebook Dating in the loop", () => {
     })
   })
 
-  describe("part 15, the same person on two profiles", () => {
+  describe("part 15, the same person on two apps", () => {
     it("passes someone passed on Tinder, and leaves someone matched there to the member", async () => {
       // Learn the look of Maya's first photo on Facebook.
       fb = new FakeFacebook({ profiles: [fakeProfile("Maya")] })
@@ -316,7 +315,7 @@ describe("Facebook Dating in the loop", () => {
       for (let passes = 0; passes < 10 && !fb.passedNow.length; passes += 1) await pass()
       expect(fb.passedNow).toEqual(["Maya"])
       const facebookMaya = (await db.select().from(dateProfiles).where(eq(dateProfiles.accountId, facebook.id)))[0]
-      expect(facebookMaya).toMatchObject({ seenOnAccountId: tinder.id, seenOnOutcome: "passed" })
+      expect(facebookMaya).toMatchObject({ seenOnAccountId: tinder.id, seenOnProfileId: tinderMaya, seenOnOutcome: "passed" })
       expect(facebookMaya.aiFlags).toContain("passed_elsewhere")
 
       // Matched on Tinder instead: the loop waits on the member.
@@ -330,8 +329,8 @@ describe("Facebook Dating in the loop", () => {
       expect(fb.passedNow).toEqual([])
       const waiting = (await db.select().from(dateProfiles).where(eq(dateProfiles.accountId, facebook.id)))[0]
       expect(waiting).toMatchObject({ seenOnOutcome: "matched", swipe: "none" })
-      const dashboard = await loadDashboard(await fresh(facebook), db, clock)
-      expect(dashboard.leads.find((lead) => lead.name === "Maya")?.waiting).toBe("decide")
+      const dashboard = await loadDashboard({ userId, workspaceId }, db, clock)
+      expect(dashboard.leads.find((lead) => lead.name === "Maya" && lead.apps.includes("facebook"))?.waiting).toBe("decide")
     })
   })
 
@@ -379,9 +378,9 @@ describe("Facebook Dating in the loop", () => {
 
   describe("part 22, Pause and Facebook's break", () => {
     it("asks the phone to turn the break on at Pause and off at Resume, and never on Tinder", async () => {
-      await setAccountPaused(facebook, true, db, clock)
-      await setAccountPaused(await fresh(facebook), false, db, clock)
-      await setAccountPaused(tinder, true, db, clock)
+      await setAppPaused(facebook, true, db, clock)
+      await setAppPaused(await fresh(facebook), false, db, clock)
+      await setAppPaused(tinder, true, db, clock)
       const walks = await db.select().from(dateWalks).orderBy(asc(dateWalks.createdAt))
       expect(walks.map((walk) => [walk.accountId === facebook.id ? "facebook" : "tinder", walk.kind, walk.input])).toEqual([
         ["facebook", "set-break", { on: true }],
@@ -399,47 +398,49 @@ describe("Facebook Dating in the loop", () => {
       }
     }
 
-    it("puts the profiles side by side and suggests moving hours only with enough likes and a clear difference", async () => {
+    it("puts the apps side by side and suggests moving hours only with enough likes and a clear difference", async () => {
       await likes(tinder, 100, 4)
       await likes(facebook, 100, 9)
-      const compare = await compareProfiles(userId, workspaceId, db, clock)
-      // Both profiles were made in the same moment, so their order is not the point.
-      expect(compare.rows.map((item) => [item.app, item.likes, item.matches, item.perHundred]).sort()).toEqual([
-        ["facebook", 100, 9, 9],
+      const compare = await compareApps([tinder, facebook], [], db, clock)
+      expect(compare.rows.map((item) => [item.app, item.likes, item.matches, item.perHundred])).toEqual([
         ["tinder", 100, 4, 4],
+        ["facebook", 100, 9, 9],
       ])
-      expect(compare.words).toBe("Facebook Dating (Facebook) made 9 matches out of 100 likes this month, Tinder (Tinder) 4. Give Facebook Dating (Facebook) more hours?")
+      expect(compare.moveHours).toEqual({ to: "facebook", words: "Facebook Dating made 9 matches out of 100 likes this month, Tinder 4. Give Facebook Dating more hours?" })
       await db.delete(dateMatches)
       await db.delete(dateProfiles)
       await likes(tinder, 30, 2)
       await likes(facebook, 30, 5)
-      expect((await compareProfiles(userId, workspaceId, db, clock)).moveHours).toBeNull()
+      expect((await compareApps([tinder, facebook], [], db, clock)).moveHours).toBeNull()
     })
   })
 
   describe("part 8, Facebook's sample leads", () => {
-    it("adds a Likes you lead with a comment, a Second Look card, the weekly match, a call request, a scam and a lead to decide", async () => {
+    it("adds a Likes you lead with a comment, a Second Look card, the weekly match, a call request, a scam and two people met on Tinder too", async () => {
       await settings(facebook)
-      await addSamples(facebook, db, clock)
+      await addSamplesToApps([facebook, tinder], db, clock)
       const cards = await db.select().from(dateProfiles).where(eq(dateProfiles.accountId, facebook.id))
       expect(cards.find((card) => card.name === "Mila")).toMatchObject({ source: "likes_you", theirComment: "Okay but which bakery is the best one?" })
       expect(cards.find((card) => card.name === "Tess")).toMatchObject({ source: "weekly" })
-      expect(cards.find((card) => card.name === "Zoe")).toMatchObject({ mutualFriends: 2, sharedGroups: ["Toronto Climbers"] })
-      expect(cards.find((card) => card.name === "Ruth")).toMatchObject({ seenOnOutcome: "matched", seenOnAccountId: tinder.id })
+      expect(cards.find((card) => card.name === "Rosa")).toMatchObject({ mutualFriends: 2, sharedGroups: ["Toronto Runners"] })
+      const onTinder = await db.select().from(dateProfiles).where(eq(dateProfiles.accountId, tinder.id))
+      for (const name of ["Ruth", "Noor"]) {
+        expect(cards.find((card) => card.name === name)).toMatchObject({ seenOnOutcome: "chatted", seenOnAccountId: tinder.id, seenOnProfileId: onTinder.find((card) => card.name === name)?.id })
+      }
       expect((await secondLookList(facebook.id, 70, db, clock)).map((card) => card.name)).toEqual(["Lena"])
       // A near miss that a rule passes, here 3 mutual friends, is never offered.
       await db.update(dateProfiles).set({ aiFlags: ["mutual_friends"] }).where(eq(dateProfiles.name, "Lena"))
       expect(await secondLookList(facebook.id, 70, db, clock)).toEqual([])
-      const dashboard = await loadDashboard(await fresh(facebook), db, clock)
-      expect(dashboard.leads.find((lead) => lead.name === "Ruth")?.waiting).toBe("decide")
+      const dashboard = await loadDashboard({ userId, workspaceId }, db, clock)
+      expect(dashboard.leads.find((lead) => lead.name === "Noor" && lead.apps.includes("facebook"))?.waiting).toBe("decide")
       expect(dashboard.leads.find((lead) => lead.name === "Rosa")?.waiting).toBe("flag")
       const matches = await db.select().from(dateMatches).where(eq(dateMatches.accountId, facebook.id))
       expect(matches.find((match) => match.theirName === "Vera")?.flaggedReason).toBe("scam")
       const photo = await db.select().from(dateMessages).where(eq(dateMessages.kind, "photo"))
       expect(photo).toHaveLength(1)
-      // Tinder's samples have none of Facebook's extras.
-      await addSamples(tinder, db, clock)
-      expect((await db.select().from(dateProfiles).where(eq(dateProfiles.accountId, tinder.id))).map((card) => card.name)).not.toContain("Mila")
+      // Tinder's samples have none of Facebook's extras, and Facebook's are not Tinder's twelve people again.
+      expect(onTinder.map((card) => card.name)).not.toContain("Mila")
+      expect(cards.map((card) => card.name).filter((name) => onTinder.some((card) => card.name === name)).sort()).toEqual(["Noor", "Ruth"])
     })
   })
 

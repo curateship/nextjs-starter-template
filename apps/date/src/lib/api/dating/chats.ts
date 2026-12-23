@@ -3,13 +3,11 @@ import { z } from "zod"
 
 import { describeBulkResult } from "@/lib/format/bulk-result"
 import { DRAFT_TONES } from "@/lib/dating/options"
-import { requestAccount } from "@/server/dating/accounts"
 import { askAboutMatches, draftReply, tidyReply, type MatchAnswer } from "@/server/dating/ai"
 import {
   clearDeadMatches,
   deleteFact,
   dismissDraft,
-  ownMatch,
   saveFact,
   saveNote,
   setAiDrafts,
@@ -19,7 +17,8 @@ import {
   setNotOver,
 } from "@/server/dating/chats"
 import { calendarConnection, disconnectCalendar, syncDateEvent, type CalendarConnection } from "@/server/dating/google-calendar"
-import { accountOwner } from "@/server/dating/spend"
+import { requestMember } from "@/server/dating/members"
+import { ownMatch } from "@/server/dating/owned"
 import { inWords } from "@/server/dating/words"
 import { db } from "@/server/db"
 import { userGet, userPost } from "@/server/guards"
@@ -41,7 +40,7 @@ const id = z.string().min(1).max(40)
 const matchInput = z.object({ matchId: id })
 
 async function realMatch(userId: string, matchId: string) {
-  const match = await ownMatch(userId, matchId)
+  const match = await ownMatch(await requestMember(userId), matchId)
   if (match.sample) throw new Error(SAMPLE_AI_WORDS)
   return match
 }
@@ -90,11 +89,12 @@ const factFn = createServerFn({ method: "POST" })
   .inputValidator(matchInput.extend({ factId: id.nullable(), text: z.string().max(1_000), remove: z.boolean() }))
   .handler(async ({ data, context }) =>
     inWords(async () => {
+      const member = await requestMember(context.user.id)
       if (data.remove) {
         if (!data.factId) throw new Error("That fact is gone.")
-        await deleteFact(context.user.id, data.matchId, data.factId)
+        await deleteFact(member, data.matchId, data.factId)
       } else {
-        await saveFact(context.user.id, data.matchId, data.factId, data.text)
+        await saveFact(member, data.matchId, data.factId, data.text)
       }
     })
   )
@@ -111,7 +111,7 @@ export function deleteMatchFact(matchId: string, factId: string) {
 const noteFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(matchInput.extend({ note: z.string().max(2_000) }))
-  .handler(async ({ data, context }) => inWords(() => saveNote(context.user.id, data.matchId, data.note)))
+  .handler(async ({ data, context }) => inWords(async () => saveNote(await requestMember(context.user.id), data.matchId, data.note)))
 
 /** The member's note to the AI about this chat only, saved as it is typed. */
 export function saveMatchNote(matchId: string, note: string) {
@@ -123,9 +123,10 @@ const chatStateFn = createServerFn({ method: "POST" })
   .inputValidator(matchInput.extend({ change: z.enum(["ai-on", "ai-off", "moved", "not-moved", "not-over"]) }))
   .handler(async ({ data, context }) =>
     inWords(async () => {
-      if (data.change === "ai-on" || data.change === "ai-off") await setAiDrafts(context.user.id, data.matchId, data.change === "ai-on")
-      else if (data.change === "moved" || data.change === "not-moved") await setMovedToText(context.user.id, data.matchId, data.change === "moved")
-      else await setNotOver(context.user.id, data.matchId)
+      const member = await requestMember(context.user.id)
+      if (data.change === "ai-on" || data.change === "ai-off") await setAiDrafts(member, data.matchId, data.change === "ai-on")
+      else if (data.change === "moved" || data.change === "not-moved") await setMovedToText(member, data.matchId, data.change === "moved")
+      else await setNotOver(member, data.matchId)
     })
   )
 
@@ -142,7 +143,7 @@ export function markMovedToText(matchId: string, moved: boolean) {
 const dismissFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(matchInput)
-  .handler(async ({ data, context }) => inWords(() => dismissDraft(context.user.id, data.matchId)))
+  .handler(async ({ data, context }) => inWords(async () => dismissDraft(await requestMember(context.user.id), data.matchId)))
 
 /** Dismiss on the AI's draft: it goes, and no new one is written for the same message. */
 export function dismissAiDraft(matchId: string) {
@@ -154,7 +155,7 @@ const manyMovedFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ matchIds: z.array(id).min(1).max(300) }))
   .handler(async ({ data, context }): Promise<{ moved: string[]; words: string }> =>
     inWords(async () => {
-      const result = await setManyMovedToText(context.user.id, data.matchIds)
+      const result = await setManyMovedToText(await requestMember(context.user.id), data.matchIds)
       const words = describeBulkResult({
         done: result.moved.length,
         kept: result.skipped.length,
@@ -182,10 +183,11 @@ const planFn = createServerFn({ method: "POST" })
   .inputValidator(matchInput.extend({ dateAt: z.string().datetime({ offset: true }).nullable(), place: z.string().max(300) }))
   .handler(async ({ data, context }): Promise<{ googleWords: string }> =>
     inWords(async () => {
-      await setDatePlan(context.user.id, data.matchId, { dateAt: data.dateAt ? new Date(data.dateAt) : null, place: data.place })
+      const member = await requestMember(context.user.id)
+      await setDatePlan(member, data.matchId, { dateAt: data.dateAt ? new Date(data.dateAt) : null, place: data.place })
       // The date is saved in Date whatever Google says; a Google failure is said, not thrown.
       try {
-        const done = await syncDateEvent(context.user.id, data.matchId)
+        const done = await syncDateEvent(member, data.matchId)
         return { googleWords: done === "written" ? "It is in your Google Calendar too." : done === "deleted" ? "It is out of your Google Calendar too." : "" }
       } catch (error) {
         return { googleWords: `Saved in Date, but not in Google Calendar: ${error instanceof Error ? error.message : "Google could not be reached."}` }
@@ -201,7 +203,7 @@ export function saveDatePlan(matchId: string, dateAt: Date | null, place: string
 const googleFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }): Promise<CalendarConnection> =>
-    inWords(async () => calendarConnection((await requestAccount(context.user.id)).id))
+    inWords(async () => calendarConnection(await requestMember(context.user.id)))
   )
 
 export function loadGoogleCalendar() {
@@ -210,9 +212,9 @@ export function loadGoogleCalendar() {
 
 const disconnectFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .handler(async ({ context }) => inWords(async () => disconnectCalendar((await requestAccount(context.user.id)).id)))
+  .handler(async ({ context }) => inWords(async () => disconnectCalendar(await requestMember(context.user.id))))
 
-/** Forgets the open profile's Google Calendar. Events already written stay in it. */
+/** Forgets the member's Google Calendar. Events already written stay in it. */
 export function disconnectGoogleCalendar() {
   return disconnectFn()
 }
@@ -221,7 +223,7 @@ const askFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ question: z.string().min(1).max(300) }))
   .handler(async ({ data, context }): Promise<MatchAnswer[]> =>
-    inWords(async () => askAboutMatches(accountOwner(await requestAccount(context.user.id)), data.question))
+    inWords(async () => askAboutMatches(await requestMember(context.user.id), data.question))
   )
 
 /** Ask Date: who said they like hiking, and the like, from what each match told the member. */
@@ -234,7 +236,7 @@ const clearFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ matchIds: z.array(id).min(1).max(300) }))
   .handler(async ({ data, context }): Promise<{ queued: string[]; skipped: string[]; words: string }> =>
     inWords(async () => {
-      const result = await clearDeadMatches(await requestAccount(context.user.id), data.matchIds)
+      const result = await clearDeadMatches(await requestMember(context.user.id), data.matchIds)
       const words = describeBulkResult({
         done: result.queued.length,
         kept: result.skipped.length,

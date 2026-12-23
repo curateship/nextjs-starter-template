@@ -13,9 +13,9 @@ vi.mock("@/server/media/storage", () => ({
 }))
 
 import type { DatingAccount } from "@/server/dating/accounts"
-import { insertAccount } from "@/server/tinder/fixtures/accounts"
+import { insertAccount, saveTestSettings } from "@/server/tinder/fixtures/accounts"
 import { chatTrend } from "@/lib/dating/chat-trend"
-import { DEFAULT_DATING_SETTINGS, type DatingSettings } from "@/lib/dating/settings"
+import type { DatingSettings } from "@/lib/dating/settings"
 import { encryptSecret } from "@/server/auth/encryption"
 import { datePhones } from "@/server/phone/schema"
 import { FakeTinder } from "@/server/tinder/fixtures/fake-tinder"
@@ -27,7 +27,6 @@ import { clearDeadMatches, deadMatches, deleteFact, dismissDraft, saveFact, setA
 import { draftsSentUnchanged, loadMatchDetail, openerTally } from "./dashboard"
 import { syncDateEvent, type Fetcher } from "./google-calendar"
 import { dateGoogleCalendars } from "./schema"
-import { saveDatingSettings } from "./settings"
 import { NUDGE_AFTER_MS, runDatingPass } from "./worker"
 
 const T0 = new Date("2099-01-01T12:00:00Z")
@@ -93,7 +92,7 @@ describe("chats and replies", () => {
   })
 
   async function settings(change: Partial<DatingSettings> = {}) {
-    await saveDatingSettings(account, { ...DEFAULT_DATING_SETTINGS, aboutMe: "I'm a designer.", ...change }, db, clock)
+    await saveTestSettings(account, { aboutMe: "I'm a designer.", ...change }, db, clock)
   }
 
   async function pass() {
@@ -215,14 +214,14 @@ describe("chats and replies", () => {
       // The draft written on the same pass already knew them.
       expect(drafts()[0].text).toContain("- Works as a nurse")
 
-      await deleteFact(userId, matchId, facts[1].id, db, clock)
-      await saveFact(userId, matchId, facts[0].id, "Nurse at St Mike's", db, clock)
+      await deleteFact(account, matchId, facts[1].id, db, clock)
+      await saveFact(account, matchId, facts[0].id, "Nurse at St Mike's", db, clock)
       await db.insert(dateMessages).values({ id: uuid(), userId, matchId, direction: "in", sentBy: "them", text: "Off tonight though", hash: messageHash("Off tonight though"), status: "sent", position: 3, createdAt: clock })
       await db.update(dateMatches).set({ draft: "", messagesFromThem: 2 }).where(eq(dateMatches.id, matchId))
       notes.push({ ...NO_NOTES, newFacts: ["Works nights", "Off tonight"] })
       answers.push(draft("Lucky you"))
       await pass()
-      const after = await loadMatchDetail(userId, matchId, db, clock)
+      const after = await loadMatchDetail(account, matchId, db, clock)
       expect(after.facts.map((fact) => [fact.text, fact.edited])).toEqual([
         ["Nurse at St Mike's", true],
         ["Off tonight", false],
@@ -266,7 +265,7 @@ describe("chats and replies", () => {
       expect(ended.endedAt).not.toBeNull()
       expect((await draftReply(matchId, db, clock, { ask })).words).toBe("The AI read this chat as over. Click Not over to let it write here again.")
 
-      await setNotOver(userId, matchId, db, clock)
+      await setNotOver(account, matchId, db, clock)
       answers.push(draft("No worries, good luck!"))
       await pass()
       expect((await matchRow(matchId)).draft).toBe("No worries, good luck!")
@@ -337,7 +336,7 @@ describe("chats and replies", () => {
       const id = await createOutgoingMessage(unchanged, "sent as drafted", "member", { proposesDate: false, draftText: "sent as drafted" }, db, clock)
       await db.update(dateMessages).set({ status: "sent", sentAt: clock }).where(eq(dateMessages.id, id))
       const matchId = await chat([["in", "Climb much?"]])
-      expect(await learnedSends(account.id, matchId, db)).toEqual(["honestly the purple route is evil"])
+      expect(await learnedSends(account, matchId, db)).toEqual(["honestly the purple route is evil"])
       answers.push(draft("Badly"))
       await draftReply(matchId, db, clock, { ask })
       expect(drafts()[0].system).toContain("- honestly the purple route is evil")
@@ -375,10 +374,10 @@ describe("chats and replies", () => {
   describe("part 10, moved to text", () => {
     it("writes nothing in a chat moved to text", async () => {
       const matchId = await chat([["in", "texting you now"]])
-      await setMovedToText(userId, matchId, true, db, clock)
+      await setMovedToText(account, matchId, true, db, clock)
       await pass()
       expect(drafts()).toHaveLength(0)
-      await setMovedToText(userId, matchId, false, db, clock)
+      await setMovedToText(account, matchId, false, db, clock)
       expect((await matchRow(matchId)).movedToTextAt).toBeNull()
     })
   })
@@ -418,7 +417,7 @@ describe("chats and replies", () => {
       await chat([["in", "hi", 29]], { theirName: "Recent", lastMessageAt: new Date(clock.getTime() - 29 * DAY) })
       await chat([["in", "bye", 40]], { theirName: "Over", lastMessageAt: new Date(clock.getTime() - 40 * DAY), endedAt: clock })
       const never = await chat([], { theirName: "Never", matchedAt: new Date(clock.getTime() - 35 * DAY) })
-      expect((await deadMatches(account.id, db, clock)).map((match) => match.theirName)).toEqual(["Never", "Old"])
+      expect((await deadMatches(account, db, clock)).map((match) => match.theirName)).toEqual(["Never", "Old"])
       const result = await clearDeadMatches(account, [old, never, uuid()], db, clock)
       expect(result.queued).toEqual([old, never])
       expect(result.skipped).toHaveLength(1)
@@ -430,7 +429,7 @@ describe("chats and replies", () => {
   describe("Dismiss on the AI's draft (task features/05-dashboard-layout)", () => {
     it("drops the draft and its choices, writes none for the same message, and drafts again once they write", async () => {
       const matchId = await chat([["in", "hey"]], { draft: "Hey back", draftChoices: ["Hi", "Hello"], draftSendAt: clock })
-      await dismissDraft(userId, matchId, db, clock)
+      await dismissDraft(account, matchId, db, clock)
       expect(await matchRow(matchId)).toMatchObject({ draft: "", draftChoices: [], draftSendAt: null })
 
       // No answer is queued: had the pass asked the AI, drafts() would count it.
@@ -449,7 +448,7 @@ describe("chats and replies", () => {
       const cardId = uuid()
       await db.insert(dateProfiles).values({ id: cardId, userId, workspaceId, accountId: account.id, phoneId, name: "Ana", age: 30, readAt: clock })
       const matchId = await chat([], { profileId: cardId, theirName: "Ana", draft: "Hi Ana", draftKind: "opener" })
-      await dismissDraft(userId, matchId, db, clock)
+      await dismissDraft(account, matchId, db, clock)
       expect((await matchRow(matchId)).draftDismissedFor).toBe("opener")
       await pass()
       expect(drafts()).toHaveLength(0)
@@ -462,7 +461,7 @@ describe("chats and replies", () => {
       const bea = await chat([["in", "hi"]], { theirName: "Bea" })
       const moved = await chat([["in", "hi"]], { theirName: "Moved", movedToTextAt: new Date(clock.getTime() - DAY) })
       const gone = await chat([["in", "hi"]], { theirName: "Gone", unmatchedAt: clock })
-      const result = await setManyMovedToText(userId, [ana, bea, moved, gone, uuid()], db, clock)
+      const result = await setManyMovedToText(account, [ana, bea, moved, gone, uuid()], db, clock)
       expect(result.moved).toEqual([ana, bea])
       expect(result.skipped).toHaveLength(3)
       expect(await matchRow(ana)).toMatchObject({ movedToTextAt: clock, draft: "" })
@@ -481,7 +480,7 @@ describe("chats and replies", () => {
         await db.update(dateMessages).set({ status: "sent", sentAt: clock }).where(eq(dateMessages.id, id))
       }
       await db.insert(dateMessages).values({ id: uuid(), userId, matchId: answered, direction: "in", sentBy: "them", text: "haha", hash: messageHash("haha"), status: "sent", position: 2, createdAt: new Date(clock.getTime() + DAY) })
-      expect(await openerTally(account.id, db)).toEqual([{ style: "joke", sent: 2, replied: 1 }])
+      expect(await openerTally([account.id], db)).toEqual([{ style: "joke", sent: 2, replied: 1 }])
     })
   })
 
@@ -490,7 +489,7 @@ describe("chats and replies", () => {
       vi.stubEnv("CUSTOM_SHELL_GOOGLE_CLIENT_ID", "client")
       vi.stubEnv("CUSTOM_SHELL_GOOGLE_CLIENT_SECRET", "secret")
       const matchId = await chat([["in", "yes!"]], { theirName: "Noor" })
-      await expect(setDatePlan(userId, matchId, { dateAt: clock, place: "Bar Raval" }, db, clock)).rejects.toThrow("has not said yes to a date yet")
+      await expect(setDatePlan(account, matchId, { dateAt: clock, place: "Bar Raval" }, db, clock)).rejects.toThrow("has not said yes to a date yet")
       await db.update(dateMatches).set({ dateAcceptedAt: clock }).where(eq(dateMatches.id, matchId))
 
       const calls: Array<{ method: string; url: string; body: string }> = []
@@ -502,22 +501,22 @@ describe("chats and replies", () => {
         return Response.json({ id: "event-1" })
       }
       // Not connected: nothing is written.
-      await setDatePlan(userId, matchId, { dateAt: new Date("2099-01-03T19:00:00Z"), place: "Bar Raval" }, db, clock)
-      expect(await syncDateEvent(userId, matchId, db, fetcher)).toBe("none")
+      await setDatePlan(account, matchId, { dateAt: new Date("2099-01-03T19:00:00Z"), place: "Bar Raval" }, db, clock)
+      expect(await syncDateEvent(account, matchId, db, fetcher)).toBe("none")
       expect(calls).toHaveLength(0)
 
-      await db.insert(dateGoogleCalendars).values({ accountId: account.id, userId, workspaceId, email: "me@example.com", refreshTokenEncrypted: encryptSecret("refresh") })
-      expect(await syncDateEvent(userId, matchId, db, fetcher)).toBe("written")
+      await db.insert(dateGoogleCalendars).values({ userId, workspaceId, email: "me@example.com", refreshTokenEncrypted: encryptSecret("refresh") })
+      expect(await syncDateEvent(account, matchId, db, fetcher)).toBe("written")
       const added = calls.find((call) => call.method === "POST" && call.url.includes("/events"))
       expect(JSON.parse(added!.body)).toMatchObject({ summary: "Date with Noor", location: "Bar Raval", start: { dateTime: "2099-01-03T19:00:00.000Z" }, end: { dateTime: "2099-01-03T21:00:00.000Z" } })
       expect((await matchRow(matchId)).googleEventId).toBe("event-1")
 
-      await setDatePlan(userId, matchId, { dateAt: new Date("2099-01-04T19:00:00Z"), place: "Bar Raval" }, db, clock)
-      await syncDateEvent(userId, matchId, db, fetcher)
+      await setDatePlan(account, matchId, { dateAt: new Date("2099-01-04T19:00:00Z"), place: "Bar Raval" }, db, clock)
+      await syncDateEvent(account, matchId, db, fetcher)
       expect(calls.some((call) => call.method === "PATCH" && call.url.endsWith("/events/event-1"))).toBe(true)
 
-      await setDatePlan(userId, matchId, { dateAt: null, place: "" }, db, clock)
-      expect(await syncDateEvent(userId, matchId, db, fetcher)).toBe("deleted")
+      await setDatePlan(account, matchId, { dateAt: null, place: "" }, db, clock)
+      expect(await syncDateEvent(account, matchId, db, fetcher)).toBe("deleted")
       expect(await matchRow(matchId)).toMatchObject({ googleEventId: "", datePlace: "" })
       // Never a read of the calendar.
       expect(calls.filter((call) => call.method === "GET")).toHaveLength(0)
@@ -541,14 +540,14 @@ describe("chats and replies", () => {
         const id = await createOutgoingMessage(matchId, text, "member", { proposesDate: false, draftText: drafted }, db, clock)
         await db.update(dateMessages).set({ status: "sent", sentAt: clock }).where(eq(dateMessages.id, id))
       }
-      expect(await draftsSentUnchanged(account.id, db)).toEqual({ unchanged: 1, of: 2 })
+      expect(await draftsSentUnchanged([account.id], db)).toEqual({ unchanged: 1, of: 2 })
     })
   })
 
   describe("parts 18 to 20, the off switch, the note and tone", () => {
     it("writes nothing in a chat the member took over, and clears its waiting draft", async () => {
       const matchId = await chat([["in", "hi"]], { draft: "Hi!", draftSendAt: clock })
-      await setAiDrafts(userId, matchId, false, db, clock)
+      await setAiDrafts(account, matchId, false, db, clock)
       expect(await matchRow(matchId)).toMatchObject({ aiOff: true, draft: "", draftSendAt: null })
       await pass()
       expect(drafts()).toHaveLength(0)
@@ -571,7 +570,7 @@ describe("chats and replies", () => {
       const dog = await chat([], { theirName: "Noor", facts: [{ id: "f1", text: "Has a dog called Biscuit", edited: false }] })
       await chat([], { theirName: "Ava", facts: [{ id: "f2", text: "Allergic to dogs", edited: false, deleted: true }] })
       answers.push({ answers: [{ match: 1, why: "Has a dog called Biscuit" }, { match: 9, why: "nobody" }] })
-      expect(await askAboutMatches({ userId, accountId: account.id }, "who has a dog?", db, clock, { ask })).toEqual([{ matchId: dog, theirName: "Noor", why: "Has a dog called Biscuit" }])
+      expect(await askAboutMatches(account, "who has a dog?", db, clock, { ask })).toEqual([{ matchId: dog, theirName: "Noor", why: "Has a dog called Biscuit" }])
       // A deleted fact is never searched.
       expect(asked[0].text).not.toContain("Allergic")
     })

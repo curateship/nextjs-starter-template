@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest"
 
 import { describeLeadView } from "./lead-views"
-import { buildLeads, leadGroupCounts, readLeadView, shownLeads, type LeadCard, type LeadChat } from "./leads"
+import { buildLeads, findLead, halfToSwipe, leadAppCounts, leadCard, leadGroupCounts, leadHalves, readLeadView, shownLeads, type LeadCard, type LeadChat } from "./leads"
 
 const day = (n: number) => new Date(Date.UTC(2099, 0, n, 12))
 
 function card(id: string, patch: Partial<LeadCard> = {}): LeadCard {
-  return { id, name: id, age: 30, photoId: null, score: 70, swipe: "none", swipedBy: null, swipedAt: null, readAt: day(1), sample: false, ...patch }
+  return { id, app: "tinder", name: id, age: 30, photoId: null, score: 70, swipe: "none", swipedBy: null, swipedAt: null, readAt: day(1), sample: false, ...patch }
 }
 
 function chat(id: string, patch: Partial<LeadChat> = {}): LeadChat {
   return {
     id,
+    app: "tinder",
     profileId: null,
     theirName: id,
     photoId: null,
@@ -101,6 +102,45 @@ describe("buildLeads", () => {
   })
 })
 
+describe("one person on two apps", () => {
+  const cards = [card("t-ruth", { name: "Ruth", swipe: "like", score: 70, readAt: day(1) }), card("f-ruth", { app: "facebook", name: "Ruth", score: 82, readAt: day(5) }), card("t-zoe", { name: "Zoe" }), card("f-mila", { app: "facebook", name: "Mila" })]
+  const chats = [chat("m-ruth", { profileId: "t-ruth", theirName: "Ruth", lastMessageAt: day(3), lastLine: "Both", messagesFromThem: 2, hasDraft: true })]
+  const joined = buildLeads(cards, chats, [["f-ruth", "t-ruth"]])
+  const ruth = joined.find((lead) => lead.name === "Ruth")!
+
+  it("stays two rows until the member says they are the same, and is then one", () => {
+    expect(buildLeads(cards, chats).map((lead) => lead.name).sort()).toEqual(["Mila", "Ruth", "Ruth", "Zoe"])
+    expect(joined.map((lead) => lead.name).sort()).toEqual(["Mila", "Ruth", "Zoe"])
+    expect(ruth).toMatchObject({ apps: ["tinder", "facebook"], matchId: "m-ruth", lastLine: "Both", status: "chatting", waiting: "draft" })
+    expect(leadHalves(ruth).map((half) => half.app).sort()).toEqual(["facebook", "tinder"])
+  })
+
+  it("is found by either card or by its chat, so an old link still opens it", () => {
+    for (const id of ["t-ruth", "f-ruth", "m-ruth", ruth.id]) expect(findLead(joined, id)).toBe(ruth)
+    expect(findLead(joined, "nobody")).toBeUndefined()
+    expect(findLead(joined, undefined)).toBeUndefined()
+  })
+
+  it("can still be liked on the app where they were not swiped yet", () => {
+    expect(halfToSwipe(ruth)).toMatchObject({ app: "facebook", profileId: "f-ruth" })
+    expect(leadCard(ruth)).toBe("f-ruth")
+    const swiped = buildLeads(cards.map((item) => ({ ...item, swipe: "like" as const })), chats, [["f-ruth", "t-ruth"]]).find((lead) => lead.name === "Ruth")!
+    expect(halfToSwipe(swiped)).toBeUndefined()
+    // Facebook's weekly match is a match already, never swiped.
+    expect(halfToSwipe(buildLeads([card("w", { app: "facebook", source: "weekly" })], [])[0])).toBeUndefined()
+  })
+
+  it("counts once under All and once under each of their apps", () => {
+    expect(leadAppCounts(joined, {})).toMatchObject({ all: 3, tinder: 2, facebook: 2 })
+    expect(leadAppCounts(joined, { app: "facebook", tab: "matches" })).toMatchObject({ all: 1, tinder: 1, facebook: 1 })
+    expect(shownLeads(joined, { app: "facebook" }).map((lead) => lead.name).sort()).toEqual(["Mila", "Ruth"])
+  })
+
+  it("never joins two people the member did not, or a pair whose other card is gone", () => {
+    expect(buildLeads(cards, chats, [["t-ruth", "deleted"]]).filter((lead) => lead.name === "Ruth")).toHaveLength(2)
+  })
+})
+
 describe("shownLeads", () => {
   const leads = buildLeads(
     [
@@ -155,6 +195,12 @@ describe("readLeadView", () => {
       sort: "name",
       real: true,
     })
+  })
+
+  it("keeps an app's tab, and an address naming an app Date does not know opens All", () => {
+    expect(readLeadView({ app: "facebook", group: "waiting" })).toEqual({ app: "facebook", group: "waiting" })
+    expect(readLeadView({ app: "all" })).toEqual({})
+    expect(describeLeadView({ app: "facebook", group: "waiting" })).toContain("Facebook Dating")
   })
 
   it("drops values it does not know", () => {

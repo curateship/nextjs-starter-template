@@ -46,7 +46,7 @@ From the task `../tasks/features/03-your-profile.md`, 18 Oct 2026. They outrank 
 - **The winner has the most matches per 100 likes.** A tie goes to the week with more likes, then to the photo that was higher. A week with no likes cannot win.
 - **At the end the winner goes first.** The rest keep the order they had before the test. With no likes in any week there is no winner, and the order from before goes back.
 - **Stop the test**, after a confirm, puts the order from before the test back. The weeks so far are kept. A move still waiting is called off.
-- **A move the phone cannot make** says why on the card, and the pass asks again an hour later. Quiet hours, the phone switched off and a paused profile are the usual reasons.
+- **A move the phone cannot make** says why on the card, and the pass asks again an hour later. Quiet hours, the phone switched off and Tinder being paused are the usual reasons.
 - **A move that fails on the phone three times ends the test** where it is, with the photos left as they are and the reason on the card. Adding or deleting a photo on Tinder during the test does this, because no move can work after it.
 
 ## Where it is kept

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { LayoutDashboardIcon, Loader2Icon, PauseIcon, PlayIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { LayoutDashboardIcon, Loader2Icon, PauseIcon, PlayIcon, PlusIcon } from "lucide-react"
 
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { BlockCard, LockedPageContext } from "@/components/shared/notes/block-card"
@@ -9,36 +9,35 @@ import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { SavingDocument } from "@/components/shared/notes/saving-document"
 import { MenuFooterButton, TabbedMenu, type MySettingsTab, type TabbedMenuState } from "@/components/shared/notes/tabbed-menu"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
-import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { lockDatingPage, saveDatingPage, setDatingPageCoverPhoto } from "@/lib/api/dating/page"
 import { datingErrorMessage } from "@/lib/dating/errors"
+import type { DatingApp } from "@/lib/dating/options"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { pageWithBlockMoved, pageWithoutBlock, type StoredPage } from "@/lib/notes/page-body"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
+import { DatingTitle } from "./apps"
 import { DatingBlocksProvider, datingBlocks, DatingSectionsBlock, type DatingBlocks } from "./dating-blocks"
-import { DatingGeneralGroups, DatingRulesTab, DatingYouTab } from "./dating-settings"
-import { ProfileTitle } from "./profiles"
+import { DatingRulesTab, DatingYouTab, GoogleCalendarGroup, useDatingSettings } from "./dating-settings"
+import { appsToAdd } from "./phone-apps"
 
 /**
  * The Dating dashboard's left panel, in the Admin 3 panel design (task
  * "features/07-three-panel-design"), built as the shell's Automations page is
  * (`automation-page-panel.tsx`):
  *
- * - **Header:** the collapse button at the outer edge, the open profile (its
- *   photo or letter, its name, its app and phone), then the ⋮. Start
- *   swiping moved to the list's header, and switching profile into the ⋮
- *   (Tyler, 18 Nov 2026).
+ * - **Header:** the collapse button at the outer edge, Dating with the apps
+ *   set up under it, then the ⋮.
  * - **The ⋮** took the place of the cog's settings window (Tyler, 18 Nov 2026:
  *   "THe left panel cog needs to be changed to a 3 dot dropdown and the modal
  *   needs to be a dropdown with the new dropdown ui"): General (Cover photo,
- *   Open profile, the profile's name, Google Calendar, New profile, Pause and
- *   Delete profile, Lock blocks), You, Rules and Widgets.
- * - **Page:** one per profile, written on like any page in the design, with
+ *   Google Calendar, Add an app, Pause everything, Lock blocks), You, Rules
+ *   and Widgets. Pausing or deleting one app is on its row in the Apps block.
+ * - **Page:** one for every app, written on like any page in the design, with
  *   the basic "/" blocks, Date's own blocks and the fixed Dashboards block.
  *   It comes with the dashboard, so there is no loading state. A page that
  *   could not be read leaves the Dashboards block, drawn as the real block
@@ -53,12 +52,8 @@ export function DatingPagePanel({
   onPageChange,
   menu,
   widgetsTab,
-  busy,
-  onPickProfile,
-  onNewProfile,
-  onRenamed,
-  onPause,
-  onDelete,
+  rulesApp,
+  onRulesApp,
 }: {
   data: DatingDashboard
   /** Null when the page could not be read; `error` then says why. */
@@ -70,16 +65,15 @@ export function DatingPagePanel({
   /** The ⋮'s open state and tab, held by the dashboard so a widget's Manage widgets opens it at Widgets. */
   menu: TabbedMenuState
   widgetsTab: React.ReactNode
-  busy: string | null
-  onPickProfile: (accountId: string) => void
-  onNewProfile: () => void
-  onRenamed: () => void
-  onPause: (paused: boolean) => void
-  onDelete: () => void
+  /** The app whose Rules the Rules tab shows, held by the dashboard so a chat's Rules opens its own app's. */
+  rulesApp: DatingApp | undefined
+  onRulesApp: (app: DatingApp) => void
 }) {
   const [saving, setSaving] = React.useState(false)
-  // Made once per app: the editor's blocks must not change while the page shows.
-  const pageBlocks = React.useMemo(() => datingBlocks(data.profile.app), [data.profile.app])
+  const settings = useDatingSettings()
+  const apps = data.apps.map((item) => item.app)
+  const pageBlocks = datingBlocks(apps)
+  const { busy, onAddApp, onPause } = blocks
 
   const change = async (values: Partial<StoredPage>, save: () => Promise<unknown>) => {
     if (!page) return
@@ -143,41 +137,38 @@ export function DatingPagePanel({
                 />
               </PickGroup>
             ) : null}
-            <DatingGeneralGroups data={data} onPickProfile={onPickProfile} onRenamed={onRenamed} />
+            <GoogleCalendarGroup />
           </div>
           {/* The action rows sit at the same edge as Lock blocks under them
-              (Tyler, 18 Nov 2026: "fix the buttons ui"): one inset, one
-              line above Delete, no space left under it. */}
+              (Tyler, 18 Nov 2026: "fix the buttons ui"). */}
           <div className="grid px-1.5 pb-1.5">
-            <MenuFooterButton icon={<PlusIcon />} onClick={onNewProfile}>
-              New profile
-            </MenuFooterButton>
-            <MenuFooterButton
-              icon={busy === "pause" ? <Loader2Icon className="animate-spin" /> : data.profile.paused ? <PlayIcon /> : <PauseIcon />}
-              disabled={busy === "pause"}
-              onClick={() => onPause(!data.profile.paused)}
-            >
-              {data.profile.paused ? "Resume profile" : "Pause profile"}
-            </MenuFooterButton>
-          </div>
-          {/* 2px under it, as the menu's own 4px under its rows makes 6px, the same as above the line. */}
-          <div className="grid border-t px-1.5 pt-1.5 pb-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              className="w-full justify-start gap-2 px-2 font-normal text-destructive hover:text-destructive [&_svg]:size-4"
-              onClick={onDelete}
-            >
-              <Trash2Icon />
-              Delete profile
-            </Button>
+            {appsToAdd(data).length ? (
+              <MenuFooterButton
+                icon={<PlusIcon />}
+                onClick={() => {
+                  menu.onOpenChange(false)
+                  onAddApp()
+                }}
+              >
+                Add an app
+              </MenuFooterButton>
+            ) : null}
+            {apps.length || data.everythingPaused ? (
+              <MenuFooterButton
+                icon={busy === "pause:everything" ? <Loader2Icon className="animate-spin" /> : data.everythingPaused ? <PlayIcon /> : <PauseIcon />}
+                disabled={busy === "pause:everything"}
+                onClick={() => onPause("everything", !data.everythingPaused)}
+              >
+                {data.everythingPaused ? "Resume everything" : "Pause everything"}
+              </MenuFooterButton>
+            ) : null}
           </div>
         </div>
       ),
       footer: page ? <LockRow locked={page.locked} busy={saving} onLock={(locked) => void change({ locked }, () => lockDatingPage(locked))} /> : undefined,
     },
-    { value: "you", label: "You", content: <DatingYouTab profile={data.profile} /> },
-    { value: "rules", label: "Rules", content: <DatingRulesTab profile={data.profile} /> },
+    { value: "you", label: "You", content: <DatingYouTab store={settings} /> },
+    { value: "rules", label: "Rules", content: <DatingRulesTab store={settings} apps={apps} app={rulesApp} onApp={onRulesApp} /> },
     { value: "widgets", label: "Widgets", content: widgetsTab },
   ]
 
@@ -189,7 +180,7 @@ export function DatingPagePanel({
         <DashboardCardHeader className={cn("gap-1", page?.coverUrl && "border-b-transparent")}>
           <SidePanelCollapseButton side="left" label="Hide the page" />
           <div className="min-w-0 flex-1">
-            <ProfileTitle data={data} />
+            <DatingTitle data={data} />
           </div>
           <TabbedMenu
             label="Dating settings"
@@ -211,8 +202,9 @@ export function DatingPagePanel({
               <LockedPageContext.Provider value={lockedPage}>
                 <SavingDocument
                   // A lock reads again from the start, so the editor and the
-                  // lock always agree on what the page holds.
-                  key={page.locked ? "locked" : "open"}
+                  // lock always agree on what the page holds. So does a new
+                  // set of apps, since the editor's blocks cannot change under it.
+                  key={`${page.locked ? "locked" : "open"}:${apps.join()}`}
                   value={page.body}
                   locked={page.locked}
                   appBlocks={pageBlocks}

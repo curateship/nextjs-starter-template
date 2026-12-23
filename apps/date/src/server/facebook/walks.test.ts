@@ -183,7 +183,7 @@ describe("Facebook Dating walks", () => {
   })
 
   describe("part 3, stay inside Dating", () => {
-    it("stops the profile when a step lands outside Dating, and presses nothing there", async () => {
+    it("stops the app when a step lands outside Dating, and presses nothing there", async () => {
       phone({ chats: [{ name: "Ava", preview: "hey", isNew: false, bubbles: [{ direction: "in", text: "hey" }] }] })
       await run("read-matches")
       const [match] = await db.select().from(dateMatches)
@@ -222,7 +222,7 @@ describe("Facebook Dating walks", () => {
   })
 
   describe("part 5, out of suggestions", () => {
-    it("says Facebook has nobody left to suggest, without stopping the profile", async () => {
+    it("says Facebook has nobody left to suggest, without stopping the app", async () => {
       phone({ profiles: [] })
       const walk = await run("read-card", {}, "ai")
       expect(walk.status).toBe("done")
@@ -322,7 +322,7 @@ describe("Facebook Dating walks", () => {
       expect(fake.liked).toEqual([])
     })
 
-    it("stops the profile naming the buttons it lost", async () => {
+    it("stops the app naming the buttons it lost", async () => {
       phone({ profiles: [fakeProfile("Maya")], chats: [{ name: "Ava", preview: "hey!", isNew: false, bubbles: [{ direction: "in", text: "hey!" }] }], renamed: ["like", "send"] })
       await run("check-labels", { version: "541.0" }, "ai")
       expect(await profileRow()).toMatchObject({ stoppedReason: "app_changed", stoppedWords: "Can't find: Like button, Send button" })

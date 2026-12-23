@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as React from "react"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -16,7 +17,7 @@ import type { LeadListItem } from "@/lib/dating/leads"
 
 /**
  * What a browser would show of task "features/08-dashboard-polish" where the
- * local profiles have nothing to show it with: no real chat holds an AI
+ * local data has nothing to show it with: no real chat holds an AI
  * draft, no phone is paired and no lead fails to open. Drawn by the real
  * components with the data the dashboard sends.
  */
@@ -26,6 +27,7 @@ const at = new Date("2099-01-01T19:00:00Z")
 function match(over: Partial<MatchDetail> = {}): MatchDetail {
   return {
     id: "m1",
+    app: "tinder",
     theirName: "Vera",
     photoId: null,
     matchedAt: at,
@@ -45,6 +47,7 @@ function match(over: Partial<MatchDetail> = {}): MatchDetail {
     draftKind: "reply",
     draftChoices: [],
     facts: [{ id: "f1", text: "Her sourdough starter is called Gerald", edited: false }],
+    otherFacts: [],
     memberNote: "",
     aiOff: false,
     endedAt: null,
@@ -188,51 +191,85 @@ describe("What they told you", () => {
     expect(save).not.toHaveBeenCalled()
     expect(text()).toContain("Add a fact")
   })
+
+  it("shows what a joined person said on both apps, and changes a fact in the chat it is from", async () => {
+    const save = vi.fn(async () => true)
+    const joined = match({ otherFacts: [{ matchId: "m2", app: "facebook", facts: [{ id: "f2", text: "Allergic to cats", edited: false }] }] })
+    await mount(<FactTags match={joined} onSave={save} onDelete={vi.fn(async () => true)} />)
+    expect(text()).toContain("Her sourdough starter is called Gerald")
+    expect(text()).toContain("Allergic to cats")
+    await click(host.querySelector('[aria-label*="Allergic to cats"]') as HTMLElement)
+    const box = host.querySelector("input") as HTMLInputElement
+    await type(box, "Allergic to dogs")
+    await act(async () => box.closest("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })))
+    expect(save).toHaveBeenCalledWith("m2", "f2", "Allergic to dogs")
+  })
+})
+
+const vera: LeadListItem = {
+  app: "tinder",
+  apps: ["tinder"],
+  halves: [],
+  id: "m1",
+  profileId: null,
+  matchId: "m1",
+  name: "Vera",
+  age: 29,
+  photoId: null,
+  score: null,
+  swipe: "none",
+  swipedBy: null,
+  status: "chatting",
+  overWhy: null,
+  waiting: null,
+  lastLine: "",
+  changedAt: at,
+  unreadCount: 0,
+  trend: "too_early",
+  dateAccepted: false,
+  dateAt: null,
+  datePlace: "",
+  sample: false,
+  source: null,
+}
+
+function leadPanel(over: Partial<React.ComponentProps<typeof LeadPanel>> = {}) {
+  return (
+    <LeadPanel
+      lead={vera}
+      loading={false}
+      error={null}
+      onRetry={vi.fn()}
+      profile={null}
+      match={null}
+      chatApp={null}
+      onChatApp={vi.fn()}
+      automate={false}
+      likeAbove={70}
+      calendarConnected={false}
+      swipeable={false}
+      secondLook={false}
+      busy={null}
+      actions={{} as LeadActions}
+      {...over}
+    />
+  )
+}
+
+describe("the lead's header", () => {
+  it("says the status before the app in a narrow panel, where a long app name would cut it off, and keeps a month's capital", async () => {
+    await mount(leadPanel({ lead: { ...vera, app: "facebook", apps: ["facebook"], changedAt: new Date("2025-10-22T12:00:00Z") } }))
+    const line = host.querySelector("h2")?.nextElementSibling as HTMLElement
+    const [narrow, wide] = [...line.children].map((part) => part.textContent ?? "")
+    expect(narrow).toBe("Chatting, Facebook Dating")
+    expect(wide).toMatch(/^Facebook Dating, matched 22 Oct 2025 /)
+  })
 })
 
 describe("a lead that fails to open", () => {
   it("says why and has Try again (part 21)", async () => {
-    const lead: LeadListItem = {
-      id: "m1",
-      profileId: null,
-      matchId: "m1",
-      name: "Vera",
-      age: 29,
-      photoId: null,
-      score: null,
-      swipe: "none",
-      swipedBy: null,
-      status: "chatting",
-      overWhy: null,
-      waiting: null,
-      lastLine: "",
-      changedAt: at,
-      unreadCount: 0,
-      trend: "too_early",
-      dateAccepted: false,
-      dateAt: null,
-      datePlace: "",
-      sample: false,
-      source: null,
-    }
     const retry = vi.fn()
-    await mount(
-      <LeadPanel
-        app="tinder"
-        lead={lead}
-        loading={false}
-        error="That match is gone."
-        onRetry={retry}
-        profile={null}
-        match={null}
-        automate={false}
-        likeAbove={70}
-        calendarConnected={false}
-        secondLook={false}
-        busy={null}
-        actions={{} as LeadActions}
-      />
-    )
+    await mount(leadPanel({ error: "That match is gone.", onRetry: retry }))
     expect(text()).toContain("That match is gone.")
     await click(button("Try again"))
     expect(retry).toHaveBeenCalledTimes(1)
@@ -240,25 +277,16 @@ describe("a lead that fails to open", () => {
 })
 
 describe("the Phone card's apps", () => {
-  type Profiles = DatingDashboard["profiles"]
-  const profile = (id: string, app: Profiles[number]["app"], phoneId: string | null): Profiles[number] => ({
-    id,
-    name: id,
-    app,
-    paused: false,
-    phone: phoneId ? { id: phoneId, name: "Pixel 8a", here: true } : null,
-    waiting: 0,
-    photoId: null,
+  const onPhone = (app: "tinder" | "facebook", phoneId: string | null) => ({ app, phoneId }) as DatingDashboard["apps"][number]
+
+  it("shows one app alone when the other runs on another phone (part 41)", () => {
+    const apps = [onPhone("tinder", "phone-1"), onPhone("facebook", "phone-2")]
+    expect(appsOnPhone({ apps }, "phone-1").map((app) => app.app)).toEqual(["tinder"])
   })
 
-  it("shows the open profile's app alone when no other profile runs on the phone (part 41)", () => {
-    const profiles = [profile("a", "tinder", "phone-1"), profile("b", "facebook", "phone-2")]
-    expect(appsOnPhone({ profile: { id: "a", name: "a", app: "tinder", paused: false }, profiles }, "phone-1")).toEqual(["tinder"])
-  })
-
-  it("shows both once a second profile runs its app on the same phone", () => {
-    const profiles = [profile("a", "tinder", "phone-1"), profile("b", "facebook", "phone-1")]
-    expect(appsOnPhone({ profile: { id: "b", name: "b", app: "facebook", paused: false }, profiles }, "phone-1")).toEqual(["tinder", "facebook"])
+  it("shows both once they share the phone", () => {
+    const apps = [onPhone("tinder", "phone-1"), onPhone("facebook", "phone-1")]
+    expect(appsOnPhone({ apps }, "phone-1").map((app) => app.app)).toEqual(["tinder", "facebook"])
   })
 })
 

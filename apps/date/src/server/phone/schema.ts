@@ -15,8 +15,8 @@ import { customShellUsers, customShellWorkspaces } from "@/server/schema"
  * Stored fields are never renamed.
  *
  * The swipe loop's state (running, the schedule's day, a stop screen and the
- * rest) moved to the profile in `drizzle/0112_date_loop_per_profile.sql`, so
- * two profiles share one phone. Those columns are still on `date_phones`,
+ * rest) moved to each app's account in `drizzle/0112_date_loop_per_profile.sql`,
+ * so two apps share one phone. Those columns are still on `date_phones`,
  * unread, and are left out here.
  */
 
@@ -68,7 +68,7 @@ export const datePhones = pgTable(
 /**
  * A six-digit code shown once in the dashboard's Phone panel. Only its hash is kept. It
  * works once, for ten minutes, and pairs the phone named here, or a new phone
- * when none is named, for the profile named here.
+ * when none is named, for the app named here.
  */
 export const datePhonePairCodes = pgTable(
   "date_phone_pair_codes",
@@ -81,7 +81,7 @@ export const datePhonePairCodes = pgTable(
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
     phoneId: varchar("phone_id", { length: 36 }).references(() => datePhones.id, { onDelete: "cascade" }),
-    /** The profile the phone is paired for. Its tie to `date_accounts` is in the SQL only, because `src/server/dating/schema.ts` imports this file. */
+    /** The app's account the phone is paired for. Its tie to `date_accounts` is in the SQL only, because `src/server/dating/schema.ts` imports this file. */
     accountId: varchar("account_id", { length: 36 }).notNull(),
     codeHash: varchar("code_hash", { length: 64 }).notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),

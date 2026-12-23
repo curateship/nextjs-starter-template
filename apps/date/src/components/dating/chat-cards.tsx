@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
+import { DATING_APP_WORDS } from "@/lib/dating/options"
 
 import { focusRing } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -27,7 +28,8 @@ function Line({ children }: { children: React.ReactNode }) {
  * Escape shuts the box with the tag as it was. A tag wraps onto a second
  * line before it is cut, since a click changes it and so cannot be the way
  * to read it. A fact the member wrote or changed is theirs, and the AI never
- * touches it.
+ * touches it. For a person on two apps the tags hold what they said in both
+ * chats, each kept with its own chat, and Add a fact adds to the one showing.
  */
 export function FactTags({
   match,
@@ -35,10 +37,14 @@ export function FactTags({
   onDelete,
 }: {
   match: MatchDetail
-  /** Resolves true once saved. `factId` null adds one. */
-  onSave: (factId: string | null, text: string) => Promise<boolean>
-  onDelete: (factId: string) => Promise<boolean>
+  /** Resolves true once saved, in the chat the fact is from. `factId` null adds one. */
+  onSave: (matchId: string, factId: string | null, text: string) => Promise<boolean>
+  onDelete: (matchId: string, factId: string) => Promise<boolean>
 }) {
+  const facts = [
+    ...match.facts.map((fact) => ({ ...fact, matchId: match.id, from: null as string | null })),
+    ...match.otherFacts.flatMap((chat) => chat.facts.map((fact) => ({ ...fact, matchId: chat.matchId, from: DATING_APP_WORDS[chat.app].name }))),
+  ]
   // The fact being changed, "new" while one is being added, or null.
   const [editing, setEditing] = React.useState<string | null>(null)
   const [text, setText] = React.useState("")
@@ -53,12 +59,12 @@ export function FactTags({
     }
   }
 
-  const form = (factId: string | null) => (
+  const form = (matchId: string, factId: string | null) => (
     <form
       className="flex items-center gap-1"
       onSubmit={(event) => {
         event.preventDefault()
-        void run(factId ?? "new", () => onSave(factId, text)).then((ok) => ok && setEditing(null))
+        void run(factId ?? "new", () => onSave(matchId, factId, text)).then((ok) => ok && setEditing(null))
       }}
     >
       <Input
@@ -88,16 +94,16 @@ export function FactTags({
     // One column that may shrink, so a long fact wraps rather than pushing the panel sideways.
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       <p className="text-xs font-medium text-muted-foreground">What they told you</p>
-      {editing && editing !== "new" ? form(editing) : null}
+      {editing && editing !== "new" ? form(facts.find((fact) => fact.id === editing)?.matchId ?? match.id, editing) : null}
       <ul className="flex flex-wrap gap-1.5">
-        {match.facts.map((fact) =>
+        {facts.map((fact) =>
           editing === fact.id ? null : (
             <li key={fact.id} className="max-w-full min-w-0">
               <Badge variant="secondary" className="h-auto max-w-full items-start gap-0 py-0 pr-0.5 font-normal whitespace-normal">
                 <button
                   type="button"
                   className="line-clamp-2 min-w-0 py-0.5 text-left break-words"
-                  aria-label={`Change "${fact.text}"`}
+                  aria-label={`Change "${fact.text}"${fact.from ? `, from ${fact.from}` : ""}`}
                   onClick={() => {
                     setEditing(fact.id)
                     setText(fact.text)
@@ -110,7 +116,7 @@ export function FactTags({
                   className="ml-1 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
                   aria-label={`Delete "${fact.text}". The AI will not add it back.`}
                   disabled={busy === `delete:${fact.id}`}
-                  onClick={() => void run(`delete:${fact.id}`, () => onDelete(fact.id))}
+                  onClick={() => void run(`delete:${fact.id}`, () => onDelete(fact.matchId, fact.id))}
                 >
                   {busy === `delete:${fact.id}` ? <Loader2Icon className="size-3 animate-spin" /> : <XIcon className="size-3" />}
                 </button>
@@ -134,8 +140,8 @@ export function FactTags({
           </li>
         )}
       </ul>
-      {editing === "new" ? form(null) : null}
-      {match.facts.length ? null : (
+      {editing === "new" ? form(match.id, null) : null}
+      {facts.length ? null : (
         <Line>
           {match.sample ? "A sample chat the AI has not read." : `Nothing yet. The AI notes what ${match.theirName} says about themselves as the chat goes on.`}
         </Line>
@@ -157,7 +163,7 @@ export function DateBriefCard({
   onOpenPhoto,
 }: {
   match: MatchDetail
-  /** Whether Google Calendar is connected for the profile: until it is, the button does not promise a calendar. */
+  /** Whether Google Calendar is connected: until it is, the button does not promise a calendar. */
   calendarConnected: boolean
   onPlan: () => void
   onOpenPhoto: (id: string) => void
