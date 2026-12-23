@@ -26,6 +26,7 @@ import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
@@ -38,11 +39,12 @@ import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
 import { DateBriefCard, FactTags } from "./chat-cards"
+import { KeyMark } from "./key-mark"
 import { LeadAvatar } from "./lead-avatar"
 import { StatusPill } from "./lead-status"
 import { DatingPicture } from "./picture"
 import { ReplyBox, type ReplyActions } from "./reply-box"
-import { nameAndAge, swipeWords, whenWords } from "./words"
+import { SAMPLE_LINE, dayWords, nameAndAge, onDayWords, swipeWords, whenWords } from "./words"
 
 export type LeadActions = ReplyActions & {
   swipe: (decision: "like" | "pass") => void
@@ -80,23 +82,28 @@ type LeadTab = "profile" | "ai" | "chat"
  *   with a chat, then Profile and AI analysis, drawn as Settings → Styling →
  *   Dashboard tabs says. Chat comes first and opens first (Tyler, 20 Oct
  *   2026: "chat tab first"); the tab picked stays while other leads open, and
- *   Chat picked on a lead with no chat shows Profile.
+ *   Chat picked on a lead with no chat shows Profile. In a panel too narrow
+ *   for all three names, AI analysis is "AI".
  * - **The ⋮** is the design's tabbed menu: the lead's facts as grouped rows,
  *   the actions, then Unmatch in red.
  * - **Footer:** the status and Pass and Like while the card is not swiped,
  *   or Like on a Second Look card. A chat's foot is its reply box instead.
  *
- * There is no ×: the right panel always shows something.
+ * There is no ×: the right panel always shows something. A sample's buttons
+ * reach no phone and no AI, and its foot says so in a grey line in place of
+ * a red error on each click (task "features/08-dashboard-polish", part 35).
  */
 export function LeadPanel({
   app,
   lead,
-  missing,
   loading,
   error,
+  onRetry,
   profile,
   match,
   automate,
+  likeAbove,
+  calendarConnected,
   secondLook,
   busy,
   actions,
@@ -104,13 +111,17 @@ export function LeadPanel({
   /** The open profile's app, for its name in words. */
   app: DatingApp
   lead: LeadListItem | null
-  /** The address names a lead that is not in the list any more. */
-  missing: boolean
   loading: boolean
   error: string | null
+  /** Try again, on a lead that failed to open. */
+  onRetry: () => void
   profile: ProfileDetail | null
   match: MatchDetail | null
   automate: boolean
+  /** The open profile's Like at, said beside a card's score. */
+  likeAbove: number
+  /** Whether a date's time goes to Google Calendar too, which names the button that sets it. */
+  calendarConnected: boolean
   /** The card is on Second Look: the AI passed it by a few points. */
   secondLook: boolean
   busy: string | null
@@ -121,9 +132,9 @@ export function LeadPanel({
   if (!lead) {
     return (
       <EmptyRecord
-        title={missing ? "This lead is not here" : "Lead"}
+        title="Lead"
         icon={<UserRoundIcon />}
-        line={missing ? "It may have been cleared. Pick another lead in the list." : "Click a lead to see their profile and chat here."}
+        line="Click a lead to see their profile and chat here."
         hideLabel="Hide the lead"
       />
     )
@@ -146,10 +157,12 @@ export function LeadPanel({
           <span className="grid min-w-0 flex-1 leading-tight">
             <h2 className="font-heading truncate text-[0.891rem] font-medium">{nameAndAge(lead.name, lead.age ?? profile?.age ?? null)}</h2>
             <span className="truncate text-xs text-muted-foreground">
-              {/* The status in words once the pill has given way to the name, in a narrow panel. */}
-              <span className="@xs/lead:hidden">{LEAD_STATUS_WORDS[lead.status]}, </span>
-              {line}
-              {lead.sample ? ", sample" : ""}
+              {/* A narrow panel has room for the status alone, in words now its pill has given way to the name. When the card was read is in the ⋮. */}
+              <span className="@xs/lead:hidden">{LEAD_STATUS_WORDS[lead.status]}</span>
+              <span className="hidden @xs/lead:inline">
+                {line}
+                {lead.sample ? ", sample" : ""}
+              </span>
             </span>
           </span>
           <span className="hidden shrink-0 @xs/lead:inline-flex">
@@ -167,14 +180,22 @@ export function LeadPanel({
           tabs={[
             ...(match ? [{ value: "chat", label: "Chat" }] : []),
             { value: "profile", label: "Profile" },
-            { value: "ai", label: "AI analysis" },
+            {
+              value: "ai",
+              // Its full name wherever the three tabs fit; a panel at its narrowest cut it to "AI anal".
+              label: (
+                <>
+                  <span className="@2xs/lead:hidden">AI</span>
+                  <span className="hidden @2xs/lead:inline">AI analysis</span>
+                </>
+              ),
+              ariaLabel: "AI analysis",
+            },
           ]}
         />
       </div>
       {error ? (
-        <div className="grid justify-items-start gap-3 p-3 text-sm text-muted-foreground">
-          <p>{error}</p>
-        </div>
+        <ErrorRow message={error} onRetry={onRetry} />
       ) : loading ? (
         // Nothing while a record opens, never a loading circle (the design's right panel).
         <div className="flex-1" aria-busy="true" aria-label={`Opening ${lead.name}`} />
@@ -190,6 +211,7 @@ export function LeadPanel({
                   {match ? (
                     <DateBriefCard
                       match={match}
+                      calendarConnected={calendarConnected}
                       onPlan={actions.planDate}
                       onOpenPhoto={(id) => actions.openPicture({ id, title: match.theirName })}
                     />
@@ -197,7 +219,7 @@ export function LeadPanel({
                   <ProfileBox key={lead.id} app={app} lead={lead} profile={profile} match={match} actions={actions} />
                 </>
               ) : shownTab === "ai" ? (
-                <AiAnalyzed app={app} profile={profile} match={match} busy={busy} actions={actions} />
+                <AiAnalyzed app={app} profile={profile} match={match} likeAbove={likeAbove} busy={busy} actions={actions} />
               ) : match ? (
                 <Chat app={app} match={match} busy={busy} actions={actions} />
               ) : null}
@@ -212,15 +234,17 @@ export function LeadPanel({
           {footer ? (
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-t p-3.75">
               <FooterState>
-                <span className="text-muted-foreground">{secondLook && !swipeable ? `Passed by the AI, score ${profile?.score ?? "-"}` : LEAD_STATUS_WORDS[lead.status]}</span>
+                <span className="text-muted-foreground">
+                  {lead.sample ? SAMPLE_LINE : secondLook && !swipeable ? `Passed by the AI, score ${profile?.score ?? "-"}` : LEAD_STATUS_WORDS[lead.status]}
+                </span>
               </FooterState>
               {swipeable ? (
                 <>
                   <Button type="button" variant="outline" size="sm" disabled={busy === "swipe"} onClick={() => actions.swipe("pass")} aria-keyshortcuts="P">
-                    <XIcon /> Pass
+                    <XIcon /> Pass <KeyMark>P</KeyMark>
                   </Button>
                   <Button type="button" size="sm" disabled={busy === "swipe"} onClick={() => actions.swipe("like")} aria-keyshortcuts="L">
-                    {busy === "swipe" ? <Loader2Icon className="animate-spin" /> : <HeartIcon />} Like
+                    {busy === "swipe" ? <Loader2Icon className="animate-spin" /> : <HeartIcon />} Like <KeyMark>L</KeyMark>
                   </Button>
                 </>
               ) : (
@@ -269,6 +293,7 @@ function LeadMenu({
         label="Lead menu"
         align="end"
         width="20.4rem"
+        hideLoneTab
         open={open}
         onOpenChange={setOpen}
         tabs={[
@@ -293,6 +318,7 @@ function LeadMenu({
                     disabled
                     open={false}
                   />
+                  {profile ? <RowButton label="Card read" value={whenWords(profile.readAt)} disabled open={false} /> : null}
                   <RowButton label="Last change" value={whenWords(lead.changedAt)} disabled open={false} />
                 </PickGroup>
                 <div className="grid">
@@ -301,15 +327,19 @@ function LeadMenu({
                       {profile.score === null ? "Have the AI read the card" : "Have the AI read the card again"}
                     </MenuFooterButton>
                   ) : null}
-                  {match ? (
+                  {match && !match.sample ? (
                     <MenuFooterButton icon={<RefreshCwIcon />} onClick={() => run(actions.refresh)}>
                       Read the chat again from the phone
                     </MenuFooterButton>
                   ) : null}
                   {live && match ? (
-                    <MenuFooterButton icon={<MessageSquareShareIcon />} onClick={() => run(() => actions.movedToText(!match.movedToTextAt))}>
-                      {match.movedToTextAt ? `Back on ${DATING_APP_WORDS[app].name}` : "Moved to text"}
-                    </MenuFooterButton>
+                    <>
+                      <MenuFooterButton icon={<MessageSquareShareIcon />} onClick={() => run(() => actions.movedToText(!match.movedToTextAt))}>
+                        {match.movedToTextAt ? `Back on ${DATING_APP_WORDS[app].name}` : "Moved to text"}
+                      </MenuFooterButton>
+                      {/* Under the icon's column, so it reads as the row's own second line. */}
+                      {match.movedToTextAt ? null : <p className="px-2 pb-1.5 pl-8 text-xs text-muted-foreground">The AI stops writing here.</p>}
+                    </>
                   ) : null}
                 </div>
               </div>
@@ -552,7 +582,7 @@ function SwipeLine({ profile }: { profile: ProfileDetail }) {
     return (
       <p className="text-xs text-muted-foreground">
         {swipeWords(profile.swipe, profile.swipedBy)}
-        {profile.swipedAt ? ` at ${whenWords(profile.swipedAt)}` : ""}.
+        {profile.swipedAt ? ` ${onDayWords(profile.swipedAt)}` : ""}.
       </p>
     )
   }
@@ -565,11 +595,9 @@ function SwipeLine({ profile }: { profile: ProfileDetail }) {
       </p>
     )
   }
-  return (
-    <p className="text-xs text-muted-foreground">
-      {profile.sample ? "A sample card: Like and Pass send nothing." : "Not swiped. Like and Pass sit under the name, or press L or P."}
-    </p>
-  )
+  // A sample's footer says nothing reaches a phone, so the card does not say it twice.
+  if (profile.sample) return null
+  return <p className="text-xs text-muted-foreground">Not swiped. Pass and Like are at the foot of this panel, or use the P and L keys.</p>
 }
 
 /** The Ai analyzed tab: what the AI thinks of the card, and of the chat once there is one. */
@@ -577,12 +605,14 @@ function AiAnalyzed({
   app,
   profile,
   match,
+  likeAbove,
   busy,
   actions,
 }: {
   app: DatingApp
   profile: ProfileDetail | null
   match: MatchDetail | null
+  likeAbove: number
   busy: string | null
   actions: LeadActions
 }) {
@@ -597,7 +627,11 @@ function AiAnalyzed({
       {score === null ? null : (
         <p className="text-2xl font-semibold tabular-nums">
           {score}
-          <span className="text-sm font-normal text-muted-foreground"> out of 100{profile?.checkedTwice ? ", checked twice" : ""}</span>
+          <span className="text-sm font-normal text-muted-foreground">
+            {" "}
+            out of 100, you like at {likeAbove}
+            {profile?.checkedTwice ? ", checked twice" : ""}
+          </span>
         </p>
       )}
       {score === null ? (
@@ -665,7 +699,8 @@ function AiAnalyzed({
                 {MATCH_FLAG_WORDS[match.flagged]}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={actions.letDraft}>
+                <Button type="button" variant="outline" size="sm" disabled={busy === "let-draft"} onClick={actions.letDraft}>
+                  {busy === "let-draft" ? <Loader2Icon className="animate-spin" /> : null}
                   Let the AI draft here again
                 </Button>
                 {match.canReport ? (
@@ -715,16 +750,25 @@ function Chat({ app, match, busy, actions }: { app: DatingApp; match: MatchDetai
   return (
     <section className="grid gap-3" aria-label="Chat">
       {match.messages.length ? null : (
-        <p className="text-sm text-muted-foreground">No messages yet. {match.sample ? "" : "The … menu reads the chat from the phone again."}</p>
+        <div className="grid justify-items-start gap-2">
+          <p className="text-sm text-muted-foreground">No messages yet.</p>
+          {/* Not on a chat that is gone from the app: there is nothing left to read. */}
+          {match.unmatchedAt ? null : (
+            <Button type="button" variant="outline" size="sm" disabled={busy === "refresh"} onClick={actions.refresh}>
+              {busy === "refresh" ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
+              Read the chat again
+            </Button>
+          )}
+        </div>
       )}
       {match.messages.map((message, index) => {
         const ours = message.direction === "out"
         const at = message.sentAt ?? message.createdAt
         const before = match.messages[index - 1]
-        const newDay = !before || dayWords(before.sentAt ?? before.createdAt) !== dayWords(at)
+        const newDay = !before || chatDayWords(before.sentAt ?? before.createdAt) !== chatDayWords(at)
         return (
           <React.Fragment key={message.id}>
-          {newDay ? <p className="text-center text-xs text-muted-foreground">{dayWords(at)}</p> : null}
+          {newDay ? <p className="text-center text-xs text-muted-foreground">{chatDayWords(at)}</p> : null}
           <div className={cn("flex flex-col gap-1", ours ? "items-end" : "items-start")}>
             <div
               className={cn(
@@ -789,9 +833,10 @@ function Chat({ app, match, busy, actions }: { app: DatingApp; match: MatchDetai
   )
 }
 
-/** "Sat, 18 Oct", the day a message came, in the reader's own time zone. */
-function dayWords(value: Date): string {
-  return new Date(value).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(/^(\w+) /, "$1, ")
+/** "Sat, 18 Oct", the day a message came, in the reader's own time zone, with the year when it is not this one. */
+function chatDayWords(value: Date): string {
+  const at = new Date(value)
+  return `${at.toLocaleDateString("en-GB", { weekday: "short" })}, ${dayWords(at)}`
 }
 
 /** A line in the chat about its state, with the one button that changes it. */

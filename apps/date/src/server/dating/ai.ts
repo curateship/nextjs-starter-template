@@ -408,7 +408,7 @@ function draftBlockedWords(match: MatchRow): string | null {
   if (match.unmatchedAt) return `${match.theirName} is unmatched, so the AI does not write here.`
   if (match.aiOff) return "You took this chat over, so the AI does not write here. Switch AI drafts back on to let it."
   if (match.movedToTextAt) return "You moved this chat to text, so the AI does not write here."
-  if (match.endedAt) return "The AI read this chat as over. Press Not over to let it write here again."
+  if (match.endedAt) return "The AI read this chat as over. Click Not over to let it write here again."
   if (match.flaggedReason && STOPPING_FLAGS.includes(match.flaggedReason)) {
     return "This conversation is flagged for you, so the AI does not draft in it."
   }

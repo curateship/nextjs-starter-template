@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Loader2Icon, MessageSquareShareIcon, PlayIcon, RefreshCwIcon, SquareIcon, TriangleAlertIcon, UserRoundXIcon } from "lucide-react"
+import { KeyRoundIcon, Loader2Icon, MessageSquareShareIcon, PlayIcon, RefreshCwIcon, SquareIcon, TriangleAlertIcon, UserRoundXIcon } from "lucide-react"
 
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { CrmGroupRow, CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
@@ -8,6 +8,7 @@ import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { SaveViewDialog, SavedViewsControls, type EditFields, type SavedViewsScreen } from "@/components/shared/saved-views"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -42,7 +43,7 @@ import { cn } from "@/lib/utils"
 import { DatesMonth, DatesSplit } from "./dates-month"
 import { LeadAvatar } from "./lead-avatar"
 import { NeedsBadge, StatusPill } from "./lead-status"
-import { nameAndAge, whenWords } from "./words"
+import { dateDayWords, nameAndAge, whenWords } from "./words"
 
 /** The open profile's saved views: each profile keeps its own. */
 function viewsHere(accountId: string): SavedViewsScreen {
@@ -83,9 +84,12 @@ function headingOf(lead: LeadListItem): LeadGroup {
  *   (Tyler, 18 Nov 2026: "move the start swiping button here", after Views),
  *   then the reopen button for a shut right panel.
  * - **Rows** fold under status headings with counts (Over starts folded), or
- *   run as one list once a column is sorted. Each is the lead's photo, name
- *   and line, its status, what it needs from the member, its score, who
+ *   run as one list once a column is sorted; a third click on that column
+ *   lets the sort go and the headings come back. Each is the lead's photo,
+ *   name and line, its status, what it needs from the member, its score, who
  *   swiped and the last change; the columns drop out as the panel narrows.
+ *   There is no cog column: a click on the row is the only way in, and the
+ *   cog only did the same (task "features/08-dashboard-polish", part 14).
  * - **Right-click** a row: Mass select, Read the chat again, Moved to text,
  *   then Unmatch in red (part 9). Cards are never swiped together, because
  *   the app swipes only the card on the phone's screen.
@@ -111,6 +115,8 @@ export function LeadList({
   onClearDead,
   onRowAction,
   onStartOrStop,
+  onPairPhone,
+  onAddSamples,
 }: {
   data: DatingDashboard
   /** The leads to show, filtered and in order. */
@@ -137,10 +143,22 @@ export function LeadList({
   onRowAction: (action: LeadRowAction, lead: LeadListItem) => void
   /** Start swiping, or Stop while the phone swipes. */
   onStartOrStop: (run: boolean) => void
+  /** The empty list's Pair a phone: the Phone panel, where pairing is. */
+  onPairPhone: () => void
+  /** The empty list's Add sample data, the same as the Phone panel's button. */
+  onAddSamples: () => void
 }) {
   const sort: LeadSort = view.sort ?? "changed"
   const direction = view.direction ?? defaultLeadDirection(sort)
-  const toggleSort = useListSort<LeadSort>({ sort, direction }, defaultLeadDirection)
+  const flipSort = useListSort<LeadSort>({ sort, direction }, defaultLeadDirection)
+  // A column sorts on the first click and turns round on the second. The
+  // third lets the sort go, so the status headings come back: the shell's
+  // helper only ever turns it round. Last change is the list's own order, so
+  // it keeps its headings and only turns round.
+  const toggleSort = (column: LeadSort) => {
+    if (column !== "changed" && view.sort === column && view.direction !== undefined) onView({ sort: undefined, direction: undefined })
+    else flipSort(column)
+  }
   const [filterOpen, setFilterOpen] = React.useState(false)
   const [savingView, setSavingView] = React.useState(false)
   const here = React.useMemo(() => viewsHere(data.profile.id), [data.profile.id])
@@ -223,13 +241,16 @@ export function LeadList({
   const rowMenuItems = (lead: LeadListItem): RowMenuItem[] => {
     if (!lead.matchId || lead.overWhy === "unmatched-them" || lead.overWhy === "unmatched-you") return []
     const moved = lead.overWhy === "moved"
+    const movedRow: RowMenuItem = {
+      label: moved ? `Back on ${appName}` : "Moved to text",
+      icon: <MessageSquareShareIcon className="size-4" />,
+      onSelect: () => onRowAction(moved ? "back" : "moved", lead),
+    }
+    // A sample has no phone to read its chat or unmatch it, and a menu row has no room to say so.
+    if (lead.sample) return [movedRow]
     return [
       { label: "Read the chat again", icon: <RefreshCwIcon className="size-4" />, onSelect: () => onRowAction("read-chat", lead) },
-      {
-        label: moved ? `Back on ${appName}` : "Moved to text",
-        icon: <MessageSquareShareIcon className="size-4" />,
-        onSelect: () => onRowAction(moved ? "back" : "moved", lead),
-      },
+      movedRow,
       { label: "Unmatch", icon: <UserRoundXIcon className="size-4" />, destructive: true, onSelect: () => onRowAction("unmatch", lead) },
     ]
   }
@@ -256,10 +277,21 @@ export function LeadList({
               {lead.unreadCount ? (
                 <span className="size-1.5 shrink-0 rounded-full bg-foreground" role="img" aria-label={`${lead.unreadCount} unread`} />
               ) : null}
+              {/* A sample says so, so it is never taken for a real person. It goes where the row is tight, at a phone's width. */}
+              {lead.sample ? (
+                <Badge variant="secondary" className="hidden shrink-0 font-normal text-muted-foreground @md/list:inline-flex">
+                  Sample
+                </Badge>
+              ) : null}
             </span>
             <span className="line-clamp-1 min-w-0 break-all text-xs text-muted-foreground">
-              {/* The status under the name once its own column has gone. */}
-              <span className="@md/list:hidden">{LEAD_STATUS_WORDS[lead.status]}, </span>
+              {lead.status === "date" && lead.dateAt ? (
+                // The day leads while the Needs column, which holds it, is hidden; it says "Date", so the status is left out.
+                <span className="@2xl/list:hidden">{dateDayWords(lead.dateAt)}, </span>
+              ) : (
+                // The status under the name once its own column has gone.
+                <span className="@md/list:hidden">{LEAD_STATUS_WORDS[lead.status]}, </span>
+              )}
               {lead.overWhy ? `${LEAD_OVER_WORDS[lead.overWhy]}, ` : ""}
               {secondLine(lead)}
             </span>
@@ -306,7 +338,7 @@ export function LeadList({
         search={{
           name: "lead-search",
           label: "Search leads",
-          placeholder: "Search names and lines",
+          placeholder: "Search leads",
           value: view.q ?? "",
           onChange: (text) => onView({ q: text.trim() ? text : undefined }),
         }}
@@ -334,7 +366,7 @@ export function LeadList({
                         onClearDead(tickedChats)
                       }}
                     >
-                      Clear dead
+                      Unmatch dead chats
                     </SelectedMenuRow>
                   </>
                 ) : (
@@ -394,7 +426,7 @@ export function LeadList({
         <div role="alert" className="flex flex-wrap items-center gap-2 border-b bg-destructive/10 px-4 py-2 text-sm">
           <TriangleAlertIcon className="size-4 shrink-0 text-destructive" aria-hidden />
           <span className="min-w-0 flex-1">
-            <span className="font-medium">{stopReasonWords(stopped, data.profile.app)}.</span> Nothing runs for this profile until you sort it out on the phone and press Resume.
+            <span className="font-medium">{stopReasonWords(stopped, data.profile.app)}.</span> Nothing runs for this profile until you sort it out on the phone and click Resume.
           </span>
           {data.phone.stoppedPictureId ? (
             <Button
@@ -425,6 +457,7 @@ export function LeadList({
             sort={sort}
             direction={direction}
             onSort={toggleSort}
+            actions={false}
             select={
               massSelect
                 ? {
@@ -435,7 +468,7 @@ export function LeadList({
                   }
                 : null
             }
-            empty={leads.length ? undefined : <EmptyWords data={data} view={view} onView={onView} />}
+            empty={leads.length ? undefined : <EmptyWords data={data} view={view} busy={busy} onView={onView} onPairPhone={onPairPhone} onAddSamples={onAddSamples} />}
           >
             {grouped
               ? groups.map((entry) => (
@@ -469,7 +502,7 @@ export function LeadList({
 
 /** What the grey line under a name says: the chat's last line, or what happened to the card. */
 function secondLine(lead: LeadListItem): string {
-  // The date's day and time are in Needs, so the line holds the place.
+  // The date's day and time are in Needs, or lead this line while Needs is hidden, so the line holds the place.
   if (lead.status === "date") return lead.datePlace || lead.lastLine || "Said yes to a date"
   if (lead.matchId) return lead.lastLine || (lead.source === "weekly" ? "Weekly surprise match" : "No messages yet")
   if (lead.waiting === "decide") return "Met on another profile"
@@ -478,14 +511,36 @@ function secondLine(lead: LeadListItem): string {
 }
 
 /** What the list says with no rows, with the button that brings rows back where one does. */
-function EmptyWords({ data, view, onView }: { data: DatingDashboard; view: LeadView; onView: (patch: Record<string, unknown>) => void }) {
+function EmptyWords({
+  data,
+  view,
+  busy,
+  onView,
+  onPairPhone,
+  onAddSamples,
+}: {
+  data: DatingDashboard
+  view: LeadView
+  busy: string | null
+  onView: (patch: Record<string, unknown>) => void
+  onPairPhone: () => void
+  onAddSamples: () => void
+}) {
   if (!data.leads.length) {
+    if (data.phone?.paired) return <>No leads yet. Start swiping, at the top of this list, has the AI read cards and swipe by your rules.</>
     return (
-      <>
-        {data.phone?.paired
-          ? "No leads yet. Start swiping, at the top of this list, has the AI read cards and swipe by your rules."
-          : "No leads yet. Press the Phone block on the left to pair a phone, or to add sample data to look around first."}
-      </>
+      <span className="grid justify-items-center gap-2">
+        <span>No leads yet. Pair a phone to start, or add sample data to look around first.</span>
+        <span className="flex flex-wrap justify-center gap-2">
+          <Button type="button" size="sm" onClick={onPairPhone}>
+            <KeyRoundIcon /> Pair a phone
+          </Button>
+          <Button type="button" variant="outline" size="sm" disabled={busy === "samples"} onClick={onAddSamples}>
+            {busy === "samples" ? <Loader2Icon className="animate-spin" /> : null}
+            Add sample data
+          </Button>
+        </span>
+      </span>
     )
   }
   if (view.q || leadFilterCount(view)) {

@@ -264,7 +264,7 @@ describe("chats and replies", () => {
       const ended = await matchRow(matchId)
       expect(ended).toMatchObject({ endedLine: "I've started seeing someone, sorry!", draft: "" })
       expect(ended.endedAt).not.toBeNull()
-      expect((await draftReply(matchId, db, clock, { ask })).words).toBe("The AI read this chat as over. Press Not over to let it write here again.")
+      expect((await draftReply(matchId, db, clock, { ask })).words).toBe("The AI read this chat as over. Click Not over to let it write here again.")
 
       await setNotOver(userId, matchId, db, clock)
       answers.push(draft("No worries, good luck!"))

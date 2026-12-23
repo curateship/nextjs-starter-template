@@ -240,7 +240,9 @@ export type SampleOwner = { id: string; userId: string; workspaceId: string; app
 
 /**
  * Adds the sample cards and conversations to one profile. Any already there
- * are removed first, so pressing it twice never doubles them. The drawings
+ * are removed first, so clicking it twice never doubles them; a tag or note
+ * added to a sample goes with the old ones, which is why the button on a
+ * profile that has samples says "Reset sample data". The drawings
  * are kept once per member, so two profiles' samples share them.
  */
 export async function addSamples(account: SampleOwner, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {

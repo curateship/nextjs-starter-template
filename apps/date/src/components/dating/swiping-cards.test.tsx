@@ -59,7 +59,7 @@ const at = new Date("2099-01-01T19:00:00Z")
 
 const dashboard: DatingDashboard = {
   profile: { id: "account", name: "Tyler", app: "tinder", paused: false },
-  profiles: [{ id: "account", name: "Tyler", app: "tinder", paused: false, phone: { name: "Pixel 8a", here: true }, waiting: 0, photoId: null }],
+  profiles: [{ id: "account", name: "Tyler", app: "tinder", paused: false, phone: { id: "phone", name: "Pixel 8a", here: true }, waiting: 0, photoId: null }],
   phone: {
     id: "phone",
     name: "Pixel 8a",
@@ -121,6 +121,7 @@ const dashboard: DatingDashboard = {
   openers: [],
   secondLook: [],
   compare: { rows: [], moveHours: null, words: "" },
+  calendarConnected: false,
 }
 
 let host: HTMLDivElement
@@ -309,6 +310,6 @@ describe("the Dating settings", () => {
   it("shows the swipes a day and that there is no schedule on the Rules tab", async () => {
     await mount(<DatingRulesTab profile={dashboard.profile} />)
     expect(text()).toContain("Swipes a day150")
-    expect(text()).toContain("No schedule: swiping runs when you press Start.")
+    expect(text()).toContain("No schedule: swiping runs when you click Start swiping.")
   })
 })

@@ -23,7 +23,7 @@ The automate switch decides how each one goes out, the same for all three. Off, 
 
 After new messages from them, one small AI call reads the chat for facts they said about themselves, such as a job, a pet's name or weekend plans, and keeps them on the match. The same call notices a yes to a date (`dates-and-calendar.md`). It runs once per new message from them: a call that fails is not tried again until they write again, so a broken key or a bad answer never costs on a loop.
 
-- **The card shows them** on the right, under What they told you. Each one can be changed or deleted, and the member can add their own.
+- **The card shows them** on the right, under What they told you. Each one can be changed or deleted, and **Add a fact** adds the member's own. A long one wraps onto a second line, and Escape shuts a tag's box with the tag as it was.
 - **A fact the member wrote or changed is theirs.** The AI never overwrites it.
 - **A deleted fact stays deleted.** It is kept hidden, so the AI knows not to read it back off the chat.
 - **Drafts get the list**, so a reply can use what they said. A chat keeps 40 facts at most.
@@ -32,8 +32,10 @@ After new messages from them, one small AI call reads the chat for facts they sa
 
 Drawn as Tyler's mock of 20 Oct 2026 has it (`../dating-dashboard.md`, the Chat tab).
 
-- **Draft** writes three different drafts at once. The first is the draft; Next steps through the other two, and Use this puts one in the box. Automate only ever sends the first.
-- **Dismiss** drops the draft and its choices, and no new one is written for the same message.
+- **Draft** writes three different drafts at once. The first is the draft; Next steps through the other two, and Use this puts one in the box. When the box held the member's own words, **Undo** brings them back. Automate only ever sends the first.
+- **Dismiss** drops the draft and its choices, and no new one is written for the same message. Under a draft that automate will send by itself, "Rules" in "switch automate off in Rules" opens the left ⋮ at Rules.
+- **Send from phone** is also Cmd+Enter in the box, or Ctrl+Enter on Windows. Enter alone still starts a new line.
+- **On a sample** the box says "This is a sample. Nothing reaches a phone." and Send, Draft and Tidy do nothing, in place of a red error on each click.
 - **Shorter, Funnier and Warmer** are not on the mock, so they left the screen on 20 Oct 2026. The server still writes a draft again in a direction (`redraftWithTone`), waiting on Tyler's call.
 - **Tidy** puts the member's own rough words in their voice, keeping every fact and what they meant. The tidied words go back in the box to read before Send, and **Undo tidy** puts the member's own words back. Nothing is saved or sent by Tidy.
 - **"17 of your last 20 drafts sent unchanged"** left the screen with the mock of 20 Oct 2026, which shows "3 drafts ready" in its place; the dashboard still works the number out (`draftsSentUnchanged`). It counts the member's last 20 sends that began as the AI's draft, or one of its three choices, and how many went out word for word. It only shows the number; Tyler chose never to have it say "ready".
@@ -61,9 +63,9 @@ Worked out without the AI from their messages: how long they are, and how soon t
 
 Off the screen since Tyler's mock of 20 Oct 2026, which has no place for it; the AI part (`askAboutMatches`) is kept, waiting on Tyler's call. A question such as "who said they like hiking?" goes to the AI with each live match's name and facts, never whole chats. The answer lists the matches with one line each; one click opens that lead. Sample chats and deleted facts are never searched.
 
-## Clear dead matches
+## Unmatch dead chats
 
-Through mass select: tick chats in the lead list, then Clear dead in the "N selected" menu. A dead match has had no message from either side for 30 days, or matched 30 days ago with no message at all. Matches that are over, moved to text, unmatched or samples are left out. A confirm lists the ticked names. Then one unmatch per dead match goes on the phone's list, in one request, and the phone runs them one at a time. A ticked chat that is not dead, or came back to life since, is skipped and counted.
+Through mass select: tick chats in the lead list, then **Unmatch dead chats** in the "N selected" menu ("Clear dead" until 23 Dec 2026). A dead match has had no message from either side for 30 days, or matched 30 days ago with no message at all. Matches that are over, moved to text, unmatched or samples are left out. A confirm, "Unmatch the dead chats among these 4?", lists the ticked names. Ticked samples are dropped before the server is asked. Then one unmatch per dead match goes on the phone's list, in one request, and the phone runs them one at a time. A ticked chat that is not dead, or came back to life since, is skipped and counted.
 
 ## Which openers work
 

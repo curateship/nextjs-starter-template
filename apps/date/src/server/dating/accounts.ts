@@ -242,7 +242,7 @@ export type ProfileListItem = {
   app: DatingApp
   paused: boolean
   /** The phone it runs on, and whether that phone checked in within the last 45 seconds. */
-  phone: { name: string; here: boolean } | null
+  phone: { id: string; name: string; here: boolean } | null
   /** Leads waiting on the member: a draft to send, a flag to look at, or the AI's question. */
   waiting: number
   /** The first photo on the profile's own profile, once the phone has read it. */
@@ -292,7 +292,7 @@ export async function listProfiles(userId: string, workspaceId: string, db: Cust
       name: account.name,
       app: account.app,
       paused: account.pausedAt !== null,
-      phone: phone ? { name: phone.name, here: phone.keyEncrypted !== null && phoneIsHere(phone.lastSeenAt, now) } : null,
+      phone: phone ? { id: phone.id, name: phone.name, here: phone.keyEncrypted !== null && phoneIsHere(phone.lastSeenAt, now) } : null,
       waiting,
       photoId: photoByAccount.get(account.id) ?? null,
     }

@@ -120,7 +120,7 @@ export async function checkWalkAllowed(
   if (!phone.keyEncrypted) throw new Error(`${phone.name} is not paired. Pair it in the dashboard's Phone panel first.`)
   if (!phone.inControl) throw new Error(`Date is switched off for ${phone.name}. Switch it on in the dashboard's Phone panel first.`)
   if (account.stoppedReason) {
-    throw new Error(`${stopReasonWords(account.stoppedReason, account.app)}. Press Resume in the dashboard's Phone panel once it is sorted.`)
+    throw new Error(`${stopReasonWords(account.stoppedReason, account.app)}. Click Resume in the dashboard's Phone panel once it is sorted.`)
   }
   const settings = await readDatingSettings(request.accountId, db)
   const refusal = await walkRefusal({ accountId: request.accountId, app: account.app, timeZone: phone.timeZone }, request.kind, settings, db, now)
@@ -296,11 +296,11 @@ export async function runWalk(walk: WalkRow, db: CustomShellDb = defaultDb, opti
       // so every profile on it stops, each until its own Resume.
       const onPhone = await db.select({ id: dateAccounts.id, userId: dateAccounts.userId, app: dateAccounts.app }).from(dateAccounts).where(eq(dateAccounts.phoneId, phone.id))
       for (const profile of onPhone) await stopProfileForScreen({ ...profile, phoneId: phone.id }, error, db, clock())
-      words = `${stopReasonWords(error.reason, account.app)}. Everything on the phone has stopped until you press Resume in the dashboard's Phone panel.`
+      words = `${stopReasonWords(error.reason, account.app)}. Everything on the phone has stopped until you click Resume in the dashboard's Phone panel.`
       shot = null
     } else if (error instanceof StopScreenError) {
       await stopProfileForScreen({ id: walk.accountId, userId: walk.userId, app: account.app, phoneId: phone.id }, error, db, clock())
-      words = `${stopReasonWords(error.reason, account.app)}. Everything for this profile has stopped until you press Resume in the dashboard's Phone panel.`
+      words = `${stopReasonWords(error.reason, account.app)}. Everything for this profile has stopped until you click Resume in the dashboard's Phone panel.`
       shot = null
     } else if (error instanceof FrozenError) {
       words = kit.committed

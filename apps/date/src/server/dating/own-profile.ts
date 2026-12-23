@@ -76,7 +76,7 @@ async function refuseWhileChanging(account: DatingAccount, db: CustomShellDb): P
 
 async function ownWithReview(account: DatingAccount, db: CustomShellDb) {
   const own = await readOwnRow(account.id, db)
-  if (!own) throw new Error("Date has not read your profile yet. Press Read my profile first.")
+  if (!own) throw new Error("Date has not read your profile yet. Click Read my profile first.")
   return own
 }
 
@@ -92,14 +92,14 @@ export async function applySuggestion(account: DatingAccount, what: ProfileSugge
   if (what.kind === "photos") {
     await refuseDuringPhotoTest(account.id, db)
     const order = suggestedPhotoOrder(review, own.photoIds)
-    if (!order) throw new Error("Your photos changed since the AI looked at them. Press Review again first.")
+    if (!order) throw new Error("Your photos changed since the AI looked at them. Click Review again first.")
     if (order.join() === own.photoIds.join()) throw new Error("Your photos are already in this order.")
     await queueWalk({ ...walk, kind: "reorder-photos", input: { photoIds: order } }, db, now)
     return
   }
   if (what.kind === "bio") {
     const bio = review.bio.trim()
-    if (bio.length > TINDER_BIO_MAX) throw new Error(`Tinder takes ${TINDER_BIO_MAX} characters at most in a bio, and this one is ${bio.length}. Press Review again for a shorter one.`)
+    if (bio.length > TINDER_BIO_MAX) throw new Error(`Tinder takes ${TINDER_BIO_MAX} characters at most in a bio, and this one is ${bio.length}. Click Review again for a shorter one.`)
     if (sameWords(own.bio, bio)) throw new Error("Your bio already says this.")
     await queueWalk({ ...walk, kind: "set-bio", input: { bio } }, db, now)
     return
