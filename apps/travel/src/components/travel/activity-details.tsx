@@ -17,7 +17,7 @@ import { canRate, ActivityRatingFields } from "@/components/travel/activity-rati
 import { ActivityPlaceFields } from "@/components/travel/activity-place-fields"
 import { useBoardActions } from "@/components/travel/board-actions"
 import { dayLabel } from "@/components/travel/new-activity"
-import { SavingInput } from "@/components/travel/saving-fields"
+import { NameInPlace, SavingInput } from "@/components/travel/saving-fields"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon, TypeChip } from "@/components/travel/type-icon"
 import { PickMenuRow, PickRow, PropertyName } from "@/components/travel/pick-rows"
@@ -27,7 +27,7 @@ import { useShownValue } from "@/components/travel/use-shown-value"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import type { Activity } from "@/lib/api/travel/trips"
-import { formatTime } from "@/lib/travel/board"
+import { endsLine, formatTime } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
 import { cardRainLine } from "@/lib/travel/rainy-day"
 import { weatherRow } from "@/lib/travel/weather"
@@ -36,7 +36,6 @@ import { PROPERTY_ROW } from "@/lib/travel/property-row"
 import { MAX_TRIP_DAYS, DAY_PART_LABEL, DAY_PARTS, formatMoney, parseMoney, type DayPart } from "@/lib/travel/rules"
 import type { UpdateActivityInput } from "@/lib/travel/schemas"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
 const IDEAS = "ideas"
@@ -64,51 +63,12 @@ function Value({ main, more }: { main: React.ReactNode; more?: (string | null)[]
 /**
  * The open activity's name in the right panel's header, written in place
  * (task "Misc 3"; Tyler, 20 Dec 2026: "make the header title editable", after
- * a large copy of it under the header went). It is as wide as its words and
- * shortens with the header like any title. Click it and type: Enter or
- * leaving it saves, Escape puts it back, and an emptied name goes back to the
- * saved one. A refused save keeps what was typed and the error toast says why.
+ * a large copy of it under the header went).
  */
 export function ActivityTitle({ activity }: { activity: Activity }) {
   const { readOnly } = useTrip()
   const [save] = useSaveActivity(activity.id)
-  const [draft, setDraft] = React.useState<string | null>(null)
-  async function commit() {
-    const title = (draft ?? "").replace(/\s+/g, " ").trim()
-    if (draft === null || !title || title === activity.title) {
-      setDraft(null)
-      return
-    }
-    if (await save({ title })) setDraft(null)
-  }
-  return (
-    <input
-      aria-label="Name"
-      value={draft ?? activity.title}
-      maxLength={200}
-      readOnly={readOnly}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => void commit()}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault()
-          event.currentTarget.blur()
-        }
-        if (event.key === "Escape" && draft !== null) {
-          event.preventDefault()
-          event.stopPropagation()
-          setDraft(null)
-        }
-      }}
-      // The header's own words, not a box: grey while pointed at or typed in, as the details' lines are, with
-      // the keyboard ring drawn inside so the header never cuts it off.
-      className={cn(
-        "h-8 max-w-full min-w-0 truncate rounded-md bg-transparent px-1.5 [font:inherit] [field-sizing:content] outline-none",
-        !readOnly && "hover:bg-muted focus:bg-muted",
-        focusRingInset
-      )}
-    />
-  )
+  return <NameInPlace value={activity.title} maxLength={200} readOnly={readOnly} onSave={(title) => save({ title })} />
 }
 
 /**
@@ -369,6 +329,9 @@ function TimeFields({
   const hours = activity.durationMinutes === null ? "" : String(Math.floor(activity.durationMinutes / 60))
   const minutes = activity.durationMinutes === null ? "" : String(activity.durationMinutes % 60)
 
+  // An idea is on no day, so it has no end either.
+  const ends = activity.day === null ? null : endsLine(activity.startTime, activity.durationMinutes)
+
   // The length last sent, so minutes typed while the hours are still saving are added to them.
   const length = React.useRef(activity.durationMinutes)
   React.useEffect(() => {
@@ -429,6 +392,8 @@ function TimeFields({
           />
           <span className="text-sm text-muted-foreground">m</span>
         </div>
+        {/* From the saved time and length, so it changes as each saves (Travel polish 6, part 26). */}
+        {ends ? <p className="text-xs text-muted-foreground">{ends}</p> : null}
       </div>
     </>
   )

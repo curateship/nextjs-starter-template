@@ -13,7 +13,7 @@ import {
   type EmailTaskKind,
   type EmailTaskState,
 } from "@/lib/account-emails/tasks"
-import { numberWords } from "@/lib/phone-numbers/options"
+import { numberWords, type NumberStatus } from "@/lib/phone-numbers/options"
 import { decryptSecret, encryptSecret } from "@/server/auth/encryption"
 import { uuid } from "@/server/auth/security"
 import { browserMailAddress, browserMailRecovery, browserOpenPage, browserTypeHere, type CommandTarget } from "@/server/browser/command"
@@ -172,7 +172,8 @@ export type EmailTaskView = {
   notes: string[]
   foundAddress: string
   foundPhone: string
-  numberId: string | null
+  /** The number bought for its texted code, with the code once it came. It is shown on the strip and never typed by itself. */
+  number: { id: string; digits: string; status: NumberStatus; code: string } | null
   /** A page is on its way to be opened or read. */
   working: boolean
   error: string
@@ -182,9 +183,14 @@ export type EmailTaskView = {
 /** What a person is in the middle of in this profile's browser, or null. */
 export async function emailTaskFor(userId: string, profileId: string, db: CustomShellDb = defaultDb): Promise<EmailTaskView | null> {
   const [row] = await db
-    .select({ task: promoEmailTasks, address: promoEmails.address })
+    .select({
+      task: promoEmailTasks,
+      address: promoEmails.address,
+      number: { id: promoPhoneNumbers.id, digits: promoPhoneNumbers.digits, status: promoPhoneNumbers.status, code: promoPhoneNumbers.lastCode },
+    })
     .from(promoEmailTasks)
     .leftJoin(promoEmails, eq(promoEmails.id, promoEmailTasks.emailId))
+    .leftJoin(promoPhoneNumbers, eq(promoPhoneNumbers.id, promoEmailTasks.numberId))
     .where(and(eq(promoEmailTasks.userId, userId), eq(promoEmailTasks.profileId, profileId)))
     .limit(1)
   if (!row) return null
@@ -213,7 +219,7 @@ export async function emailTaskFor(userId: string, profileId: string, db: Custom
     notes: task.notes,
     foundAddress: task.foundAddress,
     foundPhone: task.foundPhone,
-    numberId: task.numberId,
+    number: row.number,
     working: Boolean(waiting),
     error: task.error,
     createdAt: task.createdAt,

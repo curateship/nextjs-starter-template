@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { todaysDay } from "@/lib/travel/dates"
+import { formatTripDates, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { tabOf } from "@/lib/travel/trips-lists"
 
@@ -90,12 +90,16 @@ export function AddToTrip({
             }}
           >
             <SelectTrigger id="add-to-trip-trip" className="w-full">
-              <SelectValue placeholder="Pick a trip" />
+              {/* The list tells two trips of one name apart by their dates; the picked one keeps its name alone. */}
+              <SelectValue placeholder="Pick a trip">{trip?.name}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {choices.map((each) => (
-                <SelectItem key={each.id} value={each.id}>
-                  {each.name}
+                <SelectItem key={each.id} value={each.id} textValue={each.name}>
+                  <span className="grid min-w-0">
+                    <span className="truncate">{each.name}</span>
+                    <span className="text-xs text-muted-foreground">{formatTripDates(each.startDate, each.days) ?? "No dates"}</span>
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>

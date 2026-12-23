@@ -21,7 +21,7 @@ import { loadTrip, type TripListRow, type TripPage } from "@/lib/api/travel/trip
 import { useLoad } from "@/lib/hooks/use-load"
 import { boardColumns, columnKey, formatTime } from "@/lib/travel/board"
 import { readDayInfo } from "@/lib/travel/trip-days"
-import { countdown, dateOfDay, formatDayDate, formatTripDates } from "@/lib/travel/dates"
+import { countdown, dateOfDay, formatDayDate, formatTripDates, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { noteFirstLine } from "@/lib/travel/notes"
 import { DAY_PART_LABEL, TRIP_STATUS_DOT, TRIP_STATUS_LABEL } from "@/lib/travel/rules"
@@ -174,7 +174,7 @@ export function TripRecord({
           {contents ? (
             <>
               <PanelCard icon={<CalendarDaysIcon />} storageId="trip-record-itinerary" title="Itinerary" meta={contents.days.length}>
-                <Itinerary days={contents.days} cardPhoto={contents.cardPhoto} typesById={typesById} onOpen={openAt} />
+                <Itinerary days={contents.days} today={page ? todaysDay(page.trip) : null} cardPhoto={contents.cardPhoto} typesById={typesById} onOpen={openAt} />
               </PanelCard>
               <PanelCard icon={<ImagesIcon />} storageId="trip-record-photos" title="Photos" meta={contents.photos.length}>
                 <Photos photos={contents.photos} typesById={typesById} onOpen={openAt} />
@@ -295,16 +295,19 @@ const ROW = "flex w-full min-w-0 items-center gap-3 px-4 py-2 text-left text-sm 
  */
 function Itinerary({
   days,
+  today,
   cardPhoto,
   typesById,
   onOpen,
 }: {
   days: Contents["days"]
+  /** Today's day of a trip that is on now, marked and starting unfolded (Travel polish 6, part 6). */
+  today: number | null
   cardPhoto: Contents["cardPhoto"]
   typesById: ReadonlyMap<string, ActivityType>
   onOpen: (search: Pick<TripSearch, "open" | "day" | "view">) => void
 }) {
-  const [open, setOpen] = React.useState<ReadonlySet<number>>(new Set())
+  const [open, setOpen] = React.useState<ReadonlySet<number>>(() => new Set(today === null ? [] : [today]))
   const toggle = (day: number) =>
     setOpen((was) => {
       const next = new Set(was)
@@ -351,7 +354,10 @@ function Itinerary({
                 {/* The date always shows whole; at the panel's narrowest the chip drops under it
                     rather than squeezing the date to its first letter (Travel polish part 4). */}
                 <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                  <span className="whitespace-nowrap">{date ?? `Day ${day}`}</span>
+                  <span className="whitespace-nowrap">
+                    {date ?? `Day ${day}`}
+                    {day === today ? " · Today" : null}
+                  </span>
                   {/* A filled chip, as the tabs' counts are; white on an open day's grey band. */}
                   <span
                     className={cn(

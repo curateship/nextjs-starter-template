@@ -691,7 +691,7 @@ function PickMediaField({ label, picked, onChange }: { label: string; picked: st
       </FieldLabel>
       <Input id={`flow-media-search-${label}`} placeholder="Search Media" value={search} onChange={(event) => setSearch(event.target.value)} />
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {!shelves && !error ? <LoadingRow label="Reading Media…" /> : null}
+      {!shelves && !error ? <LoadingRow label="Reading Media" /> : null}
       {shelf && !shelf.files.length ? <p className="text-sm text-muted-foreground">Nothing here{search.trim() ? " matches" : " yet"}.</p> : null}
       {/* Laid out as the editor's Media panel (Tyler, 14 Nov 2026: "load it in
           masonary style"): pictures and videos in two columns, each tile its

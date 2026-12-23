@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   addActivityType,
   countActivityTypeUse,
@@ -317,25 +318,39 @@ function TypeRow({
         }}
       />
       <div className="flex items-center">
-        <Button type="button" variant="ghost" size="icon" aria-label={`Move ${type.name} up`} disabled={first} onClick={() => onMove(-1)}>
-          <ArrowUpIcon className="size-4" />
-        </Button>
-        <Button type="button" variant="ghost" size="icon" aria-label={`Move ${type.name} down`} disabled={last} onClick={() => onMove(1)}>
-          <ArrowDownIcon className="size-4" />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="button" variant="ghost" size="icon" aria-label={`Move ${type.name} up`} disabled={first} onClick={() => onMove(-1)}>
+              <ArrowUpIcon className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Move up</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="button" variant="ghost" size="icon" aria-label={`Move ${type.name} down`} disabled={last} onClick={() => onMove(1)}>
+              <ArrowDownIcon className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Move down</TooltipContent>
+        </Tooltip>
         {/* Other's bin can never be used, so its reason shows on hover and on keyboard focus. */}
-        <DisabledReason reason={TRAVEL_ERRORS.otherTypeStays} disabled={isOther}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={isOther ? "Other can't be removed" : `Remove ${type.name}`}
-            disabled={isOther}
-            onClick={onRemove}
-          >
-            <Trash2Icon className="size-4" />
-          </Button>
-        </DisabledReason>
+        {isOther ? (
+          <DisabledReason reason={TRAVEL_ERRORS.otherTypeStays} disabled>
+            <Button type="button" variant="ghost" size="icon" aria-label="Other can't be removed" disabled>
+              <Trash2Icon className="size-4" />
+            </Button>
+          </DisabledReason>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${type.name}`} onClick={onRemove}>
+                <Trash2Icon className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Remove</TooltipContent>
+          </Tooltip>
+        )}
       </div>
     </li>
   )

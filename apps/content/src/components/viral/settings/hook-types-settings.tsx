@@ -133,7 +133,7 @@ function HookTypesSettingsPanel() {
       />
     )
   }
-  if (!settings) return <LoadingRow label="Reading the hook types…" />
+  if (!settings) return <LoadingRow label="Reading the hook types" />
 
   const priceLine = writerPriceWords(settings.price)
 

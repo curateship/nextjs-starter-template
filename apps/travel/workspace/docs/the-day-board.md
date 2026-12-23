@@ -178,7 +178,9 @@ second line when they don't fit.
   on it done ("Mark the day done", or "Mark the day not done" when they all
   are, the cards a filter hides included), fills it with
   AI, puts it in its best order, copies its cards onto another day (Copy day to
-  folds open into the other days), or removes it. Removing a day with cards asks
+  folds open into the other days), or removes it. Once a copied day is saved,
+  the board goes to the day it was copied to, unfolding it first. A refused copy
+  leaves the board where it was. Removing a day with cards asks
   whether to send them to Ideas or delete them to the bin, and with one card
   it says "it" ("Delete it"). The button pressed
   spins, and the window stays open until the day is gone. The menu counts every
@@ -235,10 +237,15 @@ second line when they don't fit.
 - **Fold a day** with the arrows in its heading, or a double-click on the
   heading, down to a thin strip with its name sideways. Fold every day folds them all, and pressing it again unfolds them. Folded days are remembered per trip in this browser.
 - **Jump to a day** with the calendar button beside the Ideas bulb, on the
-  Board tab (Tyler, 5 Nov 2026: "Day and date only"). It lists every day as
+  Board tab (Tyler, 5 Nov 2026: "Day and date only"), and on List and Calendar
+  too. Calendar has it once the trip has a start date. It lists every day as
   "Day 3 · Wed 12 Mar", or "Day 3" on a trip with no dates. Picking one
   scrolls the board to it, smoothly unless the device asks for less motion,
   and opens it first if it was folded. On a phone it switches to that day.
+  On List and Calendar it moves that tab's own box to the day, opening it first
+  on List; a week already in view on Calendar stays put. A jump belongs to the
+  tab it was made on, so going to another tab and back opens where that tab
+  normally opens.
 - **Hide Ideas** with the bulb before Filter in the header.
   It's lit while Ideas shows and unlit while it's hidden; press it again to
   bring Ideas back (Tyler, 3 Nov 2026: "the eye icon should be an idea kind
@@ -386,6 +393,8 @@ second line when they don't fit.
     select on too.
 - **Calendar:** the trip's dates as weeks, each day listing its activities by
   time. A trip with no start date says so, with a date picker that saves one.
+  The weekday names stay at the top while the weeks scroll under them, and the
+  first square of each week names its month, such as "19 Jan".
   A card drags onto another day of the trip (Tyler, 4 Nov 2026: "Keep time
   and part"), keeping its start time and part of the day, through
   the board's own move. A drag starts after 8px, so a click still opens the
@@ -421,11 +430,15 @@ second line when they don't fit.
     `src/lib/travel/day-hours.ts`.
 - **Map:** the activities picked from Google as numbered pins, one colour per
   day, joined in the day's order by a straight line in the day's colour
-  (Tyler, 3 Nov 2026: "Straight lines", free, showing the order only), with a day picker. The day stays
+  (Tyler, 3 Nov 2026: "Straight lines", free, showing the order only), with a day picker. Its last row is Ideas, which
+  shows the places in Ideas as grey numbered pins with no line. Every day leaves
+  them out. What is picked stays
   picked while you look at another tab, until you leave the trip. Clicking a
   pin opens the activity, and the open activity's pin is bigger and over the
-  others (Travel features 6, part 11). The pin is changed where it stands,
-  since drawing the map again is a new map load on Google's bill. Activities with
+  others (Travel features 6, part 11). The map is made once each time the tab
+  opens, and a filter, a new day or a changed activity swaps its pins and lines
+  on that one map, since making it again is a new map load on Google's bill. It
+  moves to fit only when a pin comes, goes or changes place. Activities with
   no Google place are listed under the map. The map fills the panel, and that
   list scrolls in a box of its own at the foot. Resizing the panel never draws
   the map again. The map needs
@@ -462,9 +475,10 @@ The last button in the header is "+ Add" (Tyler, 3 Nov 2026: "Rename the
 3 options: New activity, Paste a booking, Add to calender").
 
 - **New activity** opens the New activity dropdown in the same place, with
-  the cursor in Name. Day is set to today's day while the trip is on, and to
-  Day 1 before it, after it, and on a trip with no dates. A day's own "+"
-  still opens on that day.
+  the cursor in Name. On the Day tab, Day is set to the day showing, and on the
+  Map tab to the one picked, or Ideas. Anywhere else it is today's day while the
+  trip is on, and Day 1 before it, after it, and on a trip with no dates. A
+  day's own "+" still opens on that day.
 - **Paste Maps links** opens a window that takes up to 20 Google Maps links
   at once (see [Activities](activities.md)).
 - **Saved places** opens the Saved places window (see

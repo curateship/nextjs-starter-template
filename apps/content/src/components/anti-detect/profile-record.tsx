@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Link } from "@tanstack/react-router"
 import { proxyPicks } from "@/lib/browser/proxy-picks"
 import { Loader2Icon, MonitorIcon, RotateCwIcon, UsersIcon } from "lucide-react"
 
@@ -17,7 +18,8 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { browserWords } from "@/lib/anti-detect/rows"
 import { getProfileErrorMessage, saveProfile, type ProfileRow, type ProfilesPage } from "@/lib/api/browser/profiles"
-import type { EmailView } from "@/lib/api/account-emails"
+import { countryName } from "@/lib/account-emails/mailbox"
+import type { EmailView, UnfinishedEmail } from "@/lib/api/account-emails"
 import { isSignedIn, signedInWords } from "@/lib/browser/wording"
 import { formatTimeAgo } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -50,6 +52,7 @@ export function ProfileRecord({
   page,
   actions,
   emails,
+  unfinished,
   showsBrowser,
   onOpenBrowser,
   onRestart,
@@ -61,6 +64,8 @@ export function ProfileRecord({
   actions: RowMenuItem[]
   /** The mailboxes made on it or seen signed in on it. */
   emails: readonly EmailView[]
+  /** An email being made or changed in its browser, left unfinished. */
+  unfinished: UnfinishedEmail | undefined
   /** Its browser is in the middle panel, so its newest mail goes first here. */
   showsBrowser: boolean
   /** Opens the browser, or shows it while it runs. */
@@ -76,12 +81,13 @@ export function ProfileRecord({
   const signedIn = profile.accounts.filter(isSignedIn).length
   const proxy = page.proxies.find((one) => one.id === profile.proxy?.id) ?? null
   const proxyName = profile.proxy ? profile.proxy.label || profile.proxy.host : "This computer's own address"
-  const proxyCountry = proxy?.lastTestResult?.country || proxy?.country || ""
+  // Cut to the two capitals the browser's own country is kept in, so the two compare like with like.
+  const proxyCountry = (proxy?.lastTestResult?.country || proxy?.country || "").trim().toUpperCase().slice(0, 2)
   // A proxy in another country moves every signed-in account with it: said, never refused.
   const proxyCity = proxy?.lastTestResult?.city || ""
   const jump =
     profile.lastCountry && proxyCountry && profile.lastCountry !== proxyCountry
-      ? `This profile last went out from ${profile.lastCountry}. Its proxy goes out from ${proxyCountry}, so the sites it is signed in to see the accounts jump countries.`
+      ? `This profile last went out from ${countryName(profile.lastCountry)}. Its proxy goes out from ${countryName(proxyCountry)}, so the sites it is signed in to see the accounts jump countries.`
       : // The same country from another city is said too, more softly (Proxy quality, part 42).
         profile.lastCity && proxyCity && profile.lastCity !== proxyCity
         ? `This profile last went out from ${profile.lastCity}. Its proxy now comes out in ${proxyCity}, so the sites it is signed in to see the accounts move cities.`
@@ -209,7 +215,7 @@ export function ProfileRecord({
             <DetailRows>
               <DetailRow label="Proxy" value={proxyName} />
               <DetailRow label="Last test" value={profile.proxy ? <ProxyTestBadge result={profile.proxy.lastTestResult} compact /> : "None"} />
-              <DetailRow label="Last went out from" value={profile.lastCountry || "Not yet"} />
+              <DetailRow label="Last went out from" value={profile.lastCountry ? countryName(profile.lastCountry) : "Not yet"} />
               <DetailRow label="Last ran" value={profile.lastRanAt ? formatTimeAgo(profile.lastRanAt) : "Never"} />
             </DetailRows>
             {jump ? <p className="text-sm text-destructive">{jump}</p> : null}
@@ -243,8 +249,10 @@ export function ProfileRecord({
             {profile.accounts.length ? (
               <ul className="grid gap-2">
                 {profile.accounts.map((account) => (
-                  <li key={account.id} className="truncate text-sm font-medium">
-                    {signedInWords(account)}
+                  <li key={account.id} className="min-w-0 text-sm">
+                    <Link to="/admin/projects" search={{ section: "accounts", open: account.id }} className="font-medium [overflow-wrap:anywhere] hover:underline">
+                      {signedInWords(account)}
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -252,7 +260,13 @@ export function ProfileRecord({
               <DetailNote>No account uses it yet. An account picks this profile when it is added.</DetailNote>
             )}
           </PanelCard>
-          <ProfileEmailCard emails={emails} onMakeEmail={onMakeEmail} />
+          <ProfileEmailCard
+            profileId={profile.id}
+            emails={emails}
+            unfinished={unfinished}
+            onShowBrowser={showsBrowser ? undefined : onOpenBrowser}
+            onMakeEmail={onMakeEmail}
+          />
           <ProfileIdentityPanel profile={profile} onChanged={onChanged} />
           <ProfileBackupsPanel profile={profile} onChanged={onChanged} />
           <ProfileHistory profileId={profile.id} />

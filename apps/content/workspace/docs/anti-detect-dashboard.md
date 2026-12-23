@@ -113,7 +113,8 @@ Bans in 30 days on top, Browsers and proxies and Racks under them.
   accounts in use, then how many emails are free ([Emails](account-emails.md)).
 - **Mail waiting** (offered in the Widgets tab since 22 Dec 2026, not added to
   a saved Overview by itself): each mailbox with a code, a ban email or a
-  warning in the last day ([Reading a mailbox](mailbox-inbox.md)).
+  warning in the last day, read again every 30 seconds. A click opens its
+  inbox ([Reading a mailbox](mailbox-inbox.md)).
 
 ## On a phone
 

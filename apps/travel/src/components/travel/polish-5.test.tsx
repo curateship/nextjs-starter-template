@@ -285,7 +285,7 @@ function draw(page: TripPage, children: React.ReactNode, patch: Partial<TripCont
   )
 }
 
-const layout = { folded: new Set<string>(), toggleFold: () => {}, ideasHidden: false, jump: null } as unknown as BoardLayout
+const layout = { folded: new Set<string>(), toggleFold: () => {}, ideasHidden: false, jump: null, jumpTo: () => {} } as unknown as BoardLayout
 
 const board = (shown: Activity[], actions: Partial<BoardActions> = {}, boardLayout: BoardLayout = layout) => (
   <DayBoard
@@ -404,7 +404,7 @@ describe("the Calendar (parts 2, 7, 22 and 23)", () => {
     const save = waiting()
     vi.mocked(placeActivity).mockReturnValueOnce(save.promise as never)
     const tea = card("Tea")
-    draw(tripPage([tea], { startDate: start }), <TripCalendarView activities={[tea]} />)
+    draw(tripPage([tea], { startDate: start }), <TripCalendarView jump={null} activities={[tea]} />)
     const mouse = (target: EventTarget, name: string, x: number) =>
       act(async () => {
         target.dispatchEvent(new MouseEvent(name, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: 20 }))
@@ -425,7 +425,7 @@ describe("the Calendar (parts 2, 7, 22 and 23)", () => {
 
   it("says how many cards a filter hides on each day", () => {
     const [tea, walk] = [card("Tea"), card("Walk", { day: 2 })]
-    draw(tripPage([tea, walk], { startDate: start }), <TripCalendarView activities={[tea]} />)
+    draw(tripPage([tea, walk], { startDate: start }), <TripCalendarView jump={null} activities={[tea]} />)
     expect(cell(1).textContent).not.toContain("hidden")
     expect(cell(2).textContent).toContain("1 hidden by the filter")
   })
@@ -433,11 +433,11 @@ describe("the Calendar (parts 2, 7, 22 and 23)", () => {
   it("has the board card's menu on a right-click, with no Mass select, and none with no signal", async () => {
     const tea = card("Tea")
     const page = tripPage([tea], { startDate: start })
-    draw(page, <TripCalendarView activities={[tea]} />)
+    draw(page, <TripCalendarView jump={null} activities={[tea]} />)
     await rightClick(cell(1).querySelector("button")!)
     expect(row("Mark must do")).toBeDefined()
     expect(row("Mass select")).toBeUndefined()
-    draw(page, <TripCalendarView key="offline" activities={[tea]} />, { readOnly: true })
+    draw(page, <TripCalendarView jump={null} key="offline" activities={[tea]} />, { readOnly: true })
     await settle()
     expect(row("Mark must do")).toBeUndefined()
     await rightClick(cell(1).querySelector("button")!)
@@ -492,7 +492,7 @@ describe("where List, Calendar and Board open (parts 10 and 22)", () => {
     const list = (landOn: TripContextValue["landOn"]) =>
       draw(
         tripPage(cards, { days: 30 }),
-        <TripListView activities={cards} newActivity={() => null} actions={{} as BoardActions} selecting={false} selected={new Set()} onToggleSelected={() => {}} onSelectMany={() => {}} />,
+        <TripListView jump={null} activities={cards} newActivity={() => null} actions={{} as BoardActions} selecting={false} selected={new Set()} onToggleSelected={() => {}} onSelectMany={() => {}} />,
         { landOn }
       )
     list({ activityId: "Temple" })
@@ -621,7 +621,7 @@ describe("opening hours typed by hand (parts 25 and 26)", () => {
 describe("Paste Maps links keeps what it didn't add (part 8)", () => {
   const link = (index: number) => `https://maps.app.goo.gl/link${index}`
   async function paste(count: number) {
-    draw(tripPage([]), <PasteLinksDialog open tripId="trip-1" onClose={() => {}} onLanded={async () => {}} />)
+    draw(tripPage([]), <PasteLinksDialog onOpenActivity={() => {}} open tripId="trip-1" onClose={() => {}} onLanded={async () => {}} />)
     typeInto(document.getElementById("paste-links-text") as HTMLTextAreaElement, Array.from({ length: count }, (_, i) => link(i + 1)).join("\n"))
     await click("Add places")
     await settle(20)

@@ -110,7 +110,7 @@ describe("the run's Prompt card", () => {
 
     expect(suggest).toHaveBeenCalledTimes(1)
     expect(suggest).toHaveBeenCalledWith("step-scene", false)
-    expect(host.querySelector('[data-step="scene"]')?.textContent).toContain("Writing an idea…")
+    expect(host.querySelector('[data-step="scene"]')?.textContent).toContain("Writing an idea")
 
     await act(async () => answer(runWith([{ ...scene, videoPrompt: "A snowy cabin at dawn.", videoPromptFromAi: true }, study])))
     expect(box("scene")?.value).toBe("A snowy cabin at dawn.")

@@ -70,15 +70,18 @@ export function useBoardLayout(tripId: string, days: number) {
   const jumpTo = (day: number) => {
     const key = `day-${day}`
     // A folded day opens, so there's something to see once it's reached.
-    if (folded.has(key)) {
-      const next = new Set(folded)
+    setFolded((was) => {
+      if (!was.has(key)) return was
+      const next = new Set(was)
       next.delete(key)
-      setFolded(store(next))
-    }
+      return store(next)
+    })
     setJump({ key, at: Date.now() })
   }
+  // Leaving the Board, so coming back opens it on the day `landing.ts` says rather than on an old jump.
+  const forgetJump = () => setJump(null)
 
-  return { folded, toggleFold, allFolded, toggleFoldAll, ideasHidden, setIdeasHidden, jump, jumpTo }
+  return { folded, toggleFold, allFolded, toggleFoldAll, ideasHidden, setIdeasHidden, jump, jumpTo, forgetJump }
 }
 
 export type BoardLayout = ReturnType<typeof useBoardLayout>

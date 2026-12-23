@@ -69,3 +69,40 @@ it("makes the open card's pin bigger and over the others, without drawing the ma
   expect(made[1].setZIndex).toHaveBeenLastCalledWith(3)
   expect(Map).toHaveBeenCalledTimes(1)
 })
+
+// Travel polish 6, part 1: each map made is a paid load, so a change swaps its pins and lines on the one map.
+it("makes one map however often its pins change, and moves only when a pin comes, goes or moves", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  const map = { fitBounds: vi.fn(), setCenter: vi.fn(), setZoom: vi.fn() }
+  const Map = vi.fn(function () { return map })
+  const onMap = new Set<string>()
+  const Marker = vi.fn(function ({ title }: { title: string }) {
+    onMap.add(title)
+    return { addListener: () => {}, setMap: () => onMap.delete(title), setIcon: () => {}, setZIndex: () => {} }
+  })
+  window.google = { maps: { Map, Marker, LatLngBounds: vi.fn(function () { return { extend: () => {} } }), SymbolPath: { CIRCLE: 0 } } } as never
+  const pin = (id: string, lat: number, title = id) => ({ id, title, lat, lng: 139 })
+  const draw = (pins: ReturnType<typeof pin>[]) =>
+    act(async () => root.render(<GoogleMap pins={pins} onPick={() => {}} emptyText="Nothing here." />))
+
+  await draw([pin("a", 35), pin("b", 36), pin("c", 37)])
+  expect(map.fitBounds).toHaveBeenCalledTimes(1)
+
+  // A new name and a new order swap the pins and leave the view alone.
+  await draw([pin("b", 36), pin("a", 35, "Asakusa"), pin("c", 37)])
+  expect([...onMap].sort()).toEqual(["Asakusa", "b", "c"])
+  expect(map.fitBounds).toHaveBeenCalledTimes(1)
+
+  await draw([pin("a", 35, "Asakusa"), pin("b", 36)])
+  expect(map.fitBounds).toHaveBeenCalledTimes(2)
+
+  // One pin is centred, and moves the map again when its place changes.
+  await draw([pin("a", 35)])
+  await draw([pin("a", 40)])
+  expect(map.setCenter).toHaveBeenLastCalledWith({ lat: 40, lng: 139 })
+
+  await draw([])
+  expect(onMap.size).toBe(0)
+  expect(host.textContent).toContain("Nothing here.")
+  expect(Map).toHaveBeenCalledTimes(1)
+})

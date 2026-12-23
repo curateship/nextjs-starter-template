@@ -146,13 +146,27 @@ export function formatTime(time: string) {
   return `${shown}:${String(minutes).padStart(2, "0")} ${suffix}`
 }
 
+const DAY_MINUTES = 24 * 60
+
+/** The clock time so many minutes after a start: "11:30 AM". */
+function formatEnd(startTime: string, durationMinutes: number) {
+  const end = (minutesOf(startTime) + durationMinutes) % DAY_MINUTES
+  return formatTime(`${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`)
+}
+
 /** "9:00 AM to 11:00 AM", or "9:00 AM" with no length. A length past midnight ends the next day. */
 export function formatTimeRange(startTime: string | null, durationMinutes: number | null) {
   if (!startTime) return null
   if (!durationMinutes) return formatTime(startTime)
-  const end = (minutesOf(startTime) + durationMinutes) % (24 * 60)
-  const endText = `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`
-  return `${formatTime(startTime)} to ${formatTime(endText)}`
+  return `${formatTime(startTime)} to ${formatEnd(startTime, durationMinutes)}`
+}
+
+/** "Ends 11:30 AM", or "Ends 1:15 AM the next day"; null with no start time or no length. */
+export function endsLine(startTime: string | null, durationMinutes: number | null) {
+  if (!startTime || !durationMinutes) return null
+  const days = Math.floor((minutesOf(startTime) + durationMinutes) / DAY_MINUTES)
+  const later = days === 0 ? "" : days === 1 ? " the next day" : ` ${days} days later`
+  return `Ends ${formatEnd(startTime, durationMinutes)}${later}`
 }
 
 /** "9:00 AM to 11:00 AM" for a timed card, "Morning" for one set to a part of the day, otherwise null. */

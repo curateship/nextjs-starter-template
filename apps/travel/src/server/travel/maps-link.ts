@@ -264,11 +264,20 @@ function cleanWebsite(link: string | null) {
   }
 }
 
+/**
+ * What New activity was given by hand, which the link leaves alone (Travel
+ * polish 6, part 23). Fill, on an activity already made, keeps neither.
+ */
+type Kept = { title: boolean; type: boolean }
+
+const KEEP_NONE: Kept = { title: false, type: false }
+
 /** Fills an activity in from a Maps link. Returns what it filled, for the toast. */
 export async function fillFromMapsLink(
   userId: string,
   input: { activityId: string; link: string },
-  database: CustomShellDb = db
+  database: CustomShellDb = db,
+  kept: Kept = KEEP_NONE
 ) {
   const { activity } = await requireActivity(userId, input.activityId, database)
   if (!isMapsLink(input.link)) throw new Error(TRAVEL_ERRORS.notMapsLink)
@@ -276,7 +285,7 @@ export async function fillFromMapsLink(
   const clues = readLinkClues(full)
   const key = process.env.GOOGLE_MAPS_API_KEY?.trim()
   // With no key, the link alone still gives the place's name, its pin and a picture.
-  if (!key) return fillFromClues(userId, activity, full, clues, database)
+  if (!key) return fillFromClues(userId, activity, full, clues, database, kept)
   // One fill counts as one Google lookup, its search, details and photo together (Travel features 4, part 4).
   await spendGoogleLookup(userId, database)
   const placeId = await findPlaceId(clues, key)
@@ -298,7 +307,7 @@ export async function fillFromMapsLink(
   }
   // Checked before the photo is downloaded, so a skipped place costs no picture (More Travel features part 3).
   await refuseSamePlace(activity.tripId, { title, place }, activity.id, database)
-  const typeId = await builtinTypeId(userId, builtinOf(place.kinds ?? []), database)
+  const typeId = kept.type ? null : await builtinTypeId(userId, builtinOf(place.kinds ?? []), database)
   const googleOwn = await googlePhoto(details.photos?.[0]?.name, key)
   // The hidden browser is only opened when Google's service has no photo.
   const venue = isPhoto(googleOwn) ? null : await readVenue(full, { name: title, lat: place.lat, lng: place.lng })
@@ -309,7 +318,7 @@ export async function fillFromMapsLink(
   await database
     .update(travelActivities)
     .set({
-      title,
+      ...(kept.title ? {} : { title }),
       ...(typeId ? { typeId } : {}),
       place,
       openingHours: toOpeningHours(details.regularOpeningHours?.periods),
@@ -319,7 +328,7 @@ export async function fillFromMapsLink(
       updatedAt: now(),
     })
     .where(eq(travelActivities.id, activity.id))
-  return { title, photo: photoUrl !== null, missing: [] as string[] }
+  return { title: kept.title ? activity.title : title, photo: photoUrl !== null, missing: [] as string[] }
 }
 
 /**
@@ -328,7 +337,8 @@ export async function fillFromMapsLink(
  * Ideas; a link that can't be read makes no card: the card made for it goes
  * again, for good, and the reason is thrown. New activity with a link
  * (`keepOnFailure`) keeps its card, named as typed, to fill by hand, and says
- * why the link didn't fill it. Either way, a place already on the trip makes
+ * why the link didn't fill it. A name typed and a type picked there win over
+ * the link's (Travel polish 6, part 23). Either way, a place already on the trip makes
  * no card (More Travel features part 3: "Skip it, say where").
  */
 export async function addActivityFromMapsLink(
@@ -351,7 +361,8 @@ export async function addActivityFromMapsLink(
     database
   )
   try {
-    return { id, ...(await fillFromMapsLink(userId, { activityId: id, link: input.link }, database)) }
+    const kept = { title: typed !== "", type: Boolean(input.typeId) }
+    return { id, ...(await fillFromMapsLink(userId, { activityId: id, link: input.link }, database, kept)) }
   } catch (error) {
     const reason = error instanceof Error ? error.message : ""
     if (keepOnFailure && !isAlreadyOnTrip(reason)) {
@@ -371,10 +382,11 @@ export async function addActivityFromMapsLink(
  */
 async function fillFromClues(
   userId: string,
-  activity: { id: string; tripId: string },
+  activity: { id: string; tripId: string; title: string },
   page: URL,
   clues: LinkClues,
-  database: CustomShellDb
+  database: CustomShellDb,
+  kept: Kept
 ) {
   if (!clues.name) throw new Error(TRAVEL_ERRORS.mapsLinkNoPlace)
   const [name, ...rest] = clues.name.split(",")
@@ -390,12 +402,12 @@ async function fillFromClues(
   await refuseSamePlace(activity.tripId, { title, place }, activity.id, database)
   const picture = await venuePicture(async () => null, venue, page)
   const photoUrl = picture ? await savePicture(userId, picture.data, picture.mimeType, title, database) : null
-  const typeId = venue?.category ? await builtinTypeId(userId, builtinOfCategory(venue.category), database) : null
+  const typeId = venue?.category && !kept.type ? await builtinTypeId(userId, builtinOfCategory(venue.category), database) : null
   const website = cleanWebsite(venue?.website ?? null)
   await database
     .update(travelActivities)
     .set({
-      title,
+      ...(kept.title ? {} : { title }),
       ...(typeId ? { typeId } : {}),
       place,
       ...(website ? { website } : {}),
@@ -406,5 +418,5 @@ async function fillFromClues(
     .where(eq(travelActivities.id, activity.id))
   // The venue's panel never gives its hours. With no panel read, the website and phone are missing too.
   const missing = ["opening hours", ...(venue ? [] : ["website", "phone"]), ...(photoUrl ? [] : ["photo"])]
-  return { title, photo: photoUrl !== null, missing }
+  return { title: kept.title ? activity.title : title, photo: photoUrl !== null, missing }
 }

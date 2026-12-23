@@ -73,7 +73,7 @@ function draw(rows: PlaceRow[], onPick: (id: string) => void, empty: React.React
   act(() =>
     root.render(
       <TooltipProvider>
-        <PlacesMap rows={rows} types={types} openId={undefined} empty={empty} onPick={onPick} />
+        <PlacesMap narrowed={false} rows={rows} types={types} openId={undefined} empty={empty} onPick={onPick} />
       </TooltipProvider>
     )
   )

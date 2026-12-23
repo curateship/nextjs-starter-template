@@ -107,8 +107,10 @@ export type Place = z.infer<typeof placeSchema>
  * before the opening time runs past midnight.
  */
 const hhmm = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)
+/** The most times a place opens in one day. */
+export const MAX_DAY_OPENINGS = 4
 export const openingHoursSchema = z
-  .array(z.array(z.object({ open: hhmm, close: hhmm })).max(4).nullable())
+  .array(z.array(z.object({ open: hhmm, close: hhmm })).max(MAX_DAY_OPENINGS).nullable())
   .length(7)
 export type OpeningHours = z.infer<typeof openingHoursSchema>
 

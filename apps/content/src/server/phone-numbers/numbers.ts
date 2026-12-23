@@ -370,7 +370,8 @@ export async function stopRenewingNumber(userId: string, numberId: string, db: C
 /**
  * Numbers' Select (part 7): Stop renewing or Cancel on every ticked number in
  * one request. A number it does not apply to, or that the service refused, is
- * kept as it was and counted as skipped.
+ * kept as it was and counted as skipped. `unconfirmed` holds the cancelled ones
+ * whose money the service did not say went back.
  */
 export async function actOnNumbers(
   userId: string,
@@ -379,8 +380,9 @@ export async function actOnNumbers(
   db: CustomShellDb = defaultDb,
   now: Date = new Date(),
   client?: NumberClient
-): Promise<{ completed: string[]; skipped: string[] }> {
+): Promise<{ completed: string[]; skipped: string[]; unconfirmed: string[] }> {
   const completed: string[] = []
+  const unconfirmed: string[] = []
   const skipped: string[] = []
   for (const id of new Set(ids)) {
     try {
@@ -391,14 +393,14 @@ export async function actOnNumbers(
         continue
       }
       if (action === "stop") await stopRenewingNumber(userId, id, db, now, client)
-      else await cancelNumber(userId, id, db, now, client)
+      else if (!(await cancelNumber(userId, id, db, now, client))) unconfirmed.push(id)
       completed.push(id)
     } catch (error) {
       console.error(`Could not ${action === "stop" ? "stop renewing" : "cancel"} number ${id}`, error)
       skipped.push(id)
     }
   }
-  return { completed, skipped }
+  return { completed, skipped, unconfirmed }
 }
 
 /** The status a reading leaves a number in. */

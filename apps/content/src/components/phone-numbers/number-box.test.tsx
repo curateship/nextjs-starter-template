@@ -13,6 +13,7 @@ const toasts = vi.hoisted(() => ({ shown: [] as string[] }))
 vi.mock("@/lib/toast/error-toast", () => ({
   showErrorToast: (message: string) => toasts.shown.push(message),
   dismissErrorToast: () => {},
+  useErrorToast: () => {},
 }))
 const api = vi.hoisted(() => ({
   quoteNumber: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock("@/lib/api/phone-numbers", () => ({
 }))
 
 import { NumberBox } from "./number-box"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -175,5 +177,62 @@ describe("Get a number box", () => {
     // The account signed up with it, so the box offers no other (Part 1).
     expect(button("Get a new number")).toBeUndefined()
     expect(button("Get a number")).toBeUndefined()
+  })
+
+  // Polish/19 Part 24: a failed read looked like no number, and a second one was offered for sale.
+  it("never offers a number when the one it has could not be read, and Try again brings it back", async () => {
+    api.loadAccountNumber.mockRejectedValueOnce(new Error("fetch failed"))
+    api.quoteNumber.mockResolvedValue({ service: "textverified", country: "US", priceCents: 65, balanceCents: 1240 })
+    await render("n1")
+    expect(text()).toContain("Its number could not be read.")
+    expect(text()).not.toContain("$")
+    expect(button("Get a number")).toBeUndefined()
+    api.loadAccountNumber.mockResolvedValue(NUMBER)
+    await act(async () => button("Try again")!.click())
+    expect(text()).toContain("+1 415 555 0123")
+    expect(api.quoteNumber).not.toHaveBeenCalled()
+  })
+
+  it("keeps saying the money was not confirmed after the toast", async () => {
+    api.loadAccountNumber.mockResolvedValue(NUMBER)
+    api.quoteNumber.mockResolvedValue({ service: "textverified", country: "US", priceCents: 65, balanceCents: 1240 })
+    api.cancelNumber.mockResolvedValue({ refunded: false })
+    await render("n1")
+    await act(async () => button("Cancel")!.click())
+    const words = "TextVerified did not say the money went back. Check its balance."
+    expect(toasts.shown).toEqual([words])
+    expect(text()).toContain("Cancelled")
+    expect(text()).toContain(words)
+  })
+
+  it("asks before it stops renewing, inside the strip's pop-up too", async () => {
+    api.loadAccountNumber.mockResolvedValue({ ...NUMBER, kind: "rented", status: "active", renewing: true, endsAt: new Date(2026, 11, 22) })
+    api.stopRenewingNumber.mockResolvedValue(undefined)
+    await act(async () => {
+      root.render(
+        <TooltipProvider>
+          <Popover>
+            <PopoverTrigger>Phone number</PopoverTrigger>
+            <PopoverContent>
+              <NumberBox target={{ accountId: "a1" }} platform="reddit" numberId="n1" where="this account's proxy" />
+            </PopoverContent>
+          </Popover>
+        </TooltipProvider>
+      )
+    })
+    // Opened by its own button, as on the strip, so the question could shut it.
+    await act(async () => button("Phone number")!.click())
+    const all = (words: string) => Array.from(document.querySelectorAll("button")).filter((one) => one.textContent?.trim() === words)
+    const dialog = () => document.querySelector("[role=dialog] h2")?.closest("[role=dialog]")
+    expect(document.body.textContent).toContain("Dec 22, 2026")
+    await act(async () => all("Stop renewing")[0].click())
+    expect(document.body.textContent).toContain("+1 415 555 0123 ends on Dec 22, 2026 and cannot be renewed again.")
+    await act(async () => all("Cancel").at(-1)!.click())
+    expect(api.stopRenewingNumber).not.toHaveBeenCalled()
+    await act(async () => all("Stop renewing")[0].click())
+    await act(async () => (Array.from(dialog()!.querySelectorAll("button")).find((one) => one.textContent === "Stop renewing") as HTMLElement).click())
+    expect(api.stopRenewingNumber).toHaveBeenCalledWith("n1")
+    // The pop-up under the question is still there, now saying it ends.
+    expect(document.body.textContent).toContain("Not renewing")
   })
 })

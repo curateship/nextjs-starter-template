@@ -41,7 +41,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatWhen } from "@/lib/travel/board"
-import { DAY_COLORS } from "@/lib/travel/day-colors"
+import { DAY_COLORS, IDEAS_COLOR } from "@/lib/travel/day-colors"
 import { readLink } from "@/lib/api/travel/link-preview"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { readWebAddress } from "@/lib/travel/web-address"
@@ -404,7 +404,7 @@ export function MapBlockView({ node, editor, selected, updateAttributes, deleteN
     lng: card.place!.lng!,
     label: String(index + 1),
     title: card.title,
-    color: card.day === null ? "#6b7280" : DAY_COLORS[(card.day - 1) % DAY_COLORS.length],
+    color: card.day === null ? IDEAS_COLOR : DAY_COLORS[(card.day - 1) % DAY_COLORS.length],
   }))
   return (
     <BlockFrame selected={selected}>

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { ArrowLeftIcon, ExternalLinkIcon, Loader2Icon, MonitorIcon, RefreshCwIcon, SquareIcon } from "lucide-react"
 
+import { IconNameHint } from "@/components/content-app/icon-name-hint"
 import { OUTLINED_TOOLBAR } from "@/components/content-app/list-header"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -53,13 +54,15 @@ const WORDS = "@max-3xl:sr-only"
  */
 export function BrowserPanel({
   profile,
+  backLabel = "Back to the profiles",
   onBack,
   onChanged,
   tools,
   strip,
 }: {
   profile: ProfileRow
-  /** Back to the list of profiles. */
+  /** Where the back arrow goes, in words: "Back to the email" when an email opened it. */
+  backLabel?: string
   onBack: () => void
   /** The profiles have something new to show. */
   onChanged: () => Promise<void>
@@ -155,33 +158,37 @@ export function BrowserPanel({
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <DashboardCardHeader className={OUTLINED_TOOLBAR}>
         <PanelReopenButton side="left" label="Show the page" />
-        <Hint label="Back to the profiles">
-          <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label="Back to the profiles" onClick={onBack}>
+        <Hint label={backLabel}>
+          <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={backLabel} onClick={onBack}>
             <ArrowLeftIcon />
           </Button>
         </Hint>
         <h2 className={cn("min-w-0 flex-1 truncate", dashboardCardHeadingClassName)}>{profile.name}</h2>
         {/* Not while the browser program is stopped: a stop would only wait behind the open. Stop waiting is below. */}
         {state && state !== "stopped" && !closing && !programStopped ? (
-          <DashboardToolbarButton
-            type="button"
-            variant="outline"
-            disabled={asking}
-            onClick={() => void ask("close")}
-          >
-            <SquareIcon />
-            <span className={WORDS}>Stop the browser</span>
-          </DashboardToolbarButton>
+          <IconNameHint label="Stop the browser">
+            <DashboardToolbarButton
+              type="button"
+              variant="outline"
+              disabled={asking}
+              onClick={() => void ask("close")}
+            >
+              <SquareIcon />
+              <span className={WORDS}>Stop the browser</span>
+            </DashboardToolbarButton>
+          </IconNameHint>
         ) : null}
         {windowUrl ? (
           <>
             {tools?.(WORDS)}
-            <DashboardToolbarButton variant="outline" asChild>
-              <a href={windowUrl} target="_blank" rel="noreferrer">
-                <ExternalLinkIcon />
-                <span className={WORDS}>Open in a new tab</span>
-              </a>
-            </DashboardToolbarButton>
+            <IconNameHint label="Open in a new tab">
+              <DashboardToolbarButton variant="outline" asChild>
+                <a href={windowUrl} target="_blank" rel="noreferrer">
+                  <ExternalLinkIcon />
+                  <span className={WORDS}>Open in a new tab</span>
+                </a>
+              </DashboardToolbarButton>
+            </IconNameHint>
             <Hint label="Visits each site this profile has an account on">
               <DashboardToolbarButton
                 type="button"

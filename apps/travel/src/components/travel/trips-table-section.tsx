@@ -56,6 +56,13 @@ const STATUS_RANK = { planning: 0, booked: 1, done: 2 } as const
 
 const TAB_LABELS: Record<TripTab, string> = { upcoming: "Upcoming", past: "Past", archived: "Archived", bin: "Bin" }
 
+/** What a tab with no match says when another tab has one. */
+const NO_MATCH: Record<TripTab, string> = {
+  upcoming: "No upcoming trips match.",
+  past: "No past trips match.",
+  archived: "No archived trips match.",
+  bin: "No trips in the Bin match.",
+}
 
 /**
  * The Trips section (Tyler, 12 Nov 2026): every trip of the person signed
@@ -100,6 +107,7 @@ export function TripsTableSection({
       direction: next === naturalDirection(column) ? undefined : next,
     })
   }
+  const showTab = (next: string) => setListSearch({ show: next === "upcoming" ? undefined : next })
   const folds = useFolds()
   const [creating, setCreating] = React.useState(false)
   const [copying, setCopying] = React.useState<TripListRow | null>(null)
@@ -123,13 +131,25 @@ export function TripsTableSection({
     return result
   }, [trips])
 
-  const rows = React.useMemo(() => {
-    const sign = direction === "asc" ? 1 : -1
+  // What the search and the tag find, on every tab, so one with no match can say where there is one.
+  const found = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
     return trips
-      .filter((trip) => tabOf(trip) === tab)
       .filter((trip) => !needle || [trip.name, trip.destination, ...trip.tags].join(" ").toLowerCase().includes(needle))
       .filter((trip) => !tag || trip.tags.includes(tag))
+  }, [q, tag, trips])
+  const elsewhere = TRIP_TABS.filter((value) => value !== tab)
+    .map((value) => ({
+      label: TAB_LABELS[value],
+      count: found.filter((trip) => tabOf(trip) === value).length,
+      onOpen: () => showTab(value),
+    }))
+    .filter((other) => other.count > 0)
+
+  const rows = React.useMemo(() => {
+    const sign = direction === "asc" ? 1 : -1
+    return found
+      .filter((trip) => tabOf(trip) === tab)
       .sort((a, b) => {
         if (sort === "name") return a.name.localeCompare(b.name) * sign
         if (sort === "days") return (a.days - b.days) * sign || a.name.localeCompare(b.name)
@@ -147,7 +167,7 @@ export function TripsTableSection({
         if (!b.startDate) return -1
         return a.startDate.localeCompare(b.startDate) * sign
       })
-  }, [direction, q, sort, tab, tag, trips])
+  }, [direction, found, sort, tab])
 
   // Upcoming folds by month and Past by year; every other tab is one list.
   const groups = tab === "upcoming"
@@ -280,7 +300,7 @@ export function TripsTableSection({
             <SectionTabs
               label="Which trips"
               value={tab}
-              onValueChange={(next) => setListSearch({ show: next === "upcoming" ? undefined : next })}
+              onValueChange={showTab}
               tabs={TRIP_TABS.map((value) => ({
                 value,
                 label: TAB_LABELS[value],
@@ -411,8 +431,8 @@ export function TripsTableSection({
             ? null
             : q || tag
               ? (
-                  <NoMatchLine onClear={() => setListSearch({ q: undefined, tag: undefined })}>
-                    {q ? "No trips match that search." : "No trips have that tag."}
+                  <NoMatchLine elsewhere={elsewhere} onClear={() => setListSearch({ q: undefined, tag: undefined })}>
+                    {elsewhere.length ? NO_MATCH[tab] : q ? "No trips match that search." : "No trips have that tag."}
                   </NoMatchLine>
                 )
               : tab === "bin"

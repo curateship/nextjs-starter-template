@@ -137,7 +137,7 @@ export function ExportShareDialog({
             </CardHeader>
             <CardContent className="grid gap-4">
               {loaded.state === "loading" ? (
-                <LoadingRow label="Reading the link…" />
+                <LoadingRow label="Reading the link" />
               ) : loaded.state === "failed" ? (
                 <ErrorRow
                   message={loaded.message}

@@ -205,6 +205,21 @@ describe("making an email in a profile", () => {
       expect(await revealEmailPassword(userId, emailId, db)).toBe(password)
     })
 
+    // Polish/19 Part 31: the page came back early with no email saved, which is when an unfinished sign-up matters most.
+    it("is named as unfinished with no email saved yet, never with its password, and not once it is saved", async () => {
+      await openBrowser()
+      const taskId = await startSignUp(userId, { profileId, provider: "gmail" }, db, NOW)
+      await runJobs()
+      const { emails, unfinished } = await listEmailsPage(userId, db, NOW)
+      expect(emails).toEqual([])
+      expect(unfinished).toEqual([{ id: taskId, kind: "sign_up", provider: "gmail", profileId, emailId: null, createdAt: expect.any(Date) }])
+      browser.address.mockResolvedValue({ checked: true, signedIn: true, account: "new.one@gmail.com" })
+      await lookAtTask(userId, taskId, db, NOW)
+      await runJobs()
+      await saveTask(userId, taskId, db, NOW)
+      expect((await listEmailsPage(userId, db, NOW)).unfinished).toEqual([])
+    })
+
     it("says why nothing was typed", async () => {
       await openBrowser()
       const taskId = await startSignUp(userId, { profileId, provider: "outlook" }, db, NOW)
@@ -358,7 +373,7 @@ describe("making an email in a profile", () => {
         buy: async () => ({ externalId: "o1", digits: "4915112345678", endsAt: later(1), costCents: 40, renewing: false }),
       } as unknown as NumberClient
       await buyNumber(userId, { emailTaskId: taskId }, "gmail", "one_time", 40, crypto.randomUUID(), db, NOW, api)
-      expect((await emailTaskFor(userId, profileId, db))?.numberId).toBeTruthy()
+      expect((await emailTaskFor(userId, profileId, db))?.number).toMatchObject({ digits: "4915112345678", status: "waiting", code: "" })
       browser.address.mockResolvedValue({ checked: true, signedIn: true, account: "a.b@gmail.com" })
       await lookAtTask(userId, taskId, db, NOW)
       await runJobs()

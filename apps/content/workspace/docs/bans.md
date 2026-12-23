@@ -177,7 +177,8 @@ Instagram twice".
   account was suspended or banned, found by the [mailbox read](mailbox-inbox.md),
   stops the accounts of that network on that email, or only the one it names.
   Waiting on you asks "Reddit emailed sam@gmail.com. Is it a ban?" with the
-  email's words (Tyler, 22 Dec 2026: "Ask first"). It's a ban writes a counted
+  email's words (Tyler, 22 Dec 2026: "Ask first"), and Read the email opens
+  the mailbox's inbox. It's a ban writes a counted
   ban with the email, proxy and profile copied. Not a ban lets it run at full
   pace, and the same words never stop it again. Mail over 7 days old, or older
   than the last Let it run again, is ignored. The rack is never taught these

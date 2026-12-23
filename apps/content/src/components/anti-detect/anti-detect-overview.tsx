@@ -51,6 +51,8 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { formatShortDay } from "@/lib/viral/viral-view"
 
 const DAY_MS = 86_400_000
+/** How often Mail waiting reads its list again while Overview is open. */
+const MAIL_WAITING_MS = 30_000
 
 /** "3 bans", "1 phone". */
 const counted = (count: number, one: string) => `${count} ${plural(count, one)}`
@@ -94,7 +96,7 @@ export function AntiDetectOverview({
       case "bans-30-days":
         return <BansWidget page={data.bans} proxies={data.proxies} projectId={projectId} go={go} />
       case "waiting-on-you":
-        return <WaitingWidget data={data} reach={reach} projectId={projectId} onChanged={refresh} />
+        return <WaitingWidget data={data} reach={reach} projectId={projectId} go={go} onChanged={refresh} />
       case "emails-tied-to-bans":
         return <EmailsWidget page={data.emails} projectId={projectId} go={go} />
       case "mail-waiting":
@@ -198,16 +200,22 @@ function EmailsWidget({ page, projectId, go }: { page: EmailsPage; projectId: st
 
 const MAIL_KINDS = { code: "Code", ban: "Ban email", warning: "Warning" } as const
 
-/** Mail waiting: each mailbox with a code, a ban email or a warning in the last day, newest first. A click opens the email. */
+/** Mail waiting: each mailbox with a code, a ban email or a warning in the last day, newest first, read again by itself. A click opens that mailbox's inbox. */
 function MailWaitingWidget({ page, projectId, go }: { page: EmailsPage; projectId: string; go: Go }) {
   const waiting = useLoad(loadMailWaiting, mailboxErrorMessage)
+  // A read behind the list that fails says nothing: the list stays, and the next one is 30 seconds away.
+  const { setData } = waiting
+  React.useEffect(() => {
+    const timer = setInterval(() => void loadMailWaiting().then(setData, () => undefined), MAIL_WAITING_MS)
+    return () => clearInterval(timer)
+  }, [setData])
   const mine = projectId
     ? new Set(page.emails.filter((email) => email.accounts.some((account) => account.project?.id === projectId)).map((email) => email.id))
     : null
   const rows = (waiting.data ?? []).filter((row) => !mine || mine.has(row.id))
   return (
     <Scroll>
-      {waiting.error ? <ErrorRow message={waiting.error} onRetry={waiting.retry} /> : null}
+      {waiting.error && !waiting.data ? <ErrorRow message={waiting.error} onRetry={waiting.retry} /> : null}
       {!waiting.data ? (
         waiting.error ? null : <LoadingRow label="Reading the mail" />
       ) : rows.length ? (
@@ -217,7 +225,7 @@ function MailWaitingWidget({ page, projectId, go }: { page: EmailsPage; projectI
             title={row.address}
             line={[row.network ? appName(row.network) : "", row.words].filter(Boolean).join(": ")}
             value={`${MAIL_KINDS[row.kind]}, ${formatInboxTime(row.at)}`}
-            onPress={() => go("emails", { open: row.id })}
+            onPress={() => go("emails", { open: row.id, inbox: row.id })}
           />
         ))
       ) : (
@@ -389,11 +397,13 @@ function WaitingWidget({
   data,
   reach,
   projectId,
+  go,
   onChanged,
 }: {
   data: AntiDetectData
   reach: ProjectReach | null
   projectId: string
+  go: Go
   onChanged: () => Promise<void>
 }) {
   const page = data.bans
@@ -485,7 +495,7 @@ function WaitingWidget({
         </div>
       ))}
       {screens.map((screen) => (
-        <UnknownScreen key={screen.id} screen={screen} onChanged={onChanged} />
+        <UnknownScreen key={screen.id} screen={screen} go={go} onChanged={onChanged} />
       ))}
       <ProxyReplaceReport outcomes={replaced} onClose={() => setReplaced(null)} />
     </Scroll>
@@ -493,7 +503,7 @@ function WaitingWidget({
 }
 
 /** A screen Promo did not know: its picture and the line, and It's a ban or Not a ban. */
-function UnknownScreen({ screen, onChanged }: { screen: BansPage["unknown"][number]; onChanged: () => Promise<void> }) {
+function UnknownScreen({ screen, go, onChanged }: { screen: BansPage["unknown"][number]; go: Go; onChanged: () => Promise<void> }) {
   const [picture, setPicture] = React.useState<string | null | undefined>(screen.hasPicture ? undefined : null)
   const [busy, setBusy] = React.useState<"ban" | "harmless" | null>(null)
 
@@ -521,6 +531,7 @@ function UnknownScreen({ screen, onChanged }: { screen: BansPage["unknown"][numb
     }
   }
 
+  const emailId = screen.email?.id
   const name = screen.account ? handleWords(screen.account.platform, screen.account.handle) || "An account" : "An account"
   return (
     <div className="grid gap-2 border-t px-1.5 py-2.5 text-sm first:border-t-0">
@@ -543,6 +554,11 @@ function UnknownScreen({ screen, onChanged }: { screen: BansPage["unknown"][numb
           {busy === "harmless" ? <Loader2Icon className="animate-spin" /> : null}
           Not a ban
         </Button>
+        {emailId ? (
+          <Button type="button" size="sm" variant="outline" onClick={() => go("emails", { open: emailId, inbox: emailId })}>
+            Read the email
+          </Button>
+        ) : null}
       </div>
     </div>
   )

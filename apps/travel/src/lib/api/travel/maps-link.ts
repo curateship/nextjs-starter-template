@@ -66,7 +66,8 @@ export function addActivityFromLink(tripId: string, link: string) {
 
 /**
  * New activity with a Google Maps link: a card on the day picked, filled from
- * the link. One whose link can't be read is still made, with the name typed,
+ * the link; a name typed and a type picked stay. One whose link can't be read
+ * is still made, with the name typed,
  * and `failed` says why. A place already on the trip makes none.
  */
 export function makeActivityFromLink(input: {

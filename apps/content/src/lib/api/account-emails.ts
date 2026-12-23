@@ -15,12 +15,12 @@ import {
   updateEmail,
 } from "@/server/account-emails/emails"
 import { emailHistory, type EmailEvent } from "@/server/account-emails/history"
-import { listEmailsPage, type EmailAccount, type EmailAccountState, type EmailsPage, type EmailView } from "@/server/account-emails/page"
+import { listEmailsPage, type EmailAccount, type EmailAccountState, type EmailsPage, type EmailView, type UnfinishedEmail } from "@/server/account-emails/page"
 import { adminGet, adminPost } from "@/server/guards"
 
 import { createErrorMessage } from "./error-message"
 
-export type { EmailAccount, EmailAccountState, EmailEvent, EmailsPage, EmailView }
+export type { EmailAccount, EmailAccountState, EmailEvent, EmailsPage, EmailView, UnfinishedEmail }
 
 /**
  * The Emails dashboard's endpoints (workspace/tasks/Emails/01-emails-dashboard.md).

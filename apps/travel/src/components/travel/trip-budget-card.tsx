@@ -40,7 +40,8 @@ const MONEY_VIEWS = ["day", "type"] as const
 
 /**
  * The trip's money (task part 28), in the Budget block: the total of every
- * cost on its days against the trip's budget, and a line per day, or per
+ * cost on its days against the trip's budget, or on its own while no budget is
+ * set (Travel polish 6, part 9), and a line per day, or per
  * activity type (More Travel features part 13; Tyler: "Switch: day or type").
  * The two tabs are remembered in this browser. On the trip page, pressing a
  * type's line shows its cards and pressing a day's goes to that day (Travel
@@ -70,6 +71,11 @@ export function BudgetMoney({ editable = true }: { editable?: boolean }) {
               valueText={`${money(total)} of ${money(trip.budgetCents)}`}
               tone={over ? "critical" : "default"}
             />
+          ) : total > 0 ? (
+            <p className="m-0! flex flex-wrap justify-between gap-x-3 text-sm">
+              <span>Total</span>
+              <span className="font-medium tabular-nums">{money(total)}</span>
+            </p>
           ) : null}
           {over ? (
             <p className="m-0! text-sm text-destructive">{money(total - trip.budgetCents!)} over the budget.</p>

@@ -29,8 +29,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { TableCell } from "@/components/ui/table"
 import { isEmailAddress } from "@/lib/account-emails/mailbox"
-import { EMAIL_STATE_LABELS, EMAIL_STATES, emailInState, emailNetworks, hasBan, isFree } from "@/lib/account-emails/words"
-import { NO_GROUP, type AntiDetectSearch } from "@/lib/anti-detect/search"
+import { EMAIL_STATE_LABELS, EMAIL_STATES, emailInState, emailNetworks, hasBan, isFree, mailboxPlaces, profilesWithEmail } from "@/lib/account-emails/words"
+import { BACK_TO_LIST, NO_GROUP, type AntiDetectSearch } from "@/lib/anti-detect/search"
 import {
   addEmail,
   changeEmailFolderOrLabel,
@@ -42,6 +42,7 @@ import {
   type EmailsPage,
   type EmailView,
 } from "@/lib/api/account-emails"
+import type { ProfileRow } from "@/lib/api/browser/profiles"
 import { changeInMailbox, mailboxErrorMessage, openMailbox } from "@/lib/api/mailboxes"
 import { bannedOnWords } from "@/lib/bans/options"
 import { describeBulkResult } from "@/lib/format/bulk-result"
@@ -109,6 +110,7 @@ export function EmailsSection({
   search,
   projectId,
   profiles,
+  onNewProfile,
   frame,
 }: {
   initial: EmailsPage
@@ -116,7 +118,9 @@ export function EmailsSection({
   /** The project picked in the Projects block, or ''. */
   projectId: string
   /** Every browser profile, for Make an email. */
-  profiles: readonly { id: string; name: string }[]
+  profiles: readonly Pick<ProfileRow, "id" | "name" | "proxy">[]
+  /** Opens Profiles' New profile, for Make an email with no profile to make one in. */
+  onNewProfile: () => void
   frame: CrmFrame
 }) {
   const router = useRouter()
@@ -210,14 +214,19 @@ export function EmailsSection({
   }
 
   // Each a step of its own in the history, so the browser's Back button returns to the list.
-  const showInbox = (id: string) => void navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, open: id, inbox: id }) })
-  const showBrowser = (profileId: string) => void navigate({ to: "/admin/anti-detect", search: { section: "profiles", open: profileId, browser: profileId } })
+  const showInbox = (id: string) => void navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, open: id, inbox: id, message: undefined }) })
+  // Opened from an email, the browser's back arrow returns to that email.
+  const showBrowser = (profileId: string, fromEmail?: string) => {
+    void navigate({ to: "/admin/anti-detect", search: { section: "profiles", open: profileId, browser: profileId, ...(fromEmail ? { fromEmail } : {}) } })
+  }
   const inboxShown = openEmail && search.inbox === openEmail.id ? openEmail : null
 
   /** Work in a mailbox's own profile, whose browser then shows. */
-  async function inProfile(work: () => Promise<{ profileId: string }>): Promise<void> {
+  async function inProfile(emailId: string, work: () => Promise<{ profileId: string }>): Promise<void> {
     try {
-      showBrowser((await work()).profileId)
+      showBrowser((await work()).profileId, emailId)
+      // The profile's right panel names the work that was just started.
+      void router.invalidate()
     } catch (failure) {
       showErrorToast(mailboxErrorMessage(failure))
     }
@@ -288,9 +297,16 @@ export function EmailsSection({
     ...(email.webInbox
       ? [
           { label: "Show inbox", icon: <InboxIcon className="size-4" />, onSelect: () => showInbox(email.id) },
-          { label: "Open mailbox", icon: <MonitorIcon className="size-4" />, onSelect: () => void inProfile(() => openMailbox(email.id)) },
-          { label: "Change password", icon: <KeyRoundIcon className="size-4" />, onSelect: () => void inProfile(() => changeInMailbox(email.id, "password")) },
-          { label: "Set recovery", icon: <ShieldCheckIcon className="size-4" />, onSelect: () => void inProfile(() => changeInMailbox(email.id, "recovery")) },
+          // On two profiles or more, one row each, as the Mailbox card's own button asks.
+          ...(email.mailboxProfiles.length > 1
+            ? mailboxPlaces(email).map((place) => ({
+                label: `Open mailbox in ${place.words}`,
+                icon: <MonitorIcon className="size-4" />,
+                onSelect: () => void inProfile(email.id, () => openMailbox(email.id, place.id)),
+              }))
+            : [{ label: "Open mailbox", icon: <MonitorIcon className="size-4" />, onSelect: () => void inProfile(email.id, () => openMailbox(email.id)) }]),
+          { label: "Change password", icon: <KeyRoundIcon className="size-4" />, onSelect: () => void inProfile(email.id, () => changeInMailbox(email.id, "password")) },
+          { label: "Set recovery", icon: <ShieldCheckIcon className="size-4" />, onSelect: () => void inProfile(email.id, () => changeInMailbox(email.id, "recovery")) },
         ]
       : []),
     email.disabledAt
@@ -311,7 +327,9 @@ export function EmailsSection({
       key={`inbox-${inboxShown.id}`}
       emailId={inboxShown.id}
       address={inboxShown.address}
-      onBack={() => setListSearch({ inbox: undefined })}
+      message={search.message}
+      onMessageClosed={() => setListSearch({ message: undefined })}
+      onBack={() => setListSearch(BACK_TO_LIST)}
       onChanged={refresh}
     />
   ) : (
@@ -574,7 +592,7 @@ export function EmailsSection({
                   // The line names New email, so it carries it: on a phone the header's button is "+" alone.
                   <InView>
                     <EmptyLine
-                      line="No email saved yet. Add one with New email, or type an email when you add an account, and every account on it shows here."
+                      line="No email saved yet. Click New email to type an address in, or pick Make an email there to make one in a browser profile. An email typed when you add an account shows here too."
                       action={<EmptyLineButton label="New email" onClick={() => { setTyping(false); setCreating(true) }} />}
                     />
                   </InView>
@@ -632,9 +650,7 @@ export function EmailsSection({
                 <span className="block text-sm whitespace-nowrap text-muted-foreground">{email.lastUsedAt ? formatTimeAgo(email.lastUsedAt) : "Never"}</span>
               </TableCell>
               <TableCell column="meta" className="hidden md:hidden @5xl:table-cell">
-                <Hint label={email.mail.readAt ? `Last read: ${formatTimeAgo(email.mail.readAt)}` : email.webInbox ? "Not read yet" : "Content reads Gmail and Outlook only"}>
-                  <span className={cn("text-sm whitespace-nowrap tabular-nums", !email.mail.unread && "text-muted-foreground")}>{email.mail.readAt ? email.mail.unread || "None" : "Not read"}</span>
-                </Hint>
+                <NewMail email={email} />
               </TableCell>
             </CrmTableRow>
           )
@@ -673,7 +689,8 @@ export function EmailsSection({
           page={page}
           actions={actionsFor(openEmail)}
           onShowInbox={() => showInbox(openEmail.id)}
-          onOpenMailbox={(profileId) => inProfile(() => openMailbox(openEmail.id, profileId))}
+          onOpenMailbox={(profileId) => inProfile(openEmail.id, () => openMailbox(openEmail.id, profileId))}
+          onShowBrowser={(profileId) => showBrowser(profileId, openEmail.id)}
           onChanged={refresh}
         />
       ) : (
@@ -687,7 +704,18 @@ export function EmailsSection({
     },
     windows: (
       <>
-        {making ? <MakeEmailDialog profiles={profiles} onClose={() => setMaking(false)} onStarted={showBrowser} /> : null}
+        {making ? (
+          <MakeEmailDialog
+            profiles={profiles}
+            withEmail={profilesWithEmail(page.emails)}
+            onClose={() => setMaking(false)}
+            onNewProfile={onNewProfile}
+            onStarted={(profileId) => {
+              showBrowser(profileId)
+              void router.invalidate()
+            }}
+          />
+        ) : null}
         <ProfileGroupsDialog
           open={groupsOpen}
           folders={page.folders}
@@ -760,4 +788,22 @@ export function EmailsSection({
       </>
     ),
   })
+}
+
+/** The New mail cell: the unread count, or why there is none. Nothing rings for a failed read, so this is where the list says it. */
+function NewMail({ email }: { email: EmailView }) {
+  const { mail } = email
+  const failed = Boolean(email.webInbox && mail.error && !mail.reading)
+  const [words, why] = !email.webInbox
+    ? ["Can't be read", "Content reads Gmail and Outlook only"]
+    : failed
+      ? ["Read failed", mail.error]
+      : mail.readAt
+        ? [mail.unread || "None", `Last read: ${formatTimeAgo(mail.readAt)}`]
+        : ["Not read", "Not read yet"]
+  return (
+    <Hint label={why}>
+      <span className={cn("text-sm whitespace-nowrap tabular-nums", failed ? "text-destructive" : (!mail.readAt || !mail.unread) && "text-muted-foreground")}>{words}</span>
+    </Hint>
+  )
 }

@@ -50,13 +50,16 @@ export function PlaceViewSwitch({ value, onChange }: { value: PlaceView; onChang
  * with the same tab, search and Type filter, as pins. Clicking a pin opens
  * the place on the right, as clicking its row does. Places with no map
  * position are listed under the map so none is lost, as on a trip's Map tab.
- * Google Maps loads only while this view is showing.
+ * Google Maps loads only while this view is showing, and a search with no
+ * match keeps the map, since drawing it again is a paid load (Travel polish 6,
+ * part 1).
  */
 export function PlacesMap({
   rows,
   types,
   openId,
   empty,
+  narrowed,
   onPick,
 }: {
   rows: readonly PlaceRow[]
@@ -64,9 +67,11 @@ export function PlacesMap({
   openId: string | undefined
   /** The list's loading, failed or empty line, shown in place of the map. */
   empty: React.ReactNode
+  /** The tab has places and the search or filter hides them all: the line goes over the map, which stays. */
+  narrowed: boolean
   onPick: (id: string) => void
 }) {
-  if (empty) return <div className="p-3 text-sm text-muted-foreground">{empty}</div>
+  if (empty && !narrowed) return <div className="p-3 text-sm text-muted-foreground">{empty}</div>
 
   const pins: MapPin[] = []
   const unplaced: PlaceRow[] = []
@@ -81,12 +86,13 @@ export function PlacesMap({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+      {empty ? <div className="shrink-0 text-sm text-muted-foreground">{empty}</div> : null}
       <GoogleMap
         className="min-h-64 flex-1"
         pins={pins}
         openId={openId}
         onPick={onPick}
-        emptyText="None of these places has an address from Google yet."
+        emptyText={empty ? "" : "None of these places has an address from Google yet."}
       />
       {unplaced.length ? (
         <div className="grid shrink-0 gap-1">

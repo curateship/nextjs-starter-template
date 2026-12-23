@@ -387,7 +387,7 @@ function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDelete
           {shown ? (
             <DraftStandingLines exports={shown.exports} wentOut={shown.wentOut} preparing={shown.preparing} standing={false} />
           ) : null}
-          {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : !shown ? <LoadingRow label="Reading the video…" /> : null}
+          {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : !shown ? <LoadingRow label="Reading the video" /> : null}
         </>
       }
     >
@@ -478,7 +478,7 @@ function CarouselSlides({ projectId, carouselId, updatedAt }: { projectId: strin
   const opened = useLoad(() => openCarousel(projectId, carouselId), getCarouselErrorMessage, { keys: [projectId, carouselId, updatedAt] })
   if (opened.error) return <ErrorRow message={opened.error} onRetry={opened.retry} />
   const carousel = opened.data?.carousel
-  if (!carousel) return <LoadingRow label="Opening the slides…" />
+  if (!carousel) return <LoadingRow label="Opening the slides" />
   if (!carousel.slides.length) return <p className="text-sm text-muted-foreground">This carousel has no slides yet.</p>
   return (
     // Each slide the panel's full width, the rest a swipe away (Tyler, 3 Dec 2026: "carousel should fill the width").

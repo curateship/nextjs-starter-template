@@ -41,7 +41,7 @@ import { Label } from "@/components/ui/label"
 import { TableCell } from "@/components/ui/table"
 import type { ProjectReach } from "@/lib/anti-detect/project-reach"
 import { browserWords } from "@/lib/anti-detect/rows"
-import { NO_GROUP, type AntiDetectSearch } from "@/lib/anti-detect/search"
+import { BACK_TO_LIST, NO_GROUP, type AntiDetectSearch } from "@/lib/anti-detect/search"
 import {
   changeProfiles,
   copyProfile,
@@ -54,7 +54,8 @@ import {
   type ProfileRow,
   type ProfilesPage,
 } from "@/lib/api/browser/profiles"
-import type { EmailView } from "@/lib/api/account-emails"
+import { profilesWithEmail } from "@/lib/account-emails/words"
+import type { EmailView, UnfinishedEmail } from "@/lib/api/account-emails"
 import { GRADE_RANK } from "@/lib/browser/proxy-quality"
 import { LABEL_DOT } from "@/lib/browser/sorting"
 import { deleteSignOutWords, signedInWords } from "@/lib/browser/wording"
@@ -126,7 +127,8 @@ const WORDS_WHOLE = "w-max max-w-40 truncate @4xl:max-w-44 @5xl:max-w-56"
  *   column opens the browser, or shows it while it runs, and has the bin;
  *   its right-click menu adds Make an email, Stop and Duplicate.
  * - **The live browser** takes the list's place in the middle (`BrowserPanel`),
- *   with a back arrow, and is in the address as `?browser=`. An email being
+ *   with a back arrow, and is in the address as `?browser=`. Opened from an
+ *   email (`?fromEmail=`), the arrow goes back to that email. An email being
  *   made in it has a strip of its own over the picture (`EmailTaskStrip`).
  * - Folders and labels stays a window.
  *
@@ -137,16 +139,24 @@ const WORDS_WHOLE = "w-max max-w-40 truncate @4xl:max-w-44 @5xl:max-w-56"
 export function ProfilesSection({
   initial,
   emails,
+  unfinished,
   search,
   reach,
+  startNew = false,
+  onStartedNew,
   frame,
 }: {
   initial: ProfilesPage
   /** Every saved email, for which profiles hold one. */
   emails: readonly EmailView[]
+  /** Emails being made or changed in a profile's browser. */
+  unfinished: readonly UnfinishedEmail[]
   search: AntiDetectSearch
   /** The project picked in the Projects block: only the profiles its accounts use. */
   reach: ProjectReach | null
+  /** Arrives with New profile open, from Make an email with no profile yet; `onStartedNew` is told once it is. */
+  startNew?: boolean
+  onStartedNew?: () => void
   frame: CrmFrame
 }) {
   const router = useRouter()
@@ -172,7 +182,10 @@ export function ProfilesSection({
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [busy, setBusy] = React.useState(false)
-  const [creating, setCreating] = React.useState(false)
+  const [creating, setCreating] = React.useState(startNew)
+  React.useEffect(() => {
+    if (startNew) onStartedNew?.()
+  }, [startNew, onStartedNew])
   const [groupsOpen, setGroupsOpen] = React.useState(false)
   // The profile Make an email was started from.
   const [making, setMaking] = React.useState<ProfileRow | null>(null)
@@ -212,7 +225,7 @@ export function ProfilesSection({
   const folderName = (id: string | null) => page.folders.find((folder) => folder.id === id)?.name
   const labelOf = (id: string | null) => page.labels.find((one) => one.id === id)
 
-  const withEmail = React.useMemo(() => new Set(emails.flatMap((email) => email.mailboxProfiles.map((one) => one.id))), [emails])
+  const withEmail = React.useMemo(() => profilesWithEmail(emails), [emails])
 
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -253,8 +266,9 @@ export function ProfilesSection({
 
   // A step of its own in the history, so the browser's Back button returns to the list.
   const showBrowser = (id: string) =>
-    void navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, open: id, browser: id }) })
+    void navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, open: id, browser: id, fromEmail: undefined }) })
   const browserShown = openProfile && search.browser === openProfile.id ? openProfile : null
+  const cameFrom = browserShown ? emails.find((email) => email.id === search.fromEmail) : undefined
 
   const listKey = `${q}|${search.profileEmail}|${search.folder}|${search.label}|${search.tag}|${reach ? [...reach.profiles].join(",") : ""}`
   useClearSelectionOnListChange(selection.setSelected, listKey)
@@ -383,7 +397,11 @@ export function ProfilesSection({
     <BrowserPanel
       key={`browser-${browserShown.id}`}
       profile={browserShown}
-      onBack={() => setListSearch({ browser: undefined })}
+      backLabel={cameFrom ? "Back to the email" : undefined}
+      onBack={() => {
+        if (cameFrom) void navigate({ to: "/admin/anti-detect", search: { section: "emails", open: cameFrom.id } })
+        else setListSearch(BACK_TO_LIST)
+      }}
       onChanged={() => refresh()}
       tools={(wordsClassName) => <TypeCodeButton profileId={browserShown.id} wordsClassName={wordsClassName} />}
       strip={<EmailTaskStrip key={browserShown.id} profileId={browserShown.id} onChanged={() => refresh()} />}
@@ -708,6 +726,7 @@ export function ProfilesSection({
           onOpenBrowser={() => (openProfile.browser === "stopped" ? void openBrowser(openProfile) : showBrowser(openProfile.id))}
           onRestart={restart}
           emails={emailsOnProfile(emails, openProfile.id)}
+          unfinished={unfinished.find((work) => work.profileId === openProfile.id)}
           onMakeEmail={() => setMaking(openProfile)}
           showsBrowser={Boolean(browserShown)}
           onChanged={() => refresh()}
@@ -726,8 +745,13 @@ export function ProfilesSection({
         {making ? (
           <MakeEmailDialog
             profiles={profiles}
+            withEmail={withEmail}
             profileId={making.id}
             onClose={() => setMaking(null)}
+            onNewProfile={() => {
+              setMaking(null)
+              setCreating(true)
+            }}
             onStarted={(id) => {
               setMaking(null)
               showBrowser(id)

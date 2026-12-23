@@ -3,6 +3,7 @@ import { ArrowLeftIcon, Loader2Icon, RefreshCwIcon } from "lucide-react"
 
 import { OUTLINED_TOOLBAR } from "@/components/content-app/list-header"
 import { CrmGroupRow, CrmTable, CrmTableRow, Dot, DOT, MainCell, useFolds } from "@/components/crm/crm-table"
+import { IconNameHint } from "@/components/content-app/icon-name-hint"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { DashboardToolbarButton, DashboardToolbarSearch } from "@/components/shared/dashboard-toolbar"
 import { PanelReopenButton } from "@/components/shared/three-panels"
@@ -26,6 +27,9 @@ const QUIET_MS = 30_000
 /** Opening the inbox reads the mailbox again, unless it was read this recently. */
 const FRESH_MS = 2 * 60_000
 
+/** Said while the profile's browser is asked for anything: a read, a search or a message. */
+const BROWSER_OPENS_FIRST = "The browser opens first when it is shut, which takes a minute or two."
+
 type Found = { query: string; rows: InboxRow[] | null; error: string | null }
 
 /**
@@ -36,18 +40,25 @@ type Found = { query: string; rows: InboxRow[] | null; error: string | null }
  *
  * The list is what the last read saw. A search and an open message are asked
  * of the browser there and then, and neither is saved. A message shows as
- * text, with no pictures, because loading one would tell the sender.
+ * text, with no pictures, because loading one would tell the sender. Going
+ * back from one, the list is where it was, with that message's row marked.
  *
  * Drawn with the email's id as its key, so another mailbox starts afresh.
  */
 export function MailboxInboxPanel({
   emailId,
   address,
+  message,
+  onMessageClosed,
   onBack,
   onChanged,
 }: {
   emailId: string
   address: string
+  /** The message the address names, from a row of Newest mail. One clicked here is not in the address. */
+  message?: string
+  /** That message was closed, so the address stops naming it. */
+  onMessageClosed: () => void
   /** Back to the list of emails. */
   onBack: () => void
   /** A read finished, so the list's counts and the record's cards have news. */
@@ -58,7 +69,9 @@ export function MailboxInboxPanel({
   const [asking, setAsking] = React.useState(false)
   const [text, setText] = React.useState("")
   const [found, setFound] = React.useState<Found | null>(null)
-  const [open, setOpen] = React.useState<{ row: InboxRow; query: string } | null>(null)
+  const [open, setOpen] = React.useState<{ key: string; row: InboxRow; query: string } | null>(null)
+  // The message last open, whose row is marked once the list is back.
+  const [lastKey, setLastKey] = React.useState<string | null>(null)
   const folds = useFolds()
   const searching = React.useRef<AbortController | null>(null)
 
@@ -125,8 +138,7 @@ export function MailboxInboxPanel({
     setFound(null)
   }
 
-  async function search() {
-    const query = text.trim()
+  async function search(query: string) {
     if (!query) {
       clearSearch()
       return
@@ -143,11 +155,55 @@ export function MailboxInboxPanel({
     }
   }
 
-  if (open) return <MessageView emailId={emailId} row={open.row} query={open.query} onBack={() => setOpen(null)} />
+  /** An opened message is read at the provider, so its dot goes without waiting for the next read. */
+  function markRead(key: string) {
+    const read = (rows: InboxRow[]) => rows.map((row) => (row.key === key ? { ...row, unread: false } : row))
+    setInbox((current) => (current ? { ...current, rows: read(current.rows) } : current))
+    setFound((current) => (current?.rows ? { ...current, rows: read(current.rows) } : current))
+  }
+
+  const shown = open ?? (message ? { key: message, row: inbox?.rows.find((row) => row.key === message) ?? null, query: "" } : null)
+  const messageOpen = Boolean(shown)
+
+  // The list keeps its place while a message has the panel. The table owns its scroller, so it is found from this panel's own box.
+  const box = React.useRef<HTMLDivElement>(null)
+  const scrolledTo = React.useRef(0)
+  React.useLayoutEffect(() => {
+    if (messageOpen) return
+    const scroller = scrollerIn(box.current)
+    if (scroller) scroller.scrollTop = scrolledTo.current
+    // A read that came in meanwhile can have moved the row.
+    scroller?.querySelector("tr[aria-current=true]")?.scrollIntoView({ block: "nearest" })
+  }, [messageOpen])
+
+  if (shown) {
+    return (
+      <MessageView
+        key={shown.key}
+        emailId={emailId}
+        messageKey={shown.key}
+        row={shown.row}
+        query={shown.query}
+        profileName={inbox?.profile?.name ?? null}
+        onRead={() => {
+          markRead(shown.key)
+          if (shown.row?.unread !== false) void onChanged()
+        }}
+        onBack={() => {
+          setLastKey(shown.key)
+          setOpen(null)
+          if (message) onMessageClosed()
+        }}
+      />
+    )
+  }
 
   const rows = found ? (found.rows ?? []) : (inbox?.rows ?? [])
+  const typed = text.trim()
+  const searchRunning = Boolean(found && !found.rows && !found.error)
+  const busy = asking || reading || searchRunning
   return (
-    <div className={cn("@container flex h-full min-h-0 flex-col overflow-hidden bg-card", NAMES_FIT)}>
+    <div ref={box} className={cn("@container flex h-full min-h-0 flex-col overflow-hidden bg-card", NAMES_FIT)}>
       <DashboardCardHeader className={OUTLINED_TOOLBAR}>
         <PanelReopenButton side="left" label="Show the page" />
         <Hint label="Back to the emails">
@@ -161,7 +217,7 @@ export function MailboxInboxPanel({
           role="search"
           onSubmit={(event) => {
             event.preventDefault()
-            void search()
+            void search(typed)
           }}
         >
           <DashboardToolbarSearch
@@ -179,10 +235,13 @@ export function MailboxInboxPanel({
             }}
           />
         </form>
-        <DashboardToolbarButton type="button" variant="outline" disabled={asking || reading} onClick={() => void readNow()}>
-          {asking || reading ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
-          <span className="@max-3xl:sr-only">Read now</span>
-        </DashboardToolbarButton>
+        {/* With a search showing, the search is what is read again: the newest mail is not on the screen. */}
+        <IconNameHint label="Read now">
+          <DashboardToolbarButton type="button" variant="outline" disabled={busy} onClick={() => void (found ? search(found.query) : readNow())}>
+            {busy ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
+            <span className="@max-3xl:sr-only">Read now</span>
+          </DashboardToolbarButton>
+        </IconNameHint>
         <PanelReopenButton side="right" label="Show the email" />
       </DashboardCardHeader>
       {error ? (
@@ -192,10 +251,16 @@ export function MailboxInboxPanel({
       ) : null}
       {found?.error ? (
         <div className="px-6 py-3">
-          <ErrorRow message={found.error} onRetry={() => void search()} />
+          <ErrorRow message={found.error} onRetry={() => void search(found.query)} />
         </div>
       ) : null}
-      {inbox && !found ? <InboxLine inbox={inbox} /> : null}
+      {typed && typed !== found?.query ? (
+        <PanelLine>{`Press Enter to search for "${typed}"`}</PanelLine>
+      ) : found ? (
+        searchRunning ? <PanelLine>{`Searching in ${inbox?.profile?.name ?? "the profile's browser"}. ${BROWSER_OPENS_FIRST}`}</PanelLine> : null
+      ) : inbox ? (
+        <InboxLine inbox={inbox} />
+      ) : null}
       <CrmTable<"who" | "words" | "when">
         columns={[
           { key: "who", label: "From", sortable: false, column: "main", className: "w-px min-w-40" },
@@ -216,7 +281,15 @@ export function MailboxInboxPanel({
               : group.rows.map((row) => {
                   const who = row.senderName || row.senderAddress
                   return (
-                    <CrmTableRow key={row.key} open={false} label={`the message from ${who}`} onOpen={() => setOpen({ row, query: found?.query ?? "" })}>
+                    <CrmTableRow
+                      key={row.key}
+                      open={row.key === lastKey}
+                      label={`the message from ${who}`}
+                      onOpen={() => {
+                        scrolledTo.current = scrollerIn(box.current)?.scrollTop ?? 0
+                        setOpen({ key: row.key, row, query: found?.query ?? "" })
+                      }}
+                    >
                       <MainCell
                         oneLine
                         name={who}
@@ -248,19 +321,26 @@ export function MailboxInboxPanel({
  */
 const NAMES_FIT = "[&_td[data-column=main]]:w-px! [&_td[data-column=main]]:max-w-none!"
 
+const scrollerIn = (box: HTMLElement | null) => box?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]") ?? null
+
+/** The one line under the panel's header. */
+function PanelLine({ red = false, children }: { red?: boolean; children: React.ReactNode }) {
+  return <p className={cn("border-b px-4 py-2 text-sm [overflow-wrap:anywhere]", red ? "text-destructive" : "text-muted-foreground")}>{children}</p>
+}
+
 /** When it was read and in whose browser, or why it was not. */
 function InboxLine({ inbox }: { inbox: MailboxInbox }) {
   if (!inbox.profile || !inbox.inbox) return null
-  if (inbox.error && !inbox.reading) return <p className="border-b px-4 py-2 text-sm text-destructive">{inbox.error}</p>
-  if (inbox.reading && !inbox.programRunning) return <p className="border-b px-4 py-2 text-sm text-destructive">The read waits: the browser program is not running. The Jobs page says how to start it.</p>
+  if (inbox.error && !inbox.reading) return <PanelLine red>{inbox.error}</PanelLine>
+  if (inbox.reading && !inbox.programRunning) return <PanelLine red>The read waits: the browser program is not running. The Jobs page says how to start it.</PanelLine>
   return (
-    <p className="border-b px-4 py-2 text-sm text-muted-foreground">
+    <PanelLine>
       {inbox.reading
-        ? `Reading it in ${inbox.profile.name}. The browser opens first when it is shut, which takes a minute or two.`
+        ? `Reading it in ${inbox.profile.name}. ${BROWSER_OPENS_FIRST}`
         : inbox.readAt
           ? `Last read in ${inbox.profile.name}: ${formatTimeAgo(inbox.readAt)}. The newest 50 messages.`
           : `Not read yet. Read now opens it in ${inbox.profile.name}.`}
-    </p>
+    </PanelLine>
   )
 }
 
@@ -275,28 +355,68 @@ function emptyWords(inbox: MailboxInbox | null, found: Found | null, error: stri
   return inbox.readAt ? "The mailbox is empty." : "Nothing has been read yet."
 }
 
-/** One message, read live in the profile's browser and shown as text. */
-function MessageView({ emailId, row, query, onBack }: { emailId: string; row: InboxRow; query: string; onBack: () => void }) {
+/** Whether a key pressed there belongs to a box being typed in. */
+const typingIn = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"))
+
+/** One message, read live in the profile's browser and shown as text. Escape goes back, as the arrow does. */
+function MessageView({
+  emailId,
+  messageKey,
+  row,
+  query,
+  profileName,
+  onRead,
+  onBack,
+}: {
+  emailId: string
+  messageKey: string
+  /** Its row in the list, or null while the list has not been read or no longer holds it. */
+  row: InboxRow | null
+  query: string
+  /** The profile whose browser opens it, once known. */
+  profileName: string | null
+  /** It opened, so the provider has marked it read. A message that did not open keeps its dot. */
+  onRead: () => void
+  onBack: () => void
+}) {
   const [message, setMessage] = React.useState<OpenMessage | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [tries, setTries] = React.useState(0)
-  const { key } = row
+  // Kept in a ref: a fresh function each render would send the browser for the message again.
+  const calls = React.useRef({ onRead, onBack })
+  React.useEffect(() => {
+    calls.current = { onRead, onBack }
+  })
   React.useEffect(() => {
     const asked = new AbortController()
-    openMessage(emailId, key, query, asked.signal).then(
+    openMessage(emailId, messageKey, query, asked.signal).then(
       (next) => {
-        if (!asked.signal.aborted) setMessage(next)
+        if (asked.signal.aborted) return
+        setMessage(next)
+        calls.current.onRead()
       },
       (failure: unknown) => {
         if (!asked.signal.aborted) setError(mailboxErrorMessage(failure))
       }
     )
     return () => asked.abort()
-  }, [emailId, key, query, tries])
+  }, [emailId, messageKey, query, tries])
 
-  const who = message?.senderName || row.senderName || row.senderAddress
-  const address = message?.senderAddress || row.senderAddress
-  const initials = initialsFor(message?.senderName || row.senderName, address)
+  // On the window, since the row that was clicked is gone and nothing here holds the focus. An open menu or window takes Escape first.
+  React.useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || typingIn(event.target)) return
+      event.preventDefault()
+      calls.current.onBack()
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
+
+  const address = message?.senderAddress || row?.senderAddress || ""
+  const name = message?.senderName || row?.senderName || ""
+  const who = name || address || "Message"
+  const initials = initialsFor(name, address)
   return (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <DashboardCardHeader className={OUTLINED_TOOLBAR}>
@@ -315,10 +435,11 @@ function MessageView({ emailId, row, query, onBack }: { emailId: string; row: In
         </span>
         <PanelReopenButton side="right" label="Show the email" />
       </DashboardCardHeader>
+      {message || error ? null : <PanelLine>{`Opening the message in ${profileName ?? "the profile's browser"}. ${BROWSER_OPENS_FIRST}`}</PanelLine>}
       <ScrollArea className="min-h-0 flex-1">
         <div className="grid gap-1 p-4">
-          <p className="text-center text-xs text-muted-foreground">{message?.subject || row.subject || "No subject"}</p>
-          {row.receivedAt ? <p className="py-3 text-center text-xs text-muted-foreground">{formatDateTime(row.receivedAt)}</p> : null}
+          {message || row ? <p className="text-center text-xs text-muted-foreground">{message?.subject || row?.subject || "No subject"}</p> : null}
+          {row?.receivedAt ? <p className="py-3 text-center text-xs text-muted-foreground">{formatDateTime(row.receivedAt)}</p> : null}
           {error ? (
             <ErrorRow
               message={error}

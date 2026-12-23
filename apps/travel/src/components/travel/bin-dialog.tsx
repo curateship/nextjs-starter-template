@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   loadBin,
   purgeActivity,
@@ -188,16 +189,21 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
                             {working?.id === item.entry.id && working.kind === "restore" ? <Loader2Icon className="size-4 animate-spin" /> : <RotateCcwIcon className="size-4" />}
                             Put back
                           </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Delete ${itemName(item)} for good`}
-                            disabled={busy}
-                            onClick={() => setPurging(item)}
-                          >
-                            <Trash2Icon className="size-4" />
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Delete ${itemName(item)} for good`}
+                                disabled={busy}
+                                onClick={() => setPurging(item)}
+                              >
+                                <Trash2Icon className="size-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Delete for good</TooltipContent>
+                          </Tooltip>
                         </>
                       )}
                     </li>

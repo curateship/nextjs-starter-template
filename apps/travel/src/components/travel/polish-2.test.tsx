@@ -230,7 +230,7 @@ function Trip({ page, children, ...patch }: { page: TripPage; children: React.Re
 const draw = (page: TripPage, children: React.ReactNode, patch: Partial<TripContextValue> = {}) =>
   act(() => root.render(<Trip page={page} {...patch}>{children}</Trip>))
 
-const layout = { folded: new Set<string>(), toggleFold: vi.fn(), ideasHidden: false, jump: null } as unknown as BoardLayout
+const layout = { folded: new Set<string>(), toggleFold: vi.fn(), ideasHidden: false, jump: null, jumpTo: () => {} } as unknown as BoardLayout
 
 /** The cards Mass select has ticked; with none, it is off. */
 let ticked: ReadonlySet<string> = new Set()

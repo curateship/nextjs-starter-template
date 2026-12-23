@@ -14,7 +14,7 @@ import { createIdeas, suggestIdeas, type IdeaItem, type MadePlan } from "@/lib/a
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { canAskAgain, getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
-import { showErrorToast } from "@/lib/toast/error-toast"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 type Row = IdeaItem & { key: string; ticked: boolean }
 
@@ -25,7 +25,8 @@ const places = (count: number) => (count === 1 ? "1 place" : `${count} places`)
  * "+ Add, checked first"). Opening it asks the AI for 10 places in the trip's
  * destination that aren't on the trip yet. They show ticked, each with why
  * it's worth going, to untick or rename; only the ticked ones go into Ideas,
- * never onto a day. Closing it before then asks first.
+ * never onto a day. Closing it before then asks first. Ask again asks for
+ * another ten in the same window (Travel polish 6, part 27).
  */
 export function SuggestIdeasDialog({
   open,
@@ -61,6 +62,17 @@ export function SuggestIdeasDialog({
     }
   }
 
+  // Ask again was refused, by the month's limit or a failure: the list it would have replaced stays, ticks and all.
+  const refused = React.useEffectEvent((error: unknown) => {
+    const reason = getTravelErrorMessage(error)
+    if (!answered) {
+      setFailed({ ask, reason })
+      return
+    }
+    setAnswered(ask)
+    showErrorToast(reason)
+  })
+
   // The AI's answer is the outside world's, so it lands from the request's callback.
   React.useEffect(() => {
     if (!open || ask === 0) return
@@ -73,7 +85,7 @@ export function SuggestIdeasDialog({
         setRows(fresh)
       })
       .catch((error: unknown) => {
-        if (alive) setFailed({ ask, reason: getTravelErrorMessage(error) })
+        if (alive) refused(error)
       })
     return () => {
       alive = false
@@ -84,6 +96,11 @@ export function SuggestIdeasDialog({
   const reason = failed?.ask === ask ? failed.reason : null
   const reading = open && !ready && !reason
   const ticked = rows.filter((row) => row.ticked)
+  /** Another ten in place of these (Travel polish 6, part 27). */
+  const askAgain = () => {
+    dismissErrorToast()
+    setAsk((was) => was + 1)
+  }
 
   const change = (key: string, patch: Partial<Row>) => {
     setRows((was) => was.map((row) => (row.key === key ? { ...row, ...patch } : row)))
@@ -112,7 +129,7 @@ export function SuggestIdeasDialog({
   }
 
   return (
-    <FormDialog open={open} dirty={open && ready} busy={busy} onClose={onClose}>
+    <FormDialog open={open} dirty={open && answered > 0} busy={busy} onClose={onClose}>
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-xl">
           <DialogHeader>
@@ -173,6 +190,11 @@ export function SuggestIdeasDialog({
             ) : null}
           </DialogBody>
           <DialogFooter>
+            {ready ? (
+              <Button type="button" variant="outline" className="sm:mr-auto" disabled={busy} onClick={askAgain}>
+                Ask again
+              </Button>
+            ) : null}
             <Button type="button" variant="outline" onClick={requestClose} disabled={busy}>
               Cancel
             </Button>

@@ -207,7 +207,7 @@ export function DashboardPagePanel({
                 <div className="mt-3.75 overflow-hidden rounded-[var(--shell-block-radius,1rem)] border">
                   {blocks(sectionsBlock)}
                 </div>
-                {error ? <ErrorRow message={error} onRetry={onRetry} /> : <LoadingRow label="Reading the page…" />}
+                {error ? <ErrorRow message={error} onRetry={onRetry} /> : <LoadingRow label="Reading the page" />}
               </>
             )}
         </div>

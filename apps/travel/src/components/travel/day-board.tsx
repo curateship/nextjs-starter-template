@@ -381,7 +381,11 @@ export function DayBoard({
                     fullWidth={phone}
                     count={total}
                     onFold={() => toggleFold(key)}
-                    onCopyDay={(to) => (day === null ? undefined : void actions.copyDay(day, to))}
+                    onCopyDay={(to) => {
+                      if (day === null) return
+                      // The Board moves to the day copied to, so the copies are in view (Travel polish 6, part 4).
+                      void actions.copyDay(day, to).then((ok) => (ok ? layout.jumpTo(to) : undefined))
+                    }}
                     dayDone={dayDone}
                     onMarkDone={() => void actions.markDone(wholeDay.map((card) => card.id), !dayDone)}
                     onBestOrder={() => (day === null ? undefined : void actions.bestOrder(day))}

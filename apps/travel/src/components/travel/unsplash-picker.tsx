@@ -63,6 +63,7 @@ export function UnsplashPicker({
   label = "Unsplash",
   onPick,
   disabled,
+  mayOpen,
 }: {
   /** The button's words, for one that stands on its own. */
   label?: string
@@ -70,13 +71,15 @@ export function UnsplashPicker({
   startQuery?: string
   onPick: (photo: { url: string; credit: PhotoCredit }) => void
   disabled?: boolean
+  /** Asked on each click; false keeps the window shut, having said why itself. */
+  mayOpen?: () => boolean
 }) {
   const { unsplash } = useTravelServices()
   const [open, setOpen] = React.useState(false)
   if (!unsplash) return null
   return (
     <>
-      <Button type="button" variant="outline" disabled={disabled} onClick={() => setOpen(true)}>
+      <Button type="button" variant="outline" disabled={disabled} onClick={() => (mayOpen && !mayOpen() ? undefined : setOpen(true))}>
         {label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

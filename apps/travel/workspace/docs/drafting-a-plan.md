@@ -43,6 +43,17 @@ Both ways Tyler picked ("Both"):
 - **Types** are the person's own Sight, Food, Transport and Other, whatever
   they renamed them to. One they removed gives no type.
 
+## Asking again
+
+Ask again, at the foot's left in Draft a plan, Fill this day, Fill every gap and
+Suggest Ideas, asks for another list in the same window.
+
+- **It replaces the list,** changes and all, when the new one arrives. The
+  waiting line shows meanwhile, and closing the window then still asks first.
+- **Refused,** by the limit of 20 in 10 minutes or anything else, the list on
+  show comes back as it was, and the error says why.
+- **Each ask counts** toward that limit, like the first.
+
 ## Filling one day
 
 Fill this day plans a day that already has something on it, around what is

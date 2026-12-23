@@ -15,6 +15,8 @@ import {
 } from "lucide-react"
 
 import { EmailLinkMap } from "@/components/anti-detect/email-link-map"
+import { UnfinishedEmailLine } from "@/components/anti-detect/unfinished-email"
+import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import { EmailMailCards } from "@/components/anti-detect/email-mail-cards"
 import type { RowMenuItem } from "@/components/crm/crm-row"
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
@@ -26,9 +28,11 @@ import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
+import { useNow } from "@/components/video-assets/use-time-so-far"
 import { countryName } from "@/lib/account-emails/mailbox"
 import { ACCOUNT_STATE_LABELS, EMAIL_EVENT_WORDS, isFree } from "@/lib/account-emails/words"
 import {
@@ -73,6 +77,7 @@ export function EmailRecord({
   actions,
   onShowInbox,
   onOpenMailbox,
+  onShowBrowser,
   onChanged,
 }: {
   email: EmailView
@@ -80,13 +85,37 @@ export function EmailRecord({
   actions: RowMenuItem[]
   onShowInbox: () => void
   onOpenMailbox: (profileId?: string) => Promise<void>
+  /** Shows a profile's browser, where work on this email was left. */
+  onShowBrowser: (profileId: string) => void
   onChanged: () => Promise<void>
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false)
   const [mapOpen, setMapOpen] = React.useState(false)
   // Bumped after a secret is saved, so its box empties again.
   const [secretSaves, setSecretSaves] = React.useState(0)
+  // The secret Remove was clicked on, while the question about it shows.
+  const [removing, setRemoving] = React.useState<"password" | "totpSecret" | null>(null)
+  // Kept after the question shuts, so its words do not change as it fades.
+  const [removed, setRemoved] = React.useState<"password" | "totpSecret">("password")
+  const [removeBusy, setRemoveBusy] = React.useState(false)
   const banned = bannedOnWords(email.bannedOn)
+  const unfinished = page.unfinished.find((work) => work.emailId === email.id)
+
+  const askRemove = (which: "password" | "totpSecret") => () => {
+    setMenuOpen(false)
+    setRemoved(which)
+    setRemoving(which)
+  }
+
+  async function remove() {
+    if (!removing) return
+    setRemoveBusy(true)
+    const gone = await save({ [removing]: "" })
+    setRemoveBusy(false)
+    if (!gone) return
+    setSecretSaves((count) => count + 1)
+    setRemoving(null)
+  }
 
   async function save(patch: Parameters<typeof saveEmail>[1]): Promise<boolean> {
     try {
@@ -236,9 +265,7 @@ export function EmailRecord({
                           {email.hasPassword ? (
                             <MenuAction
                               icon={<KeyRoundIcon className="size-4" />}
-                              onClick={() =>
-                                void save({ password: "" }).then((saved) => (saved ? setSecretSaves((count) => count + 1) : undefined))
-                              }
+                              onClick={askRemove("password")}
                             >
                               Remove the password
                             </MenuAction>
@@ -246,9 +273,7 @@ export function EmailRecord({
                           {email.hasAuthenticator ? (
                             <MenuAction
                               icon={<KeyRoundIcon className="size-4" />}
-                              onClick={() =>
-                                void save({ totpSecret: "" }).then((saved) => (saved ? setSecretSaves((count) => count + 1) : undefined))
-                              }
+                              onClick={askRemove("totpSecret")}
                             >
                               Remove the authenticator
                             </MenuAction>
@@ -330,7 +355,8 @@ export function EmailRecord({
                     />
                     <DetailRow
                       label="Made through"
-                      value={[`${email.made.proxyName}${email.made.country ? ` (${countryName(email.made.country)})` : ""}`, email.made.proxyIp].filter(Boolean).join(", ")}
+                      // Its country is Made in's, on the next row.
+                      value={[email.made.proxyName, email.made.proxyIp].filter(Boolean).join(", ")}
                     />
                   </>
                 ) : null}
@@ -351,6 +377,7 @@ export function EmailRecord({
             </PanelCard>
             <PanelCard icon={<KeyRoundIcon />} storageId="promo-email-sign-in" title="Sign-in">
               <SignInFacts email={email} />
+              {unfinished ? <UnfinishedEmailLine work={unfinished} onShowBrowser={() => onShowBrowser(unfinished.profileId)} /> : null}
             </PanelCard>
             <PanelCard icon={<LinkIcon />} storageId="promo-email-linked" title="Linked emails" meta={email.linked.length || undefined}>
               <DetailRows>
@@ -390,7 +417,7 @@ export function EmailRecord({
                 </ul>
               ) : (
                 <DetailNote>
-                  Not seen open in any browser profile yet. A profile is written down here each time it opens this mailbox to read an emailed code.
+                  Not seen open in any browser profile yet. A profile shows here once this mailbox is made in it, or once the daily read finds it signed in there.
                 </DetailNote>
               )}
             </PanelCard>
@@ -442,6 +469,21 @@ export function EmailRecord({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null)
+        }}
+        title={removed === "password" ? "Remove the password?" : "Remove the authenticator?"}
+        description={
+          removed === "password"
+            ? `Content forgets the password of ${email.address}. This cannot be undone. One that Content made is kept nowhere else, so copy it from Sign-in first if you still need it.`
+            : `Content forgets the authenticator secret of ${email.address} and stops showing its codes. This cannot be undone, and ${email.webInbox === "outlook" ? "Microsoft" : email.webInbox === "gmail" ? "Google" : "the provider"} never shows the same secret again.`
+        }
+        confirmLabel={removed === "password" ? "Remove the password" : "Remove the authenticator"}
+        loading={removeBusy}
+        onConfirm={() => void remove()}
+      />
     </>
   )
 }
@@ -455,7 +497,8 @@ function accountWords(account: EmailAccount): string {
 function SignInFacts({ email }: { email: EmailView }) {
   const [password, setPassword] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
-  const [code, setCode] = React.useState<{ code: string; secondsLeft: number } | null>(null)
+  const [code, setCode] = React.useState<{ code: string; secondsLeft: number; until: number } | null>(null)
+  const now = useNow(code !== null)
   const [codeError, setCodeError] = React.useState<string | null>(null)
   const [tick, setTick] = React.useState(0)
 
@@ -467,7 +510,7 @@ function SignInFacts({ email }: { email: EmailView }) {
     loadEmailCode(email.id).then(
       (next) => {
         if (!live) return
-        setCode(next)
+        setCode(next ? { ...next, until: Date.now() + next.secondsLeft * 1000 } : null)
         setCodeError(null)
         if (next) timer = setTimeout(() => setTick((count) => count + 1), next.secondsLeft * 1000 + 250)
       },
@@ -502,8 +545,9 @@ function SignInFacts({ email }: { email: EmailView }) {
         label="Password"
         value={
           email.hasPassword ? (
-            <span className="flex items-center justify-end gap-1">
-              <span className="truncate font-mono">{password ?? "••••••••"}</span>
+            <span className="flex min-w-0 items-center justify-end gap-1">
+              <span className="min-w-0 font-mono [overflow-wrap:anywhere]">{password ?? "••••••••"}</span>
+              {password ? <CopyIconButton text={password} label="Copy the password" failed="This browser would not copy. Select the password and copy it by hand." /> : null}
               <Hint label={password === null ? "Show the password" : "Hide the password"}>
                 <Button type="button" variant="ghost" size="icon-sm" disabled={busy} onClick={() => void toggle()} aria-label={password === null ? "Show the password" : "Hide the password"}>
                   {busy ? <Loader2Icon className="animate-spin" /> : password === null ? <EyeIcon /> : <EyeOffIcon />}
@@ -523,15 +567,19 @@ function SignInFacts({ email }: { email: EmailView }) {
           ) : codeError ? (
             <span className="text-destructive">{codeError}</span>
           ) : code ? (
-            <span className="font-mono">
-              {code.code} <span className="font-sans text-xs text-muted-foreground">{code.secondsLeft}s</span>
+            <span className="flex items-center gap-1 font-mono">
+              {code.code}{" "}
+              <span className="font-sans text-xs text-muted-foreground tabular-nums">
+                {now === null ? code.secondsLeft : Math.max(0, Math.min(code.secondsLeft, Math.ceil((code.until - now) / 1000)))}s
+              </span>
+              <CopyIconButton text={code.code} label="Copy the code" failed="This browser would not copy. Select the code and copy it by hand." />
             </span>
           ) : (
             <Loader2Icon className="size-4 animate-spin" />
           )
         }
       />
-      <DetailRow label="Inbox reader" value={email.webInbox ? `Reads ${email.webInbox === "gmail" ? "Gmail" : "Outlook"} codes` : "Not for this provider"} />
+      <DetailRow label="Inbox reader" value={email.webInbox ? `Reads ${email.webInbox === "gmail" ? "Gmail" : "Outlook"} once a day for codes, confirm links, ban emails and warnings` : "Not for this provider"} />
     </DetailRows>
   )
 }

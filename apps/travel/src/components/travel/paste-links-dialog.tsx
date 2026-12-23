@@ -20,7 +20,7 @@ import { findMapsLinks, MAPS_LINKS_MAX } from "@/lib/travel/maps-links"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 type Outcome =
-  | { link: string; kind: "made"; title: string; photo: boolean }
+  | { link: string; kind: "made"; id: string; title: string; photo: boolean }
   | { link: string; kind: "failed"; reason: string }
   /** Already on the trip, so no card was made (More Travel features part 3: "Skip it, say where"). */
   | { link: string; kind: "skipped"; reason: string }
@@ -32,18 +32,23 @@ type Outcome =
  * so every one gets its photo and nobody else waits behind a long paste. The
  * window shows each card as it lands. Closing it stops the rest and keeps what
  * was made. A link that can't be read makes no card and is listed with why.
+ * Once the paste is over, a click on a place's name closes the window and opens
+ * it (Travel polish 6, part 28); during it, closing would stop the rest.
  */
 export function PasteLinksDialog({
   open,
   tripId,
   onClose,
   onLanded,
+  onOpenActivity,
 }: {
   open: boolean
   tripId: string
   onClose: () => void
   /** A card was made; the trip reloads so it shows on the board. */
   onLanded: (activityId: string) => Promise<void>
+  /** A place's name was clicked; the window has closed. */
+  onOpenActivity: (activityId: string) => void
 }) {
   const [text, setText] = React.useState("")
   const [invalid, setInvalid] = React.useState(false)
@@ -57,6 +62,8 @@ export function PasteLinksDialog({
   const current = React.useRef(0)
   // Stop: the paste ends after the link it is on, and the window stays on it.
   const stopping = React.useRef(false)
+  // The same, for the button to show (Travel polish 6, part 17).
+  const [stopAsked, setStopAsked] = React.useState(false)
   const found = findMapsLinks(text)
   const total = links.length
   const started = total > 0
@@ -94,6 +101,7 @@ export function PasteLinksDialog({
     const mine = (current.current += 1)
     const isCurrent = () => current.current === mine
     stopping.current = false
+    setStopAsked(false)
     setRunning(true)
     setLinks(found)
     setStoppedFor(null)
@@ -103,7 +111,7 @@ export function PasteLinksDialog({
       try {
         const made = await addActivityFromLink(tripId, link)
         await onLanded(made.id)
-        if (isCurrent()) setOutcomes((was) => [...was, { link, kind: "made", title: made.title, photo: made.photo }])
+        if (isCurrent()) setOutcomes((was) => [...was, { link, kind: "made", id: made.id, title: made.title, photo: made.photo }])
       } catch (error) {
         if (!isCurrent()) break
         const reason = getTravelErrorMessage(error)
@@ -162,7 +170,20 @@ export function PasteLinksDialog({
                           <>
                             <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
                             <span className="min-w-0">
-                              <span className="font-medium">{outcome.title}</span>
+                              {done ? (
+                                <button
+                                  type="button"
+                                  className="rounded text-left font-medium underline underline-offset-2 hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                  onClick={() => {
+                                    close()
+                                    onOpenActivity(outcome.id)
+                                  }}
+                                >
+                                  {outcome.title}
+                                </button>
+                              ) : (
+                                <span className="font-medium">{outcome.title}</span>
+                              )}
                               {outcome.photo ? null : (
                                 <span className="text-muted-foreground"> · no photo</span>
                               )}
@@ -243,11 +264,14 @@ export function PasteLinksDialog({
               <Button
                 type="button"
                 variant="outline"
+                disabled={stopAsked}
                 onClick={() => {
                   stopping.current = true
+                  setStopAsked(true)
                 }}
               >
-                Stop after this one
+                {stopAsked ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
+                {stopAsked ? "Stopping after this one" : "Stop after this one"}
               </Button>
             ) : (
               <>

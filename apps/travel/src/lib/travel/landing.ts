@@ -8,6 +8,9 @@ import { columnKey } from "@/lib/travel/board"
  */
 export type LandOn = { activityId: string } | { day: number } | null
 
+/** A day Jump to a day asked the List or the Calendar for, new each time, so the same day twice scrolls twice. */
+export type DayJump = { day: number } | null
+
 /**
  * The column a tab opens on, as its key: the day of that activity, or that
  * day, otherwise today's while the trip is on. Null opens at the start.
@@ -28,12 +31,14 @@ export function landingColumn(
 /**
  * Moves a tab's own scroll box, and only that, to show `target`. The browser's
  * `scrollIntoView` moves the page around the box too. With `onlyIfCut`, a target
- * already in view leaves the box where it is.
+ * already in view leaves the box where it is. `under` is the height of a row
+ * that stays at the box's top, which the target has to clear.
  */
-export function scrollBoxTo(box: HTMLElement | null, target: HTMLElement | null, { onlyIfCut = false } = {}) {
+export function scrollBoxTo(box: HTMLElement | null, target: HTMLElement | null, { onlyIfCut = false, under = 0 } = {}) {
   if (!box || !target) return
   const from = box.getBoundingClientRect()
   const at = target.getBoundingClientRect()
-  if (!onlyIfCut || at.bottom > from.bottom) box.scrollTop += at.top - from.top
+  const top = from.top + under
+  if (!onlyIfCut || at.top < top || at.bottom > from.bottom) box.scrollTop += at.top - top
   if (at.left < from.left || at.right > from.right) box.scrollLeft += at.left - from.left
 }

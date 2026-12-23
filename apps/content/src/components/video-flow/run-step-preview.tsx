@@ -131,7 +131,7 @@ export function StepPreview({
           <li className="grid gap-2 border-b py-3 last:border-b-0">
             <span className="font-medium">This video</span>
             {ideas.writing(step) ? (
-              <LoadingRow label="Writing an idea…" />
+              <LoadingRow label="Writing an idea" />
             ) : words ? (
               <p className="text-base leading-relaxed whitespace-pre-wrap">{words}</p>
             ) : (
@@ -243,7 +243,7 @@ export function FlowFiles({ mediaIds, wide = false }: { mediaIds: string[]; wide
     }
   }, [key])
   if (error) return <p className="text-destructive">{error}</p>
-  if (!read || read.key !== key) return <LoadingRow label="Reading the files…" />
+  if (!read || read.key !== key) return <LoadingRow label="Reading the files" />
   if (!read.files.length) return <p className="text-muted-foreground">These files are no longer in your Media.</p>
   return (
     <div className="@container">

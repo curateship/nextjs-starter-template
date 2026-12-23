@@ -35,6 +35,9 @@ describe("the Anti Detect dashboard's address", () => {
   it("shows an email's inbox only while that email is the open row, and keeps the No email filter", () => {
     expect(readAntiDetectSearch({ section: "emails", open: "e1", inbox: "e1" })).toEqual({ section: "emails", open: "e1", inbox: "e1" })
     expect(readAntiDetectSearch({ section: "emails", open: "e2", inbox: "e1" })).toEqual({ section: "emails", open: "e2" })
+    // A message is one of the open inbox's, or nothing.
+    expect(readAntiDetectSearch({ section: "emails", open: "e1", inbox: "e1", message: "k1" })).toEqual({ section: "emails", open: "e1", inbox: "e1", message: "k1" })
+    expect(readAntiDetectSearch({ section: "emails", open: "e1", message: "k1" })).toEqual({ section: "emails", open: "e1" })
     expect(readAntiDetectSearch({ section: "profiles", profileEmail: "none" })).toEqual({ section: "profiles", profileEmail: "none" })
     expect(readAntiDetectSearch({ section: "profiles", profileEmail: "some" })).toEqual({ section: "profiles" })
   })
@@ -43,6 +46,9 @@ describe("the Anti Detect dashboard's address", () => {
     expect(readAntiDetectSearch({ section: "profiles", open: "f1", browser: "f1" })).toEqual({ section: "profiles", open: "f1", browser: "f1" })
     expect(readAntiDetectSearch({ section: "profiles", open: "f2", browser: "f1" })).toEqual({ section: "profiles", open: "f2" })
     expect(readAntiDetectSearch({ section: "profiles", browser: "f1" })).toEqual({ section: "profiles" })
+    // The email it was opened from comes back with it, and means nothing without a browser.
+    expect(readAntiDetectSearch({ section: "profiles", open: "f1", browser: "f1", fromEmail: "e1" })).toEqual({ section: "profiles", open: "f1", browser: "f1", fromEmail: "e1" })
+    expect(readAntiDetectSearch({ section: "profiles", open: "f1", fromEmail: "e1" })).toEqual({ section: "profiles", open: "f1" })
   })
 
   it("starts a section afresh, keeping only the project", () => {

@@ -165,7 +165,7 @@ export default function CaptionSettingsTab() {
   if (!settings) {
     return (
       <CardGroup>
-        <LoadingRow label="Reading the caption settings…" />
+        <LoadingRow label="Reading the caption settings" />
       </CardGroup>
     )
   }
