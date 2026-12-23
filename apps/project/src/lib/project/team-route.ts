@@ -19,6 +19,12 @@ export type TeamSearch = TaskFilters & {
    * the Tasks tab show only that client's projects (Features 16 Oct, part 9).
    */
   client?: string
+  /**
+   * "members": Team settings (the ⋮) opens at its Members tab, for the site
+   * admin arriving from a "joined the team" notice or from a team that can't
+   * be deleted while it has people. Closing the menu takes it off the address.
+   */
+  settings?: "members"
 }
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
@@ -40,6 +46,7 @@ export function readTeamSearch(search: Record<string, unknown>): TeamSearch {
   if (typeof search.day === "string" && isRealDay(search.day)) result.day = search.day
   const task = readId(search.task)
   if (task) result.task = task
+  if (search.settings === "members") result.settings = "members"
   return result
 }
 

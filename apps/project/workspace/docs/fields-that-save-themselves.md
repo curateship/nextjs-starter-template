@@ -11,8 +11,9 @@ noise.
 
 ## Where it shows
 
-- **Job title**, beside its label: on My dashboard and in a teammate's window
-  on the Members page.
+- **Job title**, beside its label: on My dashboard and in a teammate's
+  window, opened from their name on the Team dashboard or in Team settings'
+  Members tab.
 - **My check-in time**, beside the section's heading, for the time and the
   time zone together, and for "Use the team's time".
 - **Team settings**, at the top of the window beside "Changes save as you

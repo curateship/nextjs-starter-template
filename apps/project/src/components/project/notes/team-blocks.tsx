@@ -1,5 +1,4 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react"
 import {
   ActivityIcon,
@@ -21,7 +20,6 @@ import { AttentionPanel, WorkloadPanel, useAttention } from "@/components/projec
 import { Button } from "@/components/ui/button"
 import type { TeamDay } from "@/lib/api/project/checkins"
 import type { TeamFigures, TeamMemberRow } from "@/lib/api/project/teams"
-import { useTeamId } from "@/lib/project/team-scope"
 import { editingOf } from "@/components/project/notes/block-editing"
 
 /**
@@ -237,10 +235,13 @@ export function MembersBlockView(props: NodeViewProps) {
   )
 }
 
-/** Who is on the team, active then invited, with Invite people and Manage at its foot. */
+/**
+ * Who is on the team, active then invited, with Invite people at its foot for
+ * the site admin. Manage went with the Members page on 23 Dec 2026; removing
+ * people is in Team settings, Members.
+ */
 export function MembersDrawing({ editing }: { editing: BlockEditing }) {
   const blocks = useTeamBlocks()
-  const teamId = useTeamId()
   if (!blocks) return <NotHere editing={editing} label="Remove members" />
   return (
     <TeamBlockCard editing={editing} kind="members" title="Members" icon={UsersIcon} count={blocks.members.length}>
@@ -252,23 +253,14 @@ export function MembersDrawing({ editing }: { editing: BlockEditing }) {
         onOpen={blocks.onOpenMember}
         onResend={blocks.onResend}
       />
-      <div className="flex flex-wrap items-center gap-1 border-t p-1.5">
-        {blocks.canRun ? (
+      {blocks.canRun ? (
+        <div className="flex flex-wrap items-center gap-1 border-t p-1.5">
           <Button type="button" variant="ghost" size="sm" onClick={blocks.onInvite}>
             <PlusIcon className="size-4" />
             Invite people
           </Button>
-        ) : null}
-        <Button asChild variant="ghost" size="sm">
-          {teamId ? (
-            <Link to="/teams/$teamId/members" params={{ teamId }}>
-              Manage
-            </Link>
-          ) : (
-            <Link to="/team/members">Manage</Link>
-          )}
-        </Button>
-      </div>
+        </div>
+      ) : null}
     </TeamBlockCard>
   )
 }

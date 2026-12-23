@@ -63,7 +63,6 @@ import { Route as AuthenticatedChangelogWhatsNewRouteImport } from './routes/_au
 import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects/$projectId'
 import { Route as AuthenticatedTeamIndexRouteImport } from './routes/_authenticated/team/index'
-import { Route as AuthenticatedTeamMembersRouteImport } from './routes/_authenticated/team/members'
 import { Route as AuthenticatedTeamsIndexRouteImport } from './routes/_authenticated/teams/index'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiProjectMyLiveRouteImport } from './routes/api/project/my-live'
@@ -76,7 +75,6 @@ import { Route as AuthenticatedAdminSettingsTabRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminSystemEmailsKindRouteImport } from './routes/_authenticated/admin/system-emails_.$kind'
 import { Route as AuthenticatedProjectsTeamTeamIdRouteImport } from './routes/_authenticated/projects/team.$teamId'
 import { Route as AuthenticatedTeamsTeamIdIndexRouteImport } from './routes/_authenticated/teams/$teamId/index'
-import { Route as AuthenticatedTeamsTeamIdMembersRouteImport } from './routes/_authenticated/teams/$teamId/members'
 import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api/auth/google_.callback'
 import { Route as ApiProjectLiveProjectIdRouteImport } from './routes/api/project/live.$projectId'
 import { Route as ApiProjectTaskFilesFileIdRouteImport } from './routes/api/project/task-files.$fileId'
@@ -374,12 +372,6 @@ const AuthenticatedTeamIndexRoute = AuthenticatedTeamIndexRouteImport.update({
   path: '/team/',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedTeamMembersRoute =
-  AuthenticatedTeamMembersRouteImport.update({
-    id: '/team/members',
-    path: '/team/members',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedTeamsIndexRoute = AuthenticatedTeamsIndexRouteImport.update({
   id: '/teams/',
   path: '/teams/',
@@ -445,12 +437,6 @@ const AuthenticatedTeamsTeamIdIndexRoute =
   AuthenticatedTeamsTeamIdIndexRouteImport.update({
     id: '/teams/$teamId/',
     path: '/teams/$teamId/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedTeamsTeamIdMembersRoute =
-  AuthenticatedTeamsTeamIdMembersRouteImport.update({
-    id: '/teams/$teamId/members',
-    path: '/teams/$teamId/members',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const ApiAuthGoogleCallbackRoute = ApiAuthGoogleCallbackRouteImport.update({
@@ -548,7 +534,6 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/changelog/whats-new': typeof AuthenticatedChangelogWhatsNewRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
-  '/team/members': typeof AuthenticatedTeamMembersRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/project/my-live': typeof ApiProjectMyLiveRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
@@ -563,7 +548,6 @@ export interface FileRoutesByFullPath {
   '/admin/settings/$tab': typeof AuthenticatedAdminSettingsTabRoute
   '/admin/system-emails/$kind': typeof AuthenticatedAdminSystemEmailsKindRoute
   '/projects/team/$teamId': typeof AuthenticatedProjectsTeamTeamIdRoute
-  '/teams/$teamId/members': typeof AuthenticatedTeamsTeamIdMembersRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/project/live/$projectId': typeof ApiProjectLiveProjectIdRoute
   '/api/project/task-files/$fileId': typeof ApiProjectTaskFilesFileIdRoute
@@ -624,7 +608,6 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/changelog/whats-new': typeof AuthenticatedChangelogWhatsNewRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
-  '/team/members': typeof AuthenticatedTeamMembersRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/project/my-live': typeof ApiProjectMyLiveRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
@@ -639,7 +622,6 @@ export interface FileRoutesByTo {
   '/admin/settings/$tab': typeof AuthenticatedAdminSettingsTabRoute
   '/admin/system-emails/$kind': typeof AuthenticatedAdminSystemEmailsKindRoute
   '/projects/team/$teamId': typeof AuthenticatedProjectsTeamTeamIdRoute
-  '/teams/$teamId/members': typeof AuthenticatedTeamsTeamIdMembersRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/project/live/$projectId': typeof ApiProjectLiveProjectIdRoute
   '/api/project/task-files/$fileId': typeof ApiProjectTaskFilesFileIdRoute
@@ -703,7 +685,6 @@ export interface FileRoutesById {
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/changelog_/whats-new': typeof AuthenticatedChangelogWhatsNewRoute
   '/_authenticated/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
-  '/_authenticated/team/members': typeof AuthenticatedTeamMembersRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/project/my-live': typeof ApiProjectMyLiveRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
@@ -718,7 +699,6 @@ export interface FileRoutesById {
   '/_authenticated/admin/settings/$tab': typeof AuthenticatedAdminSettingsTabRoute
   '/_authenticated/admin/system-emails_/$kind': typeof AuthenticatedAdminSystemEmailsKindRoute
   '/_authenticated/projects/team/$teamId': typeof AuthenticatedProjectsTeamTeamIdRoute
-  '/_authenticated/teams/$teamId/members': typeof AuthenticatedTeamsTeamIdMembersRoute
   '/api/auth/google_/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/project/live/$projectId': typeof ApiProjectLiveProjectIdRoute
   '/api/project/task-files/$fileId': typeof ApiProjectTaskFilesFileIdRoute
@@ -782,7 +762,6 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/changelog/whats-new'
     | '/projects/$projectId'
-    | '/team/members'
     | '/api/auth/google'
     | '/api/project/my-live'
     | '/api/webhooks/resend'
@@ -797,7 +776,6 @@ export interface FileRouteTypes {
     | '/admin/settings/$tab'
     | '/admin/system-emails/$kind'
     | '/projects/team/$teamId'
-    | '/teams/$teamId/members'
     | '/api/auth/google/callback'
     | '/api/project/live/$projectId'
     | '/api/project/task-files/$fileId'
@@ -858,7 +836,6 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/changelog/whats-new'
     | '/projects/$projectId'
-    | '/team/members'
     | '/api/auth/google'
     | '/api/project/my-live'
     | '/api/webhooks/resend'
@@ -873,7 +850,6 @@ export interface FileRouteTypes {
     | '/admin/settings/$tab'
     | '/admin/system-emails/$kind'
     | '/projects/team/$teamId'
-    | '/teams/$teamId/members'
     | '/api/auth/google/callback'
     | '/api/project/live/$projectId'
     | '/api/project/task-files/$fileId'
@@ -936,7 +912,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/users'
     | '/_authenticated/changelog_/whats-new'
     | '/_authenticated/projects/$projectId'
-    | '/_authenticated/team/members'
     | '/api/auth/google'
     | '/api/project/my-live'
     | '/api/webhooks/resend'
@@ -951,7 +926,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/settings/$tab'
     | '/_authenticated/admin/system-emails_/$kind'
     | '/_authenticated/projects/team/$teamId'
-    | '/_authenticated/teams/$teamId/members'
     | '/api/auth/google_/callback'
     | '/api/project/live/$projectId'
     | '/api/project/task-files/$fileId'
@@ -1379,13 +1353,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTeamIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/team/members': {
-      id: '/_authenticated/team/members'
-      path: '/team/members'
-      fullPath: '/team/members'
-      preLoaderRoute: typeof AuthenticatedTeamMembersRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/teams/': {
       id: '/_authenticated/teams/'
       path: '/teams'
@@ -1468,13 +1435,6 @@ declare module '@tanstack/react-router' {
       path: '/teams/$teamId'
       fullPath: '/teams/$teamId/'
       preLoaderRoute: typeof AuthenticatedTeamsTeamIdIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/teams/$teamId/members': {
-      id: '/_authenticated/teams/$teamId/members'
-      path: '/teams/$teamId/members'
-      fullPath: '/teams/$teamId/members'
-      preLoaderRoute: typeof AuthenticatedTeamsTeamIdMembersRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/api/auth/google_/callback': {
@@ -1634,12 +1594,10 @@ interface AuthenticatedRouteChildren {
   AuthenticatedWorkspacesRoute: typeof AuthenticatedWorkspacesRoute
   AuthenticatedChangelogWhatsNewRoute: typeof AuthenticatedChangelogWhatsNewRoute
   AuthenticatedProjectsProjectIdRoute: typeof AuthenticatedProjectsProjectIdRoute
-  AuthenticatedTeamMembersRoute: typeof AuthenticatedTeamMembersRoute
   AuthenticatedProjectsIndexRoute: typeof AuthenticatedProjectsIndexRoute
   AuthenticatedTeamIndexRoute: typeof AuthenticatedTeamIndexRoute
   AuthenticatedTeamsIndexRoute: typeof AuthenticatedTeamsIndexRoute
   AuthenticatedProjectsTeamTeamIdRoute: typeof AuthenticatedProjectsTeamTeamIdRoute
-  AuthenticatedTeamsTeamIdMembersRoute: typeof AuthenticatedTeamsTeamIdMembersRoute
   AuthenticatedTeamsTeamIdIndexRoute: typeof AuthenticatedTeamsTeamIdIndexRoute
 }
 
@@ -1652,12 +1610,10 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedWorkspacesRoute: AuthenticatedWorkspacesRoute,
   AuthenticatedChangelogWhatsNewRoute: AuthenticatedChangelogWhatsNewRoute,
   AuthenticatedProjectsProjectIdRoute: AuthenticatedProjectsProjectIdRoute,
-  AuthenticatedTeamMembersRoute: AuthenticatedTeamMembersRoute,
   AuthenticatedProjectsIndexRoute: AuthenticatedProjectsIndexRoute,
   AuthenticatedTeamIndexRoute: AuthenticatedTeamIndexRoute,
   AuthenticatedTeamsIndexRoute: AuthenticatedTeamsIndexRoute,
   AuthenticatedProjectsTeamTeamIdRoute: AuthenticatedProjectsTeamTeamIdRoute,
-  AuthenticatedTeamsTeamIdMembersRoute: AuthenticatedTeamsTeamIdMembersRoute,
   AuthenticatedTeamsTeamIdIndexRoute: AuthenticatedTeamsTeamIdIndexRoute,
 }
 

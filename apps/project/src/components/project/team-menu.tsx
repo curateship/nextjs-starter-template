@@ -5,6 +5,7 @@ import { PlusIcon, Trash2Icon, XIcon } from "lucide-react"
 import { JoinLinkCard } from "@/components/project/join-link-card"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { PickChoicesRow, PickGroup, PickRow } from "@/components/project/pick-rows"
+import { TeamMembersList } from "@/components/project/team-members-list"
 import { ZoneChoices } from "@/components/project/time-zone-select"
 import { CoverRow } from "@/components/shared/notes/page-rows"
 import { Button } from "@/components/ui/button"
@@ -40,15 +41,31 @@ const QUESTION_KEY = {
  * header, the site admin's alone (Tyler, 7 Nov 2026: "the teams settings is
  * not following the skill"). The tabbed ⋮ the project's and My settings are,
  * in the Admin 3 panel design: General (the team's name and cover, then its
- * schedule, then Lock the notes), Check-ins (the boxes' words and the team's holidays) and Joining
+ * schedule, then Lock the notes), Members (everyone on the team, with Invite
+ * people, Resend and Remove, since 23 Dec 2026 when the Members page went),
+ * Check-ins (the boxes' words and the team's holidays) and Joining
  * (starter tasks and the join link). Every field saves itself; a pick saves
  * at once, a typed value when it is left. The Teams table still opens the
  * same settings as a window from a row (`TeamSettingsDialog`), as the
  * Projects table does for a project.
+ *
+ * `atMembers` is the address asking for Members (`?settings=members`): the
+ * menu shows open at that tab until it is closed, which calls `onMembersClosed`
+ * to take the word off the address.
  */
-export function TeamMenu({ data }: { data: TeamDashboard }) {
+export function TeamMenu({
+  data,
+  atMembers = false,
+  onMembersClosed,
+}: {
+  data: TeamDashboard
+  atMembers?: boolean
+  onMembersClosed?: () => void
+}) {
   const { team } = data
   const save = useSaveTeam()
+  // What the ⋮ itself did: opened or shut, and the tab picked. The address only adds to it.
+  const [own, setOwn] = React.useState<{ open: boolean; tab: string | undefined }>({ open: false, tab: undefined })
 
   const general = (
     <div className="grid gap-5 px-4 py-3">
@@ -119,10 +136,28 @@ export function TeamMenu({ data }: { data: TeamDashboard }) {
     <TabbedMenu
       label="Team settings"
       align="start"
-      width="20.4rem"
+      // Wide enough for four tab names: at Project settings' 20.4rem, and at the menu's usual
+      // 22.7rem, "Joining" was cut off (measured 23 Dec 2026: the names need 337px, 22.7rem gives 331).
+      width="24rem"
+      open={own.open || atMembers}
+      onOpenChange={(open) => {
+        setOwn((was) => ({ open, tab: open ? was.tab : undefined }))
+        if (!open && atMembers) onMembersClosed?.()
+      }}
+      tab={own.tab ?? (atMembers ? "members" : undefined)}
+      onTabChange={(tab) => setOwn((was) => ({ ...was, tab }))}
       tabs={[
         // Lock blocks is the General tab's footer, as on the shell's left page ⋮.
         { value: "general", label: "General", content: general, footer: <PageLockButton locked={data.pageLocked} /> },
+        {
+          value: "members",
+          label: "Members",
+          content: (
+            <div className="px-4 py-3">
+              <TeamMembersList data={data} />
+            </div>
+          ),
+        },
         { value: "checkins", label: "Check-ins", content: checkins },
         { value: "joining", label: "Joining", content: joining },
       ]}

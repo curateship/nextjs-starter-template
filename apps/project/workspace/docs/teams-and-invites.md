@@ -47,8 +47,8 @@ two kinds of people, both ordinary shell accounts signing in on the one
   an employee's link stays "Team", their own team at `/team`) lists every
   team by name: People, Projects (open, then archived), Check-in time and
   zone, and Actions with a cog and a bin. New team sits in its header. A row
-  opens that team's own dashboard at `/teams/<id>`, with Members at
-  `/teams/<id>/members`. The cog opens the team's settings window, the same
+  opens that team's own dashboard at `/teams/<id>`, whose ⋮ holds its
+  Members (see Team settings below). The cog opens the team's settings window, the same
   one its dashboard opens, kept in the address (`/teams?settings=<id>`) so
   each change made in it shows straight away. The site admin landing on `/team`
   goes to `/teams`. A site admin's own space for their "Just me" list is never
@@ -123,8 +123,8 @@ the team to and no Leave team.
   runs out on the shell's usual clock. Opening it sets the password, confirms
   the address and signs them in on My dashboard. There is no link to copy,
   because whoever opens it gets into the account.
-- **Until they set a password** they show as "Invited" on the Members page and
-  the Team dashboard, with Resend, which sends a fresh link and stops the old
+- **Until they set a password** they show as "Invited" in Team settings'
+  Members tab and the Team dashboard's Members block, with Resend, which sends a fresh link and stops the old
   one. A forgotten password later is reset from "Forgot password" on `/login`.
 - **An address already on a team** is refused: "That email is already on a
   team." An account that isn't an employee (a member or an admin) is refused
@@ -170,11 +170,11 @@ One link to paste in a message, instead of inviting people one by one.
 ## Job titles
 
 - **A short title beside each name**, up to 40 characters, such as
-  "Copywriter": on the Team dashboard's member list, the Members page, each
-  project's members, the Workload block and the hand-to picker in a task.
+  "Copywriter": on the Team dashboard's member list, Team settings' Members
+  tab, each project's members, the Workload block and the hand-to picker in a task.
 - **Each person sets their own** on My dashboard's left panel. **The site
-  admin can change anyone's** from that person's page, opened from the
-  Members page or the Team dashboard.
+  admin can change anyone's** from that person's page, opened from their
+  name in Team settings' Members tab or on the Team dashboard.
   Both say Saving…, then Saved or Not saved, beside the field.
 
 ## Removing people
@@ -192,7 +192,7 @@ One link to paste in a message, instead of inviting people one by one.
 
 For when someone leaves or goes away, so their work isn't left with nobody.
 
-- **"Hand over all tasks"** is on each row of the Members page, and in the
+- **"Hand over all their tasks"** is in each person's page, and in the
   remove-member window ("Hand over their tasks first"), for the site admin.
   Pick who receives them. Closing the window with a person picked or a note
   written asks first.
@@ -252,7 +252,8 @@ shows at a time, under Tasks, Team and Task tabs.
   - **Members · 6:** **Active** and, under a line, **Invited**: people who
     haven't set a password yet, with Resend for the site admin while the
     row is pointed at. A name opens that person's page. Invite people for
-    the site admin, and Manage (the Members page) at its foot.
+    the site admin at its foot. An employee's block has no foot. Manage,
+    which opened the Members page, went with that page on 23 Dec 2026.
   - In Check-ins, the people who checked in keep their whole check-in; the
     "Didn't check in" and "Away" lists are one-line rows. Attention is a
     grey heading per kind over its tasks as one-line rows, how long in the
@@ -499,11 +500,14 @@ header, the tabbed ⋮ of grouped rows the project page and My settings use
 (Tyler, 7 Nov 2026: "the teams settings is not following the skill"). Only
 the site admin sees it: Team settings are theirs alone. It opens on General
 every time, and every field saves itself: a pick at once, a typed value when
-it is left. A refused save says why.
+it is left. A refused save says why. It is 24rem wide, the width its four
+tab names need (measured 23 Dec 2026: at 22.7rem "Joining" was cut off).
 
 - **General:** Team (Name, Cover photo), then Schedule (Time zone, opening
   straight onto the zones with a search box; Check-in time; Work days, each
   a tick, at least one), then **Lock blocks** in the tab's footer (below).
+- **Members:** everyone on the team, with Invite people, Resend and Remove
+  (see Members, in Team settings below).
 - **Check-ins:** Check-in box names: one row per box everyone fills in at
   their morning check-in, named by its usual word (Yesterday, Today,
   Blocker) with the team's own word on the right, or "Not renamed" (Tyler,
@@ -535,8 +539,8 @@ it is left. A refused save says why.
 
 ### A teammate's page
 
-Clicking anyone on the Team dashboard's member list, their row on the
-Members page, or the name or photo on their chat message opens their page as
+Clicking anyone on the Team dashboard's member list, their name in Team
+settings' Members tab, or the name or photo on their chat message opens their page as
 a window. Tyler asked for the chat on 13 Oct 2026. In a chat inside a task's
 window (opened from the Team dashboard) the name stays plain, since a window
 never opens on top of another. It answers "what's Ben on this
@@ -565,20 +569,43 @@ week?" in one click.
   and the window in `src/components/project/member-dialog.tsx`, which used
   to hold only the role.
 
-### The Members page
+### Members, in Team settings
 
-`/team/members`, opened from Manage:
+There is no Members page. Tyler, 23 Dec 2026: "add a Members row to the ⋮
+menu and remove that members dashboard". The page (`/team/members` and
+`/teams/<id>/members`) was opened only by Manage at the foot of the Members
+block, and a team whose page had no Members block had no way to it. Its
+table, search, tick boxes and removing several people at once went with it,
+and both addresses now say the page does not exist.
 
-- **Everyone on the team** with their job title, Active or Invited, and the
-  date they joined. Clicking a row opens that person's page (above).
-- **The site admin** invites from Invite, sends an invited person a fresh link
-  with Resend (its hover label says the old link stops working), hands all of
-  someone's tasks on, and removes people one at a time or several at once.
-  Searching clears the ticks, so Remove never acts on someone the search has
-  hidden. Employees see the same page to read, without the tick boxes and
-  the Actions column.
-- **With nobody on the team** it says "Nobody on the team yet." A search that
-  finds nobody says so, with Clear search under it.
+- **Where it is:** the Members tab of Team settings (the ⋮ beside the team's
+  name), second after General. Only the site admin sees Team settings, so
+  only the site admin sees the tab. An employee sees who is on the team in
+  the Members block.
+- **Everyone on the team**, one row each, drawn as Project settings' Members
+  tab is: photo, name, and under it their job title and email. Someone who
+  hasn't set a password has an Invited tag.
+- **A name** opens that person's page (above), which has Hand over all their
+  tasks.
+- **Resend**, the round-arrow button on an invited person's row, sends a
+  fresh link. Its hover label says the old link stops working.
+- **Remove**, the bin on each row, asks first, with "Hand over their tasks
+  first" in the question. One person at a time.
+- **Invite people** sits under the list, and shows with nobody on the team
+  too, under "Nobody on the team yet."
+- **A window opened from the tab leaves the menu on Members** when it shuts,
+  so several people can be removed one after another.
+- **`?settings=members` on a team's dashboard** opens Team settings at
+  Members. The "joined the team through the link" notice uses it, and so
+  does "Remove its 3 people in Members" in the window that says a team can't
+  be deleted yet. Shutting the menu takes it off the address. While it is
+  on the address, the task the dashboard opens on arrival doesn't take the
+  keyboard, because a menu that loses the keyboard shuts. Below 1280px wide,
+  where one panel shows at a time, the dashboard opens on the team's panel
+  so the menu is in view. For an employee, who has no Team settings, the
+  word does nothing.
+- **Where it lives:** `src/components/project/team-members-list.tsx`, drawn
+  by `team-menu.tsx`; the address word in `src/lib/project/team-route.ts`.
 
 ## Where it lives
 
@@ -611,7 +638,7 @@ week?" in one click.
 - **Screens:** `src/components/project/team-dashboard.tsx`,
   `src/components/project/team-settings-dialog.tsx` with the check-in cards
   in `team-checkin-settings.tsx`,
-  `src/components/project/team-members.tsx`,
+  `src/components/project/team-members-list.tsx`,
   `src/components/project/team-start.tsx`,
   `src/components/project/teams-dashboard.tsx` and the join page
   `src/routes/join.$token.tsx`.
