@@ -9,6 +9,7 @@ import type { ChartConfig } from "@/components/ui/chart"
 import type { CrmOverviewFigures } from "@/lib/api/crm/overview"
 import { CRM_SHELL_WIDGETS, type CrmShellWidgetId } from "@/lib/admin-dashboard/overview-widgets"
 import type { CrmInboxView } from "@/lib/crm/crm-search"
+import { plural } from "@/lib/format/plural"
 
 const CRM_WIDGET_BY_ID = new Map<string, (typeof CRM_SHELL_WIDGETS)[number]>(
   CRM_SHELL_WIDGETS.map((widget) => [widget.id, widget])
@@ -45,7 +46,7 @@ export function CrmOverviewWidget({
       return card(
         <BigNumber
           value={figures.unread}
-          line={figures.unread === 1 ? "conversation is unread" : "conversations are unread"}
+          line={plural(figures.unread, "conversation is unread", "conversations are unread")}
           action={figures.unread > 0 ? "Open Unread" : null}
           onAction={() => onOpenInbox("unread")}
         />
@@ -55,7 +56,7 @@ export function CrmOverviewWidget({
         figures.waitingOn ? (
           <BigNumber
             value={figures.waiting}
-            line={figures.waiting === 1 ? "person is waiting for an answer" : "people are waiting for an answer"}
+            line={plural(figures.waiting, "person is waiting for an answer", "people are waiting for an answer")}
             action={figures.waiting > 0 ? "Open Waiting" : null}
             onAction={() => onOpenInbox("waiting")}
           />
@@ -91,7 +92,7 @@ export function CrmOverviewWidget({
           <BigNumber
             value={answerTimeWords(figures.typicalFirstAnswerMs)}
             line={`is the typical wait for a first answer, over ${figures.answered.toLocaleString()} ${
-              figures.answered === 1 ? "conversation" : "conversations"
+              plural(figures.answered, "conversation")
             } in the last 30 days`}
           />
         )
@@ -131,9 +132,9 @@ function BigNumber({
  */
 function answerTimeWords(milliseconds: number): string {
   const minutes = Math.max(1, Math.round(milliseconds / 60_000))
-  if (minutes < 60) return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`
+  if (minutes < 60) return `${minutes} ${plural(minutes, "minute")}`
   const hours = Math.round(minutes / 60)
-  if (hours < 48) return `${hours} ${hours === 1 ? "hour" : "hours"}`
+  if (hours < 48) return `${hours} ${plural(hours, "hour")}`
   const days = Math.round(hours / 24)
   return `${days} days`
 }

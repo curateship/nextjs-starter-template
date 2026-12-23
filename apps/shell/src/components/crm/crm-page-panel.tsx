@@ -15,6 +15,7 @@ import { useSubscriberForm } from "@/components/broadcasts/new-contact-dropdown"
 import { useBroadcastForm, useSegmentForm } from "@/components/crm/crm-add-forms"
 import { useLeadForm } from "@/components/crm/new-lead-dropdown"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
+import { EmptyRow } from "@/components/shared/feed-card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
@@ -276,7 +277,7 @@ export function CrmPagePanel({
                           instead", and "Remove this" of "7 open"). */}
                       <PickGroup title="Mail arrives at">
                         {(figures?.emails ?? []).length === 0 ? (
-                          <p className="px-3 py-2.5 text-sm text-muted-foreground">No address yet.</p>
+                          <EmptyRow className="py-4">No address yet.</EmptyRow>
                         ) : (
                           (figures?.emails ?? []).map((email) => {
                             const lowered = email.address.toLowerCase()

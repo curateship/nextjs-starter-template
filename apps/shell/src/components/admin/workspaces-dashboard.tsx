@@ -360,7 +360,7 @@ export function WorkspacesDashboard({
                       address.kind === "domain"
                         ? address.text
                         : address.kind === "subdomain"
-                          ? `${address.text} — no domain of its own yet.`
+                          ? `${address.text}, with no domain of its own yet.`
                           : `No address yet: this deployment has no base domain set.`
                     }
                   >

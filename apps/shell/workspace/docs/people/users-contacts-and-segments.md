@@ -176,6 +176,11 @@ Import > Upload a CSV file opens a window. Tyler asked for it on 20 Oct 2026
 - **The file** is read in the browser. Drop it on the box or choose it. A
   comma, semicolon or tab file works, quoted cells may hold commas and line
   breaks, and up to 50,000 rows are allowed.
+- **A file that is not a CSV is refused by name:** "leads.xlsx is not a CSV
+  file. Save it as a CSV first, then import it." The check is the file's
+  ending (`isCsvFileName` in `src/lib/contacts/contact-csv.ts`), and it
+  covers a dropped file as well as a chosen one. Before it, an Excel file
+  was read as text and offered columns of nonsense.
 - **Each column** gets a field: Email, First name, Last name, Full name,
   Tags or Leave out. Each is guessed from its heading, with the first row's
   value shown under it. Only one column can be Email.
@@ -188,7 +193,13 @@ Import > Upload a CSV file opens a window. Tyler asked for it on 20 Oct 2026
   is put back. They gain the file's tags, and a name in the file replaces
   theirs.
 - **The rows go 500 at a time.** A batch that fails stops the import and says
-  how many went in; those people stay. Rows with no real email address are
+  how many went in; those people stay.
+- **A running import can be stopped.** While rows are going in, the footer's
+  Cancel is a Stop button. It lets the batch in flight finish, sends no more,
+  and the window says "Stopped. 1,500 of 4,000 people are in." Those people
+  stay, the list behind the window reloads, and the button becomes Close.
+  Choosing another file or changing a column clears the line. The lead
+  import in the Inbox works the same way and says "leads". Rows with no real email address are
   counted in the dialog before Import is pressed. A finished import shows no
   toast: the people appear in the list.
 

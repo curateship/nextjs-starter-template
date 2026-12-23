@@ -218,9 +218,9 @@ Public → Navigation until 9 Nov 2026.
   in its header: Platform, Members, a tab per role the app declares, and
   Public. There is no right panel.
 - **The middle is Settings' own editors, unchanged** (Tyler: "It should
-  just look and work the same as it was before"). Platform: Your sidebar
+  just look and work the same as it was before"). Platform: Your left menu
   (with Top left shows and Top left max items), Top left shortcuts and Your
-  top right menu. Members: the member sidebar and member top right menu.
+  top right menu. Members: Member left menu and the member top right menu.
   A role: that role's sidebar. Public: Header layout with the menu and
   action items, Breadcrumbs and Public footer. Links drag into order and
   open their own windows, as they did.
@@ -232,7 +232,7 @@ Public → Navigation until 9 Nov 2026.
   the right of its heading. `../settings/administration-and-personalization.md`
   has the detail. The cards were tied to Panel cards' grey for a time; "unwire
   the card to setting" undid it.
-- **Reset to defaults** on Your sidebar resets every setting, as Reset all to
+- **Reset to defaults** on Your left menu resets every setting, as Reset all to
   defaults did, keeping saved public presets.
 - The address keeps the tab (`?nav=members`, `?nav=public`,
   `?nav=role-<role>`).

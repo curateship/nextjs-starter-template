@@ -93,7 +93,7 @@ export function audienceWording(
   }
   if (kind === "tag") {
     return tag
-      ? `accounts with the “${tag}” tag`
+      ? `accounts with the "${tag}" tag`
       : "a tag nobody has entered yet"
   }
   return AUDIENCE_LABELS[kind].toLowerCase()

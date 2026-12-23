@@ -27,6 +27,7 @@ import {
 } from "@/server/automations/flows"
 import { db, type CustomShellDb } from "@/server/db"
 import { emailBrandName, protectSentEmailLogos } from "@/server/email/branding"
+import { plural } from "@/lib/format/plural"
 import { getEmailProvider } from "@/server/email/provider"
 import { composeFromAddress } from "@/server/email/send"
 import { getEmailSetupProblem, getSendableEmailConfig } from "@/server/email/settings"
@@ -324,15 +325,15 @@ export async function startSequenceForRun(
     )
     .limit(1)
   if (!sequence) {
-    throw new Error(`The sequence “${sequenceName || "this step picked"}” no longer exists. Pick another in this step.`)
+    throw new Error(`The sequence "${sequenceName || "this step picked"}" no longer exists. Pick another in this step.`)
   }
   const inspected = inspectAutomation(sequence)
   const entry = inspected.compiledConfig ? automationEntryNodeId(inspected.compiledConfig) : null
   if (!inspected.compiledConfig || inspected.errors.length > 0 || !entry) {
-    throw new Error(`The sequence “${sequence.name}” has an email that is not ready to send. Open it in CRM, Broadcasts, Sequences.`)
+    throw new Error(`The sequence "${sequence.name}" has an email that is not ready to send. Open it in CRM, Broadcasts, Sequences.`)
   }
   const emails = sequenceFromGraph(inspected.graph)?.emails.length
-  const count = emails ? ` (${emails} ${emails === 1 ? "email" : "emails"})` : ""
+  const count = emails ? ` (${emails} ${plural(emails, "email")})` : ""
   // Held in constants: the checks above do not reach inside the function below.
   const configSnapshot = inspected.compiledConfig
   const firstNodeId = entry
@@ -382,8 +383,8 @@ export async function startSequenceForRun(
     )
     .onConflictDoNothing()
   return input.testRun
-    ? `Started a test of “${sequence.name}”${count} for ${who ?? "the test person"}. Its emails go to the test address.`
-    : `Started “${sequence.name}”${count} for ${who ?? "this person"}.`
+    ? `Started a test of "${sequence.name}"${count} for ${who ?? "the test person"}. Its emails go to the test address.`
+    : `Started "${sequence.name}"${count} for ${who ?? "this person"}.`
 }
 
 /**
@@ -475,13 +476,13 @@ async function startSequenceForAudience(
     after = { createdAt: last.createdAt, id: last.cursorId }
   }
 
-  const people = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "person" : "people"}`
+  const people = (n: number) => `${n.toLocaleString("en-US")} ${plural(n, "person", "people")}`
   const skipped = [
     alreadyIn ? `${people(alreadyIn)} already in it` : "",
     unconfirmed ? `${people(unconfirmed)} who never confirmed their email` : "",
   ].filter(Boolean)
   const tail = skipped.length ? ` Skipped ${skipped.join(" and ")}.` : ""
   return started === 0
-    ? `Nobody new to start on “${sequence.name}”.${tail}`
-    : `Started “${sequence.name}”${input.count} for ${people(started)}.${tail}`
+    ? `Nobody new to start on "${sequence.name}".${tail}`
+    : `Started "${sequence.name}"${input.count} for ${people(started)}.${tail}`
 }

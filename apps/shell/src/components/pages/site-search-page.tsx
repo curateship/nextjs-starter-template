@@ -8,7 +8,6 @@ import { Card, CardContent } from "@/components/ui/card"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { getSiteSearchErrorMessage } from "@/lib/api/content/search"
-import { focusRing } from "@/lib/layout/focus-ring"
 import { plural } from "@/lib/format/plural"
 import { toLinkProps } from "@/lib/nav/nav-href"
 import type { SiteSearchResult } from "@/lib/pages/site-search"
@@ -55,7 +54,7 @@ function SearchResults({ query, results }: { query: string; results: SiteSearchR
         <CardContent>
           <p className="py-6 text-center text-sm text-muted-foreground">
             {query
-              ? "Nothing matches that. Try a different word or phrase."
+              ? `Nothing matches "${query.trim()}". Try a different word or phrase.`
               : "Enter a word or phrase to search this site."}
           </p>
         </CardContent>
@@ -71,11 +70,22 @@ function SearchResults({ query, results }: { query: string; results: SiteSearchR
       <ul className="grid gap-2 md:gap-3">
         {results.map((result) => (
           <li key={`${result.type}:${result.path}`}>
-            <Card size="sm" className="transition-colors hover:bg-accent/40">
+            {/* The whole card opens the result. The title stays the one link,
+                stretched over the card by its `after`, so a screen reader
+                hears one link per result, Tab stops once, and a middle
+                click still opens a new tab. The focus ring is drawn on the card. */}
+            <Card
+              size="sm"
+              className="relative transition-colors hover:bg-accent/40 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50"
+            >
               <CardContent className="grid gap-1">
                 <p className="text-xs font-medium text-muted-foreground">{result.type}</p>
                 <h2 className="text-base font-medium">
-                  <Link {...toLinkProps(result.path)} preload="intent" className={focusRing}>
+                  <Link
+                    {...toLinkProps(result.path)}
+                    preload="intent"
+                    className="outline-none after:absolute after:inset-0 after:rounded-[inherit]"
+                  >
                     {result.title}
                   </Link>
                 </h2>

@@ -250,7 +250,7 @@ function EmptySidebar({ isAdmin }: { isAdmin: boolean }) {
         </p>
         <p className="text-xs text-sidebar-foreground/70">
           {isAdmin
-            ? "Your sidebar links are set up in Admin, under Navigations."
+            ? "Your left menu links are set up in Admin, under Navigations."
             : "An admin decides which links appear here."}
         </p>
         {isAdmin ? (

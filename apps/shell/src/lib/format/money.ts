@@ -46,5 +46,5 @@ export function formatPlanPrice(
   currency = "usd"
 ) {
   if (cents > 0) return formatMoney(cents, currency)
-  return otherCents > 0 ? "—" : "Free"
+  return otherCents > 0 ? "-" : "Free"
 }

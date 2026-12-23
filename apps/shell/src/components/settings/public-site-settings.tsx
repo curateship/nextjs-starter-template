@@ -124,6 +124,7 @@ import { isSafeWrittenPageLink } from "@/lib/pages/written-page-body"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { ADD_CHIP_CLASS } from "@/components/settings/top-right-settings"
 import { cn } from "@/lib/utils"
+import { plural } from "@/lib/format/plural"
 
 type PublicSiteSettingsProps = {
   navigation: PublicNavigationItem[]
@@ -810,7 +811,7 @@ function PublicGroupChip({
             {label || "Name this group"}
           </span>
           <span className="shrink-0 text-xs font-normal text-muted-foreground">
-            {group.links.length} {group.links.length === 1 ? "link" : "links"}
+            {group.links.length} {plural(group.links.length, "link")}
           </span>
           <ChevronDownIcon className="h-4 w-4 shrink-0" />
         </Button>
@@ -1520,10 +1521,10 @@ function describeItemDelete(
   title: string
 ) {
   const name = item?.label.trim()
-    ? `“${item.label.trim()}”`
+    ? `"${item.label.trim()}"`
     : "This unnamed item"
   if (item && isPublicNavigationGroup(item)) {
-    const linkNoun = item.links.length === 1 ? "link" : "links"
+    const linkNoun = plural(item.links.length, "link")
     return `${name} and its ${item.links.length} ${linkNoun} will be removed from the public menu. This cannot be undone.`
   }
   return `${name} will be removed from the ${title.toLowerCase()}. This cannot be undone.`

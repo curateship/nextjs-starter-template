@@ -89,8 +89,8 @@ function draftFor(workspace: WorkspaceItem | null): WorkspaceDraft {
 
 const STATUS_LABELS: Record<WorkspaceStatus, string> = {
   active: "Live",
-  draft: "Draft — answers, but not announced",
-  inactive: "Switched off — answers nothing",
+  draft: "Draft - answers, but not announced",
+  inactive: "Switched off - answers nothing",
 }
 
 /**
@@ -180,7 +180,7 @@ export function WorkspaceFormDialog({
     if (!name) {
       setNameInvalid(true)
       showErrorToast(
-        `Add a ${word.one} name — settings can't be saved without one.`
+        `Add a ${word.one} name. Settings can't be saved without one.`
       )
       return
     }
@@ -251,7 +251,7 @@ export function WorkspaceFormDialog({
                     <div className="grid gap-2">
                       <FieldLabel
                         htmlFor={iconId}
-                        hint="Sits next to the name in the sidebar switcher. The logo from Settings → General shows instead, once one is uploaded."
+                        hint="Sits next to the name in the left menu's switcher. The logo from Settings → General shows instead, once one is uploaded."
                       >
                         Icon
                       </FieldLabel>
@@ -439,7 +439,7 @@ export function WorkspaceFormDialog({
                   <div className="grid gap-2">
                     <FieldLabel
                       htmlFor={domainId}
-                      hint="Optional. Point this domain at this server yourself — nothing here is checked or set up automatically."
+                      hint="Optional. Point this domain at this server yourself. Nothing here is checked or set up automatically."
                     >
                       Its own domain
                     </FieldLabel>

@@ -105,7 +105,7 @@ type DashboardTableBaseProps = {
   footer: DashboardTableFooter
   /**
    * The first load has not answered yet, so `count` and the footer totals are
-   * not known. Both show an em-dash instead of a 0 that is about to be wrong.
+   * not known. Both show a dash instead of a 0 that is about to be wrong.
    * Pass this only for the first load — a refetch already has real numbers on
    * screen and must not blank them out.
    */
@@ -206,7 +206,7 @@ export function DashboardTable(props: DashboardTableProps) {
               ) : null}
               <Title className="text-sm font-medium sm:text-base">{title}</Title>
               <Badge variant="secondary">
-                {countsPending ? "—" : count.toLocaleString()}
+                {countsPending ? "-" : count.toLocaleString()}
               </Badge>
             </>
           )}
@@ -373,7 +373,7 @@ export function DashboardTablePagination({
       pageSizeOptions={options}
       rangeText={
         countsPending
-          ? "—"
+          ? "-"
           : `${firstRow ? `${firstRow.toLocaleString()}-${lastRow.toLocaleString()}` : "0"} of ${total.toLocaleString()}`
       }
       onPageSizeChange={onPageSizeChange}
@@ -424,7 +424,7 @@ function DashboardTableFooter({
       className="flex items-center gap-3 bg-muted/50 p-4 text-sm text-muted-foreground"
     >
       <span className="min-w-0 flex-1">
-        {countsPending ? "—" : `${footer.count.toLocaleString()} ${label}`}
+        {countsPending ? "-" : `${footer.count.toLocaleString()} ${label}`}
       </span>
       {footer.action}
     </div>

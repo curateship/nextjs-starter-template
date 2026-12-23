@@ -105,7 +105,7 @@ export function SequenceRecord({
   // An email and everything written in it go with no way back, so Delete
   // asks first, naming the email.
   const [deleteEmailId, setDeleteEmailId] = React.useState<string | null>(null)
-  const stats = useSequenceStats(initial.id)
+  const { stats, error: statsError, reload: reloadStats } = useSequenceStats(initial.id)
 
   const listChangedRef = React.useRef(onListChanged)
   React.useEffect(() => {
@@ -452,7 +452,7 @@ export function SequenceRecord({
       }
       body={
         <>
-          <SequenceStatsCard stats={stats} />
+          <SequenceStatsCard stats={stats} error={statsError} onRetry={reloadStats} />
           <PanelCard
             icon={<MailIcon />}
             storageId="crm-sequence-emails"

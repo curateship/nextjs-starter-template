@@ -35,7 +35,7 @@ export const joinedSegmentNode = defineNode({
   description: (settings) => {
     const { segmentName } = readJoinedSegment(settings)
     return segmentName
-      ? `Starts when somebody joins “${segmentName}”. Once per person.`
+      ? `Starts when somebody joins "${segmentName}". Once per person.`
       : "Choose which segment starts this flow."
   },
   icon: UserRoundPlusIcon,

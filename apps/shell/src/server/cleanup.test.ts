@@ -381,7 +381,7 @@ describe("describeCleanupResult", () => {
 
   it("says so plainly when there was nothing to delete", () => {
     expect(describeCleanupResult(nothing)).toBe(
-      "Nothing to clean up — there was no old data."
+      "Nothing to clean up. There was no old data."
     )
   })
 
@@ -403,9 +403,9 @@ describe("describeCleanupResult", () => {
   it("admits there is more waiting when a table hit the cap", () => {
     expect(
       describeCleanupResult({ ...nothing, throttles: CLEANUP_BATCH_LIMIT })
-    ).toContain("press it again")
+    ).toContain("Press it again")
     expect(describeCleanupResult({ ...nothing, throttles: 1 })).not.toContain(
-      "press it again"
+      "Press it again"
     )
   })
 })

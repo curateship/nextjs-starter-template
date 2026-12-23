@@ -148,7 +148,7 @@ function EmptyFeedback({ filtered }: { filtered: boolean }) {
       <span>
         {filtered
           ? "Set the type, tag, and status back to All to see everything else."
-          : "Be the first — say what you'd like changed in the box above."}
+          : "Be the first. Say what you'd like changed in the box above."}
       </span>
     </EmptyRow>
   )
@@ -1119,6 +1119,7 @@ export function FeedbackModal({
                                             {editingCommentId === comment.id ? (
                                               <div className="space-y-2">
                                                 <Textarea
+                                                  aria-label="Edit comment"
                                                   value={editingCommentMessage}
                                                   onChange={(event) =>
                                                     setEditingCommentMessage(

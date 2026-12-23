@@ -468,6 +468,10 @@ member sees Mark all read on its own rather than links that would bounce them
 back. There is no separate member-facing history page; the admin notifications
 table already is the record.
 
+The button is drawn only while something is unread. With nothing unread it is
+gone rather than greyed out, since a greyed-out button gives no reason, and
+Settings stays at the right end of the footer either way.
+
 ## A notification row says everything on hover
 
 **The whole of a row is on the row's own `title`**, so hovering anywhere on it
@@ -488,3 +492,31 @@ copy.
 
 Tyler asked for this on 3 October 2026, looking at a trade notice whose figure
 had been cut off mid-sentence.
+
+## Words on screen
+
+These hold for every sentence a person reads in the app: labels, notes,
+toasts, error messages and the words the server sends back.
+
+- **No em dashes and no curly quotes.** A sentence that wanted a long dash is
+  two sentences or takes a comma. A label that joins two things uses a single
+  dash with a space each side. Quotes are straight. Tyler, 11 Oct 2026: "I
+  dont like the em dashes. Scan the codes and replace it with a single dash."
+- **Nothing to show is a single dash, "-".** A table cell, a date and an
+  amount with no value all show the same mark. The date functions in
+  `format-time.ts`, `formatPlanPrice` and `DashboardTable` return it.
+- **The menu down the left is the left menu.** "Sidebar" is the code's word
+  and stays in file names and saved values. The one card that keeps it on
+  screen is Styling's "Sidebar & Top navigation", which Tyler named.
+- **A count picks its noun through `plural`** in `src/lib/format/plural.ts`:
+  `plural(3, "lead")`, `plural(2, "person", "people")`. No screen writes its
+  own `count === 1 ?`.
+- **A recent date leaves the year off.** `formatRecentDay` and
+  `formatRecentDayAndTime` in `src/lib/format/format-time.ts` show "Oct 14"
+  for this year and "Oct 14, 2025" for any other. Lists that are mostly
+  recent use them, and no screen builds its own date format.
+- **An empty list uses `EmptyRow`** from `src/components/shared/feed-card.tsx`,
+  so every "No replies yet." has the same size, colour and room around it.
+- **A hover note is the shared `Tooltip`**, never the browser's own `title`.
+  Some older ones are still `title`. They are listed in the Shell's task
+  "Polish Shell 23 Dec".

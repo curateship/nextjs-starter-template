@@ -5,7 +5,7 @@ import type { TableHeaderColumn } from "@/components/shared/sortable-table-heade
 import { TableCell } from "@/components/ui/table"
 import type { AutomationRunItem } from "@/lib/api/automations/automation-runs"
 import { automationRunStatusLabel, type AutomationRunStatus } from "@/lib/automations/run"
-import { formatDateTime } from "@/lib/format/format-time"
+import { formatDateTime, formatRecentDayAndTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 
 type Column = "run" | "flow" | "who" | "progress" | "status" | "step" | "deadline" | "steps"
@@ -18,22 +18,6 @@ const STATUS_DOT: Record<AutomationRunStatus, string> = {
   failed: "bg-red-500",
   rejected: "bg-muted-foreground/40",
   canceled: "bg-muted-foreground/40",
-}
-
-const THIS_YEAR = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
-const OTHER_YEAR = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-})
-
-/** "Aug 11, 2:14 PM", with the year only when it is not this one. */
-function runTime(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ""
-  return (date.getFullYear() === new Date().getFullYear() ? THIS_YEAR : OTHER_YEAR).format(date)
 }
 
 /** Who a run was about, in a table cell. */
@@ -123,7 +107,7 @@ export function RunsTable({
     >
       {runs.map((run) => {
         const status = automationRunStatusLabel(run.status, run.approval_decision)
-        const line = `${runTime(run.started_at)} · ${status}`
+        const line = `${formatRecentDayAndTime(run.started_at)} · ${status}`
         return (
           <CrmTableRow
             key={run.id}

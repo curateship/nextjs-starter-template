@@ -237,7 +237,7 @@ export function ModalPreview({ modal }: { modal: ShellModalStyling }) {
           <div data-slot="dialog-header" className="flex flex-col gap-1 text-left">
             <div className="text-base leading-none font-medium">Admin</div>
             <div className="text-sm text-muted-foreground">
-              A sidebar link.
+              A left menu link.
             </div>
           </div>
           {/* Two cards drawn as cards: a heading and the fields inside, so the

@@ -26,9 +26,9 @@ describe("Member tag node", () => {
   })
 
   it("describes both changes plainly", () => {
-    expect(memberTagWording("add", "beta")).toBe("Add the “beta” tag")
+    expect(memberTagWording("add", "beta")).toBe("Add the \"beta\" tag")
     expect(memberTagWording("remove", "at-risk")).toBe(
-      "Remove the “at-risk” tag"
+      "Remove the \"at-risk\" tag"
     )
   })
 })

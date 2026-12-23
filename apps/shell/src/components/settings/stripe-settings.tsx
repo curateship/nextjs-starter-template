@@ -241,7 +241,7 @@ export function StripeSettings() {
             ) : null}
           </span>
         }
-        description="Payment processing for plans and subscriptions. Two full sets of keys — live and sandbox — and one switch saying which set the app charges through. Secrets are scrambled before they are stored and never leave the server."
+        description="Payment processing for plans and subscriptions. Two full sets of keys, live and sandbox, and one switch saying which set the app charges through. Secrets are scrambled before they are stored and never leave the server."
         contentClassName="space-y-6"
       >
         {loaded.error ? (
@@ -262,7 +262,7 @@ export function StripeSettings() {
                   saveStripeUseSandbox(checked)
                 )
               }
-              label="Use sandbox keys — test payments that move no real money"
+              label="Use sandbox keys - test payments that move no real money"
             />
 
             {SECTIONS.map((section) => (

@@ -323,7 +323,7 @@ describe("running a flow", () => {
     expect(detail?.status).toBe("completed")
     expect(detail?.steps).toHaveLength(2)
     expect(detail?.steps[0].summary).toBe(
-      "Did nothing — this is a stand-in step."
+      "Did nothing. This is a stand-in step."
     )
     expect(detail?.finishedAt).not.toBeNull()
   })

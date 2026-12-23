@@ -203,7 +203,7 @@ links does not change the other role's links.
 - Each card's reset is a quiet button at the right of its heading: Reset to
   defaults on a sidebar, Reset on a top right menu. Each asks first.
 - Top left shows and Top left max items sit in a light grey box at the top of
-  Your sidebar.
+  Your left menu.
 - A sidebar section is a bordered box, 12px from the next. Its grey heading
   row has the grip, the name in small capitals (typed in place), Add link and
   a bin. Then one row per link: the grip, its icon on a grey tile, the name,
@@ -231,21 +231,28 @@ links does not change the other role's links.
   sidebar elements not full width").
 
 Top left shows and Top left max items sit side by side at the top of Your
-sidebar on the Platform tab. The Members tab has its own Top
-left shows at the top of Member sidebar, because admins and members choose
-separately (Tyler, 13 Oct 2026). The three choices are Sidebar links (the
+left menu on the Platform tab. The Members tab has its own Top
+left shows at the top of Member left menu, because admins and members choose
+separately (Tyler, 13 Oct 2026). The three choices are Left menu links (the
 default), Breadcrumb and Shortcuts. `../ui/app-shell-and-navigation.md`
 describes what each one draws.
 
+On screen the menu down the left is always called the left menu: Your left
+menu, Member left menu, Left menu links, "Reset this left menu?". One card
+keeps the other word, Styling's "Sidebar & Top navigation", because Tyler
+named that card himself on 11 Nov 2026. Stored values keep the old word too
+(`sidebar` is still the saved name of the Left menu links choice), so nothing
+saved had to change.
+
 Top left max items controls how many links appear in the standard signed-in
 header before the remaining links move into the vertical three-dot menu. It
-applies to Sidebar links and Shortcuts, and is one number for admins and
+applies to Left menu links and Shortcuts, and is one number for admins and
 members. Choices are Show all, 3, 4, 5, 6, 7, and 8. Show all remains the
 default for an installation with no saved limit. Phones keep their compact
 navigation menu, and an app-owned replacement header controls its own contents.
 
 Top left shortcuts is its own card on the Platform tab, between
-Your sidebar and Your top right menu. It edits the one list both admins and
+Your left menu and Your top right menu. It edits the one list both admins and
 members see when their choice is Shortcuts. It works like the top right menu
 editor: drag a chip to reorder, "+ Add" adds a link and opens its window
 (icon, name and page), the switch turns a link off and leaves it in the
@@ -253,7 +260,7 @@ editor with a Hidden pill, and the trash can deletes it after asking. A link
 with no name or no page stays out of the header until it has both.
 
 All of these are app-wide and live in the global settings row, so no migration
-was needed. A row saved before they existed reads as Sidebar links for both
+was needed. A row saved before they existed reads as Left menu links for both
 roles and no shortcuts. A settings tab left open from before they existed
 saves without them, and the server keeps the saved values instead of wiping
 them. Changes use the existing automatic save and survive a reload.

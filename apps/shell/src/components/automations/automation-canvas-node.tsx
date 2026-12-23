@@ -12,6 +12,7 @@ import {
   automationNodeName,
   isSupportedNode,
 } from "@/lib/automations/node-registry"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { focusRing } from "@/lib/layout/focus-ring"
 
@@ -104,9 +105,12 @@ export function AutomationCanvasNode({
         </span>
         <span className="min-w-0 flex-1 overflow-hidden">
           <span className="flex items-center gap-1.5 text-xs font-semibold">
-            <span className="truncate" title={automationNodeName(node)}>
-              {automationNodeName(node)}
-            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="truncate">{automationNodeName(node)}</span>
+              </TooltipTrigger>
+              <TooltipContent>{automationNodeName(node)}</TooltipContent>
+            </Tooltip>
             {invalid ? (
               <AlertCircleIcon
                 aria-label="Node has a validation error"
@@ -114,12 +118,14 @@ export function AutomationCanvasNode({
               />
             ) : null}
           </span>
-          <span
-            className="mt-0.5 line-clamp-2 text-[10px] leading-4 text-muted-foreground"
-            title={automationNodeDescription(node)}
-          >
-            {automationNodeDescription(node)}
-          </span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="mt-0.5 line-clamp-2 text-[10px] leading-4 text-muted-foreground">
+                {automationNodeDescription(node)}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64">{automationNodeDescription(node)}</TooltipContent>
+          </Tooltip>
         </span>
       </div>
 

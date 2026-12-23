@@ -18,7 +18,7 @@ import { EmptyChart, LegendDot } from "@/components/shared/dashboard/chart-card"
 import { DailyBarChart } from "@/components/shared/dashboard/daily-bar-chart"
 import { SortableTableHeader, type SortableColumn } from "@/components/shared/sortable-table-header"
 import type { ChartConfig } from "@/components/ui/chart"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
 import type { OverviewFigures } from "@/lib/admin-dashboard/overview-figures"
 import {
@@ -286,32 +286,39 @@ function PersonTable({ rows }: { rows: PersonRow[] }) {
   }
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
-      <Table containerClassName="min-h-0 flex-1 overflow-auto">
-        <SortableTableHeader columns={personColumns} sort={sort} direction={direction} onSort={toggleSort} />
-        <TableBody>
-          {sorted.map((row) => (
-            <TableRow key={row.key}>
-              <TableCell column="main">
-                <MemberName userId={row.userId} name={row.name} className="text-sm" />
-                {row.email ? <span className="block truncate text-xs text-muted-foreground">{row.email}</span> : null}
-              </TableCell>
-              <TableCell column="meta">{formatMoney(row.aiCostCents)}</TableCell>
-              <TableCell column="mutedMeta" className="hidden @2xl:table-cell">
-                {row.aiCalls.toLocaleString()}
-              </TableCell>
-              <TableCell column="mutedMeta" className="hidden @4xl:table-cell">
-                {formatAllowance(row)}
-              </TableCell>
-              <TableCell column="meta" className="hidden tabular-nums @sm:table-cell">
-                {row.units.toLocaleString()}
-              </TableCell>
-              <TableCell column="mutedMeta" className="hidden @3xl:table-cell">
-                {formatDate(new Date(row.lastUsedAt))}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      {/* The shared scroll area is the one scrolling box, as in
+          `DashboardTable`: the table's own box stops scrolling, and the
+          headings stick to the top with a fill of their own so rows do not
+          show through them. */}
+      <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
+        <Table containerClassName="overflow-visible [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-muted">
+          <SortableTableHeader columns={personColumns} sort={sort} direction={direction} onSort={toggleSort} />
+          <TableBody>
+            {sorted.map((row) => (
+              <TableRow key={row.key}>
+                <TableCell column="main">
+                  <MemberName userId={row.userId} name={row.name} className="text-sm" />
+                  {row.email ? <span className="block truncate text-xs text-muted-foreground">{row.email}</span> : null}
+                </TableCell>
+                <TableCell column="meta">{formatMoney(row.aiCostCents)}</TableCell>
+                <TableCell column="mutedMeta" className="hidden @2xl:table-cell">
+                  {row.aiCalls.toLocaleString()}
+                </TableCell>
+                <TableCell column="mutedMeta" className="hidden @4xl:table-cell">
+                  {formatAllowance(row)}
+                </TableCell>
+                <TableCell column="meta" className="hidden tabular-nums @sm:table-cell">
+                  {row.units.toLocaleString()}
+                </TableCell>
+                <TableCell column="mutedMeta" className="hidden @3xl:table-cell">
+                  {formatDate(new Date(row.lastUsedAt))}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <ScrollBar orientation="horizontal" />
+      </ScrollArea>
     </div>
   )
 }

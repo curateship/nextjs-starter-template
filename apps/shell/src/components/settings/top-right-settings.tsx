@@ -54,6 +54,7 @@ import {
   type ShellTopRightLink,
   type ShellTopRightNavigationItem,
 } from "@/lib/custom-shell"
+import { plural } from "@/lib/format/plural"
 
 type TopRightSettingsProps = {
   /** The row being edited — the admin's own, or the one members get. */
@@ -154,7 +155,7 @@ function SortableFixedChip({
       ) : null}
       {cogLinks?.links.length ? (
         <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-          {cogLinks.links.length} {cogLinks.links.length === 1 ? "link" : "links"}
+          {cogLinks.links.length} {plural(cogLinks.links.length, "link")}
         </span>
       ) : null}
     </>

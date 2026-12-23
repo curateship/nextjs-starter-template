@@ -158,7 +158,7 @@ export function AiSettings() {
       <CollapsibleSettingsCard
         storageId="ai-keys"
         title="AI provider keys"
-        description="One key per provider, used by every AI feature in this app. Pasting a key saves it by itself — scrambled, and it never leaves the server."
+        description="One key per provider, used by every AI feature in this app. Pasting a key saves it by itself, scrambled, and it never leaves the server."
         contentClassName="space-y-6"
       >
         {loaded.error ? (
@@ -247,18 +247,18 @@ export function AiSettings() {
 function testMessage(verdict: AiKeyTestResult, name: string) {
   switch (verdict.result) {
     case "ok":
-      return `It works — ${name} accepted the key.`
+      return `It works. ${name} accepted the key.`
     case "rejected":
       return verdict.reason
         ? `${name} rejected this key: ${verdict.reason}`
         : `${name} rejected this key. Check it was copied in full.`
     case "slow":
-      return `${name} took longer than ${verdict.seconds} seconds to answer, so the test stopped waiting. That is usually ${name} being busy, not the key — try again in a few minutes.`
+      return `${name} took longer than ${verdict.seconds} seconds to answer, so the test stopped waiting. That is usually ${name} being busy, not the key. Try again in a few minutes.`
     case "unreachable":
       return `${name} could not be reached. Check the server's internet connection and try again.`
     case "error":
       return verdict.reason
         ? `${name} answered with an error (HTTP ${verdict.status}): ${verdict.reason}`
-        : `${name} answered with an error (HTTP ${verdict.status}). The key may still be fine — try again in a minute.`
+        : `${name} answered with an error (HTTP ${verdict.status}). The key may still be fine. Try again in a minute.`
   }
 }

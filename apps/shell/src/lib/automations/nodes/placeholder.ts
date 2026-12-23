@@ -22,7 +22,7 @@ export const placeholderNode = defineNode({
   name: () => "Placeholder step",
   description: (settings) => {
     const note = typeof settings.note === "string" ? settings.note.trim() : ""
-    return note || "Does nothing yet — a stand-in while real nodes are built."
+    return note || "Does nothing yet. It is a stand-in while real nodes are built."
   },
   icon: SquareDashedIcon,
   outputPorts: [{ id: "then", label: "Then" }],

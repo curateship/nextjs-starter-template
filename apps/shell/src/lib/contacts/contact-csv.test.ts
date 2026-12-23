@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   guessImportField,
+  isCsvFileName,
   parseCsv,
   readImportRows,
 } from "@/lib/contacts/contact-csv"
@@ -78,5 +79,18 @@ describe("readImportRows", () => {
       lastName: "King Lovelace",
       tags: ["imported"],
     })
+  })
+})
+
+describe("isCsvFileName", () => {
+  it("takes a CSV whatever the case of its ending", () => {
+    expect(isCsvFileName("leads.csv")).toBe(true)
+    expect(isCsvFileName("Leads Export.CSV ")).toBe(true)
+  })
+
+  it("turns away a spreadsheet and a file that only mentions csv", () => {
+    expect(isCsvFileName("leads.xlsx")).toBe(false)
+    expect(isCsvFileName("leads.csv.zip")).toBe(false)
+    expect(isCsvFileName("csv")).toBe(false)
   })
 })

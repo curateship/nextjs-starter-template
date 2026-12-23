@@ -89,6 +89,10 @@ shell's own pieces, as the newsletter panel is (Tyler, 16 Nov 2026:
     its Statistics card. Recent sends and each day's count are read when the
     email is opened. So a send that happens while the panel is open shows
     the next time the sequence is opened. Test runs are never counted.
+  - **A failed read says so.** If the numbers cannot be read, the Statistics
+    card shows the reason and a Try again button in place of the tiles, and
+    Try again reads them again without reloading the sequence. Before, a
+    failed read looked the same as a sequence nobody had been sent.
   - **The parts are the newsletter's own** (`send-summary-parts.tsx` in
     `src/components/broadcasts/`), so a change to one summary's look changes
     both. The email's sends are read by `listSequenceEmailDeliveries` and

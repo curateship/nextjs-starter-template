@@ -118,7 +118,7 @@ export function AutomationDeliveryHistory({
         {page.clicked} clicked
       </p>
       <p className="text-xs text-muted-foreground">
-        Opens are estimates — many inboxes hide them or load them automatically.
+        Opens are estimates, because many inboxes hide them or load them automatically.
       </p>
       <Button
         type="button"

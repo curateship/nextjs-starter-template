@@ -22,3 +22,18 @@ export function searchSnippet(text: string, query: string): string {
   const end = Math.min(words.length, start + SNIPPET_LENGTH)
   return `${start > 0 ? "…" : ""}${words.slice(start, end).trim()}${end < words.length ? "…" : ""}`
 }
+
+/** The longest search word the browser tab shows before it is cut. */
+const TAB_QUERY_MAX = 60
+
+/**
+ * The Search page's name in the browser tab: the word searched and then
+ * "Search", so two search tabs can be told apart. A long word is cut, since a
+ * tab has room for a few words at most.
+ */
+export function siteSearchTabTitle(query: string | undefined): string {
+  const word = query?.trim()
+  if (!word) return "Search"
+  const shown = word.length > TAB_QUERY_MAX ? `${word.slice(0, TAB_QUERY_MAX).trimEnd()}…` : word
+  return `${shown} · Search`
+}

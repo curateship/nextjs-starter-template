@@ -80,7 +80,7 @@ export function TopLeftShortcutsSettings({
       <CollapsibleSettingsCard
         storageId="top-left-shortcuts"
         title="Top left shortcuts"
-        description="The links the top left shows, in this order on every page, when Top left shows is set to Shortcuts. Members see the same list, minus any admin page. With nothing to show, the top left falls back to Sidebar links."
+        description="The links the top left shows, in this order on every page, when Top left shows is set to Shortcuts. Members see the same list, minus any admin page. With nothing to show, the top left falls back to Left menu links."
       >
         <DndContext
           id="custom-shell-top-left-shortcuts"

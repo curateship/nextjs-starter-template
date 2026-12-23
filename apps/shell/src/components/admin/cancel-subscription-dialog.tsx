@@ -112,7 +112,7 @@ export function CancelSubscriptionDialog({
                 <SelectContent>
                   <SelectItem value="period_end">
                     {endDate
-                      ? `When the paid period ends — ${endDate}`
+                      ? `When the paid period ends - ${endDate}`
                       : "When the paid period ends"}
                   </SelectItem>
                   <SelectItem value="immediate">Right now</SelectItem>
@@ -137,13 +137,13 @@ function describeCancel(
   if (!account) return null
 
   if (granted) {
-    return `${account.name} is on ${account.planName} because an admin granted it — nobody is billed for it. Ending it puts them back on the free plan right away. They will be told by email and in the app.`
+    return `${account.name} is on ${account.planName} because an admin granted it, so nobody is billed for it. Ending it puts them back on the free plan right away. They will be told by email and in the app.`
   }
   if (alreadyEnding) {
-    return `This plan is already set to end${endDate ? ` on ${endDate}` : ""} and will not renew. Cancelling here ends it right now instead. Nothing is refunded by this — money already paid stays paid unless you refund it separately in Stripe. They will be told by email and in the app.`
+    return `This plan is already set to end${endDate ? ` on ${endDate}` : ""} and will not renew. Cancelling here ends it right now instead. Nothing is refunded by this. Money already paid stays paid unless you refund it separately in Stripe. They will be told by email and in the app.`
   }
   if (mode === "immediate") {
-    return `${account.name} loses ${account.planName} right away. Nothing is refunded by this — money already paid stays paid unless you refund it separately in Stripe. They will be told by email and in the app.`
+    return `${account.name} loses ${account.planName} right away. Nothing is refunded by this. Money already paid stays paid unless you refund it separately in Stripe. They will be told by email and in the app.`
   }
   return `${account.name} keeps ${account.planName} until ${endDate ?? "the end of the period they already paid for"}, and is not charged again after that. They will be told by email and in the app.`
 }

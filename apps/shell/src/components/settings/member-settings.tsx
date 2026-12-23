@@ -31,14 +31,14 @@ export function MemberSettings({
       onSaveConfig={onSaveConfig}
       card={{
         storageId: "member-sidebar",
-        title: "Member sidebar",
+        title: "Member left menu",
         description:
-          "The links every member sees, in the order you put them. Your own sidebar is on the Platform tab and is not affected.",
+          "The links every member sees, in the order you put them. Your own left menu is on the Platform tab and is not affected.",
       }}
       reset={{
-        label: "Reset member sidebar",
+        label: "Reset member left menu",
         description:
-          "Every section and link members can see is deleted, and the starting set is put back. Your own sidebar is not touched. This cannot be undone.",
+          "Every section and link members can see is deleted, and the starting set is put back. Your own left menu is not touched. This cannot be undone.",
         onReset: () =>
           onConfigChange({
             ...config,

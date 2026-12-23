@@ -253,6 +253,13 @@ Public search reads visible written pages and any search results supplied by the
 app. It performs simple text matching and returns at most 40 results. Search
 must apply the same visibility rule as opening the result.
 
+On the Search page the whole result card opens the result, not only its
+title. The title is still the one link, stretched over the card, so Tab
+stops once per result and a middle click opens a new tab. The browser tab
+names the word searched ("pasta · Search", cut at 60 characters), so two
+search tabs can be told apart, and a search that finds nothing repeats the
+word: Nothing matches "pasta". Try a different word or phrase.
+
 Public SEO settings hold a home-page title, a home-page description, title and
 description templates for written pages, a default description for pages
 without one, and a default share image. A written-page template accepts

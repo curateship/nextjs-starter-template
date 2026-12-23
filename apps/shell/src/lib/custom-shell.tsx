@@ -633,7 +633,7 @@ export type ShellTopLeftMode = (typeof TOP_LEFT_MODES)[number]
 export const DEFAULT_TOP_LEFT_MODE: ShellTopLeftMode = "sidebar"
 
 export const topLeftModeLabels: Record<ShellTopLeftMode, string> = {
-  sidebar: "Sidebar links",
+  sidebar: "Left menu links",
   breadcrumb: "Breadcrumb",
   shortcuts: "Shortcuts",
 }

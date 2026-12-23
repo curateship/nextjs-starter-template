@@ -64,7 +64,7 @@ export function SecuritySettings({
           onCheckedChange={(passkeySignIn) =>
             onConfigChange({ ...config, passkeySignIn })
           }
-          label="Offer “Sign in with a passkey”"
+          label={'Offer "Sign in with a passkey"'}
           hint="Off, the sign-in page has no passkey button and Account → Security has no Passkeys card. Passkeys people already added are kept, and work again the moment this is back on."
         />
       </CollapsibleSettingsCard>
@@ -91,7 +91,7 @@ export function SecuritySettings({
         <SettingsSelectRow
           id="session-idle"
           label="Sign out inactive people"
-          hint="How long someone can be away before they are signed out. Using the app — opening pages, clicking around — counts as being here."
+          hint="How long someone can be away before they are signed out. Using the app, such as opening pages and clicking around, counts as being here."
           value={String(policy.idleMinutes)}
           options={SESSION_IDLE_MINUTE_OPTIONS.map(String)}
           optionLabel={(minutes) => idleLabel(Number(minutes))}
@@ -110,7 +110,7 @@ export function SecuritySettings({
           if (!open) setPending(null)
         }}
         title="Tighten session limits?"
-        description="Anyone already past the new limit is signed out the moment you confirm — including you, if your own sign-in is past it. Everyone else stays signed in and is signed out when they reach it."
+        description="Anyone already past the new limit is signed out the moment you confirm. That includes you, if your own sign-in is past it. Everyone else stays signed in and is signed out when they reach it."
         confirmLabel="Apply session limits"
         loading={sessionPolicyBusy}
         onConfirm={() => {
@@ -130,7 +130,7 @@ function tightens(current: number, next: number) {
 }
 
 function maxAgeLabel(days: number) {
-  if (days === 0) return "Never — people stay signed in"
+  if (days === 0) return "Never - people stay signed in"
   if (days === 365) return "After 1 year"
   return `After ${days} ${plural(days, "day", "days")}`
 }

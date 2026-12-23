@@ -506,6 +506,18 @@ subject shown on screen is always the one the mail actually arrived with.
 
 ## Answering
 
+**Send and Send later answer an empty click.** They are never greyed out
+for an empty box: clicking either with nothing written shows "Write a reply
+first." and puts the cursor in the box, and Send later does not open its
+menu. They are greyed out only while a file is going up or the reply is
+being sent.
+
+**A box that is full says so.** A reply, a new email and the note on a
+forward each stop taking letters at their limit (20,000 characters for a
+message, 5,000 for a forward's note). A long paste is cut there, and a line
+under the box says "Cut at 20,000 characters, the most one email can carry."
+The line is `CutAtLimitNote` in `src/components/crm/cut-at-limit-note.tsx`.
+
 The reply box is a plain box, not the newsletter's block editor. A reply is a
 person typing, so it goes out with no blocks, no branding frame and **no
 unsubscribe footer**. That footer belongs on a newsletter; offering to
@@ -784,7 +796,11 @@ a misclick that quietly stopped a real customer's mail is the failure this
 whole design is shaped around. The note it writes is "Blocked from the conversation", so the settings
 list says where the block came from.
 
-**Unblocking is one press and reopens nothing.** The next message from that
+**Unblocking asks first and reopens nothing.** Clicking the bin on a row in
+Settings → Email → Blocked senders opens a question that names the address,
+"Unblock sales@example.com?", because the bin deletes the saved row and every
+other delete in Settings asks (Tyler, 23 Dec 2026, picking "Unblock asks
+first"). After Unblock, the next message from that
 address lands in the inbox; the mail that was blocked stays where it was put.
 Reopening a month of spam somebody has already dealt with is not what
 unblocking one address is asking for.
@@ -1178,6 +1194,10 @@ pictures, video and sound). The picked files show above the buttons with an
 ×. Up to 10 files and 10 MB in all, because Resend takes files as base64
 inside the request, which grows them by a third.
 
+- **One file too many says so.** Picking a file from the media library when
+  the reply already carries the most it can shows the same sentence the
+  computer's file picker shows, with "That one was not added." A file that is
+  already on the reply is skipped without a word.
 - **A file from the computer goes up the moment it is picked**, any kind, and
   the paperclip turns into a spinner while it does. Send and Send later wait
   until it is up, so a reply never goes without a file that was picked for

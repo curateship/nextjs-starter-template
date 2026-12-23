@@ -208,7 +208,7 @@ describe("Wait", () => {
       "sam (sam@example.test) was let in from the segment.",
       waiting?.summary,
       "Finished waiting.",
-      "Did nothing — this is a stand-in step.",
+      "Did nothing. This is a stand-in step.",
     ])
   })
 
@@ -245,7 +245,7 @@ describe("Wait", () => {
     expect(summaries.at(-1)).toBe(
       'Clicked a link in "I built a timer that keeps you company", so the rest of this flow stopped.'
     )
-    expect(summaries).not.toContain("Did nothing — this is a stand-in step.")
+    expect(summaries).not.toContain("Did nothing. This is a stand-in step.")
   })
 
   it("carries on after a click when the switch is off", async () => {
@@ -266,7 +266,7 @@ describe("Wait", () => {
     await wakeUp(run.id)
     await runAutomationTick(database)
     const summaries = (await stepsOf(run.id)).map((step) => step.summary)
-    expect(summaries.at(-1)).toBe("Did nothing — this is a stand-in step.")
+    expect(summaries.at(-1)).toBe("Did nothing. This is a stand-in step.")
   })
 
   it("stops everyone at their next wait once the flow is switched off", async () => {

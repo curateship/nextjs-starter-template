@@ -20,7 +20,7 @@ export const getStorageErrorMessage = createErrorMessage(
   {
     FORBIDDEN: "Only an admin can change where files are stored.",
     ENCRYPTION_NOT_CONFIGURED:
-      "The server can't store the secret yet: its CUSTOM_SHELL_SECRET_ENCRYPTION_KEY setting is missing. Nothing was saved — secrets are never stored unscrambled.",
+      "The server can't store the secret yet: its CUSTOM_SHELL_SECRET_ENCRYPTION_KEY setting is missing. Nothing was saved, because secrets are never stored unscrambled.",
     SECRET_UNREADABLE:
       "The saved secret access key can't be read back because the server's scrambling secret changed. Paste it again to fix it.",
     NO_SECRET: "Paste the secret access key before testing.",

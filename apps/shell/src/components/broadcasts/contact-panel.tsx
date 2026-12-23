@@ -53,7 +53,7 @@ import {
   type ContactSegmentStatus,
   type SegmentKind,
 } from "@/lib/contacts/contact-segments"
-import { formatDate } from "@/lib/format/format-time"
+import { formatDate, formatRecentDay } from "@/lib/format/format-time"
 import { quoteOneLine } from "@/lib/format/quote-text"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -313,24 +313,29 @@ function OpenContact({
               {detail.hasMore || historyPage > 1 ? (
                 <div className="flex items-center gap-2 border-t pt-3">
                   <span className="flex-1 text-xs text-muted-foreground">Page {historyPage}</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={historyPage === 1}
-                    onClick={() => setHistoryPage((current) => Math.max(1, current - 1))}
-                  >
-                    Newer
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!detail.hasMore}
-                    onClick={() => setHistoryPage((current) => current + 1)}
-                  >
-                    Older
-                  </Button>
+                  {/* Each button is drawn only when it has a page to go to,
+                      never greyed out at an end. The row is only drawn when
+                      one of them is, so it keeps its height. */}
+                  {historyPage > 1 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setHistoryPage((current) => Math.max(1, current - 1))}
+                    >
+                      Newer
+                    </Button>
+                  ) : null}
+                  {detail.hasMore ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setHistoryPage((current) => current + 1)}
+                    >
+                      Older
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
             </PanelCard>
@@ -640,7 +645,7 @@ function ActivityList({
             ) : null}
             {entry.error ? <InlineError className="mt-1">{entry.error}</InlineError> : null}
           </span>
-          <span className="pt-0.5 text-xs whitespace-nowrap text-muted-foreground">{formatShortDate(entry.at)}</span>
+          <span className="pt-0.5 text-xs whitespace-nowrap text-muted-foreground">{formatRecentDay(entry.at)}</span>
         </li>
       ))}
     </ol>
@@ -653,17 +658,6 @@ function joinedWords(source: string | null): string {
   if (source === "Added by hand") return "Added by hand"
   if (source === CSV_IMPORT_SOURCE) return "Added from a CSV file"
   return `Joined from ${source}`
-}
-
-/** "Oct 14", with the year only when it is not this one. */
-function formatShortDate(iso: string): string {
-  const date = new Date(iso)
-  const thisYear = date.getFullYear() === new Date().getFullYear()
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(thisYear ? {} : { year: "numeric" }),
-  })
 }
 
 function fullName(contact: { firstName: string | null; lastName: string | null }) {

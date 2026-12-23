@@ -53,7 +53,10 @@ export function WidgetGrid({
   const names: WidgetRowName[] = layout.bottom.columns > 0 ? ["top", "bottom"] : ["top"]
   const rows = names.map((name) => ({ name, ...layout[name] }))
   return (
-    <div className="@container min-h-0 flex-1 overflow-y-auto @3xl:overflow-hidden">
+    // Stacked on a narrow dashboard, the cards scroll in the shared scroll
+    // area. Wide, the grid is exactly the box's height, so nothing scrolls:
+    // the viewport's inner box is given the height for `h-full` to read.
+    <ScrollArea className="@container min-h-0 flex-1" viewportClassName="@3xl:[&>div]:h-full">
       <div
         style={{ gap: pageGutter }}
         className={cn(
@@ -89,7 +92,7 @@ export function WidgetGrid({
           </div>
         ))}
       </div>
-    </div>
+    </ScrollArea>
   )
 }
 

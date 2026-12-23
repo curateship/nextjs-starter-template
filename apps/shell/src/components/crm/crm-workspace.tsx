@@ -29,6 +29,7 @@ import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { STREAM_NUDGE_EVENT } from "@/lib/hooks/use-notification-stream"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { plural } from "@/lib/format/plural"
 
 /**
  * The CRM's Inbox section, in the Admin 3 panel design (7 Nov 2026,
@@ -430,7 +431,7 @@ export function CrmWorkspace({
         open={markAllAsk}
         onOpenChange={(open) => (open ? undefined : setMarkAllAsk(false))}
         destructive={false}
-        title={`Mark ${page.unreadInView.toLocaleString()} ${page.unreadInView === 1 ? "conversation" : "conversations"} read?`}
+        title={`Mark ${page.unreadInView.toLocaleString()} ${plural(page.unreadInView, "conversation")} read?`}
         description="Every unread conversation this search, filter and view match, including the ones not loaded yet. Mail that arrived after the list was drawn stays unread."
         confirmLabel="Mark them read"
         loading={markingAll}

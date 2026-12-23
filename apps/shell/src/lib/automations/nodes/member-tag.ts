@@ -14,7 +14,7 @@ export type MemberTagMode = (typeof MEMBER_TAG_MODES)[number]
 
 export function memberTagWording(mode: MemberTagMode, tag: string): string {
   const verb = mode === "add" ? "Add" : "Remove"
-  return tag ? `${verb} the “${tag}” tag` : `${verb} a tag not chosen yet`
+  return tag ? `${verb} the "${tag}" tag` : `${verb} a tag not chosen yet`
 }
 
 export const memberTagNode = defineNode({

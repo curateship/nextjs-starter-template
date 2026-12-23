@@ -54,7 +54,7 @@ export function subdomainProblem(value: string): string | null {
     return "An address can use lowercase letters, numbers and hyphens, and has to start and end with a letter or number."
   }
   if ((RESERVED_SUBDOMAINS as readonly string[]).includes(subdomain)) {
-    return `“${subdomain}” is kept for the app itself. Please pick another address.`
+    return `"${subdomain}" is kept for the app itself. Please pick another address.`
   }
 
   return null

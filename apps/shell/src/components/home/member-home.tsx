@@ -13,6 +13,7 @@ import { CardTop, EmptyRow, FeedCard } from "@/components/shared/feed-card"
 import { NotificationRow } from "@/components/shared/notification-row"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   markNotificationRead,
   type NotificationItem,
@@ -190,9 +191,12 @@ function FeedbackCard({
               )}
               onClick={() => onOpenThread(item.id)}
             >
-              <p className="line-clamp-2 text-sm" title={item.message}>
-                {item.message}
-              </p>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <p className="line-clamp-2 text-sm">{item.message}</p>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-80">{item.message}</TooltipContent>
+              </Tooltip>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <Badge variant="outline" className="font-normal">
                   {feedbackTypeLabels[item.type]}

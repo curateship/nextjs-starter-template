@@ -20,6 +20,7 @@ import {
   TableRow,
   TableSurface,
 } from "@/components/ui/table"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   getAiErrorMessage,
   loadMyAiUsage,
@@ -141,7 +142,7 @@ function AllowanceReading({ usage }: { usage: MyAiUsage }) {
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm">Spent this month</span>
         <span className="text-sm font-medium tabular-nums">
-          {formatMoney(usage.spentCents)} — no monthly limit on this account
+          {formatMoney(usage.spentCents)}, no monthly limit on this account
         </span>
       </div>
     )
@@ -238,9 +239,12 @@ function RecentCallsTable({ recent }: { recent: MyAiRecentCall[] }) {
                   </span>
                 </TableCell>
                 <TableCell column="mutedMeta" className="hidden sm:table-cell">
-                  <span className="block max-w-40 truncate" title={call.model}>
-                    {call.model}
-                  </span>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="block max-w-40 truncate">{call.model}</span>
+                    </TooltipTrigger>
+                    <TooltipContent>{call.model}</TooltipContent>
+                  </Tooltip>
                 </TableCell>
                 <TableCell column="meta" className="text-right tabular-nums">
                   {formatMoney(call.costCents)}

@@ -29,7 +29,7 @@ export const getStripeSettingsErrorMessage = createErrorMessage(
   {
     FORBIDDEN: "Only an admin can manage Stripe settings.",
     ENCRYPTION_NOT_CONFIGURED:
-      "The server can't store keys yet: its CUSTOM_SHELL_SECRET_ENCRYPTION_KEY setting is missing. Nothing was saved — keys are never stored unscrambled.",
+      "The server can't store keys yet: its CUSTOM_SHELL_SECRET_ENCRYPTION_KEY setting is missing. Nothing was saved, because keys are never stored unscrambled.",
     SECRET_UNREADABLE:
       "The saved key can't be read back because the server's scrambling secret changed. Paste the key again to fix it.",
     EMPTY_KEY: "Paste a key before saving.",

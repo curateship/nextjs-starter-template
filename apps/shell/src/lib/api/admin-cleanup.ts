@@ -8,7 +8,7 @@ import { createErrorMessage } from "./error-message"
 
 export const getCleanupErrorMessage = createErrorMessage(
   { FORBIDDEN: "Only an admin can run the cleanup." },
-  "The cleanup could not run. Nothing was deleted — please try again."
+  "The cleanup could not run. Nothing was deleted. Please try again."
 )
 
 /**

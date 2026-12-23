@@ -6,6 +6,7 @@ import { Chip } from "@/components/crm/crm-table"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { EmptyRow } from "@/components/shared/feed-card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Textarea } from "@/components/ui/textarea"
@@ -237,7 +238,7 @@ function OpenThread({
                   </Button>
                 </span>
               ) : replies === null ? null : replies.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No replies yet.</p>
+                <EmptyRow className="py-4">No replies yet.</EmptyRow>
               ) : (
                 <ol className="grid gap-3">
                   {replies.map((reply) => (

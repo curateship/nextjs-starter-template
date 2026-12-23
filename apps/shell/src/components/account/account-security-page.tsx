@@ -479,7 +479,7 @@ function PasskeysCard() {
             <div className="grid gap-2">
               <FieldLabel
                 htmlFor="new-passkey-name"
-                hint="A name to tell your passkeys apart — usually the device it lives on, like “Work laptop”. Left empty, it is saved as “Passkey”."
+                hint={'A name to tell your passkeys apart, usually the device it lives on, like "Work laptop". Left empty, it is saved as "Passkey".'}
               >
                 Name
               </FieldLabel>
@@ -521,7 +521,7 @@ function PasskeysCard() {
         onOpenChange={(open) => {
           if (!open) setPendingRemove(null)
         }}
-        title={`Remove “${shownRemove?.name ?? ""}”?`}
+        title={`Remove "${shownRemove?.name ?? ""}"?`}
         description="This passkey stops working for signing in here. It stays on the device itself until you delete it there, and you can always sign in with your password."
         confirmLabel="Remove passkey"
         loading={removing}
@@ -766,7 +766,7 @@ function describeSelfDeletion(hasPassword: boolean, isPaid: boolean) {
 
   const back = hasPassword
     ? ` Signing in with your password within ${ACCOUNT_RESTORE_DAYS} days brings the account back${planGone}; after that it is deleted for good.`
-    : ` You sign in with Google and have no password, so only an admin can bring the account back${planGone} — ask within ${ACCOUNT_RESTORE_DAYS} days. After that it is deleted for good.`
+    : ` You sign in with Google and have no password, so only an admin can bring the account back${planGone}. Ask within ${ACCOUNT_RESTORE_DAYS} days. After that it is deleted for good.`
 
   return `${locked}${plan}${back}`
 }

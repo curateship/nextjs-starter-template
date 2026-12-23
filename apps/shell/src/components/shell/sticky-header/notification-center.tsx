@@ -702,20 +702,25 @@ export function NotificationCenter({
             and a worded button do not share a 416px row, and the row wrapped to
             two — so the action joins the links instead of widening the tray.
             The two links are admin screens, so a member sees the action alone
-            rather than links that would bounce them back. */}
-        <div className="flex shrink-0 items-center justify-between gap-2 p-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={unreadCount === 0 || markingAll}
-            onClick={() => void markAllAsRead()}
-          >
-            {markingAll ? <Loader2Icon className="size-4 animate-spin" /> : null}
-            Mark all read
-          </Button>
+            rather than links that would bounce them back.
+            With nothing unread the button is not drawn, since a greyed-out
+            one cannot say why. The row keeps a button's height either way, so
+            the tray does not jump when the last notice is read. */}
+        <div className="flex min-h-11 shrink-0 items-center gap-2 p-2">
+          {unreadCount > 0 || markingAll ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={markingAll}
+              onClick={() => void markAllAsRead()}
+            >
+              {markingAll ? <Loader2Icon className="size-4 animate-spin" /> : null}
+              Mark all read
+            </Button>
+          ) : null}
           {canOpenSettings ? (
-            <Button asChild type="button" variant="ghost" size="sm">
+            <Button asChild type="button" variant="ghost" size="sm" className="ml-auto">
               <Link to="/admin/settings" onClick={() => setOpen(false)}>
                 Settings
               </Link>

@@ -70,7 +70,7 @@ const EMAIL_TOKEN: SystemEmailToken = {
 
 const FIRST_NAME_TOKEN: SystemEmailToken = {
   token: "{{firstName}}",
-  description: "The person’s first name, or “there” when no name is available",
+  description: `The person's first name, or "there" when no name is available`,
 }
 
 const RECIPIENT_TOKENS = [FIRST_NAME_TOKEN, EMAIL_TOKEN]
@@ -146,7 +146,7 @@ export const SYSTEM_EMAIL_META: Record<SystemEmailKind, SystemEmailMeta> = {
     whenSent: `Once, when a password sign-up is still unverified ${VERIFICATION_REMINDER_DAYS} days later and an admin next opens the app.`,
     defaults: {
       subject: "Finish setting up your account",
-      heading: "You’re one step away",
+      heading: "You're one step away",
       message:
         "Confirm your email to finish setting up your account. This link expires in {{expires_in}}.",
       action: "Verify email",
@@ -171,7 +171,7 @@ export const SYSTEM_EMAIL_META: Record<SystemEmailKind, SystemEmailMeta> = {
   "password-reset": {
     kind: "password-reset",
     name: "Reset your password",
-    whenSent: "When somebody presses “I forgot my password”.",
+    whenSent: `When somebody presses "I forgot my password".`,
     defaults: {
       subject: "Reset your password",
       heading: "Reset your password",
@@ -212,7 +212,7 @@ export const SYSTEM_EMAIL_META: Record<SystemEmailKind, SystemEmailMeta> = {
       subject: "Your email address is being changed",
       heading: "Is this you?",
       message:
-        "Somebody asked to move this account to {{new_email}}. Nothing has changed yet — it only moves once that address confirms it, and the request expires in {{expires_in}}. If that was you, there is nothing to do.",
+        "Somebody asked to move this account to {{new_email}}. Nothing has changed yet. It only moves once that address confirms it, and the request expires in {{expires_in}}. If that was you, there is nothing to do.",
       action: "This wasn't me",
       closing:
         "If this was not you, use the button. It cancels the change and signs every browser out of the account, so you can reset your password and take it back.",
@@ -238,7 +238,7 @@ export const SYSTEM_EMAIL_META: Record<SystemEmailKind, SystemEmailMeta> = {
         "The account that used this address now uses {{new_email}}, as of {{when}}. Signing in with this address will no longer work.",
       action: "Open the app",
       closing:
-        "If you did not do this, contact support from this address straight away — they can see where the account went and move it back.",
+        "If you did not do this, contact support from this address straight away. They can see where the account went and move it back.",
     },
     tokens: [
       ...RECIPIENT_TOKENS,
@@ -261,7 +261,7 @@ export const SYSTEM_EMAIL_META: Record<SystemEmailKind, SystemEmailMeta> = {
         "This happened on {{when}}, from {{device}}. Every other browser signed in to the account was signed out.",
       action: "Reset your password",
       closing:
-        "If this was not you, reset your password now — that is the fastest way to lock whoever did it out.",
+        "If this was not you, reset your password now. That is the fastest way to lock whoever did it out.",
     },
     tokens: [...RECIPIENT_TOKENS, WHEN_TOKEN, DEVICE_TOKEN],
   },
@@ -314,7 +314,7 @@ export const SYSTEM_EMAIL_META: Record<SystemEmailKind, SystemEmailMeta> = {
       subject: "Set your password",
       heading: "An account was created for you",
       message:
-        "Set a password to start using it. This link expires in {{expires_in}} — if it has, use “Forgot your password?” on the sign-in page to get a fresh one.",
+        `Set a password to start using it. This link expires in {{expires_in}}. If it has, use "Forgot your password?" on the sign-in page to get a fresh one.`,
       action: "Set your password",
       closing: IGNORE_LINE,
     },

@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { CutAtLimitNote } from "@/components/crm/cut-at-limit-note"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -14,6 +15,9 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { forwardConversation, getCrmErrorMessage } from "@/lib/api/crm/inbox"
 import { showErrorToast } from "@/lib/toast/error-toast"
+
+/** The most a note can hold. The server checks the same number. */
+const FORWARD_NOTE_MAX = 5000
 
 /**
  * Forward, from the conversation's ⋮ (CRM task 20): an address, a note of
@@ -83,11 +87,12 @@ export function ForwardDialog({
               id="crm-forward-note"
               rows={4}
               value={note}
-              maxLength={5000}
+              maxLength={FORWARD_NOTE_MAX}
               className="resize-none"
               placeholder="Can you price the gas run on this one?"
               onChange={(event) => setNote(event.target.value)}
             />
+            <CutAtLimitNote length={note.length} limit={FORWARD_NOTE_MAX} holder="one note" />
           </div>
         </form>
         <DialogFooter>

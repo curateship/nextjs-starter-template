@@ -38,6 +38,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { focusRing } from "@/lib/layout/focus-ring"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import {
   cleanWrittenPageBody,
   writtenPageBodyIsEmpty,
@@ -95,6 +96,18 @@ function UrlPopover({
   const [open, setOpen] = React.useState(false)
   const [url, setUrl] = React.useState("")
 
+  // Enter and the button do the same thing. An empty box says what is
+  // missing, since the button is never greyed out over it.
+  const apply = () => {
+    const typed = url.trim()
+    if (!typed) {
+      showErrorToast("Type or paste a link first.")
+      return
+    }
+    onSubmit(typed)
+    setOpen(false)
+  }
+
   return (
     <Popover
       open={open}
@@ -135,9 +148,7 @@ function UrlPopover({
             placeholder="https://example.com"
             onChange={(event) => setUrl(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key !== "Enter" || !url.trim()) return
-              onSubmit(url.trim())
-              setOpen(false)
+              if (event.key === "Enter") apply()
             }}
           />
           <div className="flex justify-end gap-2">
@@ -154,15 +165,7 @@ function UrlPopover({
                 Remove
               </Button>
             ) : null}
-            <Button
-              type="button"
-              size="sm"
-              disabled={!url.trim()}
-              onClick={() => {
-                onSubmit(url.trim())
-                setOpen(false)
-              }}
-            >
+            <Button type="button" size="sm" onClick={apply}>
               {buttonLabel}
             </Button>
           </div>

@@ -224,7 +224,7 @@ const authErrorMessages: Record<string, string> = {
   EMAIL_NO_MAILBOX:
     "We could not find a mail service for that email's domain, so a verification email would never reach you. Please check the address for typos.",
   EMAIL_THROWAWAY:
-    "That looks like a temporary email address. We need one that can receive mail so we can verify your account — please use your everyday address.",
+    "That looks like a temporary email address. We need one that can receive mail so we can verify your account. Please use your everyday address.",
   HUMAN_CHECK_FAILED: HUMAN_CHECK_MESSAGE,
   GOOGLE_SIGN_IN_FAILED:
     "We could not sign you in with Google. Please try again.",

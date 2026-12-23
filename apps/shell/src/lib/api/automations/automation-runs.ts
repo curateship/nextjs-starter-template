@@ -145,7 +145,7 @@ const runErrorMessages: Record<string, string> = {
   REQUIRES_SUBJECT:
     "This flow needs a real member or event to begin. Use Test with one person instead.",
   ALREADY_DECIDED:
-    "That run was already decided — somebody else got there first, or the deadline passed.",
+    "That run was already decided. Somebody else got there first, or the deadline passed.",
   AUTOMATIONS_PAUSED:
     "Every automation is paused right now, so nothing new can be started. Resume them first.",
   FLOW_PAUSED:

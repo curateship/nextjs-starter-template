@@ -213,7 +213,7 @@ function PlanCard({
             <p className="flex items-baseline gap-0.5">
               <span className="text-4xl font-semibold tracking-tight md:text-5xl">
                 {notSoldThisPeriod
-                  ? "—"
+                  ? "-"
                   : formatMoney(priceCents, plan.currency)}
               </span>
               <span className="text-sm font-medium text-muted-foreground">

@@ -21,6 +21,7 @@ import {
 } from "@/lib/crm/crm"
 import type { ReplyDraftUpdate } from "@/lib/crm/reply-drafts"
 import { getCrmErrorMessage, scheduleConversationReply, uploadReplyFile } from "@/lib/api/crm/inbox"
+import { CutAtLimitNote } from "@/components/crm/cut-at-limit-note"
 import { SendLaterButton } from "@/components/crm/send-later"
 import {
   DropdownMenu,
@@ -97,7 +98,7 @@ export function ReplyComposer({
   const uploadPicked = async (picked: File[]) => {
     const room = CRM_REPLY_FILES_MAX - files.length
     if (picked.length > room) {
-      showErrorToast(`A reply carries ${CRM_REPLY_FILES_MAX} files at most. Only the first ${Math.max(0, room)} were added.`)
+      showErrorToast(`${FILES_AT_MOST} Only the first ${Math.max(0, room)} were added.`)
     }
     for (const file of picked.slice(0, Math.max(0, room))) {
       if (file.size > CRM_REPLY_UPLOAD_MAX_BYTES) {
@@ -143,8 +144,17 @@ export function ReplyComposer({
   // would go without it. Send and Send later wait for it.
   const waitingForFiles = uploading > 0
 
+  // Send and Send later stay clickable over an empty box and say what is
+  // missing (Tyler's rule: a button never greys out over an empty field).
+  const refuseEmpty = () => {
+    if (body.trim()) return false
+    showErrorToast("Write a reply first.")
+    boxRef.current?.focus()
+    return true
+  }
+
   const send = () => {
-    if (!body.trim() || held || waitingForFiles) return
+    if (held || waitingForFiles || refuseEmpty()) return
     holdReply(threadId, body.trim(), files)
   }
 
@@ -153,7 +163,7 @@ export function ReplyComposer({
   // them back.
   const [scheduling, setScheduling] = React.useState(false)
   const scheduleFor = async (sendAt: Date) => {
-    if (!body.trim() || scheduling || waitingForFiles) return
+    if (scheduling || waitingForFiles || refuseEmpty()) return
     setScheduling(true)
     try {
       await scheduleConversationReply({
@@ -245,6 +255,7 @@ export function ReplyComposer({
               ))}
             </ul>
           ) : null}
+          <CutAtLimitNote length={body.length} limit={CRM_MAX_BODY_LENGTH} className="px-3 pb-2" />
           {replyFrom ? (
             <p className="truncate px-3 pb-2 text-xs text-muted-foreground">Sent as {replyFrom}</p>
           ) : null}
@@ -322,11 +333,14 @@ export function ReplyComposer({
             onOpenChange={setPicking}
             onSelectMedia={(url) => {
               setPicking(false)
-              changeReplyFiles(threadId, (current) =>
-                current.some((file) => file.kind === "media" && file.url === url) || current.length >= CRM_REPLY_FILES_MAX
-                  ? current
-                  : [...current, { kind: "media", url, name: crmFileNameFromUrl(url) }]
-              )
+              // A file already on the reply is left out without a word,
+              // because nothing was lost. One past the limit says so.
+              if (files.some((file) => file.kind === "media" && file.url === url)) return
+              if (files.length >= CRM_REPLY_FILES_MAX) {
+                showErrorToast(`${FILES_AT_MOST} That one was not added.`)
+                return
+              }
+              changeReplyFiles(threadId, (current) => [...current, { kind: "media", url, name: crmFileNameFromUrl(url) }])
             }}
           />
           <DisabledReason
@@ -337,13 +351,14 @@ export function ReplyComposer({
               type="button"
               size="sm"
               onClick={send}
-              disabled={noAddress || held !== null || scheduling || waitingForFiles || !body.trim() || !canSend}
+              disabled={noAddress || held !== null || scheduling || waitingForFiles || !canSend}
             >
               Send
             </Button>
           </DisabledReason>
           <SendLaterButton
-            disabled={noAddress || held !== null || scheduling || waitingForFiles || !body.trim() || !canSend}
+            disabled={noAddress || held !== null || scheduling || waitingForFiles || !canSend}
+            mayOpen={() => !refuseEmpty()}
             onPick={(sendAt) => void scheduleFor(sendAt)}
           />
         </div>
@@ -351,6 +366,8 @@ export function ReplyComposer({
     </div>
   )
 }
+
+const FILES_AT_MOST = `A reply carries ${CRM_REPLY_FILES_MAX} files at most.`
 
 /** One picked file, told apart from the others however it was picked. */
 function replyFileKey(file: ReplyFile) {
