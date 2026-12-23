@@ -50,6 +50,7 @@ import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABELS, type AccountStatus } from "@/l
 import { accountNameWords, isNetwork, isPhoneAppNetwork, NETWORK_NAMES } from "@/lib/social/networks"
 import { countWords } from "@/lib/social/phone-apps"
 import { readRunsOn, runsOnValue } from "@/lib/social/runs-on"
+import { EmailedCodeCard } from "@/components/social/accounts/emailed-code-card"
 import { showsNumberCard } from "@/lib/phone-numbers/shows-number"
 import { accountAgeText, postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -403,6 +404,8 @@ export function AccountRecord({
           {row.platform === "youtube" ? <YoutubeAccountCard account={row} /> : null}
           {row.platform === "reddit" ? <RedditResultsCard account={row} /> : null}
           {/* Numbers task, part 3: the Get a number box, for a throwaway on a profile or a Wi-Fi phone. */}
+          {/* Emails task 02, part 17: a code the network emailed, while it can still be typed. */}
+          <EmailedCodeCard key={`code-${row.id}`} accountId={row.id} />
           {showsNumberCard(row) ? <NumberCard key={row.id} row={row} /> : null}
         </div>
       }

@@ -99,6 +99,9 @@ const LOOKS: Record<PromoNoticeKind, Pick<AppNoticeDetail, "icon" | "toneClassNa
   site_leak: { icon: ShieldAlertIcon, toneClassName: "bg-destructive/10 text-destructive" },
   texted_code: { icon: MessageSquareIcon, toneClassName: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
   number_balance: { icon: WalletIcon, toneClassName: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
+  emailed_code: { icon: MailIcon, toneClassName: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
+  ban_email: { icon: MailWarningIcon, toneClassName: "bg-destructive/10 text-destructive" },
+  mailbox_warning: { icon: MailWarningIcon, toneClassName: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
 }
 
 /** Which of Promo's kinds a notice is, read off its heading, or null. */

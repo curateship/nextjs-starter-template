@@ -796,8 +796,12 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
   banned email refused for its app, neighbours on one email at half pace,
   important and throwaway apart by email, a shut mailbox stopping its
   accounts, recovery links, own domains, young emails, the country, the
-  password behind the eye, the add-account picker, the daily read, the
-  inbox reader for LinkedIn's code, the bell, the link map and the history.
+  password behind the eye, the add-account picker, the daily read, making an
+  email in a browser profile, changing its password and recovery, the bell,
+  the link map and the history.
+- [Reading a mailbox](mailbox-inbox.md) — the once-a-day read inside the
+  profile's own browser, the inbox in the middle panel, search, codes, confirm
+  links, ban emails, the provider's warnings and accounts found in the mail.
 - [Phone numbers for texted codes](phone-numbers.md) — the Get a number box on
   a throwaway and in the add-account window, TextVerified for the US and
   SMSPool for the rest, the code shown, rung and typed for you, a number

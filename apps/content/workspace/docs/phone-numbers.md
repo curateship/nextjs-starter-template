@@ -44,6 +44,15 @@ An account that already has a number always shows its box, retired or not, so
 the number can still be read. Content refuses a new number for a retired
 account, and says so.
 
+A Gmail or Outlook sign-up shows the box too, under Phone number in the strip
+over the profile's browser ([Making an email](account-emails.md#making-an-email)).
+The app is Gmail or Outlook, the country is the profile's proxy's, and buying
+works the same way. The code is not typed by itself there: Google's and
+Microsoft's forms are filled in by the person, so it waits in the box and the
+bell until you click Type the code. The number becomes the email's Recovery
+phone. No number for either has been bought yet, so whether the services sell
+them is not proved.
+
 ## The two services
 
 - **TextVerified** sells United States numbers. It signs in with an API key

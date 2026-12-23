@@ -82,7 +82,7 @@ export type RedditAccountsPage = {
    * network in them, and not the reader. Empty for the phone-only networks.
    * YouTube's are only those going out through an ISP proxy (`isp-only.ts`).
    */
-  freeProfiles: Record<Network, Array<{ id: string; name: string; note?: string }>>
+  freeProfiles: Record<Network, Array<{ id: string; name: string; note?: string; proxy: { id: string; name: string } | null }>>
   /**
    * What each network's list leaves out under its proxy rule (Settings →
    * Proxies), said under Runs on, or null when it leaves nothing out.
@@ -156,7 +156,7 @@ const loadFn = createServerFn({ method: "GET" })
                     : grade
                       ? `${grade}${proxy?.country ? `, ${proxy.country}` : ""}`
                       : undefined
-                  return { id, name, ...(note ? { note } : {}) }
+                  return { id, name, proxy: proxy ? { id: proxy.id, name: proxy.label || proxy.host } : null, ...(note ? { note } : {}) }
                 }),
         ])
       ) as RedditAccountsPage["freeProfiles"],

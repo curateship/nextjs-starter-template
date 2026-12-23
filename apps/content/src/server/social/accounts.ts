@@ -237,6 +237,16 @@ async function notePhoneMove(
 }
 
 /**
+ * Whether a new account of this network could go on this browser profile, by
+ * every rule Add account has. Asked before a network's sign-up page opens
+ * there, so nobody signs up for an account that is then refused.
+ */
+export async function refuseNewAccountOnProfile(userId: string, input: { profileId: string; platform: Network; email: string }, db: CustomShellDb = defaultDb): Promise<void> {
+  await checkPicks(userId, { profileId: input.profileId, phoneId: null, voiceId: null }, null, db, input.platform)
+  await refuseEmailFor(userId, input.email, { id: null, platform: input.platform, handle: "", importance: "throwaway", movingToPhoneId: null }, db)
+}
+
+/**
  * Refuses a profile, phone or voice that cannot be used, by name, before the
  * database's own rule would refuse it with an index name: both a profile and
  * a phone at once, a profile or phone that is not theirs, the reader browser,

@@ -1,0 +1,172 @@
+import * as React from "react"
+import { ChevronDownIcon, InboxIcon, Link2Icon, Loader2Icon, MailSearchIcon, MonitorIcon } from "lucide-react"
+
+import { AddAccountFor, type AddAccountRequest } from "@/components/anti-detect/add-account-for"
+import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
+import { NetworkIcon } from "@/components/social/network-icon"
+import { PanelCard } from "@/components/shared/panel-card"
+import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import type { EmailView } from "@/lib/api/account-emails"
+import { mailboxErrorMessage, openConfirmLink } from "@/lib/api/mailboxes"
+import { appName } from "@/lib/bans/options"
+import { formatTimeAgo } from "@/lib/format/format-time"
+import { isNetwork } from "@/lib/social/networks"
+import { showErrorToast } from "@/lib/toast/error-toast"
+
+/**
+ * An email's mailbox on its right panel (`workspace/docs/mailbox-inbox.md`):
+ * the last read with Show inbox and Open mailbox, then the confirm links that
+ * wait for Open, then the networks a welcome email names that no account on
+ * this email is on, each with Add account.
+ */
+export function EmailMailCards({
+  email,
+  onShowInbox,
+  onOpenMailbox,
+  onChanged,
+}: {
+  email: EmailView
+  onShowInbox: () => void
+  /** Opens it in the profile named, or in its first one. */
+  onOpenMailbox: (profileId?: string) => Promise<void>
+  onChanged: () => Promise<void>
+}) {
+  const [opening, setOpening] = React.useState(false)
+  const [link, setLink] = React.useState("")
+  const [adding, setAdding] = React.useState<AddAccountRequest | null>(null)
+  const { mail, mailboxProfiles: profiles } = email
+
+  async function openIn(profileId?: string) {
+    setOpening(true)
+    try {
+      await onOpenMailbox(profileId)
+    } finally {
+      setOpening(false)
+    }
+  }
+
+  async function confirm(id: string) {
+    setLink(id)
+    try {
+      await openConfirmLink(id)
+      await onChanged()
+    } catch (failure) {
+      showErrorToast(mailboxErrorMessage(failure))
+    } finally {
+      setLink("")
+    }
+  }
+
+  const openButton = (
+    <Button type="button" variant="outline" size="sm" className="bg-background" disabled={opening} onClick={profiles.length > 1 ? undefined : () => void openIn()}>
+      {opening ? <Loader2Icon className="animate-spin" /> : <MonitorIcon />}
+      Open mailbox
+      {profiles.length > 1 ? <ChevronDownIcon /> : null}
+    </Button>
+  )
+
+  return (
+    <>
+      <PanelCard icon={<InboxIcon />} storageId="promo-email-mailbox" title="Mailbox" meta={mail.unread ? `${mail.unread} new` : undefined}>
+        {email.webInbox ? (
+          <>
+            <DetailRows>
+              <DetailRow label="Last read" value={mail.reading ? "Reading it now" : mail.readAt ? formatTimeAgo(mail.readAt) : "Not yet"} />
+              <DetailRow label="Read in" value={profiles[0]?.name ?? "No profile yet"} />
+            </DetailRows>
+            {mail.error && !mail.reading ? <p className="text-sm text-destructive">{mail.error}</p> : null}
+            {profiles.length ? null : <DetailNote>Make or sign in to this mailbox in a browser profile first. It is read there once a day.</DetailNote>}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" className="bg-background" onClick={onShowInbox}>
+                <InboxIcon />
+                Show inbox
+              </Button>
+              {profiles.length > 1 ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>{openButton}</DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    {profiles.map((profile) => (
+                      <DropdownMenuItem key={profile.id} onSelect={() => void openIn(profile.id)}>
+                        {profile.id === email.made?.profileId ? `${profile.name}, where it was made` : profile.name}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                openButton
+              )}
+            </div>
+          </>
+        ) : (
+          <DetailNote>Content reads Gmail and Outlook mailboxes only.</DetailNote>
+        )}
+      </PanelCard>
+      {mail.links.length ? (
+        <PanelCard icon={<Link2Icon />} storageId="promo-email-links" title="Links to confirm" meta={mail.links.length}>
+          <ul className="grid gap-3">
+            {mail.links.map((one) => (
+              <li key={one.id} className="grid gap-1 text-sm">
+                <span className="font-medium [overflow-wrap:anywhere]">{one.words}</span>
+                <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  {[isNetwork(one.network) ? appName(one.network) : "", one.sender, formatTimeAgo(one.at)].filter(Boolean).join(" · ")}
+                </span>
+                {one.error ? <span className="text-xs text-destructive">{one.error}</span> : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="justify-self-start bg-background"
+                  disabled={link !== "" || one.opening}
+                  aria-label={`Open the link in ${one.words}`}
+                  onClick={() => void confirm(one.id)}
+                >
+                  {link === one.id || one.opening ? <Loader2Icon className="animate-spin" /> : null}
+                  {one.opening ? "Opening" : "Open"}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </PanelCard>
+      ) : null}
+      {mail.found.length ? (
+        <PanelCard icon={<MailSearchIcon />} storageId="promo-email-found" title="Found in the mailbox" meta={mail.found.length}>
+          <ul className="grid gap-2">
+            {mail.found.map(({ network, at }) => (
+              <li key={network} className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+                {isNetwork(network) ? <NetworkIcon network={network} /> : null}
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium">{appName(network)}</span>
+                  <span className="block text-xs text-muted-foreground">Welcome email: {formatTimeAgo(at)}</span>
+                </span>
+                {isNetwork(network) ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="bg-background"
+                    aria-label={`Add account on ${appName(network)}`}
+                    onClick={() => setAdding({ network, profileId: profiles[0]?.id ?? null, email: email.address })}
+                  >
+                    Add account
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <DetailNote>The mailbox is signed up there, and no account on this email is on it.</DetailNote>
+        </PanelCard>
+      ) : null}
+      {adding ? (
+        <AddAccountFor
+          request={adding}
+          onClose={() => setAdding(null)}
+          onAdded={async () => {
+            setAdding(null)
+            await onChanged()
+          }}
+        />
+      ) : null}
+    </>
+  )
+}

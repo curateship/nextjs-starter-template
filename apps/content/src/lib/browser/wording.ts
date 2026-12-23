@@ -152,6 +152,8 @@ export const EVENT_WORDS: Record<string, string> = {
   backed_up: "Backed up",
   restored: "Restored from a backup",
   sign_in_deleted: "Sign-in deleted",
+  email_made: "Email made",
+  email_dropped: "Email sign-up dropped",
 }
 
 /**

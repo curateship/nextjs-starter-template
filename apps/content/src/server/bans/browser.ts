@@ -29,18 +29,55 @@ export async function stopForBanPage(
 ): Promise<boolean> {
   const banned = words.trim().slice(0, 500)
   if (!banned) return false
-  const [stopped] = await db
-    .update(promoAccounts)
-    .set({ blocked: true, blockedReason: banned, banScreenAt: now, updatedAt: now })
-    .where(and(eq(promoAccounts.id, account.id), eq(promoAccounts.userId, account.userId), isNull(promoAccounts.banScreenAt)))
-    .returning({ id: promoAccounts.id, platform: promoAccounts.platform, handle: promoAccounts.handle, profileId: promoAccounts.profileId })
-  if (!stopped) {
+  const stop = await stopAccount(account, banned, "a ban page", db, now)
+  if (!stop) {
     // Already stopped: nothing rings, but a suspension after a locked screen
     // still becomes a counted ban (`recordBan` writes nothing otherwise).
     const [already] = await db.select({ platform: promoAccounts.platform }).from(promoAccounts).where(eq(promoAccounts.id, account.id)).limit(1)
     if (already) await recordBan(account.userId, { accountId: account.id, kind: banKindFromWords(banned, already.platform), words: banned }, db, now)
     return false
   }
+  const { stopped, dropped } = stop
+  await recordBan(account.userId, { accountId: stopped.id, kind: banKindFromWords(banned, stopped.platform), words: banned }, db, now)
+  const name = appName(stopped.platform)
+  await ringBell(
+    account.userId,
+    {
+      kind: "ban_screen",
+      targetId: stopped.id,
+      message: `${NOTICE_HEADINGS.ban_screen} ${handleWords(stopped.platform, stopped.handle) || `a ${name} account`} in its browser`,
+      detail: [
+        `${name} showed: "${banned}".`,
+        `Content stopped the account${dropped ? ` and dropped its ${dropped} waiting ${dropped === 1 ? "job" : "jobs"}` : ""}.`,
+        "Appeal it in the browser window first if you want to, then let it run again or press Clean up from the ban in the Anti Detect dashboard's Bans.",
+      ].join(" "),
+      href: "/admin/anti-detect?section=bans",
+    },
+    db,
+    now
+  )
+  return true
+}
+
+/**
+ * Stops an account and drops its waiting jobs in its browser, or null when it
+ * is stopped already. No ban is written here: a ban page is one, and a ban
+ * email is asked about first (`src/server/account-emails/mail.ts`).
+ */
+export async function stopAccount(
+  account: { id: string; userId: string },
+  words: string,
+  /** What it hit, for the jobs dropped: "a ban page", "a ban email". */
+  hit: string,
+  db: CustomShellDb = defaultDb,
+  now: Date = new Date()
+): Promise<{ stopped: { id: string; platform: string; handle: string; profileId: string | null }; dropped: number } | null> {
+  const [stopped] = await db
+    .update(promoAccounts)
+    .set({ blocked: true, blockedReason: words, banScreenAt: now, updatedAt: now })
+    .where(and(eq(promoAccounts.id, account.id), eq(promoAccounts.userId, account.userId), isNull(promoAccounts.banScreenAt)))
+    .returning({ id: promoAccounts.id, platform: promoAccounts.platform, handle: promoAccounts.handle, profileId: promoAccounts.profileId })
+  if (!stopped) return null
   const dropped = stopped.profileId
     ? await db
         .delete(promoJobs)
@@ -55,26 +92,8 @@ export async function stopForBanPage(
         .returning({ id: promoJobs.id, kind: promoJobs.kind })
     : []
   for (const job of dropped) {
-    await settleFailedMediumJob(job, `Not sent: the account hit a ban page first ("${banned}").`, db)
-    await settleFailedYoutubeJob(job, `Not sent: the channel hit a ban page first ("${banned}").`, db)
+    await settleFailedMediumJob(job, `Not sent: the account hit ${hit} first ("${words}").`, db)
+    await settleFailedYoutubeJob(job, `Not sent: the channel hit ${hit} first ("${words}").`, db)
   }
-  await recordBan(account.userId, { accountId: stopped.id, kind: banKindFromWords(banned, stopped.platform), words: banned }, db, now)
-  const name = appName(stopped.platform)
-  await ringBell(
-    account.userId,
-    {
-      kind: "ban_screen",
-      targetId: stopped.id,
-      message: `${NOTICE_HEADINGS.ban_screen} ${handleWords(stopped.platform, stopped.handle) || `a ${name} account`} in its browser`,
-      detail: [
-        `${name} showed: "${banned}".`,
-        `Content stopped the account${dropped.length ? ` and dropped its ${dropped.length} waiting ${dropped.length === 1 ? "job" : "jobs"}` : ""}.`,
-        "Appeal it in the browser window first if you want to, then let it run again or press Clean up from the ban in the Anti Detect dashboard's Bans.",
-      ].join(" "),
-      href: "/admin/anti-detect?section=bans",
-    },
-    db,
-    now
-  )
-  return true
+  return { stopped, dropped: dropped.length }
 }

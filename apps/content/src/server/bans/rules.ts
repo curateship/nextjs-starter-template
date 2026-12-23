@@ -8,6 +8,8 @@ import {
   PHONE_KEPT_OFF_AFTER,
   timesWords,
 } from "@/lib/bans/options"
+import { webInboxOf } from "@/lib/account-emails/mailbox"
+import { MAIL_RECENT_MS } from "@/lib/account-emails/mail"
 import { aNetwork, isNetwork } from "@/lib/social/networks"
 import { promoProfiles, promoProxies } from "@/server/browser/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
@@ -456,8 +458,8 @@ export type RiskFields = { id: string; platform: string; shadowbanned: boolean |
  * Why each account is At risk, in the words under its status, or no entry
  * (part 21): shadowbanned, its X reach read hidden or folded or its
  * LinkedIn read hidden, a locked or "confirm it's you" screen in the last 7
- * days, or another account on its phone, proxy or SIM banned in the last 2
- * days. Banned wins over all of these; the caller decides that.
+ * days, another account on its phone, proxy or SIM banned in the last 2
+ * days, or its mailbox's own provider warning about it in the last 7. Banned wins over all of these; the caller decides that.
  */
 export async function atRiskSigns(
   userId: string,
@@ -487,10 +489,12 @@ export async function atRiskSigns(
   }
   const neighbours = await neighbourBans(userId, ids, db, now)
   const lostOnEmail = await emailLostSameApp(userId, accounts, db)
+  const warnedEmails = await emailWarned(userId, ids, db, now)
   for (const account of accounts) {
     const screen = lastScreen.get(account.id)
     const neighbour = neighbours.get(account.id)
     const emailLost = lostOnEmail.get(account.id)
+    const warned = warnedEmails.get(account.id)
     const sign =
       account.shadowbanned === true
         ? "At risk: shadowbanned"
@@ -504,7 +508,9 @@ export async function atRiskSigns(
                 ? `At risk: an account on the same ${neighbour.on} was banned on ${dayWords(neighbour.at)}`
                 : emailLost
                   ? `At risk: its email ${emailLost} lost ${isNetwork(account.platform) ? aNetwork(account.platform) : "an"} account`
-                  : null
+                  : warned
+                    ? `At risk: its mailbox ${warned.address} got a warning from ${warned.from} on ${dayWords(warned.at)}`
+                    : null
     if (sign) out.set(account.id, sign)
   }
   return out
@@ -535,6 +541,16 @@ async function emailLostSameApp(userId: string, accounts: readonly RiskFields[],
     if (hit) out.set(row.id, row.address)
   }
   return out
+}
+
+/** Each account whose mailbox Google or Microsoft warned about in the last 7 days (Emails task 02, part 21). */
+async function emailWarned(userId: string, accountIds: readonly string[], db: CustomShellDb, now: Date): Promise<Map<string, { address: string; from: string; at: Date }>> {
+  const rows = await db
+    .select({ id: promoAccounts.id, address: promoEmails.address, at: promoEmails.warnedAt })
+    .from(promoAccounts)
+    .innerJoin(promoEmails, eq(promoEmails.id, promoAccounts.emailId))
+    .where(and(eq(promoAccounts.userId, userId), inArray(promoAccounts.id, [...accountIds]), isNotNull(promoAccounts.profileId), gte(promoEmails.warnedAt, new Date(now.getTime() - MAIL_RECENT_MS))))
+  return new Map(rows.flatMap((row) => (row.at ? [[row.id, { address: row.address, from: webInboxOf(row.address) === "outlook" ? "Microsoft" : "Google", at: row.at }] as const] : [])))
 }
 
 /** The apps the brake is on for (part 11). */

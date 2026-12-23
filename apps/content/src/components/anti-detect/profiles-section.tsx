@@ -14,6 +14,9 @@ import {
 } from "lucide-react"
 
 import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
+import { EmailTaskStrip, MAKE_EMAIL_ICON, TypeCodeButton } from "@/components/anti-detect/email-task-strip"
+import { MakeEmailDialog } from "@/components/anti-detect/make-email-dialog"
+import { emailsOnProfile } from "@/components/anti-detect/profile-mail-cards"
 import { ProfileRecord } from "@/components/anti-detect/profile-record"
 import { BrowserPanel } from "@/components/browser/browser-panel"
 import { NewProfileDropdown } from "@/components/browser/profile-dialog"
@@ -51,6 +54,7 @@ import {
   type ProfileRow,
   type ProfilesPage,
 } from "@/lib/api/browser/profiles"
+import type { EmailView } from "@/lib/api/account-emails"
 import { GRADE_RANK } from "@/lib/browser/proxy-quality"
 import { LABEL_DOT } from "@/lib/browser/sorting"
 import { deleteSignOutWords, signedInWords } from "@/lib/browser/wording"
@@ -115,14 +119,15 @@ const WORDS_WHOLE = "w-max max-w-40 truncate @4xl:max-w-44 @5xl:max-w-56"
  * whether it is open, who is signed in inside it and when it last ran, in
  * the dashboard's one header and table shape.
  *
- * - **Header:** search, Select, Filter (Folder, Label, Tag), New profile; its
+ * - **Header:** search, Select, Filter (Email, Folder, Label, Tag), New profile; its
  *   ⋮ holds Folders and labels. Ticked rows move to a folder, take a label or
  *   a tag, or are deleted.
  * - **A row** opens the profile on the right (`ProfileRecord`). Its actions
  *   column opens the browser, or shows it while it runs, and has the bin;
- *   its right-click menu adds Stop and Duplicate.
+ *   its right-click menu adds Make an email, Stop and Duplicate.
  * - **The live browser** takes the list's place in the middle (`BrowserPanel`),
- *   with a back arrow, and is in the address as `?browser=`.
+ *   with a back arrow, and is in the address as `?browser=`. An email being
+ *   made in it has a strip of its own over the picture (`EmailTaskStrip`).
  * - Folders and labels stays a window.
  *
  * Open and Stop write a job for the browser program, and the rows follow
@@ -131,11 +136,14 @@ const WORDS_WHOLE = "w-max max-w-40 truncate @4xl:max-w-44 @5xl:max-w-56"
  */
 export function ProfilesSection({
   initial,
+  emails,
   search,
   reach,
   frame,
 }: {
   initial: ProfilesPage
+  /** Every saved email, for which profiles hold one. */
+  emails: readonly EmailView[]
   search: AntiDetectSearch
   /** The project picked in the Projects block: only the profiles its accounts use. */
   reach: ProjectReach | null
@@ -166,6 +174,8 @@ export function ProfilesSection({
   const [busy, setBusy] = React.useState(false)
   const [creating, setCreating] = React.useState(false)
   const [groupsOpen, setGroupsOpen] = React.useState(false)
+  // The profile Make an email was started from.
+  const [making, setMaking] = React.useState<ProfileRow | null>(null)
   const [deleteTargets, setDeleteTargets] = React.useState<ProfileRow[]>([])
   const [tagging, setTagging] = React.useState(false)
   const [tagText, setTagText] = React.useState("")
@@ -202,12 +212,15 @@ export function ProfilesSection({
   const folderName = (id: string | null) => page.folders.find((folder) => folder.id === id)?.name
   const labelOf = (id: string | null) => page.labels.find((one) => one.id === id)
 
+  const withEmail = React.useMemo(() => new Set(emails.flatMap((email) => email.mailboxProfiles.map((one) => one.id))), [emails])
+
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
     const sign = direction === "asc" ? 1 : -1
     return profiles
       .filter((profile) => !reach || reach.profiles.has(profile.id))
       .filter((profile) => {
+        if (search.profileEmail === "none" && withEmail.has(profile.id)) return false
         if (search.folder && (search.folder === NO_GROUP ? profile.folderId : profile.folderId !== search.folder)) return false
         if (search.label && (search.label === NO_GROUP ? profile.labelId : profile.labelId !== search.label)) return false
         if (search.tag && !profile.tags.includes(search.tag)) return false
@@ -220,7 +233,7 @@ export function ProfilesSection({
         )
       })
       .sort((a, b) => sign * compare(a, b, sort) || a.name.localeCompare(b.name))
-  }, [direction, profiles, q, reach, search.folder, search.label, search.tag, sort])
+  }, [direction, profiles, q, reach, search.folder, search.label, search.profileEmail, search.tag, sort, withEmail])
   const ids = rows.map((profile) => profile.id)
   const openId = search.open
   const openProfile = profiles.find((profile) => profile.id === openId) ?? null
@@ -243,7 +256,7 @@ export function ProfilesSection({
     void navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, open: id, browser: id }) })
   const browserShown = openProfile && search.browser === openProfile.id ? openProfile : null
 
-  const listKey = `${q}|${search.folder}|${search.label}|${search.tag}|${reach ? [...reach.profiles].join(",") : ""}`
+  const listKey = `${q}|${search.profileEmail}|${search.folder}|${search.label}|${search.tag}|${reach ? [...reach.profiles].join(",") : ""}`
   useClearSelectionOnListChange(selection.setSelected, listKey)
   const selected = profiles.filter((profile) => selection.selected.has(profile.id))
   const selectedIds = selected.map((profile) => profile.id)
@@ -354,6 +367,7 @@ export function ProfilesSection({
           { label: "Open browserleaks", icon: <ExternalLinkIcon className="size-4" />, onSelect: () => void openPage(profile, "browserleaks") },
         ]
       : []),
+    { label: "Make an email", icon: MAKE_EMAIL_ICON, onSelect: () => setMaking(profile) },
     { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void duplicate(profile) },
     { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleteTargets([profile]) },
   ]
@@ -363,7 +377,7 @@ export function ProfilesSection({
     [NO_GROUP, none],
     ...list.map((one): [string, string] => [one.id, one.name]),
   ]
-  const filterCount = [search.folder, search.label, search.tag].filter(Boolean).length
+  const filterCount = [search.profileEmail, search.folder, search.label, search.tag].filter(Boolean).length
 
   const middle = browserShown ? (
     <BrowserPanel
@@ -371,6 +385,8 @@ export function ProfilesSection({
       profile={browserShown}
       onBack={() => setListSearch({ browser: undefined })}
       onChanged={() => refresh()}
+      tools={(wordsClassName) => <TypeCodeButton profileId={browserShown.id} wordsClassName={wordsClassName} />}
+      strip={<EmailTaskStrip key={browserShown.id} profileId={browserShown.id} onChanged={() => refresh()} />}
     />
   ) : (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
@@ -487,10 +503,18 @@ export function ProfilesSection({
         filter={
           <FilterPopover
             count={filterCount}
-            onClear={() => setListSearch({ folder: undefined, label: undefined, tag: undefined })}
+            onClear={() => setListSearch({ profileEmail: undefined, folder: undefined, label: undefined, tag: undefined })}
             save={null}
             contentClassName="w-60"
           >
+            <FilterPick
+              id="profiles-email"
+              label="Email"
+              value={search.profileEmail}
+              any="Any or none"
+              options={[["none", "None"]]}
+              onChange={(profileEmail) => setListSearch({ profileEmail })}
+            />
             <FilterPick
               id="profiles-folder"
               label="Folder"
@@ -683,6 +707,9 @@ export function ProfilesSection({
           actions={actionsFor(openProfile)}
           onOpenBrowser={() => (openProfile.browser === "stopped" ? void openBrowser(openProfile) : showBrowser(openProfile.id))}
           onRestart={restart}
+          emails={emailsOnProfile(emails, openProfile.id)}
+          onMakeEmail={() => setMaking(openProfile)}
+          showsBrowser={Boolean(browserShown)}
           onChanged={() => refresh()}
         />
       ) : (
@@ -696,6 +723,18 @@ export function ProfilesSection({
     },
     windows: (
       <>
+        {making ? (
+          <MakeEmailDialog
+            profiles={profiles}
+            profileId={making.id}
+            onClose={() => setMaking(null)}
+            onStarted={(id) => {
+              setMaking(null)
+              showBrowser(id)
+              void refresh()
+            }}
+          />
+        ) : null}
         <ProfileGroupsDialog
           open={groupsOpen}
           folders={page.folders}

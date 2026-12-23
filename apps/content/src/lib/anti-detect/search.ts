@@ -74,6 +74,13 @@ export type AntiDetectSearch = {
    * list. Always the open row's id, so any other row opening brings the list back.
    */
   browser?: string
+  /**
+   * Emails: the email whose mailbox shows in the middle, in place of the list.
+   * Always the open row's id, as `browser` is.
+   */
+  inbox?: string
+  /** Profiles: only the ones no email was made on or seen signed in on. */
+  profileEmail?: "none"
   /** Profiles: one folder's id, or `NO_GROUP`. */
   folder?: string
   /** Profiles: one label's id, or `NO_GROUP`. */
@@ -144,6 +151,9 @@ export function readAntiDetectSearch(search: Record<string, unknown>): AntiDetec
   if (open && ID.test(open)) out.open = open
   const browser = id(search.browser)
   if (browser && browser === out.open) out.browser = browser
+  const inbox = id(search.inbox)
+  if (inbox && inbox === out.open) out.inbox = inbox
+  if (search.profileEmail === "none") out.profileEmail = "none"
   const q = readSearchText(search.q)
   if (q) out.q = q
   const folder = search.folder === NO_GROUP ? NO_GROUP : id(search.folder)

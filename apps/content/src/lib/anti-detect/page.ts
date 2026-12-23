@@ -1,4 +1,4 @@
-import { BanIcon, BellRingIcon, MailWarningIcon, MonitorIcon, ServerIcon, type LucideIcon } from "lucide-react"
+import { BanIcon, BellRingIcon, MailOpenIcon, MailWarningIcon, MonitorIcon, ServerIcon, type LucideIcon } from "lucide-react"
 
 import type { WidgetLayout, WidgetOffer } from "@/lib/admin-dashboard/overview-widgets"
 import { withFixedBlock } from "@/lib/notes/fixed-block"
@@ -78,6 +78,8 @@ const ANTI_DETECT_WIDGETS = [
   { id: "waiting-on-you", label: "Waiting on you", icon: BellRingIcon },
   // The Emails task (parts 10 and 12): emails with a ban still holding accounts in use, and the free ones.
   { id: "emails-tied-to-bans", label: "Emails tied to bans", icon: MailWarningIcon },
+  // Emails task 02, part 23: added from the ⋮'s Widgets only, so a saved Overview stays as it is.
+  { id: "mail-waiting", label: "Mail waiting", icon: MailOpenIcon },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[]
 
 export type AntiDetectWidgetId = (typeof ANTI_DETECT_WIDGETS)[number]["id"]

@@ -191,6 +191,17 @@ export type JobKind =
   // in its own profile (part 9).
   | "email_read"
   | "mailbox_code"
+  // Making and reading emails (workspace/tasks/Emails/02-make-and-manage-emails.md):
+  // a page opened or read for an email task, something typed because a person
+  // pressed a button, a mailbox's newest messages, one message or a search
+  // read for a waiting page, and a confirm link opened.
+  | "email_page"
+  | "email_look"
+  | "type_here"
+  | "mail_read"
+  | "mail_message"
+  | "mail_search"
+  | "mail_link"
   // The Numbers task: a code texted to a bought number, typed into the
   // account's own browser (workspace/tasks/Numbers/01-texted-code-numbers.md, part 4).
   | "texted_code"
@@ -203,6 +214,9 @@ export type JobKind =
   // TikTok Account Tracker's read of one account on a TikTok account's phone, when TikTok refuses the server
   // (workspace/docs/tiktok-account-tracker.md).
   | "tiktok_account"
+
+/** The kinds that name a profile and an email or an email task, and run in that profile whatever its accounts are doing. */
+export const PROFILE_MAIL_JOB_KINDS: readonly JobKind[] = ["email_page", "email_look", "type_here", "mail_read", "mail_message", "mail_search", "mail_link"]
 
 /** The kinds that run in the reader browser, signed in to nobody. */
 export const READER_JOB_KINDS: readonly JobKind[] = [
@@ -468,6 +482,8 @@ export type ProfileEventKind =
   | "backed_up"
   | "restored"
   | "sign_in_deleted"
+  | "email_made"
+  | "email_dropped"
 export type SearchStatus = "running" | "done" | "failed"
 export type DraftStatus = "draft" | "sent" | "discarded"
 

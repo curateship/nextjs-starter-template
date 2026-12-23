@@ -46,6 +46,8 @@ const NO_VOICE = "none"
 export function AddAccountDialog({
   open,
   initialPlatform,
+  initialRunsOn = "",
+  initialEmail = "",
   profiles,
   ruleNotes,
   phones,
@@ -57,8 +59,11 @@ export function AddAccountDialog({
   open: boolean
   /** The network the dashboard is filtered to, picked to begin with. */
   initialPlatform: Network
+  /** Where it runs and its email, filled in when the window opens from an email (`AddAccountFor`). */
+  initialRunsOn?: string
+  initialEmail?: string
   /** The browser profiles free for each network. */
-  profiles: Record<Network, Array<{ id: string; name: string; note?: string }>>
+  profiles: Record<Network, Array<{ id: string; name: string; note?: string; proxy: { id: string; name: string } | null }>>
   /** What each network's proxy rule leaves out of the profiles, said under Runs on. */
   ruleNotes: Record<Network, string | null>
   /** The phones free for each network. */
@@ -74,9 +79,9 @@ export function AddAccountDialog({
   onAdded: () => Promise<void>
 }) {
   const [platform, setPlatform] = React.useState<Network>(initialPlatform)
-  const [runsOn, setRunsOn] = React.useState("")
+  const [runsOn, setRunsOn] = React.useState(initialRunsOn)
   const [voiceId, setVoiceId] = React.useState(NO_VOICE)
-  const [email, setEmail] = React.useState("")
+  const [email, setEmail] = React.useState(initialEmail)
   const [invalid, setInvalid] = React.useState(false)
   const [source, setSource] = React.useState<SourceValue>({ source: "", seller: "", price: "" })
   const [priceInvalid, setPriceInvalid] = React.useState(false)
@@ -90,9 +95,9 @@ export function AddAccountDialog({
 
   function reset() {
     setPlatform(initialPlatform)
-    setRunsOn("")
+    setRunsOn(initialRunsOn)
     setVoiceId(NO_VOICE)
-    setEmail("")
+    setEmail(initialEmail)
     setInvalid(false)
     setSource({ source: "", seller: "", price: "" })
     setPriceInvalid(false)
@@ -135,7 +140,7 @@ export function AddAccountDialog({
   return (
     <FormDialog
       open={open}
-      dirty={Boolean(runsOn) || voiceId !== NO_VOICE || platform !== initialPlatform || Boolean(source.source) || Boolean(email.trim()) || Boolean(numberId)}
+      dirty={runsOn !== initialRunsOn || voiceId !== NO_VOICE || platform !== initialPlatform || Boolean(source.source) || email.trim() !== initialEmail || Boolean(numberId)}
       busy={saving}
       onClose={() => {
         reset()
@@ -235,7 +240,7 @@ export function AddAccountDialog({
                       </p>
                     )}
                   </div>
-                  <EmailPickField id="add-account-email" value={email} onChange={setEmail} platform={platform} />
+                  <EmailPickField id="add-account-email" value={email} onChange={setEmail} platform={platform} profile={platformProfiles.find((profile) => profile.id === readRunsOn(runsOn).profileId) ?? null} />
                   <div className="grid gap-2">
                     <Label htmlFor="add-account-voice">Voice</Label>
                     <Select value={voiceId} onValueChange={setVoiceId}>

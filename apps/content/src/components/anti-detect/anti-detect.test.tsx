@@ -24,6 +24,13 @@ const toasts = vi.hoisted(() => ({ errors: [] as string[] }))
 vi.mock("@/lib/toast/error-toast", () => ({
   showErrorToast: (message: string) => toasts.errors.push(message),
   dismissErrorToast: () => {},
+  useErrorToast: () => {},
+}))
+// The newest mail, the strip and the code button read their own endpoints; `mailbox-screens.test.tsx` covers them.
+vi.mock("@/lib/api/mailboxes", () => ({
+  loadEmailTask: vi.fn(async () => null),
+  loadNewestMail: vi.fn(async () => ({ mailboxes: 0, rows: [], readAt: null, reading: false, error: "" })),
+  mailboxErrorMessage: () => "failed",
 }))
 const bansApi = vi.hoisted(() => ({
   answerUnknownScreen: vi.fn(async () => {}),
@@ -126,6 +133,7 @@ const BANS: BansPage = {
       words: "Your account is under review OK",
       account: { id: "a3", platform: "tiktok", handle: "eats" },
       phoneId: "p1",
+      email: null,
       hasPicture: false,
       at: new Date(NOW),
     },
@@ -349,17 +357,17 @@ describe("the Anti Detect dashboard", () => {
   describe("Profiles and Proxies", () => {
     it("narrows Profiles to the project's profiles and to a folder or tag from the address", async () => {
       const reach = { profiles: new Set(["f2"]), phones: new Set<string>(), racks: new Set<string>(), proxies: new Set<string>() }
-      await draw(<ProfilesSection initial={PROFILES} search={{}} reach={reach} frame={frame} />)
+      await draw(<ProfilesSection initial={PROFILES} emails={[]} search={{}} reach={reach} frame={frame} />)
       expect(rows()).toEqual([expect.stringContaining("Warm one")])
-      await draw(<ProfilesSection initial={PROFILES} search={{ tag: "warm" }} reach={null} frame={frame} />)
+      await draw(<ProfilesSection initial={PROFILES} emails={[]} search={{ tag: "warm" }} reach={null} frame={frame} />)
       expect(rows()).toEqual([expect.stringContaining("Warm one")])
-      await draw(<ProfilesSection initial={PROFILES} search={{ folder: "none" }} reach={null} frame={frame} />)
+      await draw(<ProfilesSection initial={PROFILES} emails={[]} search={{ folder: "none" }} reach={null} frame={frame} />)
       expect(rows()).toEqual([expect.stringContaining("Main")])
     })
 
     it("opens the browser from a profile's row", async () => {
       profilesApi.loadProfilesPage.mockResolvedValue(PROFILES)
-      await draw(<ProfilesSection initial={PROFILES} search={{}} reach={null} frame={frame} />)
+      await draw(<ProfilesSection initial={PROFILES} emails={[]} search={{}} reach={null} frame={frame} />)
       await act(async () => buttonByText("Open the browser of Main")?.click())
       expect(profilesApi.profileJob).toHaveBeenCalledWith("f1", "open")
       const [{ search }] = navigation.navigate.mock.calls.at(-1)!
@@ -371,7 +379,7 @@ describe("the Anti Detect dashboard", () => {
       const waiting = profile({ id: "f9", name: "Waiting one", browser: "opening", waitingForProgram: true })
       const page = { ...PROFILES, profiles: [opening, waiting] }
       profilesApi.loadProfilesPage.mockResolvedValue(page)
-      await draw(<ProfilesSection initial={page} search={{}} reach={null} frame={frame} />)
+      await draw(<ProfilesSection initial={page} emails={[]} search={{}} reach={null} frame={frame} />)
       const [first, second] = [...container.querySelectorAll("tbody tr")]
       expect(first.textContent).toContain("Opening")
       expect(first.querySelector(".animate-spin")).not.toBeNull()
@@ -382,7 +390,7 @@ describe("the Anti Detect dashboard", () => {
 
     it("shows the browser in place of the list, and the back arrow brings the list back", async () => {
       profilesApi.loadProfileBrowser.mockResolvedValue({ state: "stopped", windowUrl: null, closing: false, checking: false, waitingFor: null, lastError: "" })
-      await draw(<ProfilesSection initial={PROFILES} search={{ open: "f1", browser: "f1" }} reach={null} frame={frame} />)
+      await draw(<ProfilesSection initial={PROFILES} emails={[]} search={{ open: "f1", browser: "f1" }} reach={null} frame={frame} />)
       expect(rows()).toHaveLength(0)
       expect(container.textContent).toContain("The browser is not running.")
       expect(document.querySelector("[role=dialog]")).toBeNull()
@@ -390,7 +398,7 @@ describe("the Anti Detect dashboard", () => {
       const [{ search }] = navigation.navigate.mock.calls.at(-1)!
       expect(search({ open: "f1", browser: "f1" })).toEqual({ open: "f1" })
       // A profile that is gone falls back to the list.
-      await draw(<ProfilesSection initial={PROFILES} search={{ open: "gone", browser: "gone" }} reach={null} frame={frame} />)
+      await draw(<ProfilesSection initial={PROFILES} emails={[]} search={{ open: "gone", browser: "gone" }} reach={null} frame={frame} />)
       expect(rows()).toHaveLength(2)
     })
 

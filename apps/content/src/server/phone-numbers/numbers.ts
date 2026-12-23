@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm"
 
+import { EMAIL_PROVIDER_NAMES } from "@/lib/account-emails/tasks"
 import { appName } from "@/lib/bans/options"
 import {
   dollars,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/phone-numbers/options"
 import { NOTICE_HEADINGS } from "@/lib/social/notice-words"
 import { handleWords } from "@/lib/social/networks"
+import { promoEmailTasks } from "@/server/account-emails/schema"
 import { uuid } from "@/server/auth/security"
 import { numberBanCounts } from "@/server/bans/rules"
 import { promoProfiles, promoProxies } from "@/server/browser/schema"
@@ -47,8 +49,8 @@ import { numberClientFor, readBalance } from "./settings"
 
 export type NumberRow = typeof promoPhoneNumbers.$inferSelect
 
-/** Where a number is wanted: an account that exists, or the profile or phone picked in the add-account window. */
-export type NumberTarget = { accountId: string } | { profileId: string | null; phoneId: string | null; platform: string }
+/** Where a number is wanted: an account that exists, a mailbox being made in a profile (Emails task 02, part 5), or the profile or phone picked in the add-account window. */
+export type NumberTarget = { accountId: string } | { emailTaskId: string } | { profileId: string | null; phoneId: string | null; platform: string }
 
 const NUMBER_WORDS = {
   gone: "That number is not there any more. Refresh the page.",
@@ -90,6 +92,16 @@ async function placeFor(userId: string, target: NumberTarget, db: CustomShellDb)
     profileId = account.profileId
     phoneId = account.phoneId
     place = { platform: account.platform, importance: account.importance, movingToPhoneId: account.movingToPhoneId, accountId: account.id, handle: account.handle }
+  } else if ("emailTaskId" in target) {
+    const [task] = await db
+      .select({ profileId: promoEmailTasks.profileId, provider: promoEmailTasks.provider })
+      .from(promoEmailTasks)
+      .where(and(eq(promoEmailTasks.id, target.emailTaskId), eq(promoEmailTasks.userId, userId), eq(promoEmailTasks.kind, "sign_up")))
+      .limit(1)
+    if (!task) throw new Error("That is finished or was dropped already. Start it again.")
+    profileId = task.profileId
+    phoneId = null
+    place = { platform: task.provider, importance: "throwaway", movingToPhoneId: null, accountId: null, handle: "" }
   } else {
     profileId = target.profileId
     phoneId = target.phoneId
@@ -173,8 +185,8 @@ async function refuseNumberFor(userId: string, place: Place, numberId: string, d
  * a one-time one is cancelled for the money back, a rented one is told not to
  * renew, and the sentence says so.
  *
- * Returns the number's id. For an account that exists the number goes onto
- * it at once; from the add-account window it waits for Add account.
+ * Returns the number's id. For an account that exists, or a mailbox being
+ * made, the number goes onto it at once; from the add-account window it waits for Add account.
  */
 export async function buyNumber(
   userId: string,
@@ -189,7 +201,7 @@ export async function buyNumber(
 ): Promise<string> {
   const place = await placeFor(userId, target, db)
   // A number still live on the account is the answer: most often a press repeated after the first one worked.
-  const live = place.accountId ? await liveOrKeptNumber(userId, place.accountId, db) : null
+  const live = place.accountId ? await liveOrKeptNumber(userId, place.accountId, db) : "emailTaskId" in target ? await liveTaskNumber(userId, target.emailTaskId, db) : null
   if (live) return live
   const service = serviceForCountry(place.country)
   const using = client ?? (await numberClientFor(service, db))
@@ -204,7 +216,7 @@ export async function buyNumber(
     .limit(1)
   // The same order answered again for a repeated press: already saved, and counted once.
   if (old && old.service === service && old.externalId === purchase.externalId) {
-    if (place.accountId) await db.update(promoAccounts).set({ phoneNumberId: old.id, updatedAt: now }).where(eq(promoAccounts.id, place.accountId))
+    await putNumberOn(target, place, old.id, db, now)
     return old.id
   }
   if (old) {
@@ -252,10 +264,27 @@ export async function buyNumber(
     numberId = uuid()
     await db.insert(promoPhoneNumbers).values({ id: numberId, userId, digits: purchase.digits, apps: [app], costCents: purchase.costCents, createdAt: now, ...values })
   }
-  if (place.accountId) await db.update(promoAccounts).set({ phoneNumberId: numberId, updatedAt: now }).where(eq(promoAccounts.id, place.accountId))
+  await putNumberOn(target, place, numberId, db, now)
   // The balance just changed; reading it again keeps the box and the low-balance bell right.
   await readBalance(service, [userId], db, now, using).catch(() => undefined)
   return numberId
+}
+
+/** Onto the account, or onto the mailbox being made. From the add-account window it waits for Add account. */
+async function putNumberOn(target: NumberTarget, place: Place, numberId: string, db: CustomShellDb, now: Date): Promise<void> {
+  if (place.accountId) await db.update(promoAccounts).set({ phoneNumberId: numberId, updatedAt: now }).where(eq(promoAccounts.id, place.accountId))
+  else if ("emailTaskId" in target) await db.update(promoEmailTasks).set({ numberId, updatedAt: now }).where(eq(promoEmailTasks.id, target.emailTaskId))
+}
+
+/** The number a mailbox's sign-up already has, while it still takes texts. */
+async function liveTaskNumber(userId: string, taskId: string, db: CustomShellDb): Promise<string | null> {
+  const [current] = await db
+    .select({ id: promoPhoneNumbers.id, status: promoPhoneNumbers.status })
+    .from(promoEmailTasks)
+    .innerJoin(promoPhoneNumbers, eq(promoPhoneNumbers.id, promoEmailTasks.numberId))
+    .where(and(eq(promoEmailTasks.id, taskId), eq(promoEmailTasks.userId, userId)))
+    .limit(1)
+  return current && numberIsLive(current.status) ? current.id : null
 }
 
 /**
@@ -447,9 +476,15 @@ async function deliverCode(number: NumberRow, code: string, smsId: string, db: C
     .where(and(eq(promoAccounts.phoneNumberId, number.id), isNull(promoAccounts.retiredAt)))
     .orderBy(desc(promoAccounts.createdAt))
   const first = accounts[0]
+  // A mailbox being made in a profile: the code is never typed by itself there, so it shows and rings only (Emails task 02, part 5).
+  const [making] = first
+    ? []
+    : await db.select({ profileId: promoEmailTasks.profileId, provider: promoEmailTasks.provider }).from(promoEmailTasks).where(eq(promoEmailTasks.numberId, number.id)).limit(1)
   const who = first
     ? handleWords(first.platform, first.handle) || `a new ${appName(first.platform)} account`
-    : numberWords(number.digits)
+    : making
+      ? `a new ${EMAIL_PROVIDER_NAMES[making.provider]} mailbox`
+      : numberWords(number.digits)
   await ringBell(
     number.userId,
     {
@@ -457,8 +492,8 @@ async function deliverCode(number: NumberRow, code: string, smsId: string, db: C
       // One notice per text, so a second code never takes the first one's place.
       targetId: `${number.id}:${smsId}`,
       message: `${NOTICE_HEADINGS.texted_code} ${who}${first ? ` on ${appName(first.platform)}` : ""}: ${code}`,
-      detail: `Texted to ${numberWords(number.digits)}. It is in the Get a number box on the account's right panel too.`,
-      href: first ? `/admin/projects?section=accounts&open=${first.id}` : `/admin/anti-detect?section=numbers&open=${number.id}`,
+      detail: `Texted to ${numberWords(number.digits)}. ${making ? "Click in the box on the sign-up page, then click Type the code." : "It is in the Get a number box on the account's right panel too."}`,
+      href: first ? `/admin/projects?section=accounts&open=${first.id}` : making ? `/admin/anti-detect?section=profiles&open=${making.profileId}&browser=${making.profileId}` : `/admin/anti-detect?section=numbers&open=${number.id}`,
     },
     db,
     now

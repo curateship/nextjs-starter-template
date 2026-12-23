@@ -56,14 +56,27 @@ export function emailNetworks(email: Pick<EmailView, "accounts">): string[] {
   return [...new Set(email.accounts.map((account) => account.platform))]
 }
 
+/** The browser profile a new account goes on, with the proxy it goes out through. */
+export type PickedProfile = { id: string; proxy: { id: string; name: string } | null }
+
+/** The picker's order: emails made on the profile being picked first, and for YouTube, Gmail first (task 02, parts 6 and 9). */
+export function inPickOrder(emails: readonly EmailView[], app: string, profile?: PickedProfile | null): EmailView[] {
+  const rank = (email: EmailView) => (profile && email.made?.profileId === profile.id ? 0 : 2) + (app === "youtube" && email.webInbox !== "gmail" ? 1 : 0)
+  return [...emails].sort((a, b) => rank(a) - rank(b))
+}
+
 /**
  * What the add-account window's picker says beside an email for a new
  * account of `app` (part 11), the same rules the server refuses by
  * (`refuseEmailFor`): a ban of that app or a mailbox marked disabled refuses
  * it; a young email, a link to a banned email and a domain with a ban only
  * warn. The words for the refusal match the server's, so the two never differ.
+ *
+ * With the profile the account goes on, an email made on another proxy says
+ * so (task 02, part 9), and one made on that profile says that. On a phone
+ * there is no profile and neither is said.
  */
-export function pickNotes(email: EmailView, app: string): { refusal: string | null; notes: string[] } {
+export function pickNotes(email: EmailView, app: string, profile?: PickedProfile | null): { refusal: string | null; notes: string[] } {
   const name = appName(app)
   const notes: string[] = []
   let refusal: string | null = null
@@ -78,6 +91,10 @@ export function pickNotes(email: EmailView, app: string): { refusal: string | nu
   }
   if (email.young) notes.push("Young")
   if (email.linked.some((link) => link.banned)) notes.push("Linked to a banned email")
+  const proxy = profile?.proxy
+  if (email.made?.proxyName && proxy && proxy.id !== email.made.proxyId) {
+    notes.push(`Made on proxy ${email.made.proxyName}. This account goes out through proxy ${proxy.name}.`)
+  }
   for (const banned of email.domainBans) notes.push(`Domain has ${isNetwork(banned) ? aNetwork(banned) : "a"} ban`)
   return { refusal, notes }
 }
@@ -93,4 +110,7 @@ export const EMAIL_EVENT_WORDS: Record<string, string> = {
   password: "Sign-in changed",
   recovery: "Changed",
   read: "Read by the browser",
+  made: "Made",
+  mail: "Found in the mailbox",
+  warning: "Mailbox warning",
 }

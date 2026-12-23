@@ -7,6 +7,7 @@ import { WidgetCard } from "@/components/shared/widgets/widget-card"
 import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
 import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
 import { Button } from "@/components/ui/button"
+import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
@@ -23,6 +24,7 @@ import {
 } from "@/lib/api/bans"
 import { hasBan, isFree } from "@/lib/account-emails/words"
 import type { EmailsPage, EmailView } from "@/lib/api/account-emails"
+import { loadMailWaiting, mailboxErrorMessage } from "@/lib/api/mailboxes"
 import { appName, bannedOnWords } from "@/lib/bans/options"
 import { proxyCostTotalText } from "@/lib/browser/wording"
 import { checkName } from "@/lib/browser/proxy-quality"
@@ -40,8 +42,10 @@ import {
 } from "@/lib/anti-detect/proxy-overview"
 import { getProxyErrorMessage, releaseBadProxy, replaceProxies, type ReplaceOutcome } from "@/lib/api/browser/proxies"
 import { ProxyReplaceReport } from "@/components/browser/proxy-replace-report"
+import { formatInboxTime } from "@/lib/crm/inbox-time"
 import { formatDateTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
+import { useLoad } from "@/lib/hooks/use-load"
 import { handleWords } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { formatShortDay } from "@/lib/viral/viral-view"
@@ -93,6 +97,8 @@ export function AntiDetectOverview({
         return <WaitingWidget data={data} reach={reach} projectId={projectId} onChanged={refresh} />
       case "emails-tied-to-bans":
         return <EmailsWidget page={data.emails} projectId={projectId} go={go} />
+      case "mail-waiting":
+        return <MailWaitingWidget page={data.emails} projectId={projectId} go={go} />
     }
   }
 
@@ -185,6 +191,37 @@ function EmailsWidget({ page, projectId, go }: { page: EmailsPage; projectId: st
         <Row title={`${counted(free.length, "free email")}`} line="No account on them yet" onPress={() => go("emails", { emailState: "free" })} />
       ) : (
         <Quiet>No free email. New email on Emails adds one.</Quiet>
+      )}
+    </Scroll>
+  )
+}
+
+const MAIL_KINDS = { code: "Code", ban: "Ban email", warning: "Warning" } as const
+
+/** Mail waiting: each mailbox with a code, a ban email or a warning in the last day, newest first. A click opens the email. */
+function MailWaitingWidget({ page, projectId, go }: { page: EmailsPage; projectId: string; go: Go }) {
+  const waiting = useLoad(loadMailWaiting, mailboxErrorMessage)
+  const mine = projectId
+    ? new Set(page.emails.filter((email) => email.accounts.some((account) => account.project?.id === projectId)).map((email) => email.id))
+    : null
+  const rows = (waiting.data ?? []).filter((row) => !mine || mine.has(row.id))
+  return (
+    <Scroll>
+      {waiting.error ? <ErrorRow message={waiting.error} onRetry={waiting.retry} /> : null}
+      {!waiting.data ? (
+        waiting.error ? null : <LoadingRow label="Reading the mail" />
+      ) : rows.length ? (
+        rows.map((row) => (
+          <Row
+            key={row.id}
+            title={row.address}
+            line={[row.network ? appName(row.network) : "", row.words].filter(Boolean).join(": ")}
+            value={`${MAIL_KINDS[row.kind]}, ${formatInboxTime(row.at)}`}
+            onPress={() => go("emails", { open: row.id })}
+          />
+        ))
+      ) : (
+        <Quiet>No code, ban email or warning in the last day.</Quiet>
       )}
     </Scroll>
   )
@@ -345,7 +382,7 @@ function BansWidget({ page, proxies, projectId, go }: { page: BansPage; proxies:
 /**
  * Waiting on you: the apps the brake holds after two bans in a day, each
  * with its Release (Bans task, part 11; nothing restarts by itself), and
- * each screen Promo did not know, with its picture, the line, and It's a ban
+ * each screen or ban email Content did not know, with its picture, the line, and It's a ban
  * or Not a ban (part 9). The account is stopped until it is answered.
  */
 function WaitingWidget({
@@ -487,7 +524,7 @@ function UnknownScreen({ screen, onChanged }: { screen: BansPage["unknown"][numb
   const name = screen.account ? handleWords(screen.account.platform, screen.account.handle) || "An account" : "An account"
   return (
     <div className="grid gap-2 border-t px-1.5 py-2.5 text-sm first:border-t-0">
-      <p className="font-medium">{"Content doesn't know this screen. Is it a ban?"}</p>
+      <p className="font-medium">{screen.email ? `${appName(screen.app)} emailed ${screen.email.address}. Is it a ban?` : "Content doesn't know this screen. Is it a ban?"}</p>
       <p>
         {name} on {appName(screen.app)}, {formatDateTime(screen.at)}: &ldquo;{screen.line}&rdquo;
       </p>

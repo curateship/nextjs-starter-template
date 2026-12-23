@@ -1,8 +1,11 @@
 import * as React from "react"
-import { useRouter } from "@tanstack/react-router"
-import { FolderCogIcon, FolderIcon, MailIcon, MailXIcon, MailCheckIcon, PlusIcon, TagIcon, Trash2Icon } from "lucide-react"
+import { useNavigate, useRouter } from "@tanstack/react-router"
+import { FolderCogIcon, FolderIcon, InboxIcon, KeyRoundIcon, MailIcon, MailXIcon, MailCheckIcon, MonitorIcon, PlusIcon, ShieldCheckIcon, TagIcon, Trash2Icon } from "lucide-react"
 
 import { EmailRecord } from "@/components/anti-detect/email-record"
+import { MAKE_EMAIL_ICON } from "@/components/anti-detect/email-task-strip"
+import { MailboxInboxPanel } from "@/components/anti-detect/mailbox-inbox"
+import { MakeEmailDialog } from "@/components/anti-detect/make-email-dialog"
 import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
 import { ListHeader } from "@/components/content-app/list-header"
 import { ProfileGroupsDialog } from "@/components/browser/profile-groups-dialog"
@@ -12,12 +15,14 @@ import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-tabl
 import { DroppingBadges, NAME_ROOM } from "@/components/content-app/dropping-badges"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { FilterPick } from "@/components/dashboard-page/filter-pick"
+import { Hint } from "@/components/social/hint"
 import { NetworkIcon } from "@/components/social/network-icon"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
+import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
@@ -37,6 +42,7 @@ import {
   type EmailsPage,
   type EmailView,
 } from "@/lib/api/account-emails"
+import { changeInMailbox, mailboxErrorMessage, openMailbox } from "@/lib/api/mailboxes"
 import { bannedOnWords } from "@/lib/bans/options"
 import { describeBulkResult } from "@/lib/format/bulk-result"
 import { formatTimeAgo } from "@/lib/format/format-time"
@@ -48,7 +54,10 @@ import { isNetwork, NETWORK_NAMES, NETWORKS } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-type Column = "address" | "accounts" | "networks" | "banned" | "used"
+type Column = "address" | "accounts" | "networks" | "banned" | "used" | "mail"
+
+/** How often the page is read again while a mailbox is being read or a link opened. */
+const POLL_MS = 3_000
 
 function compare(a: EmailView, b: EmailView, column: Column): number {
   switch (column) {
@@ -59,6 +68,9 @@ function compare(a: EmailView, b: EmailView, column: Column): number {
     // The most bans first when sorting down.
     case "banned":
       return Object.values(a.bannedOn).reduce((sum, count) => sum + count, 0) - Object.values(b.bannedOn).reduce((sum, count) => sum + count, 0)
+    // Most new mail first when sorting down.
+    case "mail":
+      return a.mail.unread - b.mail.unread
     // Never used last.
     case "used":
       return (a.lastUsedAt ? new Date(a.lastUsedAt).getTime() : 0) - (b.lastUsedAt ? new Date(b.lastUsedAt).getTime() : 0)
@@ -82,26 +94,33 @@ const EMAIL_GROUPS = {
  * shape.
  *
  * - **Header:** search, Mass select, Filter (Which, Network, Folder, Label,
- *   Tag), New email; the ⋮ holds Folders and labels. Ticked rows move to a
+ *   Tag), New email, which types an address in or makes one in a profile
+ *   (`MakeEmailDialog`); the ⋮ holds Folders and labels. Ticked rows move to a
  *   folder, take a label or a tag, or are deleted.
  * - **A row** says the email, how many accounts and on which networks, what
  *   it was banned on and when it was last used, and opens on the right
  *   (`EmailRecord`).
+ * - **An inbox** (`?inbox=`) takes the list's place in the middle, with a back
+ *   arrow (`MailboxInboxPanel`).
  * - **Projects block:** a project picked shows only the emails its accounts use.
  */
 export function EmailsSection({
   initial,
   search,
   projectId,
+  profiles,
   frame,
 }: {
   initial: EmailsPage
   search: AntiDetectSearch
   /** The project picked in the Projects block, or ''. */
   projectId: string
+  /** Every browser profile, for Make an email. */
+  profiles: readonly { id: string; name: string }[]
   frame: CrmFrame
 }) {
   const router = useRouter()
+  const navigate = useNavigate()
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
   const [page, setPage] = useSyncedDraft(initial)
@@ -129,6 +148,9 @@ export function EmailsSection({
   const [creating, setCreating] = React.useState(false)
   const [newAddress, setNewAddress] = React.useState("")
   const [newInvalid, setNewInvalid] = React.useState(false)
+  // New email asks first: type an address in, or make one.
+  const [typing, setTyping] = React.useState(false)
+  const [making, setMaking] = React.useState(false)
 
   const refresh = React.useCallback(async () => {
     try {
@@ -140,6 +162,15 @@ export function EmailsSection({
       setError(getEmailsErrorMessage(failure))
     }
   }, [router, setPage])
+
+  // A mailbox being read, or a link on its way to be opened, is the browser
+  // program's work, so the page is read again until it is done.
+  const working = page.emails.some((email) => email.mail.reading || email.mail.links.some((link) => link.opening))
+  React.useEffect(() => {
+    if (!working) return
+    const timer = setInterval(() => void refresh(), POLL_MS)
+    return () => clearInterval(timer)
+  }, [working, refresh])
 
   const tags = React.useMemo(() => [...new Set(page.emails.flatMap((email) => email.tags))].sort(), [page.emails])
 
@@ -176,6 +207,20 @@ export function EmailsSection({
   const pick = (id: string) => {
     setPressedId(id)
     setOpen(id)
+  }
+
+  // Each a step of its own in the history, so the browser's Back button returns to the list.
+  const showInbox = (id: string) => void navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, open: id, inbox: id }) })
+  const showBrowser = (profileId: string) => void navigate({ to: "/admin/anti-detect", search: { section: "profiles", open: profileId, browser: profileId } })
+  const inboxShown = openEmail && search.inbox === openEmail.id ? openEmail : null
+
+  /** Work in a mailbox's own profile, whose browser then shows. */
+  async function inProfile(work: () => Promise<{ profileId: string }>): Promise<void> {
+    try {
+      showBrowser((await work()).profileId)
+    } catch (failure) {
+      showErrorToast(mailboxErrorMessage(failure))
+    }
   }
 
   const listKey = `${q}|${search.emailState}|${search.app}|${search.folder}|${search.label}|${search.tag}|${projectId}`
@@ -240,6 +285,14 @@ export function EmailsSection({
 
   /** What an email can do, for its right-click menu and its ⋮ on the right. */
   const actionsFor = (email: EmailView): RowMenuItem[] => [
+    ...(email.webInbox
+      ? [
+          { label: "Show inbox", icon: <InboxIcon className="size-4" />, onSelect: () => showInbox(email.id) },
+          { label: "Open mailbox", icon: <MonitorIcon className="size-4" />, onSelect: () => void inProfile(() => openMailbox(email.id)) },
+          { label: "Change password", icon: <KeyRoundIcon className="size-4" />, onSelect: () => void inProfile(() => changeInMailbox(email.id, "password")) },
+          { label: "Set recovery", icon: <ShieldCheckIcon className="size-4" />, onSelect: () => void inProfile(() => changeInMailbox(email.id, "recovery")) },
+        ]
+      : []),
     email.disabledAt
       ? { label: "Mark as working", icon: <MailCheckIcon className="size-4" />, onSelect: () => void run(() => markEmailDisabled(email.id, false)) }
       : { label: "Mark as disabled", icon: <MailXIcon className="size-4" />, onSelect: () => setDisableTarget(email) },
@@ -253,7 +306,15 @@ export function EmailsSection({
   const filterCount = [search.emailState, search.app, search.folder, search.label, search.tag].filter(Boolean).length
   const inUse = (email: EmailView) => email.accounts.filter((account) => account.state !== "retired").length
 
-  const middle = (
+  const middle = inboxShown ? (
+    <MailboxInboxPanel
+      key={`inbox-${inboxShown.id}`}
+      emailId={inboxShown.id}
+      address={inboxShown.address}
+      onBack={() => setListSearch({ inbox: undefined })}
+      onChanged={refresh}
+    />
+  ) : (
     <div className={cn("@container flex h-full min-h-0 flex-col overflow-hidden bg-card", NAME_ROOM)}>
       <ListHeader
         tabs={<MiddleHeading icon={MailIcon} label="Emails" />}
@@ -419,7 +480,33 @@ export function EmailsSection({
           <NewRecordDropdown
             label="New email"
             open={creating}
-            onOpenChange={setCreating}
+            onOpenChange={(next) => {
+              setCreating(next)
+              if (next) setTyping(false)
+            }}
+            choices={
+              typing ? undefined : (
+                <div role="menu" aria-label="New email" className="grid">
+                  <Button type="button" role="menuitem" variant="ghost" className="w-full justify-start gap-2 px-2 font-normal" onClick={() => setTyping(true)}>
+                    <MailIcon className="size-4 text-muted-foreground" />
+                    Type an address
+                  </Button>
+                  <Button
+                    type="button"
+                    role="menuitem"
+                    variant="ghost"
+                    className="w-full justify-start gap-2 px-2 font-normal [&_svg]:text-muted-foreground"
+                    onClick={() => {
+                      setCreating(false)
+                      setMaking(true)
+                    }}
+                  >
+                    {MAKE_EMAIL_ICON}
+                    Make an email
+                  </Button>
+                </div>
+              )
+            }
             submitLabel="Create email"
             busy={busy}
             onSubmit={() => void create()}
@@ -461,6 +548,8 @@ export function EmailsSection({
           { key: "networks", label: "Networks", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
           { key: "banned", label: "Banned on", column: "meta", className: "hidden md:hidden @3xl:table-cell" },
           { key: "used", label: "Last used", column: "preview", className: "hidden md:hidden @4xl:table-cell" },
+          // The last to come and the first to go as the middle narrows (Emails task 02, part 15).
+          { key: "mail", label: "New mail", column: "meta", className: "hidden md:hidden @5xl:table-cell" },
         ]}
         sort={sort}
         direction={direction}
@@ -486,7 +575,7 @@ export function EmailsSection({
                   <InView>
                     <EmptyLine
                       line="No email saved yet. Add one with New email, or type an email when you add an account, and every account on it shows here."
-                      action={<EmptyLineButton label="New email" onClick={() => setCreating(true)} />}
+                      action={<EmptyLineButton label="New email" onClick={() => { setTyping(false); setCreating(true) }} />}
                     />
                   </InView>
                 )
@@ -512,6 +601,7 @@ export function EmailsSection({
                 {email.disabledAt ? <Chip className="shrink-0 whitespace-nowrap text-destructive">Mailbox disabled</Chip> : null}
                 <DroppingBadges>
                   {hasBan(email) ? <Chip className="shrink-0 whitespace-nowrap text-destructive @3xl:hidden">Banned</Chip> : null}
+                  {email.mail.warnedAt ? <Chip className="shrink-0 whitespace-nowrap text-amber-600 dark:text-amber-400">At risk</Chip> : null}
                   {email.young ? <Chip className="hidden shrink-0 whitespace-nowrap text-amber-600 @xl:inline-flex dark:text-amber-400">Young</Chip> : null}
                   {isFree(email) ? <Chip muted className="hidden shrink-0 whitespace-nowrap @xl:inline-flex">Free</Chip> : null}
                   {email.label ? <Chip muted className="hidden shrink-0 whitespace-nowrap @2xl:inline-flex">{email.label.name}</Chip> : null}
@@ -541,6 +631,11 @@ export function EmailsSection({
               <TableCell column="preview" className="hidden md:hidden @4xl:table-cell">
                 <span className="block text-sm whitespace-nowrap text-muted-foreground">{email.lastUsedAt ? formatTimeAgo(email.lastUsedAt) : "Never"}</span>
               </TableCell>
+              <TableCell column="meta" className="hidden md:hidden @5xl:table-cell">
+                <Hint label={email.mail.readAt ? `Last read: ${formatTimeAgo(email.mail.readAt)}` : email.webInbox ? "Not read yet" : "Content reads Gmail and Outlook only"}>
+                  <span className={cn("text-sm whitespace-nowrap tabular-nums", !email.mail.unread && "text-muted-foreground")}>{email.mail.readAt ? email.mail.unread || "None" : "Not read"}</span>
+                </Hint>
+              </TableCell>
             </CrmTableRow>
           )
         })}
@@ -564,7 +659,8 @@ export function EmailsSection({
 
   return frame({
     ids,
-    showMiddleFor: listKey,
+    // The inbox comes to the front on a phone, from the record's own button too.
+    showMiddleFor: `${listKey}|${inboxShown?.id ?? ""}`,
     showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
     middle,
     right: {
@@ -576,6 +672,8 @@ export function EmailsSection({
           email={openEmail}
           page={page}
           actions={actionsFor(openEmail)}
+          onShowInbox={() => showInbox(openEmail.id)}
+          onOpenMailbox={(profileId) => inProfile(() => openMailbox(openEmail.id, profileId))}
           onChanged={refresh}
         />
       ) : (
@@ -589,6 +687,7 @@ export function EmailsSection({
     },
     windows: (
       <>
+        {making ? <MakeEmailDialog profiles={profiles} onClose={() => setMaking(false)} onStarted={showBrowser} /> : null}
         <ProfileGroupsDialog
           open={groupsOpen}
           folders={page.folders}

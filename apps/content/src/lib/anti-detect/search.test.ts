@@ -32,6 +32,13 @@ describe("the Anti Detect dashboard's address", () => {
     expect(readAntiDetectSearch({ section: "racks" })).toEqual({})
   })
 
+  it("shows an email's inbox only while that email is the open row, and keeps the No email filter", () => {
+    expect(readAntiDetectSearch({ section: "emails", open: "e1", inbox: "e1" })).toEqual({ section: "emails", open: "e1", inbox: "e1" })
+    expect(readAntiDetectSearch({ section: "emails", open: "e2", inbox: "e1" })).toEqual({ section: "emails", open: "e2" })
+    expect(readAntiDetectSearch({ section: "profiles", profileEmail: "none" })).toEqual({ section: "profiles", profileEmail: "none" })
+    expect(readAntiDetectSearch({ section: "profiles", profileEmail: "some" })).toEqual({ section: "profiles" })
+  })
+
   it("shows a profile's browser only while that profile is the open row", () => {
     expect(readAntiDetectSearch({ section: "profiles", open: "f1", browser: "f1" })).toEqual({ section: "profiles", open: "f1", browser: "f1" })
     expect(readAntiDetectSearch({ section: "profiles", open: "f2", browser: "f1" })).toEqual({ section: "profiles", open: "f2" })

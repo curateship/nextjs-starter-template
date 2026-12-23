@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, isNotNull, ne, or, sql } from "drizzle-orm"
 
+import { MAIL_RECENT_MS } from "@/lib/account-emails/mail"
 import { domainOf, isOwnDomain, webInboxOf, YOUNG_EMAIL_MS, type WebInbox } from "@/lib/account-emails/mailbox"
 import { countsAsBan, retiredReasonWords, type BanKind } from "@/lib/bans/options"
 import type { AccountImportance } from "@/lib/social/importance"
@@ -7,10 +8,10 @@ import { promoBans } from "@/server/bans/schema"
 import { promoProfiles, promoProxies } from "@/server/browser/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoPhones } from "@/server/phones/schema"
-import { promoAccounts, promoProjects } from "@/server/social/schema"
+import { promoAccounts, promoJobs, promoProjects } from "@/server/social/schema"
 
-import { accountCountries, domainBans, linkedEmails, type EmailLink } from "./emails"
-import { promoEmailFolders, promoEmailLabels, promoEmails, promoEmailSignIns } from "./schema"
+import { accountCountries, accountProxies, domainBans, linkedEmails, otherProxyWords, type EmailLink } from "./emails"
+import { promoEmailFolders, promoEmailLabels, promoEmails, promoEmailSignIns, promoMailFindings, promoMailRows } from "./schema"
 
 /**
  * What the Anti Detect dashboard's Emails reads (Emails task, part 1): every
@@ -79,6 +80,26 @@ export type EmailView = {
   countryWarnings: Array<{ accountId: string; country: string }>
   /** Profiles the mailbox itself was seen open in (part 18). Two or more tie those profiles together. */
   signIns: Array<{ profileId: string; profileName: string; signedIn: boolean; seenAt: Date }>
+  /** Where it was made (task 02, part 1), or null for one typed in or made before that. */
+  made: { at: Date; profileId: string | null; profileName: string; proxyId: string | null; proxyName: string; proxyIp: string; country: string } | null
+  /** Accounts on browser profiles going out through another proxy than the one it was made on (part 9). */
+  proxyWarnings: Array<{ accountId: string; words: string }>
+  /** The profiles its mailbox can be opened in, the one it was made on first (part 11). */
+  mailboxProfiles: Array<{ id: string; name: string }>
+  mail: {
+    /** The last read that worked, why the last one did not, and whether one is on its way (part 12). */
+    readAt: Date | null
+    error: string
+    reading: boolean
+    /** Unread messages in that read (part 15). */
+    unread: number
+    /** Confirm links that wait for Open, newest first (part 19). */
+    links: Array<{ id: string; network: string; sender: string; words: string; error: string; opening: boolean; at: Date }>
+    /** Networks a welcome email names and no account on this email is on (part 22). */
+    found: Array<{ network: string; at: Date }>
+    /** Google's or Microsoft's own warning, while it still counts (part 21). */
+    warnedAt: Date | null
+  }
 }
 
 export type EmailsPage = {
@@ -113,7 +134,7 @@ export async function listEmailsPage(userId: string, db: CustomShellDb = default
     .where(and(eq(promoAccounts.userId, userId), inArray(promoAccounts.emailId, ids)))
     .orderBy(asc(promoAccounts.createdAt), asc(promoAccounts.id))
   const proxyIds = [...new Set(accounts.flatMap((row) => [row.profileProxy, row.phoneConnection === "wifi" ? row.phoneProxy : null]).filter((id): id is string => Boolean(id)))]
-  const [proxies, countries, bans, signIns, linked, domains] = await Promise.all([
+  const [proxies, countries, bans, signIns, linked, domains, throughProxy, unread, findings, reading] = await Promise.all([
     proxyIds.length ? db.select({ id: promoProxies.id, label: promoProxies.label, host: promoProxies.host }).from(promoProxies).where(inArray(promoProxies.id, proxyIds)) : Promise.resolve([]),
     accountCountries(userId, accounts.map((row) => row.account.id), db),
     db
@@ -128,7 +149,36 @@ export async function listEmailsPage(userId: string, db: CustomShellDb = default
       .orderBy(desc(promoEmailSignIns.seenAt)),
     linkedEmails(userId, emails, db),
     domainBans(userId, emails, db),
+    accountProxies(userId, accounts.map((row) => row.account.id), db),
+    db
+      .select({ emailId: promoMailRows.emailId, count: sql<number>`count(*)::int` })
+      .from(promoMailRows)
+      .where(and(inArray(promoMailRows.emailId, ids), eq(promoMailRows.unread, true)))
+      .groupBy(promoMailRows.emailId),
+    db
+      .select({ id: promoMailFindings.id, emailId: promoMailFindings.emailId, kind: promoMailFindings.kind, network: promoMailFindings.network, state: promoMailFindings.state, sender: promoMailFindings.senderAddress, words: promoMailFindings.words, error: promoMailFindings.error, at: promoMailFindings.receivedAt })
+      .from(promoMailFindings)
+      .where(
+        and(
+          inArray(promoMailFindings.emailId, ids),
+          or(
+            eq(promoMailFindings.kind, "welcome"),
+            and(eq(promoMailFindings.kind, "confirm"), ne(promoMailFindings.state, "done"), gt(promoMailFindings.receivedAt, new Date(now.getTime() - MAIL_RECENT_MS)))
+          )
+        )
+      )
+      .orderBy(desc(promoMailFindings.receivedAt)),
+    db
+      .select({ emailId: sql<string>`${promoJobs.payload}->>'emailId'` })
+      .from(promoJobs)
+      .where(and(eq(promoJobs.userId, userId), eq(promoJobs.kind, "mail_read"), inArray(promoJobs.status, ["queued", "running"]))),
   ])
+  const madeNames = new Set(emails.flatMap((email) => (email.madeProfileId ? [email.madeProfileId] : [])))
+  const profileNames = new Map(
+    madeNames.size ? (await db.select({ id: promoProfiles.id, name: promoProfiles.name }).from(promoProfiles).where(inArray(promoProfiles.id, [...madeNames]))).map((row) => [row.id, row.name]) : []
+  )
+  const unreadOf = new Map(unread.map((row) => [row.emailId, row.count]))
+  const readingNow = new Set(reading.map((row) => row.emailId))
   const proxyName = new Map(proxies.map((proxy) => [proxy.id, proxy.label || proxy.host]))
 
   /** Accounts, not rows: one account banned twice on an email is one account lost there. */
@@ -172,6 +222,9 @@ export async function listEmailsPage(userId: string, db: CustomShellDb = default
           lastPostedAt: account.lastPostedAt,
         }
       })
+      const mail = findings.filter((row) => row.emailId === email.id)
+      const seenOn = signIns.filter((row) => row.emailId === email.id).map(({ emailId: _emailId, ...row }) => row)
+      const madeOn = email.madeProfileId ? profileNames.get(email.madeProfileId) : undefined
       const apps = bannedOn.get(email.id) ?? {}
       const lastUsed = views.reduce<Date | null>((newest, view) => (view.lastPostedAt && (!newest || view.lastPostedAt > newest) ? view.lastPostedAt : newest), null)
       return {
@@ -200,7 +253,29 @@ export async function listEmailsPage(userId: string, db: CustomShellDb = default
         countryWarnings: email.country
           ? views.filter((view) => view.country && view.country !== email.country && view.state !== "retired").map((view) => ({ accountId: view.id, country: view.country }))
           : [],
-        signIns: signIns.filter((row) => row.emailId === email.id).map(({ emailId: _emailId, ...row }) => row),
+        signIns: seenOn,
+        made: email.madeAt
+          ? { at: email.madeAt, profileId: email.madeProfileId, profileName: madeOn ?? email.madeProfileName, proxyId: email.madeProxyId, proxyName: email.madeProxyName, proxyIp: email.madeProxyIp, country: email.madeProxyCountry }
+          : null,
+        proxyWarnings: views.flatMap((view) => {
+          const words = view.state === "retired" ? null : otherProxyWords(email, throughProxy.get(view.id))
+          return words ? [{ accountId: view.id, words }] : []
+        }),
+        mailboxProfiles: [
+          ...(email.madeProfileId && madeOn ? [{ id: email.madeProfileId, name: madeOn }] : []),
+          ...[...seenOn].sort((a, b) => Number(b.signedIn) - Number(a.signedIn)).filter((row) => row.profileId !== email.madeProfileId).map((row) => ({ id: row.profileId, name: row.profileName })),
+        ],
+        mail: {
+          readAt: email.mailReadAt,
+          error: email.mailError,
+          reading: readingNow.has(email.id),
+          unread: unreadOf.get(email.id) ?? 0,
+          links: mail.filter((row) => row.kind === "confirm").map(({ id, network, sender, words, error, state, at }) => ({ id, network, sender, words, error, opening: state === "opening", at })),
+          found: mail
+            .filter((row, index) => row.kind === "welcome" && !views.some((view) => view.platform === row.network) && mail.findIndex((other) => other.kind === "welcome" && other.network === row.network) === index)
+            .map(({ network, at }) => ({ network, at })),
+          warnedAt: email.warnedAt && now.getTime() - email.warnedAt.getTime() < MAIL_RECENT_MS ? email.warnedAt : null,
+        },
       }
     }),
   }

@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm"
 
 import { banKindFromWords } from "@/lib/bans/options"
+import { promoEmails } from "@/server/account-emails/schema"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { clearBanScreen } from "@/server/phones/health"
@@ -25,13 +26,14 @@ import { promoBanPhrases, promoBans } from "./schema"
 /** Keeps the screen and its line, waiting for a person's answer. The same line asked again is one question. */
 export async function askAboutScreen(
   userId: string,
-  input: { accountId: string; app: string; line: string; words: string; phoneId: string; actionId: string | null },
+  input: { accountId: string; app: string; line: string; words: string; phoneId: string | null; actionId: string | null; source?: "screen" | "email"; emailId?: string | null },
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ): Promise<void> {
   const line = (input.line || input.words).trim().slice(0, 500)
   if (!line) return
   const id = uuid()
+  const where = { source: input.source ?? "screen", emailId: input.emailId ?? null }
   const put = await db
     .insert(promoBanPhrases)
     .values({
@@ -44,11 +46,12 @@ export async function askAboutScreen(
       actionId: input.actionId,
       words: input.words.slice(0, 2_000),
       createdAt: now,
+      ...where,
     })
     .onConflictDoUpdate({
       target: [promoBanPhrases.userId, promoBanPhrases.app, promoBanPhrases.line],
       // Asked again only while nobody has answered; an answered line is the rack's to apply.
-      set: { accountId: input.accountId, phoneId: input.phoneId, actionId: input.actionId, words: input.words.slice(0, 2_000), createdAt: now },
+      set: { accountId: input.accountId, phoneId: input.phoneId, actionId: input.actionId, words: input.words.slice(0, 2_000), createdAt: now, ...where },
       setWhere: eq(promoBanPhrases.verdict, ""),
     })
     .returning({ id: promoBanPhrases.id })
@@ -77,6 +80,8 @@ export type UnknownScreenView = {
   words: string
   account: { id: string; platform: string; handle: string } | null
   phoneId: string | null
+  /** The mailbox a ban email came to, or null for a phone's screen (Emails task 02, part 20). */
+  email: { id: string; address: string } | null
   hasPicture: boolean
   at: Date
 }
@@ -84,25 +89,27 @@ export type UnknownScreenView = {
 /** The screens still waiting for an answer, newest first. */
 export async function unknownScreens(userId: string, db: CustomShellDb = defaultDb): Promise<UnknownScreenView[]> {
   const rows = await db
-    .select({ phrase: promoBanPhrases, platform: promoAccounts.platform, handle: promoAccounts.handle })
+    .select({ phrase: promoBanPhrases, platform: promoAccounts.platform, handle: promoAccounts.handle, address: promoEmails.address })
     .from(promoBanPhrases)
+    .leftJoin(promoEmails, eq(promoEmails.id, promoBanPhrases.emailId))
     .leftJoin(promoAccounts, eq(promoAccounts.id, promoBanPhrases.accountId))
     .where(and(eq(promoBanPhrases.userId, userId), eq(promoBanPhrases.verdict, "")))
     .orderBy(desc(promoBanPhrases.createdAt))
     .limit(50)
-  return rows.map(({ phrase, platform, handle }) => ({
+  return rows.map(({ phrase, platform, handle, address }) => ({
     id: phrase.id,
     app: phrase.app,
     line: phrase.line,
     words: phrase.words,
     account: phrase.accountId && platform !== null ? { id: phrase.accountId, platform, handle: handle ?? "" } : null,
     phoneId: phrase.phoneId,
+    email: phrase.emailId && address !== null ? { id: phrase.emailId, address } : null,
     hasPicture: Boolean(phrase.pictureKey),
     at: phrase.createdAt,
   }))
 }
 
-/** The lines the rack adds to its ban list, and the ones it skips, with each action it asks for. */
+/** The lines the rack adds to its ban list, and the ones it skips, with each action it asks for. An email's line is never on a phone's screen, so it is left out. */
 export async function learnedPhrases(
   userId: string,
   db: CustomShellDb = defaultDb
@@ -110,7 +117,7 @@ export async function learnedPhrases(
   const rows = await db
     .select({ app: promoBanPhrases.app, line: promoBanPhrases.line, verdict: promoBanPhrases.verdict })
     .from(promoBanPhrases)
-    .where(and(eq(promoBanPhrases.userId, userId), inArray(promoBanPhrases.verdict, ["ban", "harmless"])))
+    .where(and(eq(promoBanPhrases.userId, userId), eq(promoBanPhrases.source, "screen"), inArray(promoBanPhrases.verdict, ["ban", "harmless"])))
     .limit(500)
   return {
     bans: rows.filter((row) => row.verdict === "ban").map(({ app, line }) => ({ app, line })),
@@ -164,5 +171,6 @@ export async function answerScreen(
       }
     }
     await clearProblem(userId, "ban_unknown", accountId, null, db, now)
+    await clearProblem(userId, "ban_email", accountId, null, db, now)
   }
 }

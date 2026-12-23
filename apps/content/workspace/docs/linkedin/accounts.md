@@ -33,7 +33,7 @@ Asking for the code is not a stop: the account is not marked blocked for it.
 When the account's email is a Gmail or Outlook mailbox signed in inside the
 account's own browser profile, the profile reads the code from the mailbox
 and it is typed with no paste
-([Emails, the inbox reader](../account-emails.md#the-inbox-reader)). A
+([Reading a mailbox](../mailbox-inbox.md#what-the-mail-says)). A
 mailbox signed out there says so on the job, and the box stays for a pasted
 code.
 

@@ -388,7 +388,7 @@ describe("phone numbers", () => {
       expect(row.keyEncrypted).not.toContain("tv-secret")
       const [tv] = await readNumberSettings(db)
       expect(tv).toMatchObject({ service: "textverified", username: "me@example.org", key: { configured: true, maskedKey: "••••1234" } })
-      await expect(saveTextVerifiedUsername("not an email", db)).rejects.toThrow("the email you signed up with")
+      await expect(saveTextVerifiedUsername("not an email", db)).rejects.toThrow("is the one you signed up with")
     })
 
     it("rings the bell once under $5, and again only after the balance was back above it", async () => {

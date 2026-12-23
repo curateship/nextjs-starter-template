@@ -22,6 +22,7 @@ export { getNumbersErrorMessage } from "@/lib/phone-numbers/failure"
 const id = z.string().min(1).max(36)
 const target = z.union([
   z.object({ accountId: id }),
+  z.object({ emailTaskId: id }),
   z.object({ profileId: id.nullable(), phoneId: id.nullable(), platform: z.enum(NETWORKS) }),
 ])
 const app = z.enum(NUMBER_APPS)
@@ -46,6 +47,16 @@ const accountNumberFn = createServerFn({ method: "GET" })
 /** The number an account is on, for the box on its right panel. */
 export function loadAccountNumber(accountId: string) {
   return accountNumberFn({ data: { accountId } })
+}
+
+const numberFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ numberId: id }))
+  .handler(async ({ context, data }): Promise<NumberView | null> => (await import("@/server/phone-numbers/page")).numberView(context.user.id, data.numberId))
+
+/** One number by its own id, for the box over an email's sign-up. The service is not asked. */
+export function loadNumber(numberId: string) {
+  return numberFn({ data: { numberId } })
 }
 
 const quoteFn = createServerFn({ method: "POST" })

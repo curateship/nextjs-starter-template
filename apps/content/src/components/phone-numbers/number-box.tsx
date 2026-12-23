@@ -14,6 +14,7 @@ import {
   checkNumber,
   getNumbersErrorMessage,
   loadAccountNumber,
+  loadNumber,
   quoteNumber,
   stopRenewingNumber,
   type NumberQuote,
@@ -79,7 +80,7 @@ export function NumberBox({
   where,
   onNumber,
 }: {
-  /** The account, or in the add-account window the profile or phone picked. */
+  /** The account, the email in the making, or in the add-account window the profile or phone picked. */
   target: NumberTargetInput | null
   platform: string
   /** The number already on the account, or bought in this window. */
@@ -91,18 +92,20 @@ export function NumberBox({
 }) {
   const [busy, setBusy] = React.useState<"" | "buy" | "cancel" | "stop">("")
   const accountId = target && "accountId" in target ? target.accountId : null
+  const taskId = target && "emailTaskId" in target ? target.emailTaskId : null
+  const holder = accountId ?? taskId
   // What the number was read for: an account's own number is read again when the account or its number changes.
   // In the add-account window nothing is read; the number is the one just bought.
-  const readFor = accountId && numberId ? `${accountId}:${numberId}` : ""
+  const readFor = holder && numberId ? `${holder}:${numberId}` : ""
   const [held, setHeld] = React.useState<{ readFor: string; number: NumberView | null } | null>(null)
   const loading = Boolean(readFor) && held?.readFor !== readFor
   const number = held && held.readFor === readFor ? held.number : null
   const setNumber = (next: NumberView | null) => setHeld({ readFor, number: next })
 
   React.useEffect(() => {
-    if (!readFor || !accountId) return
+    if (!readFor || !numberId) return
     let live = true
-    loadAccountNumber(accountId).then(
+    ;(accountId ? loadAccountNumber(accountId) : loadNumber(numberId)).then(
       (view) => {
         if (live) setHeld({ readFor, number: view })
       },
@@ -113,7 +116,7 @@ export function NumberBox({
     return () => {
       live = false
     }
-  }, [readFor, accountId])
+  }, [readFor, accountId, numberId])
 
   // While a number waits for its code, or is rented, the open box asks about it.
   const waitingId = number && numberIsLive(number.status) ? number.id : null

@@ -55,12 +55,18 @@ export function BrowserPanel({
   profile,
   onBack,
   onChanged,
+  tools,
+  strip,
 }: {
   profile: ProfileRow
   /** Back to the list of profiles. */
   onBack: () => void
   /** The profiles have something new to show. */
   onChanged: () => Promise<void>
+  /** More header buttons, drawn only while the picture shows: Type the code. Handed the class that drops a button's words when narrow. */
+  tools?: (wordsClassName: string) => React.ReactNode
+  /** Between the header and the picture: the email being made in this browser. */
+  strip?: React.ReactNode
 }) {
   const [browser, setBrowser] = React.useState<ProfileBrowser | null>(null)
   const [failure, setFailure] = React.useState<string | null>(null)
@@ -169,6 +175,7 @@ export function BrowserPanel({
         ) : null}
         {windowUrl ? (
           <>
+            {tools?.(WORDS)}
             <DashboardToolbarButton variant="outline" asChild>
               <a href={windowUrl} target="_blank" rel="noreferrer">
                 <ExternalLinkIcon />
@@ -190,6 +197,7 @@ export function BrowserPanel({
         ) : null}
         <PanelReopenButton side="right" label="Show the profile" />
       </DashboardCardHeader>
+      {strip}
       {windowUrl ? (
         <iframe
           title={`${profile.name} browser`}

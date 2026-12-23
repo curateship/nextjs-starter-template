@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 
 import { EmailLinkMap } from "@/components/anti-detect/email-link-map"
+import { EmailMailCards } from "@/components/anti-detect/email-mail-cards"
 import type { RowMenuItem } from "@/components/crm/crm-row"
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -60,7 +61,8 @@ const NO_GROUP = "none"
  *   password and authenticator (part 8), and its folder, label and tags
  *   (part 16), each saving itself; then Mark as disabled or working (part 6)
  *   and Delete in red.
- * - **Body:** grey cards of facts: Accounts on it, What to watch (its bans
+ * - **Body:** grey cards of facts: Accounts on it, its Mailbox with the links
+ *   and accounts found in it (`EmailMailCards`), What to watch (its bans
  *   and every warning), Sign-in, Linked emails, Signed in on (part 18), the
  *   Link map (part 19) and History (part 14).
  * - **Footer:** its bans in words, and the Bans list filtered to it.
@@ -69,11 +71,15 @@ export function EmailRecord({
   email,
   page,
   actions,
+  onShowInbox,
+  onOpenMailbox,
   onChanged,
 }: {
   email: EmailView
   page: EmailsPage
   actions: RowMenuItem[]
+  onShowInbox: () => void
+  onOpenMailbox: (profileId?: string) => Promise<void>
   onChanged: () => Promise<void>
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false)
@@ -100,6 +106,9 @@ export function EmailRecord({
 
   const warnings: string[] = []
   if (email.disabledAt) warnings.push(`Marked disabled ${formatTimeAgo(email.disabledAt)}. It takes no new account, and every account on it waits for Let it run again.`)
+  if (email.mail.warnedAt) {
+    warnings.push(`At risk: ${email.webInbox === "outlook" ? "Microsoft" : "Google"} sent a warning about this mailbox (${formatTimeAgo(email.mail.warnedAt)}). Nothing was stopped.`)
+  }
   if (email.young) warnings.push("Young: under 7 days old. New emails are watched more closely.")
   for (const link of email.linked.filter((one) => one.banned)) warnings.push(`Linked to a banned email, ${link.address}, through its ${link.through}.`)
   if (email.domainBans.length) {
@@ -110,6 +119,10 @@ export function EmailRecord({
     warnings.push(
       `Email made in ${countryName(email.country)}, ${account ? accountWords(account) : "an account"} goes out from ${countryName(warning.country)}.`
     )
+  }
+  for (const warning of email.proxyWarnings) {
+    const account = email.accounts.find((one) => one.id === warning.accountId)
+    warnings.push(account ? `${accountWords(account)}: ${warning.words}` : warning.words)
   }
   if (email.signIns.length >= 2) warnings.push(`Signed in on ${email.signIns.length} browser profiles. Those profiles are linked through this mailbox.`)
 
@@ -294,11 +307,33 @@ export function EmailRecord({
                 <DetailNote>Free: no account is on this email yet. Pick it when you add an account.</DetailNote>
               )}
             </PanelCard>
+            <EmailMailCards email={email} onShowInbox={onShowInbox} onOpenMailbox={onOpenMailbox} onChanged={onChanged} />
             <PanelCard icon={<BanIcon />} storageId="promo-email-watch" title="What to watch" meta={warnings.length + (banned ? 1 : 0) || undefined}>
               <DetailRows>
                 <DetailRow label="Banned on" value={banned ? <span className="text-destructive">{banned}</span> : "Nothing"} />
                 {email.recorded ? <DetailRow label="Recorded, not counted" value={`${email.recorded} ${email.recorded === 1 ? "ban" : "bans"}`} /> : null}
                 <DetailRow label="Added" value={formatTimeAgo(email.createdAt)} />
+                {/* Only an email made here has these two; one typed in shows nothing rather than a blank. */}
+                {email.made ? (
+                  <>
+                    <DetailRow
+                      label="Made on"
+                      value={
+                        email.made.profileId ? (
+                          <Link to="/admin/anti-detect" search={{ section: "profiles", open: email.made.profileId }} className="hover:underline">
+                            {email.made.profileName}
+                          </Link>
+                        ) : (
+                          email.made.profileName
+                        )
+                      }
+                    />
+                    <DetailRow
+                      label="Made through"
+                      value={[`${email.made.proxyName}${email.made.country ? ` (${countryName(email.made.country)})` : ""}`, email.made.proxyIp].filter(Boolean).join(", ")}
+                    />
+                  </>
+                ) : null}
                 <DetailRow label="Made in" value={email.country ? countryName(email.country) : "Not known yet"} />
               </DetailRows>
               {warnings.length ? (

@@ -24,7 +24,7 @@ import { promoAccounts } from "@/server/social/schema"
 import { readSecret, totpCode } from "@/server/social/two-factor"
 
 import { recordEmailEvent } from "./history"
-import { promoEmailFolders, promoEmailLabels, promoEmails } from "./schema"
+import { promoEmailFolders, promoEmailLabels, promoEmails, promoEmailSignIns } from "./schema"
 
 /**
  * The emails accounts sign up with (workspace/tasks/Emails/01-emails-dashboard.md),
@@ -85,6 +85,55 @@ export async function createEmail(userId: string, address: string, db: CustomShe
   const id = uuid()
   await db.insert(promoEmails).values({ id, userId, address: typed, mailbox: mailboxOf(typed), createdAt: now, updatedAt: now })
   await recordEmailEvent(userId, id, "added", "Added on the Emails list.", db, now)
+  return id
+}
+
+/** Where an email was made (task 02, part 1). The names and the address are copied, so a proxy deleted later still reads right. */
+export type MadeEmail = {
+  address: string
+  passwordEncrypted: string
+  recoveryPhone: string
+  /** When the sign-up began: an address saved before then is somebody else's row. */
+  startedAt: Date
+  profile: { id: string; name: string }
+  proxy: { id: string | null; name: string; ip: string; country: string }
+  /** The first line of its History. */
+  line: string
+}
+
+/**
+ * Saves an email made in a profile (part 4), signed in there and with its
+ * proxy's country. One row per real mailbox, as everywhere: an address saved
+ * before the sign-up began is refused by name, and one a browser read off a
+ * network's page meanwhile is the same new mailbox, so it is filled in.
+ */
+export async function saveMadeEmail(userId: string, made: MadeEmail, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<string> {
+  const typed = cleanAddress(made.address)
+  const found = await emailByMailbox(userId, typed, db)
+  if (found && found.createdAt < made.startedAt) throw new Error(EMAIL_WORDS.taken)
+  const id = found?.id ?? uuid()
+  const values = {
+    passwordEncrypted: made.passwordEncrypted,
+    ...(made.recoveryPhone ? { recoveryPhone: made.recoveryPhone } : {}),
+    country: made.proxy.country,
+    madeAt: now,
+    madeProfileId: made.profile.id,
+    madeProfileName: made.profile.name,
+    madeProxyId: made.proxy.id,
+    madeProxyName: made.proxy.name,
+    madeProxyIp: made.proxy.ip,
+    madeProxyCountry: made.proxy.country,
+    updatedAt: now,
+  }
+  await db.transaction(async (tx) => {
+    if (found) await tx.update(promoEmails).set(values).where(eq(promoEmails.id, id))
+    else await tx.insert(promoEmails).values({ id, userId, address: typed, mailbox: mailboxOf(typed), createdAt: now, ...values })
+    await tx
+      .insert(promoEmailSignIns)
+      .values({ id: uuid(), userId, emailId: id, profileId: made.profile.id, signedIn: true, seenAt: now })
+      .onConflictDoUpdate({ target: [promoEmailSignIns.emailId, promoEmailSignIns.profileId], set: { signedIn: true, seenAt: now } })
+  })
+  await recordEmailEvent(userId, id, "made", made.line, db, now)
   return id
 }
 
@@ -216,6 +265,9 @@ export async function setAccountEmail(
   }
   const country = email.country || (await accountCountry(userId, account.id, db))
   if (!email.country && country) await db.update(promoEmails).set({ country, updatedAt: now }).where(eq(promoEmails.id, email.id))
+  // A confirm link that came before the account was added opens now (task 02, part 19).
+  const { openWaitingLinks } = await import("./mail")
+  await openWaitingLinks(userId, email.id, account.profileId, db, now)
   const { made: _made, ...row } = email
   return { warnings: await emailWarnings(userId, { ...row, country }, account.id, db, now) }
 }
@@ -248,7 +300,25 @@ export async function accountCountries(userId: string, accountIds: string[], db:
 
 const dayCount = (ms: number) => Math.floor(ms / 86_400_000)
 
-/** What an email warns about for one account, each a sentence (parts 7, 13, 15 and 17). */
+/** The proxy each account on a browser profile goes out through. A phone never shares a profile's proxy, so phones are left out. */
+export async function accountProxies(userId: string, accountIds: string[], db: CustomShellDb = defaultDb): Promise<Map<string, { id: string; name: string }>> {
+  if (!accountIds.length) return new Map()
+  const rows = await db
+    .select({ id: promoAccounts.id, proxyId: promoProxies.id, label: promoProxies.label, host: promoProxies.host })
+    .from(promoAccounts)
+    .innerJoin(promoProfiles, eq(promoProfiles.id, promoAccounts.profileId))
+    .innerJoin(promoProxies, eq(promoProxies.id, promoProfiles.proxyId))
+    .where(and(eq(promoAccounts.userId, userId), inArray(promoAccounts.id, accountIds)))
+  return new Map(rows.map((row) => [row.id, { id: row.proxyId, name: row.label || row.host }]))
+}
+
+/** "Made on proxy DE-1. This account goes out through proxy US-4.", or null (task 02, part 9). An email with no made-on proxy never warns. */
+export function otherProxyWords(email: Pick<EmailRow, "madeAt" | "madeProxyId" | "madeProxyName">, proxy: { id: string; name: string } | null | undefined): string | null {
+  if (!email.madeAt || !email.madeProxyName || !proxy || proxy.id === email.madeProxyId) return null
+  return `Made on proxy ${email.madeProxyName}. This account goes out through proxy ${proxy.name}.`
+}
+
+/** What an email warns about for one account, each a sentence (parts 7, 13, 15 and 17, and task 02's part 9). */
 async function emailWarnings(userId: string, email: EmailRow, accountId: string, db: CustomShellDb, now: Date): Promise<string[]> {
   const warnings: string[] = []
   const age = now.getTime() - email.createdAt.getTime()
@@ -264,6 +334,8 @@ async function emailWarnings(userId: string, email: EmailRow, accountId: string,
     const country = (await accountCountries(userId, [accountId], db)).get(accountId)
     if (country && country !== email.country) warnings.push(countryWords(email.country, country))
   }
+  const otherProxy = otherProxyWords(email, (await accountProxies(userId, [accountId], db)).get(accountId))
+  if (otherProxy) warnings.push(otherProxy)
   return warnings
 }
 

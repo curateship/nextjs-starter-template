@@ -71,8 +71,8 @@ export function numberIsLive(status: NumberStatus): boolean {
   return status === "waiting" || status === "active" || status === "ending"
 }
 
-/** The apps a number is bought for (Tyler, 14 Dec 2026: "Instagram / Threads, TikTok, YouTube / Google, Reddit"). */
-export const NUMBER_APPS = ["instagram", "tiktok", "google", "reddit"] as const
+/** The apps a number is bought for (Tyler, 14 Dec 2026: "Instagram / Threads, TikTok, YouTube / Google, Reddit"), and the two mailboxes made in a profile (Emails task 02, part 5). */
+export const NUMBER_APPS = ["instagram", "tiktok", "google", "reddit", "gmail", "outlook"] as const
 export type NumberApp = (typeof NUMBER_APPS)[number]
 
 export const NUMBER_APP_LABELS: Record<NumberApp, string> = {
@@ -80,18 +80,21 @@ export const NUMBER_APP_LABELS: Record<NumberApp, string> = {
   tiktok: "TikTok",
   google: "YouTube / Google",
   reddit: "Reddit",
+  gmail: "Gmail",
+  outlook: "Outlook",
 }
 
 export function isNumberApp(value: unknown): value is NumberApp {
   return typeof value === "string" && (NUMBER_APPS as readonly string[]).includes(value)
 }
 
-/** The app a number is bought for, for an account of this network; null for a network the box is not offered on. */
+/** The app a number is bought for, for an account of this network or a mailbox at this provider; null for a network the box is not offered on. */
 export function numberAppForNetwork(network: string): NumberApp | null {
   if (network === "instagram" || network === "threads") return "instagram"
   if (network === "tiktok") return "tiktok"
   if (network === "youtube") return "google"
   if (network === "reddit") return "reddit"
+  if (network === "gmail" || network === "outlook") return network
   return null
 }
 

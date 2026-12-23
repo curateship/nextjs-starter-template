@@ -2,6 +2,7 @@ import * as React from "react"
 import { proxyPicks } from "@/lib/browser/proxy-picks"
 import { Loader2Icon, MonitorIcon, RotateCwIcon, UsersIcon } from "lucide-react"
 
+import { NewestMailCard, ProfileEmailCard } from "@/components/anti-detect/profile-mail-cards"
 import { ProfileBackupsPanel } from "@/components/browser/profile-backups-panel"
 import { ProfileHistory } from "@/components/browser/profile-dialog"
 import { ProfileIdentityPanel } from "@/components/browser/profile-identity-panel"
@@ -16,6 +17,7 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { browserWords } from "@/lib/anti-detect/rows"
 import { getProfileErrorMessage, saveProfile, type ProfileRow, type ProfilesPage } from "@/lib/api/browser/profiles"
+import type { EmailView } from "@/lib/api/account-emails"
 import { isSignedIn, signedInWords } from "@/lib/browser/wording"
 import { formatTimeAgo } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -36,8 +38,9 @@ type ProfileFields = Parameters<typeof saveProfile>[1]
  *   tab holds what can be changed, as grouped rows that each save themselves:
  *   Name and Notes, the proxy it goes out through, and its folder, label and
  *   tags. Then Open or Show, Stop, Duplicate, and Delete in red.
- * - **Body:** grey `PanelCard`s of facts: Browser (its proxy, last test and
- *   country, Restart for a browser on its old proxy), Signed in, Its
+ * - **Body:** grey `PanelCard`s of facts: Newest mail while its browser shows
+ *   in the middle, Browser (its proxy, last test and
+ *   country, Restart for a browser on its old proxy), Accounts, Email, Its
  *   machine, Site check, Backups and History.
  * - **Footer:** how many are signed in, and Open browser, or Show browser
  *   while it runs.
@@ -46,16 +49,24 @@ export function ProfileRecord({
   profile,
   page,
   actions,
+  emails,
+  showsBrowser,
   onOpenBrowser,
   onRestart,
+  onMakeEmail,
   onChanged,
 }: {
   profile: ProfileRow
   page: ProfilesPage
   actions: RowMenuItem[]
+  /** The mailboxes made on it or seen signed in on it. */
+  emails: readonly EmailView[]
+  /** Its browser is in the middle panel, so its newest mail goes first here. */
+  showsBrowser: boolean
   /** Opens the browser, or shows it while it runs. */
   onOpenBrowser: () => void
   onRestart: (profile: ProfileRow) => Promise<void>
+  onMakeEmail: () => void
   /** The profile changed: a field saved, a check, a new identity, a backup. */
   onChanged: () => Promise<void>
 }) {
@@ -191,6 +202,7 @@ export function ProfileRecord({
       }
       body={
         <>
+          {showsBrowser ? <NewestMailCard key={profile.id} profileId={profile.id} /> : null}
           {/* No "· Stopped" after the title: the narrowest panel cut it to "Browser · Sto…" at 1280, and the
               header's line under the name already says it (polish batch 14). */}
           <PanelCard icon={<MonitorIcon />} storageId="promo-profile-browser" title="Browser">
@@ -240,6 +252,7 @@ export function ProfileRecord({
               <DetailNote>No account uses it yet. An account picks this profile when it is added.</DetailNote>
             )}
           </PanelCard>
+          <ProfileEmailCard emails={emails} onMakeEmail={onMakeEmail} />
           <ProfileIdentityPanel profile={profile} onChanged={onChanged} />
           <ProfileBackupsPanel profile={profile} onChanged={onChanged} />
           <ProfileHistory profileId={profile.id} />
