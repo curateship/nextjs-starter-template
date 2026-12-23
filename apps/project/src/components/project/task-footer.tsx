@@ -5,6 +5,7 @@ import type { Change } from "@/components/project/task-body"
 import { Button } from "@/components/ui/button"
 import { setStatus, type TaskDetail } from "@/lib/api/project/tasks"
 import { PANEL_FOOTER_PADDING } from "@/lib/layout/panel-gutter"
+import { statusPatch } from "@/lib/project/shown-changes"
 import { cn } from "@/lib/utils"
 
 /**
@@ -38,7 +39,9 @@ export function TaskFooter({
           type="button"
           className="ml-auto"
           disabled={busy}
-          onClick={() => void change(() => setStatus({ taskId: task.id, status: "done", stuckReason: null }))}
+          onClick={() =>
+            void change(() => setStatus({ taskId: task.id, status: "done", stuckReason: null }), statusPatch("done"))
+          }
         >
           <CheckIcon className="size-4" />
           Completed

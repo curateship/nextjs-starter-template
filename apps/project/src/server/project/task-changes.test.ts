@@ -98,6 +98,17 @@ describe("pasting a list", () => {
     expect(await noticesFor(ben, "task_assigned")).toHaveLength(8)
   })
 
+  it("gives every task the priority picked for them", async () => {
+    const titles = Array.from({ length: 8 }, (_, i) => `Line ${i + 1}`)
+    await createTasksFromLines(
+      actor(anna),
+      { projectId: website, titles, assigneeUserId: null, dueDate: null, priority: "high" },
+      database
+    )
+    const page = await loadProjectPage(anna.id, website, database)
+    expect(page.tasks.map((t) => t.priority)).toEqual(titles.map(() => "high"))
+  })
+
   it("refuses more than 50 lines, and makes none", async () => {
     const titles = Array.from({ length: 60 }, (_, i) => `Line ${i + 1}`)
     await expect(

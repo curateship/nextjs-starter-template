@@ -215,6 +215,8 @@ function GroupHeading({
   return (
     <h3
       ref={setNodeRef}
+      // Read by a right-click, which starts a New task under this heading.
+      data-new-group={groupKey}
       className={cn(
         "group/table-group flex items-center gap-2 border-b bg-muted/40 px-4 py-2 text-xs font-medium tracking-wide uppercase",
         FOLDING_HEADING_CLASS

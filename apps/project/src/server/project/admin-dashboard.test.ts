@@ -319,7 +319,10 @@ describe("the Projects blocks", () => {
       { type: "noteRatingMonth" },
       { type: "noteRatingTrend" },
     ])
-    expect(updateProjectSchema.parse({ projectId: website, notes: body }).notes).toBe("")
+    // Only the Dashboards block is left, which every project's page has.
+    expect(JSON.parse(updateProjectSchema.parse({ projectId: website, notes: body }).notes ?? "").content).toEqual([
+      { type: "noteProjectSections" },
+    ])
   })
 })
 

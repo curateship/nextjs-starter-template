@@ -2,9 +2,9 @@ import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
+import { HandToSelect } from "@/components/project/hand-to-select"
 import { ReasonDialog } from "@/components/project/reason-dialog"
 import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { AdminAttention } from "@/lib/api/project/admin-dashboard"
 import { answerMoreTaskTime, assignProjectTask, type TaskCard } from "@/lib/api/project/tasks"
@@ -21,7 +21,7 @@ import { getProjectErrorMessage } from "@/lib/project/errors"
  * with its history line and notice, and one save waits on its own row only
  * (polish, Tyler, 6 Nov 2026): the other rows stay usable.
  */
-export function useAttentionActions(attention: AdminAttention) {
+export function useAttentionActions(attention: AdminAttention, teamOf: (projectId: string) => string | undefined) {
   const router = useRouter()
   const [run] = useAsyncAction(getProjectErrorMessage)
   const [saving, setSaving] = React.useState<ReadonlySet<string>>(() => new Set())
@@ -88,24 +88,13 @@ export function useAttentionActions(attention: AdminAttention) {
     const people = attention.handTo[task.id]
     if (!people) return null
     return (
-      <Select
-        value=""
+      <HandToSelect
+        task={task}
+        people={people}
+        teamId={teamOf(task.projectId)}
         disabled={isSaving(task.id)}
-        onValueChange={(assigneeUserId) => {
-          void save(task.id, () => assignProjectTask({ taskId: task.id, assigneeUserId }))
-        }}
-      >
-        <SelectTrigger aria-label={`Hand "${task.title}" to`} className="w-32">
-          <SelectValue placeholder="Hand to" />
-        </SelectTrigger>
-        <SelectContent>
-          {people.map((person) => (
-            <SelectItem key={person.userId} value={person.userId}>
-              {person.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        onPick={(assigneeUserId) => void save(task.id, () => assignProjectTask({ taskId: task.id, assigneeUserId }))}
+      />
     )
   }
 

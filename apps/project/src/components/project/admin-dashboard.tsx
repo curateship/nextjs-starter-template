@@ -157,6 +157,7 @@ export function AdminDashboardScreen({
               table: { project: projectColumn },
               projects: filterProjects,
               attention: dashboard.attention,
+              projectTeams: dashboard.projectTeams,
             }}
             openTaskId={search.task}
             filters={{

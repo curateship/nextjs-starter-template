@@ -61,6 +61,7 @@ export async function createTasksFromLines(
     assigneeUserId: string | null
     dueDate: string | null
     handoverNote?: string | null
+    priority?: TaskPriority
   },
   database = db
 ): Promise<{ ids: string[] }> {
@@ -77,6 +78,7 @@ export async function createTasksFromLines(
           assigneeUserId: input.assigneeUserId,
           dueDate: input.dueDate,
           handoverNote: input.handoverNote,
+          priority: input.priority,
         },
         tx
       )
@@ -342,6 +344,8 @@ export type NewTaskProject = {
   name: string
   color: ProjectColor
   members: { userId: string; name: string; avatarUrl: string }[]
+  /** Its team, whose open tasks and time off the person picker shows; "Just me" has none. */
+  teamId?: string
 }
 
 /** "Just me" in New task's project picker, by its stand-in id, so opening the window makes nothing. */
@@ -400,6 +404,7 @@ export async function listNewTaskProjects(
   return [
     ...projects.map((project) => ({
       ...project,
+      teamId: membership.teamId,
       members: [
         ...members
           .filter((member) => member.projectId === project.id)

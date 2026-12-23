@@ -108,7 +108,7 @@ export function TaskPlanCard({
       </CardHeader>
       <CardContent className="grid gap-4">
         {withMilestone ? <MilestoneField detail={detail} disabled={readOnly || busy} change={change} /> : null}
-        <RepeatField taskId={task.id} repeat={task.repeat} disabled={readOnly || busy} change={change} />
+        <RepeatField taskId={task.id} repeat={task.repeat} dueDate={task.dueDate} disabled={readOnly || busy} change={change} />
         <div className="grid content-start gap-2">
           <Label htmlFor="task-snooze">Snooze until</Label>
           <div className="flex flex-wrap items-center gap-2">
@@ -185,11 +185,13 @@ export function TaskPlanCard({
 function RepeatField({
   taskId,
   repeat,
+  dueDate,
   disabled,
   change,
 }: {
   taskId: string
   repeat: RepeatRule | null
+  dueDate: string | null
   disabled: boolean
   change: Change
 }) {
@@ -203,7 +205,7 @@ function RepeatField({
       <Select
         value={repeat?.every ?? NEVER}
         disabled={disabled}
-        onValueChange={(value) => void save(value === NEVER ? null : startingRule(value as RepeatRule["every"]))}
+        onValueChange={(value) => void save(value === NEVER ? null : startingRule(value as RepeatRule["every"], dueDate ?? todayKey()))}
       >
         <SelectTrigger id="task-repeat" className="w-full sm:w-fit">
           <SelectValue />
@@ -308,14 +310,17 @@ function RepeatField({
   )
 }
 
-/** What a repeat starts as when it is picked, before its days or date are changed. */
-function startingRule(every: RepeatRule["every"]): RepeatInput {
+/**
+ * What a repeat starts as when it is picked, before its days or date are
+ * changed: the weekday or the date of the day the task is due, or of today.
+ */
+function startingRule(every: RepeatRule["every"], day: string): RepeatInput {
   switch (every) {
     case "week":
     case "two_weeks":
-      return { every, weekDays: [1] }
+      return { every, weekDays: [weekdayOf(day)] }
     case "month":
-      return { every, monthDay: 1 }
+      return { every, monthDay: Number(day.slice(8)) }
     case "quarter":
       return { every, from: todayKey() }
     default:

@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { SavedView } from "@/lib/api/project/finding"
 import { getProjectErrorMessage } from "@/lib/project/errors"
+import { clientFilterLabel } from "@/lib/project/clients"
 import { TASK_PRIORITY_LABEL, TASK_STATUS_LABEL } from "@/lib/project/rules"
 import {
   openView,
@@ -18,7 +19,7 @@ import {
   type SavedViewFilters,
   type SavedViewNames,
 } from "@/lib/project/saved-views"
-import { NOBODY_FILTER, type TaskFilters } from "@/lib/project/task-filters"
+import { DUE_FILTERS, NOBODY_FILTER, type TaskFilters } from "@/lib/project/task-filters"
 import { TASK_GROUPING_LABEL, type TaskGrouping } from "@/lib/project/task-groups"
 import { SAVED_VIEW_ERRORS, type SavedViewValues } from "@/lib/saved-views"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -141,12 +142,13 @@ function describeViewError(error: unknown) {
   return (Object.values(SAVED_VIEW_ERRORS) as string[]).includes(message) ? message : getProjectErrorMessage(error)
 }
 
-/** "Stuck · Leo · High priority", so a view says what it shows before it is opened. */
+/** "Stuck · Overdue · Acme", so a view says what it shows before it is opened. */
 function describeView(view: { filters: SavedViewFilters; names: SavedViewNames }, here: Here) {
   const { filters, names } = view
   const parts: string[] = []
   if (filters.q) parts.push(`"${filters.q}"`)
   if (filters.status) parts.push(TASK_STATUS_LABEL[filters.status])
+  if (filters.due) parts.push(...DUE_FILTERS.flatMap(({ key, label }) => (key === filters.due ? [label] : [])))
   if (filters.priority) parts.push(`${TASK_PRIORITY_LABEL[filters.priority]} priority`)
   if (filters.person) {
     parts.push(
@@ -158,6 +160,7 @@ function describeView(view: { filters: SavedViewFilters; names: SavedViewNames }
   if (filters.project) {
     parts.push(here.projects?.find((project) => project.id === filters.project)?.name ?? "A closed project")
   }
+  if (filters.client) parts.push(clientFilterLabel(filters.client))
   if (filters.group) parts.push(`Group: ${TASK_GROUPING_LABEL[filters.group]}`)
   return parts.join(" · ")
 }

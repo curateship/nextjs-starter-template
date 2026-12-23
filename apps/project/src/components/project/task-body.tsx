@@ -83,6 +83,7 @@ import {
 import { readTaskNotes, taskNotesAreEmpty } from "@/lib/project/notes"
 import { useEscapeCancels } from "@/lib/project/use-escape-cancels"
 import { useDaysOff } from "@/lib/project/use-days-off"
+import { assigneePatch, saveShown, statusPatch, useOpenTaskLoad, useShownTask } from "@/lib/project/shown-changes"
 import { usePeopleRoom } from "@/lib/project/use-people-room"
 import { useProjectLive } from "@/lib/project/use-project-live"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -216,46 +217,57 @@ export function TaskView({
     const kept = openedTasks.get(taskId)
     return kept ? { state: "ready", detail: kept } : { state: "loading" }
   })
-  const [reloads, setReloads] = React.useState(0)
   const onLoadedRef = React.useRef(onLoaded)
   React.useEffect(() => {
     onLoadedRef.current = onLoaded
   }, [onLoaded])
   const firstLoad = React.useRef(true)
 
-  React.useEffect(() => {
-    let live = true
-    loadTask(taskId).then(
-      (detail) => {
-        rememberTask(taskId, detail)
-        if (!live) return
-        setLoaded({ state: "ready", detail })
-        if (firstLoad.current) {
-          firstLoad.current = false
-          onLoadedRef.current?.(taskId)
-        }
-      },
-      (error: unknown) => {
-        openedTasks.delete(taskId)
-        if (live) setLoaded({ state: "error", message: getProjectErrorMessage(error) })
-      }
-    )
-    return () => {
-      live = false
+  // Several loads can be out at once, after quick changes. Each is drawn as it
+  // arrives, unless one asked for later is already on screen.
+  const asked = React.useRef(0)
+  const drawn = React.useRef(0)
+  const load = React.useCallback(async () => {
+    const turn = ++asked.current
+    let next: Loaded
+    try {
+      const detail = await loadTask(taskId)
+      rememberTask(taskId, detail)
+      next = { state: "ready", detail }
+    } catch (error) {
+      openedTasks.delete(taskId)
+      next = { state: "error", message: getProjectErrorMessage(error) }
     }
-  }, [taskId, reloads])
+    if (turn <= drawn.current) return
+    drawn.current = turn
+    setLoaded(next)
+    if (next.state === "ready" && firstLoad.current) {
+      firstLoad.current = false
+      onLoadedRef.current?.(taskId)
+    }
+  }, [taskId])
+
+  React.useEffect(() => {
+    // Loads asked for before the panel closed on this task are never drawn.
+    drawn.current = asked.current
+    void load()
+    return () => {
+      drawn.current = Infinity
+    }
+  }, [load])
+  useOpenTaskLoad(taskId, load)
 
   /** After a change: this task's copy and the page under it both refresh. */
   const refresh = React.useCallback(async () => {
-    setReloads((n) => n + 1)
+    void load()
     await router.invalidate()
-  }, [router])
+  }, [load, router])
 
   // Someone else's message, reaction or change to this task shows as it happens.
   useProjectLive(
     loaded.state === "ready" ? loaded.detail.task.projectId : undefined,
     (change) => change === `task:${taskId}`,
-    () => setReloads((n) => n + 1)
+    () => void load()
   )
 
   if (loaded.state === "ready") {
@@ -294,7 +306,14 @@ export function TaskView({
           </Button>
         </div>
       ) : (
-        <ErrorRow message={loaded.message} onRetry={() => setReloads((n) => n + 1)} />
+        <ErrorRow
+          message={loaded.message}
+          onRetry={() => {
+            // Blank while it tries again, never a spinner.
+            setLoaded({ state: "loading" })
+            void load()
+          }}
+        />
       ),
     side: null,
     follow: null,
@@ -373,10 +392,15 @@ function MoreTimeCard({
 /** Answers that no retry can change. */
 const GONE = new Set<string>([PROJECT_ERRORS.taskNotFound, PROJECT_ERRORS.taskInBin])
 
-export type Change = (work: () => Promise<unknown>) => Promise<boolean>
+/**
+ * Saves a change to the open task and refreshes it. `patch` is what the task
+ * reads once saved, shown on the click; `asked` when a row asked for a reason
+ * or a note first, so it shows once saved.
+ */
+export type Change = (work: () => Promise<unknown>, patch?: Partial<TaskCard>, asked?: boolean) => Promise<boolean>
 
 function TaskForm({
-  detail,
+  detail: loadedDetail,
   myUserId,
   refresh,
   children,
@@ -387,7 +411,8 @@ function TaskForm({
   children: (parts: TaskParts) => React.ReactNode
 }) {
   const router = useRouter()
-  const { task } = detail
+  const task = useShownTask(loadedDetail.task)
+  const detail = task === loadedDetail.task ? loadedDetail : { ...loadedDetail, task }
   const readOnly = detail.archived
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
   const [title, setTitle] = useSyncedDraft(task.title)
@@ -401,7 +426,7 @@ function TaskForm({
   const [keepingDate, setKeepingDate] = React.useState(false)
   const [keepReason, setKeepReason] = React.useState("")
   // Handing to someone else asks for an optional note before it goes.
-  const [handingTo, setHandingTo] = React.useState<{ id: string; name: string } | null>(null)
+  const [handingTo, setHandingTo] = React.useState<{ id: string; name: string; avatarUrl: string } | null>(null)
   const [handoverNote, setHandoverNote] = React.useState("")
   const [sendingBack, setSendingBack] = React.useState(false)
   const [sendBackReason, setSendBackReason] = React.useState("")
@@ -412,7 +437,8 @@ function TaskForm({
   const isMine = task.assignee?.id === myUserId
   const canHandBack = isMine && Boolean(task.assignedBy) && task.assignedBy?.id !== myUserId
 
-  const change: Change = async (work) => {
+  const change: Change = async (work, patch, asked) => {
+    if (patch) return saveShown({ router, taskId: task.id, patch, save: () => run(work), asked })
     const ok = await run(work)
     if (ok) await refresh()
     return ok
@@ -436,7 +462,7 @@ function TaskForm({
       return
     }
     setPendingStuck(false)
-    void change(() => setStatus({ taskId: task.id, status, stuckReason: null }))
+    void change(() => setStatus({ taskId: task.id, status, stuckReason: null }), statusPatch(status))
   }
 
   async function markStuck() {
@@ -445,7 +471,9 @@ function TaskForm({
       return
     }
     const ok = await change(
-      () => setStatus({ taskId: task.id, status: "stuck", stuckReason: stuckReason.trim() })
+      () => setStatus({ taskId: task.id, status: "stuck", stuckReason: stuckReason.trim() }),
+      statusPatch("stuck", stuckReason.trim()),
+      true
     )
     if (ok) {
       setPendingStuck(false)
@@ -471,10 +499,13 @@ function TaskForm({
     if (value === (task.assignee?.id ?? NOBODY)) return
     const person = detail.assignable.find((p) => p.id === value)
     if (value !== NOBODY && value !== myUserId && person) {
-      setHandingTo({ id: person.id, name: person.name })
+      setHandingTo({ id: person.id, name: person.name, avatarUrl: person.avatarUrl })
       return
     }
-    void change(() => assignProjectTask({ taskId: task.id, assigneeUserId: value === NOBODY ? null : value }))
+    void change(
+      () => assignProjectTask({ taskId: task.id, assigneeUserId: value === NOBODY ? null : value }),
+      assigneePatch(value === NOBODY ? null : (person ?? null), myUserId)
+    )
   }
 
   async function handOver() {
@@ -485,7 +516,9 @@ function TaskForm({
           taskId: task.id,
           assigneeUserId: handingTo.id,
           note: handoverNote.trim() || null,
-        })
+        }),
+      assigneePatch(handingTo, myUserId, handoverNote.trim() || null),
+      true
     )
     if (ok) {
       setHandingTo(null)
@@ -510,7 +543,8 @@ function TaskForm({
   async function remove() {
     const ok = await run(() => deleteProjectTask(task.id))
     if (!ok) return false
-    await router.invalidate()
+    // The list without it first, so the task that opens next is never this one.
+    await router.invalidate({ sync: true })
     return true
   }
 
@@ -831,7 +865,7 @@ function TaskForm({
         disabled={readOnly || busy}
         clearLabel="Clear the start day"
         onChange={(startDate) => {
-          if (startDate !== task.startDate) void change(() => saveTask({ taskId: task.id, startDate }))
+          if (startDate !== task.startDate) void change(() => saveTask({ taskId: task.id, startDate }), { startDate })
         }}
       />
     </div>
@@ -848,7 +882,7 @@ function TaskForm({
           disabled={readOnly || busy}
           clearLabel="Clear the due date"
           onChange={(dueDate) => {
-            if (dueDate !== task.dueDate) void change(() => saveTask({ taskId: task.id, dueDate }))
+            if (dueDate !== task.dueDate) void change(() => saveTask({ taskId: task.id, dueDate }), { dueDate, dueAt: null })
           }}
         />
         <DueMovesMark moves={task.dueMoves} status={task.status} />
@@ -861,7 +895,7 @@ function TaskForm({
     <DueByField
       task={task}
       disabled={readOnly || busy}
-      onSave={(dueAt) => void change(() => saveTask({ taskId: task.id, dueAt }))}
+      onSave={(dueAt) => void change(() => saveTask({ taskId: task.id, dueAt }), { dueAt })}
     />
   ) : null
 
@@ -871,7 +905,9 @@ function TaskForm({
       <Select
         value={task.priority}
         onValueChange={(value) =>
-          void change(() => saveTask({ taskId: task.id, priority: value as TaskPriority }))
+          void change(() => saveTask({ taskId: task.id, priority: value as TaskPriority }), {
+            priority: value as TaskPriority,
+          })
         }
         disabled={readOnly || busy}
       >
@@ -911,9 +947,7 @@ function TaskForm({
         checked={task.review.needed}
         disabled={readOnly || busy}
         onCheckedChange={(on) =>
-          void change(
-            () => setTaskNeedsReview(task.id, on)
-          )
+          void change(() => setTaskNeedsReview(task.id, on), { review: { ...task.review, needed: on } })
         }
       />
     </div>
@@ -1075,7 +1109,9 @@ function TaskForm({
           checked={task.review.needed}
           disabled={readOnly || busy}
           onCheckedChange={(on) =>
-            void change(() => setTaskNeedsReview(task.id, on === true))
+            void change(() => setTaskNeedsReview(task.id, on === true), {
+              review: { ...task.review, needed: on === true },
+            })
           }
         />
         <FieldLabel
@@ -1167,7 +1203,7 @@ function TaskForm({
             value={task.startDate ? dayLabel(task.startDate) : "None"}
             day={task.startDate}
             clearLabel="Clear the start day"
-            onPick={(startDate) => void change(() => saveTask({ taskId: task.id, startDate }))}
+            onPick={(startDate) => void change(() => saveTask({ taskId: task.id, startDate }), { startDate })}
           />
           <PickDayRow
             label="Due date"
@@ -1176,7 +1212,7 @@ function TaskForm({
             value={task.dueDate ? dayLabel(task.dueDate) : "None"}
             day={task.dueDate}
             clearLabel="Clear the due date"
-            onPick={(dueDate) => void change(() => saveTask({ taskId: task.id, dueDate }))}
+            onPick={(dueDate) => void change(() => saveTask({ taskId: task.id, dueDate }), { dueDate, dueAt: null })}
           />
           {/* A time on the due day, typed, so it keeps a box of its own. */}
           {task.dueDate ? (
@@ -1212,7 +1248,11 @@ function TaskForm({
             disabled={readOnly || busy}
             value={TASK_PRIORITY_LABEL[task.priority]}
             selected={task.priority}
-            onPick={(value) => void change(() => saveTask({ taskId: task.id, priority: value as TaskPriority }))}
+            onPick={(value) =>
+              void change(() => saveTask({ taskId: task.id, priority: value as TaskPriority }), {
+                priority: value as TaskPriority,
+              })
+            }
             options={TASK_PRIORITIES.map((priority) => ({ value: priority, label: TASK_PRIORITY_LABEL[priority] }))}
           />
           {linkField ? (
@@ -1381,30 +1421,29 @@ function ReasonRow({
   return (
     <div ref={frame} className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
-          id={id}
-          value={value}
-          maxLength={maxLength}
-          placeholder={placeholder}
-          aria-required={!optional || undefined}
-          autoFocus
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault()
-              onConfirm()
-            }
-          }}
-        />
-        <div className="flex shrink-0 gap-2">
-          <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button type="button" disabled={busy} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-        </div>
+      {/* The buttons always sit under the box: the panel is narrow however wide the window. */}
+      <Input
+        id={id}
+        value={value}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        aria-required={!optional || undefined}
+        autoFocus
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault()
+            onConfirm()
+          }
+        }}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="button" disabled={busy} onClick={onConfirm}>
+          {confirmLabel}
+        </Button>
       </div>
     </div>
   )

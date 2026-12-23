@@ -6,7 +6,7 @@ import { useAttentionActions } from "@/components/project/attention-actions"
 import { CatchUpDialog } from "@/components/project/catch-up-dialog"
 import { MyTaskRows } from "@/components/project/my-task-rows"
 import { DELETE_TASK_DETAIL, DELETE_TASK_QUESTION } from "@/components/project/task-body"
-import { NewTaskWithProjectPicker } from "@/components/project/new-task-header"
+import { NewTaskWithProjectPicker, type NewTaskFrom } from "@/components/project/new-task-header"
 import { ReasonDialog } from "@/components/project/reason-dialog"
 import { SaveViewDialog, SavedViewsControls } from "@/components/project/saved-views"
 import { TaskBoard } from "@/components/project/task-board"
@@ -50,8 +50,10 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from "@/lib/project/rules"
-import { pickedWordsUnder, readRightClick } from "@/lib/project/right-click"
+import { pickedWordsUnder, readRightClick, type RightClickTarget } from "@/lib/project/right-click"
 import { viewHasFilters } from "@/lib/project/saved-views"
+import { useShownTasks } from "@/lib/project/shown-changes"
+import { useAfterDelete } from "@/lib/project/use-remembered-task"
 import { MY_GROUPINGS, MY_GROUPING_LABEL, canMoveInGroup, groupMyTasks, type MyGrouping, type TaskGrouping } from "@/lib/project/task-groups"
 import {
   DUE_GROUPS,
@@ -112,6 +114,8 @@ export type MyTasksSource = {
    * needs them, under its heading.
    */
   attention?: AdminAttention
+  /** Each project's team, whose people Hand to on that tab asks about. */
+  projectTeams?: Record<string, string>
 }
 
 /**
@@ -136,14 +140,17 @@ export function MyTasksPanel({
   onRows: (ids: string[]) => void
 }) {
   const router = useRouter()
+  const afterDelete = useAfterDelete()
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
   // A status or date changed on the Board, Calendar or Timeline shows at once
   // and is put back if the server refuses it.
-  const [tasks, setTasks] = useSyncedDraft(source.tasks)
+  const [draft, setTasks] = useSyncedDraft(source.tasks)
+  const tasks = useShownTasks(draft)
   // Today's picks can include a carried-over task since handed to someone else,
   // so they are read from the check-in rather than from my own tasks. They come
   // in my own order; a drag shows at once and goes back if the save fails.
-  const { picks, orderPicks } = source
+  const { orderPicks } = source
+  const picks = useShownTasks(source.picks)
   const savedOrder = picks.map((task) => task.id).join(",")
   const [order, setOrder] = React.useState<{ from: string; ids: string[] } | null>(null)
   const ids = order && order.from === savedOrder ? order.ids : picks.map((task) => task.id)
@@ -162,7 +169,11 @@ export function MyTasksPanel({
   const [rememberedView, setView] = useRememberedChoice<MyView>(MY_TASK_VIEW_KEY, "list", MY_VIEWS)
   // Only the site admin has the attention tab; anyone else remembered on it lands on the List.
   const view: MyView = rememberedView === "attention" && !source.attention ? "list" : rememberedView
-  const attention = useAttentionActions(source.attention ?? NO_ATTENTION)
+  const attention = useAttentionActions(
+    source.attention ?? NO_ATTENTION,
+    (projectId) => source.projectTeams?.[projectId]
+  )
+  const attentionTasks = useShownTasks((source.attention ?? NO_ATTENTION).tasks)
   // The site admin's List and Need your attention are both the project page's table, so both
   // have Select after the header's search box and the "3 selected" button before it.
   const tableView = view === "list" || view === "attention"
@@ -179,7 +190,7 @@ export function MyTasksPanel({
   const [deleting, setDeleting] = React.useState<TaskCard | null>(null)
   // A right-click's menu on a task, or New task opened at the mouse.
   const [taskMenu, setTaskMenu] = React.useState<{ x: number; y: number; task: TaskCard } | null>(null)
-  const [pointNew, setPointNew] = React.useState<{ x: number; y: number } | null>(null)
+  const [pointNew, setPointNew] = React.useState<{ x: number; y: number; from: NewTaskFrom } | null>(null)
   // Whether the right button went down on words already picked; read before a Mac picks the word under it.
   const rightPress = React.useRef(false)
   const waitingTasks = open.filter((task) => task.waiting)
@@ -219,7 +230,7 @@ export function MyTasksPanel({
     const heading = drop.to
     const change = moved ? dropChange(heading, myDay) : null
     if (!isMyHeading(heading) || (moved && !change)) return
-    const beforeTasks = tasks
+    const beforeTasks = draft
     const beforeOrder = myOrder
     if (change) {
       setTasks((current) =>
@@ -262,7 +273,7 @@ export function MyTasksPanel({
     const task = tasks.find((t) => t.id === drop.taskId)
     if (!task || drop.from === drop.to) return
     async function moveField(patch: Partial<TaskCard>, save: () => Promise<unknown>) {
-      const before = tasks
+      const before = draft
       setTasks((current) => current.map((t) => (t.id === task!.id ? { ...t, ...patch } : t)))
       const ok = await run(save)
       if (!ok) setTasks(before)
@@ -306,7 +317,7 @@ export function MyTasksPanel({
   /** A Board drop in another column: the same status change as on the task. */
   async function changeStatus(task: TaskCard, status: TaskStatus, stuckReason: string | null) {
     if (task.status === status) return true
-    const before = tasks
+    const before = draft
     setTasks((current) => current.map((t) => (t.id === task.id ? { ...t, status, stuckReason } : t)))
     const ok = await run(() => setStatus({ taskId: task.id, status, stuckReason }))
     if (!ok) setTasks(before)
@@ -331,35 +342,47 @@ export function MyTasksPanel({
   const newTaskProjectOf = (projectId: string | undefined) => newTaskProjectId(projectId, tasks, source.projects)
   const newTaskProject = newTaskProjectOf(filters.project)
 
-  function addUnder(heading: string, button: React.ReactNode) {
+  function startUnder(heading: string): NewTaskFrom | null {
     if (grouping === "mine" || grouping === "due") {
       const change = dropChange(heading, myDay)
       if (!change) return null
-      return (
-        <NewTaskWithProjectPicker
-          align="start"
-          start={"status" in change ? { status: change.status } : { due: change.dueDate }}
-          projectId={newTaskProject}
-        >
-          {() => button}
-        </NewTaskWithProjectPicker>
-      )
+      return {
+        start: "status" in change ? { status: change.status } : { due: change.dueDate },
+        projectId: newTaskProject,
+      }
     }
-    return (
-      <NewTaskWithProjectPicker
-        align="start"
-        start={
-          grouping === "status" && isTaskStatus(heading) && heading !== "archived"
-            ? { status: heading }
-            : grouping === "priority" && isTaskPriority(heading)
-              ? { priority: heading }
-              : undefined
-        }
-        projectId={grouping === "project" ? newTaskProjectOf(heading) : newTaskProject}
-      >
+    return {
+      start:
+        grouping === "status" && isTaskStatus(heading) && heading !== "archived"
+          ? { status: heading }
+          : grouping === "priority" && isTaskPriority(heading)
+            ? { priority: heading }
+            : undefined,
+      projectId: grouping === "project" ? newTaskProjectOf(heading) : newTaskProject,
+    }
+  }
+
+  function addUnder(heading: string, button: React.ReactNode) {
+    const from = startUnder(heading)
+    return from ? (
+      <NewTaskWithProjectPicker align="start" {...from}>
         {() => button}
       </NewTaskWithProjectPicker>
-    )
+    ) : null
+  }
+
+  /**
+   * What a right-click on empty space starts on, as on a project page: the
+   * Board column's status, the Calendar day, or what the List heading's "+"
+   * starts with. The Need your attention tab's headings start nothing.
+   */
+  function startAt(target: Extract<RightClickTarget, { kind: "new" }>): NewTaskFrom {
+    const under = view === "list" && target.group ? startUnder(target.group) : null
+    if (under) return under
+    return {
+      start: target.status ? { status: target.status } : target.due ? { due: target.due } : undefined,
+      projectId: newTaskProject,
+    }
   }
 
   /**
@@ -379,7 +402,7 @@ export function MyTasksPanel({
     event.preventDefault()
     if (target.kind === "task") {
       // The attention tab's rows are mostly other people's tasks, so they are looked up there.
-      const rows = view === "attention" ? (source.attention?.tasks ?? []) : tasks
+      const rows = view === "attention" ? attentionTasks : tasks
       const task = rows.find((t) => t.id === target.taskId)
       if (!task) return
       setPointNew(null)
@@ -387,7 +410,7 @@ export function MyTasksPanel({
       return
     }
     setTaskMenu(null)
-    setPointNew(at)
+    setPointNew({ ...at, from: startAt(target) })
   }
 
   async function duplicate(task: TaskCard) {
@@ -400,12 +423,12 @@ export function MyTasksPanel({
     onOpenTask(copyId)
   }
 
-  /** A task put in the bin, with Undo in its message. */
+  /** A task put in the bin. */
   async function remove(task: TaskCard) {
     const ok = await run(() => deleteProjectTask(task.id))
     if (!ok) return
     setDeleting(null)
-    await router.invalidate()
+    await afterDelete(task.id)
   }
 
   /** A Board column dropped in a new place: my own order, shown at once, put back if refused. */
@@ -419,7 +442,7 @@ export function MyTasksPanel({
 
   /** A day dropped on the Calendar, or a bar moved on the Timeline: the same save as on the task. */
   async function changeDates(task: TaskCard, dates: { startDate?: string | null; dueDate?: string | null }) {
-    const before = tasks
+    const before = draft
     setTasks((current) => current.map((t) => (t.id === task.id ? { ...t, ...dates } : t)))
     const ok = await run(() => saveTask({ taskId: task.id, ...dates }))
     if (!ok) setTasks(before)
@@ -649,6 +672,17 @@ export function MyTasksPanel({
             onReorder={() => undefined}
             cardOrder="due"
             showProject
+            // As on a project's Board, with a project to pick, since the cards come from several.
+            addTask={(_key, status, _lane, button, label) => (
+              <NewTaskWithProjectPicker align="start" start={{ status }} projectId={newTaskProject} tooltip={label}>
+                {() => button}
+              </NewTaskWithProjectPicker>
+            )}
+            cardActions={{
+              onDuplicate: (task) => void duplicate(task),
+              onDelete: (task) => setDeleting(task),
+              canDelete: source.canDelete,
+            }}
             // Archived tasks never come to My dashboard, so neither does their column.
             statusOrder={statusOrder.filter((status) => status !== "archived")}
             onStatusOrder={(next) => void changeStatusOrder([...next, "archived"])}
@@ -663,7 +697,7 @@ export function MyTasksPanel({
         ) : view === "attention" && source.attention && source.table ? (
           <TaskList
             // Under each heading, the order its reader gives: the oldest ask, the soonest due, the longest stuck.
-            tasks={filterTasks(source.attention.tasks, filters).map((task, position) => ({ ...task, position }))}
+            tasks={filterTasks(attentionTasks, filters).map((task, position) => ({ ...task, position }))}
             readOnly={busy}
             ordered
             foldsKey={MY_ATTENTION_FOLDS_KEY}
@@ -771,7 +805,7 @@ export function MyTasksPanel({
         <NewTaskWithProjectPicker
           key={`${pointNew.x}:${pointNew.y}`}
           align="start"
-          projectId={newTaskProject}
+          {...pointNew.from}
           openAtOnce
           onClosed={() => setPointNew(null)}
         >

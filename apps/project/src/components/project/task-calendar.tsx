@@ -15,6 +15,7 @@ import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, FlagIcon } from "lu
 import { DayNumber, MonthGrid } from "@/components/project/month-grid"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Milestone } from "@/lib/api/project/projects"
 import type { TaskCard } from "@/lib/api/project/tasks"
 import { formatMonthAndYear } from "@/lib/format/format-time"
@@ -283,30 +284,34 @@ function TaskChip({
     disabled: readOnly,
   })
   return (
-    <button
-      ref={setNodeRef}
-      type="button"
-      onClick={onOpen}
-      data-task-id={task.id}
-      {...listeners}
-      {...attributes}
-      // dnd-kit names it a draggable; it is a button that opens the task.
-      role="button"
-      aria-roledescription={readOnly ? undefined : "draggable task"}
-      className={cn(
-        "block w-full rounded focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        isDragging && "opacity-40"
-      )}
-    >
-      <ChipBody task={task} />
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          ref={setNodeRef}
+          type="button"
+          onClick={onOpen}
+          data-task-id={task.id}
+          {...listeners}
+          {...attributes}
+          // dnd-kit names it a draggable; it is a button that opens the task.
+          role="button"
+          aria-roledescription={readOnly ? undefined : "draggable task"}
+          className={cn(
+            "block w-full rounded focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            isDragging && "opacity-40"
+          )}
+        >
+          <ChipBody task={task} />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{`${task.title} · ${TASK_STATUS_LABEL[task.status]}`}</TooltipContent>
+    </Tooltip>
   )
 }
 
 function ChipBody({ task, className }: { task: TaskCard; className?: string }) {
   return (
     <span
-      title={`${task.title} · ${TASK_STATUS_LABEL[task.status]}`}
       className={cn(
         "flex w-full min-w-0 items-start gap-1 rounded px-1 py-0.5 text-left text-xs leading-snug hover:brightness-95",
         STATUS_CHIP[task.status],

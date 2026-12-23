@@ -1,4 +1,5 @@
 import * as React from "react"
+import { flushSync } from "react-dom"
 import { getRouteApi } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
@@ -39,6 +40,8 @@ export function ProjectChat({ page }: { page: ProjectPage }) {
   const projectId = page.project.id
   const [loaded, setLoaded] = React.useState<Loaded>({ state: "loading" })
   const [loadingEarlier, setLoadingEarlier] = React.useState(false)
+  // A ref as well as the state: two clicks in one frame both see the old state.
+  const fetchingEarlier = React.useRef(false)
   const [run] = useAsyncAction(getProjectErrorMessage)
   const room = usePeopleRoom()
   // The oldest message showing, so a refresh brings back every one from it on.
@@ -72,20 +75,41 @@ export function ProjectChat({ page }: { page: ProjectPage }) {
     return ok
   }
 
-  async function showEarlier() {
-    if (loaded.state !== "ready" || loadingEarlier) return
-    const before = cursorOf(loaded.messages[0])
+  /**
+   * Show earlier messages loads one page. Given a message, as a click on a
+   * quoted reply is, it loads pages until that one is there and draws them
+   * all at once; a message that is nowhere leaves the chat as it was.
+   */
+  async function loadEarlier(until?: string) {
+    if (loaded.state !== "ready" || fetchingEarlier.current) return "stopped"
+    if (!loaded.earlier) return "missing"
+    fetchingEarlier.current = true
     setLoadingEarlier(true)
-    await run(async () => {
-      const chat = await loadProjectChatPage(projectId, { before })
-      setLoaded((current) => {
-        if (current.state !== "ready") return current
-        const messages = [...chat.messages, ...current.messages]
-        oldest.current = cursorOf(messages[0])
-        return { state: "ready", messages, earlier: chat.earlier }
-      })
+    let older: ChatMessage[] = []
+    let more = true
+    let found = false
+    const ok = await run(async () => {
+      do {
+        const chat = await loadProjectChatPage(projectId, { before: cursorOf(older[0] ?? loaded.messages[0]) })
+        older = [...chat.messages, ...older]
+        more = chat.earlier && chat.messages.length > 0
+        found = chat.messages.some((message) => message.id === until)
+      } while (until && !found && more)
     })
+    fetchingEarlier.current = false
+    if (ok && (found || !until)) {
+      // Drawn before this answers, so the chat can go straight to the message.
+      flushSync(() =>
+        setLoaded((current) => {
+          if (current.state !== "ready") return current
+          const messages = [...older, ...current.messages]
+          oldest.current = cursorOf(messages[0])
+          return { state: "ready", messages, earlier: more }
+        })
+      )
+    }
     setLoadingEarlier(false)
+    return !ok ? "stopped" : found ? "found" : "missing"
   }
 
   if (loaded.state === "loading") return <LoadingRow label="Loading the chat…" />
@@ -111,6 +135,7 @@ export function ProjectChat({ page }: { page: ProjectPage }) {
       room={room}
       fileRoom={null}
       fill
+      onFindEarlier={loadEarlier}
       emptyText={
         page.project.archived
           ? "Nobody wrote in this project's chat."
@@ -119,7 +144,7 @@ export function ProjectChat({ page }: { page: ProjectPage }) {
       earlier={
         loaded.earlier ? (
           <div className="flex justify-center">
-            <Button type="button" variant="outline" size="sm" disabled={loadingEarlier} onClick={() => void showEarlier()}>
+            <Button type="button" variant="outline" size="sm" disabled={loadingEarlier} onClick={() => void loadEarlier()}>
               {loadingEarlier ? <Loader2Icon className="size-4 animate-spin" /> : null}
               Show earlier messages
             </Button>

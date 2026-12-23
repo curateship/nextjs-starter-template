@@ -199,15 +199,17 @@ export function ProjectWorkspace({
         openChat={openChat}
         onChatOpened={chatOpened}
         onRows={setRows}
+        onNoteRestored={notes.reload}
       />
     )
   const right =
     section === "notes" ? (
-      <ProjectNoteSide state={notes} note={note} onDeleted={noteDeleted} />
+      <ProjectNoteSide state={notes} note={note} onOpen={openNote} onDeleted={noteDeleted} />
     ) : section === "milestones" ? (
       <ProjectMilestoneSide
         projectId={page.project.id}
         milestone={milestone}
+        milestones={page.milestones}
         tasks={page.tasks}
         readOnly={readOnly}
         // As New task does: me when I'm on the project, or the site admin viewing it.

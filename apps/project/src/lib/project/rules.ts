@@ -716,6 +716,7 @@ export const createTasksFromLinesSchema = z.object({
   assigneeUserId: id.nullable(),
   dueDate: dueDateSchema.default(null),
   handoverNote: handoverNoteSchema,
+  priority: z.enum(TASK_PRIORITIES).default("normal"),
 })
 
 export const bulkChangeSchema = z.object({

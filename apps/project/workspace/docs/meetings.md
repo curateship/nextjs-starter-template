@@ -28,7 +28,8 @@ page.
 - **New meeting** is in the calendar panel's header. The window asks for a
   name, a colour, the day (the day picked on the calendar to start with, or
   today for a past day), Repeats, start and end times, the people, and the
-  video link. Create meeting saves it.
+  video link. Create meeting saves it. Moving the start moves the end with it
+  and keeps the meeting's length, up to 23:59.
 - **A new meeting's colour** is the first one the team isn't using yet, so
   meetings tell apart without anyone choosing. It can be changed.
 - **Changing or deleting** is the cog on the meeting's row under the

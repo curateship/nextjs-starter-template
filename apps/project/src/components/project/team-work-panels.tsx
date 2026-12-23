@@ -39,7 +39,11 @@ function useLoaded<T>(load: () => Promise<T>, reload: unknown) {
       live = false
     }
   }, [load, tries, reload])
-  return { loaded, retry: () => setTries((n) => n + 1) }
+  const retry = () => {
+    setLoaded({ state: "loading" })
+    setTries((n) => n + 1)
+  }
+  return { loaded, retry }
 }
 
 /**

@@ -25,6 +25,7 @@ import { deleteProjectTeam, type TeamDashboard, type TeamListRow } from "@/lib/a
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { getProjectErrorMessage } from "@/lib/project/errors"
+import { TEAM_MIDDLE_TAB_KEY } from "@/lib/project/panel-keys"
 import { TeamScope } from "@/lib/project/team-scope"
 import { cn } from "@/lib/utils"
 
@@ -156,6 +157,15 @@ export function TeamsDashboard({
       >
         {rows.map((team) => {
           const open = () => void navigate({ to: "/teams/$teamId", params: { teamId: team.id } })
+          // On its Tasks tab, whichever tab was open last, since that is where the tasks are.
+          const openTasks = (search: { status: "stuck" } | { due: "overdue" }) => {
+            try {
+              window.localStorage.setItem(TEAM_MIDDLE_TAB_KEY, "tasks")
+            } catch {
+              // A browser that keeps nothing opens on Tasks anyway.
+            }
+            void navigate({ to: "/teams/$teamId", params: { teamId: team.id }, search })
+          }
           return (
             <TableRow key={team.id} className="group" rowAction={open}>
               <TableCell column="main">
@@ -190,7 +200,7 @@ export function TeamsDashboard({
                 <CountButton
                   label={`${team.name}: ${team.stuck} stuck`}
                   late={team.stuck > 0}
-                  onClick={open}
+                  onClick={() => openTasks({ status: "stuck" })}
                 >
                   {team.stuck}
                 </CountButton>
@@ -199,7 +209,7 @@ export function TeamsDashboard({
                 <CountButton
                   label={`${team.name}: ${team.overdue} overdue`}
                   late={team.overdue > 0}
-                  onClick={open}
+                  onClick={() => openTasks({ due: "overdue" })}
                 >
                   {team.overdue}
                 </CountButton>

@@ -19,6 +19,7 @@ import { restoreNote } from "@/lib/api/project/project-notes"
 import { emptyBin, loadBin, restoreProjectTask, type BinEntry, type ProjectBin } from "@/lib/api/project/tasks"
 import { formatDateTime } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { binDaysLeft } from "@/lib/project/bin-days"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { BIN_DAYS } from "@/lib/project/rules"
 import { useEscapeCancels } from "@/lib/project/use-escape-cancels"
@@ -27,28 +28,40 @@ type Loaded = { state: "loading" } | { state: "error"; message: string } | { sta
 
 /**
  * The project's bin: tasks and notes deleted in the last 30 days, who deleted
- * them and when, with Bring back. The site admin can empty it early.
+ * them and when, how long they have left, and Bring back. The site admin can
+ * empty it early.
  */
 export function BinDialog({
   projectId,
   open,
   onClose,
+  onNoteRestored,
 }: {
   projectId: string
   open: boolean
   onClose: () => void
+  /** The page's notes load apart from its tasks, so they are told of a note brought back. */
+  onNoteRestored: () => void
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <DialogContent variant="admin" className="sm:max-w-lg">
         {/* Mounted only while open, so each opening starts with a fresh load. */}
-        {open ? <BinContents projectId={projectId} onClose={onClose} /> : null}
+        {open ? <BinContents projectId={projectId} onClose={onClose} onNoteRestored={onNoteRestored} /> : null}
       </DialogContent>
     </Dialog>
   )
 }
 
-function BinContents({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+function BinContents({
+  projectId,
+  onClose,
+  onNoteRestored,
+}: {
+  projectId: string
+  onClose: () => void
+  onNoteRestored: () => void
+}) {
   const router = useRouter()
   const [loaded, setLoaded] = React.useState<Loaded>({ state: "loading" })
   const [reloads, setReloads] = React.useState(0)
@@ -78,6 +91,7 @@ function BinContents({ projectId, onClose }: { projectId: string; onClose: () =>
     setRestoring(null)
     if (ok) {
       setReloads((n) => n + 1)
+      if (entry.kind === "note") onNoteRestored()
       await router.invalidate()
     }
   }
@@ -107,7 +121,13 @@ function BinContents({ projectId, onClose }: { projectId: string; onClose: () =>
             {loaded.state === "loading" ? (
               <LoadingRow label="Loading the bin…" />
             ) : loaded.state === "error" ? (
-              <ErrorRow message={loaded.message} onRetry={() => setReloads((n) => n + 1)} />
+              <ErrorRow
+                message={loaded.message}
+                onRetry={() => {
+                  setLoaded({ state: "loading" })
+                  setReloads((n) => n + 1)
+                }}
+              />
             ) : loaded.bin.entries.length === 0 ? (
               <p className="text-sm text-muted-foreground">The bin is empty.</p>
             ) : (
@@ -116,9 +136,9 @@ function BinContents({ projectId, onClose }: { projectId: string; onClose: () =>
                   <li key={entry.id} className="flex items-center gap-3 text-sm">
                     <div className="grid min-w-0 flex-1">
                       <span className="truncate font-medium">{entry.title}</span>
-                      <span className="truncate text-xs text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {entry.kind === "note" ? "Note, deleted" : "Deleted"} {entry.deletedByName ? `by ${entry.deletedByName}, ` : ""}
-                        {formatDateTime(entry.deletedAt)}
+                        {formatDateTime(entry.deletedAt)} · {binDaysLeft(entry.deletedAt)}
                       </span>
                     </div>
                     {entry.canRestore ? (

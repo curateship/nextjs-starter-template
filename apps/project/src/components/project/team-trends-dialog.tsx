@@ -82,7 +82,13 @@ export function TeamTrendsDialog({ open, onClose }: { open: boolean; onClose: ()
         </DialogHeader>
         <DialogBody>
           {error && !weeks ? (
-            <ErrorRow message={error} onRetry={() => setTries((n) => n + 1)} />
+            <ErrorRow
+              message={error}
+              onRetry={() => {
+                setError("")
+                setTries((n) => n + 1)
+              }}
+            />
           ) : !weeks ? (
             <LoadingRow label="Loading the trends…" />
           ) : (
