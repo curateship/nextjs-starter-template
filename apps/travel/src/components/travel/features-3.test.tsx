@@ -379,7 +379,7 @@ describe("Rate the trip and Suggest Ideas (Travel features 3, parts 9 and 11)", 
     press(byText("Skip")!)
     expect(document.body.textContent).toContain("Fuunji")
     press(byText("Skip")!)
-    expect(document.body.textContent).toContain("That's all 2 done.")
+    expect(document.body.textContent).toContain("0 rated, 2 skipped")
   })
 
   it("shows the suggested places ticked with their reasons, and adds only the ticked ones", async () => {

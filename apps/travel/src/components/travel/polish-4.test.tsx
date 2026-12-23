@@ -341,7 +341,7 @@ describe("the Board opens on the open activity's day (part 11)", () => {
   const long = () => tripPage([temple, far, card("Tea")], { days: 20 })
 
   it("lists Day 12 of a 20-day trip and scrolls the board to it, with the card ringed", () => {
-    draw(long(), board([temple, far]), { openActivityId: "Temple" })
+    draw(long(), board([temple, far]), { openActivityId: "Temple", landOn: { activityId: "Temple" } })
     expect(column(12)).not.toBeNull()
     expect(column(12)!.textContent).toContain("Temple")
     expect(column(15)).toBeNull()
@@ -356,22 +356,22 @@ describe("the Board opens on the open activity's day (part 11)", () => {
   })
 
   it("never moves for a card clicked afterwards", () => {
-    draw(long(), board([temple, far]), { openActivityId: "Temple" })
-    draw(long(), board([temple, far]), { openActivityId: "Far" })
+    draw(long(), board([temple, far]), { openActivityId: "Temple", landOn: { activityId: "Temple" } })
+    draw(long(), board([temple, far]), { openActivityId: "Far", landOn: { activityId: "Far" } })
     expect(column(18)).toBeNull()
     expect(scrollTo).toHaveBeenCalledTimes(1)
   })
 
   it("shows that day on a phone", () => {
     phone = true
-    draw(long(), board([temple, far]), { openActivityId: "Temple" })
+    draw(long(), board([temple, far]), { openActivityId: "Temple", landOn: { activityId: "Temple" } })
     expect(column(12)).not.toBeNull()
     expect(column(1)).toBeNull()
   })
 
   it("opens on Ideas for an idea, where the board starts", () => {
     const idea = card("Someday", { day: null })
-    draw(tripPage([idea, temple], { days: 20 }), board([idea, temple]), { openActivityId: "Someday" })
+    draw(tripPage([idea, temple], { days: 20 }), board([idea, temple]), { openActivityId: "Someday", landOn: { activityId: "Someday" } })
     expect(host.querySelector('[data-day-column="ideas"]')).not.toBeNull()
     expect(column(12)).toBeNull()
   })
@@ -380,7 +380,7 @@ describe("the Board opens on the open activity's day (part 11)", () => {
     const idea = card("Someday", { day: null })
     // Today is the trip's Day 9.
     const page = tripPage([idea, temple], { days: 20, startDate: addDays(todayIn(null), -8) })
-    draw(page, board([temple], {}, { ...layout, ideasHidden: true }), { openActivityId: "Someday" })
+    draw(page, board([temple], {}, { ...layout, ideasHidden: true }), { openActivityId: "Someday", landOn: { activityId: "Someday" } })
     expect(host.querySelector('[data-day-column="ideas"]')).toBeNull()
     expect(column(9)).not.toBeNull()
     expect(scrollTo).toHaveBeenCalledTimes(1)

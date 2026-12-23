@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Loader2Icon, SparklesIcon } from "lucide-react"
 
+import { MissingDestination } from "@/components/travel/missing-destination"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -12,7 +13,7 @@ import { Label } from "@/components/ui/label"
 import { createIdeas, suggestIdeas, type IdeaItem, type MadePlan } from "@/lib/api/travel/trip-draft"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
-import { canAskAgain, getTravelErrorMessage } from "@/lib/travel/errors"
+import { canAskAgain, getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 type Row = IdeaItem & { key: string; ticked: boolean }
@@ -24,7 +25,7 @@ const places = (count: number) => (count === 1 ? "1 place" : `${count} places`)
  * "+ Add, checked first"). Opening it asks the AI for 10 places in the trip's
  * destination that aren't on the trip yet. They show ticked, each with why
  * it's worth going, to untick or rename; only the ticked ones go into Ideas,
- * never onto a day.
+ * never onto a day. Closing it before then asks first.
  */
 export function SuggestIdeasDialog({
   open,
@@ -44,7 +45,6 @@ export function SuggestIdeasDialog({
   const [answered, setAnswered] = React.useState(0)
   const [failed, setFailed] = React.useState<{ ask: number; reason: string } | null>(null)
   const [rows, setRows] = React.useState<Row[]>([])
-  const [edited, setEdited] = React.useState(false)
   const [ask, setAsk] = React.useState(open ? 1 : 0)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const typesById = React.useMemo(() => new Map(types.map((type) => [type.id, type])), [types])
@@ -57,7 +57,6 @@ export function SuggestIdeasDialog({
       setAnswered(0)
       setFailed(null)
       setRows([])
-      setEdited(false)
       setAsk((was) => was + 1)
     }
   }
@@ -87,7 +86,6 @@ export function SuggestIdeasDialog({
   const ticked = rows.filter((row) => row.ticked)
 
   const change = (key: string, patch: Partial<Row>) => {
-    setEdited(true)
     setRows((was) => was.map((row) => (row.key === key ? { ...row, ...patch } : row)))
   }
 
@@ -114,7 +112,7 @@ export function SuggestIdeasDialog({
   }
 
   return (
-    <FormDialog open={open} dirty={edited} busy={busy} onClose={onClose}>
+    <FormDialog open={open} dirty={open && ready} busy={busy} onClose={onClose}>
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-xl">
           <DialogHeader>
@@ -129,6 +127,8 @@ export function SuggestIdeasDialog({
                 <Loader2Icon className="size-4 animate-spin" aria-hidden />
                 Finding places. This takes up to a minute.
               </p>
+            ) : reason === TRAVEL_ERRORS.draftNeedsDestination ? (
+              <MissingDestination onSaved={() => setAsk((was) => was + 1)} />
             ) : reason ? (
               <div className="grid justify-items-start gap-3 py-2">
                 <p className="text-sm text-destructive">{reason}</p>
@@ -145,7 +145,6 @@ export function SuggestIdeasDialog({
                     <Checkbox
                       checked={ticked.length === rows.length ? true : ticked.length ? "indeterminate" : false}
                       onCheckedChange={(on) => {
-                        setEdited(true)
                         setRows((was) => was.map((row) => ({ ...row, ticked: on === true })))
                       }}
                     />

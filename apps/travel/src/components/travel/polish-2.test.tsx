@@ -807,7 +807,8 @@ describe("errors that help (parts 9, 10 and 11)", () => {
     vi.mocked(ask).mockRejectedValueOnce(new Error(TRAVEL_ERRORS.draftNeedsDestination))
     draw(tripPage([]), window)
     await settle()
-    expect(document.body.textContent).toContain(TRAVEL_ERRORS.draftNeedsDestination)
+    // A box to type it in, since Travel polish 5.
+    expect(document.body.querySelector('input[placeholder="Kyoto, Japan"]')).not.toBeNull()
     expect(button("Try again")).toBeUndefined()
     act(() => root.render(null))
     vi.mocked(ask).mockRejectedValueOnce(new Error("Failed to fetch"))

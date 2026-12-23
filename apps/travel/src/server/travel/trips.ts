@@ -1,9 +1,10 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm"
 
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { droppedOrder, sortColumn } from "@/lib/travel/board"
 import { alreadyOnTripMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { findSamePlace, type PlaceLike } from "@/lib/travel/same-place"
+import { spellTags } from "@/lib/travel/tags"
 import type {
   CreateActivityInput,
   CreateTripInput,
@@ -273,7 +274,13 @@ export async function updateTrip(userId: string, input: UpdateTripInput, databas
   const values: Partial<TripRow> = { ...patch, ...cover, updatedAt: now() }
   // A time zone set in Trip settings is the person's own, so a new destination never changes it.
   if (patch.timeZone !== undefined) values.timeZoneGuessed = false
-  if (patch.tags) values.tags = [...new Set(patch.tags)]
+  if (patch.tags) {
+    const others = await database
+      .select({ tags: travelTrips.tags })
+      .from(travelTrips)
+      .where(and(eq(travelTrips.ownerUserId, userId), ne(travelTrips.id, tripId), isNull(travelTrips.deletedAt)))
+    values.tags = spellTags(patch.tags, trip.tags, others.map((other) => other.tags))
+  }
   if (patch.description !== undefined) values.description = storedNotes(patch.description, { tripNotes: true })
   await database.update(travelTrips).set(values).where(eq(travelTrips.id, tripId))
 }

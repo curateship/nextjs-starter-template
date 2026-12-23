@@ -22,9 +22,10 @@ export function binTimeLeft(deletedAt: string, now?: number) {
 
 /**
  * "Goes for good 3 Dec": a binned trip's or place's line, one copy for the
- * Trips table, Places and the right panel (Travel polish part 24).
+ * Trips table, Places and the right panel (Travel polish part 24). `deletedOn`
+ * is the reader's own date, from `BinGoesLine` in `local-day.tsx`.
  */
-export function binGoesLine(deletedAt: string) {
-  const gone = formatDayDate(addDays(deletedAt.slice(0, 10), TRIP_BIN_DAYS))
+export function binGoesLine(deletedOn: string) {
+  const gone = formatDayDate(addDays(deletedOn, TRIP_BIN_DAYS))
   return `Goes for good ${gone.split(" ").slice(1).join(" ")}`
 }

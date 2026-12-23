@@ -1,4 +1,4 @@
-import * as React from "react"
+import { useShownValue } from "@/components/travel/use-shown-value"
 
 /**
  * A Done tick that shows its new state at once and takes no second click until
@@ -7,14 +7,6 @@ import * as React from "react"
  * `onPress` saves, and resolves once the save and the reload are in.
  */
 export function useDoneTick(done: boolean, onPress: (() => Promise<unknown>) | undefined) {
-  const [shown, setShown] = React.useState<boolean | null>(null)
-  return {
-    done: shown ?? done,
-    saving: shown !== null,
-    press: () => {
-      if (shown !== null || !onPress) return
-      setShown(!done)
-      void onPress().finally(() => setShown(null))
-    },
-  }
+  const tick = useShownValue(done, onPress && (() => onPress()))
+  return { done: tick.value, saving: tick.saving, press: () => tick.set(!done) }
 }

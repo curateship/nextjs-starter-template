@@ -59,7 +59,8 @@ This replaced the note icon of 2 Nov 2026 in the header.
   back. A description holds one.
 - **A note opens over the description,** in the whole panel, with Back to notes
   under it. A note opened from the Photos tab or the Trips dashboard on a trip
-  with no Notes block says Back to description instead.
+  with no Notes block says Back to description instead. The panel comes forward
+  with it when it was folded away, or behind another panel under 1280px wide.
 - **An open note has Pin, Duplicate and Delete at its foot,** as buttons with
   words (Tyler's rule for side panels: words at the foot, no ⋮ for a few
   items). They are the same three a right-click on its row gives. Pin stays on
@@ -68,7 +69,8 @@ This replaced the note icon of 2 Nov 2026 in the header.
   why and leaves the note open. With no signal they are hidden.
 - With no notes, the block has one dashed area, Add a note, that makes the
   first one.
-- With notes, they're listed by first line and the day each last changed,
+- With notes, they're listed by first line and the day each last changed, on
+  the reader's own clock (`local-day.tsx`),
   pinned notes first, then newest first, with a New note button under them.
 - Right-click a note in the list, or press and hold it on a phone, for Pin (or
   Unpin), Duplicate and Delete
@@ -85,7 +87,8 @@ This replaced the note icon of 2 Nov 2026 in the header.
   ⋮ after the board's tabs), listed as "Note", with Put back and Delete for
   good (which asks on the row first), then goes for good the next time the
   Bin opens after 30 days. Put all back returns notes with the cards (see
-  [The day board](the-day-board.md), "The bin"). A binned note isn't in
+  [The day board](the-day-board.md), "The bin"). Each opening starts on the
+  loading line, never on the last opening's error or list. A binned note isn't in
   the list or the Photos tab, can't be written in, and doesn't count toward
   the 200. Putting one back when the trip already holds 200 is refused. The
   bin is `deleted_at` on `travel_trip_notes`
@@ -164,6 +167,13 @@ setting.
   saves, so a tag is picked instead of typed again with a slip in it. Someone
   with no tags sees no buttons. The list is the person's own trips outside the
   Bin only, sent with the trip page as `tagsInUse`.
+- **Capital letters don't make a new tag.** A tag typed as "beach" is saved as
+  "Beach" when another trip has it that way, and one trip never holds both.
+  When other trips have both spellings, the one typed exactly wins, then the
+  one on the most trips. A tag on this trip alone can still change its
+  capitals. Tags saved twice before 22 Dec 2026 stay until their trip's tags are
+  changed. The rule is `spellTags` in `src/lib/travel/tags.ts`, and the server
+  applies it.
 - Delete trip moves the trip to the Trips table's Bin, then opens Trips on its
   Bin tab with the trip picked (see [The Trips dashboard](trips-dashboard.md)).
 - The same Trip settings, without Delete trip, is the ⋮ of a trip picked on

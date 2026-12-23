@@ -39,6 +39,7 @@ import type { Activity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useBlankSpaceDoubleClick } from "@/lib/layout/panel-collapse"
 import { boardColumns, columnKey, dayOfColumn, formatMinutes, draggedCards, gapsOf, placeCards, dayMinutes } from "@/lib/travel/board"
+import { landingColumn } from "@/lib/travel/landing"
 import { dateOfDay, formatDayDate, todaysDay, weekday } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
@@ -117,7 +118,7 @@ export function DayBoard({
   /** Each day's chance of rain, for moving outdoor cards off a rainy day (More Travel features part 9). */
   forecast?: readonly { day: number; area?: number; rain: number | null; hourlyRain?: readonly (number | null)[] }[]
 }) {
-  const { page, typesById, refresh, openActivity, openActivityId, readOnly } = useTrip()
+  const { page, typesById, refresh, openActivity, openActivityId, landOn, readOnly } = useTrip()
   const { trip } = page
   const [run] = useAsyncAction(getTravelErrorMessage)
   const { folded, toggleFold, ideasHidden } = layout
@@ -138,12 +139,13 @@ export function DayBoard({
     [page.beenHere]
   )
   const today = todaysDay(trip)
-  // The column of the activity in the address as this trip's Board opens, after a click on the Trips dashboard
-  // or a reload (Travel polish 4, part 11; Tyler, 22 Dec 2026: "Day 12" over today). It is read once, so a card
-  // clicked or dragged later never moves the Board. An idea while Ideas is hidden has no column to open on.
+  // The column of the activity in the address as the trip page loaded, after a click on the Trips dashboard or a
+  // reload (Travel polish 4, part 11; Tyler, 22 Dec 2026: "Day 12" over today), of one clicked open since, on
+  // another tab, or the day of Open day plan (`landing.ts`). It is read once as the Board opens, so a card
+  // clicked or dragged later never moves it. An idea while Ideas is hidden has no column to open on.
   const openOn = () => {
-    const open = all.find((activity) => activity.id === openActivityId)
-    return { tripId: trip.id, key: open && !(open.day === null && ideasHidden) ? columnKey(open.day) : null }
+    const key = landingColumn(landOn, all, trip.days, null)
+    return { tripId: trip.id, key: key === columnKey(null) && ideasHidden ? null : key }
   }
   const [arrival, setArrival] = React.useState(openOn)
   if (arrival.tripId !== trip.id) setArrival(openOn())

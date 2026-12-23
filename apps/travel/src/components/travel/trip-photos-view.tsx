@@ -16,7 +16,8 @@ const PHOTO = "aspect-square w-full rounded-md border bg-muted group-focus-visib
  * "Cards and notes"): every card's photos and every picture in the notes, as
  * one grid under a heading per day, then Ideas, then the trip's description
  * and notes. A card's photo opens the card; a picture in the trip's notes
- * opens that note in the left panel. It follows the board's search and Filter.
+ * opens that note in the left panel. It follows the board's search and Filter,
+ * and says how many photos they hide (Travel polish 5, part 7).
  */
 export function TripPhotosView({ activities }: { activities: Activity[] }) {
   const { page, typesById, openActivity, openTripNote } = useTrip()
@@ -25,13 +26,17 @@ export function TripPhotosView({ activities }: { activities: Activity[] }) {
     const card = activities.find((activity) => activity.id === activityId)
     return card ? typeOf(card, typesById) : null
   }
-  const groups = tripPhotoGroups({
-    days: trip.days,
-    activities,
-    photos: page.photos,
-    description: trip.description,
-    notes: page.notes,
-  })
+  const groupsOf = (cards: Activity[]) =>
+    tripPhotoGroups({
+      days: trip.days,
+      activities: cards,
+      photos: page.photos,
+      description: trip.description,
+      notes: page.notes,
+    })
+  const count = (list: ReturnType<typeof groupsOf>) => list.reduce((total, group) => total + group.photos.length, 0)
+  const groups = groupsOf(activities)
+  const hidden = activities.length < page.activities.length ? count(groupsOf(page.activities)) - count(groups) : 0
 
   function open(photo: TripPhoto) {
     if (photo.home.kind === "card") openActivity(photo.home.activityId)
@@ -43,7 +48,9 @@ export function TripPhotosView({ activities }: { activities: Activity[] }) {
       <div className="grid flex-1 content-center justify-items-center gap-2 p-6 text-center">
         <ImagesIcon className="size-5 text-muted-foreground" aria-hidden />
         <p className="max-w-72 text-sm text-muted-foreground">
-          No photos yet. Add one to an activity's row of photos, or type "/" in any note and pick Image.
+          {hidden
+            ? `${hidden} hidden by the filter`
+            : `No photos yet. Add one to an activity's row of photos, or type "/" in any note and pick Image.`}
         </p>
       </div>
     )
@@ -52,6 +59,7 @@ export function TripPhotosView({ activities }: { activities: Activity[] }) {
   return (
     <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
       <div className="grid gap-4 p-3">
+        {hidden ? <p className="text-xs text-muted-foreground">{hidden} hidden by the filter</p> : null}
         {groups.map((group) => (
           <section key={group.key} className="grid gap-2">
             <h3 className="text-sm font-medium">

@@ -48,7 +48,8 @@ export function PasteLinksDialog({
   const [text, setText] = React.useState("")
   const [invalid, setInvalid] = React.useState(false)
   const [outcomes, setOutcomes] = React.useState<Outcome[]>([])
-  const [total, setTotal] = React.useState(0)
+  // The links of the paste the window shows, none before Add places.
+  const [links, setLinks] = React.useState<string[]>([])
   const [running, setRunning] = React.useState(false)
   const [stoppedFor, setStoppedFor] = React.useState<string | null>(null)
   // Which paste the window shows. Closing it moves this on, so a paste still
@@ -57,6 +58,7 @@ export function PasteLinksDialog({
   // Stop: the paste ends after the link it is on, and the window stays on it.
   const stopping = React.useRef(false)
   const found = findMapsLinks(text)
+  const total = links.length
   const started = total > 0
 
   // Each opening starts with an empty box.
@@ -67,7 +69,7 @@ export function PasteLinksDialog({
       setText("")
       setInvalid(false)
       setOutcomes([])
-      setTotal(0)
+      setLinks([])
       setStoppedFor(null)
     }
   }
@@ -93,7 +95,8 @@ export function PasteLinksDialog({
     const isCurrent = () => current.current === mine
     stopping.current = false
     setRunning(true)
-    setTotal(found.length)
+    setLinks(found)
+    setStoppedFor(null)
     setOutcomes([])
     for (const link of found) {
       if (!isCurrent() || stopping.current) break
@@ -120,6 +123,18 @@ export function PasteLinksDialog({
 
   const made = outcomes.filter((outcome) => outcome.kind === "made").length
   const done = started && !running
+  // Failed, or never tried because the paste stopped. One already on the trip has its card, so it stays out.
+  const settled = new Set(outcomes.flatMap((outcome) => (outcome.kind === "failed" ? [] : [outcome.link])))
+  const leftOver = links.filter((link) => !settled.has(link))
+
+  /** The links with no card, back in the box for another go (Travel polish 5, part 8). */
+  function putBack() {
+    setText(leftOver.join("\n"))
+    setInvalid(false)
+    setOutcomes([])
+    setLinks([])
+    setStoppedFor(null)
+  }
 
   return (
     <FormDialog open={open} dirty={!started && text.trim().length > 0} onClose={close}>
@@ -214,9 +229,16 @@ export function PasteLinksDialog({
           </DialogBody>
           <DialogFooter>
             {done ? (
-              <Button type="button" onClick={close}>
-                Done
-              </Button>
+              <>
+                {leftOver.length ? (
+                  <Button type="button" variant="outline" onClick={putBack}>
+                    {leftOver.length === 1 ? "Put 1 link back" : `Put ${leftOver.length} links back`}
+                  </Button>
+                ) : null}
+                <Button type="button" onClick={close}>
+                  Done
+                </Button>
+              </>
             ) : running ? (
               <Button
                 type="button"

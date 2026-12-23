@@ -34,9 +34,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableGroupRow, TableRow } from "@/components/ui/table"
 import type { Activity } from "@/lib/api/travel/trips"
+import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { boardColumns, columnKey, draggedCards, formatWhen, placeCards } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
+import { landingColumn, scrollBoxTo } from "@/lib/travel/landing"
 import { listFoldsKey } from "@/lib/travel/panel-keys"
 import { formatMoney } from "@/lib/travel/rules"
 import { cn } from "@/lib/utils"
@@ -102,7 +104,7 @@ export function TripListView({
   /** Mass select on or off from a row's right-click, that row ticked as it comes on. */
   onMassSelect?: (tickId?: string) => void
 }) {
-  const { page, typesById, openActivity, openActivityId, readOnly } = useTrip()
+  const { page, typesById, openActivity, openActivityId, landOn, readOnly } = useTrip()
   const { trip } = page
   const today = todaysDay(trip)
   const { sort, direction, toggleSort } = useTableSort<Column>("order")
@@ -150,6 +152,19 @@ export function TripListView({
     return [...days, { key: columnKey(null), day: null, label: "Ideas", ...rowsOf(columnKey(null)) }]
   }, [activities, all, direction, sort, today, trip.days, trip.startDate, typesById])
 
+  // The List opens on the open activity's day, or today's, read once so a click or a drag never moves it
+  // (Travel polish 5, part 22). A frame later, once the folded days are read, so the rows above are their real height.
+  const area = React.useRef<HTMLDivElement>(null)
+  const [opensOn] = React.useState(() => landingColumn(landOn, page.activities, trip.days, today))
+  React.useEffect(() => {
+    if (!opensOn) return
+    const frame = window.requestAnimationFrame(() => {
+      const box = area.current?.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]") ?? null
+      scrollBoxTo(box, box?.querySelector<HTMLElement>(`[data-day-heading="${opensOn}"]`) ?? null)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [opensOn])
+
   const byId = React.useMemo(() => new Map(activities.map((activity) => [activity.id, activity])), [activities])
   // Select all ticks only the rows in view, never those under a folded day.
   const shownIds = groups.flatMap((group) => (folds.folded(group.key) ? [] : group.rows.map((row) => row.id)))
@@ -193,7 +208,7 @@ export function TripListView({
   }
 
   return (
-    <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
+    <ScrollArea ref={area} className="min-h-0 flex-1" viewportClassName="h-full">
       {canSelect && (sort !== "order" || direction !== "asc") ? (
         <div className="flex items-center gap-2 border-b px-4 py-2 text-sm text-muted-foreground">
           Sorted by a column, so rows can't be dragged.
@@ -350,6 +365,7 @@ function DayHeading({
   return (
     <TableGroupRow
       ref={setNodeRef}
+      data-day-heading={groupKey}
       colSpan={colSpan}
       inset="1rem"
       label={label}
@@ -541,7 +557,8 @@ function TypeCellMenu({ activity }: { activity: Activity }) {
 /** Which days are folded shut on the List, kept per trip in this browser. */
 function useListFolds(storageKey: string) {
   const [shut, setShut] = React.useState<ReadonlySet<string>>(() => new Set())
-  React.useEffect(() => {
+  // Before the first frame, so a folded day never shows open for a moment and the List opens at the right place.
+  useEffectBeforePaint(() => {
     try {
       const stored = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]")
       setShut(new Set(Array.isArray(stored) ? stored.filter((key): key is string => typeof key === "string") : []))

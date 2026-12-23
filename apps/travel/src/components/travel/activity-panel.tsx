@@ -11,6 +11,7 @@ import { BlendedBanner } from "@/components/travel/panel-bits"
 import { PhotoCreditLine } from "@/components/travel/unsplash-picker"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { useDoneTick } from "@/components/travel/use-done-tick"
 import { DashboardCardHeader, DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -76,14 +77,15 @@ function OpenActivity({ activity }: { activity: Activity }) {
           {/* Task "Misc 3": the details as lines above the notes (Tyler, 20 Dec 2026: "Above the notes"), then the
               row of photos at their foot, where the Picture line was. The name is written in place in the header. */}
           <BeenHereLine activityId={activity.id} />
-          <ActivityDetails activity={activity} />
-          <ActivityPhotosRow activity={activity} />
+          {/* A change shows before its save ends, so each activity has its own, never the last one opened's. */}
+          <ActivityDetails key={`details:${activity.id}`} activity={activity} />
+          <ActivityPhotosRow key={`photos:${activity.id}`} activity={activity} />
           <ActivityNotes key={`${activity.id}:${notesRound}`} activity={activity} />
           {/* A credited picture says whose it is wherever it shows, as its licence asks. */}
           {banner && activity.photoCredit ? <PhotoCreditLine credit={activity.photoCredit} /> : null}
         </div>
       </ScrollArea>
-      {readOnly ? null : <ActivityFooter activity={activity} />}
+      {readOnly ? null : <ActivityFooter key={activity.id} activity={activity} />}
     </div>
   )
 }
@@ -96,21 +98,22 @@ function OpenActivity({ activity }: { activity: Activity }) {
  */
 function ActivityFooter({ activity }: { activity: Activity }) {
   const actions = useBoardActions()
+  // It changes on the click, as the List's tick does (Travel polish 5, part 1).
+  const { done, press } = useDoneTick(activity.done, () => actions.setField(activity, { done: !activity.done }))
   return (
     <div className={cn("flex shrink-0 flex-wrap items-center gap-2 border-t", PANEL_FOOTER_PADDING)}>
-      <span className={cn("flex items-center gap-1.5 text-sm", !activity.done && "text-muted-foreground")}>
-        {activity.done ? <CircleCheckIcon className="size-4" aria-hidden /> : <CircleIcon className="size-4" aria-hidden />}
-        {activity.done ? "Done" : "Not done yet"}
+      <span className={cn("flex items-center gap-1.5 text-sm", !done && "text-muted-foreground")}>
+        {done ? <CircleCheckIcon className="size-4" aria-hidden /> : <CircleIcon className="size-4" aria-hidden />}
+        {done ? "Done" : "Not done yet"}
       </span>
       <Button
         type="button"
-        variant={activity.done ? "outline" : "default"}
+        variant={done ? "outline" : "default"}
         className="ml-auto"
-        disabled={actions.busy}
-        onClick={() => void actions.setField(activity, { done: !activity.done })}
+        onClick={press}
       >
-        {activity.done ? null : <CheckIcon className="size-4" />}
-        {activity.done ? "Mark not done" : "Mark done"}
+        {done ? null : <CheckIcon className="size-4" />}
+        {done ? "Mark not done" : "Mark done"}
       </Button>
     </div>
   )

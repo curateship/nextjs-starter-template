@@ -7,6 +7,7 @@ import { FoldingMenu, MenuAction, MenuLine } from "@/components/shared/folding-m
 import { PanelCard } from "@/components/shared/panel-card"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { RatingValue, STAR_ON } from "@/components/travel/stars"
+import { BinGoesLine } from "@/components/travel/local-day"
 import { CoverImage } from "@/components/travel/cover-image"
 import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
 import { TripMenu } from "@/components/travel/trip-menu"
@@ -23,23 +24,16 @@ import { readDayInfo } from "@/lib/travel/trip-days"
 import { countdown, dateOfDay, formatDayDate, formatTripDates } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { noteFirstLine } from "@/lib/travel/notes"
-import { DAY_PART_LABEL, TRIP_STATUS_LABEL, type TripStatus } from "@/lib/travel/rules"
+import { DAY_PART_LABEL, TRIP_STATUS_DOT, TRIP_STATUS_LABEL } from "@/lib/travel/rules"
 import type { ActivityType } from "@/lib/travel/activity-types"
-import { binGoesLine } from "@/lib/travel/trip-bin"
 import { smallPhoto } from "@/lib/travel/trip-photos"
+import type { TripSearch } from "@/lib/travel/trip-search"
 import { PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
 
 const NO_WEATHER: TripContextValue["weather"] = { forecast: [], typical: [], holidays: [] }
 
 const NO_TYPES: TripContextValue["typesById"] = new Map()
-
-/** The status's dot, as a row's dot reads elsewhere: blue planning, amber booked, green done. */
-const STATUS_DOT: Record<TripStatus, string> = {
-  planning: "bg-blue-500",
-  booked: "bg-amber-500",
-  done: "bg-green-600",
-}
 
 /**
  * The trip picked on the Trips dashboard, in the right panel, drawn from
@@ -88,7 +82,7 @@ export function TripRecord({
   }, [router, setData, trip.id])
 
   const openAt = React.useCallback(
-    (search: { open?: string; note?: string }) =>
+    (search: Pick<TripSearch, "open" | "note" | "day" | "view">) =>
       void navigate({ to: "/trips/$tripId", params: { tripId: trip.id }, search }),
     [navigate, trip.id]
   )
@@ -213,7 +207,7 @@ export function TripRecord({
 }
 
 /** One line of Details, as every record's card draws one: the name grey on the left, what it holds on the right. */
-function DetailRow({ label, value, under }: { label: string; value: React.ReactNode; under?: string | null }) {
+function DetailRow({ label, value, under }: { label: string; value: React.ReactNode; under?: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-0.5">
       <dt className="min-w-0 text-sm text-muted-foreground">{label}</dt>
@@ -227,7 +221,7 @@ function DetailRow({ label, value, under }: { label: string; value: React.ReactN
 
 /** The trip's dates with the countdown, its status, tags and rating. In the Bin, when it goes and how to bring it back. */
 function TripDetails({ trip }: { trip: TripListRow }) {
-  const under = trip.deletedAt ? binGoesLine(trip.deletedAt) : trip.startDate ? countdown(trip) : null
+  const under = trip.deletedAt ? <BinGoesLine deletedAt={trip.deletedAt} /> : trip.startDate ? countdown(trip) : null
   return (
     <>
       {trip.deletedAt ? (
@@ -239,7 +233,7 @@ function TripDetails({ trip }: { trip: TripListRow }) {
           label="Status"
           value={
             <span className="flex items-center gap-2">
-              <span aria-hidden className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[trip.status])} />
+              <span aria-hidden className={cn("size-2 shrink-0 rounded-full", TRIP_STATUS_DOT[trip.status])} />
               {TRIP_STATUS_LABEL[trip.status]}
             </span>
           }
@@ -308,7 +302,7 @@ function Itinerary({
   days: Contents["days"]
   cardPhoto: Contents["cardPhoto"]
   typesById: ReadonlyMap<string, ActivityType>
-  onOpen: (search: { open?: string }) => void
+  onOpen: (search: Pick<TripSearch, "open" | "day" | "view">) => void
 }) {
   const [open, setOpen] = React.useState<ReadonlySet<number>>(new Set())
   const toggle = (day: number) =>
@@ -416,7 +410,7 @@ function Itinerary({
                 <button
                   type="button"
                   className="justify-self-start rounded-md px-1 py-1.5 text-xs font-medium text-sky-700 hover:underline focus-visible:underline focus-visible:outline-none dark:text-sky-300"
-                  onClick={() => onOpen(cards[0] ? { open: cards[0].id } : {})}
+                  onClick={() => onOpen(cards[0] ? { open: cards[0].id } : { day, view: "board" })}
                 >
                   Open day plan
                 </button>

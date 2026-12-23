@@ -22,7 +22,9 @@ const placedOf = (cards: Activity[]) => cards.filter((card) => typeof card.place
  * straight line in the day's colour (Travel features part 4). A day picker narrows it
  * to one day. Clicking a pin opens that activity in the right panel, and the
  * open one's pin is bigger (Travel features 6, part 11).
- * Activities with no address are listed under the map so none is lost.
+ * Activities with no address are listed under the map so none is lost. The map
+ * fills the panel, as Places' does, and a line says how many the search or
+ * Filter hides (Travel polish 5, parts 6 and 7).
  */
 export function TripMapView({
   activities,
@@ -42,6 +44,9 @@ export function TripMapView({
   const days = [...columns.entries()]
     .map(([, cards], index) => ({ day: index + 1, cards }))
     .filter(({ day }) => picked === null || day === picked)
+  const onDays = (cards: Activity[]) =>
+    cards.filter((card) => card.day !== null && card.day <= trip.days && (picked === null || card.day === picked)).length
+  const hidden = onDays(page.activities) - onDays(activities)
   const pins = days.flatMap(({ day, cards }) =>
     placedOf(cards).map((card, index) => ({
       id: card.id,
@@ -61,38 +66,43 @@ export function TripMapView({
   const unplaced = days.flatMap(({ cards }) => cards.filter((card) => card.place?.lat === null || card.place?.lat === undefined))
 
   return (
-    <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
-      <div className="grid gap-3 p-3">
-        <div className="flex items-center gap-2">
-          <Label htmlFor="trip-map-day">Day</Label>
-          <Select
-            value={picked === null ? ALL_DAYS : String(picked)}
-            onValueChange={(value) => onDay(value === ALL_DAYS ? null : Number(value))}
-          >
-            <SelectTrigger id="trip-map-day" className="w-fit">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_DAYS}>Every day</SelectItem>
-              {Array.from({ length: trip.days }, (_, index) => (
-                <SelectItem key={index} value={String(index + 1)}>
-                  {dayLabel(index + 1, trip.startDate, today)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <GoogleMap
-          className="h-[28rem]"
-          pins={pins}
-          lines={lines}
-          openId={openActivityId}
-          onPick={openActivity}
-          emptyText="No activity here has an address from Google yet. Pick one on an activity's Place line."
-        />
-        {unplaced.length ? (
-          <div className="grid gap-1">
-            <p className="text-xs font-medium text-muted-foreground">Not on the map, with no address picked from Google</p>
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <Label htmlFor="trip-map-day">Day</Label>
+        <Select
+          value={picked === null ? ALL_DAYS : String(picked)}
+          onValueChange={(value) => onDay(value === ALL_DAYS ? null : Number(value))}
+        >
+          <SelectTrigger id="trip-map-day" className="w-fit">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_DAYS}>Every day</SelectItem>
+            {Array.from({ length: trip.days }, (_, index) => (
+              <SelectItem key={index} value={String(index + 1)}>
+                {dayLabel(index + 1, trip.startDate, today)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {hidden ? <span className="text-xs text-muted-foreground">{hidden} hidden by the filter</span> : null}
+      </div>
+      <GoogleMap
+        className="min-h-64 flex-1"
+        pins={pins}
+        lines={lines}
+        openId={openActivityId}
+        onPick={openActivity}
+        emptyText={
+          hidden
+            ? "No activity the filter shows has an address from Google."
+            : "No activity here has an address from Google yet. Pick one on an activity's Place line."
+        }
+      />
+      {unplaced.length ? (
+        <div className="grid shrink-0 gap-1">
+          <p className="text-xs font-medium text-muted-foreground">Not on the map, with no address picked from Google</p>
+          <ScrollArea viewportClassName="max-h-40">
             <ul className="grid gap-0.5">
               {unplaced.map((card) => (
                 <li key={card.id}>
@@ -110,9 +120,9 @@ export function TripMapView({
                 </li>
               ))}
             </ul>
-          </div>
-        ) : null}
-      </div>
-    </ScrollArea>
+          </ScrollArea>
+        </div>
+      ) : null}
+    </div>
   )
 }

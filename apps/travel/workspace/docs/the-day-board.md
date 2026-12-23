@@ -158,10 +158,15 @@ second line when they don't fit.
   until its own save is in (`src/components/travel/use-dropped.ts`). The trip
   page's reload waits for the new trip to arrive, and one asked for during
   another starts after it, or a card could jump back for a moment
-  (`src/components/travel/use-trip-refresh.ts`).
+  (`src/components/travel/use-trip-refresh.ts`). The Calendar's cards hold the
+  same way.
 - **Right-click a card** (or press and hold on a phone) for Mass select first,
   on the Board tab ("Hide select" while on), then Open, Duplicate, Move to
-  day, Mark done, Mark must do, Save to saved places, and Delete.
+  day, Mark done, Mark must do ("Mark not must do" on one that has it), Save
+  to saved places, and Delete. The cards on the Calendar and Day tabs have the
+  same menu without Mass select, and none with no signal.
+- **Move to day** opens its list on the day the card is on, with a tick beside
+  it. Clicking that day changes nothing.
 - **Done.** The tick in a card's corner marks it done; done cards fade and are
   struck through. The tick changes at once and takes no second click until the
   save is in, so a double-click can't undo it; a refused save puts it back.
@@ -276,7 +281,9 @@ second line when they don't fit.
 - **Opening on an activity.** When the trip page loads with an activity open,
   after a click on the Trips dashboard (an Itinerary row, a Must do row, a
   photo or a map pin) or a reload, the board lists that activity's day and
-  opens on it, so the ringed card is in view. Its day wins over today (Tyler,
+  opens on it, so the ringed card is in view. An activity clicked open since,
+  on any tab, takes its place. The one the trip page opens by itself, so the
+  right panel isn't empty, never counts. Its day wins over today (Tyler,
   22 Dec 2026, asked which day a reload on Day 3 with a Day 12 activity open
   should show: "Day 12"). A long trip lists as many days as it takes to reach
   it, an idea opens on Ideas, and a phone shows that day. An idea while Ideas
@@ -284,11 +291,22 @@ second line when they don't fit.
   with nothing open. The day is read once
   as the board opens, so
   a card clicked or dragged afterwards never moves the board.
+- **List and Calendar open the same way,** each time their tab is picked: on
+  that activity's day, then on today, then at the top. A day folded on the List
+  stays folded. An open idea takes the List to Ideas; the Calendar has no Ideas,
+  so it opens on today. A week already in view on the Calendar doesn't move.
+  One function answers for all three, `landingColumn` in
+  `src/lib/travel/landing.ts`, from what the trip page remembers (`landOn`).
+- **Opening on a day.** Open day plan on the Trips dashboard, on a day with
+  nothing on it, opens the board on that day, and the Day tab too. The day comes
+  as `?day=12`, which the address lets go once it is used, as it does a note. A
+  day past the trip's last is ignored.
 - **Today in lists of days.** While the trip is on, every list you pick a day
   from marks today's row, such as "Day 3 · Wed 12 Mar · Today": Jump to a
   day, Move to day in Mass select and in a card's right-click, an activity's
   Day line, the List tab's headings, the Day and Map tabs' day pickers, Copy
-  day to, and Day in New activity and Paste a booking. The Bin, Rate the trip
+  day to, and Day in New activity, Paste a booking and Places' Add to a trip.
+  The Bin, Rate the trip
   and a note's card picker say where an activity is, not which day to pick, so
   they leave it out. One function writes the row, `dayLabel` in
   `new-activity.tsx`.
@@ -375,6 +393,10 @@ second line when they don't fit.
   take no drop. The week is never narrower than 720px: in a narrow panel, as
   on a phone, it scrolls sideways and each card's name sits on its own line
   under its time.
+- **What a filter hides.** With a search or Filter on, Calendar says "2 hidden
+  by the filter" on each day it applies to, as Board, List and Day do. Map says
+  it beside the day picker, for the days showing, and Photos at the top, for
+  photos.
 - **Day** (Travel features 6, part 9): one day with its hours down the side.
   - The day is picked from a list or with the arrows either side of it. It
     starts on today during the trip, otherwise on Day 1, and stays picked while
@@ -404,7 +426,9 @@ second line when they don't fit.
   pin opens the activity, and the open activity's pin is bigger and over the
   others (Travel features 6, part 11). The pin is changed where it stands,
   since drawing the map again is a new map load on Google's bill. Activities with
-  no Google place are listed under the map. The map needs
+  no Google place are listed under the map. The map fills the panel, and that
+  list scrolls in a box of its own at the foot. Resizing the panel never draws
+  the map again. The map needs
   `GOOGLE_MAPS_BROWSER_KEY`.
 - **Photos** (Tyler, 5 Nov 2026: "Cards and notes"): every card's photos and
   every picture in the notes, as one grid with a heading per day and how
@@ -414,8 +438,9 @@ second line when they don't fit.
   trip's description or a trip note opens it in the left panel. It follows
   the search and Filter, like the other tabs. Unsplash photos load small; an
   uploaded photo loads as it is. A trip with no photos says how to add one.
-  On a screen under 1280px wide, or with the left panel folded away, the note
-  opens out of sight, so the left panel has to be shown first.
+  On a screen under 1280px wide, or with the left panel folded away, the left
+  panel comes forward with the note, here and from the Trips dashboard. It does
+  so once for each note asked for, so it can be folded away again.
 - **The ⋮ at the end of the header,** after "+ Add" (Tyler, 6 Nov 2026: "The
   3 dots icon is supposed to be here"), holds the Bin with how many cards
   are in it. It took the place of the More dropdown (Tyler, 3 Nov 2026:
@@ -481,8 +506,8 @@ Under 640px wide the board shows one day at a time, with arrows either side of
 the day's name and a sideways swipe of 60px or more to move a day. The name
 carries its date, "Day 3 · Tue 19 Jan". Opening a card switches to the Activity pill.
 Moving a card to another day is press and hold, then Move to day.
-Press and hold opens the same menu a right-click does on a card, on a row of
-the List and on a trip note (`use-long-press.ts`), because an iPhone sends no
+Press and hold opens the same menu a right-click does on a card, on every tab
+that has one, on a row of the List and on a trip note (`use-long-press.ts`), because an iPhone sends no
 right-click. A phone never folds days, so Fold every day doesn't show there.
 Where the middle header is too narrow for Board, List, Calendar, Day, Map and
 Photos, as on a phone, they are one dropdown naming the view showing.

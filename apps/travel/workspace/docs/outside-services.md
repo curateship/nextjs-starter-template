@@ -75,8 +75,8 @@ Tyler, 6 Nov 2026: "100 a day", then "Travel's App settings tab" for the
 count. Google bills every lookup and anyone can sign up, so each person gets
 100 a day, counted from midnight UTC.
 
-- **What counts as one:** picking a place from the search (Google bills the
-  typing and the pick as one), filling a card from a Maps link (its search,
+- **What counts as one:** picking a place from the search, in an activity, New
+  place or Paste a booking (Google bills the typing and the pick as one), filling a card from a Maps link (its search,
   details and photo together), each place a drafted plan, Fill this day, Fill
   every gap or Suggest Ideas looks up, a place's Google photo, and each travel
   time Google is asked for.

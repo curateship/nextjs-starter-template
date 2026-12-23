@@ -44,7 +44,9 @@ const MAX_PHOTOS = 30
  */
 export function ActivityPhotosRow({ activity }: { activity: Activity }) {
   const { page, typesById, refresh, readOnly } = useTrip()
-  const photos = cardPhotos(activity, page.photos)
+  // The order a drag left them in, until its save ends, so a dropped photo stays put (Travel polish 5, part 2).
+  const [dropped, setDropped] = React.useState<CardPhoto[] | null>(null)
+  const photos = dropped ?? cardPhotos(activity, page.photos)
   const [viewing, setViewing] = React.useState<number | null>(null)
   const [adding, setAdding] = React.useState(false)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
@@ -70,7 +72,10 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
     const from = ids.indexOf(String(event.active.id))
     const to = event.over ? ids.indexOf(String(event.over.id)) : -1
     if (from < 0 || to < 0 || from === to) return
-    void save(arrayMove(photos, from, to))
+    const next = arrayMove(photos, from, to)
+    setDropped(next)
+    // A transition, like the router's own, so the order never goes before the reloaded trip is drawn.
+    void save(next).then(() => React.startTransition(() => setDropped(null)))
   }
 
   function add(photo: CardPhoto) {

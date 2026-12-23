@@ -12,16 +12,20 @@ import {
 import { CalendarDaysIcon } from "lucide-react"
 
 import { MustDoMark } from "@/components/travel/activity-card"
+import { CardMenu } from "@/components/travel/board-card"
 import { useBoardActions } from "@/components/travel/board-actions"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { useSaveTrip } from "@/components/travel/trip-budget-card"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { useDropped } from "@/components/travel/use-dropped"
+import { useLongPress } from "@/components/travel/use-long-press"
 import { DatePicker } from "@/components/ui/date-picker"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
-import { boardColumns, formatTime } from "@/lib/travel/board"
+import { boardColumns, dayOfColumn, formatTime, placeCards } from "@/lib/travel/board"
+import { landingColumn, scrollBoxTo } from "@/lib/travel/landing"
 import { DAY_PART_LABEL } from "@/lib/travel/rules"
-import { addDays, daysBetween, lastDate, localDateToIso, todayIn, weekday } from "@/lib/travel/dates"
+import { addDays, dateOfDay, daysBetween, lastDate, localDateToIso, todayIn, todaysDay, weekday } from "@/lib/travel/dates"
 import { cn } from "@/lib/utils"
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -35,22 +39,43 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
  *
  * A card drags onto another day of the trip (More Travel features part 10;
  * Tyler: "Keep time and part"): it keeps its start time and part of the day,
- * through the board's own move. Days outside the trip take no drop.
+ * through the board's own move. Days outside the trip take no drop. A right-click,
+ * or a press and hold, opens the board card's menu (Travel polish 5, part 23).
  *
  * The week is never narrower than 720px and scrolls sideways in a narrow
  * panel, as the Year widget's months do. There a card's name takes its own
  * line under the time, or the time would leave it no room.
  */
-export function TripCalendarView({ activities }: { activities: Activity[] }) {
-  const { page, typesById, readOnly } = useTrip()
+export function TripCalendarView({ activities: shown }: { activities: Activity[] }) {
+  const { page, typesById, openActivity, landOn, readOnly } = useTrip()
   const { trip } = page
   const saveTrip = useSaveTrip()
   const actions = useBoardActions()
   const [held, setHeld] = React.useState<Activity | null>(null)
+  const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
+  // Every card on the trip, the ones just dropped already in their new places, as on the board (Travel polish 5, part 2).
+  const { activities: all, hold } = useDropped(page)
+  const activities = React.useMemo(() => {
+    const ids = new Set(shown.map((activity) => activity.id))
+    return all.filter((activity) => ids.has(activity.id))
+  }, [all, shown])
   // A drag starts after 8px, so a click still opens the card. It listens to the mouse alone, so a finger
   // always scrolls the week (Travel polish 3, part 7).
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 8 } }))
   const dndId = React.useId()
+  // The Calendar opens on the open activity's date, or today's, read once so a click or a drag never moves it
+  // (Travel polish 5, part 22). It has no Ideas, so an open idea leaves it on today.
+  const area = React.useRef<HTMLDivElement>(null)
+  const [opensOn] = React.useState(() => {
+    const today = todaysDay(trip)
+    const key = landingColumn(landOn, page.activities, trip.days, today)
+    return dateOfDay(trip.startDate, (key && dayOfColumn(key)) || (today ?? 1))
+  })
+  React.useEffect(() => {
+    const box = area.current?.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]") ?? null
+    // A week already in view stays where it is, with the days' names over it.
+    scrollBoxTo(box, box?.querySelector<HTMLElement>(`[data-date="${opensOn}"]`) ?? null, { onlyIfCut: true })
+  }, [opensOn])
 
   if (!trip.startDate) {
     return (
@@ -72,6 +97,9 @@ export function TripCalendarView({ activities }: { activities: Activity[] }) {
   const gridEnd = addDays(end, 6 - weekday(end))
   const cells = daysBetween(gridStart, gridEnd) + 1
   const columns = boardColumns(trip.days, activities)
+  // What each day really holds while the search or Filter hides some.
+  const whole = boardColumns(trip.days, all)
+  const menuActivity = menu ? activities.find((activity) => activity.id === menu.id) : undefined
   const today = todayIn(trip.timeZone)
 
   function handleDragEnd({ active, over }: DragEndEvent) {
@@ -79,7 +107,8 @@ export function TripCalendarView({ activities }: { activities: Activity[] }) {
     const activity = activities.find((item) => item.id === active.id)
     const day = over ? Number(String(over.id).replace(DROP_PREFIX, "")) : NaN
     if (!activity || !Number.isInteger(day) || day < 1 || day > trip.days || day === activity.day) return
-    void actions.moveTo(activity, day)
+    const cards = placeCards(all, activity.id, day, [])
+    if (cards) hold({ cards }, () => actions.moveTo(activity, day))
   }
 
   return (
@@ -90,7 +119,7 @@ export function TripCalendarView({ activities }: { activities: Activity[] }) {
       onDragEnd={handleDragEnd}
       onDragCancel={() => setHeld(null)}
     >
-    <ScrollArea className="@container min-h-0 flex-1" viewportClassName="h-full">
+    <ScrollArea ref={area} className="@container min-h-0 flex-1" viewportClassName="h-full">
       <div className="grid min-w-[720px] gap-px p-3">
         <div className="grid grid-cols-7 gap-px">
           {WEEKDAYS.map((name) => (
@@ -105,6 +134,7 @@ export function TripCalendarView({ activities }: { activities: Activity[] }) {
             const day = daysBetween(start, date) + 1
             const inTrip = day >= 1 && day <= trip.days
             const cards = inTrip ? (columns.get(`day-${day}`) ?? []) : []
+            const hidden = inTrip ? (whole.get(`day-${day}`)?.length ?? 0) - cards.length : 0
             const [, month, dayOfMonth] = date.split("-").map(Number)
             return (
               <CalendarDay key={date} date={date} day={inTrip && !readOnly ? day : null} outside={!inTrip}>
@@ -115,8 +145,14 @@ export function TripCalendarView({ activities }: { activities: Activity[] }) {
                   {inTrip ? <span className="text-muted-foreground">Day {day}</span> : null}
                 </div>
                 {cards.map((activity) => (
-                  <CalendarCard key={activity.id} activity={activity} locked={readOnly} />
+                  <CalendarCard
+                    key={activity.id}
+                    activity={activity}
+                    locked={readOnly}
+                    onMenu={readOnly ? undefined : (at) => setMenu({ id: activity.id, at })}
+                  />
                 ))}
+                {hidden ? <p className="px-1 text-xs text-muted-foreground">{hidden} hidden by the filter</p> : null}
               </CalendarDay>
             )
           })}
@@ -132,6 +168,18 @@ export function TripCalendarView({ activities }: { activities: Activity[] }) {
           </div>
         ) : null}
       </DragOverlay>
+      {menu && menuActivity ? (
+        <CardMenu
+          key={menu.id + menu.at.x + menu.at.y}
+          at={menu.at}
+          activity={menuActivity}
+          days={trip.days}
+          startDate={trip.startDate}
+          actions={actions}
+          onOpen={() => openActivity(menuActivity.id)}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
     </DndContext>
   )
 }
@@ -164,10 +212,20 @@ function CalendarDay({
   )
 }
 
-/** One activity in a day: opens on a click and drags to another day. */
-function CalendarCard({ activity, locked }: { activity: Activity; locked: boolean }) {
+/** One activity in a day: opens on a click, drags to another day, and has the card's menu on a right-click. */
+function CalendarCard({
+  activity,
+  locked,
+  onMenu,
+}: {
+  activity: Activity
+  locked: boolean
+  /** Left off with no signal, when nothing in the menu could be saved. */
+  onMenu?: (at: { x: number; y: number }) => void
+}) {
   const { typesById, openActivity, openActivityId } = useTrip()
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: activity.id, disabled: locked })
+  const longPress = useLongPress(onMenu)
   return (
     <button
       ref={setNodeRef}
@@ -175,10 +233,15 @@ function CalendarCard({ activity, locked }: { activity: Activity; locked: boolea
       onClick={() => openActivity(activity.id)}
       {...listeners}
       {...attributes}
+      {...longPress}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        onMenu?.({ x: event.clientX, y: event.clientY })
+      }}
       aria-roledescription={locked ? undefined : "draggable activity"}
       aria-current={activity.id === openActivityId || undefined}
       className={cn(
-        "flex min-w-0 items-center gap-x-1 rounded px-1 py-0.5 text-left @max-3xl:flex-wrap text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "flex min-w-0 items-center gap-x-1 rounded px-1 py-0.5 text-left [@media(hover:none)]:select-none [@media(hover:none)]:[-webkit-touch-callout:none] @max-3xl:flex-wrap text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         activity.id === openActivityId && "bg-accent",
         activity.done && "text-muted-foreground line-through",
         isDragging && "opacity-40"

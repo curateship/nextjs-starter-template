@@ -34,7 +34,11 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
 import { todaysDay } from "@/lib/travel/dates"
+import { tickedRowRef } from "@/lib/travel/ticked-row"
 import { cn } from "@/lib/utils"
+
+/** Move to day's list opens on the day the card is on. */
+const showTickedDay = tickedRowRef("[data-radix-scroll-area-viewport]")
 
 /** A point on the page for a menu to open from, in the page's body so no scroller shifts it off the mouse. */
 const PointAnchor = React.forwardRef<HTMLSpanElement, { x: number; y: number }>(function PointAnchor(
@@ -105,18 +109,20 @@ export function CardMenu({
                 Move to day
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={activity.day === null} onSelect={() => void actions.moveTo(activity, null)}>
-                Ideas
-              </DropdownMenuItem>
-              {Array.from({ length: days }, (_, index) => index + 1).map((day) => (
-                <DropdownMenuItem
-                  key={day}
-                  disabled={activity.day === day}
-                  onSelect={() => void actions.moveTo(activity, day)}
-                >
-                  {dayLabel(day, startDate, today)}
-                </DropdownMenuItem>
-              ))}
+              {/* The card's own day is ticked, not greyed, and picking it changes nothing (Travel polish 5, part 14). */}
+              {[null, ...Array.from({ length: days }, (_, index) => index + 1)].map((day) => {
+                const here = activity.day === day
+                return (
+                  <DropdownMenuItem
+                    key={day ?? "ideas"}
+                    ref={here ? showTickedDay : undefined}
+                    onSelect={() => (here ? undefined : void actions.moveTo(activity, day))}
+                  >
+                    {day === null ? "Ideas" : dayLabel(day, startDate, today)}
+                    {here ? <CheckIcon className="ml-auto size-4" aria-label="Picked" /> : null}
+                  </DropdownMenuItem>
+                )
+              })}
             </>
           ) : (
             <>
@@ -154,7 +160,7 @@ export function CardMenu({
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void actions.setField(activity, { mustDo: !activity.mustDo })}>
                 <FlagIcon className="size-4" />
-                {activity.mustDo ? "Not a must do" : "Mark must do"}
+                {activity.mustDo ? "Mark not must do" : "Mark must do"}
               </DropdownMenuItem>
               <DropdownMenuItem disabled={placeSaved} onSelect={() => void actions.savePlaces([activity.id])}>
                 {placeSaved ? <BookmarkCheckIcon className="size-4" /> : <BookmarkPlusIcon className="size-4" />}

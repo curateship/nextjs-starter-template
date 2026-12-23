@@ -178,6 +178,11 @@ function UnsplashSearch({
               className="grid gap-2"
               onSubmit={(event) => {
                 event.preventDefault()
+                // Said here rather than in `run`, which also starts by itself on a window with no words.
+                if (!query.trim()) {
+                  showErrorToast("Type a few words to search for.")
+                  return
+                }
                 void run(query, 1, photos.length)
               }}
             >

@@ -1,14 +1,14 @@
 import * as React from "react"
 
 import { useSaveTrip } from "@/components/travel/trip-budget-card"
-import { useTrip } from "@/components/travel/trip-context"
+import { takeNoteRequest, useTrip } from "@/components/travel/trip-context"
 import { OpenTripNote } from "@/components/travel/trip-notes-panel"
 import { TripMenu } from "@/components/travel/trip-menu"
 import { SavingDocument } from "@/components/travel/saving-document"
 import { PhotoCreditLine } from "@/components/travel/unsplash-picker"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { PageCover } from "@/components/shared/notes/page-cover"
-import { SidePanelCollapseButton } from "@/components/shared/three-panels"
+import { SidePanelCollapseButton, useShowLeftPanel } from "@/components/shared/three-panels"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { readNotes } from "@/lib/travel/notes"
 import { PANEL_GUTTER } from "@/lib/travel/panel-gutter"
@@ -33,6 +33,17 @@ export function TripDetailsPanel() {
     setSeenRequest(noteRequest)
     setShown(noteRequest)
   }
+  // A note opened from the Photos tab or the Trips dashboard comes forward with its panel, folded away or behind
+  // another on a narrow screen (Travel polish 5, part 4). A moment later, once the panels have taken their saved
+  // widths, and once per ask, so folding the panel again leaves it folded.
+  const showLeft = useShowLeftPanel()
+  React.useEffect(() => {
+    if (!noteRequest?.noteId) return
+    const timer = window.setTimeout(() => {
+      if (takeNoteRequest(noteRequest)) showLeft?.()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [noteRequest, showLeft])
   const note = shown?.noteId ? page.notes.find((each) => each.id === shown.noteId) : undefined
   const hasList = React.useMemo(
     () => (readNotes(trip.description).content ?? []).some((block) => block.type === "noteNotes"),
@@ -94,6 +105,7 @@ function TripDescription() {
         readOnly={readOnly}
         locked={trip.descriptionLocked}
         tripNotes
+        photoWords={trip.destination || trip.name}
         onSave={(description) => save({ description })}
       />
       {trip.coverCredit ? <PhotoCreditLine credit={trip.coverCredit} /> : null}

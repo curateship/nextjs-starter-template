@@ -15,10 +15,12 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
 import { MustDoMark } from "@/components/travel/activity-card"
 import type { BoardActions } from "@/components/travel/board-actions"
+import { CardMenu } from "@/components/travel/board-card"
 import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useDropped } from "@/components/travel/use-dropped"
+import { useLongPress } from "@/components/travel/use-long-press"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -51,7 +53,8 @@ type Drag = { id: string; grip: Grip; times: CardTimes | null }
  * takes the time it is let go at.
  *
  * Only a mouse drags, as on the Calendar tab, so on a phone a tap opens a card
- * and a finger scrolls, and times change from the card's ⋮.
+ * and a finger scrolls, and times change from the card's ⋮. A right-click, or a
+ * press and hold, opens the board card's menu (Travel polish 5, part 23).
  */
 export function TripDayView({
   activities: shown,
@@ -65,8 +68,9 @@ export function TripDayView({
   onDay: (day: number) => void
   actions: BoardActions
 }) {
-  const { page, typesById, readOnly } = useTrip()
+  const { page, typesById, openActivity, readOnly } = useTrip()
   const { trip } = page
+  const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
   const today = todaysDay(trip)
   // A block stays where it was let go while its save runs, as a card does on the board.
   const { activities: all, hold } = useDropped(page)
@@ -77,6 +81,8 @@ export function TripDayView({
   }, [onDayNow, shown])
   const hidden = onDayNow.length - cards.length
   const strip = cards.filter((card) => !isBlock(card))
+  const menuCard = menu ? cards.find((card) => card.id === menu.id) : undefined
+  const onMenu = (id: string) => (readOnly ? undefined : (at: { x: number; y: number }) => setMenu({ id, at }))
 
   const [drag, setDrag] = React.useState<Drag | null>(null)
   // A drag starts after 8px, so a click still opens the card.
@@ -181,7 +187,7 @@ export function TripDayView({
                 </li>
               ) : null}
               {strip.map((card) => (
-                <StripCard key={card.id} activity={card} locked={readOnly} />
+                <StripCard key={card.id} activity={card} locked={readOnly} onMenu={onMenu(card.id)} />
               ))}
             </ul>
           </ScrollArea>
@@ -195,6 +201,7 @@ export function TripDayView({
                 times={card.id === dragged?.id ? dragged.times! : null}
                 place={places.get(card.id)!}
                 locked={readOnly}
+                onMenu={onMenu(card.id)}
               />
             ))}
             {held && drag?.times ? (
@@ -216,6 +223,18 @@ export function TripDayView({
           ) : null}
         </DragOverlay>
       </DndContext>
+      {menu && menuCard ? (
+        <CardMenu
+          key={menu.id + menu.at.x + menu.at.y}
+          at={menu.at}
+          activity={menuCard}
+          days={trip.days}
+          startDate={trip.startDate}
+          actions={actions}
+          onOpen={() => openActivity(menuCard.id)}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
     </div>
   )
 }
@@ -251,28 +270,41 @@ function Hours({ opensAt, children }: { opensAt: number; children: React.ReactNo
   )
 }
 
+/** Opens the card's menu at a point; left off with no signal, when nothing in it could be saved. */
+type OnMenu = (at: { x: number; y: number }) => void
+
+/** Holding a card on a phone opens its menu rather than selecting its words. */
+const HOLDABLE = "[@media(hover:none)]:select-none [@media(hover:none)]:[-webkit-touch-callout:none]"
+
 /** One timed card among the hours. It opens on a click; a mouse drags it, or its bottom edge. */
 function HourCard({
   activity,
   times,
   place,
   locked,
+  onMenu,
 }: {
   activity: Activity
   /** The times a drag would leave it with, shown while it is held. */
   times: CardTimes | null
   place: HourBlock
   locked: boolean
+  onMenu?: OnMenu
 }) {
   const { typesById, openActivity, openActivityId } = useTrip()
   const { setNodeRef, listeners, attributes } = useDraggable({ id: `move|${activity.id}`, disabled: locked })
   const { setNodeRef: setEdgeRef, listeners: edgeListeners } = useDraggable({ id: `stretch|${activity.id}`, disabled: locked })
+  const longPress = useLongPress(onMenu)
   const open = activity.id === openActivityId
   const height = pixels(place.end - place.start)
   return (
     <div
       data-activity-id={activity.id}
-      className={cn("absolute pr-1 pb-px", times && "z-10")}
+      className={cn("absolute pr-1 pb-px", HOLDABLE, times && "z-10")}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        onMenu?.({ x: event.clientX, y: event.clientY })
+      }}
       style={{
         top: pixels(place.start),
         height,
@@ -286,6 +318,7 @@ function HourCard({
         onClick={() => openActivity(activity.id)}
         {...listeners}
         {...attributes}
+        {...longPress}
         aria-roledescription={locked ? undefined : "draggable activity"}
         aria-disabled={undefined}
         aria-current={open || undefined}
@@ -319,20 +352,28 @@ function HourCard({
 }
 
 /** One card in the strip: its part of the day, or a stay's nights, beside its name. */
-function StripCard({ activity, locked }: { activity: Activity; locked: boolean }) {
+function StripCard({ activity, locked, onMenu }: { activity: Activity; locked: boolean; onMenu?: OnMenu }) {
   const { typesById, openActivity, openActivityId } = useTrip()
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `strip|${activity.id}`, disabled: locked })
+  const longPress = useLongPress(onMenu)
   const when = formatWhen(activity)
   const nights = activity.nights ? `${activity.nights} ${activity.nights === 1 ? "night" : "nights"}` : null
   const line = [when, nights].filter(Boolean).join(" · ")
   return (
-    <li className="max-w-full min-w-0">
+    <li
+      className={cn("max-w-full min-w-0", HOLDABLE)}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        onMenu?.({ x: event.clientX, y: event.clientY })
+      }}
+    >
       <button
         ref={setNodeRef}
         type="button"
         onClick={() => openActivity(activity.id)}
         {...listeners}
         {...attributes}
+        {...longPress}
         aria-roledescription={locked ? undefined : "draggable activity"}
         aria-disabled={undefined}
         aria-current={activity.id === openActivityId || undefined}

@@ -109,7 +109,7 @@ Tyler, 5 Nov 2026: "+ Add, checked first".
   unticks every one, half ticked when only some are. With none ticked the button
   reads "Add to Ideas" and asks for at least one. "Add 7 places to Ideas" adds
   the ticked ones into Ideas only, after the ideas already there, with no day,
-  time or length.
+  time or length. Adding them brings the Ideas column back if it was hidden.
 - **Places already on the trip** are left out twice over: once when the
   answer comes back, and again when they are added, after Google has said
   what each place is. A place named twice in the answer is kept once.
@@ -119,9 +119,13 @@ Tyler, 5 Nov 2026: "+ Add, checked first".
   send back places it could use", and an answer naming only places already on
   the trip says so; both have Try again.
 - **Try again shows only where asking again can help,** here and in Draft a
-  plan. A trip with no destination, no empty day or no free time, AI switched
+  plan. A trip with no empty day or no free time, AI switched
   off and a used-up AI allowance show the message alone. The list is
   `canAskAgain` in `src/lib/travel/errors.ts`.
+- **A trip with no destination** gets a Destination box in the window, here, in
+  Draft a plan, Fill this day and Fill every gap. Save puts it on the trip and
+  starts the AI once. A blank one says to type where the trip is going
+  (`missing-destination.tsx`).
 - **The same allowance** as drafting: it counts against the shell's AI
   allowance, and the rate limit of 20 plans in 10 minutes covers asking and
   adding (`suggestTripIdeas` in `src/server/travel/trip-draft.ts`).
@@ -134,8 +138,11 @@ card, and the tick box on a day's heading does the same for that day's cards
 alone; either is half ticked when only some are. A plan for one day has the
 day's own box and no Select all, since they would do the same thing. "Create
 12 activities" makes the ticked ones, each
-after whatever its day already holds. Closing the window after a change asks
-first, and nothing is saved.
+after whatever its day already holds. With nothing ticked the button reads
+"Create activities" and asks for at least one. Closing the window while an
+answer is showing asks first, changed or not, since it took up to a minute, and
+nothing is saved. Suggest Ideas asks too. Neither asks while the AI is still
+working, after an error, or after Create.
 
 ## Places from Google
 

@@ -2,6 +2,7 @@ import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
 import { dayLabel } from "@/components/travel/new-activity"
+import { PlaceSearchField } from "@/components/travel/place-search-field"
 import { StartTimeField } from "@/components/travel/start-time-field"
 import { ActivityTypeSelect } from "@/components/travel/type-icon"
 import { Button } from "@/components/ui/button"
@@ -20,11 +21,12 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { readBooking, type BookingDraft } from "@/lib/api/travel/booking-email"
+import type { PlaceDetails } from "@/lib/api/travel/services"
 import { makeActivity, saveActivity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { formatLongDate } from "@/lib/travel/dates"
-import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { getTravelErrorMessage, isAlreadyOnTrip } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS, parseMoney } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -39,6 +41,8 @@ type Form = {
   nights: string
   placeName: string
   address: string
+  /** The place picked from Google's list, or null while it's only words. */
+  picked: PlaceDetails | null
   cost: string
 }
 
@@ -51,6 +55,7 @@ function formOf(draft: BookingDraft): Form {
     nights: draft.nights === null ? "" : String(draft.nights),
     placeName: draft.placeName,
     address: draft.address,
+    picked: null,
     cost: draft.costCents === null ? "" : String(draft.costCents / 100),
   }
 }
@@ -105,6 +110,25 @@ export function PasteBookingDialog({
     }
   }
 
+  /**
+   * A place picked from Google brings its address. Words typed over it drop
+   * the pick, and the address goes back to the email's, since the one shown
+   * was the picked place's.
+   */
+  function setPlace(details: PlaceDetails) {
+    const fromGoogle = details.place.placeId !== null
+    setForm((was) =>
+      was
+        ? {
+            ...was,
+            placeName: details.place.name,
+            address: fromGoogle ? details.place.address : was.picked ? (draft?.address ?? "") : was.address,
+            picked: fromGoogle ? details : null,
+          }
+        : was
+    )
+  }
+
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((was) => (was ? { ...was, [key]: value } : was))
   // Nights are a stay's: asked for a Hotel, or when the email gave some, as the activity's own Time box does
   // (Travel polish 4, part 9).
@@ -152,11 +176,29 @@ export function PasteBookingDialog({
       ).id
       const placeName = form.placeName.trim()
       const address = form.address.trim()
-      await saveActivity({
+      const { picked } = form
+      const rest = {
         activityId,
         nights: Number.isInteger(nights) && nights >= 1 && nights <= MAX_TRIP_DAYS ? nights : null,
-        place: placeName || address ? { name: placeName, address, lat: null, lng: null, placeId: null } : null,
-      })
+        ...(picked
+          ? { openingHours: picked.openingHours, website: picked.website, phone: picked.phone }
+          : {}),
+      }
+      const typed = placeName || address ? { name: placeName, address, lat: null, lng: null, placeId: null } : null
+      if (!picked) {
+        await saveActivity({ ...rest, place: typed })
+        return
+      }
+      try {
+        // An address changed after the pick, such as a floor added, keeps the place's pin.
+        await saveActivity({ ...rest, place: { ...picked.place, address } })
+      } catch (error) {
+        if (!isAlreadyOnTrip(getTravelErrorMessage(error))) throw error
+        // A trip takes one card per Google place, so this one keeps the words without the pin, and the error
+        // says where the first one is.
+        await saveActivity({ ...rest, place: typed })
+        throw error
+      }
     })
     // When the activity was made but the rest didn't save, it opens anyway so
     // the person fixes it there, rather than pressing again and making two.
@@ -302,12 +344,8 @@ export function PasteBookingDialog({
                     <CardContent className="grid gap-4">
                       <div className="grid gap-2">
                         <Label htmlFor="paste-booking-place">Place</Label>
-                        <Input
-                          id="paste-booking-place"
-                          value={form.placeName}
-                          maxLength={200}
-                          onChange={(event) => set("placeName", event.target.value)}
-                        />
+                        {/* Starts with the name the AI read, and looks nothing up until it's typed in (Travel polish 5, part 13). */}
+                        <PlaceSearchField id="paste-booking-place" defaultValue={form.placeName} onPick={setPlace} />
                       </div>
                       <div className="grid gap-2">
                         <Label htmlFor="paste-booking-address">Address</Label>

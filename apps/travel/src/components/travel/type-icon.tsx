@@ -29,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { TYPE_COLOR_TEXT, type ActivityType, type TypeIcon } from "@/lib/travel/activity-types"
+import { TYPE_COLOR_CHIP, TYPE_COLOR_TEXT, type ActivityType, type TypeIcon } from "@/lib/travel/activity-types"
 import { cn } from "@/lib/utils"
 
 export const TYPE_ICON_COMPONENT: Record<TypeIcon, LucideIcon> = {
@@ -101,5 +101,14 @@ export function ActivityTypeSelect({
         ))}
       </SelectContent>
     </Select>
+  )
+}
+
+/** A type's name on a light wash of its colour: an open activity's Type line, and the Places table. */
+export function TypeChip({ type }: { type: Pick<ActivityType, "name" | "color"> }) {
+  return (
+    <span className={cn("inline-flex min-w-0 items-center rounded-md px-2 py-0.5", TYPE_COLOR_CHIP[type.color])}>
+      <span className="truncate">{type.name}</span>
+    </span>
   )
 }

@@ -2,13 +2,14 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { CalendarPlusIcon } from "lucide-react"
 
+import { dayLabel } from "@/components/travel/new-activity"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { dateOfDay, formatDayDate } from "@/lib/travel/dates"
+import { todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { tabOf } from "@/lib/travel/trips-lists"
 
@@ -43,6 +44,7 @@ export function AddToTrip({
   const [day, setDay] = React.useState(IDEAS)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const trip = choices.find((each) => each.id === tripId) ?? choices[0] ?? null
+  const today = trip ? todaysDay(trip) : null
 
   async function addIt() {
     if (!trip) return
@@ -108,15 +110,11 @@ export function AddToTrip({
             <SelectContent>
               <SelectItem value={IDEAS}>Ideas</SelectItem>
               {trip
-                ? Array.from({ length: trip.days }, (_, index) => {
-                    const date = dateOfDay(trip.startDate, index + 1)
-                    return (
-                      <SelectItem key={index} value={String(index + 1)}>
-                        Day {index + 1}
-                        {date ? ` · ${formatDayDate(date)}` : ""}
-                      </SelectItem>
-                    )
-                  })
+                ? Array.from({ length: trip.days }, (_, index) => (
+                    <SelectItem key={index} value={String(index + 1)}>
+                      {dayLabel(index + 1, trip.startDate, today)}
+                    </SelectItem>
+                  ))
                 : null}
             </SelectContent>
           </Select>

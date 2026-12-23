@@ -156,6 +156,7 @@ export function SavedPlaceEditor({
           className="[&_.page-rte_.tiptap]:!pt-1"
           value={place.notes}
           cards={false}
+          photoWords={place.place?.name || place.title}
           placeholder="Write something about this place"
           onSave={(notes) => save({ notes })}
         />

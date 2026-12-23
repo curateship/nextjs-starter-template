@@ -137,7 +137,7 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
   - Dates, with a countdown under them ("in 12 days", "on now", "ended
     yesterday"). "No dates" sorts last whichever way. The column is never
     narrower than "19 to 23 Jan 2027".
-  - Days and Status.
+  - Days and Status, which has the same coloured dot as the right panel.
   - Rating: the average of the stars given to the trip's cards, such as 4.3,
     or "Not rated", the same words as the right panel. Every rating in Travel
     draws one yellow star (`stars.tsx`).
@@ -220,7 +220,8 @@ over a row of three tabs, and the panel's own text sizes went with it.
       card's start, such as 8:10 AM, or its part of the day, such as Morning.
     - An activity opens on the trip page ("clicking on the activity links to
       the activity page"). "Open day plan" at the band's foot opens the trip
-      on that day's first card.
+      on that day's first card, or on the day itself when it has none, through
+      `?day=`.
   - **Photos,** with how many: every photo on the trip's cards, each picture once. A photo
     opens the trip on its card.
   - **Notes,** with how many: the trip's notes, pinned first with a pin. A note opens the
@@ -236,7 +237,8 @@ over a row of three tabs, and the panel's own text sizes went with it.
 Tyler, 3 Nov 2026: "A Bin tab".
 
 - **What it holds:** deleted trips, for 30 days, with everything on them.
-  Each reads "Goes for good 3 Dec" under its dates.
+  Each reads "Goes for good 3 Dec" under its dates, on the reader's own clock,
+  as a place in Places' Bin does.
 - **Delete** moves a trip there at once, without asking, because the Bin can
   bring it back.
 - **Put back** returns the trip as it was, to the tab it came from.
@@ -295,7 +297,10 @@ switch on the map, until 12 Nov 2026.
     by type, newest first and name. A choice made on Go again or Been is still
     there on going back to it.
   - A search or Type that leaves nothing says so with Clear filters beside it,
-    in the list and on the map.
+    in the list and on the map: "No places have that type." with only a Type
+    picked, "No places match that search." once something is typed. The Trips
+    table says "No trips have that tag." the same way.
+  - The Type column is the activity's own coloured chip, and grey for No type.
   - List or Map, two icons side by side, on every tab but the Bin. See "On a
     map" below.
   - New place, on Saved.
@@ -305,6 +310,8 @@ switch on the map, until 12 Nov 2026.
   - Create saved place makes it and opens it on the right, where its picture
     and notes go.
   - A place picked from Google brings its address, website and phone with it.
+  - Clicking away keeps the place, and opening New place again shows its name in
+    the box. Emptying the box lets it go.
 - **On a map** (Tyler, 24 Nov 2026, picked from a round of feature ideas):
   the Map icon shows the tab's places as pins instead of rows.
   - The pins are the rows the list would show, after the search and the Type
@@ -340,7 +347,8 @@ switch on the map, until 12 Nov 2026.
   saving itself.
 - **For a card from a trip:**
   - Its stars and Would go again are set here, saved on the trip's card the
-    moment they change. Pressing the stars given again takes them away.
+    moment they change. Both change on the click and go back if the save is
+    refused. Pressing the stars given again takes them away.
   - "Open it in Tokyo, 5 days" opens the card on its trip.
   - A place visited more than once lists every visit under them, the latest
     first with its stars, each opening its card. The stars and Would go again
@@ -348,7 +356,7 @@ switch on the map, until 12 Nov 2026.
 - **The foot:**
   - Google Maps opens the place in a new tab.
   - Add to a trip opens a small box with the trip and the day, upcoming trips
-    first, then Add. The place is copied to the end of that day, or into the
+    first, then Add. Today is marked while that trip is on. The place is copied to the end of that day, or into the
     trip's Ideas, and the trip opens on the copy.
   - A place already on the trip is skipped, and the error says where the
     first one is, such as "Haneda Airport is already on Day 1."

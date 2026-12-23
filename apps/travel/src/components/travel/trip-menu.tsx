@@ -36,6 +36,7 @@ import { saveTrip } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { hasTag, onePerTag } from "@/lib/travel/tags"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const WHERE_I_AM = ""
@@ -347,7 +348,7 @@ export function TagsField({
 }) {
   const box = React.useRef<HTMLInputElement>(null)
   const typed = React.useRef<Promise<unknown>>(Promise.resolve())
-  const offered = inUse.filter((tag) => !tags.includes(tag))
+  const offered = inUse.filter((tag) => !hasTag(tags, tag))
   return (
     <>
       <Label htmlFor="trip-tags" className="sr-only">
@@ -393,5 +394,5 @@ export function TagsField({
 }
 
 function readTags(text: string) {
-  return [...new Set(text.split(",").map((tag) => tag.trim()).filter(Boolean))]
+  return onePerTag(text.split(",").map((tag) => tag.trim()).filter(Boolean))
 }

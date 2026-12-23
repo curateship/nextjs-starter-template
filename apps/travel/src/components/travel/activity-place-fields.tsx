@@ -269,6 +269,9 @@ const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frid
 
 type Span = NonNullable<OpeningHours[number]>[number]
 
+/** What a day starts with when it's ticked open. */
+const USUAL_HOURS: Span = { open: "09:00", close: "17:00" }
+
 /** A week nobody has set a day of. */
 const UNSET_WEEK: OpeningHours = Array.from({ length: 7 }, () => null)
 
@@ -287,7 +290,9 @@ const sameHours = (a: OpeningHours, b: OpeningHours) =>
  * one row per weekday with a line for each time it opens, Closed, or Not set
  * for a day nobody has set. A change saves when its field is left, and a field
  * left as it was saves nothing (Travel polish 3, part 2). A closing time
- * before the opening time runs past midnight.
+ * before the opening time runs past midnight. A time left empty goes back to
+ * the last one saved and says why (Travel polish 5, part 25), and Copy to every
+ * day gives the whole week one day's hours in one save (part 26).
  */
 function HoursEditor({
   idBase,
@@ -320,6 +325,20 @@ function HoursEditor({
     if (!(await onSave(next))) setKept(kept)
   }
 
+  /** Leaving a time saves the week, unless it was left empty: that goes back and nothing is sent. */
+  function leave(weekdayIndex: number, at: number, end: keyof Span) {
+    if (draft[weekdayIndex]?.[at]?.[end] !== "") {
+      void commit(draft)
+      return
+    }
+    // Never blank: a day just ticked, whose own save was refused, has no last time, so it gets the usual one.
+    const was = kept[weekdayIndex]?.[at]?.[end] || USUAL_HOURS[end]
+    setDraft(draft.map((spans, day) =>
+      day === weekdayIndex && spans ? spans.map((span, index) => (index === at ? { ...span, [end]: was } : span)) : spans
+    ))
+    showErrorToast("Type both times, or untick the day if it's closed.")
+  }
+
   const withDay = (weekdayIndex: number, spans: Span[]) => draft.map((day, index) => (index === weekdayIndex ? spans : day))
 
   return (
@@ -336,7 +355,7 @@ function HoursEditor({
                   id={`${idBase}-closed-${weekdayIndex}`}
                   checked={Boolean(spans?.length)}
                   aria-label={`Open on ${dayName}`}
-                  onCheckedChange={(on) => setDay(on ? [{ open: "09:00", close: "17:00" }] : [])}
+                  onCheckedChange={(on) => setDay(on ? [USUAL_HOURS] : [])}
                 />
               </span>
               {!spans ? (
@@ -362,7 +381,7 @@ function HoursEditor({
                           className="w-32 md:w-28"
                           value={span.open}
                           onChange={(event) => setSpan({ open: event.target.value })}
-                          onBlur={() => void commit(draft)}
+                          onBlur={() => leave(weekdayIndex, at, "open")}
                         />
                         <span className="text-muted-foreground">to</span>
                         <Input
@@ -371,11 +390,22 @@ function HoursEditor({
                           className="w-32 md:w-28"
                           value={span.close}
                           onChange={(event) => setSpan({ close: event.target.value })}
-                          onBlur={() => void commit(draft)}
+                          onBlur={() => leave(weekdayIndex, at, "close")}
                         />
                       </div>
                     )
                   })}
+                  <div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      aria-label={`Copy ${dayName}'s hours to every day`}
+                      onClick={() => void commit(draft.map(() => spans))}
+                    >
+                      Copy to every day
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>

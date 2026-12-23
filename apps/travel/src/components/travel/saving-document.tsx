@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/core"
 import { TextSelection } from "@tiptap/pm/state"
 
 import { NoteBlocksMenu } from "@/components/travel/note-blocks-menu"
+import { NotePhotoWords } from "@/components/travel/note-photo-words"
 import { useNoteBlocks } from "@/components/travel/use-note-blocks"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
 import { cleanNoteBody, type NoteNode } from "@/lib/travel/note-blocks"
@@ -52,6 +53,7 @@ export function SavingDocument({
   locked = false,
   cards = true,
   tripNotes = false,
+  photoWords = "",
   className,
 }: {
   /** The saved document as JSON text, or "". Read once, when it first shows. */
@@ -72,6 +74,8 @@ export function SavingDocument({
   cards?: boolean
   /** Offer the Notes block, the trip's list of notes. For the trip's description alone. */
   tripNotes?: boolean
+  /** What the Image block's Unsplash search starts with, such as the trip's destination. */
+  photoWords?: string
   className?: string
 }) {
   const readOnly = noSignal || locked
@@ -178,20 +182,22 @@ export function SavingDocument({
       }}
     >
       <style>{BLOCK_STYLES}</style>
-      <DocumentEditor<NoteNode>
-        value={start}
-        disabled={readOnly}
-        placeholder={placeholder}
-        extensions={blocks.extensions}
-        clean={cleanNoteBody}
-        onChange={(body) => {
-          // Locked with no signal, nothing typed could be saved.
-          if (readOnly) return
-          draft.current = body
-          window.clearTimeout(timer.current)
-          timer.current = window.setTimeout(flush, TYPING_SAVE_MS)
-        }}
-      />
+      <NotePhotoWords.Provider value={photoWords}>
+        <DocumentEditor<NoteNode>
+          value={start}
+          disabled={readOnly}
+          placeholder={placeholder}
+          extensions={blocks.extensions}
+          clean={cleanNoteBody}
+          onChange={(body) => {
+            // Locked with no signal, nothing typed could be saved.
+            if (readOnly) return
+            draft.current = body
+            window.clearTimeout(timer.current)
+            timer.current = window.setTimeout(flush, TYPING_SAVE_MS)
+          }}
+        />
+      </NotePhotoWords.Provider>
       <NoteBlocksMenu blocks={blocks} />
     </div>
   )

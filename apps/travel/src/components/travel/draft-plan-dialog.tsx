@@ -3,6 +3,7 @@ import { Loader2Icon, SparklesIcon } from "lucide-react"
 
 import { dayLabel } from "@/components/travel/new-activity"
 import { forgetDraftOnArrival, wantsDraftOnArrival } from "@/components/travel/draft-on-arrival"
+import { MissingDestination } from "@/components/travel/missing-destination"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -22,7 +23,7 @@ import { createPlan, draftPlan, fillDay, fillGaps, type DraftItem, type TripDraf
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { formatMinutes } from "@/lib/travel/board"
-import { canAskAgain, getTravelErrorMessage } from "@/lib/travel/errors"
+import { canAskAgain, getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 type Row = DraftItem & { key: string; ticked: boolean }
@@ -48,7 +49,9 @@ const activities = (count: number) => (count === 1 ? "1 activity" : `${count} ac
  * Draft a plan (Travel features part 7; Tyler, 3 Nov 2026: "Sights and food,
  * timed", from "Both" New trip and "+ Add"). Opening it asks the AI at once
  * for 3 to 5 timed sights and meals on each empty day. The plan shows here,
- * day by day, to untick, rename or retime; nothing is saved until Create.
+ * day by day, to untick, rename or retime; nothing is saved until Create, and
+ * closing it before then asks first, since the answer took up to a minute
+ * (Travel polish 5, part 11).
  *
  * With `day` set it is Fill this day (More Travel features part 6: "Timed, in
  * the gaps"): the AI fills that one day's free time around what it holds, and
@@ -81,7 +84,6 @@ export function DraftPlanDialog({
   const [draft, setDraft] = React.useState<{ ask: number; plan: TripDraft } | null>(null)
   const [failed, setFailed] = React.useState<{ ask: number; reason: string } | null>(null)
   const [rows, setRows] = React.useState<Row[]>([])
-  const [edited, setEdited] = React.useState(false)
   // Which ask the window is on. A window that starts open, as it does on a trip just made with a
   // first plan asked for, asks at once.
   const [ask, setAsk] = React.useState(open ? 1 : 0)
@@ -96,7 +98,6 @@ export function DraftPlanDialog({
       setDraft(null)
       setFailed(null)
       setRows([])
-      setEdited(false)
       setAsk((was) => was + 1)
     }
   }
@@ -139,7 +140,6 @@ export function DraftPlanDialog({
   const reading = open && !plan && !reason
   const ticked = rows.filter((row) => row.ticked)
   const change = (key: string, patch: Partial<Row>) => {
-    setEdited(true)
     setRows((was) => was.map((row) => (row.key === key ? { ...row, ...patch } : row)))
   }
 
@@ -179,12 +179,11 @@ export function DraftPlanDialog({
   }
   const tickAll = (list: Row[], on: boolean) => {
     const keys = new Set(list.map((row) => row.key))
-    setEdited(true)
     setRows((was) => was.map((row) => (keys.has(row.key) ? { ...row, ticked: on } : row)))
   }
 
   return (
-    <FormDialog open={open} dirty={edited} busy={busy} onClose={close}>
+    <FormDialog open={open} dirty={open && plan !== null} busy={busy} onClose={close}>
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-xl">
           <DialogHeader>
@@ -207,6 +206,8 @@ export function DraftPlanDialog({
                     ? "Filling the free time. This takes up to a minute."
                     : "Drafting the days. This takes up to a minute."}
               </p>
+            ) : reason === TRAVEL_ERRORS.draftNeedsDestination ? (
+              <MissingDestination onSaved={() => setAsk((was) => was + 1)} />
             ) : reason ? (
               <div className="grid justify-items-start gap-3 py-2">
                 <p className="text-sm text-destructive">{reason}</p>
@@ -292,7 +293,7 @@ export function DraftPlanDialog({
             {plan ? (
               <Button type="button" disabled={busy} onClick={() => void create()}>
                 {busy ? <Loader2Icon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
-                Create {activities(ticked.length)}
+                Create {ticked.length ? activities(ticked.length) : "activities"}
               </Button>
             ) : null}
           </DialogFooter>

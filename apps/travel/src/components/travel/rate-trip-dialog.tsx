@@ -48,6 +48,8 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
 
   const card = page.activities.find((activity) => activity.id === ids[at])
   const finished = at >= ids.length
+  const rated = page.activities.filter((activity) => ids.includes(activity.id) && activity.rating !== null).length
+  const skipped = ids.length - rated
 
   function save(patch: { rating?: number | null; goAgain?: boolean }) {
     if (!card) return
@@ -68,7 +70,9 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
                 ? "Every card marked Done already has a rating."
                 : "Nothing is marked Done yet. Mark an activity Done, then rate it here."
               : finished
-                ? `That's all ${ids.length} done.`
+                ? skipped === 0
+                  ? `${ids.length > 1 ? "All " : ""}${ids.length} rated`
+                  : `${rated} rated, ${skipped} skipped`
                 : `Card ${at + 1} of ${ids.length} marked Done with no rating.`}
           </DialogDescription>
         </DialogHeader>
@@ -126,17 +130,16 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
           ) : null}
         </DialogBody>
         <DialogFooter>
+          {/* Back stays on the last step too, to change a rating or give one skipped (Travel polish 5, part 9). */}
+          {at > 0 && (card || finished) ? (
+            <Button type="button" variant="outline" className="sm:mr-auto" disabled={busy} onClick={() => setAt(at - 1)}>
+              Back
+            </Button>
+          ) : null}
           {card && !finished ? (
-            <>
-              {at > 0 ? (
-                <Button type="button" variant="outline" className="sm:mr-auto" disabled={busy} onClick={() => setAt(at - 1)}>
-                  Back
-                </Button>
-              ) : null}
-              <Button type="button" variant="outline" disabled={busy} onClick={() => setAt(at + 1)}>
-                {card.rating ? "Next" : "Skip"}
-              </Button>
-            </>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setAt(at + 1)}>
+              {card.rating ? "Next" : "Skip"}
+            </Button>
           ) : null}
           <Button type="button" onClick={onClose}>
             Done

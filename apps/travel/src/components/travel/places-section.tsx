@@ -11,13 +11,14 @@ import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { RatingValue } from "@/components/travel/stars"
+import { BinGoesLine } from "@/components/travel/local-day"
 import { NoMatchLine } from "@/components/travel/no-match-line"
 import { PlaceRecord } from "@/components/travel/place-record"
 import { PlacesMap, PlaceViewSwitch } from "@/components/travel/places-map"
 import { SectionTabs } from "@/components/travel/section-tabs"
 import { cardRow, placeFacts, rowHolds, rowRating, visitLine, visitRows, type PlaceRow } from "@/lib/travel/trips-lists"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
-import { ActivityTypeIcon, ActivityTypeSelect } from "@/components/travel/type-icon"
+import { ActivityTypeIcon, ActivityTypeSelect, TypeChip } from "@/components/travel/type-icon"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -46,7 +47,7 @@ import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { PLACES_VIEW_KEY } from "@/lib/travel/panel-keys"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
-import { binGoesLine, TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
+import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import {
   PLACE_SORT_LABELS,
   PLACE_TAB_LABELS,
@@ -274,7 +275,9 @@ export function PlacesSection({
         <LoadingRow label="Loading the places…" className="py-0" />
       )
     ) : rows.length > 0 ? null : q || typeFilter ? (
-      <NoMatchLine onClear={() => setListSearch({ q: undefined, type: undefined })}>No places match that search.</NoMatchLine>
+      <NoMatchLine onClear={() => setListSearch({ q: undefined, type: undefined })}>
+        {q ? "No places match that search." : "No places have that type."}
+      </NoMatchLine>
     ) : tab === "saved" ? (
       <EmptyLine>{"No saved places yet. Click Save to saved places under an activity's Rating, or make one with New place."}</EmptyLine>
     ) : tab === "again" ? (
@@ -511,12 +514,12 @@ export function PlacesSection({
                             {row.kind === "trip"
                               ? visitLine(row.card, row.visits.length)
                               : row.saved.deletedAt
-                                ? binGoesLine(row.saved.deletedAt)
+                                ? <BinGoesLine deletedAt={row.saved.deletedAt} />
                                 : (facts.place?.address ?? "No address")}
                           </span>
                         </TableCell>
                         <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
-                          <Chip muted>{typeName(facts.typeId)}</Chip>
+                          {type ? <TypeChip type={type} /> : <Chip muted>{typeName(facts.typeId)}</Chip>}
                         </TableCell>
                         {row.kind === "trip" ? (
                           <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
@@ -652,7 +655,10 @@ function NewPlace({ types, onMade }: { types: readonly ActivityType[]; onMade: (
     <NewRecordDropdown
       label="New place"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        if (next) setInvalid(false)
+        setOpen(next)
+      }}
       submitLabel="Create saved place"
       busy={busy}
       onSubmit={() => void create()}
@@ -668,6 +674,8 @@ function NewPlace({ types, onMade }: { types: readonly ActivityType[]; onMade: (
         <PlaceSearchField
           key={round}
           id="new-place-name"
+          // Clicking away keeps the place, so opening it again shows which one (Travel polish 5, part 3).
+          defaultValue={details?.place.name || typed}
           invalid={invalid}
           placeholder="Search for a place, or type its name"
           onPick={(picked) => {

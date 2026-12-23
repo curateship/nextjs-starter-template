@@ -62,6 +62,17 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
   // Bumped by Try again, to read the bin again after a failed load.
   const [ask, setAsk] = React.useState(0)
 
+  // Each opening starts on the loading line, never on the last opening's list or error (Travel polish 5, part 29).
+  const [wasOpen, setWasOpen] = React.useState(open)
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    if (open) {
+      setEntries(null)
+      setFailed(null)
+      setPurging(null)
+    }
+  }
+
   React.useEffect(() => {
     if (!open) return
     let alive = true
@@ -97,7 +108,7 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
     // Cleared only now, so Delete for good keeps its own spinner until the row goes (Travel polish 2, part 4).
     if (kind === "purge") setPurging(null)
     if (!ok) return
-    setEntries((was) => (was ?? []).filter((each) => each.entry.id !== id))
+    setEntries((was) => was?.filter((each) => each.entry.id !== id) ?? null)
     if (kind === "restore" && item.kind === "activity") openActivity(id)
   }
 

@@ -26,6 +26,7 @@ import { BudgetMoney } from "@/components/travel/trip-budget-card"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { TripNotesList } from "@/components/travel/trip-notes-list"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { NotePhotoWords } from "@/components/travel/note-photo-words"
 import { PhotoCreditLine, UnsplashPicker } from "@/components/travel/unsplash-picker"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { blockView } from "@/components/shared/notes/block-card"
@@ -121,6 +122,7 @@ function ImageChoices({
   onPick: (src: string, credit: PhotoCredit | null, alt?: string) => void
   onCancel?: () => void
 }) {
+  const photoWords = React.useContext(NotePhotoWords)
   const [address, setAddress] = React.useState("")
   const [invalid, setInvalid] = React.useState(false)
   const inputId = React.useId()
@@ -138,7 +140,7 @@ function ImageChoices({
         }}
       />
       <div>
-        <UnsplashPicker startQuery="" onPick={(photo) => onPick(photo.url, photo.credit)} />
+        <UnsplashPicker startQuery={photoWords} onPick={(photo) => onPick(photo.url, photo.credit)} />
       </div>
       <form
         className="grid gap-2"
@@ -163,7 +165,10 @@ function ImageChoices({
             value={address}
             placeholder="example.com/photo.jpg"
             aria-invalid={invalid || undefined}
-            onChange={(event) => setAddress(event.target.value)}
+            onChange={(event) => {
+              setAddress(event.target.value)
+              setInvalid(false)
+            }}
           />
           <Button type="submit" variant="outline">
             Add
@@ -312,7 +317,10 @@ export function VideoBlockView({ node, editor, selected, updateAttributes, delet
               value={link}
               placeholder="A YouTube, TikTok or Instagram link"
               aria-invalid={invalid || undefined}
-              onChange={(event) => setLink(event.target.value)}
+              onChange={(event) => {
+                setLink(event.target.value)
+                setInvalid(false)
+              }}
             />
             <Button type="submit" variant="outline">
               Add
@@ -714,7 +722,10 @@ export function LinksBlockView({ node, editor, selected, updateAttributes, delet
                   value={address}
                   placeholder="example.com"
                   aria-invalid={invalid || undefined}
-                  onChange={(event) => setAddress(event.target.value)}
+                  onChange={(event) => {
+                    setAddress(event.target.value)
+                    setInvalid(false)
+                  }}
                 />
                 <Button type="submit" variant="outline">
                   Add

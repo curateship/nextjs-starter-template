@@ -26,6 +26,17 @@ saved until Create activity.
 - **A field the AI gets wrong is left empty** rather than failing the whole
   email. An answer with no name at all, or that isn't the JSON asked for,
   gives "The booking email couldn't be read."
+- **Place is the Google search box,** starting with the name the AI read.
+  Nothing is looked up until it is typed in. A place picked from the list fills
+  Address and saves its position, hours, website and phone too, so the activity
+  has a pin on the Map tab. An address changed after that keeps the pin. A name
+  typed over a picked one drops the pick, and Address goes back to the email's.
+  A place left as the AI read it saves its name and address alone, and so does
+  every place with no Google key.
+- **A picked place already on the trip** keeps its name and address without the
+  pin, and the error says where the first one is, since a trip takes one card
+  per Google place. The nights, hours, website and phone still save.
+- **Start time has Clear** beside it while a time is set.
 - **Create activity** makes the activity on its day, then saves the place,
   nights and cost. The new activity opens in the right panel.
 - **Back to the email,** at the left of the window's foot once the email is

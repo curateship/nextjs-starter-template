@@ -23,6 +23,7 @@ import { PanelReopenButton } from "@/components/shared/three-panels"
 import { RatingValue } from "@/components/travel/stars"
 import { CoverImage } from "@/components/travel/cover-image"
 import { CopyTripDialog } from "@/components/travel/copy-trip-dialog"
+import { BinGoesLine } from "@/components/travel/local-day"
 import { NewTripDialog } from "@/components/travel/new-trip-dialog"
 import { NoMatchLine } from "@/components/travel/no-match-line"
 import { SectionTabs } from "@/components/travel/section-tabs"
@@ -43,8 +44,8 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { countdown, formatTripDates } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
-import { TRIP_STATUS_LABEL } from "@/lib/travel/rules"
-import { binGoesLine, TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
+import { TRIP_STATUS_DOT, TRIP_STATUS_LABEL } from "@/lib/travel/rules"
+import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import { MONTH_GROUPS, monthGroupOf, NO_TAGS_LINE, tabOf, usualCurrency, yearGroupsOf } from "@/lib/travel/trips-lists"
 import { TRIP_TABS, type TripTab, type TripsSearch } from "@/lib/travel/trips-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -245,7 +246,7 @@ export function TripsTableSection({
   }
 
   const setArchived = (list: TripListRow[], archived: boolean) =>
-    eachTrip(list, (trip) => archiveTrip(trip.id, archived), archived ? "archived" : "put back")
+    eachTrip(list, (trip) => archiveTrip(trip.id, archived), archived ? "archived" : "brought back")
 
   /** What a trip can do, for its right-click menu and the right panel's foot. */
   const actionsFor = (trip: TripListRow): RowMenuItem[] =>
@@ -410,7 +411,9 @@ export function TripsTableSection({
             ? null
             : q || tag
               ? (
-                  <NoMatchLine onClear={() => setListSearch({ q: undefined, tag: undefined })}>No trips match that search.</NoMatchLine>
+                  <NoMatchLine onClear={() => setListSearch({ q: undefined, tag: undefined })}>
+                    {q ? "No trips match that search." : "No trips have that tag."}
+                  </NoMatchLine>
                 )
               : tab === "bin"
                 ? `The bin is empty. A deleted trip waits here for ${TRIP_BIN_DAYS} days.`
@@ -471,7 +474,7 @@ export function TripsTableSection({
                       <span className="grid">
                         <span className="truncate">{formatTripDates(trip.startDate, trip.days) ?? <span className="text-muted-foreground">No dates</span>}</span>
                         {trip.deletedAt ? (
-                          <span className="text-xs text-muted-foreground">{binGoesLine(trip.deletedAt)}</span>
+                          <span className="text-xs text-muted-foreground"><BinGoesLine deletedAt={trip.deletedAt} /></span>
                         ) : trip.startDate ? (
                           <span className={cn("text-xs text-muted-foreground", countdown(trip) === "on now" && "font-medium text-foreground")}>
                             {countdown(trip)}
@@ -483,7 +486,12 @@ export function TripsTableSection({
                       {trip.days}
                     </TableCell>
                     <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
-                      <Chip muted>{TRIP_STATUS_LABEL[trip.status]}</Chip>
+                      <Chip muted>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", TRIP_STATUS_DOT[trip.status])} />
+                          {TRIP_STATUS_LABEL[trip.status]}
+                        </span>
+                      </Chip>
                     </TableCell>
                     <TableCell column="mutedMeta" className="hidden md:hidden @3xl:table-cell">
                       <RatingValue rating={trip.rating} />

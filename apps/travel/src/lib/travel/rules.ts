@@ -13,6 +13,13 @@ export const TRIP_STATUS_LABEL: Record<TripStatus, string> = {
   done: "Done",
 }
 
+/** The status's dot, as a row's dot reads elsewhere: blue planning, amber booked, green done. */
+export const TRIP_STATUS_DOT: Record<TripStatus, string> = {
+  planning: "bg-blue-500",
+  booked: "bg-amber-500",
+  done: "bg-green-600",
+}
+
 export const TRAVEL_MODES = ["walk", "transit", "drive"] as const
 export type TravelMode = (typeof TRAVEL_MODES)[number]
 export const TRAVEL_MODE_LABEL: Record<TravelMode, string> = {

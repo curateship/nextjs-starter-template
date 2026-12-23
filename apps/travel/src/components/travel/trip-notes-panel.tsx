@@ -36,7 +36,7 @@ export function OpenTripNote({
   hasList: boolean
   onBack: () => void
 }) {
-  const { refresh, readOnly, openTripNote } = useTrip()
+  const { page, refresh, readOnly, openTripNote } = useTrip()
   const [runSave] = useAsyncAction(getTravelErrorMessage)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   /** A refused change says why in the error toast and leaves the note open. */
@@ -61,6 +61,7 @@ export function OpenTripNote({
           value={note.body}
           readOnly={readOnly}
           focus={fresh}
+          photoWords={page.trip.destination || page.trip.name}
           onSave={(text) =>
             runSave(async () => {
               await saveNote(note.id, text)

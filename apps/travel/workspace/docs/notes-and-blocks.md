@@ -119,7 +119,9 @@ on 6 Nov 2026 and work as they do there:
   description, one per description, "Only where I add it". See
   [The trip's left panel](the-trip-panel.md).
 - **Image.** An empty Image block opens in the note with three ways in: an
-  upload box (the shell's media library), the Unsplash button, and a "Web
+  upload box (the shell's media library), the Unsplash button, which starts with
+  photos of the trip's destination, or its name, or of the saved place the note
+  is on, and a "Web
   address" field, which takes a bare address such as `example.com/photo.jpg` the
   way Link does. An Unsplash
   picture always shows its credit line under it, as Unsplash's rules ask, and
@@ -189,6 +191,8 @@ on 6 Nov 2026 and work as they do there:
   focused or selected (always on a phone). Budget and Notes have Delete block
   in their ⋮ instead. Selecting a block and pressing
   Backspace removes it too.
+- **A refused address or link turns its box red,** and the next letter typed
+  clears it, in the Image, Video, Web page and Links blocks.
 - **A block not filled in is never saved.** An Image with no picture or a
   Video with no link stays only until the note is closed, and a note with no
   signal never shows one.

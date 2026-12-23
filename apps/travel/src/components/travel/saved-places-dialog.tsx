@@ -186,24 +186,29 @@ export function SavedPlacesDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <div className="grid gap-2">
-            <Label htmlFor="saved-places-search" className="sr-only">
-              Search saved places by name or address
-            </Label>
-            <Input
-              id="saved-places-search"
-              type="search"
-              value={q}
-              placeholder="Search saved places"
-              onChange={(event) => setQ(event.target.value)}
-            />
-          </div>
-          <Tabs value={tab} onValueChange={(next) => setTab(next as "saved" | "again")}>
-            <TabsList aria-label="Which places">
-              <TabsTrigger value="saved">Saved</TabsTrigger>
-              <TabsTrigger value="again">Go again</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          {/* Neither changes an open place, so both wait for Back to saved places (Travel polish 5, part 17). */}
+          {editing ? null : (
+            <>
+              <div className="grid gap-2">
+                <Label htmlFor="saved-places-search" className="sr-only">
+                  Search saved places by name or address
+                </Label>
+                <Input
+                  id="saved-places-search"
+                  type="search"
+                  value={q}
+                  placeholder="Search saved places"
+                  onChange={(event) => setQ(event.target.value)}
+                />
+              </div>
+              <Tabs value={tab} onValueChange={(next) => setTab(next as "saved" | "again")}>
+                <TabsList aria-label="Which places">
+                  <TabsTrigger value="saved">Saved</TabsTrigger>
+                  <TabsTrigger value="again">Go again</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </>
+          )}
           {tab === "again" ? (
             <Card size="sm">
               <CardContent>

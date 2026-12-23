@@ -105,7 +105,7 @@ export function SchedulePanel({
   costsRef?: React.Ref<ShowCosts>
   onSearch: (patch: Partial<TripSearch>, options?: { history?: boolean }) => void
 }) {
-  const { page, refresh, openActivity, readOnly, weather } = useTrip()
+  const { page, refresh, openActivity, landOn, readOnly, weather } = useTrip()
   const { trip } = page
   const newActivity = useNewActivity()
   const layout = useBoardLayout(trip.id, trip.days)
@@ -128,8 +128,11 @@ export function SchedulePanel({
   // The Map tab's day, held here so it is still picked after a look at another tab (Travel polish 3, part 19).
   const [mapPick, setMapPick] = React.useState<{ tripId: string; day: number | null }>({ tripId: trip.id, day: null })
   const mapDay = mapPick.tripId === trip.id && mapPick.day !== null && mapPick.day <= trip.days ? mapPick.day : null
-  // The Day tab's day, held the same way. It starts on today during the trip, otherwise on Day 1.
-  const [dayPick, setDayPick] = React.useState<{ tripId: string; day: number } | null>(null)
+  // The Day tab's day, held the same way. It starts on the day of Open day plan, else on today during the trip,
+  // otherwise on Day 1.
+  const [dayPick, setDayPick] = React.useState<{ tripId: string; day: number } | null>(() =>
+    landOn && "day" in landOn ? { tripId: trip.id, day: landOn.day } : null
+  )
   // The trip's day that is today, which every list of days marks (Travel polish 4, part 5).
   const today = todaysDay(trip)
   const pickedDay = dayPick?.tripId === trip.id && dayPick.day <= trip.days ? dayPick.day : (today ?? 1)
@@ -180,6 +183,12 @@ export function SchedulePanel({
       layout.jumpTo(day)
     },
   }))
+
+  /** Reloads the trip after cards landed in Ideas, and brings the column back if it was hidden (Travel polish 5, part 5). */
+  async function showInIdeas() {
+    layout.setIdeasHidden(false)
+    await refresh()
+  }
 
   function toggleSelected(id: string) {
     setSelected((was) => {
@@ -605,14 +614,14 @@ export function SchedulePanel({
         open={windowOpen === "links"}
         tripId={trip.id}
         onClose={() => setWindowOpen(null)}
-        onLanded={refresh}
+        onLanded={showInIdeas}
       />
       <SuggestIdeasDialog
         open={windowOpen === "ideas"}
         tripId={trip.id}
         types={page.types}
         onClose={() => setWindowOpen(null)}
-        onMade={refresh}
+        onMade={showInIdeas}
       />
       <DraftPlanDialog
         open={windowOpen === "draft"}

@@ -12,6 +12,7 @@ import { GoogleMap } from "@/components/travel/google-map"
 import { BlendedBanner } from "@/components/travel/panel-bits"
 import { SavedPlaceEditor } from "@/components/travel/saved-place-editor"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
+import { useShownValue } from "@/components/travel/use-shown-value"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -81,7 +82,7 @@ export function PlaceRecord({
           <PlaceDetails facts={facts} />
           {row.kind === "trip" ? (
             <>
-              <TripCardFields card={row.card} readOnly={readOnly} addHint={!again && !readOnly} onChange={onCardChange} />
+              <TripCardFields key={row.card.id} card={row.card} readOnly={readOnly} addHint={!again && !readOnly} onChange={onCardChange} />
               {row.visits.length > 1 ? <Visits visits={row.visits} /> : null}
             </>
           ) : !binned && !readOnly ? (
@@ -201,12 +202,21 @@ function TripCardFields({
   addHint: boolean
   onChange: (card: TripPlace) => void
 }) {
-  const [run, busy] = useAsyncAction(getTravelErrorMessage)
+  const [run] = useAsyncAction(getTravelErrorMessage)
+  // The card as last saved, so stars and Would go again changed together both stay.
+  const latest = React.useRef(card)
+  React.useEffect(() => {
+    latest.current = card
+  }, [card])
   const save = (patch: { rating?: number | null; goAgain?: boolean }) =>
-    void run(async () => {
+    run(async () => {
       await saveActivity({ activityId: card.id, ...patch })
-      onChange({ ...card, ...patch })
+      latest.current = { ...latest.current, ...patch }
+      onChange(latest.current)
     })
+  // Both change on the click (Travel polish 5, part 24).
+  const rating = useShownValue(card.rating, (next) => save({ rating: next }))
+  const goAgain = useShownValue(card.goAgain, (next) => save({ goAgain: next }))
   return (
     <section className="relative grid gap-3" aria-label="How it was">
       <PanelHeading>How it was</PanelHeading>
@@ -217,14 +227,14 @@ function TripCardFields({
             type="button"
             variant="ghost"
             size="icon-sm"
-            disabled={readOnly || busy}
+            disabled={readOnly}
             aria-label={`${stars} of 5`}
-            aria-pressed={card.rating === stars}
+            aria-pressed={rating.value === stars}
             // Pressing the stars given again takes them away.
-            onClick={() => save({ rating: card.rating === stars ? null : stars })}
+            onClick={() => rating.set(rating.value === stars ? null : stars)}
           >
             <StarIcon
-              className={cn("size-4", card.rating !== null && stars <= card.rating ? STAR_ON : "text-muted-foreground")}
+              className={cn("size-4", rating.value !== null && stars <= rating.value ? STAR_ON : "text-muted-foreground")}
             />
           </Button>
         ))}
@@ -232,9 +242,9 @@ function TripCardFields({
       <div className="flex items-center gap-2 px-1">
         <Checkbox
           id={`go-again-${card.id}`}
-          checked={card.goAgain}
-          disabled={readOnly || busy}
-          onCheckedChange={(checked) => save({ goAgain: checked === true })}
+          checked={goAgain.value}
+          disabled={readOnly}
+          onCheckedChange={(checked) => goAgain.set(checked === true)}
         />
         <Label htmlFor={`go-again-${card.id}`}>Would go again</Label>
       </div>
