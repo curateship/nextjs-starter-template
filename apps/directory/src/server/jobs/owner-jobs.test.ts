@@ -17,6 +17,7 @@ import {
   postOwnerJobAgain,
   sendOwnerJob,
   setOwnerApplicantStage,
+  withdrawOwnerJob,
   type OwnerJobSend,
 } from "@/server/jobs/owner-jobs"
 import { siteJobs } from "@/server/jobs/schema"
@@ -135,6 +136,42 @@ describe("a change to a live job", () => {
     expect((await card())[0]).toMatchObject({ status: "open", change: { status: "refused", note: "Too vague." } })
     idOf(await changeOwnerJob(owner.id, id, lineCook({ title: "Sous chef" }), database))
     expect((await card())[0]!.change).toEqual({ status: "waiting", note: "" })
+  })
+})
+
+describe("withdrawn while it waits", () => {
+  it("takes back a new job, but only the owner's own and only while it waits", async () => {
+    const { database, alpha, owner, stranger } = world
+    const id = idOf(await send())
+    expect(await withdrawOwnerJob(stranger.id, id, database)).toEqual({ withdrawn: false, problem: "That job is not one of yours." })
+    expect(await withdrawOwnerJob(owner.id, id, database)).toEqual({ withdrawn: true })
+    expect(await jobRow(database, id)).toBeUndefined()
+    expect((await jobsNeedingYou(alpha.id, database)).total).toBe(0)
+
+    const open = await sentAndOpen({ title: "Host" })
+    expect((await withdrawOwnerJob(owner.id, open, database)).withdrawn).toBe(false)
+    expect(await jobRow(database, open)).toMatchObject({ status: "open" })
+  })
+
+  it("takes back a change and leaves the live job as it was", async () => {
+    const { database, owner } = world
+    const id = await sentAndOpen()
+    const change = idOf(await changeOwnerJob(owner.id, id, lineCook({ payToCents: 2600 }), database))
+    expect(await withdrawOwnerJob(owner.id, id, database)).toEqual({ withdrawn: true })
+    expect(await jobRow(database, change)).toBeUndefined()
+    expect(await jobRow(database, id)).toMatchObject({ status: "open", payToCents: 2400 })
+    expect((await card())[0]!.change).toBeNull()
+    // Nothing waits now, so there is nothing left to take back.
+    expect(await withdrawOwnerJob(owner.id, id, database)).toEqual({ withdrawn: false, problem: "Somebody has already dealt with this one." })
+  })
+
+  it("does nothing to a change the admin already answered", async () => {
+    const { database, owner } = world
+    const id = await sentAndOpen()
+    const change = idOf(await changeOwnerJob(owner.id, id, lineCook({ title: "Chef" }), database))
+    await decide(change, false, "Too vague.")
+    expect((await withdrawOwnerJob(owner.id, id, database)).withdrawn).toBe(false)
+    expect(await jobRow(database, change)).toMatchObject({ status: "refused" })
   })
 })
 

@@ -53,7 +53,15 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 
 type Data = Extract<JobsLoaded, { section: "jobs" }>
 
-type Asked = { what: "delete"; ids: string[]; impact: Awaited<ReturnType<typeof loadJobDeleteImpact>> } | { what: "close"; ids: string[] }
+type Asked =
+  | {
+      what: "delete"
+      ids: string[]
+      /** The one job's title, for the window's question. Null for several. */
+      title: string | null
+      impact: Awaited<ReturnType<typeof loadJobDeleteImpact>>
+    }
+  | { what: "close"; ids: string[] }
 
 const ANY_KIND = "any"
 
@@ -118,8 +126,10 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
       setListSearch({ tab: "draft", open: made.id, page: undefined })
     })
 
-  const askToDelete = (list: string[]) =>
-    void run(async () => setAsked({ what: "delete", ids: list, impact: await loadJobDeleteImpact(list) }))
+  const askToDelete = (list: string[]) => {
+    const title = list.length === 1 ? (rows.find((job) => job.id === list[0])?.title ?? null) : null
+    void run(async () => setAsked({ what: "delete", ids: list, title, impact: await loadJobDeleteImpact(list) }))
+  }
 
   const actionsFor = (job: SiteJob): RowMenuItem[] => [
     ...(job.status === "waiting"
@@ -324,7 +334,8 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
               {payText(job, { tips: false }) || "None"}
             </TableCell>
             <TableCell column="mutedMeta" className="hidden tabular-nums md:hidden @4xl:table-cell">
-              {job.applications.toLocaleString()}
+              {/* A job with a link takes its applications on the employer's site, as its record says. */}
+              {job.applyBy === "link" && !job.applications ? "Their site" : job.applications.toLocaleString()}
             </TableCell>
             <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
               <JobDate job={job} tab={tab} />
@@ -452,8 +463,8 @@ function askedWords(asked: Asked): { title: string; description: string; confirm
     ? `${applications.toLocaleString()} ${plural(applications, "application goes", "applications go")} with ${count === 1 ? "it" : "them"}, résumés included. `
     : ""
   return {
-    title: count === 1 ? "Delete this job?" : `Delete ${what}?`,
+    title: count === 1 ? (asked.title ? `Delete ${asked.title}?` : "Delete this job?") : `Delete ${what}?`,
     description: `${people}This can't be undone.`,
-    confirm: count === 1 ? "Delete job" : "Delete",
+    confirm: count === 1 ? "Delete job" : `Delete ${what}`,
   }
 }

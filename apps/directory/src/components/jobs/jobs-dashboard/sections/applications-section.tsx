@@ -10,6 +10,7 @@ import {
   Trash2Icon,
   UsersIcon,
 } from "lucide-react"
+import { toast } from "sonner"
 import { useNavigate } from "@tanstack/react-router"
 
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
@@ -45,7 +46,7 @@ import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
-import { APPLICATION_KEEP_DAYS, STAGE_LABELS, STAGES, readStage, type Stage } from "@/lib/jobs/application-fields"
+import { APPLICATION_KEEP_DAYS, applicationDeletedOn, STAGE_LABELS, STAGES, readStage, type Stage } from "@/lib/jobs/application-fields"
 import { resumeHref } from "@/lib/jobs/resume-files"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
@@ -310,7 +311,8 @@ export function ApplicationsSection({ data, search, frame, onChanged }: JobsSect
               const { emailed } = await saveNotAFit({ id: refusing.id, emailThem })
               setRefusing(null)
               await onChanged()
-              if (emailThem && !emailed) throw new Error("Marked as Not a fit, but the email could not be sent.")
+              // Amber, as on Approve: the stage held, only the email did not go.
+              if (emailThem && !emailed) toast.warning("Marked as Not a fit, but the email could not be sent.")
             })
           }
         />
@@ -319,7 +321,11 @@ export function ApplicationsSection({ data, search, frame, onChanged }: JobsSect
           onOpenChange={(open) => {
             if (!open) setConfirm(null)
           }}
-          title={confirm && confirm.length > 1 ? `Delete ${confirm.length} applications?` : "Delete this application?"}
+          title={
+            confirm && confirm.length > 1
+              ? `Delete ${confirm.length} applications?`
+              : `Delete the application from ${rows.find((row) => row.id === confirm?.[0])?.name || "this person"}?`
+          }
           description={
             confirm && confirm.length > 1
               ? "Their résumés are deleted too. This can't be undone."
@@ -462,7 +468,7 @@ function ApplicationRecord({
           <FooterState>
             <span className="text-muted-foreground">
               {application.jobClosedAt
-                ? `Deleted ${APPLICATION_KEEP_DAYS} days after ${formatDate(application.jobClosedAt)}, with the résumé.`
+                ? `Deleted on ${formatDate(applicationDeletedOn(application.jobClosedAt))}, with the résumé.`
                 : `Deleted ${APPLICATION_KEEP_DAYS} days after the job closes, with the résumé.`}
             </span>
           </FooterState>

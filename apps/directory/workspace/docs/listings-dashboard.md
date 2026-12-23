@@ -221,7 +221,20 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   24 Nov 2026), the word the age chip uses. Only the words on screen changed;
   the stored values are the same.
 - **A queue opens on its waiting records.** Status in Filter shows the
-  others, and All shows every one.
+  others, and All shows every one. A search or a status that leaves nothing
+  says "No claims match those filters." (or the search words) with a `Clear
+  filters` button, which goes back to the waiting records. The filter is
+  remembered per row, so this is how a queue that opens empty finds its way
+  back.
+- **A failed email never undoes a decision.** Submissions, Claims and Owner
+  changes all say so in amber when the person was not reached, such as
+  "Approved. The listing is theirs now, but the email to the sender could not
+  be sent." A batch says how many were not reached.
+- **Only the red buttons throw something away.** Dismiss on a report is red,
+  in its ⋮, in Select and in its window. Mark fixed and Send invitation ask
+  in the plain style.
+- **A closed report's footer** says what happened and when: "Dismissed on Dec
+  3, 2026.", the way the other queues word a decided record.
 - **Waiting time:** Submissions, Claims, Owner changes and Reports show how
   long each record has waited. From three days the chip turns amber (Tyler,
   18 Nov 2026, picked 3 days). Once a record is decided, the same column
@@ -314,13 +327,19 @@ opens the first row, and after that the dashboard remembers the record.
   off. The claimant's link opens in a new tab when it is a web address,
   and so does a submission's Website (`ProofLink` in `section-parts.tsx`).
   Anything that is not a web address stays plain text.
-- **A search that empties a queue says so.** Needs work, Duplicates, Outreach
-  and Placements show "No match. Clear the search to see them here." on the
-  right when the search left nothing, instead of claiming the site has none.
+- **A search that empties a queue says so.** Needs work, Duplicates, Outreach,
+  Placements, Submissions, Claims, Reports, Owner changes and Deals from
+  owners show "No match. Clear the search to see them here." on the right
+  when a search or a filter left nothing, instead of claiming the site has
+  none.
 - **Every capped box counts its letters** beside its label: a guide's, deal's
   and event's title (200), a deal's headline, an event's
-  place name and street address, and its tickets link. The box stops at the
-  cap, which is the same number the server checks.
+  place name and street address, and its tickets link. So do the New listing
+  (200), New event (200) and New category (120) names, a category's Name (120)
+  and Page description (500), a Type's or job Kind's name, a Custom fields
+  section's name, and the three claim texts in the Claims tab of the left ⋮
+  (the button 80, the two messages 300). The box stops at the cap, which is
+  the same number the server checks.
 - **A saved list's addresses are cut short** with "…" so a long one never
   pushes the name out. The Duplicates row's address column stops at the same
   kind of width. The × beside a listing in a saved list, a guide, a deal's
@@ -475,8 +494,11 @@ Two panels, the left page and the widgets, with no right panel. The widgets
 are what used to sit above or beside the old tables:
 
 - Featured income, Running placements and Plans offered, from the Featured
-  page's three cards.
-- Most saved listings, from the Saves page. A row opens the listing.
+  page's three cards. Plans offered says it in words under the figure: "2 of 3
+  plans on sale.", or "None on sale. 1 plan is switched off."
+- Most saved listings, from the Saves page. A row opens the listing. Under the
+  name is how many people saved it, and the pill on the right says how many
+  saves ("3 saves"), so the two numbers never read as one.
 - Send history, from the Outreach page. A row opens that listing on the
   Outreach row.
 

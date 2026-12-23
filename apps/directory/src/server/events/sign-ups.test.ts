@@ -549,6 +549,17 @@ describe("adding somebody by hand", () => {
     })
   })
 
+  it("asks the admin for their name, where the public box asks for yours", async () => {
+    const event = await cookingClass(20)
+    expect(
+      await addSignUpByHand(siteId, event.id, { name: " ", email: "lee@example.com" }, september23, database)
+    ).toEqual({ outcome: "refused", problem: "Enter their name." })
+    expect(await signUp(event.id, "sam@example.com", { name: " " })).toEqual({
+      outcome: "refused",
+      problem: "Enter your name.",
+    })
+  })
+
   it("asks first on a full event, then adds over the limit or to the queue", async () => {
     const event = await cookingClass(1)
     await signUp(event.id, "first@example.com")

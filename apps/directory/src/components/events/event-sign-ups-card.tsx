@@ -24,6 +24,7 @@ import {
 } from "@/lib/api/events/sign-ups"
 import {
   placeInQueue,
+  SIGN_UP_ANSWER_MAX,
   SIGN_UP_EMAIL_MAX,
   SIGN_UP_NAME_MAX,
   SIGN_UP_QUESTION_MAX,
@@ -421,7 +422,7 @@ function AddPersonForm({
   const [tried, setTried] = React.useState(false)
   const [full, setFull] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
-  const problem = signUpProblem({ name, email })
+  const problem = signUpProblem({ name, email }, "their")
 
   async function add(whenFull?: "over" | "waiting") {
     setTried(true)
@@ -485,7 +486,7 @@ function AddPersonForm({
             value={name}
             maxLength={SIGN_UP_NAME_MAX}
             disabled={busy}
-            aria-invalid={tried && problem === "Enter your name."}
+            aria-invalid={tried && problem === "Enter their name."}
             onChange={(event) => {
               setName(event.target.value)
               setFull(false)
@@ -510,10 +511,14 @@ function AddPersonForm({
       </div>
       {question ? (
         <div className="grid gap-2">
-          <FieldLabel htmlFor="event-add-person-answer">{question}</FieldLabel>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel htmlFor="event-add-person-answer">{question}</FieldLabel>
+            <CharacterCount value={answer} max={SIGN_UP_ANSWER_MAX} />
+          </div>
           <Input
             id="event-add-person-answer"
             value={answer}
+            maxLength={SIGN_UP_ANSWER_MAX}
             disabled={busy}
             onChange={(event) => setAnswer(event.target.value)}
           />

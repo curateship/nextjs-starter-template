@@ -299,6 +299,7 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
             : null
         }
         confirmLabel={sending && sending.ids.length > 1 ? `Send ${sending.ids.length}` : "Send invitation"}
+        destructive={false}
         loading={busy}
         onConfirm={() => {
           if (sending) send(sending.ids, sending.kind)

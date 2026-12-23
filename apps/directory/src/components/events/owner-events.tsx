@@ -253,6 +253,7 @@ function OwnerEventRow({
             href={`${siteUrl}/events/${event.eventSlug}`}
             target="_blank"
             rel="noreferrer"
+            aria-label={`See the page for ${event.title}`}
             className={`rounded-sm text-sm underline-offset-4 hover:underline ${focusRing}`}
           >
             See its page
@@ -281,13 +282,13 @@ function OwnerEventRow({
             />
           ) : null}
           {canChange ? (
-            <Button type="button" variant="outline" size="sm" onClick={onChange}>
+            <Button type="button" variant="outline" size="sm" aria-label={`Change ${event.title}`} onClick={onChange}>
               <SettingsIcon />
               Change
             </Button>
           ) : null}
           {canWithdraw ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onWithdraw}>
+            <Button type="button" variant="ghost" size="sm" aria-label={`Withdraw ${event.title}`} onClick={onWithdraw}>
               <Trash2Icon />
               Withdraw
             </Button>

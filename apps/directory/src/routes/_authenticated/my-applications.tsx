@@ -15,5 +15,6 @@ export const Route = createFileRoute("/_authenticated/my-applications")({
 })
 
 function MyApplicationsRoute() {
-  return <MyApplications applications={Route.useLoaderData()} />
+  const { applications, jobsOn } = Route.useLoaderData()
+  return <MyApplications applications={applications} jobsOn={jobsOn} />
 }

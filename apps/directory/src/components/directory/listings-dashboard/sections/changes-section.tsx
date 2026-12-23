@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { CheckIcon, MessageSquareTextIcon, PencilRulerIcon, ReplyIcon, StoreIcon, XIcon } from "lucide-react"
+import { toast } from "sonner"
 
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
@@ -9,7 +10,7 @@ import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-f
 import { ChangedValue } from "@/components/directory/edit-request-parts"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { QueueStatusFilter, useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
-import { NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -26,6 +27,7 @@ import { forgetListings, getListing } from "@/lib/directory/listing-cache"
 import { waitedText } from "@/lib/directory/listings-dashboard-page"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
 import { EDIT_REQUEST_STATUS_LABELS, EDIT_REQUEST_STATUSES, OWNER_EDITABLE_FIELDS } from "@/lib/directory/review-status"
+import { editRequestDecisionMessage } from "@/lib/directory/submission-decision-message"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -148,10 +150,8 @@ export function ChangesSection({ data, search, frame, onChanged }: SectionProps<
             : null
         }
         empty={
-          rows.length > 0 ? null : q.trim() ? (
+          rows.length > 0 ? null : q.trim() || (status && status !== "pending") ? (
             <NoMatches words={q} noun="changes" onClear={() => setListSearch({ q: undefined, status: undefined })} />
-          ) : status && status !== "pending" ? (
-            "Nothing with that status."
           ) : (
             "Nothing is waiting. Owners' changes appear here before they go live."
           )
@@ -220,7 +220,13 @@ export function ChangesSection({ data, search, frame, onChanged }: SectionProps<
         <EmptyRecord
           title="Owner change"
           icon={<PencilRulerIcon aria-hidden />}
-          line={data.requests.length ? "Click a change to see it here." : "Nothing to read yet."}
+          line={
+            rows.length
+              ? "Click a change to see it here."
+              : q.trim() || (status && status !== "pending")
+                ? NO_MATCH_LINE
+                : "Nothing to read yet."
+          }
           hideLabel="Hide the change"
         />
       ),
@@ -244,9 +250,11 @@ export function ChangesSection({ data, search, frame, onChanged }: SectionProps<
           void run(async () => {
             if (!refusing) return
             const refused: { row: (typeof refusing)[number]; error: unknown }[] = []
+            let notEmailed = 0
             for (const change of refusing) {
               try {
-                await decideEditRequest({ id: change.id, decision: "reject" })
+                const { emailed } = await decideEditRequest({ id: change.id, decision: "reject" })
+                if (!emailed) notEmailed += 1
               } catch (error) {
                 refused.push({ row: change, error })
               }
@@ -256,6 +264,7 @@ export function ChangesSection({ data, search, frame, onChanged }: SectionProps<
             await onChanged()
             const problem = batchOutcome({ asked: refusing, refused, verb: "turned down", nameOf: (row) => row.listingTitle })
             if (problem) throw problem
+            if (notEmailed) toast.warning(`${notEmailed} ${plural(notEmailed, "owner was", "owners were")} not reached by email. The changes are still turned down.`)
           })
         }
       />
@@ -277,9 +286,11 @@ function ChangeRecord({ change, onDecided }: { change: Change; onDecided: () => 
   const touched = OWNER_EDITABLE_FIELDS.filter((field) => change.changes[field.key] !== undefined)
   const decide = (decision: "approve" | "reject") =>
     void run(async () => {
-      await decideEditRequest({ id: change.id, decision, note })
+      const { emailed } = await decideEditRequest({ id: change.id, decision, note })
       // An applied change rewrote the listing, so its kept copy is stale.
       if (decision === "approve") forgetListings()
+      // Amber when the owner was not reached: the decision held, but it is not finished.
+      if (!emailed) toast.warning(editRequestDecisionMessage(decision, emailed))
       onDecided()
     })
   const askFirst = useAskFirst({

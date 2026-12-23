@@ -71,6 +71,7 @@ export function PostEditor({
   onListingPicked,
   disabled,
   flush = false,
+  placeholder = "Write the post…",
 }: {
   value: PostBody
   onChange: (body: PostBody) => void
@@ -87,6 +88,8 @@ export function PostEditor({
    * the row above.
    */
   flush?: boolean
+  /** The grey words in an empty editor. An event's Body says "Write about the event…". */
+  placeholder?: string
 }) {
   /** Same reason as the shell's editor: tidying "" is not an edit. */
   const untouched = React.useRef(postBodyText(value).trim() === "")
@@ -98,7 +101,7 @@ export function PostEditor({
         heading: { levels: [2, 3, 4] },
         link: { openOnClick: false },
       }),
-      Placeholder.configure({ placeholder: "Write the post…" }),
+      Placeholder.configure({ placeholder }),
       ListingCardExtension,
     ],
     content: value,

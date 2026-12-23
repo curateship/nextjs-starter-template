@@ -738,6 +738,7 @@ function EventForm({
           <PanelCard storageId="event-body" icon={<FileTextIcon />} title="Body">
             <PostEditor
               flush
+              placeholder="Write about the event…"
               value={body}
               listings={listings}
               onChange={setBody}

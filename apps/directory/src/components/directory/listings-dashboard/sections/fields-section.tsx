@@ -21,6 +21,7 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { CharacterCount } from "@/components/shared/character-count"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { TableCell } from "@/components/ui/table"
@@ -452,9 +453,12 @@ function NewSectionDropdown({
         </p>
       ) : (
         <div className="grid gap-2">
-          <FieldLabel htmlFor="new-section-name" hint={`The heading its fields sit under on ${NOUNS[kind].page}.`}>
-            Name
-          </FieldLabel>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel htmlFor="new-section-name" hint={`The heading its fields sit under on ${NOUNS[kind].page}.`}>
+              Name
+            </FieldLabel>
+            <CharacterCount value={name} max={CUSTOM_SECTION_NAME_MAX} />
+          </div>
           <Input
             id="new-section-name"
             autoFocus
@@ -565,9 +569,12 @@ function SectionRecord({
           <>
             <PanelCard storageId="custom-section-basics" icon={<ListPlusIcon />} title="The section" openWhen={!name.trim()}>
               <div className="grid gap-2">
-                <FieldLabel htmlFor="custom-section-name" hint={`The heading its fields sit under on ${noun.page}.`}>
-                  Name
-                </FieldLabel>
+                <div className="flex items-center justify-between gap-2">
+                  <FieldLabel htmlFor="custom-section-name" hint={`The heading its fields sit under on ${noun.page}.`}>
+                    Name
+                  </FieldLabel>
+                  <CharacterCount value={name} max={CUSTOM_SECTION_NAME_MAX} />
+                </div>
                 <Input
                   id="custom-section-name"
                   value={name}

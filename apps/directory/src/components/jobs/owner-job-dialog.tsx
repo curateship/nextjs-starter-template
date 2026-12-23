@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
 import { CustomFieldControl } from "@/components/directory/listing-custom-fields"
+import { FieldProblem } from "@/components/directory/public/field-problem"
 import {
   JobApplyFields,
   JobExperienceFields,
@@ -48,7 +49,7 @@ import {
   JOB_HOURS,
   JOB_HOURS_LABELS,
   JOB_TITLE_MAX,
-  publishProblem,
+  publishProblems,
   type ApplyBy,
 } from "@/lib/jobs/job-fields"
 
@@ -117,22 +118,39 @@ export function OwnerJobDialog({
   const live = job?.status === "open"
   const update = (patch: Partial<JobDraft>) => setDraft((current) => (current ? { ...current, ...patch } : current))
 
-  const send = () =>
+  // Why a Send was refused, by box. A pay or address typed wrong says so in its own box already.
+  const typed = draft ? readJobDraft(draft) : null
+  const problems =
+    tried && form && typed?.details
+      ? publishProblems({ ...typed.details, placeName: listing.title }, { payRequired: form.payRequired })
+      : {}
+
+  const send = () => {
+    if (!draft || !form) return
+    setTried(true)
+    const read = readJobDraft(draft)
+    const refused = read.details
+      ? publishProblems({ ...read.details, placeName: listing.title }, { payRequired: form.payRequired })
+      : {}
+    const box = read.problem ? read.field : (["title", "pay", "apply"] as const).find((each) => refused[each])
+    // The reason is under the box, so the cursor goes there rather than a
+    // toast. Checked before the send starts, while the boxes can still take it.
+    if (box) {
+      document.getElementById(boxIds(draft)[box])?.focus()
+      return
+    }
+    const details = read.details
+    if (!details) return
     void run(async () => {
-      if (!draft || !form) return
-      setTried(true)
-      const typed = readJobDraft(draft)
-      const problem =
-        typed.problem ?? publishProblem({ ...typed.details, placeName: listing.title }, { payRequired: form.payRequired })
-      if (problem || !typed.details) throw new Error(problem ?? "")
       const result = job
-        ? await sendChangeToMyJob(job.id, typed.details)
-        : await sendJobForMyListing(listing.claimId, typed.details)
+        ? await sendChangeToMyJob(job.id, details)
+        : await sendJobForMyListing(listing.claimId, details)
       if (!result.sent) throw new Error(result.problem)
       // Read again before the window closes, so the row is there when it does.
       await router.invalidate()
       onClose()
     })
+  }
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(startedWith)
   return (
@@ -149,7 +167,7 @@ export function OwnerJobDialog({
           </DialogHeader>
           <DialogBody>
             {draft && form ? (
-              <JobCards form={form} draft={draft} update={update} disabled={busy} tried={tried} />
+              <JobCards form={form} draft={draft} update={update} disabled={busy} tried={tried} problems={problems} />
             ) : read.error ? (
               <ErrorRow message={read.error} onRetry={read.retry} />
             ) : (
@@ -160,10 +178,12 @@ export function OwnerJobDialog({
             <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
               Cancel
             </Button>
-            <Button type="button" disabled={busy || !draft} onClick={send}>
-              {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-              Send for approval
-            </Button>
+            {draft && form ? (
+              <Button type="button" disabled={busy} onClick={send}>
+                {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+                Send for approval
+              </Button>
+            ) : null}
           </DialogFooter>
         </DialogContent>
       )}
@@ -182,25 +202,36 @@ function FormCard({ title, children }: { title: string; children: React.ReactNod
   )
 }
 
+/** The box each refusal is about, so Send can take the owner to it. */
+function boxIds(draft: JobDraft): Record<"title" | "pay" | "apply", string> {
+  return {
+    title: "owner-job-title",
+    pay: "owner-job-payFrom",
+    apply: draft.applyBy === "link" ? "owner-job-apply-url" : "owner-job-apply-email",
+  }
+}
+
 function JobCards({
   form,
   draft,
   update,
   disabled,
   tried,
+  problems,
 }: {
   form: OwnerJobForm
   draft: JobDraft
   update: (patch: Partial<JobDraft>) => void
   disabled: boolean
   tried: boolean
+  problems: ReturnType<typeof publishProblems>
 }) {
   const fields = { idPrefix: "owner-job", draft, update, disabled }
   const { customValues } = draft
   return (
     <>
       <FormCard title="The job">
-        <div className="grid gap-2">
+        <div className="relative grid gap-2">
           <div className="flex items-center justify-between gap-2">
             <FieldLabel htmlFor="owner-job-title">Title</FieldLabel>
             <CharacterCount value={draft.title} max={JOB_TITLE_MAX} />
@@ -212,8 +243,10 @@ function JobCards({
             value={draft.title}
             disabled={disabled}
             aria-invalid={tried && !draft.title.trim()}
+            aria-describedby={problems.title ? "owner-job-title-problem" : undefined}
             onChange={(event) => update({ title: event.target.value })}
           />
+          <FieldProblem id="owner-job-title" problem={problems.title ?? null} />
         </div>
         {form.kinds.length ? (
           <JobSelect
@@ -237,7 +270,7 @@ function JobCards({
       <FormCard title="Pay">
         <JobPayFields
           {...fields}
-          missing={tried && form.payRequired ? "Add the pay. A job can't be posted without it." : undefined}
+          missing={problems.pay}
         />
       </FormCard>
       <FormCard title="Hours and experience">
@@ -255,7 +288,7 @@ function JobCards({
         <JobStartFields {...fields} />
       </FormCard>
       <FormCard title="How people apply">
-        <JobApplyFields {...fields} labels={APPLY_LABELS} />
+        <JobApplyFields {...fields} labels={APPLY_LABELS} missing={problems.apply} />
         {draft.applyBy === "form" ? <JobQuestionFields {...fields} /> : null}
       </FormCard>
       <FormCard title="What Ontario asks for">

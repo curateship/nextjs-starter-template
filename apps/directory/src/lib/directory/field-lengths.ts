@@ -15,6 +15,14 @@
 /** A listing's title. */
 export const LISTING_TITLE_MAX = 200
 
+/** A category's name, and the description on its own page. */
+export const CATEGORY_NAME_MAX = 120
+export const CATEGORY_DESCRIPTION_MAX = 500
+
+/** The claim button's words, and the two lines a claimant is shown, in the claim settings. */
+export const CLAIM_BUTTON_LABEL_MAX = 80
+export const CLAIM_MESSAGE_TEXT_MAX = 300
+
 /** A claimant's note to the site's admin, on the public claim form. */
 export const CLAIM_MESSAGE_MAX = 1000
 

@@ -22,6 +22,7 @@ import {
   postOwnerJobAgain,
   sendOwnerJob,
   setOwnerApplicantStage,
+  withdrawOwnerJob,
   type OwnerJob,
   type OwnerJobs,
   type OwnerJobSend,
@@ -96,6 +97,16 @@ const againFn = createServerFn({ method: "POST" })
 /** "Post again": a new job with a closed one's details, onto the Waiting tab. */
 export function postMyJobAgain(jobId: string) {
   return againFn({ data: { jobId } })
+}
+
+const withdrawFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(jobInput)
+  .handler(async ({ data, context }) => withdrawOwnerJob(context.user.id, data.jobId))
+
+/** "Withdraw": a job, or a change to a live one, taken back while it still waits for the admin. */
+export function withdrawMyJob(jobId: string) {
+  return withdrawFn({ data: { jobId } })
 }
 
 const loadJobsFn = createServerFn({ method: "GET" })

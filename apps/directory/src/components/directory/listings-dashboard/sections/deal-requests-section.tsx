@@ -9,7 +9,7 @@ import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-f
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { QueueStatusFilter, useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
-import { ListPager, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { SubmissionDetail as Detail } from "@/components/directory/submission-parts"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
@@ -153,10 +153,8 @@ export function DealRequestsSection({ data, search, frame, onChanged }: SectionP
             : null
         }
         empty={
-          data.requests.length > 0 ? null : q.trim() ? (
+          data.requests.length > 0 ? null : q.trim() || (status && status !== "pending") ? (
             <NoMatches words={q} noun="requests" onClear={() => setListSearch({ q: undefined, status: undefined, page: undefined })} />
-          ) : status && status !== "pending" ? (
-            "Nothing with that status."
           ) : (
             "Nothing is waiting. Deals and changes that owners send from My listings land here."
           )
@@ -226,7 +224,13 @@ export function DealRequestsSection({ data, search, frame, onChanged }: SectionP
         <EmptyRecord
           title="Deal from an owner"
           icon={<InboxIcon aria-hidden />}
-          line={data.requests.length ? "Click a request to see it here." : "Nothing to read yet."}
+          line={
+            data.requests.length
+              ? "Click a request to see it here."
+              : q.trim() || (status && status !== "pending")
+                ? NO_MATCH_LINE
+                : "Nothing to read yet."
+          }
           hideLabel="Hide the request"
         />
       ),

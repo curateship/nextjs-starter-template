@@ -40,10 +40,7 @@ export function ListingsOverview({ layout, onChange }: { layout: WidgetLayout; o
         return <Figure value={read.data.running.toLocaleString()} line="Featured placements running now" />
       case "plans-offered":
         return (
-          <Figure
-            value={read.data.plansOffered.toLocaleString()}
-            line={`${read.data.plans} ${plural(read.data.plans, "plan", "plans")} in all, the rest off sale`}
-          />
+          <Figure value={read.data.plansOffered.toLocaleString()} line={plansLine(read.data.plansOffered, read.data.plans)} />
         )
       case "most-saved":
         return <MostSavedWidget data={read.data} />
@@ -131,6 +128,13 @@ function IncomeWidget({ data }: { data: Overview }) {
   )
 }
 
+/** Under the Plans offered figure: how many are on sale out of all of them, in words (polish/16, Part 19). */
+function plansLine(onSale: number, all: number): string {
+  if (!all) return "No plans made yet."
+  if (!onSale) return `None on sale. ${all.toLocaleString()} ${plural(all, "plan is", "plans are")} switched off.`
+  return `${onSale.toLocaleString()} of ${all.toLocaleString()} ${plural(all, "plan", "plans")} on sale.`
+}
+
 function MostSavedWidget({ data }: { data: Overview }) {
   const navigate = useNavigate()
   if (!data.mostSaved.length) return <Quiet>No listing has been saved on this site yet.</Quiet>
@@ -141,7 +145,7 @@ function MostSavedWidget({ data }: { data: Overview }) {
           key={row.id}
           title={row.title}
           line={`${row.people.toLocaleString()} ${plural(row.people, "person", "people")}`}
-          value={row.saves.toLocaleString()}
+          value={`${row.saves.toLocaleString()} ${plural(row.saves, "save", "saves")}`}
           onPress={() => void navigate({ to: "/admin/listings", search: { open: row.id } })}
         />
       ))}

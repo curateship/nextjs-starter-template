@@ -1,18 +1,27 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
-import { BriefcaseBusinessIcon, CheckIcon, PlusIcon, RotateCcwIcon, SettingsIcon, UsersIcon } from "lucide-react"
+import {
+  BriefcaseBusinessIcon,
+  CheckIcon,
+  Loader2Icon,
+  PlusIcon,
+  RotateCcwIcon,
+  SettingsIcon,
+  Trash2Icon,
+  UsersIcon,
+} from "lucide-react"
 
 import { OwnerJobDialog } from "@/components/jobs/owner-job-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { DisabledReason } from "@/components/ui/disabled-reason"
 import type { OwnedListing } from "@/lib/api/directory/claims"
 import {
   getOwnerJobErrorMessage,
   markMyJobFilled,
   postMyJobAgain,
+  withdrawMyJob,
   type OwnerJob,
   type OwnerJobs,
 } from "@/lib/api/jobs/owner"
@@ -28,7 +37,8 @@ import { focusRing } from "@/lib/layout/focus-ring"
  * and "Add job", drawn as the deals above it are.
  *
  * A new job, a change and a job posted again all wait for the site's admin.
- * "Mark as filled" is the one thing that works at once.
+ * "Mark as filled" is the one thing that works at once. Whatever still waits
+ * can be withdrawn (polish/16, Part 3), as an owner's event can.
  */
 export function OwnerJobsCard({
   listing,
@@ -43,6 +53,9 @@ export function OwnerJobsCard({
   /** The job being changed or fixed, "new" for a new one, or null while closed. */
   const [editing, setEditing] = React.useState<OwnerJob | "new" | null>(null)
   const [filling, setFilling] = React.useState<OwnerJob | null>(null)
+  const [withdrawing, setWithdrawing] = React.useState<OwnerJob | null>(null)
+  /** The job whose Post again is running, so only its button spins. */
+  const [postingId, setPostingId] = React.useState<string | null>(null)
   const [run, busy] = useAsyncAction(getOwnerJobErrorMessage)
   const jobs = owner.jobs[listing.listingId] ?? []
   const jobsOn = owner.sites[listing.siteId]?.jobsOn ?? false
@@ -54,11 +67,21 @@ export function OwnerJobsCard({
       await router.invalidate()
       setFilling(null)
     })
-  const postAgain = (job: OwnerJob) =>
+  const postAgain = (job: OwnerJob) => {
+    setPostingId(job.id)
     void run(async () => {
       const result = await postMyJobAgain(job.id)
       if (!result.sent) throw new Error(result.problem)
       await router.invalidate()
+    }).finally(() => setPostingId(null))
+  }
+  const withdraw = (job: OwnerJob) =>
+    void run(async () => {
+      const result = await withdrawMyJob(job.id)
+      // Already answered by the admin: the card is read again so it shows how.
+      await router.invalidate()
+      setWithdrawing(null)
+      if (!result.withdrawn) throw new Error(result.problem)
     })
 
   return (
@@ -93,8 +116,10 @@ export function OwnerJobsCard({
                   siteUrl={listing.siteUrl}
                   canAct={jobsOn}
                   busy={busy}
+                  posting={postingId === job.id}
                   onChange={() => setEditing(job)}
                   onFilled={() => setFilling(job)}
+                  onWithdraw={() => setWithdrawing(job)}
                   onAgain={() => postAgain(job)}
                   onApplicants={() => onApplicants(job.id)}
                 />
@@ -119,10 +144,31 @@ export function OwnerJobsCard({
         }}
         title={`Mark ${filling?.details.title ?? "this job"} as filled?`}
         description={`It leaves the Jobs page straight away. The people who applied stay in your list for 90 days.${filling?.change?.status === "waiting" ? " The change you sent is dropped." : ""}`}
-        confirmLabel="Filled"
+        confirmLabel="Mark as filled"
         loading={busy}
         onConfirm={() => {
           if (filling) fill(filling)
+        }}
+      />
+      <ConfirmDialog
+        open={withdrawing !== null}
+        onOpenChange={(open) => {
+          if (!open) setWithdrawing(null)
+        }}
+        title={
+          withdrawing?.status === "open"
+            ? `Withdraw your change to ${withdrawing.details.title}?`
+            : `Withdraw ${withdrawing?.details.title ?? "this job"}?`
+        }
+        description={
+          withdrawing?.status === "open"
+            ? "The change is dropped, and the live job stays exactly as it is."
+            : "It is taken out of the queue, and the admin never sees it."
+        }
+        confirmLabel="Withdraw"
+        loading={busy}
+        onConfirm={() => {
+          if (withdrawing) withdraw(withdrawing)
         }}
       />
     </Card>
@@ -153,8 +199,10 @@ function OwnerJobRow({
   siteUrl,
   canAct,
   busy,
+  posting,
   onChange,
   onFilled,
+  onWithdraw,
   onAgain,
   onApplicants,
 }: {
@@ -162,9 +210,13 @@ function OwnerJobRow({
   siteUrl: string
   /** The site's Jobs page is on, so there is somewhere for a job to go. */
   canAct: boolean
+  /** Any action on the card is running, so a second send cannot start. */
   busy: boolean
+  /** This job's Post again is the one running, so only its button spins. */
+  posting: boolean
   onChange: () => void
   onFilled: () => void
+  onWithdraw: () => void
   onAgain: () => void
   onApplicants: () => void
 }) {
@@ -173,6 +225,10 @@ function OwnerJobRow({
   const open = job.status === "open"
   const closed = job.status === "closed"
   const changeWaiting = change?.status === "waiting"
+  const waiting = job.status === "waiting"
+  // While a change waits, Change is left off: the badge already says why.
+  const canChange = canAct && ((open && !changeWaiting) || job.status === "refused")
+  const canWithdraw = waiting || (open && changeWaiting)
   const line = [payText(details), details.hours ? JOB_HOURS_LABELS[details.hours] : ""].filter(Boolean).join(" · ")
   return (
     <li className="grid gap-1 px-4 py-3">
@@ -185,6 +241,7 @@ function OwnerJobRow({
             href={`${siteUrl}/jobs/${job.slug}`}
             target="_blank"
             rel="noreferrer"
+            aria-label={`See the page for ${details.title}`}
             className={`rounded-sm text-sm underline-offset-4 hover:underline ${focusRing}`}
           >
             See its page
@@ -204,34 +261,60 @@ function OwnerJobRow({
           Your last change was not made.{change.note ? ` The admin said: ${change.note}` : ""}
         </p>
       ) : null}
-      {job.applicants || open || (canAct && job.status !== "waiting") ? (
+      {job.applicants || open || canChange || canWithdraw || (closed && canAct) ? (
         <div className="flex flex-wrap gap-2 pt-1">
           {job.applicants ? (
-            <Button type="button" variant="outline" size="sm" onClick={onApplicants}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={`${job.applicants.toLocaleString()} ${plural(job.applicants, "applicant")} for ${details.title}`}
+              onClick={onApplicants}
+            >
               <UsersIcon />
               {job.applicants.toLocaleString()} {plural(job.applicants, "applicant")}
             </Button>
           ) : null}
-          {canAct && (open || job.status === "refused") ? (
-            <DisabledReason
-              disabled={changeWaiting}
-              reason="Your last change is still waiting for the admin. You can send another once it has been read."
+          {canChange ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={`${open ? "Change" : "Fix"} ${details.title}`}
+              onClick={onChange}
             >
-              <Button type="button" variant="outline" size="sm" disabled={changeWaiting} onClick={onChange}>
-                <SettingsIcon />
-                Change
-              </Button>
-            </DisabledReason>
+              <SettingsIcon />
+              {open ? "Change" : "Fix"}
+            </Button>
           ) : null}
           {open ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onFilled}>
+            <Button type="button" variant="ghost" size="sm" aria-label={`Mark ${details.title} as filled`} onClick={onFilled}>
               <CheckIcon />
               Mark as filled
             </Button>
           ) : null}
+          {canWithdraw ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={open ? `Withdraw your change to ${details.title}` : `Withdraw ${details.title}`}
+              onClick={onWithdraw}
+            >
+              <Trash2Icon />
+              {open ? "Withdraw change" : "Withdraw"}
+            </Button>
+          ) : null}
           {closed && canAct ? (
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onAgain}>
-              <RotateCcwIcon />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              aria-label={`Post ${details.title} again`}
+              onClick={onAgain}
+            >
+              {posting ? <Loader2Icon className="animate-spin" /> : <RotateCcwIcon />}
               Post again
             </Button>
           ) : null}

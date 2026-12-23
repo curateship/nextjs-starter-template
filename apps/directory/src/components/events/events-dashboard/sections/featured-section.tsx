@@ -6,7 +6,7 @@ import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
-import { ListPager, NoMatches, useOpenFirstRow } from "@/components/directory/listings-dashboard/section-parts"
+import { ListPager, NO_MATCH_LINE, NoMatches, useOpenFirstRow } from "@/components/directory/listings-dashboard/section-parts"
 import { EventRecord } from "@/components/events/events-dashboard/event-record"
 import type { EventsLoaded, EventsSectionProps } from "@/components/events/events-dashboard/load-section"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -200,7 +200,7 @@ export function FeaturedSection({ data, search, frame, onChanged }: EventsSectio
         <EmptyRecord
           title="Event"
           icon={<SparklesIcon aria-hidden />}
-          line="Click a featured event to see it here."
+          line={rows.length ? "Click a featured event to see it here." : q.trim() ? NO_MATCH_LINE : "Nothing is featured now."}
           hideLabel="Hide the event"
         />
       ),

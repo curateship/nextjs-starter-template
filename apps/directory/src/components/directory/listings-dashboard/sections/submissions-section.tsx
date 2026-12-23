@@ -7,7 +7,7 @@ import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
-import { ListPager, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type MenuAction, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { ListPager, NO_MATCH_LINE, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type MenuAction, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { QueueStatusFilter, useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
 import { DuplicateWarning } from "@/components/directory/submission-parts"
 import { CharacterCount } from "@/components/shared/character-count"
@@ -151,10 +151,8 @@ export function SubmissionsSection({ data, search, frame, onChanged }: SectionPr
             : null
         }
         empty={
-          data.submissions.length > 0 ? null : q.trim() ? (
+          data.submissions.length > 0 ? null : q.trim() || (status && status !== "pending_review") ? (
             <NoMatches words={q} noun="submissions" onClear={() => setListSearch({ q: undefined, status: undefined, page: undefined })} />
-          ) : status && status !== "pending_review" ? (
-            "Nothing with that status."
           ) : (
             "Nothing is waiting. Listings the public asks for appear here."
           )
@@ -229,7 +227,13 @@ export function SubmissionsSection({ data, search, frame, onChanged }: SectionPr
         <EmptyRecord
           title="Submission"
           icon={<InboxIcon aria-hidden />}
-          line={data.total ? "Click a submission to see it here." : "Nothing to read yet."}
+          line={
+            data.total
+              ? "Click a submission to see it here."
+              : q.trim() || (status && status !== "pending_review")
+                ? NO_MATCH_LINE
+                : "Nothing to read yet."
+          }
           hideLabel="Hide the submission"
         />
       ),

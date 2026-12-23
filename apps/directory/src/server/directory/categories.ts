@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm"
 
+import { CATEGORY_NAME_MAX } from "@/lib/directory/field-lengths"
 import { slugFromTitle, slugProblem } from "@/lib/directory/slugs"
 import {
   firstFreeSlug as firstFreeSlugRule,
@@ -24,8 +25,6 @@ import { POST_CONTENT_TYPE } from "@/server/posts/schema"
  * purpose — they are about things an admin typed, and the form shows them
  * straight back.
  */
-
-export const MAX_CATEGORY_NAME = 120
 
 export type Category = {
   id: string
@@ -109,7 +108,7 @@ function requireFreeSlug(
 }
 
 function cleanName(raw: string): string {
-  const name = raw.trim().slice(0, MAX_CATEGORY_NAME)
+  const name = raw.trim().slice(0, CATEGORY_NAME_MAX)
   if (!name) throw new Error("A category needs a name.")
   return name
 }

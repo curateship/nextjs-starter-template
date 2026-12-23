@@ -44,6 +44,7 @@ import {
 } from "@/lib/api/directory/categories"
 import { getListingErrorMessage, loadCategoryListings } from "@/lib/api/directory/listings"
 import { categoryTreeOrder } from "@/lib/directory/category-tree"
+import { CATEGORY_DESCRIPTION_MAX, CATEGORY_NAME_MAX } from "@/lib/directory/field-lengths"
 import { slugFromTitle } from "@/lib/directory/slugs"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -481,8 +482,18 @@ function NewCategoryDropdown({
       }
     >
       <div className="grid gap-2">
-        <FieldLabel htmlFor="new-category-name">Name</FieldLabel>
-        <Input id="new-category-name" autoFocus value={name} disabled={saving} onChange={(event) => setName(event.target.value)} />
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel htmlFor="new-category-name">Name</FieldLabel>
+          <CharacterCount value={name} max={CATEGORY_NAME_MAX} />
+        </div>
+        <Input
+          id="new-category-name"
+          autoFocus
+          value={name}
+          maxLength={CATEGORY_NAME_MAX}
+          disabled={saving}
+          onChange={(event) => setName(event.target.value)}
+        />
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor="new-category-parent">Sits under</FieldLabel>
@@ -567,8 +578,17 @@ function CategoryRecord({
             <PickGroup title="The category">
               <PickRow label="Name" value={name.trim() ? <RowText>{name.trim()}</RowText> : "None"} empty={!ready}>
                 <div className="grid gap-2">
-                  <FieldLabel htmlFor="category-name">Name</FieldLabel>
-                  <Input id="category-name" value={name} aria-invalid={!ready} onChange={(event) => setName(event.target.value)} />
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel htmlFor="category-name">Name</FieldLabel>
+                    <CharacterCount value={name} max={CATEGORY_NAME_MAX} />
+                  </div>
+                  <Input
+                    id="category-name"
+                    value={name}
+                    maxLength={CATEGORY_NAME_MAX}
+                    aria-invalid={!ready}
+                    onChange={(event) => setName(event.target.value)}
+                  />
                 </div>
               </PickRow>
               <PickRow label="Address part" value={<RowText>{savedSlug}</RowText>}>
@@ -597,12 +617,16 @@ function CategoryRecord({
                 empty={!description.trim()}
               >
                 <div className="grid gap-2">
-                  <FieldLabel htmlFor="category-description" hint="Shown at the top of the category's public page. Optional.">
-                    Page description
-                  </FieldLabel>
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel htmlFor="category-description" hint="Shown at the top of the category's public page. Optional.">
+                      Page description
+                    </FieldLabel>
+                    <CharacterCount value={description} max={CATEGORY_DESCRIPTION_MAX} />
+                  </div>
                   <Textarea
                     id="category-description"
                     rows={4}
+                    maxLength={CATEGORY_DESCRIPTION_MAX}
                     value={description}
                     className="resize-none"
                     onChange={(event) => setDescription(event.target.value)}

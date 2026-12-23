@@ -1,4 +1,5 @@
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
+import { DAY_MS } from "@/lib/format/format-time"
 
 /**
  * What the apply form on a job's page asks for, and the stages an employer
@@ -13,6 +14,15 @@ export const APPLICANT_ANSWER_MAX = 1000
 
 /** Tyler, 21 Dec 2026: "90 days" after the job closes. */
 export const APPLICATION_KEEP_DAYS = 90
+
+/**
+ * When an application to a closed job is deleted: the moment the background
+ * step's cutoff passes it (`forgetOldApplications` in
+ * `src/server/jobs/applications.ts`), said as a day on the record's footer.
+ */
+export function applicationDeletedOn(jobClosedAt: Date | string): Date {
+  return new Date(new Date(jobClosedAt).getTime() + APPLICATION_KEEP_DAYS * DAY_MS)
+}
 
 /** The hidden box a person never sees. A bot fills every box it finds. */
 export const APPLY_TRAP = "homepage"

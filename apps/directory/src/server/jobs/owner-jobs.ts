@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util"
 
-import { and, count, desc, eq, inArray, isNotNull } from "drizzle-orm"
+import { and, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm"
 
 import type { Stage } from "@/lib/jobs/application-fields"
 import { copyOfDetails, type JobCloseReason, type JobDetails, type JobStatus } from "@/lib/jobs/job-fields"
@@ -8,7 +8,7 @@ import { enforceRateLimit, RateLimitError } from "@/server/auth/rate-limit"
 import { now, uuid } from "@/server/auth/security"
 import { readPageVisibility } from "@/server/content/pages"
 import { db, type CustomShellDb } from "@/server/db"
-import { releaseAddress } from "@/server/directory/old-addresses"
+import { forgetAddressesOf, releaseAddress } from "@/server/directory/old-addresses"
 import { directoryClaims, directoryListings } from "@/server/directory/schema"
 import { applicationsForJob, findApplication, markNotAFit, setApplicationsStage } from "@/server/jobs/applications"
 import { mailJobDecision, type SendJobMail } from "@/server/jobs/job-mail"
@@ -313,6 +313,43 @@ export async function postOwnerJobAgain(
     { ...details, startDate: details.startDate && details.startDate >= today ? details.startDate : null },
     database
   )
+}
+
+/**
+ * "Withdraw" (polish/16, Part 3): the owner takes back what still waits for
+ * the admin, as they can with an event. A new job that waits is deleted, and
+ * a change that waits beside a live job is deleted while the live job stays
+ * as it was. Anything the admin has already answered is not touched, so an
+ * approval and a withdraw at the same moment never both happen.
+ */
+export async function withdrawOwnerJob(
+  userId: string,
+  jobId: string,
+  database: CustomShellDb = db
+): Promise<{ withdrawn: true } | { withdrawn: false; problem: string }> {
+  const found = await ownersJob(userId, jobId, database)
+  if (!found) return { withdrawn: false, problem: NOT_YOURS }
+  const { job } = found
+  const waiting = and(eq(siteJobs.status, "waiting"), eq(siteJobs.ownerUserId, userId))
+  if (job.status === "waiting") {
+    const gone = await database.transaction(async (tx) => {
+      const deleted = await tx
+        .delete(siteJobs)
+        .where(and(eq(siteJobs.id, job.id), isNull(siteJobs.changesJobId), waiting))
+        .returning({ slug: siteJobs.slug })
+      await forgetAddressesOf(tx, job.workspaceId, "job", deleted.map((row) => row.slug).filter(Boolean))
+      return deleted.length > 0
+    })
+    return gone ? { withdrawn: true } : { withdrawn: false, problem: JOB_ERRORS.dealtWith }
+  }
+  if (job.status === "open") {
+    const deleted = await database
+      .delete(siteJobs)
+      .where(and(eq(siteJobs.changesJobId, job.id), waiting))
+      .returning({ id: siteJobs.id })
+    return deleted.length ? { withdrawn: true } : { withdrawn: false, problem: JOB_ERRORS.dealtWith }
+  }
+  return { withdrawn: false, problem: "Only a job or a change that is still waiting for the admin can be withdrawn." }
 }
 
 // ---------------------------------------------------------------------------

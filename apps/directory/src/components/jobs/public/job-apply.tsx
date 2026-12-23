@@ -3,6 +3,7 @@ import { ExternalLinkIcon, Loader2Icon, PaperclipIcon } from "lucide-react"
 
 import { FieldProblem } from "@/components/directory/public/field-problem"
 import { AskAboutJob } from "@/components/jobs/public/ask-about-job"
+import { CharacterCount } from "@/components/shared/character-count"
 import { HumanCheck, type HumanCheckHandle } from "@/components/shell/human-check"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -83,8 +84,10 @@ export function JobApply({
             onSent={setSent}
           />
         )}
-        {ask}
       </CardContent>
+      {/* A full-width line under the card's content, as a listing's
+          "Message the owner" is: it lights up across the whole card. */}
+      <div className="grid grid-cols-[minmax(0,1fr)]">{ask}</div>
     </Card>
   )
 }
@@ -104,12 +107,18 @@ function ApplyForm({
   const [resume, setResume] = React.useState<File | null>(null)
   const [trap, setTrap] = React.useState("")
   const [tried, setTried] = React.useState(false)
+  /** The boxes left at least once: each is checked as it is left, and all of them on Send. */
+  const [left, setLeft] = React.useState<ReadonlySet<string>>(new Set())
   /** What the server said about a box, until that box is typed in again. */
   const [refused, setRefused] = React.useState<ApplicationProblems>({})
   const [sending, setSending] = React.useState(false)
   const humanCheck = React.useRef<HumanCheckHandle>(null)
 
-  const problems = tried ? { ...applicationProblems(values, job), ...refused } : {}
+  const checked = applicationProblems(values, job)
+  const problems: ApplicationProblems = {
+    ...Object.fromEntries(Object.entries(checked).filter(([name]) => tried || left.has(name))),
+    ...refused,
+  }
   const set = (box: keyof ApplicationInput) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { value } = event.target
     setValues((was) => ({ ...was, [box]: value }))
@@ -120,6 +129,7 @@ function ApplyForm({
     value: values[name],
     disabled: sending,
     onChange: set(name),
+    onBlur: () => setLeft((was) => (was.has(name) ? was : new Set(was).add(name))),
     "aria-invalid": Boolean(problems[name]),
     "aria-describedby": problems[name] ? `apply-${name}-problem` : undefined,
   })
@@ -191,7 +201,10 @@ function ApplyForm({
         <FieldProblem id="apply-email" problem={problems.email ?? null} />
       </div>
       <div className="grid gap-2">
-        <FieldLabel htmlFor="apply-note">Note</FieldLabel>
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel htmlFor="apply-note">Note (optional)</FieldLabel>
+          <CharacterCount value={values.note} max={APPLICANT_NOTE_MAX} />
+        </div>
         <Textarea
           id="apply-note"
           rows={3}
@@ -203,9 +216,12 @@ function ApplyForm({
       </div>
       {job.question ? (
         <div className="relative grid gap-2">
-          <FieldLabel htmlFor="apply-answer">
-            {job.questionRequired ? job.question : `${job.question} (optional)`}
-          </FieldLabel>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel htmlFor="apply-answer">
+              {job.questionRequired ? job.question : `${job.question} (optional)`}
+            </FieldLabel>
+            <CharacterCount value={values.answer} max={APPLICANT_ANSWER_MAX} />
+          </div>
           <Input {...box("answer")} maxLength={APPLICANT_ANSWER_MAX} />
           <FieldProblem id="apply-answer" problem={problems.answer ?? null} />
         </div>

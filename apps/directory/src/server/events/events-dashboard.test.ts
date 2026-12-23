@@ -110,6 +110,15 @@ describe("the Sign-ups row", () => {
     expect(await read("all", "nobody")).toEqual([])
   })
 
+  it("says when the event is over, and carries the event's question", async () => {
+    const one = await event("Trivia night", "2099-05-01", { takesSignUps: true, signUpQuestion: "Team name?" })
+    await signUpForEvent(siteId, one.id, { name: "Sam", email: "sam@example.com", answer: "Quizzards" }, { ip: "10.0.0.1" }, database)
+    const read = (at?: Date) => listAllSignUps(siteId, { who: "all", limit: 50, offset: 0 }, database, at).then((found) => found.rows[0]!)
+    expect(await read()).toMatchObject({ over: false, question: "Team name?", answer: "Quizzards" })
+    // The next morning in Toronto: the night is over.
+    expect((await read(new Date("2099-05-02T14:00:00Z"))).over).toBe(true)
+  })
+
   it("never shows another site's sign-ups", async () => {
     const mine = await event("Mine", "2099-05-01", { takesSignUps: true })
     await signUpForEvent(siteId, mine.id, { name: "Sam", email: "sam@example.com" }, { ip: "10.0.0.1" }, database)
