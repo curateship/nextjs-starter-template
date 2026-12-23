@@ -66,6 +66,13 @@ export const NUMBER_STATUS_LABELS: Record<NumberStatus, string> = {
   ending: "Not renewing",
 }
 
+/** Said wherever a cancel went through and the service did not confirm the money. */
+export function refundNotConfirmedWords(services: readonly NumberService[]): string {
+  const names = [...new Set(services)].map((service) => NUMBER_SERVICE_NAMES[service])
+  const forHowMany = services.length > 1 ? ` for ${services.length} numbers` : ""
+  return `${names.join(" and ")} did not say the money went back${forHowMany}. Check ${names.length > 1 ? "their balances" : "its balance"}.`
+}
+
 /** Whether the service still answers texts to it. */
 export function numberIsLive(status: NumberStatus): boolean {
   return status === "waiting" || status === "active" || status === "ending"

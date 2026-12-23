@@ -531,7 +531,7 @@ export function AccountsSection({
       ) : null}
       {!page ? (
         <div className="px-6 py-3">
-          <LoadingRow label="Reading the retired accounts…" />
+          <LoadingRow label="Reading the retired accounts" />
         </div>
       ) : (
         // A double click on a Reddit account goes into its comments on Sent (Features task Part 5).

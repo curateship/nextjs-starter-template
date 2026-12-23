@@ -216,7 +216,7 @@ export function ArchiveItemPanel({
           </div>
         ) : !shown ? (
           <div className="p-3.75">
-            <LoadingRow label="Opening the item…" />
+            <LoadingRow label="Opening the item" />
           </div>
         ) : (
           // The panel's gutter, so its cards reach the panel's edges when Panel cards are set to edge to edge

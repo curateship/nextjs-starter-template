@@ -11,6 +11,7 @@ import { CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { FilterPick } from "@/components/dashboard-page/filter-pick"
+import { StopRenewingDialog } from "@/components/phone-numbers/stop-renewing-dialog"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
@@ -29,6 +30,7 @@ import {
 } from "@/lib/api/phone-numbers"
 import { bannedOnWords } from "@/lib/bans/options"
 import { describeBulkResult } from "@/lib/format/bulk-result"
+import { formatDate } from "@/lib/format/format-time"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
@@ -40,10 +42,14 @@ import {
   NUMBER_SERVICES,
   NUMBER_STATUS_LABELS,
   numberWords,
+  refundNotConfirmedWords,
 } from "@/lib/phone-numbers/options"
 import { NETWORK_NAMES, NETWORKS } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+
+/** How often the list is read again while a number waits for its code. The server asks the service itself. */
+const POLL_MS = 5_000
 
 type Column = "number" | "country" | "service" | "kind" | "accounts" | "banned" | "renews"
 
@@ -74,7 +80,7 @@ function compare(a: NumberView, b: NumberView, column: Column): number {
 /** When a rental renews or ends, in the table's words; empty for a one-time number. */
 function renewsWords(number: NumberView): string {
   if (number.kind !== "rented") return ""
-  const day = number.endsAt ? new Date(number.endsAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""
+  const day = number.endsAt ? formatDate(number.endsAt) : ""
   if (number.status === "active") return day ? `Renews ${day}` : "Renews monthly"
   if (number.status === "ending") return day ? `Ends ${day}, not renewing` : "Not renewing"
   return "Ended"
@@ -121,6 +127,13 @@ export function NumbersSection({
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [busy, setBusy] = React.useState(false)
+  // The rentals Stop renewing was clicked for, and whether from the ticks.
+  const [stopping, setStopping] = React.useState<{ numbers: NumberView[]; ticked: boolean } | null>(null)
+  const [stopOpen, setStopOpen] = React.useState(false)
+  const askStop = (numbers: NumberView[], ticked: boolean) => {
+    setStopping({ numbers, ticked })
+    setStopOpen(true)
+  }
 
   const refresh = React.useCallback(async () => {
     try {
@@ -131,6 +144,25 @@ export function NumbersSection({
       setError(getNumbersErrorMessage(failure))
     }
   }, [router, setPage])
+
+  // While a number waits, its code shows here with no reload. A read that fails keeps the list and tries again.
+  const waiting = page.numbers.some((number) => number.status === "waiting")
+  React.useEffect(() => {
+    if (!waiting) return
+    let live = true
+    const timer = setInterval(() => {
+      loadNumbersPage().then(
+        (next) => {
+          if (live) setPage(next)
+        },
+        () => undefined
+      )
+    }, POLL_MS)
+    return () => {
+      live = false
+      clearInterval(timer)
+    }
+  }, [waiting, setPage])
 
   const rows = React.useMemo(() => {
     const needle = q.replace(/[^\p{L}\p{N}_]/gu, "").toLowerCase()
@@ -183,18 +215,21 @@ export function NumbersSection({
     try {
       const result = await actOnTickedNumbers(selectedIds, action)
       selection.clear()
-      if (result.skipped.length) {
-        showErrorToast(
-          describeBulkResult({
-            done: result.completed.length,
-            kept: result.skipped.length,
-            one: "number",
-            many: "numbers",
-            verb: action === "stop" ? "stopped renewing" : "cancelled",
-            keptReason: action === "stop" ? "not a rental that renews" : "not waiting for a code",
-          })
-        )
-      }
+      const unconfirmed = page.numbers.filter((number) => result.unconfirmed.includes(number.id)).map((number) => number.service)
+      const said = [
+        result.skipped.length
+          ? describeBulkResult({
+              done: result.completed.length,
+              kept: result.skipped.length,
+              one: "number",
+              many: "numbers",
+              verb: action === "stop" ? "stopped renewing" : "cancelled",
+              keptReason: action === "stop" ? "not a rental that renews" : "not waiting for a code",
+            })
+          : "",
+        unconfirmed.length ? refundNotConfirmedWords(unconfirmed) : "",
+      ].filter(Boolean)
+      if (said.length) showErrorToast(said.join(" "))
       await refresh()
     } catch (failure) {
       showErrorToast(getNumbersErrorMessage(failure))
@@ -212,13 +247,36 @@ export function NumbersSection({
     }
   }
 
+  async function cancel(number: NumberView) {
+    const { refunded } = await cancelNumber(number.id)
+    if (!refunded) showErrorToast(refundNotConfirmedWords([number.service]))
+  }
+
+  /** Every ticked rental that renews is asked about; with none ticked, the answer says why nothing stopped. */
+  function askStopTicked() {
+    const numbers = page.numbers.filter((number) => selection.selected.has(number.id) && number.kind === "rented" && number.status === "active")
+    if (numbers.length) askStop(numbers, true)
+    else void bulk("stop")
+  }
+
+  async function stop() {
+    if (!stopping) return
+    if (stopping.ticked) await bulk("stop")
+    else {
+      setBusy(true)
+      await run(() => stopRenewingNumber(stopping.numbers[0].id))
+      setBusy(false)
+    }
+    setStopOpen(false)
+  }
+
   /** What a number can do, for its right-click menu and its ⋮ on the right. */
   const actionsFor = (number: NumberView): RowMenuItem[] => [
     ...(number.status === "waiting"
-      ? [{ label: "Cancel", icon: <CircleXIcon className="size-4" />, onSelect: () => run(() => cancelNumber(number.id)) }]
+      ? [{ label: "Cancel", icon: <CircleXIcon className="size-4" />, onSelect: () => run(() => cancel(number)) }]
       : []),
     ...(number.kind === "rented" && number.status === "active"
-      ? [{ label: "Stop renewing", icon: <TimerOffIcon className="size-4" />, onSelect: () => run(() => stopRenewingNumber(number.id)) }]
+      ? [{ label: "Stop renewing", icon: <TimerOffIcon className="size-4" />, onSelect: () => askStop([number], false) }]
       : []),
   ]
 
@@ -242,7 +300,7 @@ export function NumbersSection({
                   <SelectedMenuRow
                     onClick={() => {
                       menu.close()
-                      void bulk("stop")
+                      askStopTicked()
                     }}
                   >
                     <TimerOffIcon className="size-4 text-muted-foreground" />
@@ -356,8 +414,8 @@ export function NumbersSection({
               <EmptyLine
                 line={
                   noKeys
-                    ? "No number bought yet. Paste a TextVerified or SMSPool key in Settings, Numbers, then press Get a number on an account's right panel."
-                    : "No number bought yet. Press Get a number on an account's right panel, or when you add an account, and it shows here."
+                    ? "No number bought yet. Paste a TextVerified or SMSPool key in Settings, Numbers, then click Get a number on an account's right panel."
+                    : "No number bought yet. Click Get a number on an account's right panel, or when you add an account, and it shows here."
                 }
                 action={
                   <EmptyLineButton
@@ -409,7 +467,7 @@ export function NumbersSection({
                 </span>
               </TableCell>
               <TableCell column="meta" className="hidden max-w-56 md:hidden @3xl:table-cell">
-                <span className={banned ? "block truncate text-sm text-destructive" : "block truncate text-sm text-muted-foreground"}>{banned || "Nothing"}</span>
+                <span className={banned ? "block truncate text-sm text-destructive" : "block truncate text-sm text-muted-foreground"}>{banned || "None"}</span>
               </TableCell>
               <TableCell column="preview" className="hidden md:hidden @6xl:table-cell">
                 <span className="block text-sm whitespace-nowrap text-muted-foreground">{renewsWords(number)}</span>
@@ -452,7 +510,9 @@ export function NumbersSection({
         />
       ),
     },
-    windows: null,
+    windows: (
+      <StopRenewingDialog open={stopOpen} numbers={stopping?.numbers ?? []} loading={busy} onClose={() => setStopOpen(false)} onConfirm={() => void stop()} />
+    ),
   })
 }
 

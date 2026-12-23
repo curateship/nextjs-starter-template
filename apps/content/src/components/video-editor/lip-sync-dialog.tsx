@@ -172,7 +172,7 @@ export function LipSyncDialog({ clip, onClose }: { clip: EditorClip; onClose: ()
             </CardHeader>
             <CardContent className="grid gap-4">
               {!loaded ? (
-                <LoadingRow label="Checking for an earlier try…" />
+                <LoadingRow label="Checking for an earlier try" />
               ) : working ? (
                 <LoadingRow label="Sync Labs is matching the lips. This takes a minute or more; you can close this and come back." />
               ) : voices.length === 0 ? (

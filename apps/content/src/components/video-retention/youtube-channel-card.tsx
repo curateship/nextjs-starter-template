@@ -223,7 +223,7 @@ export function YoutubeChannelCard() {
             }}
           />
         ) : !status ? (
-          <LoadingRow label="Checking the YouTube channel…" />
+          <LoadingRow label="Checking the YouTube channel" />
         ) : (
           <div className="grid gap-4">
             <p className="text-sm text-muted-foreground" role="status">

@@ -180,7 +180,7 @@ export function ClipPreviewSettings() {
           }}
         />
       ) : !draft ? (
-        <LoadingRow label="Reading the Clip preview recipe…" />
+        <LoadingRow label="Reading the Clip preview recipe" />
       ) : (
         <div className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-3">

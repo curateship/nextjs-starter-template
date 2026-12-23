@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { countryName } from "@/lib/account-emails/mailbox"
 import type { NumberAccount, NumberView } from "@/lib/api/phone-numbers"
 import { appName, bannedOnWords } from "@/lib/bans/options"
-import { formatTimeAgo } from "@/lib/format/format-time"
+import { formatDate, formatTimeAgo } from "@/lib/format/format-time"
 import {
   dollars,
   NUMBER_APP_LABELS,
@@ -26,8 +26,6 @@ import { handleWords, isNetwork } from "@/lib/social/networks"
 import { cn } from "@/lib/utils"
 
 const STATE_WORDS: Record<NumberAccount["state"], string> = { in_use: "In use", banned: "Banned", retired: "Retired" }
-
-const dayWords = (at: Date | string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
 /**
  * One phone number on the right of Anti Detect's Numbers
@@ -88,13 +86,22 @@ export function NumberRecord({ number, actions }: { number: NumberView; actions:
               <DetailRow label="Bought for" value={number.apps.map((app) => NUMBER_APP_LABELS[app]).join(", ") || "Nothing yet"} />
               <DetailRow label={number.kind === "rented" ? "Paid so far" : "Cost"} value={dollars(number.costCents)} />
               {number.kind === "rented" && number.endsAt ? (
-                <DetailRow label={number.status === "active" ? "Renews" : "Ends"} value={dayWords(number.endsAt)} />
+                <DetailRow label={number.status === "active" ? "Renews" : "Ends"} value={formatDate(number.endsAt)} />
               ) : null}
               <DetailRow
                 label="Last code"
-                value={number.lastCode ? `${number.lastCode}${number.lastCodeAt ? `, ${formatTimeAgo(new Date(number.lastCodeAt))}` : ""}` : "None yet"}
+                value={
+                  number.lastCode ? (
+                    <span className="flex items-center gap-1">
+                      {`${number.lastCode}${number.lastCodeAt ? `, ${formatTimeAgo(new Date(number.lastCodeAt))}` : ""}`}
+                      <CopyIconButton text={number.lastCode} label="Copy the code" failed="This browser would not copy. Select the code and copy it by hand." />
+                    </span>
+                  ) : (
+                    "None yet"
+                  )
+                }
               />
-              <DetailRow label="Bought" value={dayWords(number.createdAt)} />
+              <DetailRow label="Bought" value={formatDate(number.createdAt)} />
             </DetailRows>
             <DetailNote>
               Paid from your {NUMBER_SERVICE_NAMES[number.service]} balance.{" "}

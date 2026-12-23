@@ -80,7 +80,7 @@ function StorageSettings() {
             }}
           />
         ) : !summary ? (
-          <LoadingRow label="Adding up the copies…" />
+          <LoadingRow label="Adding up the copies" />
         ) : (
           <div className="grid gap-4">
             <dl className="grid gap-2 text-sm">

@@ -140,7 +140,7 @@ function ArchivePicker({
               {error ? (
                 <ErrorRow message={error} onRetry={() => setReloads((count) => count + 1)} />
               ) : !answer ? (
-                <LoadingRow label="Opening the project…" />
+                <LoadingRow label="Opening the project" />
               ) : !answer.items.length ? (
                 <p className="text-sm text-muted-foreground">Nothing finished in this project can go on {NETWORK_NAMES[network]} yet.</p>
               ) : (

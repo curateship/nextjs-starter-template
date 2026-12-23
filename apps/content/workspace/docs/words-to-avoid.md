@@ -37,6 +37,8 @@ phrase a line. It saves as it is typed.
 - **Once saved, the list is exactly what is in the box.** An emptied one stays
   empty and marks nothing.
 - **The limits** are the Banned words' own: 200 words, 60 characters each.
+  Leaving the box with a list that breaks one says why under it, and the
+  reason stays until the list is right. Nothing is saved until then.
 
 **Not the Banned words.** Those, in Settings → Scripts, are only for a script
 an AI voice reads out ([script-check.md](script-check.md)).

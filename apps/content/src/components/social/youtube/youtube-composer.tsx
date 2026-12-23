@@ -455,7 +455,7 @@ export function YoutubeComposer({
               }}
             />
           ) : lookingForLongVideo ? (
-            <LoadingRow label="Looking for the long video…" />
+            <LoadingRow label="Looking for the long video" />
           ) : null}
           {longVideo?.longVideo && !longVideo.post ? (
             <p className="text-xs text-muted-foreground">

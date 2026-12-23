@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Loader2Icon, RotateCwIcon } from "lucide-react"
+import { Loader2Icon, PlusIcon, RotateCwIcon } from "lucide-react"
 
 import { ProxyGradeBadge } from "@/components/browser/proxy-grade-badge"
 import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -12,8 +12,9 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { countryName } from "@/lib/account-emails/mailbox"
 import { EMAIL_PROVIDER_NAMES, EMAIL_PROVIDERS, isSignUpNetwork, providerNote, SIGN_UP_NETWORKS, type SignUpNetwork } from "@/lib/account-emails/tasks"
-import { getProfileErrorMessage, profileJob } from "@/lib/api/browser/profiles"
+import { getProfileErrorMessage, profileJob, type ProfileRow } from "@/lib/api/browser/profiles"
 import { checkProfile, mailboxErrorMessage, makeEmail, type ProfileCheck } from "@/lib/api/mailboxes"
+import { GRADE_WORDS } from "@/lib/browser/proxy-quality"
 import { NETWORK_NAMES } from "@/lib/social/networks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -27,18 +28,28 @@ const LATER = "later"
  * is off are said in amber and stop nothing, and a refusal is said in red.
  * The button then opens the provider's own sign-up page in that profile.
  *
+ * The list names each profile's proxy grade from its last test, and which hold
+ * an email already. The check after a pick is the one that decides. With no
+ * profile at all there is only the way to make one.
+ *
  * Drawn only while it is open, so each opening starts afresh.
  */
 export function MakeEmailDialog({
   profiles,
+  withEmail,
   profileId,
   onClose,
+  onNewProfile,
   onStarted,
 }: {
-  profiles: readonly { id: string; name: string }[]
+  profiles: readonly Pick<ProfileRow, "id" | "name" | "proxy">[]
+  /** The profiles an email was made on or seen signed in on. */
+  withEmail: ReadonlySet<string>
   /** The profile it was started from, or none from the Emails list. */
   profileId?: string
   onClose: () => void
+  /** Opens Profiles' New profile, when there is none to make an email in. */
+  onNewProfile: () => void
   /** The sign-up page is on its way in this profile's browser. */
   onStarted: (profileId: string) => void
 }) {
@@ -47,6 +58,7 @@ export function MakeEmailDialog({
   const [network, setNetwork] = React.useState<SignUpNetwork | typeof LATER>(LATER)
   const [invalid, setInvalid] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
+  const [restarting, setRestarting] = React.useState(false)
   const [restarted, setRestarted] = React.useState(false)
   const [tries, setTries] = React.useState(0)
   // Kept with what it was asked for, so one profile's answer never shows for another.
@@ -88,15 +100,42 @@ export function MakeEmailDialog({
   }
 
   async function restart() {
+    setRestarting(true)
     try {
       await profileJob(picked, "restart")
       setRestarted(true)
     } catch (failure) {
       showErrorToast(getProfileErrorMessage(failure))
+    } finally {
+      setRestarting(false)
     }
   }
 
   const note = network === LATER ? null : providerNote(network)
+
+  if (!profiles.length) {
+    return (
+      <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+        <DialogContent variant="admin">
+          <DialogHeader>
+            <DialogTitle>Make an email</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            <DialogDescription>Make a browser profile first. The email is made in the profile&apos;s own browser, through its proxy.</DialogDescription>
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={onNewProfile}>
+              <PlusIcon />
+              New profile
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    )
+  }
 
   return (
     <Dialog open onOpenChange={(open) => (open || busy ? undefined : onClose())}>
@@ -132,12 +171,13 @@ export function MakeEmailDialog({
                       }}
                     >
                       <SelectTrigger id="make-email-profile" aria-invalid={invalid || undefined} className="w-full sm:w-fit sm:min-w-64">
-                        <SelectValue placeholder={profiles.length ? "Pick a profile" : "No browser profiles yet"} />
+                        <SelectValue placeholder="Pick a profile" />
                       </SelectTrigger>
                       <SelectContent>
                         {profiles.map((profile) => (
                           <SelectItem key={profile.id} value={profile.id}>
                             {profile.name}
+                            <span className="text-muted-foreground"> · {profileFacts(profile, withEmail.has(profile.id))}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -188,7 +228,7 @@ export function MakeEmailDialog({
                     ) : current.error ? (
                       <ErrorRow message={current.error} onRetry={() => setTries((count) => count + 1)} />
                     ) : current.check ? (
-                      <CheckFacts check={current.check} restarted={restarted} onRestart={() => void restart()} />
+                      <CheckFacts check={current.check} restarting={restarting} restarted={restarted} onRestart={() => void restart()} />
                     ) : null}
                   </CardContent>
                 </Card>
@@ -210,7 +250,13 @@ export function MakeEmailDialog({
   )
 }
 
-function CheckFacts({ check, restarted, onRestart }: { check: ProfileCheck; restarted: boolean; onRestart: () => void }) {
+/** "Good · Has an email": its proxy's grade as last tested, and whether it holds a mailbox. */
+function profileFacts(profile: Pick<ProfileRow, "proxy">, hasEmail: boolean): string {
+  const grade = !profile.proxy ? "No proxy" : profile.proxy.grade ? GRADE_WORDS[profile.proxy.grade] : "Not checked"
+  return hasEmail ? `${grade} · Has an email` : grade
+}
+
+function CheckFacts({ check, restarting, restarted, onRestart }: { check: ProfileCheck; restarting: boolean; restarted: boolean; onRestart: () => void }) {
   return (
     <>
       {check.proxy ? (
@@ -237,8 +283,8 @@ function CheckFacts({ check, restarted, onRestart }: { check: ProfileCheck; rest
                 {line}
               </p>
             ))}
-            <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={onRestart}>
-              <RotateCwIcon />
+            <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={restarting} onClick={onRestart}>
+              {restarting ? <Loader2Icon className="animate-spin" /> : <RotateCwIcon />}
               Restart the browser
             </Button>
           </>

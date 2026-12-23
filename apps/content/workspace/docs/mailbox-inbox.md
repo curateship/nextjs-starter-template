@@ -65,9 +65,17 @@ on the right, and the back arrow brings the list back.
   pictures and links are never loaded or drawn, because loading a picture
   tells the sender that the mail was opened, and from where.
 - **Opening a message marks it read** at Gmail or Outlook, as it would for
-  you.
+  you, so its blue dot goes at once. One that failed to open keeps its dot.
+- **Going back** is the arrow or Escape. The list is where you left it, with
+  that message's row marked.
+- **A message can be in the address,** `&message=<key>`. A Newest mail row
+  opens it that way. One clicked in the inbox is not in the address.
+- **While it waits,** a message, a search and a read each say that the browser
+  opens first when it is shut, which takes a minute or two.
 - **Search** runs the provider's own search when you hit Enter, because every
-  search is a trip through the browser. Results are shown and never saved.
+  search is a trip through the browser. Until then a line says 'Press Enter to
+  search for "reddit"'. Results are shown and never saved. Read now with a
+  search showing runs that search again, and leaves the newest mail alone.
   Clearing the box, or Escape, goes back to the newest mail.
 
 ## What the mail says
@@ -78,8 +86,8 @@ browser profiles. Accounts on phones are left alone until Tyler decides about
 them. Their networks still show under Found in the mailbox.
 
 - **Codes:** Reddit, X, Medium, YouTube (Google) and LinkedIn. A code from the
-  last 15 minutes shows on the account's **Emailed code** card and rings the
-  bell. It is typed for you only where a page is waiting for one. A "Confirm
+  last 15 minutes shows on the account's **Emailed code** card, which counts
+  down ("Shows for 12 more minutes") and goes at zero, and rings the bell. It is typed for you only where a page is waiting for one. A "Confirm
   it's you" page asks for a read of the mailbox by itself, up to three times.
 - **Type the code**, over any profile's open browser, types the newest code
   from that profile's mailboxes, or from the number of its sign-up, where the
@@ -91,7 +99,9 @@ them. Their networks still show under Found in the mailbox.
 - **Confirm links** open by themselves when the email has an account on that
   network, the mail is under a day old and the link goes to the network's own
   site. The account's History says Email confirmed. Any other waits under
-  **Links to confirm** with Open. Adding the account later opens it.
+  **Links to confirm** with Open and the only sites it may open on, "Opens only
+  on medium.com". The link itself is never kept, so its exact address is not
+  shown. Adding the account later opens it.
   An email about deleting, closing or deactivating an account is never taken
   for one, and the browser skips a link whose words or address say so. A link
   whose job was taken off the queue gets its Open button back within ten
@@ -106,12 +116,24 @@ them. Their networks still show under Found in the mailbox.
 
 ## Where else it shows
 
-- **Emails' New mail column:** the unread count of the last read. Its tooltip
-  says when that was. It is the first column to go as the middle narrows.
+- **Emails' New mail column:** the unread count of the last read, or None.
+  "Read failed" in red when the last read did not work, "Can't be read" for a
+  provider that is not Gmail or Outlook, and "Not read" before the first read.
+  Its tooltip says when it was read, or why it was not. It is the first column
+  to go as the middle narrows.
+- **The Mailbox card** on an email's right panel: the last read, the profile it
+  is read in, which opens that profile, Show inbox, Open mailbox and Read now.
 - **Newest mail,** at the top of a profile's right panel while its browser
-  shows: the three newest messages and Read now.
+  shows: the three newest messages and Read now. A message opens in the inbox.
+  "No mail" means the mailbox was read and is empty.
+- **A profile's Email card** says "Signed out" in red beside a mailbox that was
+  signed out the last time this profile looked.
 - **Mail waiting,** a widget offered in Overview's ⋮: each mailbox with a
-  code, a ban email or a warning in the last day.
+  code, a ban email or a warning in the last day. A click opens its inbox. It
+  reads itself again every 30 seconds, and a read that fails keeps the list and
+  says nothing.
+- **Is it a ban?** in Waiting on you has **Read the email** when the question
+  came from an email. It opens that inbox, which holds the newest 50 messages.
 
 ## What is kept, and how
 

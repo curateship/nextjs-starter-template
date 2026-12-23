@@ -111,7 +111,7 @@ export function PhoneUploadDialog({ onClose }: { onClose: () => void }) {
               {failed ? (
                 <ErrorRow message="The code could not be made." onRetry={newCode} />
               ) : !link ? (
-                <LoadingRow label="Making a code…" />
+                <LoadingRow label="Making a code" />
               ) : status.state === "ended" && status.files === 0 ? (
                 <div className="grid justify-items-center gap-2 text-center">
                   <p className="text-sm text-muted-foreground">

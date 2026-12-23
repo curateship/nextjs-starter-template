@@ -29,6 +29,23 @@ export function isFree(email: Pick<EmailView, "accounts">): boolean {
   return email.accounts.length === 0
 }
 
+/**
+ * The profiles a mailbox can be opened in, the one it was made on first, in
+ * the words a menu shows. Two profiles can share a name, so a repeat is numbered.
+ */
+export function mailboxPlaces(email: EmailView): Array<{ id: string; words: string }> {
+  return email.mailboxProfiles.map((profile, index, all) => {
+    const before = all.slice(0, index).filter((one) => one.name === profile.name).length
+    const name = before ? `${profile.name} (${before + 1})` : profile.name
+    return { id: profile.id, words: profile.id === email.made?.profileId ? `${name}, where it was made` : name }
+  })
+}
+
+/** Every profile a mailbox was made on or seen signed in on. */
+export function profilesWithEmail(emails: readonly EmailView[]): ReadonlySet<string> {
+  return new Set(emails.flatMap((email) => email.mailboxProfiles.map((profile) => profile.id)))
+}
+
 export function emailInState(email: EmailView, state: EmailState): boolean {
   switch (state) {
     case "banned":

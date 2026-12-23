@@ -72,8 +72,12 @@ Tyler, 22 Dec 2026: "the email creation and social creation must be
 consistence with its IP".
 
 - **Where it starts:** Emails' New email, a profile's ⋮ or right-click menu,
-  or New email on a profile's Email card. Profiles' Filter has **Email: None**
-  for the profiles without one.
+  or Make an email on a profile's Email card. Profiles' Filter has **Email:
+  None** for the profiles without one. With no browser profile at all, the
+  window says to make one first, and its New profile button opens Profiles'.
+- **The list of profiles** names each one's proxy grade from its last test
+  (Good, Watch, Bad, Not checked or No proxy) and says "Has an email" for one
+  that holds a mailbox. The check after a pick is the one that decides.
 - **The check first:** the profile's proxy is tested again when its last test
   is over a day old. Good passes. Watch passes with its reasons in amber
   (Tyler: "Allowed, with warning"). Bad is refused, and so are a profile with
@@ -84,11 +88,12 @@ consistence with its IP".
   "Fix it button", and the restart does that job.
 - **The person signs up.** Content opens the page and never fills in Google's
   or Microsoft's form. A strip over the browser holds what is needed:
-  - **The password** Content made, behind its eye. **Type the password**
-    types it where the cursor is.
+  - **The password** Content made, behind its eye, with Copy once it shows.
+    **Type the password** types it where the cursor is.
   - **Phone number**, the [Get a number box](phone-numbers.md). The texted
-    code is never typed by itself here. The number becomes the email's
-    Recovery phone.
+    code is never typed by itself here. Once bought, the number takes the
+    button's words, and the code that comes shows beside it, each with Copy,
+    with the box shut. The number becomes the email's Recovery phone.
   - **Read the address**, once the mailbox is open. It is a button so that no
     tab opens by itself in the middle of a sign-up. It shows the address with
     **Save** (Tyler: "Read it, you confirm").
@@ -101,8 +106,14 @@ consistence with its IP".
 - **What it remembers:** the profile, the proxy, the proxy's outside address
   and the time, on the email as Made on and Made through, and as the first
   line of its History. An email typed in shows neither.
+- **Stop asks first** while a password would be lost with it: a sign-up with
+  no saved address, and a Change password. The question can show the password,
+  to copy it if the page already took it. Set recovery's Stop, and Done once
+  the address is saved, ask nothing.
 - **A sign-up left unfinished** goes after 24 hours with its password, and the
-  profile's History says so.
+  profile's History says so. Until then the profile's Email card says "A Gmail
+  sign-up is unfinished. Dropped in 9 hours." with Show browser. A new password
+  or recovery left unsaved says the same on the email's Sign-in card.
 - **YouTube needs a Google account:** Make an email and the add-account picker
   say so and list Gmail first. Outlook stays offered.
 
@@ -113,12 +124,17 @@ made on, else one it was seen signed in on. With none, it says to make or sign
 in to the mailbox in a browser profile first.
 
 - **Open mailbox:** the inbox in the profile's browser. An email on two
-  profiles asks which, the one it was made on first.
+  profiles asks which, the one it was made on first: a menu on the Mailbox
+  card, and a row for each profile in the ⋮ and the right-click menu.
 - **Change password:** the provider's password page, with a new password from
   Content. The old one stays until **Save it**.
 - **Set recovery:** the provider's recovery page. **Read them** reads the
   recovery email and phone off it, and Save fills both rows. A value the
   provider shows half hidden is not taken. Type that one in the ⋮.
+- **After either Save** the strip says what was saved and on which address,
+  until Done. That line is only on the open page: a reload shows no strip.
+- **The way back:** the browser opened from an email has **Back to the email**
+  as its arrow, after a reload too. The address holds it as `?fromEmail=<id>`.
 
 ## The list
 
@@ -129,7 +145,8 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
   marks), Banned on ("Reddit once, X twice", in red; "None" when none, as the
   other empty cells say),
   Last used (the newest post by any account on it) and New mail (unread at the
-  last read). Columns drop as the
+  last read; [the words it uses instead](mailbox-inbox.md#where-else-it-shows)).
+  Columns drop as the
   middle narrows; a narrow row keeps a red "Banned" chip.
 - **Chips beside the address:** Mailbox disabled, At risk, Young, Free, and its label.
   The address keeps room for about 12 letters beside them: Mailbox disabled
@@ -145,7 +162,8 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
 - **The ⋮:** Folders and labels, the emails' own, apart from the profiles'.
 - **Projects block:** a project picked shows only the emails its accounts
   use, and each project's row counts them.
-- **Empty:** "No email saved yet", with New email under it.
+- **Empty:** "No email saved yet", with New email under it. The line names both
+  ways: type an address in, or Make an email in a browser profile.
 
 ## An email on the right
 
@@ -153,7 +171,7 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
   and the ⋮. The ⋮'s General tab: Address; Recovery email and Recovery
   phone; Password and Authenticator (each "Stored" or "Saved" once kept, and
   emptied after a save); Folder, Label and Tags; Remove the password or the
-  authenticator; Mark as disabled or Mark as working; Delete in red.
+  authenticator, each asking first because it cannot be undone; Mark as disabled or Mark as working; Delete in red.
 - **Accounts:** every account on it, banned and retired ones too, because a
   retired account leaves every other list. Each shows its network, its
   handle, its project, Important where it is, why it was retired or stopped,
@@ -166,8 +184,9 @@ Bans, with its count. Every list is drawn the way the dashboard's others are.
   Projects dashboard.
 - **What to watch:** Banned on, how many bans were recorded and not counted,
   when it was added, where it was made, then every warning in amber.
-- **Sign-in:** the password behind the eye, the authenticator's current code
-  (read again when it runs out), and whether the inbox reader can read it.
+- **Sign-in:** the password behind the eye, with Copy once it shows; the
+  authenticator's current code with Copy and its seconds counting down (read
+  again when it runs out); and what the inbox reader reads there.
 - **Linked emails:** its recovery email and phone, and every saved email tied
   to it through either, both ways, with "Banned" beside one that is.
 - **Signed in on:** each browser profile the mailbox was seen open in.
