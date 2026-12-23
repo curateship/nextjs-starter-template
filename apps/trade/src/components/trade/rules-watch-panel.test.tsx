@@ -136,7 +136,9 @@ it("sums the switched-on rules up in the chart card, and folds from its title", 
   expect(card.querySelector('[role="checkbox"], input[type="checkbox"]')).not.toBeNull()
 
   // The rule's own name is the title, with its chip beside it.
-  expect(card.firstElementChild!.textContent).toBe("Main Grid rule1 to tick")
+  expect(card.querySelector("button[aria-expanded]")!.textContent).toBe(
+    "Main Grid rule1 to tick"
+  )
 
   // Pressing the title row folds the card down to that row, and opens it.
   const title = card.querySelector<HTMLButtonElement>("button[aria-expanded]")!

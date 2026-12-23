@@ -250,7 +250,7 @@ export function evmBalances(chain: BalanceChain) {
       })
     } catch {
       throw new Error(
-        `EXCHANGE_BUSY:${chain.chain} — the node could not read this wallet. Try again shortly.`
+        `EXCHANGE_BUSY:The ${chain.chain} node could not read this wallet. Try again shortly.`
       )
     }
   }

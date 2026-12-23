@@ -71,7 +71,7 @@ function YoutubeSettings() {
             }}
           />
         ) : !units ? (
-          <LoadingRow label="Counting today's units…" />
+          <LoadingRow label="Counting today's units" />
         ) : (
           <p className="text-sm">
             {units.used.toLocaleString()} of {units.allowance.toLocaleString()} units used today.

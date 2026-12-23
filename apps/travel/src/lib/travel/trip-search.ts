@@ -1,5 +1,5 @@
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
-import { DAY_PARTS, partOfTime, type DayPart } from "@/lib/travel/rules"
+import { DAY_PARTS, MAX_TRIP_DAYS, partOfTime, type DayPart } from "@/lib/travel/rules"
 
 export const TRIP_VIEWS = ["board", "list", "calendar", "day", "map", "photos"] as const
 export type TripView = (typeof TRIP_VIEWS)[number]
@@ -24,6 +24,11 @@ export type TripSearch = {
    * the Trips dashboard (12 Nov 2026). Taken out of the address once shown.
    */
   note?: string
+  /**
+   * The day to open on, from Open day plan on a day with nothing on it (Travel
+   * polish 5, part 10). Taken out of the address once used, as a note is.
+   */
+  day?: number
   view?: TripView
   /** One activity type's id, or `OTHER_TYPES`. */
   type?: string
@@ -79,6 +84,8 @@ export function readTripSearch(search: Record<string, unknown>): TripSearch {
   const view = oneOf(TRIP_VIEWS, search.view)
   if (view) result.view = view
   if (typeof search.note === "string" && search.note.length > 0 && search.note.length <= 36) result.note = search.note
+  const day = Number(search.day)
+  if (Number.isInteger(day) && day >= 1 && day <= MAX_TRIP_DAYS) result.day = day
   return result
 }
 

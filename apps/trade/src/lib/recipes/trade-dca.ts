@@ -42,7 +42,7 @@ export const tradeDcaNode = defineNode({
   palette: {
     key: "trade-dca",
     group: TRADE_PALETTE_GROUP,
-    description: "The DCA ladder to test, and press Run",
+    description: "The DCA ladder to test, then click Run backtest",
   },
   createSettings: () => ({
     params: defaultDcaParams(),

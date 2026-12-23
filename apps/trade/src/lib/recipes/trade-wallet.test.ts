@@ -86,7 +86,7 @@ describe("what the step's card says", () => {
         walletKind: "paper",
       })
     ).toBe(
-      "Trades Practice 2 — practice money. Each watched buy is refused if the wallet cannot afford it when the price arrives."
+      "Trades Practice 2, practice money. Each watched buy is refused if the wallet cannot afford it when the price arrives."
     )
   })
 
@@ -100,7 +100,7 @@ describe("what the step's card says", () => {
         walletLabel: "Main",
         walletKind: "live",
       })
-    ).toMatch(/^REAL MONEY — /)
+    ).toMatch(/^REAL MONEY\. /)
   })
 
   it("says real money out loud", () => {

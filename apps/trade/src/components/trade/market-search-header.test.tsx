@@ -7,11 +7,20 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import type { MarketSearchAnswer } from "@/lib/trade/market-search"
 
-const { searchAllMarkets } = vi.hoisted(() => ({
+const { searchAllMarkets, navigate } = vi.hoisted(() => ({
   searchAllMarkets: vi.fn(),
+  navigate: vi.fn(),
 }))
 
 vi.mock("@/lib/api/trade/market-search", () => ({ searchAllMarkets }))
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }))
+
+// The magnifier's tooltip needs the app's provider, which is not drawn here.
+vi.mock("@/components/ui/tooltip", () => ({
+  Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
+  TooltipTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
+  TooltipContent: () => null,
+}))
 
 // The panel's own look belongs to the shell. These tests are about what the
 // rows say and which search is believed, so the popover is a plain box here.
@@ -51,6 +60,7 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   vi.useFakeTimers()
   searchAllMarkets.mockReset()
+  navigate.mockReset()
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
@@ -215,13 +225,64 @@ it("leaves a cmd-click to the browser", async () => {
     row.dispatchEvent(held)
   })
   expect(held.defaultPrevented).toBe(false)
+  expect(navigate).not.toHaveBeenCalled()
 
-  // A plain click is the one the field handles itself. jsdom cannot navigate, so
-  // it logs "Not implemented: navigation to another Document" and the cancelled
-  // event is the proof.
+  // A plain click is the one the field handles itself, through the router, so
+  // the page is not built again.
   const plain = new MouseEvent("click", { bubbles: true, cancelable: true })
   await act(async () => {
     row.dispatchEvent(plain)
   })
   expect(plain.defaultPrevented).toBe(true)
+  expect(navigate.mock.calls).toEqual([
+    [{ href: "/hyperliquid?market=hyperliquid%3Amainnet%3ABTC" }],
+  ])
+})
+
+function pressSlash(target: EventTarget) {
+  const event = new KeyboardEvent("keydown", {
+    key: "/",
+    bubbles: true,
+    cancelable: true,
+  })
+  target.dispatchEvent(event)
+  return event
+}
+
+it("puts the cursor in the field when / is typed outside a box", async () => {
+  await act(async () => root.render(<MarketSearchHeader role="member" />))
+  // jsdom lays nothing out, so the field has to be told it is on screen.
+  Object.defineProperty(field(), "offsetParent", { get: () => host })
+
+  let event!: KeyboardEvent
+  await act(async () => {
+    event = pressSlash(document.body)
+  })
+  expect(event.defaultPrevented).toBe(true)
+  expect(document.activeElement).toBe(field())
+})
+
+it("leaves / alone in a box, a note and an open window", async () => {
+  await act(async () => root.render(<MarketSearchHeader role="member" />))
+  Object.defineProperty(field(), "offsetParent", { get: () => host })
+
+  const box = document.createElement("textarea")
+  const windowButton = document.createElement("button")
+  const open = document.createElement("div")
+  open.setAttribute("role", "dialog")
+  open.append(windowButton)
+  document.body.append(box, open)
+  try {
+    for (const target of [box, windowButton]) {
+      let event!: KeyboardEvent
+      await act(async () => {
+        event = pressSlash(target)
+      })
+      expect(event.defaultPrevented).toBe(false)
+      expect(document.activeElement).not.toBe(field())
+    }
+  } finally {
+    box.remove()
+    open.remove()
+  }
 })

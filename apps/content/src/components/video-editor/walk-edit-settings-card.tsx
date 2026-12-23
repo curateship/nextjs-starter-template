@@ -140,7 +140,7 @@ export function WalkEditSettingsCard() {
           }}
         />
       ) : !settings ? (
-        <LoadingRow label="Reading the walk editing settings…" />
+        <LoadingRow label="Reading the walk editing settings" />
       ) : (
         <div className="grid gap-5">
           <div className="flex items-center justify-between gap-4">

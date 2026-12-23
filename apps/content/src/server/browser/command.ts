@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import type { WebInbox } from "@/lib/account-emails/mailbox"
+import type { EmailPageName } from "@/lib/account-emails/tasks"
 import { callPhone, PhoneActionError, type PhoneTarget } from "@/server/phones/dispatch"
 
 /**
@@ -400,8 +402,8 @@ const siteCheckShape = z.object({
 
 const openPageShape = z.object({ opened: z.boolean(), reason: z.string().default("") })
 
-/** Opens whoer.net or browserleaks in a new tab of the live browser (Proxy quality, part 22). */
-export function browserOpenPage(target: CommandTarget, page: "whoer" | "browserleaks") {
+/** Opens one of the pages the browser knows by name in a new tab of the live browser (Proxy quality, part 22; Emails task 02). */
+export function browserOpenPage(target: CommandTarget, page: "whoer" | "browserleaks" | EmailPageName) {
   return call(target, "browser/open_page", { page }, openPageShape)
 }
 
@@ -476,6 +478,75 @@ const enterTextedCodeShape = z.object({ typed: z.boolean(), reason: z.string().d
  */
 export function browserEnterTextedCode(target: CommandTarget, code: string) {
   return call(target, "browser/enter_texted_code", { code }, enterTextedCodeShape)
+}
+
+/** A mailbox takes a while to draw behind a proxy; the launcher gives it 150 seconds and the app hears its answer. */
+const MAILBOX_TIMEOUT_MS = 180_000
+
+const mailboxLook = { checked: z.boolean(), signedIn: z.boolean(), account: z.string().nullable() }
+
+const mailRowsShape = z.object({
+  ...mailboxLook,
+  /** False when the page never showed a mailbox at all, which is not the same as an empty one. */
+  drawn: z.boolean().default(true),
+  rows: z.array(
+    z.object({
+      key: z.string(),
+      senderName: z.string(),
+      senderAddress: z.string(),
+      subject: z.string(),
+      preview: z.string(),
+      unread: z.boolean(),
+      receivedAt: z.string().nullable(),
+    })
+  ),
+})
+
+/** A mailbox's newest 50 messages, or what the provider's own search finds. It opens none of them and never signs in. */
+export function browserMailRows(target: CommandTarget, input: { inbox: WebInbox; query?: string }) {
+  return call(target, "mail/read", input, mailRowsShape, MAILBOX_TIMEOUT_MS)
+}
+
+const mailMessageShape = z.object({
+  ...mailboxLook,
+  message: z
+    .object({ senderName: z.string(), senderAddress: z.string(), subject: z.string(), text: z.string(), links: z.number() })
+    .nullable(),
+})
+
+/** One message, as text. Its pictures are never loaded. */
+export function browserMailMessage(target: CommandTarget, input: { inbox: WebInbox; key: string; query?: string }) {
+  return call(target, "mail/message", input, mailMessageShape, MAILBOX_TIMEOUT_MS)
+}
+
+const mailLinkShape = z.object({ ...mailboxLook, opened: z.boolean(), reason: z.string().default("") })
+
+/**
+ * Opens a message's confirm link in the profile. The browser finds the link
+ * itself and opens it only on one of `domains`; no address is ever sent.
+ */
+export function browserMailLink(target: CommandTarget, input: { inbox: WebInbox; key: string; domains: string[]; mailbox: string }) {
+  return call(target, "mail/link", input, mailLinkShape, MAILBOX_TIMEOUT_MS)
+}
+
+/** Whose mailbox is signed in, for a sign-up just finished. */
+export function browserMailAddress(target: CommandTarget, inbox: WebInbox) {
+  return call(target, "mail/address", { inbox }, z.object(mailboxLook), PAGE_THEN_READ_TIMEOUT_MS)
+}
+
+const recoveryShape = z.object({ checked: z.boolean(), signedIn: z.boolean(), email: z.string(), phone: z.string(), hidden: z.boolean() })
+
+/** The recovery email and phone the provider's own page shows. */
+export function browserMailRecovery(target: CommandTarget, input: { inbox: WebInbox; own: string }) {
+  return call(target, "mail/recovery", input, recoveryShape, PAGE_THEN_READ_TIMEOUT_MS)
+}
+
+/**
+ * Types into the box the cursor is in, at a person's pace, because a person
+ * pressed a button. With `domains`, only on one of those sites.
+ */
+export function browserTypeHere(target: CommandTarget, input: { text: string; domains?: readonly string[] }) {
+  return call(target, "mail/type_here", input, enterTextedCodeShape)
 }
 
 /**

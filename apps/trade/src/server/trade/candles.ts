@@ -251,7 +251,7 @@ async function fillStore(
   } catch (error) {
     recordEngineWarning(
       "candles",
-      `[candle-store] ${source} ${interval}: fill failed, answering with what is stored — ${error instanceof Error ? error.message : String(error)}`
+      `[candle-store] ${source} ${interval}: fill failed, answering with what is stored: ${error instanceof Error ? error.message : String(error)}`
     )
     partial = true
   }

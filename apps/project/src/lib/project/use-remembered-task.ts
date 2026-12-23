@@ -1,5 +1,5 @@
 import * as React from "react"
-import { getRouteApi, useNavigate } from "@tanstack/react-router"
+import { getRouteApi, useNavigate, useRouter } from "@tanstack/react-router"
 
 const authenticatedRoute = getRouteApi("/_authenticated")
 
@@ -71,6 +71,28 @@ export function useRememberedTask({
   }, [taskId, key])
 
   return quiet
+}
+
+/**
+ * After a task goes to the bin: the lists load again without it, and only then
+ * does it leave the address, if it was the one open. The other way round, the
+ * first row could still be the task just deleted, and it would open again.
+ */
+export function useAfterDelete() {
+  const router = useRouter()
+  const navigate = useNavigate()
+  return React.useCallback(
+    async (taskId: string) => {
+      await router.invalidate({ sync: true })
+      if ((router.state.location.search as { task?: string }).task !== taskId) return
+      await navigate({
+        to: ".",
+        replace: true,
+        search: (previous: Record<string, unknown>) => ({ ...previous, task: undefined }),
+      })
+    },
+    [navigate, router]
+  )
 }
 
 function readTask(key: string): string | null {

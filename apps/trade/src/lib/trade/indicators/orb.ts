@@ -52,11 +52,11 @@ const SESSIONS: Record<string, { start: string; end: string }> = {
 }
 
 const SESSION_OPTIONS: readonly IndicatorChoice[] = [
-  { value: "newYork", label: "New York — 09:30 to 16:00" },
-  { value: "london", label: "London — 08:00 to 16:30" },
-  { value: "tokyo", label: "Tokyo — 09:00 to 15:00" },
-  { value: "sydney", label: "Sydney — 10:00 to 16:00" },
-  { value: "dayStart", label: "The whole day — 00:00 to 00:00" },
+  { value: "newYork", label: "New York, 09:30 to 16:00" },
+  { value: "london", label: "London, 08:00 to 16:30" },
+  { value: "tokyo", label: "Tokyo, 09:00 to 15:00" },
+  { value: "sydney", label: "Sydney, 10:00 to 16:00" },
+  { value: "dayStart", label: "The whole day, 00:00 to 00:00" },
   { value: "custom", label: "Hours I choose" },
 ]
 
@@ -106,14 +106,14 @@ export const ORB_FIELDS: IndicatorField[] = [
     min: 1,
     max: 720,
     fallback: 15,
-    hint: "The stretch after the session starts that makes the high and the low. It has to be a whole number of the chart's candles — 15 minutes needs 15m candles or shorter — or nothing is drawn.",
+    hint: "The stretch after the session starts that makes the high and the low. It has to be a whole number of the chart's candles (15 minutes needs 15m candles or shorter), or nothing is drawn.",
   },
   {
     key: "showSession",
     label: "Shade the session",
     kind: "switch",
     fallback: true,
-    hint: "A faint tint behind the candles from the moment the session opens to the moment it shuts, so you can see which hours the range belongs to. It is only a picture — the session's hours are what they are whether it is shaded or not.",
+    hint: "A faint tint behind the candles from the moment the session opens to the moment it shuts, so you can see which hours the range belongs to. It is only a picture. The session's hours are what they are whether it is shaded or not.",
   },
   {
     key: "showBox",
@@ -127,21 +127,21 @@ export const ORB_FIELDS: IndicatorField[] = [
     label: "Show the arrows",
     kind: "switch",
     fallback: true,
-    hint: "The arrow on the candle that closed outside the box. Off hides just the arrows — the box stays, and the break is still found.",
+    hint: "The arrow on the candle that closed outside the box. Off hides just the arrows. The box stays, and the break is still found.",
   },
   {
     key: "showBreakouts",
     label: "Watch for breakouts",
     kind: "switch",
     fallback: true,
-    hint: "A close above the range's high — a teal arrow under the candle. Off means the up side is not looked for at all, so a close above the high no longer uses up the session's one break.",
+    hint: "A close above the range's high: a teal arrow under the candle. Off means the up side is not looked for at all, so a close above the high no longer uses up the session's one break.",
   },
   {
     key: "showBreakdowns",
     label: "Watch for breakdowns",
     kind: "switch",
     fallback: true,
-    hint: "A close below the range's low — a red arrow over the candle. Off means the down side is not looked for at all, so a close below the low no longer uses up the session's one break.",
+    hint: "A close below the range's low: a red arrow over the candle. Off means the down side is not looked for at all, so a close below the low no longer uses up the session's one break.",
   },
 ]
 

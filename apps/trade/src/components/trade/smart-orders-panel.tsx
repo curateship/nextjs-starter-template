@@ -58,7 +58,7 @@ import type { TradeWallet } from "@/lib/trade/wallets"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { stickyPanelTableHeaderClassName } from "@/lib/layout/panel-section-bar"
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
+import { useRememberedTableSort } from "@/components/trade/use-remembered-table-sort"
 import {
   readSmartOrdersCache,
   type SmartOrderPosition,
@@ -94,6 +94,14 @@ const KIND_LABELS: Record<SmartOrderKind, string> = {
 }
 
 type SmartOrderColumn = "ticker" | "type" | "held" | "pnl"
+
+/** Every column Grid and DCA sort by, for the sort this browser remembers. */
+const SMART_ORDER_SORTS: readonly SmartOrderColumn[] = [
+  "ticker",
+  "type",
+  "held",
+  "pnl",
+]
 
 function smartOrderType(order: SmartOrder): "long" | "short" {
   return order.kind === "grid" && order.plan.direction === "short"
@@ -273,7 +281,9 @@ function SmartOrdersView({
     [wallets, readAt]
   )
 
-  const { sort, direction, toggleSort } = useTableSort<SmartOrderColumn>(
+  const { sort, direction, toggleSort } = useRememberedTableSort<SmartOrderColumn>(
+    kind,
+    SMART_ORDER_SORTS,
     "pnl",
     "desc",
     defaultSmartOrderDirection
@@ -540,7 +550,7 @@ function SmartOrdersView({
                         <TableCell className="px-1 py-2 font-mono text-xs tabular-nums">
                           <span className="text-muted-foreground">
                             {heldMoney === null
-                              ? "—"
+                              ? "-"
                               : formatWholeUsd(heldMoney)}
                           </span>
                         </TableCell>
@@ -548,7 +558,7 @@ function SmartOrdersView({
                       {shows("pnl") ? (
                       <TableCell className="px-1 py-2 font-mono text-xs tabular-nums">
                         {openProfit === null ? (
-                          <span className="text-muted-foreground">—</span>
+                          <span className="text-muted-foreground">-</span>
                         ) : (
                           <PnlAmount
                             className={cn("font-medium", moneyTone(openProfit))}
@@ -743,7 +753,7 @@ function SmartOrderDetailsPopover({
                       sell.money === null ? "opacity-70" : moneyTone(sell.money)
                     )}
                   >
-                    {sell.money === null ? "—" : formatSignedUsd(sell.money)}
+                    {sell.money === null ? "-" : formatSignedUsd(sell.money)}
                   </span>
                 </div>
               ))}
@@ -761,7 +771,7 @@ function SmartOrderDetailsPopover({
                   )}
                 >
                   {banked.unpriced === banked.sells.length
-                    ? "—"
+                    ? "-"
                     : formatSignedUsd(banked.total)}
                 </span>
               </div>
@@ -823,7 +833,7 @@ function whereItHasGot(
       return `Waiting for ${formatPrice(order.plan.triggerPx)}, nothing sent yet`
     }
     if (order.plan.phase === "stopping") return "Being called off"
-    return `Reached ${formatPrice(order.plan.triggerPx)} — buying in`
+    return `Reached ${formatPrice(order.plan.triggerPx)}, buying in`
   }
   const phase = order.plan.phase
   if (phase === "buying") return "Waiting to buy in"

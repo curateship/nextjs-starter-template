@@ -89,8 +89,10 @@ on 6 Nov 2026 and work as they do there:
   - **At the trip's left panel's narrowest** the tabs read "Day" and "Type",
     and each day's name sits over its money. With room, they go back to one line
     and "By day", "By type".
-  - **Opened, it shows** a bar that turns red over budget with how far over,
-    then the By day and By type tabs, underlined (Tyler, 19 Dec 2026: "turn this
+  - **Opened, it shows** a bar that turns red over budget with how far over.
+    With no budget typed and at least one cost, a line reads "Total" with the sum
+    in the bar's place, since the heading holds no amounts. With no costs either,
+    neither shows. Under that are the By day and By type tabs, underlined (Tyler, 19 Dec 2026: "turn this
     into underline tab"; pills until then). By day is a line per day. By type is a line per activity type
     with its icon, biggest first; cards with no type, or a removed one, count
     under Other. Costs in Ideas are listed apart and not counted. A stay
@@ -119,7 +121,9 @@ on 6 Nov 2026 and work as they do there:
   description, one per description, "Only where I add it". See
   [The trip's left panel](the-trip-panel.md).
 - **Image.** An empty Image block opens in the note with three ways in: an
-  upload box (the shell's media library), the Unsplash button, and a "Web
+  upload box (the shell's media library), the Unsplash button, which starts with
+  photos of the trip's destination, or its name, or of the saved place the note
+  is on, and a "Web
   address" field, which takes a bare address such as `example.com/photo.jpg` the
   way Link does. An Unsplash
   picture always shows its credit line under it, as Unsplash's rules ask, and
@@ -189,6 +193,8 @@ on 6 Nov 2026 and work as they do there:
   focused or selected (always on a phone). Budget and Notes have Delete block
   in their ⋮ instead. Selecting a block and pressing
   Backspace removes it too.
+- **A refused address or link turns its box red,** and the next letter typed
+  clears it, in the Image, Video, Web page and Links blocks.
 - **A block not filled in is never saved.** An Image with no picture or a
   Video with no link stays only until the note is closed, and a note with no
   signal never shows one.

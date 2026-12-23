@@ -85,7 +85,7 @@ function WriterSettingsPanel() {
             }}
           />
         ) : !settings ? (
-          <LoadingRow label="Reading the writer…" />
+          <LoadingRow label="Reading the writer" />
         ) : (
           <div className="grid gap-2">
             <Label htmlFor="viral-writer">Writer</Label>

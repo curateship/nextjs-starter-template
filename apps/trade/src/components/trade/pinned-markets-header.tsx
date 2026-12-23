@@ -207,7 +207,7 @@ export function PinnedMarketChips({
                 <span
                   className={`font-mono tabular-nums ${alwaysShowChange ? "" : "hidden xl:inline"} ${change === null ? "text-muted-foreground" : moneyTone(change)}`}
                 >
-                  {change === null ? "—" : formatChange(change)}
+                  {change === null ? "-" : formatChange(change)}
                 </span>
               </Link>
               <Tooltip>

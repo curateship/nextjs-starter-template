@@ -90,6 +90,11 @@ export type ProjectColumn = {
 const STATUS_ORDER = Object.fromEntries(TASK_STATUSES.map((s, i) => [s, i]))
 const NO_TARGETS: BulkTargets = { people: [], projects: [] }
 
+/** Whether a task has nothing to sort by in a column, which puts it last whichever way the column is sorted. */
+function isBlank(task: TaskCard, column: TaskColumn) {
+  return column === "due" ? !task.dueDate : column === "assignee" ? !task.assignee : false
+}
+
 function compare(
   a: TaskCard,
   b: TaskCard,
@@ -105,10 +110,9 @@ function compare(
       // High first when sorted up.
       return priorityRank(a.priority) - priorityRank(b.priority)
     case "assignee":
-      return (a.assignee?.name ?? "~").localeCompare(b.assignee?.name ?? "~")
+      return (a.assignee?.name ?? "").localeCompare(b.assignee?.name ?? "")
     case "due":
-      // Tasks with no due date go last whichever way the column is sorted.
-      return (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999")
+      return (a.dueDate ?? "").localeCompare(b.dueDate ?? "")
     case "order":
       return byPosition(a, b)
     default:
@@ -284,6 +288,7 @@ export function TaskList({
     const sign = direction === "asc" ? 1 : -1
     return [...tasks].sort(
       (a, b) =>
+        Number(isBlank(a, sort)) - Number(isBlank(b, sort)) ||
         compare(a, b, sort, (task) => projectColumn?.of(task).name ?? task.projectName) * sign ||
         a.title.localeCompare(b.title)
     )

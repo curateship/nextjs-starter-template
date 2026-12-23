@@ -397,7 +397,7 @@ export function hidePaperTrade(fillIds: string[]) {
 const paperErrorMessage = createErrorMessage(
   {
     PAPER_WALLET_NOT_FOUND:
-      "That wallet is not there any more — it may have been deleted in another tab.",
+      "That wallet is not there any more. It may have been deleted in another tab.",
     PAPER_WALLET_KIND: "Only a practice wallet trades this way.",
     WALLET_INACTIVE: "Make this wallet active before placing a new order.",
     PAPER_MARKET: "That market is not one this wallet can trade.",
@@ -406,26 +406,26 @@ const paperErrorMessage = createErrorMessage(
     PAPER_PRICE: "That price cannot be used. Pick a level on the chart again.",
     PAPER_SIZE: "That size is too small to be an order.",
     SMART_LADDER_EXISTS:
-      "This market already has a ladder, grid or watched price in that wallet. There can only be one of them per market — cancel it before setting another.",
+      "This market already has a ladder, grid or watched price in that wallet. There can only be one of them per market. Cancel it before setting another.",
     SMART_PAIR_LIVE_ONLY:
-      "A grid and a ladder can share a coin on a live wallet only — a practice wallet can hold one stop per position and cannot play the handoff honestly.",
+      "A grid and a ladder can share a coin on a live wallet only. A practice wallet can hold one stop per position and cannot play the handoff honestly.",
     SMART_PAIR_PROTOCOL:
       "This exchange cannot hold the grid's own part-size stop beside the ladder's, so the pairing is refused here. It works on Hyperliquid, Aster and KuCoin.",
     SMART_PAIR_GRID_STOP_REQUIRED:
-      "To share a coin with a ladder the grid needs a stop — the stop is what hands the coin over to the ladder on the way down.",
+      "To share a coin with a ladder the grid needs a stop. The stop is what hands the coin over to the ladder on the way down.",
     SMART_PAIR_GRID_STOP_BASE:
       "A stop riding the 4h base can move down later, below where the ladder starts buying. Give the grid a plain percent or fixed stop to pair it with a ladder.",
     SMART_PAIR_STOP_BELOW_BASE:
-      "The grid's stop must sit above the price where the ladder starts buying — that ordering is what makes the pairing safe, so it is refused, not warned about.",
+      "The grid's stop must sit above the price where the ladder starts buying. That ordering is what makes the pairing safe, so it is refused, not warned about.",
     PAPER_LEVERAGE: "That is more leverage than this market allows.",
     PAPER_MARGIN:
       "There is not enough free cash for that. Use a smaller size, more leverage, or close something first.",
     PAPER_ORDER_LIMIT:
-      "Fifty waiting orders is the cap — cancel one before adding another.",
+      "Fifty waiting orders is the cap. Cancel one before adding another.",
     PAPER_ORDER_NOT_FOUND:
-      "That order is gone — it may have filled or been cancelled already.",
+      "That order is gone. It may have filled or been cancelled already.",
     PAPER_POSITION_NOT_FOUND:
-      "That position is gone — it may have closed already.",
+      "That position is gone. It may have closed already.",
     PAPER_REDUCE_ONLY:
       "A reduce-only order needs a position to reduce, and there is not one.",
     PAPER_TAKE_PROFIT_SIDE:
@@ -436,7 +436,7 @@ const paperErrorMessage = createErrorMessage(
     PAPER_TAKE_PROFIT_LIST_SIZE:
       "Each exit needs its own size when a position has more than one exit.",
     PAPER_STOP_SIDE:
-      "A stop must stay beyond the current price — below it on a long, above it on a short.",
+      "A stop must stay beyond the current price: below it on a long, above it on a short.",
   },
   "That did not go through. Try it again."
 )

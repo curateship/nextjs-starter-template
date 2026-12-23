@@ -216,7 +216,7 @@ function DayTile({
           {traded && !quiet ? (
             <PnlAmount className={cn("tabular-nums", moneyTone(result.money))}>
               {result.money === 0 && result.unpriced
-                ? "—"
+                ? "-"
                 : formatWholeUsd(result.money)}
             </PnlAmount>
           ) : null}

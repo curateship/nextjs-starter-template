@@ -121,7 +121,7 @@ export function ExportYoutubeCard({ item }: { item: RenderJobSummary }) {
       </CardHeader>
       <CardContent className="grid gap-4">
         {!loaded ? (
-          <LoadingRow label="Reading what was kept…" />
+          <LoadingRow label="Reading what was kept" />
         ) : error ? (
           <ErrorRow message={error} onRetry={reload} />
         ) : !retention ? null : !posted ? (

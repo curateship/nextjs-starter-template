@@ -1,5 +1,5 @@
 import * as React from "react"
-import { BellRingIcon, HistoryIcon, Trash2Icon } from "lucide-react"
+import { BellOffIcon, BellRingIcon, HistoryIcon, Loader2Icon, Trash2Icon } from "lucide-react"
 
 import {
   DashboardCardTab,
@@ -242,11 +242,12 @@ export function PriceAlertsPanelContent({
             type="button"
             variant="ghost"
             size="sm"
-            className="ml-auto h-7 text-xs text-muted-foreground"
+            className="ml-auto text-muted-foreground"
             disabled={clearing}
             onClick={() => onClear(tab === "alerts" ? "active" : "fired")}
           >
-            {clearing ? "Clearing..." : "Clear all"}
+            {clearing ? <Loader2Icon className="animate-spin" /> : null}
+            Clear all
           </Button>
         </div>
       ) : null}
@@ -307,9 +308,17 @@ function ActiveAlertsView({
     <div className="flex h-full min-h-0 flex-col">
       <ScrollArea className="min-h-0 flex-1">
         {rows.length === 0 ? (
+          // Two wordings, picked by the device's main pointer: a finger
+          // long-presses where a mouse right-clicks. A laptop with a touch
+          // screen and a mouse keeps the mouse wording.
           <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-            No active alerts. Right-click a chart to add one, or double-click a
-            drawn line.
+            No active alerts.{" "}
+            <span className="pointer-coarse:hidden">
+              Right-click a chart to add one, or double-click a drawn line.
+            </span>
+            <span className="hidden pointer-coarse:inline">
+              Long-press a chart to add one, or long-press a drawn line.
+            </span>
           </p>
         ) : (
           <div className="grid grid-cols-1">
@@ -342,7 +351,9 @@ function ActiveAlertsView({
                       className={BIN_CLASS}
                       onClick={() => lines.onSwitchOff(row.alert.id)}
                     >
-                      <Trash2Icon className="size-4" />
+                      {/* A bell with a slash, not the bin: the alert is
+                          switched off and the line stays on the chart. */}
+                      <BellOffIcon className="size-4" />
                     </button>
                   </>
                 )}

@@ -310,18 +310,18 @@ export function describeAgentKeyProblem(raw: string): string | null {
   const value = cleanAgentKey(raw)
   if (isAgentKey(value)) return null
   if (/^0[xX]0[xX]/.test(value)) {
-    return "It starts with 0x twice — delete one of them."
+    return "It starts with 0x twice. Delete one of them."
   }
   const bare = value.replace(/^0[xX]/, "")
   if (/^[0-9a-fA-F]{40}$/.test(bare)) {
-    return "That is an address (40 characters) — paste the private key (64 characters) instead."
+    return "That is an address (40 characters). Paste the private key (64 characters) instead."
   }
   const bad = bare.match(/[^0-9a-fA-F]/)
   if (bad) {
     return `It contains a character that cannot be part of a key ("${bad[0]}").`
   }
   if (bare.length !== 64) {
-    return `It is ${bare.length} characters long after the 0x — a key is exactly 64.`
+    return `It is ${bare.length} characters long after the 0x. A key is exactly 64.`
   }
   return "It does not read as a key."
 }

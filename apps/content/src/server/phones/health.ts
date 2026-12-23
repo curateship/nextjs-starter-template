@@ -651,7 +651,7 @@ export async function clearBanScreen(
     db,
     now
   )
-  for (const kind of ["ban_screen", "ban_unknown", "looks_back", "appeal_waiting"] as const) {
+  for (const kind of ["ban_screen", "ban_unknown", "ban_email", "looks_back", "appeal_waiting"] as const) {
     await clearProblem(userId, kind, accountId, null, db, now)
   }
 }

@@ -258,7 +258,7 @@ export const GRID_SPACING_LABELS: Record<GridSpacing, string> = {
 }
 
 export const GRID_SPACING_HINT =
-  "Dollars apart: $100, $90, $80 — equal gaps on the chart. Percent apart at 10%: $100, $90, $81 — every cycle the same % move."
+  "Dollars apart: $100, $90, $80, equal gaps on the chart. Percent apart at 10%: $100, $90, $81, the same % move every cycle."
 
 /**
  * What Pair Out does, in the words the window and the settings window both
@@ -369,13 +369,13 @@ export const GRID_ANCHOR_HINTS: Record<
 > = {
   long: {
     price:
-      "The range opens around today's price. Placing buys nothing — each level waits for its own price.",
+      "The range opens around today's price. Placing buys nothing. Each level waits for its own price.",
     click:
       "Your right-click becomes the top buy and the grid hangs under it. Each level waits for its own price.",
   },
   short: {
     price:
-      "The range opens around today's price. Placing shorts nothing — each level waits for its own price.",
+      "The range opens around today's price. Placing shorts nothing. Each level waits for its own price.",
     click:
       "Your right-click becomes the lowest short and the grid sits above it. Each level waits for its own price.",
   },

@@ -230,7 +230,7 @@ function Trip({ page, children, ...patch }: { page: TripPage; children: React.Re
 const draw = (page: TripPage, children: React.ReactNode, patch: Partial<TripContextValue> = {}) =>
   act(() => root.render(<Trip page={page} {...patch}>{children}</Trip>))
 
-const layout = { folded: new Set<string>(), toggleFold: vi.fn(), ideasHidden: false, jump: null } as unknown as BoardLayout
+const layout = { folded: new Set<string>(), toggleFold: vi.fn(), ideasHidden: false, jump: null, jumpTo: () => {} } as unknown as BoardLayout
 
 /** The cards Mass select has ticked; with none, it is off. */
 let ticked: ReadonlySet<string> = new Set()
@@ -470,11 +470,12 @@ describe("a day's ⋮ (parts 3 and 6)", () => {
     expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
   })
 
-  it("turns off what an empty day can't do", async () => {
+  // Each says why when clicked instead of sitting greyed (Travel polish 4, part 1; the lines are in polish-4.test.tsx).
+  it("greys nothing on an empty day", async () => {
     draw(tripPage(cards), <Board shown={cards} />)
     await click("More for Day 2")
-    expect(button("Best order")!.matches(":disabled")).toBe(true)
-    expect(button("Copy day to")!.matches(":disabled")).toBe(true)
+    expect(button("Best order")!.matches(":disabled")).toBe(false)
+    expect(button("Copy day to")!.matches(":disabled")).toBe(false)
     expect(button("Remove this day")!.matches(":disabled")).toBe(false)
   })
 
@@ -806,7 +807,8 @@ describe("errors that help (parts 9, 10 and 11)", () => {
     vi.mocked(ask).mockRejectedValueOnce(new Error(TRAVEL_ERRORS.draftNeedsDestination))
     draw(tripPage([]), window)
     await settle()
-    expect(document.body.textContent).toContain(TRAVEL_ERRORS.draftNeedsDestination)
+    // A box to type it in, since Travel polish 5.
+    expect(document.body.querySelector('input[placeholder="Kyoto, Japan"]')).not.toBeNull()
     expect(button("Try again")).toBeUndefined()
     act(() => root.render(null))
     vi.mocked(ask).mockRejectedValueOnce(new Error("Failed to fetch"))

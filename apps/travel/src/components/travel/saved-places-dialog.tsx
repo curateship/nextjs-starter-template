@@ -2,6 +2,7 @@ import * as React from "react"
 import { CheckIcon, Loader2Icon, MapPinIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import { CoverImage } from "@/components/travel/cover-image"
+import { NoMatchLine } from "@/components/travel/no-match-line"
 import { SavedPlaceEditor } from "@/components/travel/saved-place-editor"
 import { useTrip } from "@/components/travel/trip-context"
 import { Button } from "@/components/ui/button"
@@ -16,8 +17,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   addGoAgain,
   addSavedPlace,
@@ -30,10 +34,12 @@ import {
 import { getActivityTypes, type ActivityType } from "@/lib/api/travel/types"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { findSamePlace, type PlaceLike } from "@/lib/travel/same-place"
+import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 
 /**
  * Saved places (task part 41) from inside a trip: the person's favourite
- * places, saved from an activity's "How was it" card, each with "Add to trip",
+ * places, saved from under an activity's Rating, each with "Add to trip",
  * which drops a copy into the trip's Ideas; the copy is its own record from
  * then on. Away from a trip, saved places live in the Trips dashboard's
  * Places section (12 Nov 2026), so this window opens only from a trip.
@@ -44,6 +50,13 @@ import { getTravelErrorMessage } from "@/lib/travel/errors"
  *
  * Clicking a saved place's name opens it here to change its name, type,
  * picture and notes (Travel features 4, part 11: "Opens in the window").
+ *
+ * The search box above the tabs narrows both lists by name or address, in the
+ * browser, since both are already loaded (Travel polish 4, part 17).
+ *
+ * A place already on the trip reads "On Day 2" or "In Ideas" where Add to trip
+ * would be (Travel polish 6, part 25). `findSamePlace` is the check the server
+ * refuses a second copy with, so the two always agree.
  */
 export function SavedPlacesDialog({
   open,
@@ -56,7 +69,7 @@ export function SavedPlacesDialog({
   tripId: string
   onAdded?: (activityId: string) => void
 }) {
-  const { refresh } = useTrip()
+  const { page, refresh } = useTrip()
   const [places, setPlaces] = React.useState<SavedPlace[] | null>(null)
   const [goAgain, setGoAgain] = React.useState<GoAgainPlace[] | null>(null)
   // A failed load says why, with Try again, rather than looking like an empty list (UI standard, loading states).
@@ -75,8 +88,13 @@ export function SavedPlacesDialog({
   const [working, setWorking] = React.useState<string | null>(null)
   // Places added since the window opened read "Added" until it closes (Travel polish 3, part 23).
   const [added, setAdded] = React.useState<ReadonlySet<string>>(new Set())
+  const [q, setQ] = React.useState("")
+  const needle = q.trim().toLowerCase()
+  const matches = (row: { title: string; place: { address?: string | null } | null }) =>
+    !needle || row.title.toLowerCase().includes(needle) || (row.place?.address ?? "").toLowerCase().includes(needle)
+  const noMatch = <NoMatchLine onClear={() => setQ("")}>No places match that search.</NoMatchLine>
 
-  // Each opening starts on Saved.
+  // Each opening starts on Saved, with nothing searched.
   const [wasOpen, setWasOpen] = React.useState(open)
   if (wasOpen !== open) {
     setWasOpen(open)
@@ -86,6 +104,7 @@ export function SavedPlacesDialog({
       setGoAgainFailed(null)
       setEditingId(null)
       setAdded(new Set())
+      setQ("")
     }
   }
 
@@ -121,6 +140,13 @@ export function SavedPlacesDialog({
       alive = false
     }
   }, [editingId, types, typesAsk])
+
+  /** Where the trip already has this place: "On Day 2" or "In Ideas". Null when it doesn't. */
+  function whereOnTrip(place: PlaceLike) {
+    const same = findSamePlace(place, page.activities)
+    if (!same) return null
+    return same.day !== null && same.day <= page.trip.days ? `On Day ${same.day}` : "In Ideas"
+  }
 
   /** A copy of a saved or Go again place into the trip's Ideas, made by `copy`. */
   async function add(placeId: string, copy: (tripId: string, placeId: string) => Promise<{ id: string }>) {
@@ -174,12 +200,29 @@ export function SavedPlacesDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <Tabs value={tab} onValueChange={(next) => setTab(next as "saved" | "again")}>
-            <TabsList aria-label="Which places">
-              <TabsTrigger value="saved">Saved</TabsTrigger>
-              <TabsTrigger value="again">Go again</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          {/* Neither changes an open place, so both wait for Back to saved places (Travel polish 5, part 17). */}
+          {editing ? null : (
+            <>
+              <div className="grid gap-2">
+                <Label htmlFor="saved-places-search" className="sr-only">
+                  Search saved places by name or address
+                </Label>
+                <Input
+                  id="saved-places-search"
+                  type="search"
+                  value={q}
+                  placeholder="Search saved places"
+                  onChange={(event) => setQ(event.target.value)}
+                />
+              </div>
+              <Tabs value={tab} onValueChange={(next) => setTab(next as "saved" | "again")}>
+                <TabsList aria-label="Which places">
+                  <TabsTrigger value="saved">Saved</TabsTrigger>
+                  <TabsTrigger value="again">Go again</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </>
+          )}
           {tab === "again" ? (
             <Card size="sm">
               <CardContent>
@@ -196,11 +239,13 @@ export function SavedPlacesDialog({
                   <LoadingRow label="Loading places to go again…" />
                 ) : goAgain.length === 0 ? (
                   <p className="py-2 text-sm text-muted-foreground">
-                    Nothing here yet. Once an activity is done, tick Would go again in its How was it section.
+                    Nothing here yet. Once an activity is done, tick Would go again under its Rating.
                   </p>
+                ) : !goAgain.some(matches) ? (
+                  noMatch
                 ) : (
                   <ul className="grid grid-cols-[minmax(0,1fr)] divide-y">
-                    {goAgain.map((place) => (
+                    {goAgain.filter(matches).map((place) => (
                       <li key={place.id} className="flex min-w-0 items-center gap-3 py-2">
                         <PlacePicture url={place.photoUrl} />
                         <span className="grid min-w-0 flex-1">
@@ -211,6 +256,7 @@ export function SavedPlacesDialog({
                         </span>
                         <AddButton
                           added={added.has(place.id)}
+                          where={whereOnTrip(place)}
                           working={working === place.id}
                           busy={busy}
                           onAdd={() => void add(place.id, addGoAgain)}
@@ -251,9 +297,11 @@ export function SavedPlacesDialog({
                 <p className="py-2 text-sm text-muted-foreground">
                   No saved places yet. Rate an activity you've done, then press Save to saved places.
                 </p>
+              ) : !places.some(matches) ? (
+                noMatch
               ) : (
                 <ul className="grid grid-cols-[minmax(0,1fr)] divide-y">
-                  {places.map((place) => (
+                  {places.filter(matches).map((place) => (
                     <li key={place.id} className="flex min-w-0 items-center gap-3 py-2">
                       <PlacePicture url={place.photoUrl} />
                       <button
@@ -268,20 +316,26 @@ export function SavedPlacesDialog({
                       </button>
                       <AddButton
                         added={added.has(place.id)}
+                        where={whereOnTrip(place)}
                         working={working === place.id}
                         busy={busy}
                         onAdd={() => void add(place.id, addSavedPlace)}
                       />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Delete ${place.title}`}
-                        disabled={busy}
-                        onClick={() => void binPlace(place)}
-                      >
-                        <Trash2Icon className="size-4" />
-                      </Button>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Delete ${place.title}`}
+                            disabled={busy}
+                            onClick={() => void binPlace(place)}
+                          >
+                            <Trash2Icon className="size-4" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Delete. Waits {TRIP_BIN_DAYS} days in the Bin under Places.</TooltipContent>
+                      </Tooltip>
                     </li>
                   ))}
                 </ul>
@@ -300,8 +354,22 @@ export function SavedPlacesDialog({
   )
 }
 
-/** "Add to trip", then "Added" with a tick, when a press does nothing more. */
-function AddButton({ added, working, busy, onAdd }: { added: boolean; working: boolean; busy: boolean; onAdd: () => void }) {
+/** "Add to trip", then "Added" with a tick, when a click does nothing more. A place the trip had before says where. */
+function AddButton({
+  added,
+  where,
+  working,
+  busy,
+  onAdd,
+}: {
+  added: boolean
+  where: string | null
+  working: boolean
+  busy: boolean
+  onAdd: () => void
+}) {
+  // While its copy is on the way, the button stays rather than turning into words for a moment.
+  if (where && !added && !working) return <span className="shrink-0 px-2 text-sm text-muted-foreground">{where}</span>
   return (
     <Button
       type="button"

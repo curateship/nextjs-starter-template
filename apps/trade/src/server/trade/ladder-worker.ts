@@ -531,7 +531,7 @@ export async function advanceWorkingLadders(): Promise<void> {
       if (restart) restart("restart requested")
       else {
         console.log(
-          "Trade ladders: restart requested — cleared; the dev server keeps running"
+          "Trade ladders: restart requested and cleared; the dev server keeps running"
         )
       }
       return

@@ -79,6 +79,9 @@ export const CHECKIN_HREF = "/dashboard?checkin=true"
 /** The Team dashboard, where the announcement is pinned. */
 export const TEAM_HREF = "/team"
 
+/** The Team dashboard with Team settings open at Members, where the site admin sees who is on the team. */
+export const MEMBERS_HREF = `${TEAM_HREF}?settings=members`
+
 const HEADING_ENDING: Record<Exclude<TaskNoticeKind, "tasks_handed">, string> = {
   task_assigned: " gave you a task",
   task_handed_back: " handed a task back to you",
@@ -295,7 +298,7 @@ const LOOK: Record<ProjectNoticeKind, AppNoticeDetail> = {
     icon: UserPlusIcon,
     toneClassName: "bg-primary/10 text-primary",
     categoryId: "tasks",
-    href: "/team/members",
+    href: MEMBERS_HREF,
   },
   task_ready: {
     icon: PlayIcon,
@@ -414,12 +417,9 @@ export function noticeLook(kind: ProjectNoticeKind): AppNoticeDetail {
 /** My dashboard, where several reminders at once are listed. */
 export const MY_DASHBOARD_HREF = "/dashboard"
 
-/** The team's Members page. */
-export const MEMBERS_HREF = "/team/members"
-
 /**
  * A notice for the site admin, who is on no team: a team page in `href`
- * ("/team?day=…", "/team/members") becomes that team's own page under Teams,
+ * ("/team?day=…", "/team?settings=members") becomes that team's own page under Teams,
  * "/teams/<id>?day=…". Anything else, such as a project, names its team itself.
  */
 export function onTeamHref(teamId: string, href: string) {

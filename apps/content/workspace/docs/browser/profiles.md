@@ -18,7 +18,10 @@ The table is `promo_profiles`, in `src/server/browser/schema.ts`.
 - **A proxy**, or none. With none, the browser goes out from this computer's own
   address. Deleting the proxy leaves the profile and its cookies alone.
 - **An identity**, the fingerprint the browser launches with, kept whole in one
-  column. Today only the operating system in it reaches the browser.
+  column. Today only the operating system in it reaches the browser. The
+  clock, language and location a site sees are not in it: the launcher takes
+  those from the proxy each time the browser starts, so they always match the
+  proxy it started with. With no proxy they are this computer's own.
 - **The name of its cookie volume**, the Docker volume the browser's cookies
   live in. Stored rather than worked out from the profile, for the reason under
   "The profiles that already existed".

@@ -115,7 +115,7 @@ describe("a site admin's notice", () => {
   it("opens a team page as that team's own page, and anything else as it is", () => {
     expect(onTeamHref("t1", "/team")).toBe("/teams/t1")
     expect(onTeamHref("t1", "/team?day=2099-03-02")).toBe("/teams/t1?day=2099-03-02")
-    expect(onTeamHref("t1", "/team/members")).toBe("/teams/t1/members")
+    expect(onTeamHref("t1", "/team?settings=members")).toBe("/teams/t1?settings=members")
     expect(onTeamHref("t1", "/projects/p1")).toBe("/projects/p1")
     expect(onTeamHref("t1", "/teams/t2")).toBe("/teams/t2")
   })

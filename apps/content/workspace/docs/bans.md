@@ -173,6 +173,16 @@ Instagram twice".
   ban" lets the account run again at full pace and teaches the rack the line
   is harmless, so the same screen never stops it twice. A question ("Account
   suspended after one comment?") or a line about someone else never asks.
+- **A ban email stops the account too.** Mail from a network saying an
+  account was suspended or banned, found by the [mailbox read](mailbox-inbox.md),
+  stops the accounts of that network on that email, or only the one it names.
+  Waiting on you asks "Reddit emailed sam@gmail.com. Is it a ban?" with the
+  email's words (Tyler, 22 Dec 2026: "Ask first"), and Read the email opens
+  the mailbox's inbox. It's a ban writes a counted
+  ban with the email, proxy and profile copied. Not a ban lets it run at full
+  pace, and the same words never stop it again. Mail over 7 days old, or older
+  than the last Let it run again, is ignored. The rack is never taught these
+  lines, because they come from an email and not a screen.
 - **The ban picture is kept.** The last step picture of the action that found
   the ban is copied to a key of its own, still encrypted, and the step
   pictures' tidy-up never deletes it. The ban card and the Anti Detect dashboard's Bans

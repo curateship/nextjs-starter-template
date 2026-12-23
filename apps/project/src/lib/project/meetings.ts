@@ -162,3 +162,19 @@ export function meetingWords(meetings: DayMeeting[], zone: string) {
   )
   return `${meetings.length} ${meetings.length === 1 ? "meeting" : "meetings"}: ${names.join("; ")}`
 }
+
+function minuteOfDay(time: string) {
+  const [hour, minute] = time.split(":").map(Number)
+  return hour * 60 + minute
+}
+
+/** Minutes from one "HH:MM" to another on the same day, below zero when the second is earlier. */
+export function minutesBetween(startTime: string, endTime: string) {
+  return minuteOfDay(endTime) - minuteOfDay(startTime)
+}
+
+/** The "HH:MM" that many minutes after a start, stopping at 23:59: a meeting ends on the day it starts. */
+export function endAfter(startTime: string, minutes: number) {
+  const end = Math.min(minuteOfDay(startTime) + minutes, 23 * 60 + 59)
+  return `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`
+}

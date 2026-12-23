@@ -139,6 +139,10 @@ export const promoBanPhrases = pgTable(
     pictureKey: text("picture_key").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     answeredAt: timestamp("answered_at", { withTimezone: true }),
+    /** A phone's screen, or a mailbox's email (`src/server/account-emails/mail.ts`). The rack learns only the screens. */
+    source: varchar("source", { length: 10 }).$type<"screen" | "email">().notNull().default("screen"),
+    /** The email a ban email came to, for one from a mailbox. `promo_emails.id`, kept in SQL. */
+    emailId: varchar("email_id", { length: 36 }),
   },
   (table) => [uniqueIndex("ux_promo_ban_phrases_line").on(table.userId, table.app, table.line)]
 )

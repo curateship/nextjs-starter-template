@@ -143,7 +143,7 @@ function exchangeUnanswered(): DashboardExchange {
     markets: {
       catalogs: [],
       error:
-        "The server did not answer. Nothing is wrong on your side — try again in a moment.",
+        "The server did not answer. Nothing is wrong on your side. Try again in a moment.",
     },
     initialChart: null,
     wallets: {

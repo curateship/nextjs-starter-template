@@ -27,7 +27,7 @@ import {
 } from "@/lib/api/trade/recipes"
 import { describeBulkResult } from "@/lib/format/bulk-result"
 import { formatDate, formatDateTime } from "@/lib/format/format-time"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
+import { useRememberedTableSort } from "@/components/trade/use-remembered-table-sort"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -39,6 +39,9 @@ export type RecipesLoaded = {
 }
 
 type Column = "name" | "status" | "steps" | "updated"
+
+/** Every column Recipes sorts by, for the sort this browser remembers. */
+const SORTS: readonly Column[] = ["name", "status", "steps", "updated"]
 
 const COLUMNS = [
   { key: "name", label: "Name", column: "main" },
@@ -139,8 +142,12 @@ export function RecipesSection({
   // Clicking away keeps the typed name for the next opening (UI standard, "New …").
   const [newName, setNewName] = React.useState("")
   const [creating, setCreating] = React.useState(false)
-  const { sort, direction, toggleSort } = useTableSort<Column>("status", "asc", (column) =>
-    column === "updated" ? "desc" : "asc"
+  const { sort, direction, toggleSort } = useRememberedTableSort<Column>(
+    "bots-recipes",
+    SORTS,
+    "status",
+    "asc",
+    (column) => (column === "updated" ? "desc" : "asc")
   )
 
   const query = (search.q ?? "").trim().toLowerCase()
@@ -249,7 +256,7 @@ export function RecipesSection({
       name={{ value: recipe.name, onCommit: (name) => void rename(recipe, name) }}
       actions={[
         {
-          label: duplicating === recipe.id ? "Duplicating…" : "Duplicate",
+          label: "Duplicate",
           icon: duplicating === recipe.id ? <Loader2Icon className="size-4 animate-spin" /> : <CopyIcon className="size-4" />,
           disabled: duplicating !== null,
           onClick: () => void duplicate(recipe),
@@ -289,7 +296,7 @@ export function RecipesSection({
               : "Delete this recipe?"
         }
         description="Its canvas goes with it. Its backtests and bots stay. A recipe with a bot still switched on cannot be deleted: stop the bot first."
-        confirmLabel="Delete"
+        confirmLabel={deleting && deleting.length > 1 ? "Delete recipes" : "Delete recipe"}
         loading={deleteBusy}
         onConfirm={() => {
           if (deleting) void remove(deleting)
@@ -446,7 +453,7 @@ export function RecipesSection({
             </Button>
           </span>
         ) : (
-          "No recipes yet. Press New recipe to make the first one."
+          "No recipes yet. Click New recipe to make the first one."
         )
       }
     >

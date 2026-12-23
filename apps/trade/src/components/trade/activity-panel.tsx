@@ -1202,8 +1202,8 @@ export function ActivityPanel({
         }
         description={
           removingTrades && removingTrades.length > 1
-            ? "They stop showing here, and stop being drawn on the chart. Nothing about your money changes — a practice wallet's cash is added up from its fills, so the fills are kept and only hidden."
-            : "It stops showing here, and stops being drawn on the chart. Nothing about your money changes — a practice wallet's cash is added up from its fills, so the fills are kept and only hidden."
+            ? "They stop showing here, and stop being drawn on the chart. Nothing about your money changes. A practice wallet's cash is added up from its fills, so the fills are kept and only hidden."
+            : "It stops showing here, and stops being drawn on the chart. Nothing about your money changes. A practice wallet's cash is added up from its fills, so the fills are kept and only hidden."
         }
         confirmLabel={
           removingTrades && removingTrades.length > 1
@@ -1600,17 +1600,17 @@ function PositionsGlance({
               {!everywhere.answer && !everywhere.failed ? (
                 <div className="flex items-center gap-1.5 px-1.5 py-1 text-sm text-muted-foreground">
                   <Loader2Icon className="size-3.5 animate-spin" />
-                  Reading…
+                  Reading the list
                 </div>
               ) : null}
             </SelectContent>
           </Select>
         </DashboardCardHeader>
-        <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem_6rem] gap-3 border-b px-3 text-[11px] text-muted-foreground">
+        <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem_6rem] gap-3 border-b px-3 text-xs text-muted-foreground">
           <TableSortButton
             active={sort === "market"}
             direction={direction}
-            className="gap-1 text-[11px] sm:text-[11px]"
+            className="gap-1 text-xs sm:text-xs"
             onClick={() => toggleSort("market")}
           >
             Ticker
@@ -1618,7 +1618,7 @@ function PositionsGlance({
           <TableSortButton
             active={sort === "type"}
             direction={direction}
-            className="gap-1 text-[11px] sm:text-[11px]"
+            className="gap-1 text-xs sm:text-xs"
             onClick={() => toggleSort("type")}
           >
             Type
@@ -1626,7 +1626,7 @@ function PositionsGlance({
           <TableSortButton
             active={sort === "value"}
             direction={direction}
-            className="justify-end gap-1 text-[11px] sm:text-[11px]"
+            className="justify-end gap-1 text-xs sm:text-xs"
             onClick={() => toggleSort("value")}
           >
             Value
@@ -1634,7 +1634,7 @@ function PositionsGlance({
           <TableSortButton
             active={sort === "profit"}
             direction={direction}
-            className="justify-end gap-1 text-[11px] sm:text-[11px]"
+            className="justify-end gap-1 text-xs sm:text-xs"
             onClick={() => toggleSort("profit")}
           >
             Current P&amp;L
@@ -1652,7 +1652,7 @@ function PositionsGlance({
               <span className="flex min-w-0 items-baseline gap-1.5">
                 <span className="truncate font-medium">{symbol}</span>
                 {venue ? (
-                  <span className="shrink-0 text-[11px] text-muted-foreground">{venue}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{venue}</span>
                 ) : null}
               </span>
               <span className="whitespace-nowrap">

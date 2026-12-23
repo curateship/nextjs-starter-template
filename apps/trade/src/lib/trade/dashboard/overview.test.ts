@@ -60,7 +60,7 @@ describe("running bots on the trading overview", () => {
         holding: true,
         working: 0,
         headline: {
-          words: "BTC — not enough free cash to place the whole ladder.",
+          words: "BTC: not enough free cash to place the whole ladder.",
           problem: true,
         },
         startedAt: 200,
@@ -75,7 +75,7 @@ describe("running bots on the trading overview", () => {
       "stopped",
     ])
     expect(bots[1].statusWords).toBe(
-      "BTC — not enough free cash to place the whole ladder."
+      "BTC: not enough free cash to place the whole ladder."
     )
     expect(bots[3].statusWords).toBe("The wallet was deleted.")
   })

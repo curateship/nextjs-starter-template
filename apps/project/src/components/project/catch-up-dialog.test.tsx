@@ -49,14 +49,14 @@ afterEach(() => {
   sent.calls = []
 })
 
-function open() {
+function open(onClose = () => undefined as void) {
   const host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
   act(() =>
     root!.render(
       <TooltipProvider>
-        <CatchUpDialog open tasks={[task]} onClose={() => undefined} />
+        <CatchUpDialog open tasks={[task]} onClose={onClose} />
       </TooltipProvider>
     )
   )
@@ -97,6 +97,19 @@ describe("Catch up's quick dates", () => {
     expect(button(name).getAttribute("aria-pressed")).toBe("true")
     await press("Move 1 task")
     expect(sent.calls).toEqual([{ taskIds: ["t1"], change: { kind: "due", dueDate } }])
+  })
+
+  it("asks before Cancel throws away a picked day, and just closes when nothing changed", async () => {
+    const onClose = vi.fn()
+    open(onClose)
+    await press("Cancel")
+    expect(onClose).toHaveBeenCalledTimes(1)
+    await press("Today")
+    await press("Cancel")
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(document.body.textContent).toContain("Discard changes?")
+    await press("Discard changes")
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 
   it("still asks for a day when nothing is picked", async () => {

@@ -25,6 +25,7 @@ import { cardPhotos } from "@/lib/travel/card-photos"
 import type { Activity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 /** The most photos one card holds, its picture included. Matches the server's limit. */
@@ -40,11 +41,15 @@ const MAX_PHOTOS = 30
  * row sits under the activity's details and always shows, a lone "+" on a card
  * with no photos: it is where the card's picture is set, since the Picture
  * line went (task "Misc 3": "The thumbnail and the + square act as a place to
- * click to add image"). The first photo added is the card's picture.
+ * click to add image"). The first photo added is the card's picture. At 30
+ * photos both buttons stay and say why they add no more (Travel polish 6,
+ * part 19).
  */
 export function ActivityPhotosRow({ activity }: { activity: Activity }) {
   const { page, typesById, refresh, readOnly } = useTrip()
-  const photos = cardPhotos(activity, page.photos)
+  // The order a drag left them in, until its save ends, so a dropped photo stays put (Travel polish 5, part 2).
+  const [dropped, setDropped] = React.useState<CardPhoto[] | null>(null)
+  const photos = dropped ?? cardPhotos(activity, page.photos)
   const [viewing, setViewing] = React.useState<number | null>(null)
   const [adding, setAdding] = React.useState(false)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
@@ -66,11 +71,27 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
     })
   }
 
+  async function reorder(from: number, to: number) {
+    const next = arrayMove(photos, from, to)
+    setDropped(next)
+    const ok = await save(next)
+    // A transition, like the router's own, so the order never goes before the reloaded trip is drawn.
+    React.startTransition(() => setDropped(null))
+    return ok
+  }
+
   function onDragEnd(event: DragEndEvent) {
     const from = ids.indexOf(String(event.active.id))
     const to = event.over ? ids.indexOf(String(event.over.id)) : -1
     if (from < 0 || to < 0 || from === to) return
-    void save(arrayMove(photos, from, to))
+    void reorder(from, to)
+  }
+
+  /** Whether the card takes one more photo, saying why when it doesn't. */
+  function hasRoom() {
+    if (photos.length < MAX_PHOTOS) return true
+    showErrorToast(`An activity can have at most ${MAX_PHOTOS} photos. Remove one to add another.`)
+    return false
   }
 
   function add(photo: CardPhoto) {
@@ -88,7 +109,7 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
           ))}
         </SortableContext>
       </DndContext>
-      {readOnly || photos.length >= MAX_PHOTOS ? null : (
+      {readOnly ? null : (
         <>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -99,14 +120,14 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
                 className="size-14"
                 aria-label="Add a photo"
                 disabled={busy}
-                onClick={() => setAdding(true)}
+                onClick={() => (hasRoom() ? setAdding(true) : undefined)}
               >
                 <PlusIcon className="size-4" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>Add a photo</TooltipContent>
           </Tooltip>
-          <UnsplashPicker startQuery={activity.place?.name || activity.title} onPick={(photo) => add(photo)} />
+          <UnsplashPicker startQuery={activity.place?.name || activity.title} mayOpen={hasRoom} onPick={(photo) => add(photo)} />
           <MediaPicker
             open={adding}
             onOpenChange={setAdding}
@@ -125,6 +146,11 @@ export function ActivityPhotosRow({ activity }: { activity: Activity }) {
         busy={busy}
         onMove={setViewing}
         onClose={() => setViewing(null)}
+        onFirst={(index) => {
+          setViewing(0)
+          // Refused, the photo is back where it was, so the window goes back to it.
+          void reorder(index, 0).then((ok) => (ok ? undefined : setViewing((at) => (at === 0 ? index : at))))
+        }}
         onRemove={(index) => {
           setViewing(null)
           void save(
@@ -191,7 +217,9 @@ function PhotoThumb({
 /**
  * One photo, large. Remove asks first, in the window's own foot, the way the
  * Bin asks on its row (Travel polish 3, part 15): Cancel, Escape or another
- * photo drops the question.
+ * photo drops the question. Any photo but the first can become the card's
+ * picture, and the left and right arrow keys step through them (Travel polish
+ * 6, part 5).
  */
 function PhotoViewer({
   photos,
@@ -202,6 +230,7 @@ function PhotoViewer({
   busy,
   onMove,
   onClose,
+  onFirst,
   onRemove,
 }: {
   photos: CardPhoto[]
@@ -212,6 +241,8 @@ function PhotoViewer({
   busy: boolean
   onMove: (index: number) => void
   onClose: () => void
+  /** Makes this photo the card's picture. */
+  onFirst: (index: number) => void
   onRemove: (index: number) => void
 }) {
   const photo = at === null ? null : photos[at]
@@ -221,6 +252,19 @@ function PhotoViewer({
     setShownAt(at)
     setAsking(false)
   }
+  // Heard on the window: at the last photo Next goes off and lets the focus go, and a key pressed then still counts.
+  const step = React.useEffectEvent((event: KeyboardEvent) => {
+    const by = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0
+    if (!by || at === null || asking || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    if (photos[at + by]) onMove(at + by)
+  })
+  const showing = photo !== null
+  React.useEffect(() => {
+    if (!showing) return
+    window.addEventListener("keydown", step)
+    return () => window.removeEventListener("keydown", step)
+  }, [showing])
   return (
     <Dialog open={photo !== null} onOpenChange={(next) => (next ? undefined : onClose())}>
       <DialogContent
@@ -268,26 +312,41 @@ function PhotoViewer({
               Remove
             </Button>
           )}
+          {readOnly || !at || asking ? null : (
+            <Button type="button" variant="outline" disabled={busy} onClick={() => onFirst(at)}>
+              Use as the card&apos;s picture
+            </Button>
+          )}
           {photos.length > 1 ? (
             <>
-          <Button
-            type="button"
-            variant="outline"
-            aria-label="Previous photo"
-            disabled={at === null || at === 0}
-            onClick={() => at !== null && onMove(at - 1)}
-          >
-            <ChevronLeftIcon className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            aria-label="Next photo"
-            disabled={at === null || at >= photos.length - 1}
-            onClick={() => at !== null && onMove(at + 1)}
-          >
-            <ChevronRightIcon className="size-4" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Previous photo"
+                disabled={at === null || at === 0}
+                onClick={() => at !== null && onMove(at - 1)}
+              >
+                <ChevronLeftIcon className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Previous photo</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Next photo"
+                disabled={at === null || at >= photos.length - 1}
+                onClick={() => at !== null && onMove(at + 1)}
+              >
+                <ChevronRightIcon className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Next photo</TooltipContent>
+          </Tooltip>
             </>
           ) : null}
           <Button type="button" onClick={onClose}>

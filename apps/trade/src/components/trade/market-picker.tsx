@@ -844,7 +844,7 @@ function MarketPickerRow({
           change === null ? "text-muted-foreground" : moneyTone(change)
         )}
       >
-        {change === null ? "—" : formatChange(change)}
+        {change === null ? "-" : formatChange(change)}
       </TableCell>
       <TableCell className="font-mono tabular-nums">
         {formatCompactUsd(volume)}

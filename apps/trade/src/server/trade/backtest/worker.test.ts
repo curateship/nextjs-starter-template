@@ -805,7 +805,7 @@ describe("a run the worker picks up", () => {
       .from(tradeBacktests)
       .where(eq(tradeBacktests.groupId, groupId))
     expect(coins[0].status).toBe("error")
-    expect(coins[0].error).toContain("Press Run again")
+    expect(coins[0].error).toContain("Click Run backtest")
   })
 
   it("tests a coin that exists only on the selected protocol", async () => {

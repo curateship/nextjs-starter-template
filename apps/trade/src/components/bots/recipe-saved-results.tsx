@@ -3,6 +3,7 @@ import * as React from "react"
 import { signedUsd, toneClass } from "@/components/backtest/backtest-kpi"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { getBacktestErrorMessage, loadBacktests } from "@/lib/api/trade/backtests"
 import { formatDateTime, formatRelativeTime } from "@/lib/format/format-time"
 import { backtestName } from "@/lib/trade/backtest/backtest-name"
@@ -45,17 +46,18 @@ export function RecipeSavedResults({
   }, [recipeId, attempt])
 
   if (error) return <ErrorRow message={error} onRetry={() => setAttempt((count) => count + 1)} />
-  if (!runs) return <LoadingRow label="Loading saved results" />
+  if (!runs) return <LoadingRow label="Reading saved results" />
   if (runs.length === 0) {
     return (
       <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-        No backtests yet. Press Backtest above the canvas to run one.
+        No backtests yet. Click Backtest above the canvas to run one.
       </p>
     )
   }
 
   return (
-    <ul className="grid max-h-80 overflow-y-auto p-1.5">
+    <ScrollArea viewportClassName="max-h-80">
+      <ul className="grid p-1.5">
       {runs.map((run) => {
         const made = run.summary?.madeOrLost
         return (
@@ -77,6 +79,7 @@ export function RecipeSavedResults({
           </li>
         )
       })}
-    </ul>
+      </ul>
+    </ScrollArea>
   )
 }

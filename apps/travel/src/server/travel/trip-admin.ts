@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, lt, ne } from "drizzle-orm"
 
 import { tripHasEnded } from "@/lib/travel/dates"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
+import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireActivity, requireTrip } from "@/server/travel/access"
@@ -9,10 +10,8 @@ import { travelActivities, travelTrips } from "@/server/travel/schema"
 import { MAX_ACTIVITIES, toActivity, writePositions, type Activity } from "@/server/travel/trips"
 import { copyActivityPhotos } from "@/server/travel/activity-photos"
 import { copiedNotes } from "@/lib/travel/notes"
+import { restoreNotesOfTrip } from "@/server/travel/trip-notes"
 import { findPlace } from "@/server/travel/weather"
-
-/** How long an activity stays in a trip's bin (task part 38). */
-const BIN_DAYS = 30
 
 /**
  * Archiving a trip takes it off the Trips table into its Archived tab, and
@@ -101,7 +100,7 @@ export type BinEntry = Activity & { deletedAt: string }
 /** The trip's bin, newest first. Anything older than 30 days is emptied for good on the way. */
 export async function listBin(userId: string, tripId: string, database: CustomShellDb = db, at: Date = new Date()) {
   const trip = await requireTrip(userId, tripId, database)
-  const cutoff = new Date(at.getTime() - BIN_DAYS * 24 * 60 * 60 * 1000)
+  const cutoff = new Date(at.getTime() - TRIP_BIN_DAYS * 24 * 60 * 60 * 1000)
   await database
     .delete(travelActivities)
     .where(and(eq(travelActivities.tripId, trip.id), isNotNull(travelActivities.deletedAt), lt(travelActivities.deletedAt, cutoff)))
@@ -140,6 +139,49 @@ export async function restoreFromBin(userId: string, activityId: string, databas
       })
       .where(eq(travelActivities.id, activity.id))
     await writePositions([...live.filter((item) => item.day === day).map((item) => item.id), activity.id], tx)
+  })
+}
+
+/**
+ * Put all back (Travel polish 4, part 26): every activity and note in the trip's bin returns in one go.
+ * Each activity follows a single Put back's rules: to the end of its old day, in the order it had, or to
+ * Ideas when that day is gone. It is all of them or none, so past the trip's 500 activities or 200 notes
+ * nothing moves.
+ */
+export async function restoreAllFromBin(userId: string, tripId: string, database: CustomShellDb = db) {
+  const trip = await requireTrip(userId, tripId, database)
+  const rows = await database
+    .select()
+    .from(travelActivities)
+    .where(eq(travelActivities.tripId, trip.id))
+    .orderBy(asc(travelActivities.position))
+  const live = rows.filter((row) => !row.deletedAt)
+  // Where each goes back to. One whose day is gone lands in Ideas after the ideas put back, in the order of its old day.
+  const binned = rows
+    .filter((row) => row.deletedAt)
+    .map((item) => ({ item, day: item.day !== null && item.day <= trip.days ? item.day : null }))
+    .sort((a, b) => Number(a.item.day !== a.day) - Number(b.item.day !== b.day) || (a.item.day ?? 0) - (b.item.day ?? 0))
+  if (live.length + binned.length > MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
+  await database.transaction(async (tx) => {
+    await restoreNotesOfTrip(trip.id, tx)
+    const order = new Map<number | null, string[]>()
+    for (const item of live) order.set(item.day, [...(order.get(item.day) ?? []), item.id])
+    const returned = new Set<number | null>()
+    for (const { item, day } of binned) {
+      await tx
+        .update(travelActivities)
+        .set({
+          deletedAt: null,
+          day,
+          startTime: day === null ? null : item.startTime,
+          dayPart: day === null ? null : item.dayPart,
+          updatedAt: now(),
+        })
+        .where(eq(travelActivities.id, item.id))
+      order.set(day, [...(order.get(day) ?? []), item.id])
+      returned.add(day)
+    }
+    for (const day of returned) await writePositions(order.get(day)!, tx)
   })
 }
 

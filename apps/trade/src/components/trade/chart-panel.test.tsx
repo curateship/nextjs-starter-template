@@ -1763,6 +1763,16 @@ describe("removing a DCA ladder from the chart", () => {
   })
 
   it("opens settings with the account value of the ladder's own wallet", async () => {
+    // The settings window measures its own controls; jsdom has nothing to
+    // measure with.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    )
     vi.mocked(loadCandles).mockReturnValue(new Promise(() => {}))
     const ladder = ladderWithStatuses(["waiting", "waiting"])
     ladder.plan = {
@@ -1809,7 +1819,7 @@ describe("removing a DCA ladder from the chart", () => {
     )
 
     const remove = host.querySelector<HTMLButtonElement>(
-      'button[aria-label="Stop buying deeper — cancel every waiting rung"]'
+      'button[aria-label="Stop buying deeper: cancel every waiting rung"]'
     )
     expect(remove).not.toBeNull()
     await act(async () => remove?.click())

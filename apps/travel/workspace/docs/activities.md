@@ -51,7 +51,9 @@ Tyler, 5 Nov 2026: "Row of small photos". A card holds up to 30 photos.
   fill it too. With no signal, a card with no photos shows no row.
 - **The first photo is the card's picture,** the one on the board and behind
   the panel. The first one added becomes it, and dragging another photo to
-  the front makes that one the card's picture. It has no ring of its own
+  the front makes that one the card's picture. A dropped photo stays where it
+  was let go while it saves, and goes back if the save is refused. The card's
+  picture has no ring of its own
   (Tyler, 20 Dec 2026: "remove the black border"); pointing at it says it is
   the card's picture. The keyboard's ring is drawn inside a photo, so the
   panel never cuts it off.
@@ -59,9 +61,14 @@ Tyler, 5 Nov 2026: "Row of small photos". A card holds up to 30 photos.
   or pick one already there (Tyler, 6 Nov 2026: "this didnt need to open a
   dropdown. Just open it straight to the media picker"). With Unsplash set up,
   an Unsplash button sits beside it. Each one is checked like the picture: one
-  the person uploaded, or Unsplash's with its credit.
+  the person uploaded, or Unsplash's with its credit. Search with an empty box in
+  the Unsplash window says "Type a few words to search for." At 30 photos both
+  stay, and a click says "An activity can have at most 30 photos. Remove one to
+  add another."
 - **Clicking a photo** shows it large, with its credit, the arrows to the next
-  and the one before, and Remove. Remove asks first, in the window's own foot:
+  and the one before, and Remove. The left and right arrow keys do the same as
+  the arrows. Any photo but the first has "Use as the card's picture", which moves
+  it to the front as a drag does, for a phone or a keyboard. Remove asks first, in the window's own foot:
   "Remove this photo?" with Remove and Cancel. Cancel, Escape or moving to
   another photo drops the question. Removing takes it off the card; the file
   stays in the media library.
@@ -115,7 +122,9 @@ grouped grey rows inside the ⋮. The code is
   15rem the value sits under its name; from 15rem the name takes a 7rem
   column and the value sits beside it.
 - **One press picks.** A line with choices drops them from the line, the
-  current one ticked, and a pick saves and closes. The list is only as wide
+  current one ticked, and a pick saves and closes. A long list, such as Day
+  on a 30-day trip, opens scrolled to the ticked row (see
+  [The trip's left panel](the-trip-panel.md), Trip settings). The list is only as wide
   as its longest choice, at least 10rem, and starts at the line's left edge,
   not the line's whole width (Tyler, 20 Dec 2026: "reduce the width"). A typed value opens a
   small box with its fields. Escape closes that box.
@@ -132,15 +141,19 @@ The lines, in order:
   must do checkbox should be black").
   It has no Yes or No beside it (Tyler, 20 Dec 2026: "the "must do"
   checkmark makes no sense. Its a no when unchecked. and yes when checked").
-  Clicking anywhere on the line ticks it. It takes no second click until the
-  first has saved, so ticking fast can't leave it wrong. Its icon is the
+  Clicking anywhere on the line ticks it. It changes on the click and takes no
+  second one until the first has saved, so ticking fast can't leave it wrong. A
+  refused save puts it back. Its icon is the
   flag the card uses, not the star in Tyler's drawing, so it isn't read as a
   rating. It stays beside its name even where other values drop under theirs.
 - **Day:** Ideas or Day N.
 - **Time:** "8:10 AM · 3h", the start, then the length and the nights for a
   stay in grey. It opens the start time (off in Ideas, where it says "Pick a
   day first."), the length in hours and minutes, and nights for a stay, up to
-  365. Nights shows for a Hotel or anything with nights set.
+  365. With a start and a length, a grey line under them reads "Ends 11:30 AM",
+  or "Ends 1:15 AM the next day" past midnight. Nights shows for a Hotel or anything with nights set. Clear, beside a
+  start time that is set, takes it off and saves at once. New activity and
+  Paste a booking have the same Clear.
 - **Part of day,** on a card on a day with no start time: Any time, Morning,
   Afternoon, Evening or Night (see [The day board](the-day-board.md)).
 - **Weather,** on a card on a dated day, read only (Tyler, 4 Nov 2026: "put
@@ -156,8 +169,14 @@ The lines, in order:
 - **Holiday,** when the day is a public holiday there, read only.
 - **Place:** the place's name, underlined. It opens a Google Maps link first (see below), then a search for the
   address. With Google on, picking a suggestion
-  saves the place and fills its opening hours, website and phone. A typed
-  place keeps what was there. "Open in Google Maps" opens it in a new tab.
+  saves the place and fills its opening hours, website and phone. A spinner turns
+  in the box while Google is asked, and "No places found" shows when it has no
+  match. Escape puts back the saved place and leaves the window or dropdown
+  behind it open, so a stray letter can't replace a Google place with typed
+  words. The next Escape closes what is behind. A typed place still saves when
+  the box is left, and keeps the hours, website and phone that were there. The
+  week of opening hours has the activity's own weekday in bold, once the trip has
+  dates. "Open in Google Maps" opens it in a new tab.
   Opening hours can be typed by hand (see "Opening hours" below). A start
   time outside the hours warns, such as "Closed at 6:00 PM on Tuesdays". A
   day the place is shut all day warns with or without a start time, "Closed
@@ -167,7 +186,9 @@ The lines, in order:
   Menu open in a new tab, and Phone has a Call button.
 - **Cost,** in the trip's currency, added up in the trip's Budget block.
 - **Rating:** once the activity is done or its day is over, 1 to 5 stars,
-  "Would go again", and Save to saved places.
+  "Would go again", and Save to saved places. The stars and Would go again
+  change on the click and go back if the save is refused
+  (`use-shown-value.ts`).
 
 Inside a row's box the row's own name is the field's label, so a field on
 its own carries no second label on screen; screen readers still read one
@@ -211,7 +232,9 @@ Put back returns it, so it doesn't ask first.
 The open activity's state is pinned to the bottom of the panel, with a line
 above it, as Project's task footer is (the Admin 3 panel design, 6 Nov 2026).
 It reads "Not done yet" with Mark done, or "Done" with Mark not done. Done is
-the only state an activity has, since bookings went on 2 Nov 2026. With no
+the only state an activity has, since bookings went on 2 Nov 2026. It changes
+on the click, takes no second click until the save is in, and goes back if the
+save is refused. With no
 signal there is no footer, since nothing could be saved.
 
 ## Opening hours
@@ -226,6 +249,14 @@ by hand, one row per weekday.
   saves Monday alone.
 - **Opening Add and leaving saves nothing.** A change saves when its field is
   left, and changing one line keeps the day's others.
+- **A time left empty** goes back to the last one saved, and the error says
+  "Type both times, or untick the day if it's closed." Nothing is sent.
+- **Copy to every day,** under an open day's times, gives the other six days
+  the same hours, second openings included, in one save. It replaces whatever
+  hours they had.
+- **A second opening,** such as lunch and dinner: "Add hours" under an open
+  day's times adds one an hour after the last closing, up to four a day, and
+  Remove beside it takes it away.
 - **The stored week** is seven entries from Sunday: a list of times, an empty
   list for closed, or null for not set (`openingHoursSchema` in
   `src/lib/travel/rules.ts`). Before 18 Dec 2026, Add filled in 9 to 5 for all
@@ -238,7 +269,13 @@ Task "Misc": "Add ability to add a google map link and the app fills all the
 fields automatically including the cover"; Tyler then picked "On an activity".
 
 - **Where:** the Google Maps link field in New activity, where the name may
-  then be left empty, and at the top of the details' Place row with Fill.
+  then be left empty, and at the top of the details' Place row with Fill. A link
+  pasted into New activity's Name moves to the link field by itself.
+- **What you typed wins.** In New activity, a name you typed and a type you
+  picked stay, and the link fills everything else. Fill, on an activity already
+  made, still changes both to the link's.
+- **While it reads,** New activity says "Reading the Maps link. This takes a few
+  seconds." and keeps everything typed.
 - **What it fills:** the name, the type (Google's kind of place matched to
   Flight, Hotel, Food, Sight, Transport or Other), the place and its position,
   opening hours, website, phone, and the place's first Google photo as the
@@ -270,25 +307,35 @@ fields automatically including the cover"; Tyler then picked "On an activity".
     address and pin still fill in, with the map from its preview as the
     picture.
   - One error toast names what is missing, such as "Filled the name and place.
-    Opening hours, website, phone and photo need a Google Maps key." It shows
+    Opening hours, website, phone and photo need a Google Maps key." With a name
+    you typed it says "Filled the place." instead. It shows
     from New activity and from Fill in the Place row. With the key nothing pops up.
   - **The live site needs a browser:** locally the app uses the Chromium that
-    Playwright installed. The live web container has none. It needs Chromium
-    added to the shared Dockerfile's web image (a shell file, so Tyler's call)
-    and `TRAVEL_CHROMIUM_PATH` pointing at it. Until then the live site fills
-    from the link alone.
+    Playwright installed, and a link fills the name, type, address and photo
+    there. Two settings on Travel's website in Coolify give the live site one,
+    with no change to the shared Dockerfile: `WEB_PACKAGES=chromium` as a
+    build-time variable and `TRAVEL_CHROMIUM_PATH=/usr/bin/chromium` at run
+    time. Both are on since 23 Dec 2026, and a link pasted on live fills the
+    name, type and photo in about 12 to 17 seconds. Without the second, the
+    live site fills from the link alone.
   - **What the live site can't get on its own** (checked 20 Dec 2026, after
     Tyler: "it doesnt capture the image"): the page Google sends a server
     with no browser holds no photo of the place, no phone and no website.
     Read that way, a live fill gets the name, address and pin, and at best
-    the map preview. A place photo on the live site needs either Chromium
-    as above or a Google Maps key.
+    the map preview, and never a type, which comes from the same panel. A place
+    photo and a type on the live site need Chromium as above. Tyler chose that
+    over a Google Maps key (22 Dec 2026).
 - **With a Google key,** Google's place service fills everything including
   hours and its photo, and the hidden browser only opens when the service has
   no photo.
 - **Cookie question:** in some countries a short link first goes to Google's
   cookie question; the real address inside it is read and checked like any
-  other.
+  other. The hidden browser is asked too, on the live server in Germany. It
+  clicks the button that turns cookies down, told by the form's own field
+  since its words are in the country's language, and it never reads that page
+  as a place. Without that, a live link was named "Bevor Sie zu Google
+  weitergehen" (23 Dec 2026). Every page is asked for in English, because the
+  type is read from Google's English category.
 - **When it can't:** a link to something else says it isn't a Google Maps
   link; a link with no place in it says to copy the place's own link. From
   New activity the activity is still made, on the day picked with the name
@@ -317,11 +364,20 @@ fields automatically including the cover"; Tyler then picked "On an activity".
   "Skipped: Kinkaku-ji is already on Day 2." in grey, not as a failure (see
   "A place already on the trip" below).
 - **Stopping:** "Stop after this one" ends the paste after the link being
-  read, and closing the window does the same. What was made stays.
+  read, and closing the window does the same. The button turns to "Stopping after
+  this one" with a spinner until that link is done. What was made stays.
+- **Opening one:** a place that was added is a link in the list. Clicking it
+  closes the window and opens the activity on the right.
+- **Links left over:** after a stop, the limit or a failure, "Put 3 links back"
+  beside Done puts the ones that failed or were never tried back in the box,
+  ready for Add places. The ones that made a card, or were already on the trip,
+  stay out. With none left over, Done is alone.
+- **Hidden Ideas:** the first card made brings the Ideas column back if it was
+  hidden, as Suggest Ideas does, so the new cards are in view.
 - **The limit:** each link counts as one of the 60 fills a person has in 10
   minutes. At the limit the paste stops and says to wait a few minutes.
 - **The live site** has no hidden browser yet (see below), so there each
-  card fills from its link alone, with no photo, until Chromium is added.
+  card fills from its link alone, with no photo or type, until Chromium is added.
 - **The code:** `src/components/travel/paste-links-dialog.tsx`,
   `addActivityFromMapsLink` in `src/server/travel/maps-link.ts`, and the link
   check, shared with the server, in `src/lib/travel/maps-links.ts`.
@@ -386,7 +442,10 @@ Tyler, 4 Nov 2026: "Only fill if empty".
 ## A place already on the trip
 
 Tyler, 4 Nov 2026: "Skip it, say where". Adding a place the trip already has
-is skipped, with a message such as "Kinkaku-ji is already on Day 2."
+is skipped, with a message such as "Kinkaku-ji is already on Day 2.", or
+"Kinkaku-ji is already in Ideas." for one not on a day yet. Paste Maps links
+lists either under Skipped, on any day up to the trip's 365th
+(`ALREADY_ON_TRIP` in `src/lib/travel/errors.ts`).
 
 - **Two places are the same** when Google's id for them is the same. When
   either has no Google id, the names are compared, ignoring case and spaces:
@@ -412,7 +471,8 @@ Tyler, 4 Nov 2026: "Filter: Must do only", "AI plans around it", "Warn if
 left in Ideas".
 
 - **Setting it:** the Must do tick box in the card's details, or Mark must
-  do on a card's right-click.
+  do on a card's right-click, which reads "Mark not must do" on one that has
+  it.
 - **On the card:** a filled flag after the name, never a star, so it can't be
   taken for a rating. Compact cards show it too.
 - **Filter** has Must do, and a saved view keeps it.
@@ -469,7 +529,17 @@ the saved place, and editing the saved place never changes a copy.
   only"). Each place has Add to trip, which copies it into the trip's Ideas
   with no cost, rating or Done. The button then reads "Added" with a tick until
   the window closes, so a second press adds nothing. Opening the window again
-  offers Add to trip again. Its bin moves a saved place to Places' Bin.
+  offers Add to trip again, except on a place still on the trip. A place the trip
+  already has reads "On Day 2" or "In Ideas" in place of the button, on both
+  tabs, by the same check that refuses a second copy (`findSamePlace`). Its bin,
+  which says on hover "Delete. Waits 30 days in the Bin under Places.", moves a saved place to Places' Bin. The
+  bookmark on the Ideas column opens the same window.
+- **The window's search box,** above the tabs, narrows both lists by name or
+  address as you type. It filters the lists already loaded, so nothing is
+  asked of the server. When nothing matches it says "No places match that
+  search." with Clear filters, and each opening starts with the box empty.
+  While a saved place is open in the window, the box and the tabs are hidden,
+  since neither changes it. Back to saved places returns to the same search.
 - **Go again** lists every place ticked "Would go again" in its Rating
   section, on any of the person's trips not in the Bin, newest trip first,
   each with its trip and day (`listGoAgain` in `src/server/travel/saved-places.ts`).

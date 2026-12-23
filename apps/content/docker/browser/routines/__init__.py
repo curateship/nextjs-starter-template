@@ -10,12 +10,14 @@ below. Nothing else changes: not the launcher, not the command server, not the
 image.
 """
 
-from . import browser, instagram, linkedin, medium, reddit, x, youtube
+from . import browser, instagram, linkedin, mailbox, medium, reddit, x, youtube
 
 # "browser" is not a network. Its routines read what the browser itself gives
 # away, for any profile, and sit here so they ride the same command port.
 NETWORKS = {
     "browser": browser,
+    # Not one either: a Gmail or Outlook mailbox, in the profile it belongs to.
+    "mail": mailbox,
     "reddit": reddit,
     "medium": medium,
     "x": x,

@@ -434,10 +434,16 @@ export function RulesChartCard({
   )
 
   return (
-    <div
+    // The card is the scroll frame: it stops 12px short of the chart's foot,
+    // and its inside shrinks to fit and scrolls. `position` is set inline
+    // because the frame sets its own inline, which a class cannot outrank.
+    <ScrollArea
       data-rules-chart-card
-      className="group/rules-card absolute top-3 left-3 z-10 grid max-h-[calc(100%-1.5rem)] w-72 max-w-[calc(100%-1.5rem)] content-start gap-2 overflow-y-auto rounded-lg border bg-popover p-2 text-sm shadow-sm"
+      style={{ position: "absolute" }}
+      className="group/rules-card top-3 left-3 z-10 flex max-h-[calc(100%-1.5rem)] w-72 max-w-[calc(100%-1.5rem)] flex-col rounded-lg border bg-popover text-sm shadow-sm"
+      viewportClassName="min-h-0"
     >
+      <div className="grid content-start gap-2 p-2">
       {/* The whole title row folds and opens the card (Tyler, 31 Oct 2026:
           "pressing the whole header should collapsed or uncollapse the
           card"). The arrow shows only under the pointer, and to the
@@ -498,7 +504,8 @@ export function RulesChartCard({
           </Button>
         </div>
       ) : null}
-    </div>
+      </div>
+    </ScrollArea>
   )
 }
 

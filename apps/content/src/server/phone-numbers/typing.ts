@@ -7,9 +7,16 @@ import { CODE_FRESH_MS } from "./numbers"
  * The `texted_code` job (Numbers task, part 4): types a code texted to the
  * account's bought number into its browser. A code older than ten minutes is
  * not typed, because the page that asked has moved on; the code is still in
- * the box and on the bell. The code itself never goes into an error.
+ * the box and on the bell. The code itself never goes into an error. An
+ * emailed code (Emails task 02, part 17) comes the same way, named by the
+ * message it was found in rather than carried here.
  */
 export async function runTextedCode(payload: Record<string, unknown>, target: CommandTarget, now: Date = new Date()): Promise<void> {
+  if (typeof payload.findingId === "string") {
+    const { typeEmailedCode } = await import("@/server/account-emails/mail")
+    await typeEmailedCode(payload.findingId, target, now)
+    return
+  }
   const code = typeof payload.code === "string" ? payload.code : ""
   if (!/^\d{4,8}$/.test(code)) throw new Refusal("The texted code was not digits, so nothing was typed.")
   const sentAt = typeof payload.sentAt === "string" ? new Date(payload.sentAt) : null

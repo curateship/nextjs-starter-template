@@ -23,6 +23,7 @@ import { PanelReopenButton } from "@/components/shared/three-panels"
 import { RatingValue } from "@/components/travel/stars"
 import { CoverImage } from "@/components/travel/cover-image"
 import { CopyTripDialog } from "@/components/travel/copy-trip-dialog"
+import { BinGoesLine } from "@/components/travel/local-day"
 import { NewTripDialog } from "@/components/travel/new-trip-dialog"
 import { NoMatchLine } from "@/components/travel/no-match-line"
 import { SectionTabs } from "@/components/travel/section-tabs"
@@ -43,9 +44,9 @@ import { useWideScreen } from "@/lib/layout/wide-screen"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { countdown, formatTripDates } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
-import { TRIP_STATUS_LABEL } from "@/lib/travel/rules"
-import { binGoesLine, TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
-import { MONTH_GROUPS, monthGroupOf, tabOf, usualCurrency, yearGroupsOf } from "@/lib/travel/trips-lists"
+import { TRIP_STATUS_DOT, TRIP_STATUS_LABEL } from "@/lib/travel/rules"
+import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
+import { MONTH_GROUPS, monthGroupOf, NO_TAGS_LINE, tabOf, usualCurrency, yearGroupsOf } from "@/lib/travel/trips-lists"
 import { TRIP_TABS, type TripTab, type TripsSearch } from "@/lib/travel/trips-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -55,6 +56,13 @@ const STATUS_RANK = { planning: 0, booked: 1, done: 2 } as const
 
 const TAB_LABELS: Record<TripTab, string> = { upcoming: "Upcoming", past: "Past", archived: "Archived", bin: "Bin" }
 
+/** What a tab with no match says when another tab has one. */
+const NO_MATCH: Record<TripTab, string> = {
+  upcoming: "No upcoming trips match.",
+  past: "No past trips match.",
+  archived: "No archived trips match.",
+  bin: "No trips in the Bin match.",
+}
 
 /**
  * The Trips section (Tyler, 12 Nov 2026): every trip of the person signed
@@ -99,6 +107,7 @@ export function TripsTableSection({
       direction: next === naturalDirection(column) ? undefined : next,
     })
   }
+  const showTab = (next: string) => setListSearch({ show: next === "upcoming" ? undefined : next })
   const folds = useFolds()
   const [creating, setCreating] = React.useState(false)
   const [copying, setCopying] = React.useState<TripListRow | null>(null)
@@ -122,13 +131,25 @@ export function TripsTableSection({
     return result
   }, [trips])
 
-  const rows = React.useMemo(() => {
-    const sign = direction === "asc" ? 1 : -1
+  // What the search and the tag find, on every tab, so one with no match can say where there is one.
+  const found = React.useMemo(() => {
     const needle = q.trim().toLowerCase()
     return trips
-      .filter((trip) => tabOf(trip) === tab)
       .filter((trip) => !needle || [trip.name, trip.destination, ...trip.tags].join(" ").toLowerCase().includes(needle))
       .filter((trip) => !tag || trip.tags.includes(tag))
+  }, [q, tag, trips])
+  const elsewhere = TRIP_TABS.filter((value) => value !== tab)
+    .map((value) => ({
+      label: TAB_LABELS[value],
+      count: found.filter((trip) => tabOf(trip) === value).length,
+      onOpen: () => showTab(value),
+    }))
+    .filter((other) => other.count > 0)
+
+  const rows = React.useMemo(() => {
+    const sign = direction === "asc" ? 1 : -1
+    return found
+      .filter((trip) => tabOf(trip) === tab)
       .sort((a, b) => {
         if (sort === "name") return a.name.localeCompare(b.name) * sign
         if (sort === "days") return (a.days - b.days) * sign || a.name.localeCompare(b.name)
@@ -146,7 +167,7 @@ export function TripsTableSection({
         if (!b.startDate) return -1
         return a.startDate.localeCompare(b.startDate) * sign
       })
-  }, [direction, q, sort, tab, tag, trips])
+  }, [direction, found, sort, tab])
 
   // Upcoming folds by month and Past by year; every other tab is one list.
   const groups = tab === "upcoming"
@@ -245,7 +266,7 @@ export function TripsTableSection({
   }
 
   const setArchived = (list: TripListRow[], archived: boolean) =>
-    eachTrip(list, (trip) => archiveTrip(trip.id, archived), archived ? "archived" : "put back")
+    eachTrip(list, (trip) => archiveTrip(trip.id, archived), archived ? "archived" : "brought back")
 
   /** What a trip can do, for its right-click menu and the right panel's foot. */
   const actionsFor = (trip: TripListRow): RowMenuItem[] =>
@@ -279,7 +300,7 @@ export function TripsTableSection({
             <SectionTabs
               label="Which trips"
               value={tab}
-              onValueChange={(next) => setListSearch({ show: next === "upcoming" ? undefined : next })}
+              onValueChange={showTab}
               tabs={TRIP_TABS.map((value) => ({
                 value,
                 label: TAB_LABELS[value],
@@ -351,21 +372,26 @@ export function TripsTableSection({
         massSelect={readOnly ? null : { on: massSelect, onToggle: () => toggleMassSelect() }}
         filter={
           <FilterPopover count={tag ? 1 : 0} onClear={() => setListSearch({ tag: undefined })} save={null} contentClassName="w-60">
-            <FilterRow id="trips-tag" label="Tag">
-              <Select value={tag || "all"} onValueChange={(value) => setListSearch({ tag: value === "all" ? undefined : value })}>
-                <SelectTrigger id="trips-tag" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Every tag</SelectItem>
-                  {allTags.map((each) => (
-                    <SelectItem key={each} value={each}>
-                      {each}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FilterRow>
+            {allTags.length === 0 && !tag ? (
+              // A dropdown holding "Every tag" alone filters nothing, so the Tags block's own line shows (Travel polish 4, part 28).
+              <p className="text-sm text-muted-foreground">{NO_TAGS_LINE}</p>
+            ) : (
+              <FilterRow id="trips-tag" label="Tag">
+                <Select value={tag || "all"} onValueChange={(value) => setListSearch({ tag: value === "all" ? undefined : value })}>
+                  <SelectTrigger id="trips-tag" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Every tag</SelectItem>
+                    {allTags.map((each) => (
+                      <SelectItem key={each} value={each}>
+                        {each}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FilterRow>
+            )}
           </FilterPopover>
         }
         primary={
@@ -405,7 +431,9 @@ export function TripsTableSection({
             ? null
             : q || tag
               ? (
-                  <NoMatchLine onClear={() => setListSearch({ q: undefined, tag: undefined })}>No trips match that search.</NoMatchLine>
+                  <NoMatchLine elsewhere={elsewhere} onClear={() => setListSearch({ q: undefined, tag: undefined })}>
+                    {elsewhere.length ? NO_MATCH[tab] : q ? "No trips match that search." : "No trips have that tag."}
+                  </NoMatchLine>
                 )
               : tab === "bin"
                 ? `The bin is empty. A deleted trip waits here for ${TRIP_BIN_DAYS} days.`
@@ -466,7 +494,7 @@ export function TripsTableSection({
                       <span className="grid">
                         <span className="truncate">{formatTripDates(trip.startDate, trip.days) ?? <span className="text-muted-foreground">No dates</span>}</span>
                         {trip.deletedAt ? (
-                          <span className="text-xs text-muted-foreground">{binGoesLine(trip.deletedAt)}</span>
+                          <span className="text-xs text-muted-foreground"><BinGoesLine deletedAt={trip.deletedAt} /></span>
                         ) : trip.startDate ? (
                           <span className={cn("text-xs text-muted-foreground", countdown(trip) === "on now" && "font-medium text-foreground")}>
                             {countdown(trip)}
@@ -478,7 +506,12 @@ export function TripsTableSection({
                       {trip.days}
                     </TableCell>
                     <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
-                      <Chip muted>{TRIP_STATUS_LABEL[trip.status]}</Chip>
+                      <Chip muted>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", TRIP_STATUS_DOT[trip.status])} />
+                          {TRIP_STATUS_LABEL[trip.status]}
+                        </span>
+                      </Chip>
                     </TableCell>
                     <TableCell column="mutedMeta" className="hidden md:hidden @3xl:table-cell">
                       <RatingValue rating={trip.rating} />

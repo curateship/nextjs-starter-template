@@ -2,7 +2,7 @@ import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import { Loader2Icon, PlusIcon } from "lucide-react"
 
-import { NewTaskWithProjectPicker } from "@/components/project/new-task-header"
+import { NewTaskWithProjectPicker, type NewTaskFrom } from "@/components/project/new-task-header"
 import { ReasonDialog } from "@/components/project/reason-dialog"
 import { SaveViewDialog, SavedViewsControls } from "@/components/project/saved-views"
 import { DELETE_TASK_DETAIL, DELETE_TASK_QUESTION } from "@/components/project/task-body"
@@ -27,6 +27,8 @@ import { TEAM_TASK_FOLDS_KEY, TEAM_TASK_GROUPING_KEY } from "@/lib/project/panel
 import { isTaskPriority, isTaskStatus, type TaskPriority, type TaskStatus } from "@/lib/project/rules"
 import { pickedWordsUnder, readRightClick } from "@/lib/project/right-click"
 import { viewHasFilters } from "@/lib/project/saved-views"
+import { useShownTasks } from "@/lib/project/shown-changes"
+import { useAfterDelete } from "@/lib/project/use-remembered-task"
 import { MY_GROUPING_LABEL, TASK_GROUPING_LABEL, canMoveInGroup, groupMyTasks, groupTasks } from "@/lib/project/task-groups"
 import { filterTasks, hasTaskFilters, NO_TASK_FILTERS, type TaskFilters } from "@/lib/project/task-filters"
 import { useRememberedChoice } from "@/lib/remembered-choice"
@@ -98,9 +100,11 @@ export function TeamTasksTab({
   onRows: (ids: string[]) => void
 }) {
   const router = useRouter()
+  const afterDelete = useAfterDelete()
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
   // A change shows at once and is put back if the server refuses it.
-  const [tasks, setTasks] = useSyncedDraft(source.tasks)
+  const [draft, setTasks] = useSyncedDraft(source.tasks)
+  const tasks = useShownTasks(draft)
   const [grouping, setGrouping] = useRememberedChoice<TeamGrouping>(TEAM_TASK_GROUPING_KEY, "status", TEAM_GROUPINGS)
   const [selectedSlot, setSelectedSlot] = React.useState<HTMLDivElement | null>(null)
   const [massSelectOn, setMassSelectOn] = React.useState(false)
@@ -109,7 +113,7 @@ export function TeamTasksTab({
   const [stuck, setStuck] = React.useState<TaskCard | null>(null)
   const [deleting, setDeleting] = React.useState<TaskCard | null>(null)
   const [taskMenu, setTaskMenu] = React.useState<{ x: number; y: number; task: TaskCard } | null>(null)
-  const [pointNew, setPointNew] = React.useState<{ x: number; y: number } | null>(null)
+  const [pointNew, setPointNew] = React.useState<{ x: number; y: number; from: NewTaskFrom } | null>(null)
   const rightPress = React.useRef(false)
   const [savingView, setSavingView] = React.useState(false)
 
@@ -137,7 +141,7 @@ export function TeamTasksTab({
   const onDrop = filtered || busy || !grouped || !drags ? undefined : (drop: ListDrop) => void dropRow(drop)
 
   async function moveField(task: TaskCard, patch: Partial<TaskCard>, save: () => Promise<unknown>) {
-    const before = tasks
+    const before = draft
     setTasks((current) => current.map((t) => (t.id === task.id ? { ...t, ...patch } : t)))
     const ok = await run(save)
     if (!ok) setTasks(before)
@@ -146,7 +150,7 @@ export function TeamTasksTab({
 
   async function changeStatus(task: TaskCard, status: TaskStatus, stuckReason: string | null) {
     if (task.status === status) return true
-    const before = tasks
+    const before = draft
     setTasks((current) => current.map((t) => (t.id === task.id ? { ...t, status, stuckReason } : t)))
     const ok = await run(() => setStatus({ taskId: task.id, status, stuckReason }))
     if (!ok) setTasks(before)
@@ -173,21 +177,22 @@ export function TeamTasksTab({
     }
   }
 
-  /** A heading's "+": the new task starts in that heading's status, priority or project. */
+  /** What a heading's "+", and a right-click on it, start with: its status, priority or project. */
+  function startUnder(heading: string | undefined): NewTaskFrom {
+    return {
+      start:
+        grouping === "status" && isTaskStatus(heading) && heading !== "archived"
+          ? { status: heading }
+          : grouping === "priority" && isTaskPriority(heading)
+            ? { priority: heading }
+            : undefined,
+      projectId: grouping === "project" && heading ? heading : filters.project,
+    }
+  }
+
   function addUnder(heading: string, button: React.ReactNode) {
     return (
-      <NewTaskWithProjectPicker
-        align="start"
-        teamId={teamId}
-        start={
-          grouping === "status" && isTaskStatus(heading) && heading !== "archived"
-            ? { status: heading }
-            : grouping === "priority" && isTaskPriority(heading)
-              ? { priority: heading }
-              : undefined
-        }
-        projectId={grouping === "project" ? heading : filters.project}
-      >
+      <NewTaskWithProjectPicker align="start" teamId={teamId} {...startUnder(heading)}>
         {() => button}
       </NewTaskWithProjectPicker>
     )
@@ -212,7 +217,7 @@ export function TeamTasksTab({
       return
     }
     setTaskMenu(null)
-    setPointNew(at)
+    setPointNew({ ...at, from: startUnder(target.group) })
   }
 
   async function duplicate(task: TaskCard) {
@@ -229,7 +234,7 @@ export function TeamTasksTab({
     const ok = await run(() => deleteProjectTask(task.id))
     if (!ok) return
     setDeleting(null)
-    await router.invalidate()
+    await afterDelete(task.id)
   }
 
   function saveView() {
@@ -358,7 +363,7 @@ export function TeamTasksTab({
           key={`${pointNew.x}:${pointNew.y}`}
           align="start"
           teamId={teamId}
-          projectId={filters.project}
+          {...pointNew.from}
           openAtOnce
           onClosed={() => setPointNew(null)}
         >

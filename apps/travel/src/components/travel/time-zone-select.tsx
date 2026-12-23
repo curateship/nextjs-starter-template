@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { focusRing, focusRingInset } from "@/lib/layout/focus-ring"
 import { formatTime } from "@/lib/travel/board"
+import { tickedRowRef } from "@/lib/travel/ticked-row"
 import { cn } from "@/lib/utils"
 
 type ZoneRow = { value: string; label: string }
@@ -106,10 +107,13 @@ function timeIn(zone: string, now: Date) {
   }
 }
 
+const showTicked = tickedRowRef('[data-slot="scroll-area-viewport"]')
+
 /**
  * The search box and the list of zones, each with its time now on the right, for the picker above and for a row
  * that opens straight onto them (the trip ⋮'s Time zone, as Project's
  * `ZoneChoices`). Enter takes the first match, so "tor" then Enter is Toronto.
+ * The list opens on the ticked zone (Travel polish 4, part 23).
  */
 export function ZoneChoices({ rows, value, onPick }: { rows: ZoneRow[]; value: string; onPick: (zone: string) => void }) {
   const [search, setSearch] = React.useState("")
@@ -153,6 +157,7 @@ export function ZoneChoices({ rows, value, onPick }: { rows: ZoneRow[]; value: s
                   type="button"
                   role="option"
                   aria-selected={on}
+                  ref={on ? showTicked : undefined}
                   onClick={() => onPick(row.value)}
                   className={cn(
                     "flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground",

@@ -4,7 +4,9 @@ import { Loader2Icon } from "lucide-react"
 
 import { CopyIconButton } from "@/components/content-app/copy-icon-button"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
+import { StopRenewingDialog } from "@/components/phone-numbers/stop-renewing-dialog"
 import { Button } from "@/components/ui/button"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -14,6 +16,7 @@ import {
   checkNumber,
   getNumbersErrorMessage,
   loadAccountNumber,
+  loadNumber,
   quoteNumber,
   stopRenewingNumber,
   type NumberQuote,
@@ -22,7 +25,7 @@ import {
 } from "@/lib/api/phone-numbers"
 import { numbersFailure, type NumbersFailure } from "@/lib/phone-numbers/failure"
 import { countryName } from "@/lib/account-emails/mailbox"
-import { formatTimeAgo } from "@/lib/format/format-time"
+import { formatDate, formatTimeAgo } from "@/lib/format/format-time"
 import {
   dollars,
   NUMBER_APP_LABELS,
@@ -35,6 +38,7 @@ import {
   numberAppForNetwork,
   numberIsLive,
   numberWords,
+  refundNotConfirmedWords,
   type NumberApp,
   type NumberKind,
 } from "@/lib/phone-numbers/options"
@@ -70,7 +74,8 @@ const QUOTE_DELAY_MS = 300
  * with Copy, then the code large with Copy when it comes. While it waits, the
  * box asks the service every few seconds; the server's upkeep asks as well,
  * so closing the box loses nothing. A number is cancelled only by its Cancel
- * button (Tyler: "Only when I press Cancel").
+ * button (Tyler: "Only when I press Cancel"). A number that could not be read
+ * is never taken for no number, so a second one is not bought by mistake.
  */
 export function NumberBox({
   target,
@@ -79,7 +84,7 @@ export function NumberBox({
   where,
   onNumber,
 }: {
-  /** The account, or in the add-account window the profile or phone picked. */
+  /** The account, the email in the making, or in the add-account window the profile or phone picked. */
   target: NumberTargetInput | null
   platform: string
   /** The number already on the account, or bought in this window. */
@@ -91,29 +96,36 @@ export function NumberBox({
 }) {
   const [busy, setBusy] = React.useState<"" | "buy" | "cancel" | "stop">("")
   const accountId = target && "accountId" in target ? target.accountId : null
+  const taskId = target && "emailTaskId" in target ? target.emailTaskId : null
+  const holder = accountId ?? taskId
   // What the number was read for: an account's own number is read again when the account or its number changes.
   // In the add-account window nothing is read; the number is the one just bought.
-  const readFor = accountId && numberId ? `${accountId}:${numberId}` : ""
-  const [held, setHeld] = React.useState<{ readFor: string; number: NumberView | null } | null>(null)
+  const readFor = holder && numberId ? `${holder}:${numberId}` : ""
+  const [held, setHeld] = React.useState<{ readFor: string; number: NumberView | null; failed?: boolean } | null>(null)
+  const [reads, setReads] = React.useState(0)
   const loading = Boolean(readFor) && held?.readFor !== readFor
   const number = held && held.readFor === readFor ? held.number : null
+  const failed = Boolean(readFor) && held?.readFor === readFor && held.failed
+  // The number whose cancel came back with no word about the money, kept while the box is open.
+  const [unconfirmedId, setUnconfirmedId] = React.useState<string | null>(null)
+  const [stopping, setStopping] = React.useState(false)
   const setNumber = (next: NumberView | null) => setHeld({ readFor, number: next })
 
   React.useEffect(() => {
-    if (!readFor || !accountId) return
+    if (!readFor || !numberId) return
     let live = true
-    loadAccountNumber(accountId).then(
+    ;(accountId ? loadAccountNumber(accountId) : loadNumber(numberId)).then(
       (view) => {
         if (live) setHeld({ readFor, number: view })
       },
       () => {
-        if (live) setHeld({ readFor, number: null })
+        if (live) setHeld({ readFor, number: null, failed: true })
       }
     )
     return () => {
       live = false
     }
-  }, [readFor, accountId])
+  }, [readFor, accountId, numberId, reads])
 
   // While a number waits for its code, or is rented, the open box asks about it.
   const waitingId = number && numberIsLive(number.status) ? number.id : null
@@ -158,7 +170,10 @@ export function NumberBox({
     try {
       const { refunded } = await cancelNumber(number.id)
       setNumber({ ...number, status: "cancelled" })
-      if (!refunded) showErrorToast(`${NUMBER_SERVICE_NAMES[number.service]} did not say the money went back. Check its balance.`)
+      if (!refunded) {
+        setUnconfirmedId(number.id)
+        showErrorToast(refundNotConfirmedWords([number.service]))
+      }
     } catch (error) {
       showErrorToast(getNumbersErrorMessage(error))
     } finally {
@@ -172,6 +187,7 @@ export function NumberBox({
     try {
       await stopRenewingNumber(number.id)
       setNumber({ ...number, status: "ending", renewing: false })
+      setStopping(false)
     } catch (error) {
       showErrorToast(getNumbersErrorMessage(error))
     } finally {
@@ -188,9 +204,30 @@ export function NumberBox({
     )
   }
 
+  if (failed) {
+    return (
+      <ErrorRow
+        message="Its number could not be read."
+        onRetry={() => {
+          setHeld(null)
+          setReads((count) => count + 1)
+        }}
+      />
+    )
+  }
+
   return (
     <div className="grid gap-3">
-      {number ? <NumberFacts number={number} busy={busy} onCancel={() => void cancel()} onStop={() => void stop()} /> : null}
+      {number ? (
+        <NumberFacts number={number} unconfirmed={number.id === unconfirmedId} busy={busy} onCancel={() => void cancel()} onStop={() => setStopping(true)} />
+      ) : null}
+      <StopRenewingDialog
+        open={stopping}
+        numbers={number ? [number] : []}
+        loading={busy === "stop"}
+        onClose={() => setStopping(false)}
+        onConfirm={() => void stop()}
+      />
       {/* A number that took a code stays the account's (Part 1); one that never got a code can be replaced. */}
       {number && (numberIsLive(number.status) || number.lastCode) ? null : (
         <BuyForm target={target} platform={platform} where={where} again={Boolean(number)} buying={busy === "buy"} onBuy={buy} />
@@ -202,11 +239,14 @@ export function NumberBox({
 /** The number, its code when one came, and its Cancel or Stop renewing. */
 function NumberFacts({
   number,
+  unconfirmed,
   busy,
   onCancel,
   onStop,
 }: {
   number: NumberView
+  /** Its cancel went through with no word about the money. */
+  unconfirmed: boolean
   busy: "" | "buy" | "cancel" | "stop"
   onCancel: () => void
   onStop: () => void
@@ -255,10 +295,11 @@ function NumberFacts({
             )
           }
         />
+        {unconfirmed ? <p className="text-sm text-destructive">{refundNotConfirmedWords([number.service])}</p> : null}
         <DetailRow label="From" value={`${countryName(number.country)}, ${NUMBER_SERVICE_NAMES[number.service]}`} />
         <DetailRow label={number.kind === "rented" ? "Paid so far" : "Cost"} value={dollars(number.costCents)} />
         {number.kind === "rented" && number.endsAt ? (
-          <DetailRow label={number.status === "active" ? "Renews" : "Ends"} value={new Date(number.endsAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} />
+          <DetailRow label={number.status === "active" ? "Renews" : "Ends"} value={formatDate(number.endsAt)} />
         ) : null}
       </DetailRows>
       {number.status === "waiting" ? (

@@ -2,12 +2,13 @@ import * as React from "react"
 import { ChevronLeftIcon, ChevronRightIcon, PlaneTakeoffIcon } from "lucide-react"
 
 import { CoverImage } from "@/components/travel/cover-image"
+import { useToday } from "@/components/travel/use-today"
 import { Button } from "@/components/ui/button"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { formatTripDates } from "@/lib/travel/dates"
-import { startingYear, yearBars } from "@/lib/travel/trip-year"
+import { shareOfYear, startingYear, yearBars } from "@/lib/travel/trip-year"
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -21,12 +22,14 @@ const ROW_PX = 36
  * bar across its days, with its small cover, name and dates. Clicking a bar
  * opens the trip, and the arrows step a year at a time. It opens on the year
  * of the next trip, and pressing the year between the arrows goes back there. Trips with no dates can't be placed, so a line says how
- * many there are. On a narrow screen the months scroll sideways.
+ * many there are. A thin line marks today in this year. On a narrow screen the months scroll sideways.
  */
 export function TripsYearView({ trips, onOpen }: { trips: readonly TripListRow[]; onOpen: (trip: TripListRow) => void }) {
   const [openedOn] = React.useState(() => startingYear(trips))
   const [year, setYear] = React.useState(openedOn)
   const { bars, rows } = yearBars(trips, year)
+  const today = useToday()
+  const todayAt = today ? shareOfYear(today, year) : null
   const undated = trips.filter((trip) => !trip.startDate).length
 
   return (
@@ -76,6 +79,10 @@ export function TripsYearView({ trips, onOpen }: { trips: readonly TripListRow[]
                 <span key={month} className="border-l first:border-l-0" />
               ))}
             </div>
+            {/* Today, behind the bars too (Travel polish 6, part 20). */}
+            {todayAt === null ? null : (
+              <div aria-hidden data-today="" className="absolute inset-y-0 w-px bg-primary" style={{ left: `${todayAt * 100}%` }} />
+            )}
             <ul aria-label={`Trips in ${year}`}>
               {bars.map(({ trip, left, width, row }) => (
                 <li

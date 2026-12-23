@@ -9,6 +9,7 @@ import { CautionBadge } from "@/components/trade/caution-badge"
 import { TradeBadge } from "@/components/trade/trade-badge"
 import { TableStateRow } from "@/components/trade/trade-table"
 import { Button } from "@/components/ui/button"
+import { DisabledReason } from "@/components/ui/disabled-reason"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import {
   Table,
@@ -100,7 +101,7 @@ function Figure({ row, column }: { row: ExplorerRow; column: ExplorerColumn }) {
   if (column === "folders")
     return (
       <span title={row.folders?.join(", ")}>
-        {row.folders?.join(", ") || "—"}
+        {row.folders?.join(", ") || "-"}
       </span>
     )
   if (column === "listed")
@@ -114,7 +115,7 @@ function Figure({ row, column }: { row: ExplorerRow; column: ExplorerColumn }) {
         })}
       </span>
     ) : (
-      "—"
+      "-"
     )
   const value = explorerValue(row, column)
   if (value === null)
@@ -123,11 +124,11 @@ function Figure({ row, column }: { row: ExplorerRow; column: ExplorerColumn }) {
         className="text-muted-foreground/50"
         title={
           column.startsWith("move") || column.startsWith("traded")
-            ? "Waiting for a complete uninterrupted window. Venues without an all-market live feed cannot report this figure."
+            ? "Waiting for a complete uninterrupted window. Exchanges without an all-market live feed cannot report this figure."
             : "The exchange does not report this figure."
         }
       >
-        —
+        -
       </span>
     )
   const number = Number(value)
@@ -181,6 +182,10 @@ export function ExplorerTable({
   folders: ReturnType<typeof useExplorerFolders>
 }) {
   const selection = useSelection()
+  // Unpin selected has nothing to do, and says so on hover.
+  const nonePinned = ![...selection.selected].some((key) =>
+    view.pins.includes(key)
+  )
   const host = React.useRef<HTMLDivElement>(null)
   const [scroll, setScroll] = React.useState({ top: 0, height: 600 })
   const [expanded, setExpanded] = React.useState(new Set<string>())
@@ -358,6 +363,9 @@ export function ExplorerTable({
     >
       {selection.selected.size > 0 && (
         <div className="flex items-center gap-2 border-b px-3 py-2">
+          <span className="text-sm font-medium tabular-nums">
+            {selection.selected.size} selected
+          </span>
           <Button
             variant="outline"
             onClick={() => {
@@ -370,24 +378,34 @@ export function ExplorerTable({
           >
             Pin selected
           </Button>
-          <Button
-            variant="ghost"
-            disabled={
-              ![...selection.selected].some((key) => view.pins.includes(key))
-            }
-            onClick={() => {
-              changeView({
-                ...view,
-                pins: view.pins.filter((key) => !selection.selected.has(key)),
-              })
-              selection.clear()
-            }}
+          <DisabledReason
+            reason="None of the ticked markets is pinned."
+            disabled={nonePinned}
           >
-            Unpin selected
-          </Button>
+            <Button
+              variant="ghost"
+              disabled={nonePinned}
+              onClick={() => {
+                changeView({
+                  ...view,
+                  pins: view.pins.filter((key) => !selection.selected.has(key)),
+                })
+                selection.clear()
+              }}
+            >
+              Unpin selected
+            </Button>
+          </DisabledReason>
           <span className="text-sm text-muted-foreground">
             {view.pins.length} pinned
           </span>
+          <Button
+            variant="ghost"
+            className="ml-auto"
+            onClick={() => selection.clear()}
+          >
+            Clear
+          </Button>
         </div>
       )}
       <div className="relative min-h-0 flex-1">
@@ -565,7 +583,7 @@ export function ExplorerTable({
                               ) : (
                                 <span
                                   className="block truncate font-semibold"
-                                  title="This venue has no chart page yet."
+                                  title="This exchange has no chart page yet."
                                 >
                                   {row.symbol}
                                 </span>
@@ -614,7 +632,7 @@ export function ExplorerTable({
                                   <span title="Prices are compared per coin, after contract multipliers.">
                                     {row.children.length} exchanges · gap{" "}
                                     {row.gap === null
-                                      ? "—"
+                                      ? "-"
                                       : formatPrice(row.gap)}
                                   </span>
                                 )}

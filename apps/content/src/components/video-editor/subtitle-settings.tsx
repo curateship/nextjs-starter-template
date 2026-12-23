@@ -132,7 +132,7 @@ export default function SubtitleSettings() {
             }}
           />
         ) : !draft ? (
-          <LoadingRow label="Reading the subtitle check…" />
+          <LoadingRow label="Reading the subtitle check" />
         ) : (
           <div className="grid gap-4 sm:grid-cols-3">
             {FIELDS.map((field) => (

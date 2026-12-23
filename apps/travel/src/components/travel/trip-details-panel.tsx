@@ -1,17 +1,19 @@
 import * as React from "react"
 
 import { useSaveTrip } from "@/components/travel/trip-budget-card"
-import { useTrip } from "@/components/travel/trip-context"
+import { takeNoteRequest, useTrip } from "@/components/travel/trip-context"
 import { OpenTripNote } from "@/components/travel/trip-notes-panel"
 import { TripMenu } from "@/components/travel/trip-menu"
 import { SavingDocument } from "@/components/travel/saving-document"
+import { NameInPlace } from "@/components/travel/saving-fields"
 import { PhotoCreditLine } from "@/components/travel/unsplash-picker"
 import { DashboardCardHeader, dashboardCardHeadingClassName } from "@/components/shared/dashboard-card-header"
 import { PageCover } from "@/components/shared/notes/page-cover"
-import { SidePanelCollapseButton } from "@/components/shared/three-panels"
+import { SidePanelCollapseButton, useShowLeftPanel } from "@/components/shared/three-panels"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { readNotes } from "@/lib/travel/notes"
 import { PANEL_GUTTER } from "@/lib/travel/panel-gutter"
+import { TRIP_NAME_MAX } from "@/lib/travel/rules"
 import { cn } from "@/lib/utils"
 
 /**
@@ -33,10 +35,34 @@ export function TripDetailsPanel() {
     setSeenRequest(noteRequest)
     setShown(noteRequest)
   }
+  // A note opened from the Photos tab or the Trips dashboard comes forward with its panel, folded away or behind
+  // another on a narrow screen (Travel polish 5, part 4). A moment later, once the panels have taken their saved
+  // widths, and once per ask, so folding the panel again leaves it folded.
+  const showLeft = useShowLeftPanel()
+  React.useEffect(() => {
+    if (!noteRequest?.noteId) return
+    const timer = window.setTimeout(() => {
+      if (takeNoteRequest(noteRequest)) showLeft?.()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [noteRequest, showLeft])
   const note = shown?.noteId ? page.notes.find((each) => each.id === shown.noteId) : undefined
   const hasList = React.useMemo(
     () => (readNotes(trip.description).content ?? []).some((block) => block.type === "noteNotes"),
     [trip.description]
+  )
+
+  // Written in place, as an activity's name is (Travel polish 6, part 15). Drawn twice, and only one ever shows.
+  const save = useSaveTrip()
+  const name = (wrap: boolean) => (
+    <NameInPlace
+      key={trip.id}
+      value={trip.name}
+      maxLength={TRIP_NAME_MAX}
+      readOnly={readOnly}
+      wrap={wrap}
+      onSave={(next) => save({ name: next })}
+    />
   )
 
   return (
@@ -44,22 +70,22 @@ export function TripDetailsPanel() {
       <PageCover url={trip.coverUrl} />
       <DashboardCardHeader className={cn("relative gap-1", trip.coverUrl && "border-b-transparent")}>
         <SidePanelCollapseButton side="left" label="Hide the trip details" />
-        {/* At the panel's narrowest the two icons leave the name no room, so it moves to its own line under
-            them (Travel polish part 7); a screen reader still finds it here. */}
-        <h2 className={cn("min-w-0 flex-1 truncate pl-1", dashboardCardHeadingClassName)}>
-          <span className="sr-only @[14rem]/trip-left:not-sr-only">{trip.name}</span>
+        {/* At the panel's narrowest the two icons leave the name no room, so it is typed on its own line under
+            them (Travel polish part 7); a screen reader still finds the heading here. */}
+        <h2 className={cn("flex min-w-0 flex-1", dashboardCardHeadingClassName)}>
+          <span className="sr-only @[14rem]/trip-left:hidden">{trip.name}</span>
+          <span className="hidden min-w-0 @[14rem]/trip-left:block">{name(false)}</span>
         </h2>
         {readOnly ? null : <TripMenu />}
       </DashboardCardHeader>
-      <p
-        aria-hidden
+      <div
         className={cn(
-          "relative px-3.75 pt-3 text-base leading-snug font-semibold break-words @[14rem]/trip-left:hidden",
+          "relative px-2.25 pt-3 text-base leading-snug font-semibold @[14rem]/trip-left:hidden",
           trip.coverUrl && "drop-shadow-sm"
         )}
       >
-        {trip.name}
-      </p>
+        {name(true)}
+      </div>
       {note ? (
         <OpenTripNote
           key={`${note.id}:${shown!.at}`}
@@ -94,6 +120,7 @@ function TripDescription() {
         readOnly={readOnly}
         locked={trip.descriptionLocked}
         tripNotes
+        photoWords={trip.destination || trip.name}
         onSave={(description) => save({ description })}
       />
       {trip.coverCredit ? <PhotoCreditLine credit={trip.coverCredit} /> : null}

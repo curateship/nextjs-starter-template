@@ -2,12 +2,12 @@ import * as React from "react"
 import { FileIcon, ListTodoIcon, MessagesSquareIcon } from "lucide-react"
 
 import { SmallPicture } from "@/components/project/task-files-card"
+import { TimeAgo } from "@/components/project/time-ago"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { loadProjectFiles, type ProjectFile } from "@/lib/api/project/task-files"
 import { formatFileSize } from "@/lib/format/format-bytes"
-import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { taskFileHref } from "@/lib/project/files"
 import { useProjectLive } from "@/lib/project/use-project-live"
@@ -97,9 +97,7 @@ export function ProjectFiles({
               </a>
               <span className="truncate text-xs text-muted-foreground">
                 {formatFileSize(file.sizeBytes)} · {file.uploadedBy?.name ?? "A former member"} ·{" "}
-                <time dateTime={file.createdAt} title={formatDateTime(file.createdAt)}>
-                  {formatTimeAgo(file.createdAt)}
-                </time>
+                <TimeAgo at={file.createdAt} />
               </span>
               <button
                 type="button"

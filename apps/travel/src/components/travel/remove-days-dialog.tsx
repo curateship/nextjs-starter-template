@@ -24,12 +24,15 @@ export function RemoveDaysDialog({
   open,
   title,
   description,
+  count,
   onRemove,
   onClose,
 }: {
   open: boolean
   title: string
   description: string
+  /** How many cards are on the days that go: one is "it", more are "them". */
+  count: number
   /** Resolves true once the days are gone; a refusal leaves the window open. */
   onRemove: (cards: LostCards) => Promise<boolean>
   onClose: () => void
@@ -54,7 +57,9 @@ export function RemoveDaysDialog({
         </DialogHeader>
         <DialogBody>
           <p className="text-sm text-muted-foreground">
-            Send them to Ideas to keep them for another day, or delete them to the trip's bin.
+            {count === 1
+              ? "Send it to Ideas to keep it for another day, or delete it to the trip's bin."
+              : "Send them to Ideas to keep them for another day, or delete them to the trip's bin."}
           </p>
         </DialogBody>
         <DialogFooter>
@@ -63,7 +68,7 @@ export function RemoveDaysDialog({
           </Button>
           <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove("bin")}>
             {pressed === "bin" ? <Loader2Icon className="size-4 animate-spin" /> : null}
-            Delete them
+            {count === 1 ? "Delete it" : "Delete them"}
           </Button>
           <Button type="button" disabled={busy} onClick={() => void remove("ideas")}>
             {pressed === "ideas" ? <Loader2Icon className="size-4 animate-spin" /> : null}

@@ -2,13 +2,14 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { CalendarPlusIcon } from "lucide-react"
 
+import { dayLabel } from "@/components/travel/new-activity"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { dateOfDay, formatDayDate } from "@/lib/travel/dates"
+import { formatTripDates, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { tabOf } from "@/lib/travel/trips-lists"
 
@@ -43,6 +44,7 @@ export function AddToTrip({
   const [day, setDay] = React.useState(IDEAS)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const trip = choices.find((each) => each.id === tripId) ?? choices[0] ?? null
+  const today = trip ? todaysDay(trip) : null
 
   async function addIt() {
     if (!trip) return
@@ -88,12 +90,16 @@ export function AddToTrip({
             }}
           >
             <SelectTrigger id="add-to-trip-trip" className="w-full">
-              <SelectValue placeholder="Pick a trip" />
+              {/* The list tells two trips of one name apart by their dates; the picked one keeps its name alone. */}
+              <SelectValue placeholder="Pick a trip">{trip?.name}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {choices.map((each) => (
-                <SelectItem key={each.id} value={each.id}>
-                  {each.name}
+                <SelectItem key={each.id} value={each.id} textValue={each.name}>
+                  <span className="grid min-w-0">
+                    <span className="truncate">{each.name}</span>
+                    <span className="text-xs text-muted-foreground">{formatTripDates(each.startDate, each.days) ?? "No dates"}</span>
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -108,15 +114,11 @@ export function AddToTrip({
             <SelectContent>
               <SelectItem value={IDEAS}>Ideas</SelectItem>
               {trip
-                ? Array.from({ length: trip.days }, (_, index) => {
-                    const date = dateOfDay(trip.startDate, index + 1)
-                    return (
-                      <SelectItem key={index} value={String(index + 1)}>
-                        Day {index + 1}
-                        {date ? ` · ${formatDayDate(date)}` : ""}
-                      </SelectItem>
-                    )
-                  })
+                ? Array.from({ length: trip.days }, (_, index) => (
+                    <SelectItem key={index} value={String(index + 1)}>
+                      {dayLabel(index + 1, trip.startDate, today)}
+                    </SelectItem>
+                  ))
                 : null}
             </SelectContent>
           </Select>

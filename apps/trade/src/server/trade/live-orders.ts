@@ -895,7 +895,7 @@ export async function closeLivePosition(
       note:
         closed.executionNote ??
         (closed.avgPx === null
-          ? "The exchange accepted the close but reported no fill yet — check the position."
+          ? "The exchange accepted the close but reported no fill yet. Check the position."
           : null),
     })
     return { avgPx: closed.avgPx, filledSz: closed.filledSz }
@@ -1135,7 +1135,7 @@ export async function changeLiveMargin(
         (held.szi > 0 ? px >= held.slPx : px <= held.slPx)
       if (held.slPx !== null && inside(wouldBe) && !inside(nowAt)) {
         throw new Error(
-          `LIVE_MARGIN_PAST_STOP:Taking that out moves the liquidation price to about $${money(wouldBe ?? 0)}, which the market reaches before the stop at $${money(held.slPx)} — the exchange would take the trade before the stop could. Take out less, or move the stop first.`
+          `LIVE_MARGIN_PAST_STOP:Taking that out moves the liquidation price to about $${money(wouldBe ?? 0)}, which the market reaches before the stop at $${money(held.slPx)}. The exchange would take the trade before the stop could. Take out less, or move the stop first.`
         )
       }
     }

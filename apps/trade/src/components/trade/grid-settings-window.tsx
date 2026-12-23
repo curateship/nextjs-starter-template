@@ -34,6 +34,7 @@ import {
   DEFAULT_BASE_STOP_UNDER_PCT,
 } from "@/lib/trade/dca"
 import { formatPrice, formatUsd } from "@/lib/trade/format"
+import { WARNING } from "@/lib/trade/money-tone"
 import {
   DEFAULT_GRID_TAKE_PROFIT_PCT,
   DEFAULT_GRID_STOP_UNDER_PCT,
@@ -599,7 +600,7 @@ function StopForm({
                 <>
                   <FieldLabel
                     htmlFor="grid-edit-levels"
-                    hint="How many slices the range is cut into. More slices means each one trades more often but earns less per round trip — and below a certain point the trading fee eats it, which is refused."
+                    hint="How many slices the range is cut into. More slices means each one trades more often but earns less per round trip. Below a certain point the trading fee eats it, which is refused."
                   >
                     Levels
                   </FieldLabel>
@@ -721,7 +722,7 @@ function StopForm({
               }}
             />
             {resliced ? (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
+              <p className={`text-xs ${WARNING}`}>
                 Saving redraws every waiting level. Nothing buys until price
                 reaches a level.
               </p>
@@ -748,7 +749,7 @@ function StopForm({
             hint={
               canReshape
                 ? `The numbers are relative weights. The grid always divides all of its money between them. Rung 1 is the first ${entryWord(plan.direction)}.`
-                : "The split can change only while the grid holds no coin — re-sizing under held coins would mis-price their sells."
+                : "The split can change only while the grid holds no coin. Re-sizing under held coins would mis-price their sells."
             }
           >
             {rungs.map((rung, index) => {
@@ -785,7 +786,7 @@ function StopForm({
                   {/* The money, the way the DCA ladder's rows say it. The
                       price is on the chart, where prices live. */}
                   <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground tabular-nums">
-                    {dollars === null ? "—" : formatUsd(dollars)}
+                    {dollars === null ? "-" : formatUsd(dollars)}
                   </span>
                   <DisabledReason
                     disabled={busy || !canReshape || rungs.length <= MIN_GRID_LEVELS}
@@ -916,7 +917,7 @@ function StopForm({
                 <div className="flex items-baseline justify-between gap-2 text-sm">
                   <span className="text-muted-foreground">Grid ends at</span>
                   <span className="tabular-nums">
-                    {endAt === null ? "—" : formatPrice(endAt)}
+                    {endAt === null ? "-" : formatPrice(endAt)}
                   </span>
                 </div>
               </>

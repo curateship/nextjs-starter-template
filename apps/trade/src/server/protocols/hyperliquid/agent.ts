@@ -89,7 +89,7 @@ function whyNotApproved(signer: string, approved: readonly string[]): string {
     return `The key you pasted is for ${mine}, and this account has no approved keys at all. Nothing has been authorised on this network yet: make an API key on the exchange, press Authorize, and paste that one.`
   }
   const listed = approved.map(shortAddress).join(" and ")
-  return `The key you pasted is for ${mine}. Hyperliquid lists ${listed} as approved, so it is not one of those. A key only counts if you pressed Authorize on that exact one, so copy a fresh key and authorise it in the same breath.`
+  return `The key you pasted is for ${mine}. Hyperliquid lists ${listed} as approved, so it is not one of those. A key only counts if you clicked Authorize on that exact one, so copy a fresh key and authorise it in the same breath.`
 }
 
 /** `0x1234…5678` — enough to compare two addresses by eye, short enough to read. */

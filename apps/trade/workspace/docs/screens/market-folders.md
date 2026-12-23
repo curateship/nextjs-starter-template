@@ -39,6 +39,10 @@ cards to the styling settings"); and its cards scroll between the heading
 and Done with the app's own scrollbar ("also add areascroll"), every card at
 its full height.
 
+**The + is never greyed.** Clicked with an empty box it says "Type the
+folder's name first.", in the ⋮ and in the Folders block alike. A greyed +
+gave no reason, and the box beside it looked ready.
+
 **A new folder shows at once** (Tyler, 8 Nov 2026: "i cant create folders").
 Saving one takes a few seconds, and nothing on screen moved meanwhile, so a
 press read as doing nothing. Now, from the ⋮'s box or from Manage folders,

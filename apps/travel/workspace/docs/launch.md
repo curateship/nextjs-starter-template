@@ -77,6 +77,8 @@ ignores and which exists only in workspace-27.
 | `CUSTOM_SHELL_R2_ACCOUNT_ID`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_BUCKET_NAME`, `_PUBLIC_URL` | The `travel` bucket and its own key |
 | `CUSTOM_SHELL_BILLING_ENABLED` | `false` |
 | `APP` | `travel`, build time, both |
+| `WEB_PACKAGES` | `chromium`, build time, website only |
+| `TRAVEL_CHROMIUM_PATH` | `/usr/bin/chromium`, run time, website only. On since 23 Dec 2026 |
 | `GOOGLE_MAPS_API_KEY`, `GOOGLE_MAPS_BROWSER_KEY`, `UNSPLASH_ACCESS_KEY` | Not set yet |
 
 `CUSTOM_SHELL_WORKSPACE_BASE_DOMAIN` is not set, because Travel acts as one
@@ -124,3 +126,5 @@ neither log had an error.
 | Date | Commit | Deployments | Notes |
 | --- | --- | --- | --- |
 | 4 Nov 2026 | `612a0f792` | web `tmpf8l55hjlvdv3wyyxpkpnq` (1305 s), worker `t9ceyu9j26w4iprvb36yqcv1` (1067 s) | First launch. The first try failed on server1 when Alpine's package mirror didn't resolve ("DNS: transient error"); the second built. Both containers healthy; health `{"status":"ok"}`. `create-admin.mjs` made typham2@gmail.com a verified admin. The trip copy moved 1 trip, 22 cards, 1 note, 6 activity types, the sample marker and 8 photos. Four AI keys written. Playwright at 1440 wide signed in, saw one "Tokyo, 5 days" in the Trips table, opened it with its cards, and all six pictures on screen loaded from `travel-media`; `/admin/users` listed the admin. The map shows its missing-key notice, as expected with no Google key. The worker added Travel → Trips to the live menu within a minute of the first sign-in. The menu copy after the deploy crashed when the database link dropped and left the database's temporary public port open. It was closed by hand within minutes, and `live-db.mjs` now catches a dropped link so the port always closes. The live menu has not been copied to this Mac yet, because it differs from the local one. |
+| 23 Dec 2026 | `d8daa19d3` | web `3xnurfjbjekjweidknyulknq` (about 45 min, with an empty package cache), worker `9ocg3u6lrxblfskumzbd2vac`, web restart `gjxfkj6orayaopacuov1doiw` | Polish 5 and 6, no migration. `WEB_PACKAGES` and `TRAVEL_CHROMIUM_PATH` were added. Chromium started, but Google showed the server its German cookie page and the app took its heading as the place's name, so `TRAVEL_CHROMIUM_PATH` was removed and the website restarted. The next release put it back. |
+| 23 Dec 2026 | `c5327ae39` | web `cqkjwbwnote22evwgl8fwbht` (210 s), worker `oi8fd0vhctljhud0cse8uda6` (127 s) | The cookie page fix, no migration, with `TRAVEL_CHROMIUM_PATH` back on. Both healthy; health `{"status":"ok"}`. On live a restaurant link filled its name, Food and a photo in 17.4 s, and a museum link its name, Sight and a photo in 12.4 s, in a temporary trip deleted after. The left menu copy lost its database connection once; run again by hand it said "already the same", and the database port is closed. |

@@ -107,7 +107,7 @@ export function AsterMarginSettings({
           ) : (
             <span className="flex items-center gap-2">
               <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-              Loading Aster margin…
+              Reading Aster's margin setting
             </span>
           )}
         </p>

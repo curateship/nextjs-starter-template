@@ -492,8 +492,8 @@ export async function placeHyperliquidOrder(
         .join(" and ")
       protectionNote =
         `The order went through but its ${names} was refused ` +
-        `(${scrubbedMessage(failed[0].error)}). The position is not protected — ` +
-        `set its stop and target from the chart or the positions table.`
+        `(${scrubbedMessage(failed[0].error)}). The position is not protected. ` +
+        `Set its stop and target from the chart or the positions table.`
     }
   }
 

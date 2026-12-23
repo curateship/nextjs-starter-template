@@ -143,7 +143,7 @@ const JUST_WAITING: Record<string, string> = {
   SMART_PAIR_STOP_BELOW_BASE:
     "The grid's stop sits below where this ladder would start",
   SMART_PAIR_SHORT_GRID:
-    "A selling grid holds this coin, and a ladder buys — they cannot share it",
+    "A selling grid holds this coin, and a ladder buys. They cannot share it",
   // The signals flow's own. All three are the strategy working, and all three
   // are about ONE coin — so none of them count towards the back-off, for the
   // same reason "no base yet" does not.
@@ -161,27 +161,27 @@ const JUST_WAITING: Record<string, string> = {
 /** The refusals somebody has to act on, and what they would do about it. */
 const NEEDS_A_PERSON: Record<string, string> = {
   SMART_RUNG_TOO_SMALL:
-    "The rungs come out too small to be orders — use fewer rungs or more money",
+    "The rungs come out too small to be orders. Use fewer rungs or more money",
   SMART_SHORT_HELD:
     "The wallet is short this coin, so buying would only shrink the short",
   SMART_LONG_HELD:
     "The wallet holds this coin, so selling would only shrink what it holds",
   SMART_GRID_STOP_PAST_LIQUIDATION:
-    "The exchange would close this short out before the stop was reached — use a tighter stop, less borrowing, or a smaller share",
+    "The exchange would close this short out before the stop was reached. Use a tighter stop, less borrowing, or a smaller share",
   SMART_GRID_RANGE:
-    "The grid range could not be drawn — use a wider range or fewer rungs",
+    "The grid range could not be drawn. Use a wider range or fewer rungs",
   SMART_GRID_STEP_TOO_THIN:
-    "The rungs sit too close together to cover the trading fee — use a wider range or fewer rungs",
+    "The rungs sit too close together to cover the trading fee. Use a wider range or fewer rungs",
   SMART_GRID_LEVEL_TOO_SMALL:
-    "A grid level comes out too small to be an order — use fewer levels or more money",
+    "A grid level comes out too small to be an order. Use fewer levels or more money",
   SMART_GRID_RUNG_TOO_SMALL:
-    "A custom rung comes out too small to be an order — give it a bigger share or give the grid more money",
+    "A custom rung comes out too small to be an order. Give it a bigger share or give the grid more money",
   SMART_GRID_RUNG_COUNT:
-    "The custom rung shares no longer match the number of rungs — open Grid and set the rungs again",
+    "The custom rung shares no longer match the number of rungs. Open Grid and set the rungs again",
   SMART_GRID_TARGET_PASSED:
-    "End Grid is already behind the current price — move the line farther away",
+    "End Grid is already behind the current price. Move the line farther away",
   LIVE_GRID_STOP_CANCEL:
-    "The grid's separate stop could not be cancelled, so the EMA left the grid and its coins alone — check the open stop order before trying again",
+    "The grid's separate stop could not be cancelled, so the EMA left the grid and its coins alone. Check the open stop order before trying again",
   PAPER_ORDER_LIMIT: "The wallet has too many orders open already",
   // A practice wallet and a real one refuse for the same reasons down two
   // different paths, so both sets of codes are answered. A practice flow that
@@ -202,9 +202,9 @@ const NEEDS_A_PERSON: Record<string, string> = {
   LIVE_SMART_ORDER_NOT_RESTING:
     "A rung did not rest on the exchange, so the ladder was rolled back",
   LIVE_SMART_ROLLBACK_FAILED:
-    "The exchange took part of a ladder and would not cancel the rest — check the open orders now",
+    "The exchange took part of a ladder and would not cancel the rest. Check the open orders now",
   FLOW_CANCEL_FAILED:
-    "The exchange would not call this ladder off — check the open orders now",
+    "The exchange would not call this ladder off. Check the open orders now",
   // The exchange's own "insufficient margin". Since Hyperliquid unified its
   // account this genuinely means the money is short, not parked elsewhere.
   EXCHANGE_NO_MARGIN:
@@ -335,7 +335,7 @@ export function flowHeadline(
     const same = list.filter((one) => bare(one.code) === bare(hold.code))
     const who = same.length > 1 ? `${same.length} coins` : "Every coin"
     return {
-      words: `${who} — ${lowerFirst(flowWaitWords(hold.code))}. ${retryIn(hold, now)}.`,
+      words: `${who}: ${lowerFirst(flowWaitWords(hold.code))}. ${retryIn(hold, now)}.`,
       code: hold.code,
       problem: false,
     }
@@ -352,7 +352,7 @@ export function flowHeadline(
     const who = many.length === 1 ? many[0].coin : `${many.length} coins`
     const holding = hold && hold.until > now ? ` ${retryIn(hold, now)}.` : ""
     return {
-      words: `${who} — ${lowerFirst(words)}.${holding}`,
+      words: `${who}: ${lowerFirst(words)}.${holding}`,
       code,
       problem: true,
     }

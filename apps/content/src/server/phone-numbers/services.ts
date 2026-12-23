@@ -172,6 +172,8 @@ const TV_SERVICE_WORDS: Record<NumberApp, string[]> = {
   tiktok: ["tiktok"],
   google: ["google", "gmail", "youtube"],
   reddit: ["reddit"],
+  gmail: ["gmail", "google"],
+  outlook: ["outlook", "microsoft", "hotmail"],
 }
 
 const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "")
@@ -304,15 +306,18 @@ export function textVerifiedClient(creds: ServiceCredentials): NumberClient {
 const SP_BASE = "https://api.smspool.net"
 
 /**
- * SMSPool's own ids for the four apps, read from its public service list
- * (`/service/retrieve_all`) on 14 Dec 2026: "Instagram / Threads" 457,
- * "TikTok/Douyin" 924, "Google/Gmail" 395 and "Reddit" 1554.
+ * SMSPool's own ids for each app, read from its public service list
+ * (`/service/retrieve_all`): "Instagram / Threads" 457, "TikTok/Douyin" 924,
+ * "Google/Gmail" 395 and "Reddit" 1554 on 14 Dec 2026, "Microsoft / Outlook"
+ * 1072 on 22 Dec 2026. A Gmail mailbox and a YouTube account are both Google.
  */
 export const SMSPOOL_SERVICE_IDS: Record<NumberApp, number> = {
   instagram: 457,
   tiktok: 924,
   google: 395,
   reddit: 1554,
+  gmail: 395,
+  outlook: 1072,
 }
 
 /** SMSPool answers a refusal with HTTP 200 and `success: 0`, so every answer is checked. */

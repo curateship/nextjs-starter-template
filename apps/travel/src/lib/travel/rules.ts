@@ -13,6 +13,13 @@ export const TRIP_STATUS_LABEL: Record<TripStatus, string> = {
   done: "Done",
 }
 
+/** The status's dot, as a row's dot reads elsewhere: blue planning, amber booked, green done. */
+export const TRIP_STATUS_DOT: Record<TripStatus, string> = {
+  planning: "bg-blue-500",
+  booked: "bg-amber-500",
+  done: "bg-green-600",
+}
+
 export const TRAVEL_MODES = ["walk", "transit", "drive"] as const
 export type TravelMode = (typeof TRAVEL_MODES)[number]
 export const TRAVEL_MODE_LABEL: Record<TravelMode, string> = {
@@ -56,6 +63,23 @@ export const CURRENCIES = [
 ] as const
 export type Currency = (typeof CURRENCIES)[number]
 
+/** The browser's list of currency names, made once and kept for every row. */
+let currencyNames: Intl.DisplayNames | undefined
+
+/**
+ * A currency list's row: "ISK · Icelandic Króna", the name from the browser's own list, or the code alone
+ * where it has none (Travel polish 4, part 18). The picked value still shows as the code.
+ */
+export function currencyLabel(code: string) {
+  try {
+    currencyNames ??= new Intl.DisplayNames(["en"], { type: "currency" })
+    const name = currencyNames.of(code)
+    return name && name !== code ? `${code} · ${name}` : code
+  } catch {
+    return code
+  }
+}
+
 /**
  * A place as Google or a person typed it. `placeId` is Google's, when it came
  * from there. The last four come only from Google, and only on places picked
@@ -83,8 +107,10 @@ export type Place = z.infer<typeof placeSchema>
  * before the opening time runs past midnight.
  */
 const hhmm = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)
+/** The most times a place opens in one day. */
+export const MAX_DAY_OPENINGS = 4
 export const openingHoursSchema = z
-  .array(z.array(z.object({ open: hhmm, close: hhmm })).max(4).nullable())
+  .array(z.array(z.object({ open: hhmm, close: hhmm })).max(MAX_DAY_OPENINGS).nullable())
   .length(7)
 export type OpeningHours = z.infer<typeof openingHoursSchema>
 

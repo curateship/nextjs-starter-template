@@ -1,4 +1,4 @@
-import type { Browser } from "playwright-core"
+import type { Browser, Page } from "playwright-core"
 
 /**
  * Opens a Google Maps link in a hidden browser on the server and reads the
@@ -12,7 +12,9 @@ import type { Browser } from "playwright-core"
  * name is searched at the pin instead, which opens that venue's panel.
  *
  * Only Google addresses are opened; fonts and map tiles aren't downloaded. A
- * search that lists several places opens the first. A link holding a place
+ * search that lists several places opens the first. In Europe Google asks about
+ * cookies before showing anything; the least is chosen, and that page is never
+ * read as a place. A link holding a place
  * reads in a few seconds; one that has to be searched takes longer. One page at a time, and
  * the browser closes after a minute of nothing to do.
  */
@@ -104,6 +106,34 @@ export function searchAddress(name: string, lat: number | null, lng: number | nu
   return `https://www.google.com/maps/search/${encodeURIComponent(name)}${at}?hl=en`
 }
 
+/** The same page in English, wherever the server is: a venue's type is read from Google's English category. */
+export function inEnglish(address: string) {
+  const url = new URL(address)
+  url.searchParams.set("hl", "en")
+  return url.toString()
+}
+
+const onCookieQuestion = (address: string | URL) => new URL(address).hostname.startsWith("consent.")
+
+/**
+ * Opens an address and turns down Google's cookie question when it is asked.
+ * False when the question is still there: its heading would pass for the
+ * venue's name, as "Bevor Sie zu Google weitergehen" did on the live server
+ * (23 Dec 2026).
+ */
+async function openPage(page: Page, address: string) {
+  await page.goto(inEnglish(address), { waitUntil: "domcontentloaded", timeout: 20_000 })
+  if (!onCookieQuestion(page.url())) return true
+  // Told by the form's own field first, since the button's words follow the country's language.
+  const reject = page
+    .locator('form:has(input[name="set_eom"][value="true"]) button')
+    .or(page.getByRole("button", { name: /reject all|alle ablehnen/i }))
+    .first()
+  await reject.click({ timeout: 5_000 }).catch(() => undefined)
+  await page.waitForURL((url) => !onCookieQuestion(url), { waitUntil: "domcontentloaded", timeout: 10_000 }).catch(() => undefined)
+  return !onCookieQuestion(page.url())
+}
+
 /** Reads the venue at a Google Maps address, or null when no panel shows. Never throws. */
 export function readVenue(page: URL, fallback: { name: string | null; lat: number | null; lng: number | null }) {
   if (waiting >= MAX_WAITING) return Promise.resolve(null)
@@ -143,10 +173,7 @@ async function readVenueNow(
     const tries = [address.toString()]
     if (fallback.name) tries.push(searchAddress(fallback.name, fallback.lat, fallback.lng))
     for (const next of tries) {
-      await page.goto(next, { waitUntil: "domcontentloaded", timeout: 20_000 })
-      // Some countries are asked about cookies first; the least is chosen.
-      const reject = page.getByRole("button", { name: /reject all/i })
-      if (await reject.isVisible().catch(() => false)) await reject.click().catch(() => undefined)
+      if (!(await openPage(page, next))) continue
       const heading = page.locator("h1").filter({ hasText: /\S/ }).first()
       // A real wait: `isVisible` answers at once and ignores a timeout.
       const drawn = await heading
@@ -161,7 +188,7 @@ async function readVenueNow(
         if (!href) continue
         const place = new URL(href, "https://www.google.com")
         if (!isGoogle(place)) continue
-        await page.goto(place.toString(), { waitUntil: "domcontentloaded", timeout: 20_000 })
+        if (!(await openPage(page, place.toString()))) continue
         const opened = await page
           .locator("h1")
           .filter({ hasText: /\S/ })

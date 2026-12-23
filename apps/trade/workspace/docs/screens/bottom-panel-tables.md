@@ -18,6 +18,19 @@ sorting, scrolling and the state row come from `trade-table.tsx`. The pinned
 heading uses one opaque theme-token mix in light and dark mode, so values moving
 under it cannot show through the labels.
 
+**Five of these tables reopen in the sort they were left in.** Positions, Open
+orders, Grid, DCA and Manual each keep the column and direction last clicked,
+in this browser, each under its own name, so sorting Grid by profit does not
+move Positions. A reload, or coming back from another dashboard, draws the
+table already in that order, with no flash of the starting one. A saved column
+the table no longer has is ignored and the table opens in its starting order.
+The choice lives in the browser and not on the account, so another computer
+starts in the starting order. `use-remembered-table-sort.ts` holds the rule.
+
+The Journal is left out on purpose. It starts in order of when each trade
+ended, and there is no Ended column to click back to, so a remembered sort
+would leave no way to return to that order. Its own rule is below.
+
 The shared frame keeps three safety rules in one place. A first read that has
 not landed cannot claim the account is empty. A failed read stays different
 from an empty result and keeps its retry button. Closing the last row leaves the

@@ -316,12 +316,12 @@ export default function WorkersSettings() {
                   value={
                     worker.startedAt
                       ? formatRelativeTime(worker.startedAt)
-                      : "—"
+                      : "-"
                   }
                 />
                 <Line
                   label="Ladders working"
-                  value={figures["Ladders working"] ?? "—"}
+                  value={figures["Ladders working"] ?? "-"}
                 />
                 <Line
                   label="Last heard from"
@@ -331,11 +331,11 @@ export default function WorkersSettings() {
                       : "Never"
                   }
                 />
-                <Line label="Where" value={worker.host ?? "—"} />
+                <Line label="Where" value={worker.host ?? "-"} />
                 <Line label="Build" value={figures.Build ?? "Not reported"} />
                 <Line
                   label="Copies alive"
-                  value={figures["Copies alive"] ?? "—"}
+                  value={figures["Copies alive"] ?? "-"}
                 />
               </dl>
 
@@ -476,7 +476,7 @@ export default function WorkersSettings() {
         }}
         title={`Restart ${restartAsking?.label ?? "the engine"}?`}
         description="The engine will finish its current pass, stop, and be started again by the server. Watched orders are not worked for a few seconds."
-        confirmLabel="Restart"
+        confirmLabel={`Restart ${restartAsking?.label ?? "the engine"}`}
         destructive={false}
         loading={restartBusy}
         onConfirm={() => void confirmRestart()}

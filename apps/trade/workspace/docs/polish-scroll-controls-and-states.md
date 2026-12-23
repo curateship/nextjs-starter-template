@@ -1,6 +1,6 @@
 # Scroll, controls and state polish
 
-The Trade app uses themed `ScrollArea` surfaces for narrow backtest and flow-run layouts, and exposes a horizontal scrollbar for the three wide bottom tables. Market-list headings remain opaque and pinned while rows move underneath.
+The Trade app uses themed `ScrollArea` surfaces for narrow backtest and flow-run layouts, and exposes a horizontal scrollbar for the three wide bottom tables. Market-list headings remain opaque and pinned while rows move underneath. A recipe's Saved results list in Bots and the Rules card on the chart use the same themed `ScrollArea`, with the height limit on the scroll area so a long list scrolls instead of being cut off.
 
 Loading settings keep their titled card frames and show `LoadingRow`. Failed chart, trade, alert and market surfaces keep an in-place error message and retry action while preserving the error toast.
 

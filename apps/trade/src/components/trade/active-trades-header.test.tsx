@@ -154,7 +154,7 @@ describe("the Active Trades header", () => {
     )
     expect(trigger?.textContent).toContain("$5,439")
     expect(trigger?.textContent).toContain("-$2")
-    expect(trigger?.textContent).not.toContain("—")
+    expect(trigger?.textContent).not.toMatch(/-(?!\$)/)
   })
 
   it("never puts an old total back over a fresh one", async () => {

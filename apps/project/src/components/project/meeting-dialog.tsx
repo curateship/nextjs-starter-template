@@ -32,7 +32,7 @@ import type { TeamMemberRow } from "@/lib/api/project/teams"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { dateFromKey, keyFromDate } from "@/lib/project/dates"
 import { getProjectErrorMessage } from "@/lib/project/errors"
-import { MEETING_REPEAT_LABEL } from "@/lib/project/meetings"
+import { MEETING_REPEAT_LABEL, endAfter, minutesBetween } from "@/lib/project/meetings"
 import { LIMITS, MEETING_REPEATS, type MeetingRepeat, type ProjectColor } from "@/lib/project/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { useTeamId } from "@/lib/project/team-scope"
@@ -119,6 +119,8 @@ export function MeetingDialog({
   const router = useRouter()
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
   const [draft, setDraft] = React.useState(() => draftOf(meeting, { day, color, myUserId }))
+  // Kept apart from the end time, so an end held back at 23:59 gets its length again when the start moves earlier.
+  const [minutes, setMinutes] = React.useState(() => minutesBetween(draft.startTime, draft.endTime))
   const [invalid, setInvalid] = React.useState<Set<Field>>(() => new Set())
   const [deleting, setDeleting] = React.useState(false)
 
@@ -128,7 +130,9 @@ export function MeetingDialog({
   if (openedFor !== key) {
     setOpenedFor(key)
     if (key) {
-      setDraft(draftOf(meeting, { day, color, myUserId }))
+      const fresh = draftOf(meeting, { day, color, myUserId })
+      setDraft(fresh)
+      setMinutes(minutesBetween(fresh.startTime, fresh.endTime))
       setInvalid(new Set())
     }
   }
@@ -147,6 +151,16 @@ export function MeetingDialog({
         return next
       })
     }
+  }
+
+  /** The end follows the start and keeps the meeting's length. A start half typed moves nothing. */
+  function moveStart(startTime: string) {
+    change(startTime && minutes > 0 ? { startTime, endTime: endAfter(startTime, minutes) } : { startTime }, "endTime")
+  }
+
+  function moveEnd(endTime: string) {
+    change({ endTime }, "endTime")
+    if (draft.startTime && endTime) setMinutes(minutesBetween(draft.startTime, endTime))
   }
 
   function togglePerson(userId: string, on: boolean) {
@@ -271,7 +285,7 @@ export function MeetingDialog({
                         id="meeting-start"
                         type="time"
                         value={draft.startTime}
-                        onChange={(event) => change({ startTime: event.target.value }, "endTime")}
+                        onChange={(event) => moveStart(event.target.value)}
                       />
                     </div>
                     <div className="grid gap-2">
@@ -281,7 +295,7 @@ export function MeetingDialog({
                         type="time"
                         value={draft.endTime}
                         aria-invalid={invalid.has("endTime") || undefined}
-                        onChange={(event) => change({ endTime: event.target.value }, "endTime")}
+                        onChange={(event) => moveEnd(event.target.value)}
                       />
                     </div>
                   </div>

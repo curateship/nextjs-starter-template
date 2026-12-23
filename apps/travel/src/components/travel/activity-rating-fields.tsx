@@ -2,6 +2,7 @@ import { BookmarkPlusIcon, CheckIcon, Loader2Icon, StarIcon } from "lucide-react
 
 import { STAR_ON } from "@/components/travel/stars"
 import { useSaveActivity } from "@/components/travel/use-save-activity"
+import { useShownValue } from "@/components/travel/use-shown-value"
 import { useTrip } from "@/components/travel/trip-context"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -26,6 +27,9 @@ export function canRate(activity: Activity, trip: { startDate: string | null; ti
  */
 export function ActivityRatingFields({ activity }: { activity: Activity }) {
   const [save] = useSaveActivity(activity.id)
+  // Both change on the click (Travel polish 5, part 1).
+  const rating = useShownValue(activity.rating, (next) => save({ rating: next }))
+  const goAgain = useShownValue(activity.goAgain, (next) => save({ goAgain: next }))
   const { page, refresh } = useTrip()
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const idBase = `activity-${activity.id}`
@@ -42,13 +46,13 @@ export function ActivityRatingFields({ activity }: { activity: Activity }) {
               variant="ghost"
               size="icon-sm"
               aria-label={`${stars} of 5`}
-              aria-pressed={activity.rating === stars}
-              onClick={() => void save({ rating: activity.rating === stars ? null : stars })}
+              aria-pressed={rating.value === stars}
+              onClick={() => rating.set(rating.value === stars ? null : stars)}
             >
               <StarIcon
                 className={cn(
                   "size-5",
-                  activity.rating !== null && stars <= activity.rating
+                  rating.value !== null && stars <= rating.value
                     ? STAR_ON
                     : "text-muted-foreground"
                 )}
@@ -59,8 +63,8 @@ export function ActivityRatingFields({ activity }: { activity: Activity }) {
         <div className="flex items-center gap-2">
           <Checkbox
             id={`${idBase}-again`}
-            checked={activity.goAgain}
-            onCheckedChange={(checked) => void save({ goAgain: checked === true })}
+            checked={goAgain.value}
+            onCheckedChange={(checked) => goAgain.set(checked === true)}
           />
           <Label htmlFor={`${idBase}-again`}>Would go again</Label>
         </div>

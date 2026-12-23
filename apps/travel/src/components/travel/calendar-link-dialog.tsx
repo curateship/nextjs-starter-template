@@ -1,9 +1,11 @@
 import * as React from "react"
 import { CalendarPlusIcon, CopyIcon, RotateCcwIcon } from "lucide-react"
 
+import { useSaveTrip } from "@/components/travel/trip-budget-card"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { DatePicker } from "@/components/ui/date-picker"
 import {
   Dialog,
   DialogBody,
@@ -18,6 +20,7 @@ import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getCalendarLink, replaceCalendarLink, type CalendarLink } from "@/lib/api/travel/calendar"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { localDateToIso } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { calendarCountLine } from "@/lib/travel/phone-calendar"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -29,8 +32,9 @@ type LinkState = { kind: "loading" } | { kind: "error"; message: string } | { ki
  * Apple and Google Calendar subscribe to so later edits reach the phone. Reset
  * link swaps the secret in the address, after asking, and the old link stops
  * working. A trip with no start date has no dates to put events on, so the
- * window says to add one first. The link comes with how many activities the
- * calendar will show (Travel polish 3, part 30).
+ * window asks for one with a date picker, and the link shows once it is
+ * picked (Travel polish 4, part 14). The link comes with how many activities
+ * the calendar will show (Travel polish 3, part 30).
  */
 export function CalendarLinkDialog({
   open,
@@ -49,6 +53,7 @@ export function CalendarLinkDialog({
   const [state, setState] = React.useState<LinkState>({ kind: "loading" })
   const [confirmReset, setConfirmReset] = React.useState(false)
   const [run, resetting] = useAsyncAction(getTravelErrorMessage)
+  const saveTrip = useSaveTrip()
 
   const load = React.useCallback(async () => {
     setState({ kind: "loading" })
@@ -111,11 +116,17 @@ export function CalendarLinkDialog({
               </CardHeader>
               <CardContent className="grid gap-4">
                 {!hasStartDate ? (
-                  <p className="text-sm text-muted-foreground">
-                    Add a start date first, from the ⋮ at the top of the trip's left panel.
-                  </p>
+                  // The same picker the Calendar tab shows, so the date goes in right here (Travel polish 4, part 14).
+                  <div className="grid justify-items-start gap-2">
+                    <p className="text-sm text-muted-foreground">Add a start date, and the link shows here.</p>
+                    <DatePicker
+                      value={undefined}
+                      placeholder="Add a start date"
+                      onChange={(date) => (date ? void saveTrip({ startDate: localDateToIso(date) }) : undefined)}
+                    />
+                  </div>
                 ) : state.kind === "loading" ? (
-                  <LoadingRow label="Making the link" />
+                  <LoadingRow label="Making the link…" />
                 ) : state.kind === "error" ? (
                   <div className="grid gap-2">
                     <p className="text-sm text-muted-foreground">{state.message}</p>

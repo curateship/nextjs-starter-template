@@ -3,6 +3,7 @@ import * as React from "react"
 import type { ChartSurface } from "@/components/trade/price-chart"
 import { formatDuration } from "@/lib/format/format-time"
 import { formatChange } from "@/lib/trade/format"
+import { typingTarget } from "@/lib/trade/typing-target"
 import { cn } from "@/lib/utils"
 
 /**
@@ -54,15 +55,6 @@ const DRAG_SLOP = 3
 const LABEL_HALF_WIDTH = 56
 const LABEL_HALF_HEIGHT = 22
 
-/** Whether a key went to something somebody is writing in. */
-function typing(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-  )
-}
-
 export const MeasureLayer = React.memo(function MeasureLayer({
   surface,
   tool,
@@ -87,7 +79,7 @@ export const MeasureLayer = React.memo(function MeasureLayer({
       // Shift held to type a capital letter into the order window is not
       // somebody reaching for the ruler, and the sheet it would raise sits
       // over the chart taking presses meant for it.
-      if (event.key === "Shift" && !typing(event.target)) setShiftHeld(true)
+      if (event.key === "Shift" && !typingTarget(event.target)) setShiftHeld(true)
       if (event.key === "Escape") setMeasure(null)
     }
     const onKeyUp = (event: KeyboardEvent) => {

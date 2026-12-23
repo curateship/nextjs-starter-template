@@ -93,9 +93,11 @@ class EnterCodeTest(unittest.TestCase):
         result = browser.browser_enter_texted_code(self._page(_Tab("We sent a code", has_field=False)), {"code": "482913"})
         self.assertFalse(result["typed"])
 
-    def test_refuses_anything_but_digits(self):
-        result = browser.browser_enter_texted_code(self._page(_Tab("We sent a code")), {"code": "48a913"})
-        self.assertFalse(result["typed"])
+    def test_refuses_anything_but_four_to_eight_letters_and_digits(self):
+        # X emails letters and digits, so they pass; words, marks and long strings never do.
+        for code in ("", "12", "48 913", "<b>1", "123456789"):
+            result = browser.browser_enter_texted_code(self._page(_Tab("We sent a code")), {"code": code})
+            self.assertFalse(result["typed"])
         self.assertEqual(self.typed, [])
 
 

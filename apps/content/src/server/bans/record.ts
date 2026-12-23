@@ -132,6 +132,11 @@ export async function recordBan(
   await recordAccountEvent(userId, account.id, "banned", `${BAN_KIND_LABELS[input.kind]}${words ? `: "${words.slice(0, 300)}"` : ""}`, db, now)
   if (email) await noteBanOnEmail(userId, { ...account, emailId: email.id }, input.kind, db, now)
   if (countsAsBan(input.kind)) await brakeIfCrackdown(userId, account.platform, db, now)
+  // "Confirm it's you" in a browser emails a code: the account's mailbox is read for it (Emails task 02, part 17).
+  if (input.kind === "confirm" && account.profileId) {
+    const { queueCodeRead } = await import("@/server/account-emails/mail")
+    await queueCodeRead(userId, account.id, db, now)
+  }
   return id
 }
 

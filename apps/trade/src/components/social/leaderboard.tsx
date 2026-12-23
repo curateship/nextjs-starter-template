@@ -206,7 +206,7 @@ export function Leaderboard({
               </PnlAmount>
             </TableCell>
             <TableCell column="meta" className="tabular-nums">
-              {row.wonPer100 === null ? "—" : `${row.wonPer100} out of 100`}
+              {row.wonPer100 === null ? "-" : `${row.wonPer100} out of 100`}
             </TableCell>
             <TableCell
               column="meta"

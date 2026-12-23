@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { mailboxOf } from "@/lib/account-emails/mailbox"
-import { pickNotes } from "@/lib/account-emails/words"
+import { providerNote } from "@/lib/account-emails/tasks"
+import { inPickOrder, pickNotes, type PickedProfile } from "@/lib/account-emails/words"
 import { getEmailsErrorMessage, loadEmailsPage } from "@/lib/api/account-emails"
 import { useLoad } from "@/lib/hooks/use-load"
 import { cn } from "@/lib/utils"
@@ -20,26 +21,33 @@ const SHOWN = 6
  * refused is listed greyed with the reason, and the server refuses it too
  * (`refuseEmailFor`). A new address is simply typed: it makes its email when
  * the account is added.
+ *
+ * Emails made on the profile the account goes on come first, one made on
+ * another proxy says so, and YouTube says it needs a Google account and lists
+ * Gmail first (Emails task 02, parts 6 and 9).
  */
 export function EmailPickField({
   id,
   value,
   onChange,
   platform,
+  profile = null,
 }: {
   id: string
   value: string
   onChange: (value: string) => void
   /** The network the new account is on, which decides what is refused. */
   platform: string
+  /** The browser profile picked for it, or null on a phone or before one is picked. */
+  profile?: PickedProfile | null
 }) {
   const saved = useLoad(loadEmailsPage, getEmailsErrorMessage)
   const [open, setOpen] = React.useState(false)
-  const emails = saved.data?.emails ?? []
+  const emails = inPickOrder(saved.data?.emails ?? [], platform, profile)
   const typed = value.trim().toLowerCase()
   const matches = emails.filter((email) => !typed || email.address.toLowerCase().includes(typed)).slice(0, SHOWN)
   const picked = typed ? emails.find((email) => mailboxOf(email.address) === mailboxOf(value)) : undefined
-  const notes = picked ? pickNotes(picked, platform) : null
+  const notes = picked ? pickNotes(picked, platform, profile) : null
 
   return (
     <div className="grid gap-2">
@@ -75,7 +83,7 @@ export function EmailPickField({
         >
           <ul className="grid" aria-label="Saved emails">
             {matches.map((email) => {
-              const { refusal, notes: lines } = pickNotes(email, platform)
+              const { refusal, notes: lines } = pickNotes(email, platform, profile)
               return (
                 <li key={email.id}>
                   <button
@@ -100,9 +108,10 @@ export function EmailPickField({
           </ul>
         </PopoverContent>
       </Popover>
+      {providerNote(platform) ? <p className="text-sm text-muted-foreground">{providerNote(platform)}.</p> : null}
       {notes && (notes.refusal || notes.notes.length) ? (
         <p id={`${id}-notes`} className={cn("text-sm", notes.refusal ? "text-destructive" : "text-amber-600 dark:text-amber-400")}>
-          {notes.refusal ?? `This email: ${notes.notes.join(", ")}.`}
+          {notes.refusal ?? `This email: ${notes.notes.join(", ").replace(/\.$/, "")}.`}
         </p>
       ) : saved.error ? (
         <p className="text-sm text-muted-foreground">The saved emails could not be read, so none are offered. A typed email still works.</p>

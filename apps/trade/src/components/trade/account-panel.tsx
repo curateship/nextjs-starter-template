@@ -250,7 +250,7 @@ function WalletRowCells({
         {showKindBadge ? <KindBadge wallet={wallet} /> : null}
       </span>
       <span className="text-right font-mono text-sm font-medium tabular-nums">
-        {figures ? formatUsd(figures.equity) : "—"}
+        {figures ? formatUsd(figures.equity) : "-"}
       </span>
       {ok && profit !== null ? (
         <SignedUsd value={profit} className="text-right font-mono text-xs" />
@@ -607,14 +607,14 @@ export function WalletDetailsDialog({
                   ) : null}
                   <FigureRow label="Margin used">
                     <span className="font-mono tabular-nums">
-                      {marginHealth ? formatUsd(marginHealth.marginUsed) : "—"}
+                      {marginHealth ? formatUsd(marginHealth.marginUsed) : "-"}
                     </span>
                   </FigureRow>
                   <FigureRow label="Nearest position">
                     <span className="text-right font-mono tabular-nums">
                       {marginHealth?.nearest
                         ? `${formatAway(marginHealth.nearest.away)} away on ${marketSymbol(marginHealth.nearest.marketKey)}`
-                        : "—"}
+                        : "-"}
                     </span>
                   </FigureRow>
                   <FigureRow label="Open profit">

@@ -38,8 +38,8 @@ export function leftForANewerBuild(
     recordEngineWarning(
       "left-for-newer-build",
       unknown.length > 0
-        ? `trade: smart order ${rowId} (${kind}) was written by a newer build and is left alone by this one — unknown fields: ${unknown.join(", ")}`
-        : `trade: smart order ${rowId} (${kind}) was saved back by an older build and is left alone until a person looks at it — missing fields: ${missing.join(", ")}`
+        ? `trade: smart order ${rowId} (${kind}) was written by a newer build and is left alone by this one. Unknown fields: ${unknown.join(", ")}`
+        : `trade: smart order ${rowId} (${kind}) was saved back by an older build and is left alone until a person looks at it. Missing fields: ${missing.join(", ")}`
     )
   }
   return true

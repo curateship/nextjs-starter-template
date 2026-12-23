@@ -38,7 +38,7 @@ export function BacktestKpi({
     // `odd:border-r` rules the left column off from the right one: in a
     // two-column grid the odd children are the left column.
     <div className="flex flex-col gap-0.5 border-b px-5 py-2 odd:border-r">
-      <span className="text-[11px] text-muted-foreground">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
       <span
         className={cn(
           "text-sm leading-tight font-semibold tracking-tight tabular-nums",
@@ -47,7 +47,7 @@ export function BacktestKpi({
       >
         {value}
       </span>
-      <span className="text-[10px] leading-tight text-muted-foreground">
+      <span className="text-xs leading-tight text-muted-foreground">
         {sub}
       </span>
     </div>
@@ -61,7 +61,7 @@ export function toneClass(tone: number | undefined): string | undefined {
 
 /** "63%" from a share between 0 and 1. */
 export function sharePct(won: number, of: number): string {
-  if (of <= 0) return "—"
+  if (of <= 0) return "-"
   return `${Math.round((won / of) * 100)}%`
 }
 

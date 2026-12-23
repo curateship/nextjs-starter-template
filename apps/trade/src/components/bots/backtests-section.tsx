@@ -442,13 +442,13 @@ export function BacktestsSection({
           <span className="grid justify-items-center gap-2">
             {query
               ? `No backtests match "${search.q}".`
-              : "This recipe has no backtests here yet. Open it and press Backtest above its canvas."}
+              : "This recipe has no backtests here yet. Open it and click Backtest above its canvas."}
             <Button type="button" variant="outline" size="sm" onClick={() => go({ view: "backtests" })}>
               Clear filters
             </Button>
           </span>
         ) : (
-          "No backtests yet. Give a recipe a pretend wallet, then press Backtest above its canvas."
+          "No backtests yet. Give a recipe a pretend wallet, then click Backtest above its canvas."
         )
       }
     >

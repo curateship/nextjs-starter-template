@@ -80,6 +80,19 @@ export async function deleteTripNote(userId: string, noteId: string, database: C
   await database.update(travelTripNotes).set({ deletedAt: now() }).where(eq(travelTripNotes.id, noteId))
 }
 
+/**
+ * Put all back, for the trip's notes (Travel polish 4, part 26): every note in the bin returns, or none when
+ * that would pass the trip's 200. `restoreAllFromBin` calls it inside its own transaction, having checked the
+ * trip is the person's own.
+ */
+export async function restoreNotesOfTrip(tripId: string, database: Pick<CustomShellDb, "select" | "update">) {
+  const inBin = and(eq(travelTripNotes.tripId, tripId), isNotNull(travelTripNotes.deletedAt))
+  const [binned] = await database.select({ value: count() }).from(travelTripNotes).where(inBin)
+  if (!binned?.value) return
+  if ((await countLive(tripId, database)) + binned.value > MAX_NOTES) throw new Error(TRAVEL_ERRORS.tooManyNotes)
+  await database.update(travelTripNotes).set({ deletedAt: null }).where(inBin)
+}
+
 /** Back from the bin to the notes list as it was, pin and all. */
 export async function restoreTripNote(userId: string, noteId: string, database: CustomShellDb = db) {
   const note = await requireNote(userId, noteId, database, { inBin: true })

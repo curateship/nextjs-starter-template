@@ -12,7 +12,7 @@ import type { Activity } from "@/lib/api/travel/trips"
  */
 export function ActivityNotes({ activity }: { activity: Activity }) {
   const [save] = useSaveActivity(activity.id)
-  const { readOnly } = useTrip()
+  const { page, readOnly } = useTrip()
   const [focus] = React.useState(() => takeClickedOpen(activity.id))
   return (
     <SavingDocument
@@ -21,6 +21,7 @@ export function ActivityNotes({ activity }: { activity: Activity }) {
       value={activity.notes}
       focus={focus && !readOnly}
       readOnly={readOnly}
+      photoWords={page.trip.destination || page.trip.name}
       onSave={(notes) => save({ notes })}
     />
   )

@@ -58,6 +58,9 @@ export type PromoNoticeKind =
   | "site_leak"
   | "texted_code"
   | "number_balance"
+  | "emailed_code"
+  | "ban_email"
+  | "mailbox_warning"
 
 /** Each heading starts with words no other kind's does, because the bell tells them apart by these. */
 export const NOTICE_HEADINGS: Record<PromoNoticeKind, string> = {
@@ -124,4 +127,8 @@ export const NOTICE_HEADINGS: Record<PromoNoticeKind, string> = {
   // The Numbers task (workspace/tasks/Numbers/01-texted-code-numbers.md): a code came, and a balance ran low.
   texted_code: "Code for",
   number_balance: "Low balance:",
+  // Mailboxes read in their own profiles (workspace/docs/mailbox-inbox.md).
+  emailed_code: "Emailed code for",
+  ban_email: "Is it a ban?",
+  mailbox_warning: "Mailbox warning:",
 }

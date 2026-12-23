@@ -125,7 +125,7 @@ export function NewTaskDialog({
   const [notes, setNotes] = React.useState<NoteNode>(emptyWrittenPageBody)
   const [assignee, setAssignee] = React.useState(() => startingAssignee(project))
   const [handoverNote, setHandoverNote] = React.useState("")
-  const room = usePeopleRoom(open)
+  const room = usePeopleRoom(open, project?.teamId)
   const [due, setDue] = React.useState<string | null>(null)
   // A due date on the person's day off or a team holiday says so (Seven features, part 1).
   const daysOff = useDaysOff(open)
@@ -242,6 +242,7 @@ export function NewTaskDialog({
             assigneeUserId,
             dueDate: due,
             handoverNote: note,
+            priority,
           })).ids
         }
       )
@@ -506,7 +507,7 @@ function PastedLines({ titles, onKeepOne }: { titles: string[]; onKeepOne: () =>
         <p className="text-sm text-muted-foreground">and {titles.length - 8} more.</p>
       ) : null}
       <p className="text-sm text-muted-foreground">
-        Each gets the person and due date picked below. Blank lines and bullet marks were left out.
+        Each gets the person, due date and priority picked below. Blank lines and bullet marks were left out.
       </p>
       <div>
         <Button type="button" variant="outline" size="sm" onClick={onKeepOne}>

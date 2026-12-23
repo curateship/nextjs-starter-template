@@ -62,7 +62,7 @@ describe("signedUsd", () => {
 
 describe("sharePct", () => {
   it("says nothing rather than dividing by nothing", () => {
-    expect(sharePct(0, 0)).toBe("—")
+    expect(sharePct(0, 0)).toBe("-")
   })
 
   it("counts wins out of trades", () => {

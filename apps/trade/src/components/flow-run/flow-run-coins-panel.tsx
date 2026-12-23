@@ -220,13 +220,13 @@ export function FlowRunCoinsPanel({
                       )}
                     >
                       {!held ? (
-                        <span className="text-muted-foreground">—</span>
+                        <span className="text-muted-foreground">-</span>
                       ) : held.unrealisedUsd === null ? (
                         usd(held.amountUsd)
                       ) : (
                         <>
                           {formatSignedUsd(held.unrealisedUsd)}
-                          <span className="block text-[10px] text-muted-foreground">
+                          <span className="block text-xs text-muted-foreground">
                             {usd(held.amountUsd)} in
                           </span>
                         </>
@@ -312,7 +312,7 @@ export function FlowRunCoinsPanel({
           // Said out loud rather than left out quietly. Every figure on this
           // page leaves these trades alone, and a page that did that without
           // saying so would read as the whole wallet.
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {report.notMine} finished{" "}
             {report.notMine === 1 ? "trade" : "trades"} on{" "}
             {report.head.walletLabel} {report.notMine === 1 ? "was" : "were"}{" "}

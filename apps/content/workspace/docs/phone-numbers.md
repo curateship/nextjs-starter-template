@@ -44,6 +44,15 @@ An account that already has a number always shows its box, retired or not, so
 the number can still be read. Content refuses a new number for a retired
 account, and says so.
 
+A Gmail or Outlook sign-up shows the box too, under Phone number in the strip
+over the profile's browser ([Making an email](account-emails.md#making-an-email)).
+The app is Gmail or Outlook, the country is the profile's proxy's, and buying
+works the same way. The code is not typed by itself there: Google's and
+Microsoft's forms are filled in by the person, so it waits in the box and the
+bell until you click Type the code. The number becomes the email's Recovery
+phone. No number for either has been bought yet, so whether the services sell
+them is not proved.
+
 ## The two services
 
 - **TextVerified** sells United States numbers. It signs in with an API key
@@ -111,10 +120,16 @@ Part 9). Which failure is which is decided in one place, `numbersFailure` in
 key, so a buy repeated after it is still the same order.
 
 After buying, it shows the number with Copy and "Waiting for the code", with
-Cancel. Cancelling before a code comes puts the money back. While the box is
+Cancel. Cancelling before a code comes puts the money back. When the service
+does not confirm that, a red message says "TextVerified did not say the money
+went back. Check its balance.", and the box keeps the sentence under State
+until it is shut. While the box is
 open it asks the service every 5 seconds, or every 20 for a rental. The upkeep
 asks as well, so closing the box loses nothing. When the code comes it shows
 large, with Copy, when it came, and where it was sent to be typed.
+
+A number that could not be read is never taken for no number: the box says "Its
+number could not be read." with Try again, and offers nothing for sale.
 
 An account keeps the number it signed up with (Part 1): once a code came to it,
 the box offers no other, and the server refuses one, "This account signed up
@@ -179,8 +194,9 @@ copies the email, so a number bought again later still carries the ban.
 ## Rentals
 
 A rental renews each month on the service's balance until it is stopped. Stop
-renewing is on the box and on the number in Numbers; the number keeps taking
-texts until its month ends. Every ten minutes the upkeep stops renewing any
+renewing is on the box and on the number in Numbers, and asks first
+everywhere, because nothing in Content starts it renewing again. The number
+keeps taking texts until its month ends. Every ten minutes the upkeep stops renewing any
 rental whose accounts are all retired. A rental with no account on it is left
 alone.
 
@@ -196,20 +212,23 @@ balance with when it was read, Read now, and Top up.
 A section of the Anti Detect dashboard, after Emails, laid out as Emails is.
 The table shows each number with its country, its service, one-time or
 rented, its accounts, the apps it was banned on and when a rental renews ("Ends
-14 Jan, not renewing" once it is stopped). Columns drop as the middle narrows. Filter by banned or clean, kind, service and
+Jan 14, 2027, not renewing" once it is stopped). Columns drop as the middle narrows. Filter by banned or clean, kind, service and
 network, and search by digits or by an account's handle. The Projects block
-narrows it to one project's accounts.
+narrows it to one project's accounts. While any number waits for its code the
+table reads itself again every 5 seconds, so the code shows with no reload.
 
 The record on the right shows:
 
 - every account on the number, banned and retired ones too;
 - the number's state, what it was bought for, what it cost, when it renews and
-  its last code;
+  its last code, with Copy;
 - the apps it was banned on.
 
 Cancel or Stop renewing sit at its foot when they apply. Select ticks numbers
 for Stop renewing or Cancel on all of them in one request; a number it does not
-apply to is left as it is and counted as skipped. There is no New button,
+apply to is left as it is and counted as skipped. Every Cancel says when the
+service did not confirm the money, and Select's counts them. There is no New
+button,
 because a number is bought from an account's box. There is no Delete,
 because the ban a number carries is the point of keeping it.
 
@@ -225,8 +244,8 @@ because the ban a number carries is the point of keeping it.
 - `src/server/phone-numbers/page.ts`: what Numbers and the box read.
 - `src/server/phone-numbers/typing.ts`: the `texted_code` job.
 - `src/lib/api/phone-numbers.ts`: the endpoints, all admin only.
-- `src/components/phone-numbers/`: the box, its card on the account panel,
-  and Settings → Numbers.
+- `src/components/phone-numbers/`: the box, its card on the account panel, the
+  Stop renewing question, and Settings → Numbers.
 - `src/components/anti-detect/numbers-section.tsx` and `number-record.tsx`.
 - `drizzle/0311_promo_phone_numbers.sql`: the two tables, and the number
   columns on accounts and bans.

@@ -1981,7 +1981,7 @@ export function useTrading(
         // The chart never offers this on a real order; the guard is for any
         // other path that might.
         showErrorToast(
-          "A real order cannot be changed in place yet — cancel it and place a new one."
+          "A real order cannot be changed in place yet. Cancel it and place a new one."
         )
         return false
       }
@@ -2951,7 +2951,7 @@ export function useTrading(
           showErrorToast(
             refused.length === 1
               ? `${named(refused[0])} is still running: ${refused[0].reason}`
-              : `${refused.length} are still running — ${refused
+              : `${refused.length} are still running: ${refused
                   .map(named)
                   .join(", ")}. The first said: ${refused[0].reason}`
           )
@@ -3030,7 +3030,7 @@ export function useTrading(
           showErrorToast(
             refused.length === 1
               ? `${named(refused[0])} is still waiting: ${refused[0].reason}`
-              : `${refused.length} are still waiting — ${refused
+              : `${refused.length} are still waiting: ${refused
                   .map(named)
                   .join(", ")}. The first said: ${refused[0].reason}`
           )
@@ -3046,7 +3046,7 @@ export function useTrading(
       const { walletId, marketKey } = position
       if (position.live === undefined) {
         showErrorToast(
-          "A practice position's leverage decided how big it was when it was placed — there is nothing behind it to move now. Close it and open again at the leverage you want."
+          "A practice position's leverage decided how big it was when it was placed. There is nothing behind it to move now. Close it and open again at the leverage you want."
         )
         return false
       }

@@ -60,6 +60,11 @@ WORK_TIMEOUT_SECONDS = 90
 # same visit without the comment. Both plan to finish by 800 seconds. The app
 # waits a little longer than this.
 ROUTINE_TIMEOUT_SECONDS = {
+    # A mailbox takes a while to draw behind a proxy, and Outlook's list is
+    # scrolled for its fifty rows; the app waits 180 seconds.
+    "mail.read": 150,
+    "mail.message": 150,
+    "mail.link": 150,
     "reddit.comment": 900,
     "reddit.reply": 900,
     "reddit.warm_up": 900,

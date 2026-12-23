@@ -22,7 +22,10 @@
  *   (`src/server/social/spend-cap.ts`).
  * - The Emails task's (`src/server/account-emails/`): an email that lost an
  *   account of the app or was marked disabled ("Use another email"), an
- *   address that is not one, and a mailbox already saved.
+ *   address that is not one, and a mailbox already saved. From its second
+ *   task (`make.ts`, `mail.ts`): why a profile cannot make an email, what it
+ *   is still in the middle of, no code or password to type, and a mailbox
+ *   that is in no profile.
  */
 const WRITTEN_FOR_THE_READER = [
   "kept apart",
@@ -56,6 +59,20 @@ const WRITTEN_FOR_THE_READER = [
   "Use another email",
   "is not an email address",
   "That email is already saved",
+  "is the reader browser, which stays signed in to nobody. Pick another profile",
+  "first. The email is made through it",
+  "Fix or replace it on the Anti Detect dashboard's Proxies",
+  "Press Replace it in its ⋮ on the Anti Detect dashboard's Proxies",
+  "is still in the middle of",
+  "That is finished or was dropped already",
+  "Click Read the address first",
+  "Click Read them first",
+  "Save the email first",
+  "No code in the last 15 minutes",
+  "There is no password to type",
+  "Content opens Gmail and Outlook mailboxes only",
+  "Make or sign in to this mailbox in a browser profile first",
+  "That link is not there any more",
 ]
 
 /** The refusal's own words when it is one of these, or null. */

@@ -37,7 +37,8 @@ export default function WordsToAvoidSettings() {
   const [ready, setReady] = React.useState(() => heldWordsToAvoid() !== null)
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [reloads, setReloads] = React.useState(0)
-  const [invalid, setInvalid] = React.useState(false)
+  // Set on leaving the box, so a half-typed word is never shouted about; the reason then stays until the list is right.
+  const [told, setTold] = React.useState(false)
   const setSaveStatus = useReportedSaveStatus()
   const typing = useSaveAfterTyping(SAVE_AFTER_MS)
 
@@ -60,15 +61,9 @@ export default function WordsToAvoidSettings() {
     }
   }, [reloads])
 
-  // Only leaving the box reports a problem, so a half-typed word is never shouted about.
-  async function save(typed: string, years: boolean, sayProblem: boolean) {
+  async function save(typed: string, years: boolean) {
     const { words, problem } = readWords(typed)
-    if (problem) {
-      setInvalid(true)
-      if (sayProblem) showErrorToast(problem)
-      return
-    }
-    setInvalid(false)
+    if (problem) return
     const before = heldWordsToAvoid()
     const list = { words, anyYear: years }
     if (!before || JSON.stringify(before) === JSON.stringify(list)) return
@@ -86,7 +81,9 @@ export default function WordsToAvoidSettings() {
     }
   }
 
-  const count = readWords(text).words.length
+  const read = readWords(text)
+  const count = read.words.length
+  const problem = told ? read.problem : null
 
   return (
     <CardGroup>
@@ -104,7 +101,7 @@ export default function WordsToAvoidSettings() {
             }}
           />
         ) : !ready ? (
-          <LoadingRow label="Reading the words to avoid…" />
+          <LoadingRow label="Reading the words to avoid" />
         ) : (
           <div className="grid gap-4">
             <div className="grid gap-2">
@@ -118,21 +115,28 @@ export default function WordsToAvoidSettings() {
                 id="words-to-avoid"
                 rows={8}
                 value={text}
-                aria-invalid={invalid || undefined}
+                aria-invalid={problem ? true : undefined}
+                aria-describedby={problem ? "words-to-avoid-problem" : undefined}
                 placeholder="coming soon"
                 onChange={(event) => {
                   const next = event.target.value
                   setText(next)
-                  typing.later(() => void save(next, anyYear, false))
+                  if (!readWords(next).problem) setTold(false)
+                  typing.later(() => void save(next, anyYear))
                 }}
                 onBlur={() => {
                   typing.cancel()
-                  const { words, problem } = readWords(text)
-                  // Leaving the box tidies it to the list that was saved.
-                  if (!problem) setText(words.join("\n"))
-                  void save(text, anyYear, true)
+                  // Leaving the box tidies it to the list that was saved, or says why it was not.
+                  if (read.problem) setTold(true)
+                  else setText(read.words.join("\n"))
+                  void save(text, anyYear)
                 }}
               />
+              {problem ? (
+                <p id="words-to-avoid-problem" role="alert" className="text-sm [overflow-wrap:anywhere] text-destructive">
+                  {problem}
+                </p>
+              ) : null}
               <p className="text-sm text-muted-foreground">
                 {count} {plural(count, "word")} on the list.
               </p>
@@ -143,7 +147,8 @@ export default function WordsToAvoidSettings() {
                 onCheckedChange={(on) => {
                   typing.cancel()
                   setAnyYear(on === true)
-                  void save(text, on === true, true)
+                  if (read.problem) setTold(true)
+                  void save(text, on === true)
                 }}
               />
               Any year, such as 2026

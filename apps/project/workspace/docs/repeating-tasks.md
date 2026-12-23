@@ -9,6 +9,10 @@ forgotten.
   the days ticked), Every 2 weeks (on the days ticked), Every month (on a day
   of the month), Every 3 months (from a first date) and Last work day of the
   month. Doesn't repeat turns it off.
+- **It starts on the task's own day.** Picking Every week or Every 2 weeks
+  ticks the weekday the task is due, and Every month its date, or today's
+  when the task has no due date. Repeats set before 22 Dec 2026 keep their
+  days.
 - **Every work day** means the team's work days, from Team settings.
 - **A month day past the month's end** falls on its last day: "the 31st" is
   28 February.

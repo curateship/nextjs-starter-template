@@ -88,15 +88,15 @@ file's times are read through them.
 
 - **At once:** the status, the panel and the share links. A share link stops
   working the moment it is pressed, and works again after Undo.
-- **For a day:** Undo Archived is on the right-click and the panel's ⋮, and the
-  panel says when the files go. Videos archived together are undone one by
+- **For a day:** the panel says when the files go, with Undo Archived under it.
+  Undo is on the right-click and the panel's ⋮ too. Videos archived together are undone one by
   one, and footage an undone one uses stays. The bell says it once for all of
   them.
 - **After the day:** the worker checks again what is used elsewhere, deletes
   the files, and the bell says what went, what stayed and why.
 - **When storage refuses a file,** it keeps its row and the bell names it.
-  "Delete the rest of its files" is then on the right-click and the ⋮, and
-  deletes it with no second wait.
+  "Delete the rest of its files" is then under the line on the panel, on the
+  right-click and on the ⋮, and deletes it with no second wait.
 - **Deleting the video for good inside the day** stops the wait. Its footage
   then stays in Media.
 

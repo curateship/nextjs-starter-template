@@ -48,12 +48,20 @@ export function TaskSidePanel({
   taskId,
   onClose,
   onLoaded,
+  leaveKeyboard = false,
 }: {
   taskId: string | undefined
   /** After the task is deleted: back to the list. */
   onClose: () => void
   /** Once the task has loaded, which marks its chat read. */
   onLoaded?: (taskId: string) => void
+  /**
+   * The task opens without taking the keyboard. The Team dashboard asks for it
+   * while its address has Team settings open at Members: the task it opens on
+   * arrival took the keyboard out of the menu, and a menu that loses the
+   * keyboard shuts (measured 23 Dec 2026).
+   */
+  leaveKeyboard?: boolean
 }) {
   const cover = useRightCover()
   if (!taskId) {
@@ -74,7 +82,7 @@ export function TaskSidePanel({
   }
   return (
     <TaskView key={taskId} taskId={taskId} onLoaded={onLoaded}>
-      {(parts) => <SidePanel parts={parts} onClose={onClose} />}
+      {(parts) => <SidePanel parts={parts} onClose={onClose} leaveKeyboard={leaveKeyboard} />}
     </TaskView>
   )
 }
@@ -97,9 +105,11 @@ function CoverFrame({ children }: { children: React.ReactNode }) {
 function SidePanel({
   parts,
   onClose,
+  leaveKeyboard,
 }: {
   parts: TaskParts
   onClose: () => void
+  leaveKeyboard: boolean
 }) {
   const { side } = parts
   const frame = React.useRef<HTMLDivElement>(null)
@@ -112,8 +122,10 @@ function SidePanel({
   const { remove } = parts
 
   // Opening a task moves the keyboard into it, so Tab starts from the title.
+  // Read once, as the task opens: a menu shut later doesn't pull the keyboard here.
+  const leave = React.useRef(leaveKeyboard)
   React.useEffect(() => {
-    frame.current?.focus({ preventScroll: true })
+    if (!leave.current) frame.current?.focus({ preventScroll: true })
   }, [])
 
   const cover = useRightCover()

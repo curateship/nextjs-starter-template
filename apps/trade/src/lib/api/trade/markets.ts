@@ -242,7 +242,7 @@ const baseMarketsErrorMessage = createErrorMessage(
     EXCHANGE_BUSY:
       "The exchange is asking Trade to slow down. Wait a moment and try again.",
   },
-  "The exchange did not answer. Nothing is wrong on your side — try again in a moment."
+  "The exchange did not answer. Nothing is wrong on your side. Try again in a moment."
 )
 
 /**

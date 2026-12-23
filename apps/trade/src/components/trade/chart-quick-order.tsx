@@ -439,7 +439,7 @@ export function ChartQuickOrder({
               : "Exit % has to be above zero and under 100. A price cannot fall below zero."
           : sizeCoin <= 0
             ? byRisk
-              ? `There is nothing in ${wallet} to risk a share of — it is worth ${formatUsd(equity)}.`
+              ? `There is nothing in ${wallet} to risk a share of. It is worth ${formatUsd(equity)}.`
               : sizeUnit === "pct"
                 ? `There is no free cash in ${wallet} to take a share of.`
                 : `That size does not work out to any ${market.symbol}.`
@@ -706,7 +706,7 @@ export function ChartQuickOrder({
             <div className="flex items-baseline justify-between gap-2 text-xs">
               <span className="text-muted-foreground">Leverage</span>
               <span className="tabular-nums">
-                {addingTo.leverage}× — the position&rsquo;s own, and adding does
+                {addingTo.leverage}×, the position&rsquo;s own, and adding does
                 not change it
               </span>
             </div>
@@ -822,7 +822,7 @@ export function ChartQuickOrder({
                       </Select>
                     </div>
                     <span className="text-xs text-muted-foreground tabular-nums">
-                      {stopPx && stopPx > 0 ? formatPrice(stopPx) : "—"}
+                      {stopPx && stopPx > 0 ? formatPrice(stopPx) : "-"}
                     </span>
                   </div>
                 ) : null}
@@ -882,7 +882,7 @@ export function ChartQuickOrder({
                       </Select>
                     </div>
                     <span className="text-xs text-muted-foreground tabular-nums">
-                      {targetPx && targetPx > 0 ? formatPrice(targetPx) : "—"}
+                      {targetPx && targetPx > 0 ? formatPrice(targetPx) : "-"}
                     </span>
                   </div>
                 ) : null}

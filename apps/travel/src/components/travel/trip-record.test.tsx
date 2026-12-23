@@ -80,6 +80,18 @@ describe("the picked trip's cards", () => {
     expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ search: { note: "n1" } }))
   })
 
+  it("opens an empty day's plan on that day, and a day with cards on its first card", async () => {
+    vi.mocked(loadTrip).mockResolvedValue(page)
+    await draw(row())
+    press("Day2")
+    press("Open day plan")
+    expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ search: { day: 2, view: "board" } }))
+    press("Day2")
+    press("Day1")
+    press("Open day plan")
+    expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ search: { open: "tea" } }))
+  })
+
   it("keeps Details and offers Try again when the trip can't be read", async () => {
     vi.mocked(loadTrip).mockRejectedValueOnce(new Error("down")).mockResolvedValue(page)
     await draw(row())

@@ -40,6 +40,9 @@ export function tabOf(
   return tripHasEnded(row, at) ? "past" : "upcoming"
 }
 
+/** What the Tags block and the Trips table's Filter both say while no trip has a tag (Travel polish 4, part 28). */
+export const NO_TAGS_LINE = "No tags yet. Trip settings in a trip's ⋮ gives it some."
+
 /** Upcoming's folds (Tyler, 12 Nov 2026: "Upcoming by month"), in their order. */
 export const MONTH_GROUPS = ["This month", "Next month", "Later", "No dates"] as const
 export type MonthGroup = (typeof MONTH_GROUPS)[number]

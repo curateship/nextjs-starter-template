@@ -165,6 +165,16 @@ The margin window says "Reading what this exchange allows" with a spinner
 in each pending section. A refusal keeps its explanation instead of spinning.
 The chart keeps its documented loading exception.
 
+The same holds in Bots, recipes and backtests: "Reading your folders",
+"Reading the market list", "Reading saved results", "Reading the last
+backtest", "Reading the trades", "Reading Aster's margin setting". No waiting line says Loading, and none ends in dots.
+A screen reader hears "Reading candles" on the three charts.
+
+**A busy button keeps its name.** It shows the shared spinner beside the name
+and never swaps the name for another word: Clear all in Alerts, Show older in
+the Journal, Try again on Markets and Duplicate on a recipe all stay as they
+read. A button that turns into "Clearing..." reads as a different button.
+
 **"Nothing here" and "I have not looked yet" are different answers**, and on a
 screen listing money only one of them is safe to act on. Every panel that
 fetches its own contents says which one it means.

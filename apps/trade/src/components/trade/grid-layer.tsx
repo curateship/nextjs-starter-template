@@ -622,7 +622,7 @@ function levelTitle(
   // down on a selling one.
   const exitWay = direction === "long" ? "above" : "below"
   if (at.dead) {
-    return `Past your stop — it cannot ${opens} without the stop firing first. It wakes up if the stop moves clear of it.`
+    return `Past your stop. It cannot ${opens} without the stop firing first. It wakes up if the stop moves clear of it.`
   }
   if (at.carried) {
     return `Opened at ${price}, then carried out of the range when it moved. It keeps its own ${closes} one step ${exitWay}, drawn as a dashed line, and is gone once that fills.`
@@ -630,7 +630,7 @@ function levelTitle(
   if (holding) {
     return `Opened at ${price}. When its ${closes} one step ${exitWay} fills, a ${opens} goes back on here.`
   }
-  return `Waiting to ${opens} ${price}. When it fills, a ${closes} goes on one step ${exitWay} — and when THAT fills, this ${opens} comes back at ${price}.`
+  return `Waiting to ${opens} ${price}. When it fills, a ${closes} goes on one step ${exitWay}. When THAT fills, this ${opens} comes back at ${price}.`
 }
 
 /**
@@ -755,7 +755,7 @@ function gridStopName(
   currentPx: number | null,
   feesPaid: number | null
 ): string {
-  if (feesPaid === null) return "SL —"
+  if (feesPaid === null) return "SL -"
   const result = gridResultAt(plan, stopPx, currentPx) - feesPaid
   return `SL ${formatSignedUsd(result)}`
 }
@@ -1366,7 +1366,7 @@ function GridLines({
     feesPaid === null
       ? "The fills on hand do not cover the opening fees."
       : "The dollar figure takes off the opening fees already charged. The closing fee is known only after the order fills."
-  } Drag it anywhere ${direction === "long" ? "below" : "above"} the current price — inside the range trails the stop, and the rungs past it go quiet until it moves clear again.`
+  } Drag it anywhere ${direction === "long" ? "below" : "above"} the current price. Inside the range trails the stop, and the rungs past it go quiet until it moves clear again.`
   // A way out sitting on a named rung's own price shares that rung's row:
   // its bar goes to the LEFT of the rung's furniture instead of on top of it.
   const upperY = pinUpper?.y ?? null
@@ -1470,7 +1470,7 @@ function GridLines({
         pointerEvents: controls,
       }}
       // Says what the grid is doing rather than assuming a buy.
-      title={`${walletName(grid.walletId)} — ${GRID_DIRECTION_LABELS[direction].toLowerCase()}${plan.reversedFrom ? ", continuing a reversed grid on this range" : ""}. ${waiting} waiting, ${holding} holding${plan.cycles > 0 ? `, ${plan.cycles} round trips` : ""}.`}
+      title={`${walletName(grid.walletId)}: ${GRID_DIRECTION_LABELS[direction].toLowerCase()}${plan.reversedFrom ? ", continuing a reversed grid on this range" : ""}. ${waiting} waiting, ${holding} holding${plan.cycles > 0 ? `, ${plan.cycles} round trips` : ""}.`}
     >
       <GridMoveKnob
         tone="badge"

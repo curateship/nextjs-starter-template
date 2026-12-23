@@ -4,11 +4,16 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useRememberedTask } from "@/lib/project/use-remembered-task"
+import { useAfterDelete, useRememberedTask } from "@/lib/project/use-remembered-task"
 
 const navigate = vi.hoisted(() => vi.fn((_options: unknown) => Promise.resolve()))
+const router = vi.hoisted(() => ({
+  invalidate: vi.fn((_options: unknown) => Promise.resolve()),
+  state: { location: { search: {} as { task?: string } } },
+}))
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
+  useRouter: () => router,
   getRouteApi: () => ({ useLoaderData: () => ({ user: { id: "me" } }) }),
 }))
 
@@ -92,5 +97,40 @@ describe("the task My dashboard opens by itself", () => {
   it("opens nothing when there are no tasks", async () => {
     await show(undefined, [])
     expect(opened()).toEqual([])
+  })
+
+  describe("after a task is deleted", () => {
+    async function remove(taskId: string) {
+      let afterDelete!: (taskId: string) => Promise<void>
+      function Deleter() {
+        afterDelete = useAfterDelete()
+        return null
+      }
+      const other = createRoot(document.createElement("div"))
+      await act(async () => other.render(<Deleter />))
+      await act(() => afterDelete(taskId))
+      act(() => other.unmount())
+    }
+
+    it("lets go of the open task only once the lists have loaded without it, so the next first row opens", async () => {
+      router.state.location.search = { task: "a" }
+      await show("a", ["a", "b"])
+      router.invalidate.mockImplementationOnce(async (options) => {
+        expect(options).toEqual({ sync: true })
+        expect(navigate).not.toHaveBeenCalled()
+        await show("a", ["b"])
+      })
+      await remove("a")
+      expect(opened()).toEqual([undefined])
+      navigate.mockClear()
+      await show(undefined, ["b"])
+      expect(opened()).toEqual(["b"])
+    })
+
+    it("leaves the open task alone when another one was deleted", async () => {
+      router.state.location.search = { task: "b" }
+      await remove("a")
+      expect(navigate).not.toHaveBeenCalled()
+    })
   })
 })

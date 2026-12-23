@@ -147,7 +147,7 @@ after the day it was made. It is given once, ever:
   is the first view. Its columns are Ideas, then Day 1, Day 2 and so on, one
   per day of the trip. Each column's "+" opens New activity already set to
   that day, and the header's "+ Add" → New activity opens the same dropdown
-  set to Day 1.
+  on the day being looked at (see "+ Add" in [The day board](the-day-board.md)).
 - **Right panel:** the open activity ([Activities](activities.md)). The bin
   icon moves it to the trip's bin.
 - **The open activity is in the address**, `?open=<id>`, so a reload or a
@@ -157,6 +157,8 @@ after the day it was made. It is given once, ever:
 - **`?note=<id>` opens with that note showing** in the left panel, as a
   pinned note pressed on the Trips dashboard does. The address lets it go
   once it is shown, so a reload keeps the description.
+- **`?day=12` opens on that day** (see [The day board](the-day-board.md),
+  "Opening on a day"), and the address lets it go the same way.
 - **The page remembers where it was** per trip, in this browser: arriving at
   the bare address puts back the open activity and the view.
 - **Rate the trip** is in the trip's ⋮ menu, after the line, and opens from
@@ -166,7 +168,8 @@ after the day it was made. It is given once, ever:
   again, each saved as it's picked, then Next (Skip before rating) and Back,
   which wait for that save.
   The walk is the cards unrated when it opened, so Back reaches a card just
-  rated. With none left it says every Done card already has a rating
+  rated. The last step keeps Back and says "6 rated, 2 skipped", or "All 8
+  rated". With none left to rate it says every Done card already has a rating
   (`src/components/travel/rate-trip-dialog.tsx`).
 - **Opening an activity doesn't reload the trip.** The route's loader ignores
   the address's search, so only a saved change reloads it.

@@ -17,6 +17,12 @@ The settings window gives each line its own on/off box, candle period and
 colour. Changing a period renames the line in the window and changes the
 average drawn on the chart.
 
+The period box holds whatever is typed. A whole number from 1 to 1,000 saves
+as it is typed and redraws the line. Anything else, an empty box included,
+turns the box red and the line keeps its last period, so "9" can be deleted
+and "21" typed without the box putting the 9 back mid-way. Leaving the box
+with a value that is not valid puts the saved period back.
+
 ## The crossover call
 
 The 50 and 200 lines make the default buy and sell calls. The settings window

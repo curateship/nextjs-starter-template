@@ -61,7 +61,7 @@ describe("liquidation warning settings", () => {
       )
     })
 
-    expect(host.textContent).not.toContain("Loading liquidation warning")
+    expect(host.textContent).not.toContain("Reading the liquidation warning")
     expect(
       host.querySelector<HTMLInputElement>("#liquidation-warning-usd")?.value
     ).toBe("12")

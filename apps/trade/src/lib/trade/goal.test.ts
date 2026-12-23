@@ -78,9 +78,9 @@ describe("what the header says", () => {
   })
 
   it("draws a dash for a figure that never arrived", () => {
-    expect(shortGoalLabel(progress({ made: null, target: null }))).toBe("—/—")
+    expect(shortGoalLabel(progress({ made: null, target: null }))).toBe("-/-")
     expect(goalLabel(progress({ made: null, target: null }))).toBe(
-      "Goal: — of —"
+      "Goal: - of -"
     )
   })
 

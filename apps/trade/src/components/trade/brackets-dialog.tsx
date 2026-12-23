@@ -29,6 +29,7 @@ import {
   formatUsd,
 } from "@/lib/trade/format"
 import type { LiveFill } from "@/lib/trade/live-trades"
+import { WARNING } from "@/lib/trade/money-tone"
 import { projectedProfit, type TradePosition } from "@/lib/trade/paper"
 import { positionFees } from "@/lib/trade/position-fees"
 import { formatDateTime } from "@/lib/format/format-time"
@@ -180,7 +181,7 @@ function BracketsForm({
       ? `The exits add up to ${formatUsd(parsedTargets.reduce((sum, target) => sum + target.dollars, 0))} at their prices, but the position holds ${formatUsd(heldSz * position.entryPx)} bought at the entry. Lower one or more exit sizes.`
       : badStop
         ? long
-          ? "Stop loss % has to be above zero and under 100 — 100% below the entry is a price of nothing. Leave it empty for no stop."
+          ? "Stop loss % has to be above zero and under 100. 100% below the entry is a price of nothing. Leave it empty for no stop."
           : "Stop loss % has to be a number above zero. Leave it empty for no stop."
         : null
 
@@ -443,7 +444,7 @@ function PositionCost({
       </CardHeader>
       <CardContent className="grid gap-1">
         <p className="text-sm tabular-nums">
-          {paid === undefined ? "—" : formatFeeUsd(paid)}{" "}
+          {paid === undefined ? "-" : formatFeeUsd(paid)}{" "}
           <span className="text-xs text-muted-foreground">in fees</span>
         </p>
         <p className="text-xs text-muted-foreground">
@@ -454,9 +455,9 @@ function PositionCost({
               : `Added up by this app from ${countedFills(fees.countedFills)} the exchange reported, starting ${formatDateTime(new Date(fees.countedFrom))}. It is not a total the exchange states itself.`}
         </p>
         {fees !== null && !fees.whole ? (
-          <p className="text-xs text-amber-600 dark:text-amber-400">
+          <p className={`text-xs ${WARNING}`}>
             That start is after this position opened, so the real total is
-            bigger. The fills on hand do not reach back any further — KuCoin
+            bigger. The fills on hand do not reach back any further. KuCoin
             only answers for a day at a time, and the panel holds the newest few
             thousand fills rather than an account&rsquo;s whole history.
           </p>

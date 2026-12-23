@@ -191,7 +191,7 @@ export default function TradeSignalsFields({
         </div>
         <InspectorNote>
           A base&rsquo;s arrow prints on the candle that FINISHED its wait,
-          which is however many candles it had to hold — so a buy here is a buy
+          which is however many candles it had to hold, so a buy here is a buy
           some way above the floor itself, not at it. That is what the indicator
           means, and a smaller candle does not change it.
         </InspectorNote>

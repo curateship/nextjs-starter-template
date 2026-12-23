@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto"
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm"
 
 import { decryptSecret, encryptSecret } from "@/server/auth/encryption"
+import { promoEmailTasks } from "@/server/account-emails/schema"
 import { uuid } from "@/server/auth/security"
 import { getDatabaseUrl } from "@/server/database-url"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
@@ -526,7 +527,9 @@ export async function reapIdleSessions(
     .where(
       and(
         inArray(promoBrowserSessions.status, [...LIVE_STATUSES]),
-        lt(promoBrowserSessions.lastActivityAt, cutoff)
+        lt(promoBrowserSessions.lastActivityAt, cutoff),
+        // A person signing up for an email types straight into the window, which no job sees. Its browser waits for them.
+        sql`NOT EXISTS (SELECT 1 FROM ${promoEmailTasks} WHERE ${promoEmailTasks.profileId} = ${promoBrowserSessions.profileId} AND ${promoEmailTasks.updatedAt} > now() - interval '3 hours')`
       )
     )
 
@@ -953,7 +956,11 @@ async function badProxyMessage(proxy: typeof promoProxies.$inferSelect, db: Cust
     }
   }
   const released = row.releasedAt && row.badSince && row.releasedAt > row.badSince
-  if (row.grade !== "bad" || released) return null
+  return row.grade !== "bad" || released ? null : badProxyWords(row)
+}
+
+/** Why a Bad proxy is refused, here and before an email is made on it (`src/server/account-emails/make.ts`). */
+export function badProxyWords(row: { label: string; host: string; gradeReasons: string[] }): string {
   const why = row.gradeReasons.length ? ` ${row.gradeReasons.join(" ")}` : ""
   return `The proxy ${row.label || row.host} is graded Bad.${why} Press Replace it in its ⋮ on the Anti Detect dashboard's Proxies.`
 }

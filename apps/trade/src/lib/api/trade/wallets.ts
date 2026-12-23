@@ -180,14 +180,14 @@ export async function pickWallet(id: string) {
 const baseWalletErrorMessage = createErrorMessage(
   {
     WALLET_LIMIT:
-      "Twenty wallets is the cap — delete one before adding another.",
+      "Twenty wallets is the cap. Delete one before adding another.",
     WALLET_BALANCE_REQUIRED: "Enter the cash a practice wallet starts with.",
     WALLET_CREDENTIALS_REQUIRED:
       "A live wallet needs its address and its trading key.",
     WALLET_NETWORK:
       "That exchange does not run this network, so the wallet was not saved.",
     WALLET_ADDRESS_SHAPE:
-      "That does not look like this exchange's identifier — check it against the hint under the field.",
+      "That does not look like this exchange's identifier. Check it against the hint under the field.",
     WALLET_MAKE_UNSUPPORTED:
       "This exchange cannot make a wallet for you. Paste one instead.",
     KEY_REQUIRED: "Paste the key before saving.",
@@ -197,7 +197,7 @@ const baseWalletErrorMessage = createErrorMessage(
     WALLET_UNREACHABLE:
       "The exchange did not answer for that account. Check what you pasted and try again.",
     KEY_IS_ACCOUNT:
-      "That is the account's MAIN key — the one that can move money out — and it is never stored here. On the exchange, create an API key (a limited trading key) and paste that instead.",
+      "That is the account's MAIN key, the one that can move money out, and it is never stored here. On the exchange, create an API key (a limited trading key) and paste that instead.",
     ASTER_KEY_MATCHES_ACCOUNT:
       "The main Aster wallet address and the address belonging to this API wallet key are the same. Use your main Aster login wallet in the first field, not the generated API wallet address. Keep the private key Aster generated in API wallet key.",
     // Deliberately one short sentence. Every exchange that can hold an
@@ -218,7 +218,7 @@ const baseWalletErrorMessage = createErrorMessage(
     EXCHANGE_BUSY:
       "The exchange is asking Trade to slow down. Wait for the hold to clear, then try again.",
     WALLET_NOT_FOUND:
-      "That wallet is not there any more — it may have been deleted in another tab.",
+      "That wallet is not there any more. It may have been deleted in another tab.",
     WALLET_INACTIVE: "Make this wallet active before trading with it.",
     WALLET_BALANCE_KIND:
       "Only a practice wallet's starting cash can be changed.",

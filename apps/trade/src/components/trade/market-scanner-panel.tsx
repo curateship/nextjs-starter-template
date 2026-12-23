@@ -103,10 +103,12 @@ export function MarketScannerMenu(props: Props) {
           venues={opening.venues}
           triggerRef={cogRef}
           onClose={() => setEditing(false)}
-          onSave={(settings) => {
-            setOpening({ ...opening, settings })
-            setEditing(false)
-          }}
+          // The window saves as it goes and stays open; the list scans by
+          // each saved change at once. Written against the newest answer,
+          // because the last save can land after the window has shut.
+          onSaved={(settings) =>
+            setOpening((current) => (current ? { ...current, settings } : current))
+          }
         />
       ) : null}
     </>
@@ -417,7 +419,7 @@ function ScannerResults({
                       )}
                     >
                       {change === null
-                        ? "—"
+                        ? "-"
                         : `${change > 0 ? "+" : ""}${(change * 100).toFixed(2)}%`}
                     </span>
                   </a>

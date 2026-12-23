@@ -20,7 +20,7 @@ import { findMapsLinks, MAPS_LINKS_MAX } from "@/lib/travel/maps-links"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 type Outcome =
-  | { link: string; kind: "made"; title: string; photo: boolean }
+  | { link: string; kind: "made"; id: string; title: string; photo: boolean }
   | { link: string; kind: "failed"; reason: string }
   /** Already on the trip, so no card was made (More Travel features part 3: "Skip it, say where"). */
   | { link: string; kind: "skipped"; reason: string }
@@ -32,23 +32,29 @@ type Outcome =
  * so every one gets its photo and nobody else waits behind a long paste. The
  * window shows each card as it lands. Closing it stops the rest and keeps what
  * was made. A link that can't be read makes no card and is listed with why.
+ * Once the paste is over, a click on a place's name closes the window and opens
+ * it (Travel polish 6, part 28); during it, closing would stop the rest.
  */
 export function PasteLinksDialog({
   open,
   tripId,
   onClose,
   onLanded,
+  onOpenActivity,
 }: {
   open: boolean
   tripId: string
   onClose: () => void
   /** A card was made; the trip reloads so it shows on the board. */
   onLanded: (activityId: string) => Promise<void>
+  /** A place's name was clicked; the window has closed. */
+  onOpenActivity: (activityId: string) => void
 }) {
   const [text, setText] = React.useState("")
   const [invalid, setInvalid] = React.useState(false)
   const [outcomes, setOutcomes] = React.useState<Outcome[]>([])
-  const [total, setTotal] = React.useState(0)
+  // The links of the paste the window shows, none before Add places.
+  const [links, setLinks] = React.useState<string[]>([])
   const [running, setRunning] = React.useState(false)
   const [stoppedFor, setStoppedFor] = React.useState<string | null>(null)
   // Which paste the window shows. Closing it moves this on, so a paste still
@@ -56,7 +62,10 @@ export function PasteLinksDialog({
   const current = React.useRef(0)
   // Stop: the paste ends after the link it is on, and the window stays on it.
   const stopping = React.useRef(false)
+  // The same, for the button to show (Travel polish 6, part 17).
+  const [stopAsked, setStopAsked] = React.useState(false)
   const found = findMapsLinks(text)
+  const total = links.length
   const started = total > 0
 
   // Each opening starts with an empty box.
@@ -67,7 +76,7 @@ export function PasteLinksDialog({
       setText("")
       setInvalid(false)
       setOutcomes([])
-      setTotal(0)
+      setLinks([])
       setStoppedFor(null)
     }
   }
@@ -92,21 +101,25 @@ export function PasteLinksDialog({
     const mine = (current.current += 1)
     const isCurrent = () => current.current === mine
     stopping.current = false
+    setStopAsked(false)
     setRunning(true)
-    setTotal(found.length)
+    setLinks(found)
+    setStoppedFor(null)
     setOutcomes([])
     for (const link of found) {
       if (!isCurrent() || stopping.current) break
       try {
         const made = await addActivityFromLink(tripId, link)
         await onLanded(made.id)
-        if (isCurrent()) setOutcomes((was) => [...was, { link, kind: "made", title: made.title, photo: made.photo }])
+        if (isCurrent()) setOutcomes((was) => [...was, { link, kind: "made", id: made.id, title: made.title, photo: made.photo }])
       } catch (error) {
         if (!isCurrent()) break
         const reason = getTravelErrorMessage(error)
         // The 60 fills in 10 minutes, or the day's 100 Google lookups (Travel features 4, part 4), are used up:
-        // every link after this would fail the same way.
-        if (reason === TRAVEL_ERRORS.tooManySearches || reason === TRAVEL_ERRORS.googleLimit) {
+        // every link after this would fail the same way. The server's own sentence is checked, since the one
+        // shown for the lookups names a time.
+        const sent = error instanceof Error ? error.message : ""
+        if (sent === TRAVEL_ERRORS.tooManySearches || sent === TRAVEL_ERRORS.googleLimit) {
           setStoppedFor(reason)
           break
         }
@@ -118,6 +131,18 @@ export function PasteLinksDialog({
 
   const made = outcomes.filter((outcome) => outcome.kind === "made").length
   const done = started && !running
+  // Failed, or never tried because the paste stopped. One already on the trip has its card, so it stays out.
+  const settled = new Set(outcomes.flatMap((outcome) => (outcome.kind === "failed" ? [] : [outcome.link])))
+  const leftOver = links.filter((link) => !settled.has(link))
+
+  /** The links with no card, back in the box for another go (Travel polish 5, part 8). */
+  function putBack() {
+    setText(leftOver.join("\n"))
+    setInvalid(false)
+    setOutcomes([])
+    setLinks([])
+    setStoppedFor(null)
+  }
 
   return (
     <FormDialog open={open} dirty={!started && text.trim().length > 0} onClose={close}>
@@ -145,7 +170,20 @@ export function PasteLinksDialog({
                           <>
                             <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
                             <span className="min-w-0">
-                              <span className="font-medium">{outcome.title}</span>
+                              {done ? (
+                                <button
+                                  type="button"
+                                  className="rounded text-left font-medium underline underline-offset-2 hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                  onClick={() => {
+                                    close()
+                                    onOpenActivity(outcome.id)
+                                  }}
+                                >
+                                  {outcome.title}
+                                </button>
+                              ) : (
+                                <span className="font-medium">{outcome.title}</span>
+                              )}
                               {outcome.photo ? null : (
                                 <span className="text-muted-foreground"> · no photo</span>
                               )}
@@ -212,18 +250,28 @@ export function PasteLinksDialog({
           </DialogBody>
           <DialogFooter>
             {done ? (
-              <Button type="button" onClick={close}>
-                Done
-              </Button>
+              <>
+                {leftOver.length ? (
+                  <Button type="button" variant="outline" onClick={putBack}>
+                    {leftOver.length === 1 ? "Put 1 link back" : `Put ${leftOver.length} links back`}
+                  </Button>
+                ) : null}
+                <Button type="button" onClick={close}>
+                  Done
+                </Button>
+              </>
             ) : running ? (
               <Button
                 type="button"
                 variant="outline"
+                disabled={stopAsked}
                 onClick={() => {
                   stopping.current = true
+                  setStopAsked(true)
                 }}
               >
-                Stop after this one
+                {stopAsked ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
+                {stopAsked ? "Stopping after this one" : "Stop after this one"}
               </Button>
             ) : (
               <>

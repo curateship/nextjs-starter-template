@@ -156,7 +156,7 @@ export function ExportClearOutDialog({
             </Select>
           </div>
           {counted.state === "loading" ? (
-            <LoadingRow label="Counting…" className="py-2" />
+            <LoadingRow label="Counting" className="py-2" />
           ) : counted.state === "failed" ? (
             <ErrorRow
               message={counted.message}

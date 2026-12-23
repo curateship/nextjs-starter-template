@@ -95,7 +95,10 @@ trades under sales card").
   01/23/26 5:12 AM" and "Maybe try resize the font by 10%"). The text is
   10.8px. In a panel under 18rem wide Fee drops out, and under 13rem the coin
   amount too, so nothing is cut short. The table reaches the card's edges.
-  The newest hundred show first, with Show all under them.
+  The newest hundred show first, with Show all and the count under them
+  ("Show all 240"). Once every row is showing the button reads Show fewer,
+  which folds the list back to the newest hundred and brings its top back
+  into view.
 - **Earlier trades on the coin.** What they made together, how many out of
   how many made money, a small line of the money added up trade by trade, and
   the newest fifty. Pressing one opens it in the Journal.
@@ -136,6 +139,10 @@ to the trader's page.
   room and one under the other without (Tyler, 11 Nov 2026: "The footer should
   only have 2 buttons with icon [Close trade] [Close all trades]"). Add to
   position, Stop and target and Share as a picture are in the ⋮.
+- **A greyed button says why.** One order at a time goes to the exchange, so
+  while one is on its way the footer buttons, the header's icon buttons and
+  the ⋮ rows are greyed. Hovering one, or reaching it with Tab, says "Waiting
+  on the exchange.", the same words the Positions row uses.
 - **A coin with nothing held:** the footer says "Nothing is held on BTC right
   now." ("this goes into the footer").
 - **A Journal trade's footer:** the bin, which asks first, then Show on chart.

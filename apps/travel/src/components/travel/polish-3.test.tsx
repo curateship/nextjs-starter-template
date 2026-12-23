@@ -141,9 +141,10 @@ function waiting<T>() {
   return { promise, answer, refuse }
 }
 
-function typeInto(input: HTMLInputElement, value: string) {
+function typeInto(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const kind = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value)
+    Object.getOwnPropertyDescriptor(kind.prototype, "value")!.set!.call(input, value)
     input.dispatchEvent(new Event("input", { bubbles: true }))
   })
 }
@@ -268,7 +269,7 @@ function draw(page: TripPage, children: React.ReactNode, patch: Partial<TripCont
   )
 }
 
-const layout = { folded: new Set<string>(), toggleFold: () => {}, ideasHidden: false, jump: null } as unknown as BoardLayout
+const layout = { folded: new Set<string>(), toggleFold: () => {}, ideasHidden: false, jump: null, jumpTo: () => {} } as unknown as BoardLayout
 
 const board = (shown: Activity[], actions: Partial<BoardActions> = {}) => (
   <DayBoard
@@ -286,7 +287,7 @@ const board = (shown: Activity[], actions: Partial<BoardActions> = {}) => (
 )
 
 const list = (shown: Activity[], actions: Partial<BoardActions> = {}) => (
-  <TripListView
+  <TripListView jump={null}
     activities={shown}
     newActivity={() => null}
     actions={actions as BoardActions}
@@ -342,7 +343,8 @@ describe("a day's description (part 4)", () => {
   async function write(text: string) {
     draw(tripPage([]), board([]))
     act(() => column(1).querySelector<HTMLButtonElement>('[aria-label^="Day 1\'s description"]')!.click())
-    const input = column(1).querySelector("input")!
+    // A box that grows with its words (Travel polish 4, part 4).
+    const input = column(1).querySelector("textarea")!
     typeInto(input, text)
     return input
   }
@@ -352,7 +354,7 @@ describe("a day's description (part 4)", () => {
     const input = await write("Temples and tea")
     press(input, "Enter")
     await settle()
-    expect(column(1).querySelector("input")?.value).toBe("Temples and tea")
+    expect(column(1).querySelector("textarea")?.value).toBe("Temples and tea")
   })
 
   it("saves once for Enter and leaving the box together, then closes", async () => {
@@ -363,13 +365,13 @@ describe("a day's description (part 4)", () => {
     act(() => input.blur())
     expect(saveDayInfo).toHaveBeenCalledTimes(1)
     await act(async () => save.answer())
-    expect(column(1).querySelector("input")).toBeNull()
+    expect(column(1).querySelector("textarea")).toBeNull()
   })
 
   it("is thrown away by Escape", async () => {
     press(await write("Temples and tea"), "Escape")
     await settle()
-    expect(column(1).querySelector("input")).toBeNull()
+    expect(column(1).querySelector("textarea")).toBeNull()
     expect(saveDayInfo).not.toHaveBeenCalled()
   })
 })
@@ -461,7 +463,7 @@ describe("the Board on a phone (part 10)", () => {
 describe("the Calendar tab on a phone (part 7)", () => {
   it("keeps the week at a readable width inside a box that scrolls sideways", () => {
     const tea = card("Tea ceremony", { startTime: "09:00" })
-    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView activities={[tea]} />)
+    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView jump={null} activities={[tea]} />)
     const week = host.querySelector('[data-date="2099-01-19"]')!.closest(".min-w-\\[720px\\]")
     expect(week).not.toBeNull()
     expect(week!.closest("[data-radix-scroll-area-viewport]")).not.toBeNull()
@@ -469,9 +471,11 @@ describe("the Calendar tab on a phone (part 7)", () => {
 
   it("drags a card with a mouse, and never with a finger, so a finger scrolls", async () => {
     const tea = card("Tea ceremony", { startTime: "09:00" })
-    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView activities={[tea]} />)
+    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView jump={null} activities={[tea]} />)
     // The card's own name, and the copy that follows the pointer while it is dragged.
-    const copies = () => [...document.querySelectorAll("span")].filter((each) => each.textContent === "Tea ceremony").length
+    // The span holding the words alone: the one around it also holds the Must do flag (Travel polish 4, part 21).
+    const copies = () =>
+      [...document.querySelectorAll("span")].filter((each) => !each.children.length && each.textContent === "Tea ceremony").length
     const grab = [...host.querySelectorAll<HTMLElement>("button, [role=button]")].find((each) => each.textContent?.includes("Tea ceremony"))!
     const drag = async (kind: "pointer" | "mouse") => {
       const fire = (target: EventTarget, name: string, clientX: number) => {
@@ -900,7 +904,7 @@ it("says a new currency changes only the sign, on a trip with a cost or a budget
     act(() => host.querySelector("button")!.click())
     await settle()
     await openMenu([...document.body.querySelectorAll("button")].find((each) => each.textContent?.startsWith("Currency"))!)
-    expect(menuItem("USD")).toBeDefined()
+    expect(menuItem("USD · US Dollar")).toBeDefined()
     return document.body.textContent!.includes(line)
   }
   expect(await currencies(tripPage([card("Tea")]))).toBe(false)
@@ -914,7 +918,7 @@ describe("Activity types' names (parts 27 and 28)", () => {
 
   it("puts the cursor in a new type's name, selected, and never on opening the page", async () => {
     vi.mocked(addActivityType).mockResolvedValue({ id: "new", name: "New type", icon: "star", color: "pink", builtin: null, position: 1 } as never)
-    act(() => root.render(<ActivityTypesSettings />))
+    act(() => root.render(<TooltipProvider><ActivityTypesSettings /></TooltipProvider>))
     await settle()
     expect(names()).not.toContain(document.activeElement)
     await act(async () => button("Add type")!.click())
@@ -927,7 +931,7 @@ describe("Activity types' names (parts 27 and 28)", () => {
   })
 
   it("brings the saved name back when the box is left blank or the name is refused, never under the cursor", async () => {
-    act(() => root.render(<ActivityTypesSettings />))
+    act(() => root.render(<TooltipProvider><ActivityTypesSettings /></TooltipProvider>))
     await settle()
     const box = names()[0]
     act(() => box.focus())

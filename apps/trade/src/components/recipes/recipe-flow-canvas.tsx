@@ -609,7 +609,7 @@ export function RecipeFlowCanvas({
             <MinusIcon className="size-3.5" />
           </Button>
         </DisabledReason>
-        <span className="w-11 text-center font-mono text-[10px] text-muted-foreground">
+        <span className="w-11 text-center font-mono text-xs text-muted-foreground">
           {Math.round(graph.viewport.zoom * 100)}%
         </span>
         <DisabledReason

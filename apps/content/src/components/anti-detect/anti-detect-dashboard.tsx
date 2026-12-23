@@ -29,6 +29,7 @@ import {
   ANTI_DETECT_SECTION_LABELS,
   antiDetectSectionOf,
   antiDetectSectionSearch,
+  BACK_TO_LIST,
   type AntiDetectSearch,
   type AntiDetectSection,
 } from "@/lib/anti-detect/search"
@@ -159,6 +160,9 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
     return words || undefined
   }
 
+  // Make an email with no browser profile yet sends you to Profiles with New profile open, once.
+  const [newProfile, setNewProfile] = React.useState(false)
+
   const goTo = (next: AntiDetectSearch) => void navigate({ search: next })
   const keep = projectId ? { project: projectId } : {}
 
@@ -166,7 +170,8 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
     section,
     onPickSection: (next) => goTo(antiDetectSectionSearch(next, keep)),
     // Profiles clicked while a profile's browser shows: back to the list, its filters kept.
-    onRepickSection: search.browser ? () => goTo({ ...search, browser: undefined }) : undefined,
+    // Emails clicked while an inbox shows does the same.
+    onRepickSection: search.browser || search.inbox ? () => goTo({ ...search, ...BACK_TO_LIST }) : undefined,
     hiddenSections: sections.hidden,
     sectionOrder: sections.order,
     onSectionsChange: changeSections,
@@ -211,7 +216,19 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
 
   let middle: React.ReactNode
   if (section === "profiles") {
-    middle = <ProfilesSection key="profiles" initial={data.profiles} search={search} reach={reach} frame={frame} />
+    middle = (
+      <ProfilesSection
+        key="profiles"
+        initial={data.profiles}
+        emails={data.emails.emails}
+        unfinished={data.emails.unfinished}
+        search={search}
+        reach={reach}
+        startNew={newProfile}
+        onStartedNew={() => setNewProfile(false)}
+        frame={frame}
+      />
+    )
   } else if (section === "proxies") {
     middle = <ProxiesSection key="proxies" initial={data.proxies} search={search} reach={reach} frame={frame} />
   } else if (section === "phones") {
@@ -228,7 +245,20 @@ export function AntiDetectDashboard({ data, search }: { data: AntiDetectData; se
   } else if (section === "bans") {
     middle = <BansSection key="bans" page={data.bans} search={search} projectId={projectId} frame={frame} />
   } else if (section === "emails") {
-    middle = <EmailsSection key="emails" initial={data.emails} search={search} projectId={projectId} frame={frame} />
+    middle = (
+      <EmailsSection
+        key="emails"
+        initial={data.emails}
+        search={search}
+        projectId={projectId}
+        profiles={data.profiles.profiles}
+        onNewProfile={() => {
+          setNewProfile(true)
+          goTo(antiDetectSectionSearch("profiles", keep))
+        }}
+        frame={frame}
+      />
+    )
   } else if (section === "numbers") {
     middle = <NumbersSection key="numbers" initial={data.numbers} search={search} projectId={projectId} frame={frame} />
   } else {

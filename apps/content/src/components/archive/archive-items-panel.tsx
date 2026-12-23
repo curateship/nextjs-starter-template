@@ -613,7 +613,7 @@ export function ArchiveItemsPanel({
       <ScrollArea className="min-h-0 flex-1">
         {draftActions.making ? (
           <div className="px-3 pt-3">
-            <LoadingRow label={`Making a video of ${draftActions.making}…`} />
+            <LoadingRow label={`Making a video of ${draftActions.making}`} />
           </div>
         ) : null}
         {error ? (
@@ -622,7 +622,7 @@ export function ArchiveItemsPanel({
           </div>
         ) : !items ? (
           <div className="p-3">
-            <LoadingRow label="Opening Content…" />
+            <LoadingRow label="Opening Content" />
           </div>
         ) : !ownCards.length && !drafts.length ? (
           <ContentEmpty
@@ -778,7 +778,7 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
       {error ? (
         <ErrorRow message={error} onRetry={() => setReloads((count) => count + 1)} />
       ) : !rows ? (
-        <LoadingRow label="Opening the Bin…" />
+        <LoadingRow label="Opening the Bin" />
       ) : !rows.length ? (
         <p className="px-1 py-1.5 text-sm text-muted-foreground">The Bin is empty.</p>
       ) : (

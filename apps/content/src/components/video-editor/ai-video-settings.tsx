@@ -148,7 +148,7 @@ export default function AiVideoSettingsPanel() {
   if (!settings) {
     return (
       <CardGroup>
-        <LoadingRow label="Loading the AI video settings…" />
+        <LoadingRow label="Loading the AI video settings" />
       </CardGroup>
     )
   }

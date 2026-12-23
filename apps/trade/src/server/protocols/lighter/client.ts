@@ -277,7 +277,7 @@ export function packLighterCredential(input: {
   const bare = bareLighterKey(pasted)
   if (bare === null) {
     throw new Error(
-      `KEY_NOT_APPROVED:A Lighter API key is ${LIGHTER_PRIVATE_KEY_BYTES} bytes — ${LIGHTER_PRIVATE_KEY_BYTES * 2} characters of hex, with or without the leading 0x. Copy the private key Lighter showed you when you made the API key.`
+      `KEY_NOT_APPROVED:A Lighter API key is ${LIGHTER_PRIVATE_KEY_BYTES} bytes, ${LIGHTER_PRIVATE_KEY_BYTES * 2} characters of hex, with or without the leading 0x. Copy the private key Lighter showed you when you made the API key.`
     )
   }
   return `0x${bare}`

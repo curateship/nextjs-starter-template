@@ -1,4 +1,5 @@
 import { describeAuthError } from "@/lib/api/error-message"
+import { googleCountStartsAt } from "@/lib/travel/google-day"
 import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
 
 /**
@@ -20,7 +21,7 @@ export const TRAVEL_ERRORS = {
   tooManyActivities: "A trip can hold at most 500 activities.",
   typeNotFound: "That activity type no longer exists.",
   otherTypeStays: "Other can't be removed. Every activity with a removed type goes there.",
-  tooManyTypes: "You can have at most 30 activity types.",
+  tooManyTypes: "You can have at most 30 activity types. Remove one to add another.",
   savedPlaceNotFound: "That saved place no longer exists.",
   blocksLocked: "The trip's blocks are locked. Unlock them from the trip's ⋮ first.",
   tooManySavedPlaces: "You can keep at most 500 saved places.",
@@ -85,24 +86,37 @@ const KNOWN_MESSAGES = new Set<string>(Object.values(TRAVEL_ERRORS))
 /**
  * A place added a second time is skipped, and the person is told where the
  * first one is (More Travel features part 3; Tyler: "Skip it, say where"),
- * such as "Kinkaku-ji is already on Day 2."
+ * such as "Kinkaku-ji is already on Day 2." or "Kinkaku-ji is already in Ideas."
  */
 export function alreadyOnTripMessage(title: string, day: number | null) {
-  return `${title.slice(0, 200)} is already on ${day === null ? "Ideas" : `Day ${day}`}.`
+  return `${title.slice(0, 200)} is already ${day === null ? "in Ideas" : `on Day ${day}`}.`
 }
 
-const ALREADY_ON_TRIP = /^[\s\S]{1,200} is already on (Ideas|Day \d{1,2})\.$/
+// A trip runs to 365 days, so the day has up to three figures.
+const ALREADY_ON_TRIP = /^[\s\S]{1,200} is already (in Ideas|on Day \d{1,3})\.$/
 
 /** True for the message `alreadyOnTripMessage` writes, so a paste can list the place as skipped, not failed. */
 export function isAlreadyOnTrip(message: string) {
   return ALREADY_ON_TRIP.test(message)
 }
 
+/** What a failure with no sentence of the app's own shows. */
+export const UNKNOWN_ERROR = "Something went wrong. Try again."
+
+/**
+ * The day's 100 Google lookups are used, as the person reads it. The server's own sentence ends "Try again
+ * tomorrow", because it can't know their clock; the browser says the time instead (Travel polish 4, part 30).
+ */
+export function googleLimitLine(now?: Date) {
+  return `You've used today's 100 Google lookups. They start again at ${googleCountStartsAt(now)}.`
+}
+
 /** What to tell the person about a failed Travel request. */
 export function getTravelErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : ""
+  if (message === TRAVEL_ERRORS.googleLimit) return googleLimitLine()
   if (KNOWN_MESSAGES.has(message) || isAlreadyOnTrip(message)) return message
-  return describeAuthError(message) ?? firstValidationMessage(message) ?? "Something went wrong. Try again."
+  return describeAuthError(message) ?? firstValidationMessage(message) ?? UNKNOWN_ERROR
 }
 
 /**

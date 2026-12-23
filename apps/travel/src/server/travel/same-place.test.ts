@@ -45,8 +45,13 @@ describe("the same place twice (More Travel features part 3)", () => {
 
   it("says where the first one is, and the message reads as itself", () => {
     expect(alreadyOnTripMessage("Kinkaku-ji", 2)).toBe("Kinkaku-ji is already on Day 2.")
-    expect(alreadyOnTripMessage("Kinkaku-ji", null)).toBe("Kinkaku-ji is already on Ideas.")
+    expect(alreadyOnTripMessage("Kinkaku-ji", null)).toBe("Kinkaku-ji is already in Ideas.")
     expect(isAlreadyOnTrip("Kinkaku-ji is already on Day 2.")).toBe(true)
+    // Travel polish 4, part 10: Ideas reads "in", and a long trip's Day 120 counts as skipped too.
+    expect(isAlreadyOnTrip(alreadyOnTripMessage("Kinkaku-ji", null))).toBe(true)
+    expect(isAlreadyOnTrip(alreadyOnTripMessage("Kinkaku-ji", 120))).toBe(true)
+    expect(isAlreadyOnTrip(alreadyOnTripMessage("Kinkaku-ji", 365))).toBe(true)
+    expect(isAlreadyOnTrip("Kinkaku-ji is already on Day 1200.")).toBe(false)
     expect(getTravelErrorMessage(new Error("Kinkaku-ji is already on Day 12."))).toBe("Kinkaku-ji is already on Day 12.")
     expect(isAlreadyOnTrip("Something went wrong.")).toBe(false)
   })

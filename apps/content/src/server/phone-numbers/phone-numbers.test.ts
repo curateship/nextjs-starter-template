@@ -376,7 +376,18 @@ describe("phone numbers", () => {
       const result = await actOnNumbers(userId, ids, "stop", db, minutes(1), api)
       expect(result.completed).toEqual([rental])
       expect(result.skipped).toHaveLength(1)
+      expect(result.unconfirmed).toEqual([])
       expect(client.stopped).toEqual(["rent-1"])
+    })
+
+    // Polish/19 Part 42: the answer about the money was thrown away.
+    it("names the cancelled numbers whose money the service did not say went back", async () => {
+      const { id } = await account("reddit", "sam")
+      const { api } = fakeClient({ cancel: async () => false })
+      await buyNumber(userId, { accountId: id }, "reddit", "one_time", 65, key(), db, T0, api)
+      const number = (await numberOf(id))!.id
+      expect(await actOnNumbers(userId, [number], "cancel", db, minutes(1), api)).toEqual({ completed: [number], skipped: [], unconfirmed: [number] })
+      expect((await numberOf(id))?.status).toBe("cancelled")
     })
   })
 
@@ -388,7 +399,7 @@ describe("phone numbers", () => {
       expect(row.keyEncrypted).not.toContain("tv-secret")
       const [tv] = await readNumberSettings(db)
       expect(tv).toMatchObject({ service: "textverified", username: "me@example.org", key: { configured: true, maskedKey: "••••1234" } })
-      await expect(saveTextVerifiedUsername("not an email", db)).rejects.toThrow("the email you signed up with")
+      await expect(saveTextVerifiedUsername("not an email", db)).rejects.toThrow("is the one you signed up with")
     })
 
     it("rings the bell once under $5, and again only after the balance was back above it", async () => {

@@ -59,7 +59,13 @@ export function MyWeekSection({ reload }: { reload: unknown }) {
       {loaded.state === "loading" && !week ? (
         <LoadingRow label="Loading your week…" />
       ) : loaded.state === "error" ? (
-        <ErrorRow message={loaded.message} onRetry={() => setTries((n) => n + 1)} />
+        <ErrorRow
+          message={loaded.message}
+          onRetry={() => {
+            setLoaded({ state: "loading" })
+            setTries((n) => n + 1)
+          }}
+        />
       ) : week ? (
         <WeekLines
           week={week}

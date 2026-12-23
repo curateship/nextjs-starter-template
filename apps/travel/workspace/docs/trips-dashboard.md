@@ -63,7 +63,7 @@ spot change it, and so does the left ⋮'s Widgets tab.
   as a switch in its heading.
   - Destinations pins each trip's destination, and a pin opens the trip.
   - Been pins every card marked Done, and a pin shows a small card with the
-    place, its trip, its stars and Open trip.
+    place, its trip, its stars and Open trip. The clicked pin is bigger.
   - It needs `GOOGLE_MAPS_BROWSER_KEY` ([Outside services](outside-services.md)),
     and loads Google Maps only while the widget is on Overview.
 - **Year:** the year's months across the top and each dated trip as a bar
@@ -71,12 +71,20 @@ spot change it, and so does the left ⋮'s Widgets tab.
   Pressing the year between the arrows goes back to the year it opened on.
   - It holds every trip not in the Bin, archived ones too.
   - Trips with no dates can't be placed, so a line says how many there are.
+  - A thin line marks today while the widget shows this year.
   - It was the Trips table's Year tab until 12 Nov 2026.
 - **Must do:** the next trip's cards marked Must do and not done yet, each
-  opening on the trip.
+  opening on the trip. Every row is on that one trip, so its grey line says
+  the day and not the trip's name: "Day 3 · Tue 19 Jan", "Day 3" on a trip
+  with no dates, or "Ideas". The Ideas widget covers every upcoming trip, so
+  its rows keep the trip's name.
+- **A list cut short says so.** Must do, Ideas and Best rated show their
+  first 50 rows, and a longer list ends with how many it left out, such as
+  "12 more".
 - **Weather:** the next trip's days with their forecast when they're within 14
   days, or what that time of year is usually like. It is the same reading the
-  trip's board shows, and needs the trip's dates and destination.
+  trip's board shows, and needs the trip's dates and destination. Today's row
+  ends with "Today".
 - **Holidays:** public holidays that fall on the next trip's days.
 - **Best rated:** places given stars on any trip, most stars first.
 - **Countries:** the countries and cities been to, from the places marked
@@ -119,9 +127,13 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
     the Bin, Put back and Delete for good.
   - Search (name, destination or tag). When it or the Tag filter leaves
     nothing, the line says so with Clear filters beside it, which brings the
-    rows back on the same tab.
+    rows back on the same tab. When another tab has a match the line names it,
+    such as "No upcoming trips match. 1 in Past.", and a click on "1 in Past"
+    opens Past with the search kept.
   - Mass select.
-  - Filter, with one tag.
+  - Filter, with one tag. While no trip has a tag it shows the Tags block's
+    own line, "No tags yet. Trip settings in a trip's ⋮ gives it some.", and
+    no dropdown.
   - New trip.
 - **The columns,** each sorting when its heading is pressed. The sort is kept
   in the address (`?order=days&direction=asc`), so a reload keeps it:
@@ -129,7 +141,7 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
   - Dates, with a countdown under them ("in 12 days", "on now", "ended
     yesterday"). "No dates" sorts last whichever way. The column is never
     narrower than "19 to 23 Jan 2027".
-  - Days and Status.
+  - Days and Status, which has the same coloured dot as the right panel.
   - Rating: the average of the stars given to the trip's cards, such as 4.3,
     or "Not rated", the same words as the right panel. Every rating in Travel
     draws one yellow star (`stars.tsx`).
@@ -148,7 +160,11 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
 - **The table has no actions column.** A row's right-click menu has Mass
   select, Open trip, Copy, Archive or Bring back, and Delete.
 - **New trip** opens the New trip window. It asks for the name, destination,
-  number of days (1 to 365), currency and an optional start date.
+  number of days (1 to 365), currency and an optional start date. With a
+  start date picked, End date sits beside it, from the start date to 365 days
+  on. Picking an end date sets Days, and changing Days or the start date moves
+  the end date. The currency list names each
+  one, such as "ISK · Icelandic Króna"; the closed control keeps the code.
   - **The currency starts on the one you used last** (Tyler, 24 Nov 2026,
     picked from a round of feature ideas). That is the currency of the newest
     trip you made, archived trips included. The Tokyo sample and trips in the
@@ -195,7 +211,8 @@ over a row of three tabs, and the panel's own text sizes went with it.
     activities it has (or Free) in a grey chip beside the date ("move the
     activities here and style it in a chip"), and an arrow. The date always
     shows whole; where the panel is too narrow for both, the chip drops under
-    the date rather than cut the date to its first letter.
+    the date rather than cut the date to its first letter. On a trip that is on
+    now, today's day reads "Wed 12 Mar · Today" and starts unfolded.
     - Pressing a day folds open its activities in place, and pressing it
       again folds them away (Tyler, 12 Nov 2026: "dont link the days to the
       trip page. Just open a toggle to show the title of the activities, its
@@ -209,7 +226,8 @@ over a row of three tabs, and the panel's own text sizes went with it.
       card's start, such as 8:10 AM, or its part of the day, such as Morning.
     - An activity opens on the trip page ("clicking on the activity links to
       the activity page"). "Open day plan" at the band's foot opens the trip
-      on that day's first card.
+      on that day's first card, or on the day itself when it has none, through
+      `?day=`.
   - **Photos,** with how many: every photo on the trip's cards, each picture once. A photo
     opens the trip on its card.
   - **Notes,** with how many: the trip's notes, pinned first with a pin. A note opens the
@@ -225,7 +243,8 @@ over a row of three tabs, and the panel's own text sizes went with it.
 Tyler, 3 Nov 2026: "A Bin tab".
 
 - **What it holds:** deleted trips, for 30 days, with everything on them.
-  Each reads "Goes for good 3 Dec" under its dates.
+  Each reads "Goes for good 3 Dec" under its dates, on the reader's own clock,
+  as a place in Places' Bin does.
 - **Delete** moves a trip there at once, without asking, because the Bin can
   bring it back.
 - **Put back** returns the trip as it was, to the tab it came from.
@@ -284,7 +303,11 @@ switch on the map, until 12 Nov 2026.
     by type, newest first and name. A choice made on Go again or Been is still
     there on going back to it.
   - A search or Type that leaves nothing says so with Clear filters beside it,
-    in the list and on the map.
+    in the list and on the map: "No places have that type." with only a Type
+    picked, "No places match that search." once something is typed. The Trips
+    table says "No trips have that tag." the same way. As on Trips, a match on
+    another tab is named: "No saved places match. 1 in Been."
+  - The Type column is the activity's own coloured chip, and grey for No type.
   - List or Map, two icons side by side, on every tab but the Bin. See "On a
     map" below.
   - New place, on Saved.
@@ -294,6 +317,8 @@ switch on the map, until 12 Nov 2026.
   - Create saved place makes it and opens it on the right, where its picture
     and notes go.
   - A place picked from Google brings its address, website and phone with it.
+  - Clicking away keeps the place, and opening New place again shows its name in
+    the box. Emptying the box lets it go.
 - **On a map** (Tyler, 24 Nov 2026, picked from a round of feature ideas):
   the Map icon shows the tab's places as pins instead of rows.
   - The pins are the rows the list would show, after the search and the Type
@@ -307,8 +332,9 @@ switch on the map, until 12 Nov 2026.
     is always a list, whichever is remembered, since its places wait to be
     put back or deleted.
   - Google Maps loads only while the map is showing, so the list spends no
-    lookups. Each time the map is drawn, such as after a new search, it is a
-    new map load on Google's bill.
+    lookups. The map is made once each time it is opened, and a search, a
+    filter or another tab swaps its pins, since making it again is a new map load
+    on Google's bill. A search with no match keeps the map, with the line over it.
   - The code is `src/components/travel/places-map.tsx`, with its tests in
     `features-5.test.tsx`.
 - **Deleting a saved place** moves it to the Bin without asking.
@@ -323,13 +349,16 @@ switch on the map, until 12 Nov 2026.
 - **The header:** the place's type icon and name, then its address, or for a
   card its trip and day.
 - **The body:**
-  - A small map of it, when it has a position.
+  - A small map of it, when it has a position. It is one map that moves as you
+    click through places, not a new load on Google's bill for each. The panel
+    starts at its top for each place.
   - Its address, Google's stars and price, and its website, menu and phone.
 - **For a saved place,** its name, type, picture and notes change here, each
   saving itself.
 - **For a card from a trip:**
   - Its stars and Would go again are set here, saved on the trip's card the
-    moment they change. Pressing the stars given again takes them away.
+    moment they change. Both change on the click and go back if the save is
+    refused. Pressing the stars given again takes them away.
   - "Open it in Tokyo, 5 days" opens the card on its trip.
   - A place visited more than once lists every visit under them, the latest
     first with its stars, each opening its card. The stars and Would go again
@@ -337,12 +366,14 @@ switch on the map, until 12 Nov 2026.
 - **The foot:**
   - Google Maps opens the place in a new tab.
   - Add to a trip opens a small box with the trip and the day, upcoming trips
-    first, then Add. The place is copied to the end of that day, or into the
+    first, then Add. Each trip has its dates under its name, or "No dates", so
+    two trips to Tokyo can be told apart. Today is marked while that trip is on. The place is copied to the end of that day, or into the
     trip's Ideas, and the trip opens on the copy.
   - A place already on the trip is skipped, and the error says where the
     first one is, such as "Haneda Airport is already on Day 1."
   - A card from Been can be added only once it is ticked Would go again, as
-    on the trip page.
+    on the trip page. Until then a grey line under Would go again says "Tick
+    this to add the place to a trip."
   - The bin, on a saved place.
 
 Inside a trip, "+ Add" still has Saved places, a window for adding a saved or

@@ -42,6 +42,10 @@ function typedPlace(text: string): PlaceDetails {
  * nothing is picked, the typed words are the place, handed over when the
  * field is left or Enter is pressed.
  *
+ * A spinner turns while Google is asked, and "No places found" says it had no
+ * match (Travel polish 6, part 3). Escape puts back the place last saved, so a
+ * stray letter never replaces it (part 13).
+ *
  * The visible label is the caller's, linked through `id`.
  */
 export function PlaceSearchField({
@@ -70,6 +74,7 @@ export function PlaceSearchField({
   const [open, setOpen] = React.useState(false)
   const [active, setActive] = React.useState(0)
   const [loading, setLoading] = React.useState(false)
+  const [searching, setSearching] = React.useState(false)
 
   // The text last handed to onPick, so Enter then blur doesn't hand it over twice.
   const committed = React.useRef(defaultValue)
@@ -95,16 +100,17 @@ export function PlaceSearchField({
     if (timer.current) clearTimeout(timer.current)
     setOpen(false)
     setRows([])
+    setSearching(false)
   }
 
   function search(query: string) {
     if (timer.current) clearTimeout(timer.current)
     const ask = ++latest.current
     if (!query.trim()) {
-      setRows([])
-      setOpen(false)
+      closeList()
       return
     }
+    setSearching(true)
     timer.current = setTimeout(() => {
       searchPlaces(query, token()).then(
         (found) => {
@@ -112,12 +118,14 @@ export function PlaceSearchField({
           searchFailed.current = false
           setRows(found)
           setActive(0)
-          setOpen(found.length > 0)
+          setOpen(true)
+          setSearching(false)
         },
         (error: unknown) => {
           if (ask !== latest.current) return
           setRows([])
           setOpen(false)
+          setSearching(false)
           if (searchFailed.current) return
           searchFailed.current = true
           showErrorToast(getTravelErrorMessage(error))
@@ -148,11 +156,39 @@ export function PlaceSearchField({
     }
   }
 
-  const showList = google && open && rows.length > 0
+  /** Escape: true when it had words or a list to put away, so nothing behind the field hears it. */
+  function putBack() {
+    if (!open && text.trim() === committed.current.trim()) return false
+    closeList()
+    setText(committed.current)
+    return true
+  }
+
+  // Heard on the window, before anything else: a window or dropdown behind the field listens on the document, and
+  // would close on the same key and save the stray words as the field went.
+  const putBackRef = React.useRef(putBack)
+  React.useEffect(() => {
+    putBackRef.current = putBack
+  })
+  React.useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return
+      if (!(event.target instanceof HTMLInputElement) || !fieldRef.current?.contains(event.target)) return
+      if (!putBackRef.current()) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    window.addEventListener("keydown", onKeyDown, true)
+    return () => window.removeEventListener("keydown", onKeyDown, true)
+  }, [])
+
+  const showing = google && open
+  const showList = showing && rows.length > 0
+  const busy = loading || searching
   const optionId = (index: number) => `${listId}-${index}`
 
   return (
-    <Popover open={showList} onOpenChange={(next) => (next ? null : closeList())}>
+    <Popover open={showing} onOpenChange={(next) => (next ? null : closeList())}>
       <PopoverPrimitive.Anchor asChild>
         <div ref={fieldRef} className={cn("relative", className)}>
           <Input
@@ -167,8 +203,8 @@ export function PlaceSearchField({
             aria-controls={showList ? listId : undefined}
             aria-activedescendant={showList ? optionId(active) : undefined}
             aria-invalid={invalid || undefined}
-            aria-busy={loading || undefined}
-            className={cn(loading && "pr-8")}
+            aria-busy={busy || undefined}
+            className={cn(busy && "pr-8")}
             onChange={(event) => {
               setText(event.target.value)
               if (google) search(event.target.value)
@@ -192,15 +228,10 @@ export function PlaceSearchField({
                   closeList()
                   commitTyped()
                 }
-              } else if (event.key === "Escape" && showList) {
-                // Closes the list only; a window behind the field stays open.
-                event.preventDefault()
-                event.stopPropagation()
-                closeList()
               }
             }}
           />
-          {loading ? (
+          {busy ? (
             <Loader2Icon
               aria-hidden
               className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
@@ -221,6 +252,11 @@ export function PlaceSearchField({
           }
         }}
       >
+        {rows.length === 0 ? (
+          <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
+            No places found
+          </p>
+        ) : null}
         {/* The height goes on the scrolling box itself, or a long list spills past the dropdown. */}
         <ScrollArea viewportClassName="max-h-72">
           <div id={listId} role="listbox" aria-label="Places" className="grid gap-0.5 p-1">

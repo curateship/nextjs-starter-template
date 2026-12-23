@@ -462,8 +462,8 @@ describe("chart bracket lines", () => {
     held.live = { ...held.live!, liquidationPx: 70 }
     const html = renderLines(held, [], null, () => null)
 
-    expect(lineLabel(html, "Stop Loss").textContent).toBe("Stop Loss —")
-    expect(lineLabel(html, "LIQUIDATION").textContent).toBe("LIQUIDATION —")
+    expect(lineLabel(html, "Stop Loss").textContent).toBe("Stop Loss -")
+    expect(lineLabel(html, "LIQUIDATION").textContent).toBe("LIQUIDATION -")
   })
 
   it("draws an order still being sent as a plain order bar", () => {

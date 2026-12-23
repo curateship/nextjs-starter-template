@@ -255,7 +255,7 @@ function MarginForm({
       : marginLeft <= 0
         ? `This position is holding ${formatUsd(marginNow)} of margin, and taking ${formatUsd(-typedMargin)} back would leave nothing behind it.`
         : typedMargin > 0 && surplus
-          ? `${formatUsd(marginNow)} is already behind a position worth ${formatUsd(notional)}, so more cash buys no more room — leverage cannot go under 1×. Take some back instead.`
+          ? `${formatUsd(marginNow)} is already behind a position worth ${formatUsd(notional)}, so more cash buys no more room. Leverage cannot go under 1×. Take some back instead.`
           : pastStop
             ? `Taking that out moves the liquidation price to about ${formatPrice(afterMargin ?? 0)}, which the market reaches before the stop at ${formatPrice(position.slPx ?? 0)}. The exchange would take the trade before the stop could. Take out less, or move the stop first.`
             : null)

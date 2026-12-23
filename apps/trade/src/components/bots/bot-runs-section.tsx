@@ -21,7 +21,7 @@ import { describeBulkResult } from "@/lib/format/bulk-result"
 import { formatDate, formatDateTime } from "@/lib/format/format-time"
 import { moneyToneSurface, WARNING_SURFACE } from "@/lib/trade/money-tone"
 import { cn } from "@/lib/utils"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
+import { useRememberedTableSort } from "@/components/trade/use-remembered-table-sort"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { ErrorRow } from "@/components/ui/error-row"
 import type { ChartView } from "@/lib/trade/chart-view"
@@ -36,6 +36,9 @@ export type BotRunsLoaded = {
 }
 
 type Column = "flow" | "wallet" | "working" | "net" | "started"
+
+/** Every column Bots sorts by, for the sort this browser remembers. */
+const SORTS: readonly Column[] = ["flow", "wallet", "working", "net", "started"]
 
 const COLUMNS = [
   { key: "flow", label: "Bot", column: "main" },
@@ -55,7 +58,7 @@ function WalletLabel({ label }: { label: string }) {
     <span className="inline-flex items-center gap-2">
       <span className="font-mono">{name}</span>
       {rest.length ? (
-        <span className="rounded border bg-muted/50 px-1.5 font-mono text-[11px] text-muted-foreground uppercase">
+        <span className="rounded border bg-muted/50 px-1.5 font-mono text-xs text-muted-foreground uppercase">
           {rest.join(" - ")}
         </span>
       ) : null}
@@ -102,7 +105,12 @@ export function BotRunsSection({
   const [deleting, setDeleting] = React.useState<string[] | null>(null)
   const [deleteBusy, setDeleteBusy] = React.useState(false)
   const [rowMenu, setRowMenu] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const { sort, direction, toggleSort } = useTableSort<Column>("started", "desc")
+  const { sort, direction, toggleSort } = useRememberedTableSort<Column>(
+    "bots-runs",
+    SORTS,
+    "started",
+    "desc"
+  )
   // A re-read that failed while bots run: said under the header with Try
   // again, so old figures never sit there looking current.
   const [refreshError, setRefreshError] = React.useState<string | null>(null)
@@ -217,9 +225,9 @@ export function BotRunsSection({
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title={deleting && deleting.length > 1 ? `Delete ${deleting.length} runs?` : "Delete this run?"}
+        title={deleting && deleting.length > 1 ? `Delete ${deleting.length} bots?` : "Delete this bot?"}
         description="What it was set up to do, what it was waiting on and which orders it sent all go. The trades themselves stay, because they are made of fills, which are kept forever, but they stop being tied to the run that made them."
-        confirmLabel="Delete"
+        confirmLabel={deleting && deleting.length > 1 ? "Delete bots" : "Delete bot"}
         loading={deleteBusy}
         onConfirm={() => {
           if (deleting) void remove(deleting)
@@ -351,7 +359,7 @@ export function BotRunsSection({
             </Button>
           </span>
         ) : (
-          "No bot has been switched on yet. Give a recipe a saved wallet, then press Run recipe above its canvas."
+          "No bot has been switched on yet. Give a recipe a saved wallet, then click Run recipe above its canvas."
         )
       }
     >

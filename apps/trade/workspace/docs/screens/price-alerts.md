@@ -4,6 +4,16 @@ A price alert is a one-use line on one market. Right-click or long-press the
 chart and choose **Alert at $X**. The alert works with or without a wallet
 selected. The wallet only decides whether the menu also offers order actions.
 
+With no alerts waiting, the Alert tab says how to add one in the words for the
+device in hand: "Right-click a chart to add one, or double-click a drawn
+line." with a mouse, and "Long-press a chart to add one, or long-press a drawn
+line." on a touch screen. A laptop that has both keeps the mouse wording.
+
+A row's button shows what it does. A price alert's is a bin, because it
+deletes the alert. A drawn line's is a bell with a slash, because it only
+switches the alert off and the line stays on the chart. Clear all keeps its
+name with a spinner beside it while it works.
+
 The purple line and its row in the Alerts list appear immediately. The list
 is the Alerts tab of the Trade dashboard page's ⋮ since 8 Nov 2026 (Tyler:
 "Put the alerts archive here and remove the alert block. We already have

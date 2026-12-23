@@ -224,6 +224,11 @@ Discovery adds comparisons to the same catalogues and browser history.
   Pins stay above the sorted list in pin order and keep their live figures.
   Select them again and use Unpin selected to remove their pins. Pins belong
   to the current saved view and still obey its filters.
+- **The selection bar:** it starts with how many rows are ticked ("3
+  selected") and ends with Clear, which unticks them all and hides the bar.
+  Unpin selected is greyed when none of the ticked markets is pinned, and
+  says so on hover and on keyboard focus: "None of the ticked markets is
+  pinned."
 - **Arrivals:** Watch arrivals detects entry into the current sort's top ten
   or a crossing of the chosen pace threshold. The strip keeps the latest
   five entries for one minute. Initial rows and changed filters establish

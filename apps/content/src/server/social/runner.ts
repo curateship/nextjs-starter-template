@@ -19,7 +19,7 @@ import {
   touchSession,
 } from "@/server/browser/session"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import { COMMENTING_JOB_KINDS, IG_READER_JOB_KINDS, LINKEDIN_SEARCHER_JOB_KINDS, NO_PROFILE_MESSAGE, READER_JOB_KINDS, WRITE_JOB_KINDS, X_SEARCHER_JOB_KINDS, type JobKind } from "@/lib/social/options"
+import { COMMENTING_JOB_KINDS, IG_READER_JOB_KINDS, LINKEDIN_SEARCHER_JOB_KINDS, NO_PROFILE_MESSAGE, PROFILE_MAIL_JOB_KINDS, READER_JOB_KINDS, WRITE_JOB_KINDS, X_SEARCHER_JOB_KINDS, type JobKind } from "@/lib/social/options"
 import { NOTICE_HEADINGS } from "@/lib/social/notice-words"
 import { aNetwork, handleWords, isNetwork, isPhoneAppNetwork, NETWORK_NAMES } from "@/lib/social/networks"
 import { nextWorkdayAt } from "@/lib/social/linkedin/workday"
@@ -65,7 +65,9 @@ import { recordAppHealth } from "./phone-apps/health"
 import { runInboxRead, runInboxReply } from "./phone-apps/inbox"
 import { stopForBanPage } from "@/server/bans/browser"
 import { runMailboxCode } from "@/server/account-emails/inbox"
+import { mailReadWaits } from "@/server/account-emails/mail"
 import { runEmailRead } from "@/server/account-emails/read"
+import { runProfileMailJob } from "@/server/account-emails/run"
 import { runTextedCode } from "@/server/phone-numbers/typing"
 import { finishBanLook } from "@/server/bans/look"
 import { runAppWarmUp } from "./phone-apps/warm-up"
@@ -236,6 +238,15 @@ async function runJob(job: QueuedJob, db: CustomShellDb): Promise<void> {
     if (!owned) throw new Refusal("That browser profile does not exist.")
     await stopSession(profileId, db)
     await deleteProfileSignIn(job.userId, profileId, db)
+    return
+  }
+
+  // Making an email and reading its mailbox (Emails task 02) work in a
+  // profile, whatever accounts are on it.
+  if (PROFILE_MAIL_JOB_KINDS.includes(job.kind)) {
+    const waits = await mailReadWaits(job, db)
+    if (waits) throw new PutBack({ runAfter: waits })
+    await runProfileMailJob(job, db)
     return
   }
 

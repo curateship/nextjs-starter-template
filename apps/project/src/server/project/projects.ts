@@ -714,8 +714,8 @@ export async function removeProjectMember(
  * A new project made from an old one, for teams that do the same kind of job
  * again and again: its description, colour, milestones (without
  * their dates) and every task not in the bin, in the same order, with their
- * notes and priority. The rules are in `project-plans.ts`. The person copying
- * is the new project's only member.
+ * notes and priority. The rules are in `project-plans.ts`. Like any new
+ * project, it starts with nobody on it.
  */
 export async function copyProject(
   userId: string,

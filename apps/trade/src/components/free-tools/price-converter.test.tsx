@@ -72,11 +72,11 @@ describe("the price converter's answer", () => {
   it("shows a dash for a coin with no price", () => {
     draw(PRICES, "NEWCOIN")
     const answer = host.querySelector<HTMLInputElement>("#convert-answer")
-    expect(answer?.value).toBe("—")
+    expect(answer?.value).toBe("-")
     expect(host.textContent).toContain(
       "Hyperliquid has not sent a price for NEWCOIN yet, so there is no answer."
     )
-    expect(host.textContent).toContain("Hyperliquid price for one NEWCOIN: —")
+    expect(host.textContent).toContain("Hyperliquid price for one NEWCOIN: -")
   })
 
   it("says so when the exchange has sent nothing since the server started", () => {

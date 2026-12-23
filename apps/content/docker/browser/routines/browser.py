@@ -47,6 +47,21 @@ SHORT_TIMEOUT_MS = 15_000
 OPEN_PAGES = {
     "whoer": "https://whoer.net/",
     "browserleaks": "https://browserleaks.com/ip",
+    # Making an email and managing it (workspace/docs/account-emails.md). A
+    # person fills these in; nothing here types into them.
+    "gmail_sign_up": "https://accounts.google.com/signup",
+    "outlook_sign_up": "https://signup.live.com/signup",
+    "gmail_inbox": "https://mail.google.com/mail/u/0/#inbox",
+    "outlook_inbox": "https://outlook.live.com/mail/0/",
+    "gmail_password": "https://myaccount.google.com/signinoptions/password",
+    "outlook_password": "https://account.live.com/password/Change",
+    "gmail_recovery": "https://myaccount.google.com/security",
+    "outlook_recovery": "https://account.live.com/proofs/manage",
+    "reddit_sign_up": "https://www.reddit.com/register/",
+    "x_sign_up": "https://x.com/i/flow/signup",
+    "youtube_sign_up": "https://www.youtube.com/create_channel",
+    "medium_sign_up": "https://medium.com/m/signin?operation=register",
+    "linkedin_sign_up": "https://www.linkedin.com/signup",
 }
 
 # Fonts worth asking about: common on one system and absent on another, so the
@@ -248,8 +263,8 @@ def browser_site_check(page, args=None):
 
 
 def browser_open_page(page, args=None):
-    """Opens whoer.net or browserleaks in a new tab of this browser and leaves
-    it open for the person watching (part 22)."""
+    """Opens one of `OPEN_PAGES` in a new tab of this browser and leaves it
+    open for the person watching (part 22)."""
     name = (args or {}).get("page", "")
     url = OPEN_PAGES.get(name)
     if not url:
@@ -284,7 +299,8 @@ EMAIL_PAGES = {
 }
 
 # Pages a network sends a signed-out browser to instead of its settings.
-SIGN_IN_PAGES = re.compile(r"(/login|/signin|/sign-in|/i/flow/login|accounts\.google\.com|login\.live\.com|/uas/login|/m/signin)", re.I)
+# `myaccount.google.com/intro/…` is where Google sends a signed-out person who asks for an account page.
+SIGN_IN_PAGES = re.compile(r"(/login|/signin|/sign-in|/i/flow/login|accounts\.google\.com|myaccount\.google\.com/intro|login\.live\.com|/uas/login|/m/signin)", re.I)
 
 # A whole address: no masking dots or stars, which a page uses to hide one.
 EMAIL_SHAPE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -491,8 +507,9 @@ def browser_enter_texted_code(page, args=None):
     """
     args = args or {}
     code = str(args.get("code") or "").strip()
-    if not re.fullmatch(r"\d{4,8}", code):
-        return {"typed": False, "reason": "The code must be 4 to 8 digits."}
+    # X's emailed code has letters in it; every texted one is digits.
+    if not re.fullmatch(r"[A-Za-z0-9]{4,8}", code):
+        return {"typed": False, "reason": "The code must be 4 to 8 letters and digits."}
     tabs = [tab for tab in reversed(page.context.pages) if not tab.is_closed()]
     for tab in tabs:
         field = _code_field(tab)

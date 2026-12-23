@@ -108,7 +108,7 @@ function timedOut(path: string, acting = false) {
     if (!isTimeout(error)) throw error
     throw new Error(
       acting
-        ? `LIVE_NO_ANSWER:The exchange did not answer in time on ${path}. It may or may not have gone through — check the exchange before trying again.`
+        ? `LIVE_NO_ANSWER:The exchange did not answer in time on ${path}. It may or may not have gone through. Check the exchange before trying again.`
         : "EXCHANGE_BUSY"
     )
   }

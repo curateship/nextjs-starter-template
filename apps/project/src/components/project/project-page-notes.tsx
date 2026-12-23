@@ -202,6 +202,7 @@ export function PageNoteEditor({
   placeholder,
   onSave,
   onSaved,
+  saveNow,
   startFocused = false,
   small = false,
   where = "project",
@@ -212,6 +213,8 @@ export function PageNoteEditor({
   onSave: (body: NoteNode) => Promise<unknown>
   /** Told what was saved, as it is kept, once the server took it. */
   onSaved?: (stored: string) => void
+  /** Filled with a way to save at once what was just typed; it answers false when the save failed. */
+  saveNow?: React.RefObject<(() => Promise<boolean>) | null>
   /** Puts the cursor in it as it opens, for a note just made. */
   startFocused?: boolean
   /** Writes at the panel's 14px instead of a page's 15px. */
@@ -229,6 +232,8 @@ export function PageNoteEditor({
   const saved = React.useRef(storedTaskNotes(start, rules))
   const draft = React.useRef<NoteNode | null>(null)
   const timer = React.useRef(0)
+  // The save sent last, so whoever asks for one waits for it too.
+  const saving = React.useRef(Promise.resolve(true))
   const box = React.useRef<HTMLDivElement>(null)
   // The latest handlers, so a save started by a timer uses them as they are now.
   const handlers = React.useRef({ onSave, onSaved })
@@ -239,24 +244,30 @@ export function PageNoteEditor({
   const flush = React.useCallback(() => {
     window.clearTimeout(timer.current)
     const next = draft.current
-    if (!next) return
+    if (!next) return saving.current
     draft.current = null
     const kept = storedTaskNotes(next, { dashboard: where === "dashboard", team: where === "team", projectPage: where === "projectPage" })
-    if (kept === saved.current) return
+    if (kept === saved.current) return saving.current
     saved.current = kept
-    handlers.current.onSave(next).then(
-      () => handlers.current.onSaved?.(kept),
+    saving.current = handlers.current.onSave(next).then(
+      () => {
+        handlers.current.onSaved?.(kept)
+        return true
+      },
       (error: unknown) => {
         // Kept to try again with the next letter or when the page is left.
         saved.current = ""
         draft.current = next
         showErrorToast(getProjectErrorMessage(error))
+        return false
       }
     )
+    return saving.current
   }, [where])
+  React.useImperativeHandle(saveNow, () => flush, [flush])
 
   // Leaving the page saves what was typed.
-  React.useEffect(() => flush, [flush])
+  React.useEffect(() => () => void flush(), [flush])
 
   // The shell's editor appears a moment after the box, so the cursor waits for it.
   React.useEffect(() => {
@@ -306,7 +317,7 @@ export function PageNoteEditor({
         if (next instanceof Element && (event.currentTarget.contains(next) || next.closest("[data-radix-popper-content-wrapper], [data-slot=popover-content]"))) {
           return
         }
-        flush()
+        void flush()
       }}
     >
       <style>{PAGE_BLOCK_STYLES}</style>
@@ -317,7 +328,7 @@ export function PageNoteEditor({
         onChange={(body) => {
           draft.current = body
           window.clearTimeout(timer.current)
-          timer.current = window.setTimeout(flush, TYPING_SAVE_MS)
+          timer.current = window.setTimeout(() => void flush(), TYPING_SAVE_MS)
         }}
       />
     </div>

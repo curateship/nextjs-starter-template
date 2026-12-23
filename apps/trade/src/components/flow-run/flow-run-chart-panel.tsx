@@ -186,7 +186,7 @@ export function FlowRunChartPanel({
         ) : loading ? (
           <div
             role="status"
-            aria-label="Loading candles"
+            aria-label="Reading candles"
             className="h-full min-h-0 w-full flex-1 bg-muted/30 motion-safe:animate-pulse motion-reduce:bg-muted/20"
           />
         ) : (

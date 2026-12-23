@@ -51,7 +51,7 @@ export const PROTOCOL_DESCRIPTIONS = [
       secretIsAgentKey: true,
       canMakeWallet: false,
       keyHelp:
-        "An agent key made on the exchange's API page — approved to trade " +
+        "An agent key made on the exchange's API page, approved to trade " +
         "for this account and nothing more. Never the account's own key, " +
         "which can move money out and is refused here.",
     },
@@ -81,7 +81,7 @@ export const PROTOCOL_DESCRIPTIONS = [
       secretIsAgentKey: false,
       canMakeWallet: false,
       keyHelp:
-        "Made on Phemex under API Management — give it trade permission, " +
+        "Made on Phemex under API Management. Give it trade permission, " +
         "and copy both the ID and the secret while they are shown.",
     },
   },
@@ -111,8 +111,8 @@ export const PROTOCOL_DESCRIPTIONS = [
       canMakeWallet: false,
       keyHelp:
         "Made on KuCoin under API Management, with Futures trading " +
-        "permission. Copy all three — the key, the secret and the " +
-        "passphrase you chose — while they are shown. If the key is " +
+        "permission. Copy all three (the key, the secret and the " +
+        "passphrase you chose) while they are shown. If the key is " +
         "restricted to certain addresses, this server's address must be " +
         "on that list.",
     },
@@ -308,12 +308,12 @@ export const PROTOCOL_DESCRIPTIONS = [
       changeLeverage: {
         can: false,
         because:
-          "Dukascopy is here for its candles only — no wallet trades on it.",
+          "Dukascopy is here for its candles only. No wallet trades on it.",
       },
       adjustMargin: {
         can: false,
         because:
-          "Dukascopy is here for its candles only — no wallet trades on it.",
+          "Dukascopy is here for its candles only. No wallet trades on it.",
       },
     },
     credentialForm: null,

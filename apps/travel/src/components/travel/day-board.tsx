@@ -38,7 +38,8 @@ import { addTripDay, moveTripDay } from "@/lib/api/travel/days"
 import type { Activity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useBlankSpaceDoubleClick } from "@/lib/layout/panel-collapse"
-import { boardColumns, dayOfColumn, formatMinutes, draggedCards, gapsOf, placeCards, dayMinutes } from "@/lib/travel/board"
+import { boardColumns, columnKey, dayOfColumn, formatMinutes, draggedCards, gapsOf, placeCards, dayMinutes } from "@/lib/travel/board"
+import { landingColumn } from "@/lib/travel/landing"
 import { dateOfDay, formatDayDate, todaysDay, weekday } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { MAX_TRIP_DAYS } from "@/lib/travel/rules"
@@ -117,7 +118,7 @@ export function DayBoard({
   /** Each day's chance of rain, for moving outdoor cards off a rainy day (More Travel features part 9). */
   forecast?: readonly { day: number; area?: number; rain: number | null; hourlyRain?: readonly (number | null)[] }[]
 }) {
-  const { page, typesById, refresh, openActivity, openActivityId, readOnly } = useTrip()
+  const { page, typesById, refresh, openActivity, openActivityId, landOn, readOnly } = useTrip()
   const { trip } = page
   const [run] = useAsyncAction(getTravelErrorMessage)
   const { folded, toggleFold, ideasHidden } = layout
@@ -138,6 +139,18 @@ export function DayBoard({
     [page.beenHere]
   )
   const today = todaysDay(trip)
+  // The column of the activity in the address as the trip page loaded, after a click on the Trips dashboard or a
+  // reload (Travel polish 4, part 11; Tyler, 22 Dec 2026: "Day 12" over today), of one clicked open since, on
+  // another tab, or the day of Open day plan (`landing.ts`). It is read once as the Board opens, so a card
+  // clicked or dragged later never moves it. An idea while Ideas is hidden has no column to open on.
+  const openOn = () => {
+    const key = landingColumn(landOn, all, trip.days, null)
+    return { tripId: trip.id, key: key === columnKey(null) && ideasHidden ? null : key }
+  }
+  const [arrival, setArrival] = React.useState(openOn)
+  if (arrival.tripId !== trip.id) setArrival(openOn())
+  // Where the Board opens: on that activity's column, otherwise on today's while the trip is on.
+  const opensOn = arrival.key ?? (today !== null ? `day-${today}` : null)
   const [held, setHeldState] = React.useState<Held | null>(null)
   const heldRef = React.useRef<Held | null>(null)
   function setHeld(next: Held | null) {
@@ -148,12 +161,12 @@ export function DayBoard({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
   const dndId = React.useId()
   const allKeys = [...columns.keys()].filter((key) => !(ideasHidden && key === "ideas"))
-  // On a phone, one day at a time (task part 46): today's on a trip that's on, otherwise Day 1.
-  const [phoneKey, setPhoneKey] = React.useState(() => (today ? `day-${today}` : "day-1"))
+  // On a phone, one day at a time (task part 46): the open activity's, today's on a trip that's on, otherwise Day 1.
+  const [phoneKey, setPhoneKey] = React.useState(() => opensOn ?? "day-1")
   const shownPhoneKey = allKeys.includes(phoneKey) ? phoneKey : "day-1"
   // Seven days at a time, and as many as it takes to reach the day the board opens on or is sent to.
   const [asked, setAsked] = React.useState(() => listedWith(layout.jump?.key ?? "day-1"))
-  const listed = Math.max(asked, listedWith(`day-${today ?? 1}`))
+  const listed = Math.max(asked, listedWith(`day-${today ?? 1}`), listedWith(opensOn ?? "day-1"))
   const listedKeys = allKeys.filter((key) => (dayOfColumn(key) ?? 0) <= listed)
   const keys = phone ? [shownPhoneKey] : listedKeys
   const step = (by: -1 | 1) => {
@@ -170,13 +183,13 @@ export function DayBoard({
     if (layout.jump) setAsked(Math.max(asked, listedWith(layout.jump.key)))
   }
 
-  // During the trip the board opens on today's column (task part 6).
+  // The board opens on the open activity's column, or during the trip on today's (task part 6).
   const panArea = React.useRef<HTMLDivElement>(null)
   const pan = useDragToPan(panArea)
   const near = useNearDays(panArea, listedKeys, trip.days, phone)
   React.useEffect(() => {
-    if (today !== null) scrollBoardTo(panArea.current, `day-${today}`)
-  }, [today, trip.id])
+    if (opensOn) scrollBoardTo(panArea.current, opensOn)
+  }, [opensOn, trip.id])
 
   React.useEffect(() => {
     if (!layout.jump || phone) return
@@ -368,7 +381,11 @@ export function DayBoard({
                     fullWidth={phone}
                     count={total}
                     onFold={() => toggleFold(key)}
-                    onCopyDay={(to) => (day === null ? undefined : void actions.copyDay(day, to))}
+                    onCopyDay={(to) => {
+                      if (day === null) return
+                      // The Board moves to the day copied to, so the copies are in view (Travel polish 6, part 4).
+                      void actions.copyDay(day, to).then((ok) => (ok ? layout.jumpTo(to) : undefined))
+                    }}
                     dayDone={dayDone}
                     onMarkDone={() => void actions.markDone(wholeDay.map((card) => card.id), !dayDone)}
                     onBestOrder={() => (day === null ? undefined : void actions.bestOrder(day))}
@@ -376,13 +393,19 @@ export function DayBoard({
                     addButton={
                       readOnly ? null : <>
                         {day === null ? ideasButton : null}
-                        {newActivity(
-                          key,
-                          day,
-                          <Button type="button" variant="ghost" size="icon-sm" aria-label={`Add an activity to ${label}`}>
-                            <PlusIcon className="size-4" />
-                          </Button>
-                        )}
+                        {/* The tooltip and the New activity dropdown both hang from the one button. */}
+                        <Tooltip>
+                          {newActivity(
+                            key,
+                            day,
+                            <TooltipTrigger asChild>
+                              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Add an activity to ${label}`}>
+                                <PlusIcon className="size-4" />
+                              </Button>
+                            </TooltipTrigger>
+                          )}
+                          <TooltipContent>Add an activity to {label}</TooltipContent>
+                        </Tooltip>
                       </>
                     }
                   >
@@ -611,15 +634,25 @@ function PhoneDayPager({
 }) {
   return (
     <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
-      <Button type="button" variant="outline" size="icon" aria-label="Day before" disabled={first} onClick={() => onStep(-1)}>
-        <ChevronLeftIcon className="size-4" />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button type="button" variant="outline" size="icon" aria-label="Day before" disabled={first} onClick={() => onStep(-1)}>
+            <ChevronLeftIcon className="size-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Day before</TooltipContent>
+      </Tooltip>
       <span className="text-sm font-medium" aria-live="polite">
         {label}
       </span>
-      <Button type="button" variant="outline" size="icon" aria-label="Day after" disabled={last} onClick={() => onStep(1)}>
-        <ChevronRightIcon className="size-4" />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button type="button" variant="outline" size="icon" aria-label="Day after" disabled={last} onClick={() => onStep(1)}>
+            <ChevronRightIcon className="size-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Day after</TooltipContent>
+      </Tooltip>
     </div>
   )
 }

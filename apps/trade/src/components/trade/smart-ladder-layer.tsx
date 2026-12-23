@@ -695,7 +695,7 @@ function LadderLines({
         color: colors.up,
         pointerEvents: controls,
       }}
-      title={`${walletName(ladder.walletId)} — the ladder hangs from ${formatPrice(plan.anchorPx)}.${shapeMoves ? " Drag any rung to move it, or use the deepest rung's resize handle." : " Rung prices are frozen after the ladder starts buying."}`}
+      title={`${walletName(ladder.walletId)}: the ladder hangs from ${formatPrice(plan.anchorPx)}.${shapeMoves ? " Drag any rung to move it, or use the deepest rung's resize handle." : " Rung prices are frozen after the ladder starts buying."}`}
     >
       {shapeMoves ? (
         <button
@@ -724,7 +724,7 @@ function LadderLines({
       {waiting > 0 && !readOnly ? (
         <button
           type="button"
-          aria-label="Stop buying deeper — cancel every waiting rung"
+          aria-label="Stop buying deeper: cancel every waiting rung"
           className="rounded p-0.5 hover:bg-current/15 focus-visible:bg-current/15 focus-visible:outline-none"
           onClick={() => onCancelLadder?.(ladder)}
         >
@@ -818,16 +818,16 @@ function LadderLines({
                 }}
                 title={
                   skipped
-                    ? "This rung never bought — price reached it while the cash was already spent, or passed it while it sat under your stop. It will not buy now."
+                    ? "This rung never bought. Price reached it while the cash was already spent, or passed it while it sat under your stop. It will not buy now."
                     : rung.dead
-                      ? "Below your stop — if the stop hits, this rung is cancelled without buying. It wakes up if the stop moves back down."
+                      ? "Below your stop. If the stop hits, this rung is cancelled without buying. It wakes up if the stop moves back down."
                       : plan.twoGreen
                         ? rung.touched
-                          ? "Price has reached this rung — it buys at market once two green candles in a row confirm."
-                          : "Watching — nothing rests on the book until price reaches it and two green candles confirm."
+                          ? "Price has reached this rung. It buys at market once two green candles in a row confirm."
+                          : "Watching. Nothing rests on the book until price reaches it and two green candles confirm."
                         : readOnly
-                          ? "A waiting rung — nothing rests on the book. It buys at market the moment price reaches this level."
-                          : "A waiting rung — nothing rests on the book. It buys at market the moment price reaches this level. The × calls it off."
+                          ? "A waiting rung. Nothing rests on the book. It buys at market the moment price reaches this level."
+                          : "A waiting rung. Nothing rests on the book. It buys at market the moment price reaches this level. The × calls it off."
                 }
               >
                 {/* Dollars, not a coin count. "Rung 1 · 2" read as a range,
@@ -915,7 +915,7 @@ function LadderLines({
                 color: colors.down,
                 pointerEvents: controls,
               }}
-              title="Rung sell — managed by the ladder, so it cannot be dragged. Change the exit rules to move it."
+              title="Rung sell, managed by the ladder, so it cannot be dragged. Change the exit rules to move it."
             >
               Rung {index + 1} sell · {formatUsdRounded(exitPx * rung.sz)}
             </span>

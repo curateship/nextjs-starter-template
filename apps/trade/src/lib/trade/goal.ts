@@ -126,7 +126,7 @@ export function goalLabel(progress: GoalProgress): string {
 }
 
 function wholeOrDash(value: number | null): string {
-  return value === null ? "—" : formatWholeUsd(value)
+  return value === null ? "-" : formatWholeUsd(value)
 }
 
 /** Money still to make today, or null while either figure is unknown. */

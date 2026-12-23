@@ -2,6 +2,7 @@ import * as React from "react"
 
 import type { Activity, TripPage } from "@/lib/api/travel/trips"
 import type { ActivityType } from "@/lib/travel/activity-types"
+import type { LandOn } from "@/lib/travel/landing"
 import type { TripWeather } from "@/lib/travel/weather"
 
 /**
@@ -16,6 +17,8 @@ export type TripContextValue = {
   refresh: () => Promise<void>
   openActivity: (activityId: string) => void
   openActivityId: string | undefined
+  /** What Board, List and Calendar open on. Only the trip page has them, so the Trips dashboard leaves it out. */
+  landOn?: LandOn
   /** No signal: the page is the kept copy, and every change is off (Travel features part 10). */
   readOnly: boolean
   /** Each day's forecast, what far-off days are usually like, and holidays, loaded once for both panels. */
@@ -68,4 +71,14 @@ export function takeClickedOpen(activityId: string) {
   const was = clickedOpen === activityId
   if (was) clickedOpen = null
   return was
+}
+
+// The notes already brought forward, so a panel drawn again, as a window made narrow does, isn't moved twice.
+const broughtForward = new WeakSet<object>()
+
+/** True once for each note asked for. */
+export function takeNoteRequest(request: NonNullable<TripContextValue["noteRequest"]>) {
+  if (broughtForward.has(request)) return false
+  broughtForward.add(request)
+  return true
 }

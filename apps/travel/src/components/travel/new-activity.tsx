@@ -10,17 +10,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { makeActivityFromLink } from "@/lib/api/travel/maps-link"
 import { makeActivity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { dateOfDay, formatDayDate } from "@/lib/travel/dates"
+import { dateOfDay, formatDayDate, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { missingLine } from "@/lib/travel/maps-fill"
+import { isMapsLink } from "@/lib/travel/maps-links"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const IDEAS = "ideas"
 
-/** "Day 2 · Tue 4 Mar", or "Day 2" on a trip with no dates. */
-export function dayLabel(day: number, startDate: string | null) {
+/**
+ * "Day 2 · Tue 4 Mar", or "Day 2" on a trip with no dates. A list of days to
+ * pick from passes `today`, the trip's day that is today, and that day's row
+ * ends "· Today" (Travel polish 4, part 5).
+ */
+export function dayLabel(day: number, startDate: string | null, today: number | null = null) {
   const date = dateOfDay(startDate, day)
-  return date ? `Day ${day} · ${formatDayDate(date)}` : `Day ${day}`
+  return `Day ${day}${date ? ` · ${formatDayDate(date)}` : ""}${day === today ? " · Today" : ""}`
 }
 
 /**
@@ -31,6 +36,7 @@ export function dayLabel(day: number, startDate: string | null) {
  */
 export function useNewActivity() {
   const { page, refresh, openActivity } = useTrip()
+  const today = todaysDay(page.trip)
   const [anchor, setAnchor] = React.useState<string | null>(null)
   const [title, setTitle] = React.useState("")
   const [day, setDay] = React.useState<string>("1")
@@ -40,9 +46,25 @@ export function useNewActivity() {
   const [invalid, setInvalid] = React.useState(false)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
 
+  /**
+   * A Maps link that is all there is in Name goes to the link box, and Name is left empty (Travel polish 6, part
+   * 22). A pasted one moves at once; a typed one when Name is left, since its first letters already read as a link.
+   */
+  function moveLink(text: string) {
+    if (!isMapsLink(text)) return false
+    setLink(text.trim())
+    setTitle("")
+    setInvalid(false)
+    return true
+  }
+
   async function create() {
+    // Enter in Name, with the link still there.
+    const inName = moveLink(title)
+    const name = inName ? "" : title.trim()
+    const from = inName ? title.trim() : link.trim()
     // With a Maps link the name comes from Google, so it may be left empty.
-    if (!title.trim() && !link.trim()) {
+    if (!name && !from) {
       setInvalid(true)
       showErrorToast("Give the activity a name, or paste a Google Maps link.")
       return
@@ -51,13 +73,13 @@ export function useNewActivity() {
     let filled: { missing: string[]; failed?: string } | null = null
     const dayPicked = day === IDEAS ? null : Number(day)
     await run(async () => {
-      if (link.trim()) {
+      if (from) {
         // Filled from the link on the server. One already on the trip makes no card and says where it is.
         const result = await makeActivityFromLink({
           tripId: page.trip.id,
-          link,
+          link: from,
           day: dayPicked,
-          title: title.trim(),
+          title: name,
           typeId,
           startTime: dayPicked === null ? null : startTime || null,
         })
@@ -68,7 +90,7 @@ export function useNewActivity() {
           await makeActivity({
             tripId: page.trip.id,
             day: dayPicked,
-            title: title.trim(),
+            title: name,
             typeId,
             startTime: dayPicked === null ? null : startTime || null,
           })
@@ -82,7 +104,7 @@ export function useNewActivity() {
     setAnchor(null)
     setTitle("")
     openActivity(id)
-    const line = made?.failed ? getTravelErrorMessage(new Error(made.failed)) : missingLine(made?.missing ?? [])
+    const line = made?.failed ? getTravelErrorMessage(new Error(made.failed)) : missingLine(made?.missing ?? [], name !== "")
     if (line) showErrorToast(line)
   }
 
@@ -122,6 +144,14 @@ export function useNewActivity() {
               setTitle(event.target.value)
               setInvalid(false)
             }}
+            // Read off the clipboard, since Name cuts at 200 letters and Google's long links run past that.
+            onPaste={(event) => {
+              const { value, selectionStart, selectionEnd } = event.currentTarget
+              const pasted = event.clipboardData.getData("text")
+              const whole = value.slice(0, selectionStart ?? value.length) + pasted + value.slice(selectionEnd ?? value.length)
+              if (moveLink(whole)) event.preventDefault()
+            }}
+            onBlur={() => moveLink(title)}
           />
         </div>
         <div className="grid gap-2">
@@ -135,6 +165,11 @@ export function useNewActivity() {
             placeholder="Paste to fill everything in"
             onChange={(event) => setLink(event.target.value)}
           />
+          {busy && link.trim() ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              Reading the Maps link. This takes a few seconds.
+            </p>
+          ) : null}
         </div>
         {/* A line each: side by side, a date such as "Day 2 · Sat 19 Dec" ran into the time (Tyler, 19 Dec 2026). */}
         <div className="grid gap-2">
@@ -147,7 +182,7 @@ export function useNewActivity() {
               <SelectItem value={IDEAS}>Ideas</SelectItem>
               {Array.from({ length: page.trip.days }, (_, index) => (
                 <SelectItem key={index} value={String(index + 1)}>
-                  {dayLabel(index + 1, page.trip.startDate)}
+                  {dayLabel(index + 1, page.trip.startDate, today)}
                 </SelectItem>
               ))}
             </SelectContent>

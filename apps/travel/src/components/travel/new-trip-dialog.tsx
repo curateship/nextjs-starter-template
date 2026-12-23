@@ -1,7 +1,9 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { Loader2Icon } from "lucide-react"
+import { format } from "date-fns"
+import { CalendarIcon, Loader2Icon } from "lucide-react"
 
+import { DayChoices } from "@/components/travel/day-choices"
 import { draftWhenOpened } from "@/components/travel/draft-on-arrival"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -19,12 +21,13 @@ import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NumberField } from "@/components/ui/number-field"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { makeTrip } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { isoToLocalDate, localDateToIso } from "@/lib/travel/dates"
+import { daysBetween, isoToLocalDate, lastDate, localDateToIso } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
-import { CURRENCIES, MAX_TRIP_DAYS, TRIP_NAME_MAX, type Currency } from "@/lib/travel/rules"
+import { CURRENCIES, currencyLabel, MAX_TRIP_DAYS, TRIP_NAME_MAX, type Currency } from "@/lib/travel/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
@@ -32,7 +35,8 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * be added later (Tyler, 2 Nov 2026), and the currency is the trip's one
  * currency for every cost and its budget. The currency starts on the one the
  * person used last (`usualCurrency`, Travel features 5, part 1) until they
- * pick another.
+ * pick another. Once there is a start date, End date and Days are one thing
+ * said two ways: changing either moves the other (Travel polish 6, part 10).
  */
 export function NewTripDialog({
   open,
@@ -56,6 +60,7 @@ export function NewTripDialog({
   const [destinationInvalid, setDestinationInvalid] = React.useState(false)
   const [run, saving] = useAsyncAction(getTravelErrorMessage)
   const dirty = Boolean(name.trim() || destination.trim() || startDate)
+  const endDate = lastDate(startDate, days)
 
   function close() {
     setName("")
@@ -153,26 +158,37 @@ export function NewTripDialog({
                       <Label htmlFor="new-trip-currency">Currency</Label>
                       <Select value={currency} onValueChange={(value) => setCurrency(value as Currency)}>
                         <SelectTrigger id="new-trip-currency" className="w-full sm:w-fit">
-                          <SelectValue />
+                          {/* The list names each currency; the picked one stays the short code. */}
+                          <SelectValue>{currency}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           {CURRENCIES.map((code) => (
                             <SelectItem key={code} value={code}>
-                              {code}
+                              {currencyLabel(code)}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
                   </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="new-trip-start">Start date</Label>
-                    <DatePicker
-                      id="new-trip-start"
-                      value={isoToLocalDate(startDate)}
-                      placeholder="No dates yet"
-                      onChange={(date) => setStartDate(localDateToIso(date))}
-                    />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid content-start gap-2">
+                      <Label htmlFor="new-trip-start">Start date</Label>
+                      <DatePicker
+                        id="new-trip-start"
+                        value={isoToLocalDate(startDate)}
+                        placeholder="No dates yet"
+                        onChange={(date) => setStartDate(localDateToIso(date))}
+                      />
+                    </div>
+                    {/* Days have no dates before the trip does, so there is no end to pick until then. */}
+                    {startDate && endDate ? (
+                      <EndDateField
+                        startDate={startDate}
+                        endDate={endDate}
+                        onPick={(date) => setDays(daysBetween(startDate, date) + 1)}
+                      />
+                    ) : null}
                   </div>
                   <div className="flex items-center gap-2">
                     <Checkbox
@@ -200,5 +216,35 @@ export function NewTripDialog({
         </DialogContent>
       )}
     </FormDialog>
+  )
+}
+
+/** The shell's date field, whose calendar can't be limited, over the one Trip settings picks its End date from. */
+function EndDateField({ startDate, endDate, onPick }: { startDate: string; endDate: string; onPick: (date: string) => void }) {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <div className="grid content-start gap-2">
+      <Label htmlFor="new-trip-end">End date</Label>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button id="new-trip-end" type="button" variant="outline" className="w-full justify-start px-2.5 font-normal">
+            <CalendarIcon className="size-4 text-muted-foreground" />
+            {format(isoToLocalDate(endDate)!, "PPP")}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0" align="start">
+          <DayChoices
+            value={endDate}
+            from={startDate}
+            to={lastDate(startDate, MAX_TRIP_DAYS)!}
+            onPick={(date) => {
+              setOpen(false)
+              // A click on the picked day clears it in the calendar; the trip keeps its end.
+              if (date) onPick(date)
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
   )
 }

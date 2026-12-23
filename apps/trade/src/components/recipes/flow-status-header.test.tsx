@@ -159,7 +159,7 @@ describe("stopping a flow", () => {
 
     loadFlowTrading.mockResolvedValue(flow(true))
     const confirm = [...host.querySelectorAll("button")].find(
-      (button) => button.textContent === "Stop it"
+      (button) => button.textContent === "Stop flow"
     )
     await act(async () => confirm?.click())
 

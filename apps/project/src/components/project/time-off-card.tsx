@@ -21,7 +21,7 @@ const spanLabel = (entry: TimeOff) => dayRangeLabel(entry.firstDay, entry.lastDa
 
 /**
  * Days off for one person: my own on My dashboard, or a teammate's in their
- * window on the Members page for the owner and admins. On those days there
+ * window, opened from their name, for the site admin. On those days there
  * is no reminder and the Team dashboard reads "Away".
  */
 export function TimeOffSection({

@@ -111,6 +111,10 @@ Bans in 30 days on top, Browsers and proxies and Racks under them.
 - **Emails tied to bans** (offered in the Widgets tab since 29 Nov 2026, not
   added to a saved Overview by itself): each banned email still holding
   accounts in use, then how many emails are free ([Emails](account-emails.md)).
+- **Mail waiting** (offered in the Widgets tab since 22 Dec 2026, not added to
+  a saved Overview by itself): each mailbox with a code, a ban email or a
+  warning in the last day, read again every 30 seconds. A click opens its
+  inbox ([Reading a mailbox](mailbox-inbox.md)).
 
 ## On a phone
 
@@ -131,14 +135,15 @@ Where the Browser profiles screen was ([the record](browser/profiles.md)).
   896px middle, 224px from 1,024px) before they are cut with "…". At 1440
   "Sample CA proxy" used to read "Sample CA ..." beside free room (polish
   batch 8, 30 Nov 2026).
-- **The header:** search, Select, Filter (Folder, Label, Tag), **New
+- **The header:** search, Select, Filter (Folder, Label, Tag, and Email:
+  None for profiles with no mailbox), **New
   profile**; the ⋮ holds **Folders and labels**. Ticked rows move to a
   folder, take a label or a tag, or are deleted. The tag window's Add tag is
   never greyed while its box is empty: pressed then, it says "Type a tag
   first.", on Emails too (Polish/14 Part 30).
 - **A row** opens the profile on the right. Its actions column opens the
   browser, or shows it while it runs, then the bin. Its right-click menu adds
-  Stop the browser and Duplicate.
+  Stop the browser, Duplicate and Make an email.
 - **A profile on the right:** its name and the browser's state. Its ⋮
   holds Name and Notes, the proxy it goes out through, and its folder, label
   and tags, each saving itself, then Open or Show, Stop, Duplicate and
@@ -160,9 +165,13 @@ Where the Browser profiles screen was ([the record](browser/profiles.md)).
   title; the foot counts only the ones signed in for real, with a handle read
   and nothing in the way (`isSignedIn` in `lib/browser/wording.ts`), else
   "Nobody signed in".
+- **The Email card** lists the mailboxes made on the profile or signed in on
+  it, with New email at its foot. While the browser shows, a **Newest mail**
+  card comes first ([Emails](account-emails.md)).
 - **The live browser** shows in the middle in place of the list, with a back
   arrow (Tyler, 22 Dec 2026; [the browser, inside the
-  app](browser/profiles-dashboard.md#the-browser-inside-the-app)). Folders and
+  app](browser/profiles-dashboard.md#the-browser-inside-the-app)). Its header has
+  **Type the code**, and a strip under it while an email is being made. Folders and
   labels stays a window.
 
 ## Proxies

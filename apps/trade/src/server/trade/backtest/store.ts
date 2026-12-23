@@ -445,7 +445,7 @@ export async function failStuckBacktests(
     await failBacktestGroup(
       group.userId,
       group.id,
-      "This run stopped part way through and could not be picked back up. Press Run again to start a fresh one.",
+      "This run stopped part way through and could not be picked back up. Click Run backtest to start a fresh one.",
       now,
       database
     )

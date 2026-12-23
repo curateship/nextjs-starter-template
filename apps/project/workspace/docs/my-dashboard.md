@@ -270,7 +270,8 @@ my own order (below), then any I haven't placed, soonest first.
   one is shaded, and Move then moves to it. There is no No date button
   beside them, because "Leave with no date" in the footer does that. Tomorrow skips the team's days off. The site admin, on no
   team, gets their own time zone from My settings and Monday to Friday
-  (`loadMyDays` in `src/server/project/task-reminders.ts`). It is the bulk bar's due date
+  (`loadMyDays` in `src/server/project/task-reminders.ts`). Closing the window
+  after unticking a task or picking a day asks first. It is the bulk bar's due date
   change (`changeManyTasks`), so each task is checked on its own, a refused
   one is named in the error, and every move counts toward "Date moved 3
   times" (Tyler's choice, 13 Oct 2026, so slipped work stays visible). A
@@ -310,8 +311,14 @@ tasks span projects, so Hand to refuses anyone who isn't on a task's project.
 add task and delete task"), as on the project page: on a task's row, card,
 chip or bar it opens Duplicate and Delete (Delete only on a task I made, or
 on any task for the site admin, asking first); on
-empty space it opens New task at the mouse, with its project picker. A text
-box, a link or picked words keep the browser's own menu.
+empty space it opens New task at the mouse, with its project picker,
+starting on what was clicked: the Board column's status, the Calendar day, or
+what the List heading's "+" starts with. A text box, a link or picked words
+keep the browser's own menu.
+
+**On the Board**, each column has a "+" that starts a New task in that status,
+with the project picker, and each card a "..." with Duplicate and Delete, as
+on the project page.
 
 Clicking a task opens it in the
 right panel, the same panel as on the project page (Tyler, 13 Oct 2026). My
@@ -567,6 +574,7 @@ your attention card in the left panel's footer the same day.
   **No**. Yes moves the date; No opens a box for an optional reason. Both are
   the task's own answer, with its history line and its notice. A No one on
   it row has **Hand to**, offering the project's people and the site admin,
+  each with how many open tasks they have and any time off,
   the same hand-over as the task's own. One save spins only its own row.
 - **Empty,** it says "Nothing needs you right now."
 - **Where it lives:** the rows are read by `attentionTasks` in

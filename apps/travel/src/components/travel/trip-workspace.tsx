@@ -12,6 +12,7 @@ import { ThreePanels } from "@/components/shared/three-panels"
 import type { TripPage } from "@/lib/api/travel/trips"
 import { boardColumns } from "@/lib/travel/board"
 import { spotsByDay } from "@/lib/travel/day-area"
+import type { LandOn } from "@/lib/travel/landing"
 import { TRIP_PANEL_LAYOUT_KEY, tripPlaceKey } from "@/lib/travel/panel-keys"
 import type { TripSearch } from "@/lib/travel/trip-search"
 
@@ -46,10 +47,18 @@ export function TripWorkspace({
 
   const refresh = useTripRefresh(TRIP_ROUTE_ID)
 
+  const openId = search.open && page.activities.some((activity) => activity.id === search.open) ? search.open : undefined
+  // What the tabs open on: what the address said as the page loaded, then whatever is clicked open. ThreePanels
+  // opens the first activity by itself after that, which never counts (Travel polish 5, part 22).
+  const [landOn, setLandOn] = React.useState<LandOn>(() =>
+    search.day && search.day <= page.trip.days ? { day: search.day } : openId ? { activityId: openId } : null
+  )
+
   // A new card gets a history entry of its own, so Back steps through what was opened.
   const openActivity = React.useCallback(
     (activityId: string) => {
       markClickedOpen(activityId)
+      setLandOn({ activityId })
       void navigate({
         to: ".",
         search: (previous: Record<string, unknown>) => ({ ...previous, open: activityId }),
@@ -67,11 +76,11 @@ export function TripWorkspace({
     (noteId, options) => setNoteRequest({ noteId, at: Date.now(), fresh: options?.fresh }),
     []
   )
-  // Shown once: the address lets it go, so a reload or coming back keeps the description.
-  const arrivedWithNote = Boolean(search.note)
+  // Shown once: the address lets the note go, so a reload or coming back keeps the description, and the day with it.
+  const arrivedWithOnce = Boolean(search.note || search.day)
   React.useEffect(() => {
-    if (arrivedWithNote) onSearch({ note: undefined })
-  }, [arrivedWithNote, onSearch])
+    if (arrivedWithOnce) onSearch({ note: undefined, day: undefined })
+  }, [arrivedWithOnce, onSearch])
 
   // The Budget block on the left asks the schedule in the middle to show its cards (Travel features 6, part 14).
   // Where one panel shows at a time, each press brings the schedule to the front.
@@ -101,11 +110,9 @@ export function TripWorkspace({
     return [...[...columns.values()].flat(), ...ideas].map((activity) => activity.id)
   }, [page.activities, page.trip.days])
 
-  const openId = search.open && page.activities.some((activity) => activity.id === search.open) ? search.open : undefined
-
   const context = React.useMemo<TripContextValue>(
-    () => ({ page, typesById, refresh, openActivity, openActivityId: openId, readOnly, weather, openTripNote, noteRequest, showCosts }),
-    [noteRequest, openActivity, openId, openTripNote, page, readOnly, refresh, showCosts, typesById, weather]
+    () => ({ page, typesById, refresh, openActivity, openActivityId: openId, landOn, readOnly, weather, openTripNote, noteRequest, showCosts }),
+    [landOn, noteRequest, openActivity, openId, openTripNote, page, readOnly, refresh, showCosts, typesById, weather]
   )
 
   return (

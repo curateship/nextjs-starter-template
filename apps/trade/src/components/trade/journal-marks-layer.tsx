@@ -193,7 +193,7 @@ export const JournalMarksLayer = React.memo(function JournalMarksLayer({
               y1={stopY}
               x2={toX}
               y2={stopY}
-              className="text-red-600 dark:text-red-400"
+              className="text-destructive"
               stroke="currentColor"
               strokeWidth={1.5}
               strokeDasharray="5 3"
@@ -201,7 +201,7 @@ export const JournalMarksLayer = React.memo(function JournalMarksLayer({
             <text
               x={Math.max(4, Math.min(fromX + 4, surface.width - 60))}
               y={stopY - 5}
-              className="fill-red-600 text-xs font-medium dark:fill-red-400"
+              className="fill-destructive text-xs font-medium"
             >
               Stop
             </text>
@@ -219,7 +219,7 @@ export const JournalMarksLayer = React.memo(function JournalMarksLayer({
             className={
               focusedTrade.pnl >= 0
                 ? "text-teal-600 dark:text-teal-400"
-                : "text-red-600 dark:text-red-400"
+                : "text-destructive"
             }
             stroke="currentColor"
             strokeWidth={1}
@@ -248,7 +248,7 @@ export const JournalMarksLayer = React.memo(function JournalMarksLayer({
                 className={
                   mark.side === "buy"
                     ? "text-teal-600 dark:text-teal-400"
-                    : "text-red-600 dark:text-red-400"
+                    : "text-destructive"
                 }
                 stroke="currentColor"
                 strokeWidth={1}
@@ -261,7 +261,7 @@ export const JournalMarksLayer = React.memo(function JournalMarksLayer({
                 className={
                   mark.side === "buy"
                     ? "text-teal-600 dark:text-teal-400"
-                    : "text-red-600 dark:text-red-400"
+                    : "text-destructive"
                 }
                 fill="currentColor"
                 // Only the arrow takes the pointer; everything between them is
@@ -318,7 +318,7 @@ export const JournalMarksLayer = React.memo(function JournalMarksLayer({
               "size-2 shrink-0 rounded-full",
               onPlot.mark.side === "buy"
                 ? "bg-teal-600 dark:bg-teal-400"
-                : "bg-red-600 dark:bg-red-400"
+                : "bg-destructive"
             )}
           />
           <span className="grid gap-0.5 leading-tight">

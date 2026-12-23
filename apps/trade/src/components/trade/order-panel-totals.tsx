@@ -49,7 +49,7 @@ export function OrderPanelTotals({
           <span className="text-muted-foreground">
             {value === null ? (
               <span title="A complete total is unavailable because a row has no value yet.">
-                —
+                -
               </span>
             ) : (
               formatWholeUsd(value)
@@ -64,7 +64,7 @@ export function OrderPanelTotals({
               className="text-muted-foreground"
               title="Nothing listed here has made or lost anything yet."
             >
-              —
+              -
             </span>
           ) : (
             <PnlAmount className={cn("font-medium", moneyTone(pnl))}>

@@ -130,7 +130,7 @@ export function AdminProfilesPage({ initial }: { initial: AdminProfileRow[] }) {
           <DashboardToolbarSearch
             name="profile-search"
             aria-label="Search profiles"
-            placeholder="Search handle, name or email..."
+            placeholder="Search handle, name or email"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />

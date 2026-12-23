@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { fillActivityFromMapsLink } from "@/lib/api/travel/maps-link"
 import { fillPlacePhoto } from "@/lib/api/travel/services"
 import type { Activity } from "@/lib/api/travel/trips"
@@ -18,12 +19,13 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { dateOfDay, weekday } from "@/lib/travel/dates"
 import { alreadyOnTripMessage, getTravelErrorMessage } from "@/lib/travel/errors"
 import { googleRatingLine } from "@/lib/travel/google-rating"
-import { hoursLines, hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
+import { hoursLines, hoursWarning, nearestOpenDay, nextOpening } from "@/lib/travel/hours"
 import { findSamePlace } from "@/lib/travel/same-place"
-import type { OpeningHours } from "@/lib/travel/rules"
+import { MAX_DAY_OPENINGS, type OpeningHours } from "@/lib/travel/rules"
 import { missingLine } from "@/lib/travel/maps-fill"
 import { webAddress } from "@/lib/travel/schemas"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 /** A Google Maps search for a place: its own page when Google named it, otherwise its name and address. */
 export function mapsLink(place: NonNullable<Activity["place"]>) {
@@ -46,7 +48,8 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
   const [editingHours, setEditingHours] = React.useState(false)
   const idBase = `activity-${activity.id}`
   const date = activity.day === null ? null : dateOfDay(page.trip.startDate, activity.day)
-  const warning = hoursWarning(activity.openingHours, date ? weekday(date) : null, activity.startTime)
+  const onWeekday = date ? weekday(date) : null
+  const warning = hoursWarning(activity.openingHours, onWeekday, activity.startTime)
   // Shut all day: the nearest day it's open, as on the card (Travel features part 1).
   const openDay = nearestOpenDay(activity.openingHours, page.trip, activity.day)
   const actions = useBoardActions()
@@ -162,12 +165,18 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
             />
           ) : activity.openingHours ? (
             <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
-              {hoursLines(activity.openingHours).map((line) => (
-                <React.Fragment key={line.weekday}>
-                  <dt className="text-muted-foreground">{line.weekday}</dt>
-                  <dd>{line.text}</dd>
-                </React.Fragment>
-              ))}
+              {hoursLines(activity.openingHours).map((line) => {
+                // The activity's own day stands out (Travel polish 6, part 7).
+                const own = line.index === onWeekday
+                return (
+                  <React.Fragment key={line.weekday}>
+                    <dt aria-current={own ? "date" : undefined} className={own ? "font-semibold" : "text-muted-foreground"}>
+                      {line.weekday}
+                    </dt>
+                    <dd className={cn(own && "font-semibold")}>{line.text}</dd>
+                  </React.Fragment>
+                )
+              })}
             </dl>
           ) : (
             <p className="text-xs text-muted-foreground">
@@ -195,11 +204,16 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
               onSave={(next) => save({ phone: next.trim() || null })}
             />
             {activity.phone ? (
-              <Button asChild type="button" variant="outline" size="icon" aria-label={`Call ${activity.phone}`}>
-                <a href={`tel:${activity.phone.replace(/[^\d+]/g, "")}`}>
-                  <PhoneIcon className="size-4" />
-                </a>
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button asChild type="button" variant="outline" size="icon" aria-label={`Call ${activity.phone}`}>
+                    <a href={`tel:${activity.phone.replace(/[^\d+]/g, "")}`}>
+                      <PhoneIcon className="size-4" />
+                    </a>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Call {activity.phone}</TooltipContent>
+              </Tooltip>
             ) : null}
           </div>
         </div>
@@ -236,18 +250,23 @@ function LinkField({
             // A bare "example.com" is read as https://example.com.
             const full = /^https?:\/\//i.test(text) ? text : `https://${text}`
             if (!webAddress.safeParse(full).success) {
-              showErrorToast("Type a full web address, starting with https://.")
+              showErrorToast("Type a web address, such as example.com.")
               return false
             }
             return onSave(full)
           }}
         />
         {value ? (
-          <Button asChild type="button" variant="outline" size="icon" aria-label={`Open ${label.toLowerCase()} in a new tab`}>
-            <a href={value} target="_blank" rel="noopener noreferrer">
-              <ExternalLinkIcon className="size-4" />
-            </a>
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button asChild type="button" variant="outline" size="icon" aria-label={`Open ${label.toLowerCase()} in a new tab`}>
+                <a href={value} target="_blank" rel="noopener noreferrer">
+                  <ExternalLinkIcon className="size-4" />
+                </a>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Open {label.toLowerCase()} in a new tab</TooltipContent>
+          </Tooltip>
         ) : null}
       </div>
     </div>
@@ -257,6 +276,9 @@ function LinkField({
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 
 type Span = NonNullable<OpeningHours[number]>[number]
+
+/** What a day starts with when it's ticked open. */
+const USUAL_HOURS: Span = { open: "09:00", close: "17:00" }
 
 /** A week nobody has set a day of. */
 const UNSET_WEEK: OpeningHours = Array.from({ length: 7 }, () => null)
@@ -276,7 +298,11 @@ const sameHours = (a: OpeningHours, b: OpeningHours) =>
  * one row per weekday with a line for each time it opens, Closed, or Not set
  * for a day nobody has set. A change saves when its field is left, and a field
  * left as it was saves nothing (Travel polish 3, part 2). A closing time
- * before the opening time runs past midnight.
+ * before the opening time runs past midnight. A time left empty goes back to
+ * the last one saved and says why (Travel polish 5, part 25), and Copy to every
+ * day gives the whole week one day's hours in one save (part 26). Add hours
+ * gives a day one more opening, up to four, and Remove takes one away (Travel
+ * polish 6, part 14).
  */
 function HoursEditor({
   idBase,
@@ -309,6 +335,20 @@ function HoursEditor({
     if (!(await onSave(next))) setKept(kept)
   }
 
+  /** Leaving a time saves the week, unless it was left empty: that goes back and nothing is sent. */
+  function leave(weekdayIndex: number, at: number, end: keyof Span) {
+    if (draft[weekdayIndex]?.[at]?.[end] !== "") {
+      void commit(draft)
+      return
+    }
+    // Never blank: a day just ticked, whose own save was refused, has no last time, so it gets the usual one.
+    const was = kept[weekdayIndex]?.[at]?.[end] || USUAL_HOURS[end]
+    setDraft(draft.map((spans, day) =>
+      day === weekdayIndex && spans ? spans.map((span, index) => (index === at ? { ...span, [end]: was } : span)) : spans
+    ))
+    showErrorToast("Type both times, or untick the day if it's closed.")
+  }
+
   const withDay = (weekdayIndex: number, spans: Span[]) => draft.map((day, index) => (index === weekdayIndex ? spans : day))
 
   return (
@@ -325,7 +365,7 @@ function HoursEditor({
                   id={`${idBase}-closed-${weekdayIndex}`}
                   checked={Boolean(spans?.length)}
                   aria-label={`Open on ${dayName}`}
-                  onCheckedChange={(on) => setDay(on ? [{ open: "09:00", close: "17:00" }] : [])}
+                  onCheckedChange={(on) => setDay(on ? [USUAL_HOURS] : [])}
                 />
               </span>
               {!spans ? (
@@ -351,7 +391,7 @@ function HoursEditor({
                           className="w-32 md:w-28"
                           value={span.open}
                           onChange={(event) => setSpan({ open: event.target.value })}
-                          onBlur={() => void commit(draft)}
+                          onBlur={() => leave(weekdayIndex, at, "open")}
                         />
                         <span className="text-muted-foreground">to</span>
                         <Input
@@ -360,11 +400,48 @@ function HoursEditor({
                           className="w-32 md:w-28"
                           value={span.close}
                           onChange={(event) => setSpan({ close: event.target.value })}
-                          onBlur={() => void commit(draft)}
+                          onBlur={() => leave(weekdayIndex, at, "close")}
                         />
+                        {at > 0 ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            aria-label={`Remove ${dayName}'s opening ${at + 1}`}
+                            onClick={() => setDay(spans.filter((_, index) => index !== at))}
+                          >
+                            Remove
+                          </Button>
+                        ) : null}
                       </div>
                     )
                   })}
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      aria-label={`Add hours to ${dayName}`}
+                      onClick={() => {
+                        if (spans.length >= MAX_DAY_OPENINGS) {
+                          showErrorToast(`A day can have at most ${MAX_DAY_OPENINGS} openings. Remove one to add another.`)
+                          return
+                        }
+                        setDay([...spans, nextOpening(spans[spans.length - 1].close)])
+                      }}
+                    >
+                      Add hours
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      aria-label={`Copy ${dayName}'s hours to every day`}
+                      onClick={() => void commit(draft.map(() => spans))}
+                    >
+                      Copy to every day
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>

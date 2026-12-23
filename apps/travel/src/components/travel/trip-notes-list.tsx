@@ -2,6 +2,7 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { CopyIcon, Loader2Icon, NotebookPenIcon, PinIcon, PinOffIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
+import { LocalDate } from "@/components/travel/local-day"
 import { STAR_ON } from "@/components/travel/stars"
 import { useTrip } from "@/components/travel/trip-context"
 import { useLongPress } from "@/components/travel/use-long-press"
@@ -17,7 +18,6 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { copyNote, newTripNote, pinNote, removeNote } from "@/lib/api/travel/trip-notes"
 import type { TripNote } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { formatLongDate } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { noteFirstLine as firstLine } from "@/lib/travel/notes"
 
@@ -159,7 +159,7 @@ function NoteRow({
           {note.pinned ? <PinIcon className={`size-3.5 shrink-0 ${STAR_ON}`} aria-label="Pinned" role="img" /> : null}
           <span className="truncate text-sm font-medium">{firstLine(note.body)}</span>
         </span>
-        <span className="text-xs text-muted-foreground">{formatLongDate(note.updatedAt.slice(0, 10))}</span>
+        <span className="text-xs text-muted-foreground"><LocalDate moment={note.updatedAt} /></span>
       </button>
     </li>
   )

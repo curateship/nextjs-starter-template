@@ -221,7 +221,7 @@ describe("header market pins", () => {
       await vi.advanceTimersByTimeAsync(15000)
     })
     expect(host.textContent).not.toContain("+1.20%")
-    expect(host.textContent).toContain("—")
+    expect(host.textContent).toContain("BTC-")
     const reads = api.load.mock.calls.length
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
@@ -259,7 +259,7 @@ describe("header market pins", () => {
     })
     expect(api.load).toHaveBeenCalledTimes(2)
     expect(host.textContent).toContain("+1.20%")
-    expect(host.textContent).not.toContain("—")
+    expect(host.textContent).not.toContain("BTC-")
 
     const next = snapshot()
     next.quotes[0].change24h = -0.034
@@ -289,7 +289,7 @@ describe("header market pins", () => {
     expect(api.load).toHaveBeenCalledTimes(2)
     // The read has left and not landed. The old figure stays in its place.
     expect(host.textContent).toContain("+1.20%")
-    expect(host.textContent).not.toContain("—")
+    expect(host.textContent).not.toContain("BTC-")
 
     const next = snapshot()
     next.quotes[0].change24h = -0.034

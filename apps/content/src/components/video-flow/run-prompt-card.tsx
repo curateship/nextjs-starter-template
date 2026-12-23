@@ -51,7 +51,7 @@ export function RunPromptCard({
           This video's prompt
         </label>
         {writing ? (
-          <LoadingRow label="Writing an idea…" />
+          <LoadingRow label="Writing an idea" />
         ) : (
           <Textarea
             id={id}

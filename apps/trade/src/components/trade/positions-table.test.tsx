@@ -851,7 +851,7 @@ describe("the bottom panel's tables say what they know", () => {
     expect(drawWithStop(105)).toContain(">+$10.00<")
     // No stop, so no figure — a dash, never a made-up zero.
     const cells = drawWithStop(null).split("<td ")
-    expect(cells[6]).toContain("—")
+    expect(cells[6]).toContain("-")
   })
 
   it("reads the If stopped figure from a running grid's stop", () => {
@@ -1130,7 +1130,7 @@ describe("position and order totals", () => {
 
   it("adds displayed position value, margin, profit and stop changes", () => {
     const rows = [1, 2, 3].map((size, i) => ({ ...position("P" + i, size), entryPx: 90, slPx: 80 }))
-    expect(cells(renderPositions(rows))).toEqual(["Total", "", "$600.00", "$540.00", "", "—/-$60.00", "-$120.00", "$0.00", "—", "+$60.00", ""])
+    expect(cells(renderPositions(rows))).toEqual(["Total", "", "$600.00", "$540.00", "", "-/-$60.00", "-$120.00", "$0.00", "-", "+$60.00", ""])
     expect(cells(renderPositions(rows.slice(0, 1)))[2]).toBe("$100.00")
     expect(cells(renderPositions(rows, true, false, 110))[2]).toBe("$660.00")
     expect(cells(renderPositions(rows, true, false, 110))[9]).toBe("+$120.00")
@@ -1154,12 +1154,12 @@ describe("position and order totals", () => {
   it("does not substitute stored fees when live fill history is missing", () => {
     const row = { ...position("BTC", 1), feesPaid: 42,
       live: { marginUsed: 100, liquidationPx: null, tpOrderId: null, slOrderId: null } }
-    expect(cells(renderPositions([row]))[7]).toBe("—")
+    expect(cells(renderPositions([row]))[7]).toBe("-")
     const fill: LiveFill = { fillId: "fill", orderId: "order", walletId: row.walletId,
       marketKey: row.marketKey, side: "buy", px: 100, sz: 1, at: 1,
       closedPnl: 0, fee: 0.25, dir: "Open Long", liquidation: false }
     expect(cells(renderPositions([row], true, false, 100, [fill]))[7]).toBe("-$0.25")
-    expect(cells(renderPositions([row], true, false, 100, [{ ...fill, sz: 0.5 }]))[7]).toBe("—")
+    expect(cells(renderPositions([row], true, false, 100, [{ ...fill, sz: 0.5 }]))[7]).toBe("-")
   })
 
   it("shows slippage in dollars on each position and in the total, from the fills' aims", () => {
@@ -1183,8 +1183,8 @@ describe("position and order totals", () => {
 
     // One fill with no aim makes that row a dash, and the total with it.
     const unaimed = renderPositions([live, practice], true, false, 100, [fill(live, 101, 1), fill(practice, 99, 2, 100)])
-    expect(Array.from(unaimed.querySelectorAll("tbody tr")).map((row) => row.children[at]?.textContent)).toEqual(["—", "+$2.00"])
-    expect(cells(unaimed)[8]).toBe("—")
+    expect(Array.from(unaimed.querySelectorAll("tbody tr")).map((row) => row.children[at]?.textContent)).toEqual(["-", "+$2.00"])
+    expect(cells(unaimed)[8]).toBe("-")
   })
 
   it("shows a Journal trade's slippage from its fills' aims", () => {
@@ -1208,10 +1208,10 @@ describe("position and order totals", () => {
   it("does not label incomplete sums as complete totals", () => {
     const rows = [position("BTC", 1), { ...position("SOL", 1), owned: { priced: false, entryKnown: false } }]
     const totals = cells(renderPositions(rows))
-    expect(totals[2]).toBe("—")
+    expect(totals[2]).toBe("-")
     // Making / losing, after Slippage.
-    expect(totals[9]).toBe("—")
-    expect(totals[6]).toBe("—")
+    expect(totals[9]).toBe("-")
+    expect(totals[6]).toBe("-")
   })
 
   it("totals waiting value and recognizes live watches by wallet", () => {

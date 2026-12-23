@@ -3,6 +3,7 @@ import { Loader2Icon, SparklesIcon } from "lucide-react"
 
 import { dayLabel } from "@/components/travel/new-activity"
 import { forgetDraftOnArrival, wantsDraftOnArrival } from "@/components/travel/draft-on-arrival"
+import { MissingDestination } from "@/components/travel/missing-destination"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -17,12 +18,13 @@ import {
 } from "@/components/ui/dialog"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { createPlan, draftPlan, fillDay, fillGaps, type DraftItem, type TripDraft } from "@/lib/api/travel/trip-draft"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { formatMinutes } from "@/lib/travel/board"
-import { canAskAgain, getTravelErrorMessage } from "@/lib/travel/errors"
-import { showErrorToast } from "@/lib/toast/error-toast"
+import { canAskAgain, getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 type Row = DraftItem & { key: string; ticked: boolean }
 
@@ -47,7 +49,10 @@ const activities = (count: number) => (count === 1 ? "1 activity" : `${count} ac
  * Draft a plan (Travel features part 7; Tyler, 3 Nov 2026: "Sights and food,
  * timed", from "Both" New trip and "+ Add"). Opening it asks the AI at once
  * for 3 to 5 timed sights and meals on each empty day. The plan shows here,
- * day by day, to untick, rename or retime; nothing is saved until Create.
+ * day by day, to untick, rename or retime; nothing is saved until Create, and
+ * closing it before then asks first, since the answer took up to a minute
+ * (Travel polish 5, part 11). Ask again asks for another plan in the same
+ * window, and counts as one more ask (Travel polish 6, part 27).
  *
  * With `day` set it is Fill this day (More Travel features part 6: "Timed, in
  * the gaps"): the AI fills that one day's free time around what it holds, and
@@ -80,7 +85,6 @@ export function DraftPlanDialog({
   const [draft, setDraft] = React.useState<{ ask: number; plan: TripDraft } | null>(null)
   const [failed, setFailed] = React.useState<{ ask: number; reason: string } | null>(null)
   const [rows, setRows] = React.useState<Row[]>([])
-  const [edited, setEdited] = React.useState(false)
   // Which ask the window is on. A window that starts open, as it does on a trip just made with a
   // first plan asked for, asks at once.
   const [ask, setAsk] = React.useState(open ? 1 : 0)
@@ -95,10 +99,20 @@ export function DraftPlanDialog({
       setDraft(null)
       setFailed(null)
       setRows([])
-      setEdited(false)
       setAsk((was) => was + 1)
     }
   }
+
+  // Ask again was refused, by the month's limit or a failure: the list it would have replaced stays, ticks and all.
+  const refused = React.useEffectEvent((error: unknown) => {
+    const reason = getTravelErrorMessage(error)
+    if (!draft) {
+      setFailed({ ask, reason })
+      return
+    }
+    setDraft({ ask, plan: draft.plan })
+    showErrorToast(reason)
+  })
 
   // The AI's answer is the outside world's, so it lands from the request's callback.
   React.useEffect(() => {
@@ -119,7 +133,7 @@ export function DraftPlanDialog({
         setRows(plan.items.map((item, index) => ({ ...item, key: `${ask}-${index}`, ticked: true })))
       })
       .catch((error: unknown) => {
-        if (alive) setFailed({ ask, reason: getTravelErrorMessage(error) })
+        if (alive) refused(error)
       })
     return () => {
       alive = false
@@ -137,8 +151,12 @@ export function DraftPlanDialog({
   const reason = failed?.ask === ask ? failed.reason : null
   const reading = open && !plan && !reason
   const ticked = rows.filter((row) => row.ticked)
+  /** Another list in place of this one (Travel polish 6, part 27). */
+  const askAgain = () => {
+    dismissErrorToast()
+    setAsk((was) => was + 1)
+  }
   const change = (key: string, patch: Partial<Row>) => {
-    setEdited(true)
     setRows((was) => was.map((row) => (row.key === key ? { ...row, ...patch } : row)))
   }
 
@@ -171,8 +189,18 @@ export function DraftPlanDialog({
   const byDay = new Map<number, Row[]>()
   for (const row of rows) byDay.set(row.day, [...(byDay.get(row.day) ?? []), row])
 
+  // Select all, and a tick on each day's heading for that day's rows (Travel polish 4, part 6).
+  const tickState = (list: Row[]) => {
+    const on = list.filter((row) => row.ticked).length
+    return on === list.length ? true : on ? "indeterminate" : false
+  }
+  const tickAll = (list: Row[], on: boolean) => {
+    const keys = new Set(list.map((row) => row.key))
+    setRows((was) => was.map((row) => (keys.has(row.key) ? { ...row, ticked: on } : row)))
+  }
+
   return (
-    <FormDialog open={open} dirty={edited} busy={busy} onClose={close}>
+    <FormDialog open={open} dirty={open && draft !== null} busy={busy} onClose={close}>
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-xl">
           <DialogHeader>
@@ -195,6 +223,8 @@ export function DraftPlanDialog({
                     ? "Filling the free time. This takes up to a minute."
                     : "Drafting the days. This takes up to a minute."}
               </p>
+            ) : reason === TRAVEL_ERRORS.draftNeedsDestination ? (
+              <MissingDestination onSaved={() => setAsk((was) => was + 1)} />
             ) : reason ? (
               <div className="grid justify-items-start gap-3 py-2">
                 <p className="text-sm text-destructive">{reason}</p>
@@ -220,10 +250,22 @@ export function DraftPlanDialog({
                       : ""}
                   </p>
                 ) : null}
+                {/* One day's own tick is already "all" when the plan is for a single day. */}
+                {byDay.size > 1 ? (
+                  <Label className="w-fit">
+                    <Checkbox checked={tickState(rows)} onCheckedChange={(on) => tickAll(rows, on === true)} />
+                    Select all
+                  </Label>
+                ) : null}
                 {[...byDay.entries()].map(([day, dayRows]) => (
                   <Card key={day} size="sm">
                     <CardHeader>
-                      <CardTitle>{dayLabel(day, startDate)}</CardTitle>
+                      <CardTitle>
+                        <label className="flex w-fit items-center gap-2">
+                          <Checkbox checked={tickState(dayRows)} onCheckedChange={(on) => tickAll(dayRows, on === true)} />
+                          {dayLabel(day, startDate)}
+                        </label>
+                      </CardTitle>
                     </CardHeader>
                     <CardContent className="grid gap-2">
                       {dayRows.map((row) => (
@@ -262,13 +304,18 @@ export function DraftPlanDialog({
             ) : null}
           </DialogBody>
           <DialogFooter>
+            {plan ? (
+              <Button type="button" variant="outline" className="sm:mr-auto" disabled={busy} onClick={askAgain}>
+                Ask again
+              </Button>
+            ) : null}
             <Button type="button" variant="outline" onClick={requestClose} disabled={busy}>
               Cancel
             </Button>
             {plan ? (
               <Button type="button" disabled={busy} onClick={() => void create()}>
                 {busy ? <Loader2Icon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
-                Create {activities(ticked.length)}
+                Create {ticked.length ? activities(ticked.length) : "activities"}
               </Button>
             ) : null}
           </DialogFooter>

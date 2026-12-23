@@ -87,7 +87,7 @@ export function CopyProjectDialog({
             <DialogTitle>Copy {project.name}</DialogTitle>
             <DialogDescription>
               The copy gets the same tasks, all To do, with nobody assigned
-              and no dates. You'll be its only member.
+              and no dates. Nobody is on it yet. Add people from its settings.
             </DialogDescription>
           </DialogHeader>
           <form

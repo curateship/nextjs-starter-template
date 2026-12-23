@@ -34,6 +34,7 @@ const READER_WRITTEN = [
   "This account is retired",
   "Pick where the account runs",
   "Pick a proxy for it first",
+  "That is finished or was dropped already",
   "Numbers are bought for",
   "This number was used by a banned",
   "price went up",

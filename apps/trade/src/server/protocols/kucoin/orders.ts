@@ -609,7 +609,7 @@ export async function placeKucoinOrder(
     protectionNote =
       failed.length === 0
         ? null
-        : `The order was placed but its protection was refused (${failed.join("; ")}). The position is not protected — set it by hand.`
+        : `The order was placed but its protection was refused (${failed.join("; ")}). The position is not protected. Set it by hand.`
   }
 
   // KuCoin answers a placement with an id and nothing else, so what actually
@@ -775,7 +775,7 @@ export async function modifyKucoinOrder(
       .catch(() => false)
     if (!gone) {
       throw new Error(
-        `LIVE_MOVE_DOUBLED:The order was moved but the old one could not be taken off (${scrubbedMessage(error)}), so TWO orders may be resting on that market. Check Open orders and cancel one — if both fill you hold twice the position you meant to.`
+        `LIVE_MOVE_DOUBLED:The order was moved but the old one could not be taken off (${scrubbedMessage(error)}), so TWO orders may be resting on that market. Check Open orders and cancel one. If both fill you hold twice the position you meant to.`
       )
     }
   }

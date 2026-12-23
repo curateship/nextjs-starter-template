@@ -3,6 +3,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { Loader2Icon } from "lucide-react"
 import * as React from "react"
 import { useExplorerHoldings } from "./use-explorer-holdings"
 import { ExplorerArrivalStrip } from "./explorer-arrivals"
@@ -181,9 +182,10 @@ export function MarketExplorerPage({ opening }: { opening: ExplorerOpening }) {
                               aria-label={`Try ${venue.protocolLabel} again`}
                               onClick={() => void retry(venue.protocol)}
                             >
-                              {retrying.has(venue.protocol)
-                                ? "Trying…"
-                                : "Try again"}
+                              {retrying.has(venue.protocol) ? (
+                                <Loader2Icon className="animate-spin" />
+                              ) : null}
+                              Try again
                             </Button>
                           )}
                         </Badge>

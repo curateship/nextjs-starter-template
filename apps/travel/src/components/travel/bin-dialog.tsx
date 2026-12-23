@@ -17,16 +17,25 @@ import {
 } from "@/components/ui/dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import { loadBin, purgeActivity, restoreActivity, type BinEntry, type BinNote } from "@/lib/api/travel/trip-admin"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  loadBin,
+  purgeActivity,
+  restoreActivity,
+  restoreWholeBin,
+  type BinEntry,
+  type BinNote,
+} from "@/lib/api/travel/trip-admin"
 import { purgeNote, restoreNote } from "@/lib/api/travel/trip-notes"
 import { noteFirstLine } from "@/lib/travel/notes"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { binTimeLeft, daysInBin } from "@/lib/travel/trip-bin"
 
 /** "today", "yesterday", "4 days ago". */
 function ago(iso: string) {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / (24 * 60 * 60 * 1000))
-  return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`
+  const days = daysInBin(iso)
+  return days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`
 }
 
 /** One row of the bin: a deleted card, or a deleted trip note (Travel features 4, part 6). */
@@ -40,7 +49,9 @@ const itemName = (item: BinItem) => (item.kind === "activity" ? item.entry.title
  * Bin as cards") stay 30 days, newest first. Put back returns a card to the
  * end of its old day, or to Ideas when that day is gone, and a note to the
  * notes list. Delete for good asks first on the row itself, since it can't be
- * undone and a window over this one would be a window inside a window.
+ * undone and a window over this one would be a window inside a window. With
+ * two rows or more, Put all back returns the lot in one request and opens
+ * none of them (Travel polish 4, part 26).
  */
 export function BinDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { page, typesById, refresh, openActivity } = useTrip()
@@ -51,6 +62,17 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
   const [failed, setFailed] = React.useState<string | null>(null)
   // Bumped by Try again, to read the bin again after a failed load.
   const [ask, setAsk] = React.useState(0)
+
+  // Each opening starts on the loading line, never on the last opening's list or error (Travel polish 5, part 29).
+  const [wasOpen, setWasOpen] = React.useState(open)
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    if (open) {
+      setEntries(null)
+      setFailed(null)
+      setPurging(null)
+    }
+  }
 
   React.useEffect(() => {
     if (!open) return
@@ -87,8 +109,20 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
     // Cleared only now, so Delete for good keeps its own spinner until the row goes (Travel polish 2, part 4).
     if (kind === "purge") setPurging(null)
     if (!ok) return
-    setEntries((was) => (was ?? []).filter((each) => each.entry.id !== id))
+    setEntries((was) => was?.filter((each) => each.entry.id !== id) ?? null)
     if (kind === "restore" && item.kind === "activity") openActivity(id)
+  }
+
+  const [puttingAll, setPuttingAll] = React.useState(false)
+  async function putAllBack() {
+    setPuttingAll(true)
+    const ok = await run(async () => {
+      await restoreWholeBin(page.trip.id)
+      await refresh()
+    })
+    setPuttingAll(false)
+    // The server puts back all of them or none, so a refusal leaves the list as it is.
+    if (ok) setEntries([])
   }
 
   return (
@@ -122,6 +156,8 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
                       <span className="grid min-w-0 flex-1">
                         <span className="truncate text-sm font-medium">{itemName(item)}</span>
                         <span className="truncate text-xs text-muted-foreground">
+                          {/* First, so it stays in view when the line is cut short. */}
+                          {binTimeLeft(item.entry.deletedAt) ? `${binTimeLeft(item.entry.deletedAt)} · ` : null}
                           {item.kind === "note"
                             ? "Note"
                             : item.entry.day === null || item.entry.day > page.trip.days
@@ -153,16 +189,21 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
                             {working?.id === item.entry.id && working.kind === "restore" ? <Loader2Icon className="size-4 animate-spin" /> : <RotateCcwIcon className="size-4" />}
                             Put back
                           </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Delete ${itemName(item)} for good`}
-                            disabled={busy}
-                            onClick={() => setPurging(item)}
-                          >
-                            <Trash2Icon className="size-4" />
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Delete ${itemName(item)} for good`}
+                                disabled={busy}
+                                onClick={() => setPurging(item)}
+                              >
+                                <Trash2Icon className="size-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Delete for good</TooltipContent>
+                          </Tooltip>
                         </>
                       )}
                     </li>
@@ -173,11 +214,16 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
           </Card>
         </DialogBody>
         <DialogFooter>
+          {entries && entries.length > 1 && !failed ? (
+            <Button type="button" variant="outline" className="sm:mr-auto" disabled={busy} onClick={() => void putAllBack()}>
+              {puttingAll ? <Loader2Icon className="size-4 animate-spin" /> : <RotateCcwIcon className="size-4" />}
+              Put all back
+            </Button>
+          ) : null}
           <Button type="button" onClick={onClose}>
             Done
           </Button>
         </DialogFooter>
-
       </DialogContent>
     </Dialog>
   )

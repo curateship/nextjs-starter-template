@@ -123,6 +123,37 @@ describe("the Alerts panel", () => {
     host.remove()
   })
 
+  it("says how to add an alert with a mouse and with a finger when none is waiting", async () => {
+    const host = document.createElement("div")
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(
+        <PriceAlertsPanel
+          alerts={[]}
+          error={null}
+          onRetry={() => {}}
+          onSelectMarket={() => {}}
+          onDelete={() => {}}
+        />
+      )
+    })
+    await openTab(host, "Alert")
+
+    // Both wordings are drawn and the device's main pointer shows one.
+    const [mouse, touch] = Array.from(host.querySelectorAll("p span"))
+    expect(mouse?.textContent).toBe(
+      "Right-click a chart to add one, or double-click a drawn line."
+    )
+    expect(mouse?.className).toBe("pointer-coarse:hidden")
+    expect(touch?.textContent).toBe(
+      "Long-press a chart to add one, or long-press a drawn line."
+    )
+    expect(touch?.className).toBe("hidden pointer-coarse:inline")
+    await act(async () => root.unmount())
+    host.remove()
+  })
+
   it("lists armed and fired line alerts beside the price alerts", async () => {
     const select = vi.fn()
     const switchOff = vi.fn()
@@ -205,6 +236,16 @@ describe("the Alerts panel", () => {
     const bin = host.querySelector<HTMLButtonElement>(
       'button[aria-label="Switch off the ETH trendline alert"]'
     )
+    // A bell with a slash where the alert is only switched off, and the bin
+    // where one is deleted.
+    expect(bin?.querySelector("svg")?.getAttribute("class")).toContain(
+      "lucide-bell-off"
+    )
+    expect(
+      host
+        .querySelector('button[aria-label="Delete BTC alert at $110"] svg')
+        ?.getAttribute("class")
+    ).toContain("lucide-trash")
     await act(async () => bin?.click())
     expect(switchOff).toHaveBeenCalledWith("line-1")
 
