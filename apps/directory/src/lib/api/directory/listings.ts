@@ -34,6 +34,7 @@ import { stopFeaturedRenewalsForListings } from "@/server/directory/featured-ren
 import { saveImpactForListings } from "@/server/directory/saves"
 import { listingPanelSettings } from "@/server/directory/settings"
 import { jobsAtListings } from "@/server/jobs/jobs"
+import { realEstateAtListings } from "@/server/real-estate/real-estate"
 import { dealImpactForListings } from "@/server/promotions/promotions"
 import {
   categoriesForListing,
@@ -361,7 +362,7 @@ const listingDeleteImpactFn = createServerFn({ method: "GET" })
     // function lives beside `updateListing`, which the claims module already
     // calls, and having it call back into claims would make the two modules
     // import each other.
-    const [listings, claims, saves, featured, pendingFeatured, deals, jobs] =
+    const [listings, claims, saves, featured, pendingFeatured, deals, jobs, properties] =
       await Promise.all([
         listingDeleteImpact(site, data.ids),
         claimImpactForListings(site, data.ids),
@@ -370,6 +371,7 @@ const listingDeleteImpactFn = createServerFn({ method: "GET" })
         pendingFeaturedImpactForListings(site, data.ids),
         dealImpactForListings(site, data.ids),
         jobsAtListings(site, data.ids),
+        realEstateAtListings(site, data.ids),
       ])
     return {
       ...listings,
@@ -379,6 +381,7 @@ const listingDeleteImpactFn = createServerFn({ method: "GET" })
       ...pendingFeatured,
       ...deals,
       ...jobs,
+      properties,
     }
   })
 

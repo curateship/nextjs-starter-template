@@ -14,6 +14,8 @@ import {
 } from "@/server/directory/schema"
 import type { CustomShellDb } from "@/server/db"
 import { jobKinds } from "@/server/jobs/schema"
+import { realEstateKinds } from "@/server/real-estate/schema"
+import { readRealEstateSettings, saveRealEstateSettings } from "@/server/real-estate/settings"
 import { customShellPageBlocks } from "@/server/schema"
 import {
   cleanCategoriesRowSettings,
@@ -71,8 +73,8 @@ export async function copyDirectoryWorkspace({
       sourceSections.map((section) => ({
         id: uuid(),
         workspaceId: newWorkspaceId,
-        // Event and job sections come across as what they are, though the
-        // events and jobs themselves never do.
+        // Event, job and property sections come across as what they are,
+        // though the events, jobs and properties themselves never do.
         kind: section.kind,
         name: section.name,
         // The slug is copied rather than made afresh: it is the key each
@@ -123,6 +125,35 @@ export async function copyDirectoryWorkspace({
       }))
     )
   }
+
+  // And its kinds of property, though the properties themselves stay behind.
+  const sourcePropertyKinds = await database
+    .select()
+    .from(realEstateKinds)
+    .where(eq(realEstateKinds.workspaceId, sourceWorkspaceId))
+  if (sourcePropertyKinds.length) {
+    await database.insert(realEstateKinds).values(
+      sourcePropertyKinds.map((kind) => ({
+        ...kind,
+        id: uuid(),
+        workspaceId: newWorkspaceId,
+        createdAt: at,
+        updatedAt: at,
+      }))
+    )
+  }
+
+  // And who may post properties and what one costs: the free count, the two
+  // prices, and the ticked Types, each as the copy's own Type.
+  const sourceRealEstate = await readRealEstateSettings(sourceWorkspaceId, database)
+  await saveRealEstateSettings(
+    newWorkspaceId,
+    {
+      ...sourceRealEstate,
+      posterTypeIds: sourceRealEstate.posterTypeIds.flatMap((id) => typeIds.get(id) ?? []),
+    },
+    database
+  )
 
   // The home page's rows came across in this table until 27 Sep 2026, when
   // they moved onto the shell's front page, which the shell's own copy carries

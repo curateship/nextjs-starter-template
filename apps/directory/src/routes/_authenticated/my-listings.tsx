@@ -8,6 +8,7 @@ import {
 } from "@/lib/api/directory/claims"
 import { loadMyListingEvents } from "@/lib/api/events/submissions"
 import { loadMyListingJobs } from "@/lib/api/jobs/owner"
+import { loadMyListingProperties } from "@/lib/api/real-estate/owner"
 import { loadMyListingDeals } from "@/lib/api/promotions/owner"
 
 /**
@@ -31,7 +32,13 @@ type MyListingsSearch = {
   featured_checkout?: "cancelled"
   /** The job whose applicants are open. The email about an application links to it. */
   applicants?: string
+  /** The property whose enquiries, viewings or rental applications are open. Their emails link to each. */
+  enquiries?: string
+  viewings?: string
+  applications?: string
 }
+
+const readId = (value: unknown) => (typeof value === "string" && /^[A-Za-z0-9-]{1,36}$/.test(value) ? value : undefined)
 
 export const Route = createFileRoute("/_authenticated/my-listings")({
   validateSearch: (search: Record<string, unknown>): MyListingsSearch => ({
@@ -41,32 +48,34 @@ export const Route = createFileRoute("/_authenticated/my-listings")({
         ? search.featured_session
         : undefined,
     featured_checkout: search.featured_checkout === "cancelled" ? "cancelled" : undefined,
-    applicants:
-      typeof search.applicants === "string" && /^[A-Za-z0-9-]{1,36}$/.test(search.applicants)
-        ? search.applicants
-        : undefined,
+    applicants: readId(search.applicants),
+    enquiries: readId(search.enquiries),
+    viewings: readId(search.viewings),
+    applications: readId(search.applications),
   }),
   loader: async () => {
-    const [listings, ownerEvents, ownerDeals, ownerJobs] = await Promise.all([
+    const [listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties] = await Promise.all([
       loadMyListings(),
       loadMyListingEvents(),
       loadMyListingDeals(),
       loadMyListingJobs(),
+      loadMyListingProperties(),
     ])
-    return { listings, ownerEvents, ownerDeals, ownerJobs }
+    return { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties }
   },
   component: MyListingsRoute,
   errorComponent: routeErrorComponent(getClaimErrorMessage),
 })
 
 function MyListingsRoute() {
-  const { listings, ownerEvents, ownerDeals, ownerJobs } = Route.useLoaderData()
+  const { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties } = Route.useLoaderData()
   return (
     <MyListings
       listings={listings}
       ownerEvents={ownerEvents}
       ownerDeals={ownerDeals}
       ownerJobs={ownerJobs}
+      ownerProperties={ownerProperties}
       checkout={Route.useSearch()}
     />
   )

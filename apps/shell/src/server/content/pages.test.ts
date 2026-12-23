@@ -212,13 +212,19 @@ describe("loadPagesOverview", () => {
   })
 })
 
+/**
+ * A page nobody has switched is open to everyone, unless its own file says it
+ * starts off. The shell ships no such page, but this file runs inside every
+ * app too, and an app may have one.
+ */
+const untouched = (row: { visibility: string; startsOff: boolean }) =>
+  row.visibility === (row.startsOff ? "off" : "everyone")
+
 describe("changing who can see a page", () => {
-  it("starts with every page open and nothing stored", async () => {
+  it("starts with every page as its own file says and nothing stored", async () => {
     const overview = await loadPagesOverview(site, database, at)
 
-    expect(overview.rows.every((row) => row.visibility === "everyone")).toBe(
-      true
-    )
+    expect(overview.rows.every(untouched)).toBe(true)
     // The point of the default: an install nobody has configured has no row
     // about pages at all.
     expect(await savedPageMap()).toEqual({})
@@ -236,9 +242,7 @@ describe("changing who can see a page", () => {
     expect(pricing?.visibility).toBe("members")
     // Everything else is untouched.
     expect(
-      overview.rows.filter((row) => row.path !== "/pricing").every(
-        (row) => row.visibility === "everyone"
-      )
+      overview.rows.filter((row) => row.path !== "/pricing").every(untouched)
     ).toBe(true)
   })
 

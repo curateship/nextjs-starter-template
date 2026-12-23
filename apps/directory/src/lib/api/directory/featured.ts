@@ -8,11 +8,13 @@ import {
   createDealFeaturedCheckout,
   createEventFeaturedCheckout,
   createFeaturedCheckout,
+  createPropertyFeaturedCheckout,
   dealFeaturedPurchaseState,
   deleteFeaturedPlan,
   eventFeaturedPurchaseState,
   featuredAdminOverview,
   featuredPurchaseState,
+  propertyFeaturedPurchaseState,
   revokeFeaturedEntitlement,
   saveFeaturedPlan,
   type FeaturedPlanKind,
@@ -28,7 +30,7 @@ export function getFeaturedErrorMessage(error: unknown) {
     ["BILLING_NOT_CONFIGURED", "Stripe is not configured yet."],
     ["CHECKOUT_FAILED", "Stripe could not start checkout. Please try again."],
     ["CHECKOUT_NOT_FOUND", "Stripe could not find that checkout. Please try again from My listings."],
-    ["CHECKOUT_ALREADY_STARTED", "Another checkout is already open for this listing, event or deal."],
+    ["CHECKOUT_ALREADY_STARTED", "Another checkout is already open for this listing, event, deal or property."],
     ["CHECKOUT_PAYMENT_PROCESSING", "Stripe is still processing that payment. Try again shortly."],
     ["No such subscription", "Stripe could not find this monthly plan. Please try again."],
   ] as const
@@ -79,17 +81,18 @@ const saveFeaturedPlanFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       id: id.optional(),
-      kind: z.enum(["listing", "event", "deal"]).optional(),
+      kind: z.enum(["listing", "event", "deal", "property"]).optional(),
       name: z.string().max(120),
       description: z.string().max(500).optional(),
       priceCents: z.number().int().min(1).max(100_000_000),
       currency: z.string().trim().length(3),
       // An event plan has none: its spot lasts until the event ends. Nor
       // does a monthly plan: each month lasts as long as Stripe's does. A
-      // deal plan has days, like a listing plan.
+      // deal plan and a property plan have days, like a listing plan.
       durationDays: z.number().int().min(1).max(3650).nullable(),
       renewsMonthly: z.boolean().optional(),
       // The one category to sell the top of, or null for the whole directory.
+      // A property plan's is one of the site's neighbourhoods.
       categoryId: id.nullable().optional(),
       categorySpots: z.number().int().min(1).max(100).nullable().optional(),
       priority: z.number().int().min(-10_000).max(10_000).optional(),
@@ -224,6 +227,33 @@ const startDealFeaturedCheckoutFn = createServerFn({ method: "POST" })
 
 export function startDealFeaturedCheckout(promotionId: string, planId: string) {
   return startDealFeaturedCheckoutFn({ data: { promotionId, planId } })
+}
+
+const loadPropertyFeaturedPurchaseFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .inputValidator(z.object({ propertyId: id }))
+  .handler(({ data, context }) => propertyFeaturedPurchaseState(context.user.id, data.propertyId))
+
+/** The property plans an agent can buy for one of their properties, and whether they can now. */
+export function loadPropertyFeaturedPurchase(propertyId: string) {
+  return loadPropertyFeaturedPurchaseFn({ data: { propertyId } })
+}
+
+const startPropertyFeaturedCheckoutFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ propertyId: id, planId: id }))
+  .handler(async ({ data, context }) => {
+    // The same count as a listing's, an event's and a deal's, so switching
+    // between them buys nobody more attempts.
+    await enforceRateLimit(`directory-featured-start:${context.user.id}`, {
+      maxAttempts: 10,
+      windowSeconds: 15 * 60,
+    })
+    return createPropertyFeaturedCheckout(context.user, data)
+  })
+
+export function startPropertyFeaturedCheckout(propertyId: string, planId: string) {
+  return startPropertyFeaturedCheckoutFn({ data: { propertyId, planId } })
 }
 
 const confirmFeaturedCheckoutFn = createServerFn({ method: "POST" })

@@ -199,9 +199,9 @@ export const directoryCustomSections = pgTable(
      */
     slug: varchar("slug", { length: 80 }).notNull(),
     /**
-     * Whose fields these are, 'listing', 'event' (from 0158) or 'job' (from
-     * 0175). Each kind is a list of its own, so a listing's "Cuisine" never
-     * shows on an event.
+     * Whose fields these are, 'listing', 'event' (from 0158), 'job' (from
+     * 0175) or 'property' (from 0176). Each kind is a list of its own, so a
+     * listing's "Cuisine" never shows on an event.
      */
     kind: varchar("kind", { length: 20 }).notNull().default("listing"),
     /** 'stack', 'card' or 'two-column' — how this section's fields sit. */
@@ -227,7 +227,7 @@ export const directoryCustomSections = pgTable(
     ),
     check(
       "directory_custom_sections_kind_check",
-      sql`${table.kind} IN ('listing', 'event', 'job')`
+      sql`${table.kind} IN ('listing', 'event', 'job', 'property')`
     ),
   ]
 )
@@ -677,7 +677,13 @@ export const directorySaveCollections = pgTable(
 export type DirectorySaveCollectionRow =
   typeof directorySaveCollections.$inferSelect
 
-/** One listing in one saved collection. The repeated site and user keep every read direct. */
+/**
+ * One listing, or one property, in one saved collection. The repeated site
+ * and user keep every read direct. Exactly one of `listingId` and
+ * `propertyId` is set, and a check in the database holds it. The property's
+ * foreign key lives in `drizzle/0181_cms_real_estate_saves_alerts_featured.sql`
+ * only, because the real estate schema already imports this file.
+ */
 export const directorySaveItems = pgTable(
   "directory_save_items",
   {
@@ -691,15 +697,29 @@ export const directorySaveItems = pgTable(
     collectionId: varchar("collection_id", { length: 36 })
       .notNull()
       .references(() => directorySaveCollections.id, { onDelete: "cascade" }),
-    listingId: varchar("listing_id", { length: 36 })
-      .notNull()
-      .references(() => directoryListings.id, { onDelete: "cascade" }),
+    listingId: varchar("listing_id", { length: 36 }).references(
+      () => directoryListings.id,
+      { onDelete: "cascade" }
+    ),
+    /** A saved property (real estate, Part 39). Deleting the property deletes this row. */
+    propertyId: varchar("property_id", { length: 36 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
     uniqueIndex("ux_directory_save_items_collection_listing").on(
       table.collectionId,
       table.listingId
+    ),
+    uniqueIndex("ux_directory_save_items_collection_property").on(
+      table.collectionId,
+      table.propertyId
+    ),
+    index("ix_directory_save_items_property")
+      .on(table.propertyId)
+      .where(sql`${table.propertyId} IS NOT NULL`),
+    check(
+      "directory_save_items_subject_check",
+      sql`num_nonnulls(${table.listingId}, ${table.propertyId}) = 1`
     ),
     index("ix_directory_save_items_site_listing").on(
       table.workspaceId,
@@ -718,7 +738,9 @@ export const directorySaveItems = pgTable(
  * `drizzle/0093_cms_featured_events.sql`, or on deals since
  * `drizzle/0168_cms_featured_deals.sql`. An event's spot lasts until the
  * event ends, so an event plan has no days. A deal plan has days, and its
- * spot also ends when the deal does, whichever comes first.
+ * spot also ends when the deal does, whichever comes first. A property plan,
+ * since `drizzle/0181_cms_real_estate_saves_alerts_featured.sql`, has days
+ * the same way, and its spot also ends when the property does.
  *
  * `categoryId` names the one category the plan puts a listing at the top of,
  * from `drizzle/0111_cms_featured_category.sql`. Null is the whole directory,
@@ -731,13 +753,13 @@ export const directoryFeaturedPlans = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    /** 'listing', 'event' or 'deal'. Fixed when the plan is made. */
+    /** 'listing', 'event', 'deal' or 'property'. Fixed when the plan is made. */
     kind: varchar("kind", { length: 20 }).notNull().default("listing"),
     name: varchar("name", { length: 120 }).notNull(),
     description: varchar("description", { length: 500 }).notNull().default(""),
     priceCents: integer("price_cents").notNull(),
     currency: varchar("currency", { length: 3 }).notNull().default("usd"),
-    /** A listing or deal plan's days. Null on an event plan. */
+    /** A listing, deal or property plan's days. Null on an event plan. */
     durationDays: integer("duration_days"),
     /**
      * The one category this plan sells the top of, or null for the whole
@@ -766,11 +788,11 @@ export const directoryFeaturedPlans = pgTable(
     check("directory_featured_plans_price_check", sql`${table.priceCents} > 0`),
     check(
       "directory_featured_plans_duration_check",
-      sql`(${table.kind} = 'listing' AND ${table.renewsMonthly} AND ${table.durationDays} IS NULL) OR (${table.kind} = 'listing' AND NOT ${table.renewsMonthly} AND ${table.durationDays} BETWEEN 1 AND 3650) OR (${table.kind} = 'event' AND NOT ${table.renewsMonthly} AND ${table.durationDays} IS NULL) OR (${table.kind} = 'deal' AND NOT ${table.renewsMonthly} AND ${table.durationDays} BETWEEN 1 AND 3650)`
+      sql`(${table.kind} = 'listing' AND ${table.renewsMonthly} AND ${table.durationDays} IS NULL) OR (${table.kind} = 'listing' AND NOT ${table.renewsMonthly} AND ${table.durationDays} BETWEEN 1 AND 3650) OR (${table.kind} = 'event' AND NOT ${table.renewsMonthly} AND ${table.durationDays} IS NULL) OR (${table.kind} IN ('deal', 'property') AND NOT ${table.renewsMonthly} AND ${table.durationDays} BETWEEN 1 AND 3650)`
     ),
     check(
       "directory_featured_plans_kind_check",
-      sql`${table.kind} IN ('listing', 'event', 'deal')`
+      sql`${table.kind} IN ('listing', 'event', 'deal', 'property')`
     ),
     index("ix_directory_featured_plans_category").on(
       table.workspaceId,
@@ -778,7 +800,7 @@ export const directoryFeaturedPlans = pgTable(
     ),
     check(
       "directory_featured_plans_category_check",
-      sql`(${table.categoryId} IS NULL AND ${table.categorySpots} IS NULL) OR (${table.kind} = 'listing' AND ${table.categoryId} IS NOT NULL AND ${table.categorySpots} IS NOT NULL AND ${table.categorySpots} BETWEEN 1 AND 100)`
+      sql`(${table.categoryId} IS NULL AND ${table.categorySpots} IS NULL) OR (${table.kind} IN ('listing', 'property') AND ${table.categoryId} IS NOT NULL AND ${table.categorySpots} IS NOT NULL AND ${table.categorySpots} BETWEEN 1 AND 100)`
     ),
   ]
 )
@@ -789,10 +811,12 @@ export type DirectoryFeaturedPlanRow =
 /**
  * One Stripe Checkout reservation for a listing, for an event since
  * `drizzle/0093_cms_featured_events.sql`, or for a deal since
- * `drizzle/0168_cms_featured_deals.sql`. Exactly one of `listingId`,
- * `eventId` and `promotionId` is set, and a check in the database holds it.
- * The event's and the deal's foreign keys live in the SQL only, because the
- * events and promotions schemas already import this file.
+ * `drizzle/0168_cms_featured_deals.sql`, or for a property since
+ * `drizzle/0181_cms_real_estate_saves_alerts_featured.sql`. Exactly one of
+ * `listingId`, `eventId`, `promotionId` and `propertyId` is set, and a
+ * check in the database holds it. The event's, the deal's and the property's
+ * foreign keys live in the SQL only, because those schemas already import
+ * this file.
  *
  * It is written before Stripe is called. Parallel requests therefore share
  * one idempotency key and one session, while the snapshots keep a retry
@@ -813,6 +837,8 @@ export const directoryFeaturedCheckouts = pgTable(
     eventId: varchar("event_id", { length: 36 }),
     /** The deal. Deleting it is refused while this row is open. */
     promotionId: varchar("promotion_id", { length: 36 }),
+    /** The property (real estate). Deleting it is refused while this row is open. */
+    propertyId: varchar("property_id", { length: 36 }),
     claimId: varchar("claim_id", { length: 36 })
       .notNull()
       .references(() => directoryClaims.id, { onDelete: "cascade" }),
@@ -855,13 +881,17 @@ export const directoryFeaturedCheckouts = pgTable(
       table.workspaceId,
       table.promotionId
     ),
+    uniqueIndex("ux_directory_featured_checkouts_property").on(
+      table.workspaceId,
+      table.propertyId
+    ),
     uniqueIndex("ux_directory_featured_checkouts_session").on(
       table.stripeSessionId
     ),
     index("ix_directory_featured_checkouts_plan").on(table.planId),
     check(
       "directory_featured_checkouts_subject_check",
-      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}) = 1`
+      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.propertyId}) = 1`
     ),
     index("ix_directory_featured_checkouts_category").on(
       table.workspaceId,
@@ -870,17 +900,19 @@ export const directoryFeaturedCheckouts = pgTable(
     ),
     check(
       "directory_featured_checkouts_category_check",
-      sql`${table.categoryId} IS NULL OR ${table.listingId} IS NOT NULL`
+      sql`${table.categoryId} IS NULL OR ${table.listingId} IS NOT NULL OR ${table.propertyId} IS NOT NULL`
     ),
   ]
 )
 
 /**
  * A completed paid placement. Expiry is always checked against the clock when
- * read. Exactly one of `listingId`, `eventId` and `promotionId` is set. An
- * event's `endsAt` is the moment the event ends, moved with it when its day
- * or time changes. A deal's `endsAt` is the earlier of `paidEndsAt` and the
- * moment the deal ends, worked out again whenever the deal's end moves.
+ * read. Exactly one of `listingId`, `eventId`, `promotionId` and `propertyId`
+ * is set. An event's `endsAt` is the moment the event ends, moved with it
+ * when its day or time changes. A deal's `endsAt` is the earlier of
+ * `paidEndsAt` and the moment the deal ends, worked out again whenever the
+ * deal's end moves. A property's is the earlier of `paidEndsAt` and the
+ * property's own end, set again by the real estate background step.
  */
 export const directoryFeaturedEntitlements = pgTable(
   "directory_featured_entitlements",
@@ -897,9 +929,12 @@ export const directoryFeaturedEntitlements = pgTable(
     eventId: varchar("event_id", { length: 36 }),
     /** The deal. Deleting it deletes this row, the same as an event's. */
     promotionId: varchar("promotion_id", { length: 36 }),
+    /** The property (real estate). Deleting it deletes this row. */
+    propertyId: varchar("property_id", { length: 36 }),
     /**
-     * A deal's spot only: when its paid days alone run out. `endsAt` is this
-     * or the deal's end, whichever comes first. Null on every other spot.
+     * A deal's or a property's spot only: when its paid days alone run out.
+     * `endsAt` is this or the end of the deal or the property, whichever
+     * comes first. Null on every other spot.
      */
     paidEndsAt: timestamp("paid_ends_at", { withTimezone: true }),
     claimId: varchar("claim_id", { length: 36 })
@@ -972,13 +1007,18 @@ export const directoryFeaturedEntitlements = pgTable(
       table.status,
       table.endsAt
     ),
+    index("ix_directory_featured_entitlements_property_active").on(
+      table.propertyId,
+      table.status,
+      table.endsAt
+    ),
     check(
       "directory_featured_entitlements_subject_check",
-      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}) = 1`
+      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.propertyId}) = 1`
     ),
     check(
       "directory_featured_entitlements_paid_ends_check",
-      sql`(${table.promotionId} IS NULL) = (${table.paidEndsAt} IS NULL)`
+      sql`(${table.promotionId} IS NULL AND ${table.propertyId} IS NULL) = (${table.paidEndsAt} IS NULL)`
     ),
     index("ix_directory_featured_entitlements_category_active").on(
       table.workspaceId,
@@ -988,7 +1028,7 @@ export const directoryFeaturedEntitlements = pgTable(
     ),
     check(
       "directory_featured_entitlements_category_check",
-      sql`${table.categoryId} IS NULL OR ${table.listingId} IS NOT NULL`
+      sql`${table.categoryId} IS NULL OR ${table.listingId} IS NOT NULL OR ${table.propertyId} IS NOT NULL`
     ),
     check(
       "directory_featured_entitlements_status_check",
@@ -1022,6 +1062,8 @@ export const directoryClaimOutreach = pgTable(
       .notNull()
       .references(() => directoryListings.id, { onDelete: "cascade" }),
     toEmail: varchar("to_email", { length: 255 }).notNull(),
+    /** 'claim' asks them to claim the listing, 'property' to post its properties (`real-estate.md`). */
+    kind: varchar("kind", { length: 10 }).notNull().default("claim"),
     status: varchar("status", { length: 20 }).notNull(),
     error: varchar("error", { length: 500 }).notNull().default(""),
     sentByUserId: varchar("sent_by_user_id", { length: 36 }).references(
@@ -1034,7 +1076,8 @@ export const directoryClaimOutreach = pgTable(
   (table) => [
     uniqueIndex("ux_directory_claim_outreach_listing_email").on(
       table.listingId,
-      table.toEmail
+      table.toEmail,
+      table.kind
     ),
     index("ix_directory_claim_outreach_site_created").on(
       table.workspaceId,
@@ -1043,6 +1086,10 @@ export const directoryClaimOutreach = pgTable(
     check(
       "directory_claim_outreach_status_check",
       sql`${table.status} IN ('sending', 'sent', 'failed')`
+    ),
+    check(
+      "directory_claim_outreach_kind_check",
+      sql`${table.kind} IN ('claim', 'property')`
     ),
   ]
 )
@@ -1102,6 +1149,8 @@ export const directoryListingReports = pgTable(
     promotionId: varchar("promotion_id", { length: 36 }),
     /** The job, for a report about one, from migration 0175, linked in the SQL as the two above are. */
     jobId: varchar("job_id", { length: 36 }),
+    /** The property, for a report about one, from migration 0179, linked in the SQL as the three above are. */
+    propertyId: varchar("property_id", { length: 36 }),
     /** One of the fixed reasons in `lib/directory/report-reasons.ts`. */
     reason: varchar("reason", { length: 30 }).notNull(),
     note: varchar("note", { length: 1000 }).notNull().default(""),
@@ -1132,13 +1181,14 @@ export const directoryListingReports = pgTable(
     index("ix_directory_listing_reports_event").on(table.eventId),
     index("ix_directory_listing_reports_promotion").on(table.promotionId),
     index("ix_directory_listing_reports_job").on(table.jobId),
+    index("ix_directory_listing_reports_property").on(table.propertyId),
     check(
       "directory_listing_reports_subject_check",
-      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.jobId}) = 1`
+      sql`num_nonnulls(${table.listingId}, ${table.eventId}, ${table.promotionId}, ${table.jobId}, ${table.propertyId}) = 1`
     ),
     check(
       "directory_listing_reports_reason_check",
-      sql`(${table.listingId} IS NOT NULL AND ${table.reason} IN ('wrong_hours', 'wrong_contact', 'closed', 'other')) OR (${table.eventId} IS NOT NULL AND ${table.reason} IN ('wrong_time', 'cancelled', 'wrong_place', 'other')) OR (${table.promotionId} IS NOT NULL AND ${table.reason} IN ('not_honoured', 'ended', 'wrong_details', 'other')) OR (${table.jobId} IS NOT NULL AND ${table.reason} IN ('filled', 'wrong_details', 'fake', 'other'))`
+      sql`(${table.listingId} IS NOT NULL AND ${table.reason} IN ('wrong_hours', 'wrong_contact', 'closed', 'other')) OR (${table.eventId} IS NOT NULL AND ${table.reason} IN ('wrong_time', 'cancelled', 'wrong_place', 'other')) OR (${table.promotionId} IS NOT NULL AND ${table.reason} IN ('not_honoured', 'ended', 'wrong_details', 'other')) OR (${table.jobId} IS NOT NULL AND ${table.reason} IN ('filled', 'wrong_details', 'fake', 'other')) OR (${table.propertyId} IS NOT NULL AND ${table.reason} IN ('gone', 'wrong_details', 'fake', 'unfair_wording', 'other'))`
     ),
     check(
       "directory_listing_reports_status_check",
@@ -1215,7 +1265,7 @@ export const oldAddresses = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    /** 'listing', 'event', 'post', 'promotion', 'guide' or 'job'. */
+    /** 'listing', 'event', 'post', 'promotion', 'guide', 'job' or 'property'. */
     kind: varchar("kind", { length: 20 }).notNull(),
     oldSlug: varchar("old_slug", { length: 160 }).notNull(),
     /** The record's address today, so every old address is one hop away. */
@@ -1235,7 +1285,7 @@ export const oldAddresses = pgTable(
     ),
     check(
       "old_addresses_kind_check",
-      sql`${table.kind} IN ('listing', 'event', 'post', 'promotion', 'guide', 'job')`
+      sql`${table.kind} IN ('listing', 'event', 'post', 'promotion', 'guide', 'job', 'property')`
     ),
     check(
       "old_addresses_not_itself_check",

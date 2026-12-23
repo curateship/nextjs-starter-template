@@ -20,9 +20,10 @@ type CalendarChoice = { label: string; href: string; newTab: boolean }
 /**
  * A button that opens a short list of calendar apps. Each choice is a plain
  * link: Google opens in a new tab, and the file or webcal address is handed
- * to the phone's or computer's own calendar app.
+ * to the phone's or computer's own calendar app. A property's open houses
+ * use it too.
  */
-function CalendarMenu({
+export function CalendarMenu({
   label,
   heading,
   choices,

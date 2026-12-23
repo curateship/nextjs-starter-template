@@ -1521,7 +1521,8 @@ export async function readDirectoryMap(
  */
 async function nearbyListings(
   siteId: string,
-  listingId: string,
+  /** The listing whose page this is, left out of its own row. Null when the page is not a listing's. */
+  listingId: string | null,
   coordinates: { latitude: number; longitude: number } | null,
   /** The listing's own neighbourhood category, or empty when it has none. */
   listingNeighbourhoodId: string,
@@ -1555,10 +1556,35 @@ async function nearbyListings(
   )
 }
 
+/**
+ * The places near something that is not a listing: a property (task
+ * real-estate/01, Part 25). The same rule as under a listing, so "nearby"
+ * means one thing on the site: four within a kilometre, closest first, topped
+ * up from the same neighbourhood. `neighbourhoodId` is one of the site's
+ * neighbourhood categories, or empty.
+ */
+export async function listingsNearSpot(
+  siteId: string,
+  coordinates: { latitude: number; longitude: number } | null,
+  neighbourhoodId: string,
+  database: CustomShellDb = db
+): Promise<PublicListingCard[]> {
+  const settings = await directorySettingsFor(siteId, database)
+  return nearbyListings(
+    siteId,
+    null,
+    coordinates,
+    settings.neighbourhoodCategoryId ? neighbourhoodId : "",
+    settings.featuredFirst,
+    settings.neighbourhoodCategoryId,
+    database
+  )
+}
+
 /** The pinned part: published listings inside the radius, closest first. */
 async function withinWalkingDistance(
   siteId: string,
-  listingId: string,
+  listingId: string | null,
   coordinates: { latitude: number; longitude: number },
   database: CustomShellDb
 ) {
@@ -1574,7 +1600,7 @@ async function withinWalkingDistance(
       .where(
         and(
           publishedOnSite(siteId),
-          ne(directoryListings.id, listingId),
+          listingId ? ne(directoryListings.id, listingId) : undefined,
           // A listing with no pin has a null distance, and `null <= 1` is null,
           // so this one line is also what keeps the unpinned ones out.
           sql`${distanceKm} <= ${NEARBY_LISTING_RADIUS_KM}`
@@ -1593,7 +1619,7 @@ async function withinWalkingDistance(
  */
 async function sameNeighbourhood(
   siteId: string,
-  listingId: string,
+  listingId: string | null,
   neighbourhoodId: string,
   alreadyShown: string[],
   wanted: number,
@@ -1617,7 +1643,7 @@ async function sameNeighbourhood(
     .where(
       and(
         publishedOnSite(siteId),
-        ne(directoryListings.id, listingId),
+        listingId ? ne(directoryListings.id, listingId) : undefined,
         alreadyShown.length
           ? notInArray(directoryListings.id, alreadyShown)
           : undefined,

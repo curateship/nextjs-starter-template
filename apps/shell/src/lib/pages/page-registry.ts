@@ -56,11 +56,24 @@ export function buildPageDescriptors(
     }
     byPath.set(declaration.path, file)
 
+    // Starting off is a setting an admin undoes. A page nobody may switch has
+    // no switch to undo it with, and `pageVisibility` would answer "everyone"
+    // for it anyway, so the declaration would say one thing and the site do
+    // another.
+    if (declaration.startsOff === true && declaration.canSwitchOff === false) {
+      throw new Error(
+        `${file} says the page at "${declaration.path}" starts switched off and can never be switched. A page that starts off has to be one an admin can switch on.`
+      )
+    }
+
     pages.push({
       path: declaration.path,
       name: declaration.name,
       summary: declaration.summary,
       canSwitchOff: declaration.canSwitchOff ?? true,
+      // Open from the first day unless the page says otherwise, which is what
+      // every page did before a page could say so.
+      startsOff: declaration.startsOff === true,
       layout: declaration.layout ?? "card",
       // Defaulted here rather than guessed from the file path: an app's pages
       // live in `src/routes` beside the shell's, so the path says nothing.

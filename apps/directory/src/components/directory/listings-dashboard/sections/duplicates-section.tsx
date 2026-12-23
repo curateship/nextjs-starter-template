@@ -261,6 +261,7 @@ function SideCard({ side, label, busy, onKeep }: { side: DuplicateSide; label: s
           <DetailRow label="Events" value={side.events.toLocaleString()} />
           <DetailRow label="Deals" value={side.deals.toLocaleString()} />
           <DetailRow label="Jobs" value={side.jobs.toLocaleString()} />
+          <DetailRow label="Properties" value={side.properties.toLocaleString()} />
           <DetailRow label="Added" value={formatDate(side.createdAt)} />
         </DetailRows>
         <div>

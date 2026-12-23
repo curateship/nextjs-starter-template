@@ -27,8 +27,10 @@ import { Route as JobsRouteImport } from './routes/jobs'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
+import { Route as PostAPropertyRouteImport } from './routes/post-a-property'
 import { Route as PostsRouteImport } from './routes/posts'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as RealEstateRouteImport } from './routes/real-estate'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReportUnwantedSignInRouteImport } from './routes/report-unwanted-sign-in'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -44,6 +46,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedChangelogRouteImport } from './routes/_authenticated/changelog'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedMyApplicationsRouteImport } from './routes/_authenticated/my-applications'
+import { Route as AuthenticatedMyEnquiriesRouteImport } from './routes/_authenticated/my-enquiries'
 import { Route as AuthenticatedMyListingsRouteImport } from './routes/_authenticated/my-listings'
 import { Route as AuthenticatedSavedListingsRouteImport } from './routes/_authenticated/saved-listings'
 import { Route as AuthenticatedWorkspacesRouteImport } from './routes/_authenticated/workspaces'
@@ -53,6 +56,7 @@ import { Route as ApiEventSeatRouteImport } from './routes/api/event-seat'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiListingUnfollowRouteImport } from './routes/api/listing-unfollow'
 import { Route as ApiMemberDealMailStopRouteImport } from './routes/api/member-deal-mail-stop'
+import { Route as ApiRealEstateMailStopRouteImport } from './routes/api/real-estate-mail-stop'
 import { Route as AwardsSlugRouteImport } from './routes/awards_.$slug'
 import { Route as DealsSlugRouteImport } from './routes/deals_.$slug'
 import { Route as DirectorySitemapsChunkRouteImport } from './routes/directory-sitemaps.$chunk'
@@ -65,6 +69,16 @@ import { Route as JobsSlugRouteImport } from './routes/jobs_.$slug'
 import { Route as PostSitemapsChunkRouteImport } from './routes/post-sitemaps.$chunk'
 import { Route as PostsSlugRouteImport } from './routes/posts_.$slug'
 import { Route as ProfileProfileIdRouteImport } from './routes/profile_.$profileId'
+import { Route as RealEstateSitemapsChunkRouteImport } from './routes/real-estate-sitemaps.$chunk'
+import { Route as RealEstateSlugRouteImport } from './routes/real-estate_.$slug'
+import { Route as RealEstateCompareRouteImport } from './routes/real-estate_.compare'
+import { Route as RealEstateKeepRouteImport } from './routes/real-estate_.keep'
+import { Route as RealEstateManageRouteImport } from './routes/real-estate_.manage'
+import { Route as RealEstateOpenHousesDoticsRouteImport } from './routes/real-estate_.open-houses[.]ics'
+import { Route as RealEstatePaidRouteImport } from './routes/real-estate_.paid'
+import { Route as RealEstatePricesRouteImport } from './routes/real-estate_.prices'
+import { Route as RealEstateSoldRouteImport } from './routes/real-estate_.sold'
+import { Route as RealEstateViewingRouteImport } from './routes/real-estate_.viewing'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminAiRouteImport } from './routes/_authenticated/admin/ai'
 import { Route as AuthenticatedAdminAiUsageRouteImport } from './routes/_authenticated/admin/ai-usage'
@@ -98,6 +112,7 @@ import { Route as AuthenticatedAdminPlansRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminPostsRouteImport } from './routes/_authenticated/admin/posts'
 import { Route as AuthenticatedAdminPromotionRequestsRouteImport } from './routes/_authenticated/admin/promotion-requests'
 import { Route as AuthenticatedAdminPromotionsRouteImport } from './routes/_authenticated/admin/promotions'
+import { Route as AuthenticatedAdminRealEstateRouteImport } from './routes/_authenticated/admin/real-estate'
 import { Route as AuthenticatedAdminReferralsRouteImport } from './routes/_authenticated/admin/referrals'
 import { Route as AuthenticatedAdminSegmentsRouteImport } from './routes/_authenticated/admin/segments'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
@@ -116,6 +131,9 @@ import { Route as EmbedListingListingIdRouteImport } from './routes/embed/listin
 import { Route as EventsSlugCalendarDoticsRouteImport } from './routes/events_.$slug.calendar[.]ics'
 import { Route as EventsShareImageSlugRouteImport } from './routes/events_.share-image.$slug'
 import { Route as GuidesShareImageSlugRouteImport } from './routes/guides_.share-image.$slug'
+import { Route as RealEstateSlugOpenHouseDoticsRouteImport } from './routes/real-estate_.$slug.open-house[.]ics'
+import { Route as RealEstateNeighbourhoodSlugRouteImport } from './routes/real-estate_.neighbourhood.$slug'
+import { Route as RealEstateShareImageSlugRouteImport } from './routes/real-estate_.share-image.$slug'
 import { Route as AuthenticatedAccountBillingSuccessRouteImport } from './routes/_authenticated/account/billing_.success'
 import { Route as AuthenticatedAdminNewsletterBroadcastIdRouteImport } from './routes/_authenticated/admin/newsletter_.$broadcastId'
 import { Route as AuthenticatedAdminPagesEditRouteImport } from './routes/_authenticated/admin/pages_.edit'
@@ -127,6 +145,7 @@ import { Route as ApiV1NotificationsStreamRouteImport } from './routes/api/v1/no
 import { Route as ApiV1TrafficViewRouteImport } from './routes/api/v1/traffic/view'
 import { Route as ApiV1JobsResumesApplicationIdRouteImport } from './routes/api/v1/jobs/resumes/$applicationId'
 import { Route as ApiV1MediaMediaIdFileRouteImport } from './routes/api/v1/media/$mediaId/file'
+import { Route as ApiV1RealEstateApplicationFilesFileIdRouteImport } from './routes/api/v1/real-estate/application-files/$fileId'
 import { Route as ApiV1CrmFilesMessageIdIndexRouteImport } from './routes/api/v1/crm/files/$messageId/$index'
 
 const IndexRoute = IndexRouteImport.update({
@@ -218,6 +237,11 @@ const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
   path: '/manifest.webmanifest',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PostAPropertyRoute = PostAPropertyRouteImport.update({
+  id: '/post-a-property',
+  path: '/post-a-property',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PostsRoute = PostsRouteImport.update({
   id: '/posts',
   path: '/posts',
@@ -226,6 +250,11 @@ const PostsRoute = PostsRouteImport.update({
 const PricingRoute = PricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealEstateRoute = RealEstateRouteImport.update({
+  id: '/real-estate',
+  path: '/real-estate',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterRoute = RegisterRouteImport.update({
@@ -304,6 +333,12 @@ const AuthenticatedMyApplicationsRoute =
     path: '/my-applications',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedMyEnquiriesRoute =
+  AuthenticatedMyEnquiriesRouteImport.update({
+    id: '/my-enquiries',
+    path: '/my-enquiries',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedMyListingsRoute = AuthenticatedMyListingsRouteImport.update({
   id: '/my-listings',
   path: '/my-listings',
@@ -349,6 +384,11 @@ const ApiListingUnfollowRoute = ApiListingUnfollowRouteImport.update({
 const ApiMemberDealMailStopRoute = ApiMemberDealMailStopRouteImport.update({
   id: '/api/member-deal-mail-stop',
   path: '/api/member-deal-mail-stop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRealEstateMailStopRoute = ApiRealEstateMailStopRouteImport.update({
+  id: '/api/real-estate-mail-stop',
+  path: '/api/real-estate-mail-stop',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AwardsSlugRoute = AwardsSlugRouteImport.update({
@@ -409,6 +449,57 @@ const PostsSlugRoute = PostsSlugRouteImport.update({
 const ProfileProfileIdRoute = ProfileProfileIdRouteImport.update({
   id: '/profile_/$profileId',
   path: '/profile/$profileId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealEstateSitemapsChunkRoute = RealEstateSitemapsChunkRouteImport.update({
+  id: '/real-estate-sitemaps/$chunk',
+  path: '/real-estate-sitemaps/$chunk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealEstateSlugRoute = RealEstateSlugRouteImport.update({
+  id: '/real-estate_/$slug',
+  path: '/real-estate/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealEstateCompareRoute = RealEstateCompareRouteImport.update({
+  id: '/real-estate_/compare',
+  path: '/real-estate/compare',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealEstateKeepRoute = RealEstateKeepRouteImport.update({
+  id: '/real-estate_/keep',
+  path: '/real-estate/keep',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealEstateManageRoute = RealEstateManageRouteImport.update({
+  id: '/real-estate_/manage',
+  path: '/real-estate/manage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealEstateOpenHousesDoticsRoute =
+  RealEstateOpenHousesDoticsRouteImport.update({
+    id: '/real-estate_/open-houses.ics',
+    path: '/real-estate/open-houses.ics',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const RealEstatePaidRoute = RealEstatePaidRouteImport.update({
+  id: '/real-estate_/paid',
+  path: '/real-estate/paid',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealEstatePricesRoute = RealEstatePricesRouteImport.update({
+  id: '/real-estate_/prices',
+  path: '/real-estate/prices',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealEstateSoldRoute = RealEstateSoldRouteImport.update({
+  id: '/real-estate_/sold',
+  path: '/real-estate/sold',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealEstateViewingRoute = RealEstateViewingRouteImport.update({
+  id: '/real-estate_/viewing',
+  path: '/real-estate/viewing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
@@ -601,6 +692,12 @@ const AuthenticatedAdminPromotionsRoute =
     path: '/promotions',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminRealEstateRoute =
+  AuthenticatedAdminRealEstateRouteImport.update({
+    id: '/real-estate',
+    path: '/real-estate',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminReferralsRoute =
   AuthenticatedAdminReferralsRouteImport.update({
     id: '/referrals',
@@ -698,6 +795,24 @@ const GuidesShareImageSlugRoute = GuidesShareImageSlugRouteImport.update({
   path: '/guides/share-image/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RealEstateSlugOpenHouseDoticsRoute =
+  RealEstateSlugOpenHouseDoticsRouteImport.update({
+    id: '/open-house.ics',
+    path: '/open-house.ics',
+    getParentRoute: () => RealEstateSlugRoute,
+  } as any)
+const RealEstateNeighbourhoodSlugRoute =
+  RealEstateNeighbourhoodSlugRouteImport.update({
+    id: '/real-estate_/neighbourhood/$slug',
+    path: '/real-estate/neighbourhood/$slug',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const RealEstateShareImageSlugRoute =
+  RealEstateShareImageSlugRouteImport.update({
+    id: '/real-estate_/share-image/$slug',
+    path: '/real-estate/share-image/$slug',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedAccountBillingSuccessRoute =
   AuthenticatedAccountBillingSuccessRouteImport.update({
     id: '/billing_/success',
@@ -760,6 +875,12 @@ const ApiV1MediaMediaIdFileRoute = ApiV1MediaMediaIdFileRouteImport.update({
   path: '/api/v1/media/$mediaId/file',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1RealEstateApplicationFilesFileIdRoute =
+  ApiV1RealEstateApplicationFilesFileIdRouteImport.update({
+    id: '/api/v1/real-estate/application-files/$fileId',
+    path: '/api/v1/real-estate/application-files/$fileId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1CrmFilesMessageIdIndexRoute =
   ApiV1CrmFilesMessageIdIndexRouteImport.update({
     id: '/api/v1/crm/files/$messageId/$index',
@@ -785,8 +906,10 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/post-a-property': typeof PostAPropertyRoute
   '/posts': typeof PostsRoute
   '/pricing': typeof PricingRoute
+  '/real-estate': typeof RealEstateRoute
   '/register': typeof RegisterRoute
   '/report-unwanted-sign-in': typeof ReportUnwantedSignInRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -802,6 +925,7 @@ export interface FileRoutesByFullPath {
   '/changelog': typeof AuthenticatedChangelogRoute
   '/home': typeof AuthenticatedHomeRoute
   '/my-applications': typeof AuthenticatedMyApplicationsRoute
+  '/my-enquiries': typeof AuthenticatedMyEnquiriesRoute
   '/my-listings': typeof AuthenticatedMyListingsRoute
   '/saved-listings': typeof AuthenticatedSavedListingsRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
@@ -811,6 +935,7 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/api/listing-unfollow': typeof ApiListingUnfollowRoute
   '/api/member-deal-mail-stop': typeof ApiMemberDealMailStopRoute
+  '/api/real-estate-mail-stop': typeof ApiRealEstateMailStopRoute
   '/awards/$slug': typeof AwardsSlugRouteWithChildren
   '/deals/$slug': typeof DealsSlugRoute
   '/directory-sitemaps/$chunk': typeof DirectorySitemapsChunkRoute
@@ -823,6 +948,16 @@ export interface FileRoutesByFullPath {
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts/$slug': typeof PostsSlugRoute
   '/profile/$profileId': typeof ProfileProfileIdRoute
+  '/real-estate-sitemaps/$chunk': typeof RealEstateSitemapsChunkRoute
+  '/real-estate/$slug': typeof RealEstateSlugRouteWithChildren
+  '/real-estate/compare': typeof RealEstateCompareRoute
+  '/real-estate/keep': typeof RealEstateKeepRoute
+  '/real-estate/manage': typeof RealEstateManageRoute
+  '/real-estate/open-houses.ics': typeof RealEstateOpenHousesDoticsRoute
+  '/real-estate/paid': typeof RealEstatePaidRoute
+  '/real-estate/prices': typeof RealEstatePricesRoute
+  '/real-estate/sold': typeof RealEstateSoldRoute
+  '/real-estate/viewing': typeof RealEstateViewingRoute
   '/admin/ai': typeof AuthenticatedAdminAiRoute
   '/admin/ai-usage': typeof AuthenticatedAdminAiUsageRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
@@ -855,6 +990,7 @@ export interface FileRoutesByFullPath {
   '/admin/posts': typeof AuthenticatedAdminPostsRoute
   '/admin/promotion-requests': typeof AuthenticatedAdminPromotionRequestsRoute
   '/admin/promotions': typeof AuthenticatedAdminPromotionsRoute
+  '/admin/real-estate': typeof AuthenticatedAdminRealEstateRoute
   '/admin/referrals': typeof AuthenticatedAdminReferralsRoute
   '/admin/segments': typeof AuthenticatedAdminSegmentsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRouteWithChildren
@@ -873,6 +1009,9 @@ export interface FileRoutesByFullPath {
   '/events/$slug/calendar.ics': typeof EventsSlugCalendarDoticsRoute
   '/events/share-image/$slug': typeof EventsShareImageSlugRoute
   '/guides/share-image/$slug': typeof GuidesShareImageSlugRoute
+  '/real-estate/$slug/open-house.ics': typeof RealEstateSlugOpenHouseDoticsRoute
+  '/real-estate/neighbourhood/$slug': typeof RealEstateNeighbourhoodSlugRoute
+  '/real-estate/share-image/$slug': typeof RealEstateShareImageSlugRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/account/billing/success': typeof AuthenticatedAccountBillingSuccessRoute
   '/admin/newsletter/$broadcastId': typeof AuthenticatedAdminNewsletterBroadcastIdRoute
@@ -885,6 +1024,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/traffic/view': typeof ApiV1TrafficViewRoute
   '/api/v1/jobs/resumes/$applicationId': typeof ApiV1JobsResumesApplicationIdRoute
   '/api/v1/media/$mediaId/file': typeof ApiV1MediaMediaIdFileRoute
+  '/api/v1/real-estate/application-files/$fileId': typeof ApiV1RealEstateApplicationFilesFileIdRoute
   '/api/v1/crm/files/$messageId/$index': typeof ApiV1CrmFilesMessageIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -905,8 +1045,10 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/post-a-property': typeof PostAPropertyRoute
   '/posts': typeof PostsRoute
   '/pricing': typeof PricingRoute
+  '/real-estate': typeof RealEstateRoute
   '/register': typeof RegisterRoute
   '/report-unwanted-sign-in': typeof ReportUnwantedSignInRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -921,6 +1063,7 @@ export interface FileRoutesByTo {
   '/changelog': typeof AuthenticatedChangelogRoute
   '/home': typeof AuthenticatedHomeRoute
   '/my-applications': typeof AuthenticatedMyApplicationsRoute
+  '/my-enquiries': typeof AuthenticatedMyEnquiriesRoute
   '/my-listings': typeof AuthenticatedMyListingsRoute
   '/saved-listings': typeof AuthenticatedSavedListingsRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
@@ -930,6 +1073,7 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/api/listing-unfollow': typeof ApiListingUnfollowRoute
   '/api/member-deal-mail-stop': typeof ApiMemberDealMailStopRoute
+  '/api/real-estate-mail-stop': typeof ApiRealEstateMailStopRoute
   '/awards/$slug': typeof AwardsSlugRouteWithChildren
   '/deals/$slug': typeof DealsSlugRoute
   '/directory-sitemaps/$chunk': typeof DirectorySitemapsChunkRoute
@@ -942,6 +1086,16 @@ export interface FileRoutesByTo {
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts/$slug': typeof PostsSlugRoute
   '/profile/$profileId': typeof ProfileProfileIdRoute
+  '/real-estate-sitemaps/$chunk': typeof RealEstateSitemapsChunkRoute
+  '/real-estate/$slug': typeof RealEstateSlugRouteWithChildren
+  '/real-estate/compare': typeof RealEstateCompareRoute
+  '/real-estate/keep': typeof RealEstateKeepRoute
+  '/real-estate/manage': typeof RealEstateManageRoute
+  '/real-estate/open-houses.ics': typeof RealEstateOpenHousesDoticsRoute
+  '/real-estate/paid': typeof RealEstatePaidRoute
+  '/real-estate/prices': typeof RealEstatePricesRoute
+  '/real-estate/sold': typeof RealEstateSoldRoute
+  '/real-estate/viewing': typeof RealEstateViewingRoute
   '/admin/ai': typeof AuthenticatedAdminAiRoute
   '/admin/ai-usage': typeof AuthenticatedAdminAiUsageRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
@@ -974,6 +1128,7 @@ export interface FileRoutesByTo {
   '/admin/posts': typeof AuthenticatedAdminPostsRoute
   '/admin/promotion-requests': typeof AuthenticatedAdminPromotionRequestsRoute
   '/admin/promotions': typeof AuthenticatedAdminPromotionsRoute
+  '/admin/real-estate': typeof AuthenticatedAdminRealEstateRoute
   '/admin/referrals': typeof AuthenticatedAdminReferralsRoute
   '/admin/segments': typeof AuthenticatedAdminSegmentsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRouteWithChildren
@@ -992,6 +1147,9 @@ export interface FileRoutesByTo {
   '/events/$slug/calendar.ics': typeof EventsSlugCalendarDoticsRoute
   '/events/share-image/$slug': typeof EventsShareImageSlugRoute
   '/guides/share-image/$slug': typeof GuidesShareImageSlugRoute
+  '/real-estate/$slug/open-house.ics': typeof RealEstateSlugOpenHouseDoticsRoute
+  '/real-estate/neighbourhood/$slug': typeof RealEstateNeighbourhoodSlugRoute
+  '/real-estate/share-image/$slug': typeof RealEstateShareImageSlugRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/account/billing/success': typeof AuthenticatedAccountBillingSuccessRoute
   '/admin/newsletter/$broadcastId': typeof AuthenticatedAdminNewsletterBroadcastIdRoute
@@ -1004,6 +1162,7 @@ export interface FileRoutesByTo {
   '/api/v1/traffic/view': typeof ApiV1TrafficViewRoute
   '/api/v1/jobs/resumes/$applicationId': typeof ApiV1JobsResumesApplicationIdRoute
   '/api/v1/media/$mediaId/file': typeof ApiV1MediaMediaIdFileRoute
+  '/api/v1/real-estate/application-files/$fileId': typeof ApiV1RealEstateApplicationFilesFileIdRoute
   '/api/v1/crm/files/$messageId/$index': typeof ApiV1CrmFilesMessageIdIndexRoute
 }
 export interface FileRoutesById {
@@ -1026,8 +1185,10 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/maintenance': typeof MaintenanceRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/post-a-property': typeof PostAPropertyRoute
   '/posts': typeof PostsRoute
   '/pricing': typeof PricingRoute
+  '/real-estate': typeof RealEstateRoute
   '/register': typeof RegisterRoute
   '/report-unwanted-sign-in': typeof ReportUnwantedSignInRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -1043,6 +1204,7 @@ export interface FileRoutesById {
   '/_authenticated/changelog': typeof AuthenticatedChangelogRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/my-applications': typeof AuthenticatedMyApplicationsRoute
+  '/_authenticated/my-enquiries': typeof AuthenticatedMyEnquiriesRoute
   '/_authenticated/my-listings': typeof AuthenticatedMyListingsRoute
   '/_authenticated/saved-listings': typeof AuthenticatedSavedListingsRoute
   '/_authenticated/workspaces': typeof AuthenticatedWorkspacesRoute
@@ -1052,6 +1214,7 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/api/listing-unfollow': typeof ApiListingUnfollowRoute
   '/api/member-deal-mail-stop': typeof ApiMemberDealMailStopRoute
+  '/api/real-estate-mail-stop': typeof ApiRealEstateMailStopRoute
   '/awards_/$slug': typeof AwardsSlugRouteWithChildren
   '/deals_/$slug': typeof DealsSlugRoute
   '/directory-sitemaps/$chunk': typeof DirectorySitemapsChunkRoute
@@ -1064,6 +1227,16 @@ export interface FileRoutesById {
   '/post-sitemaps/$chunk': typeof PostSitemapsChunkRoute
   '/posts_/$slug': typeof PostsSlugRoute
   '/profile_/$profileId': typeof ProfileProfileIdRoute
+  '/real-estate-sitemaps/$chunk': typeof RealEstateSitemapsChunkRoute
+  '/real-estate_/$slug': typeof RealEstateSlugRouteWithChildren
+  '/real-estate_/compare': typeof RealEstateCompareRoute
+  '/real-estate_/keep': typeof RealEstateKeepRoute
+  '/real-estate_/manage': typeof RealEstateManageRoute
+  '/real-estate_/open-houses.ics': typeof RealEstateOpenHousesDoticsRoute
+  '/real-estate_/paid': typeof RealEstatePaidRoute
+  '/real-estate_/prices': typeof RealEstatePricesRoute
+  '/real-estate_/sold': typeof RealEstateSoldRoute
+  '/real-estate_/viewing': typeof RealEstateViewingRoute
   '/_authenticated/admin/ai': typeof AuthenticatedAdminAiRoute
   '/_authenticated/admin/ai-usage': typeof AuthenticatedAdminAiUsageRoute
   '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
@@ -1096,6 +1269,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/posts': typeof AuthenticatedAdminPostsRoute
   '/_authenticated/admin/promotion-requests': typeof AuthenticatedAdminPromotionRequestsRoute
   '/_authenticated/admin/promotions': typeof AuthenticatedAdminPromotionsRoute
+  '/_authenticated/admin/real-estate': typeof AuthenticatedAdminRealEstateRoute
   '/_authenticated/admin/referrals': typeof AuthenticatedAdminReferralsRoute
   '/_authenticated/admin/segments': typeof AuthenticatedAdminSegmentsRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRouteWithChildren
@@ -1114,6 +1288,9 @@ export interface FileRoutesById {
   '/events_/$slug/calendar.ics': typeof EventsSlugCalendarDoticsRoute
   '/events_/share-image/$slug': typeof EventsShareImageSlugRoute
   '/guides_/share-image/$slug': typeof GuidesShareImageSlugRoute
+  '/real-estate_/$slug/open-house.ics': typeof RealEstateSlugOpenHouseDoticsRoute
+  '/real-estate_/neighbourhood/$slug': typeof RealEstateNeighbourhoodSlugRoute
+  '/real-estate_/share-image/$slug': typeof RealEstateShareImageSlugRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/account/billing_/success': typeof AuthenticatedAccountBillingSuccessRoute
   '/_authenticated/admin/newsletter_/$broadcastId': typeof AuthenticatedAdminNewsletterBroadcastIdRoute
@@ -1126,6 +1303,7 @@ export interface FileRoutesById {
   '/api/v1/traffic/view': typeof ApiV1TrafficViewRoute
   '/api/v1/jobs/resumes/$applicationId': typeof ApiV1JobsResumesApplicationIdRoute
   '/api/v1/media/$mediaId/file': typeof ApiV1MediaMediaIdFileRoute
+  '/api/v1/real-estate/application-files/$fileId': typeof ApiV1RealEstateApplicationFilesFileIdRoute
   '/api/v1/crm/files/$messageId/$index': typeof ApiV1CrmFilesMessageIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -1148,8 +1326,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/maintenance'
     | '/manifest.webmanifest'
+    | '/post-a-property'
     | '/posts'
     | '/pricing'
+    | '/real-estate'
     | '/register'
     | '/report-unwanted-sign-in'
     | '/reset-password'
@@ -1165,6 +1345,7 @@ export interface FileRouteTypes {
     | '/changelog'
     | '/home'
     | '/my-applications'
+    | '/my-enquiries'
     | '/my-listings'
     | '/saved-listings'
     | '/workspaces'
@@ -1174,6 +1355,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/listing-unfollow'
     | '/api/member-deal-mail-stop'
+    | '/api/real-estate-mail-stop'
     | '/awards/$slug'
     | '/deals/$slug'
     | '/directory-sitemaps/$chunk'
@@ -1186,6 +1368,16 @@ export interface FileRouteTypes {
     | '/post-sitemaps/$chunk'
     | '/posts/$slug'
     | '/profile/$profileId'
+    | '/real-estate-sitemaps/$chunk'
+    | '/real-estate/$slug'
+    | '/real-estate/compare'
+    | '/real-estate/keep'
+    | '/real-estate/manage'
+    | '/real-estate/open-houses.ics'
+    | '/real-estate/paid'
+    | '/real-estate/prices'
+    | '/real-estate/sold'
+    | '/real-estate/viewing'
     | '/admin/ai'
     | '/admin/ai-usage'
     | '/admin/analytics'
@@ -1218,6 +1410,7 @@ export interface FileRouteTypes {
     | '/admin/posts'
     | '/admin/promotion-requests'
     | '/admin/promotions'
+    | '/admin/real-estate'
     | '/admin/referrals'
     | '/admin/segments'
     | '/admin/settings'
@@ -1236,6 +1429,9 @@ export interface FileRouteTypes {
     | '/events/$slug/calendar.ics'
     | '/events/share-image/$slug'
     | '/guides/share-image/$slug'
+    | '/real-estate/$slug/open-house.ics'
+    | '/real-estate/neighbourhood/$slug'
+    | '/real-estate/share-image/$slug'
     | '/admin/'
     | '/account/billing/success'
     | '/admin/newsletter/$broadcastId'
@@ -1248,6 +1444,7 @@ export interface FileRouteTypes {
     | '/api/v1/traffic/view'
     | '/api/v1/jobs/resumes/$applicationId'
     | '/api/v1/media/$mediaId/file'
+    | '/api/v1/real-estate/application-files/$fileId'
     | '/api/v1/crm/files/$messageId/$index'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -1268,8 +1465,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/maintenance'
     | '/manifest.webmanifest'
+    | '/post-a-property'
     | '/posts'
     | '/pricing'
+    | '/real-estate'
     | '/register'
     | '/report-unwanted-sign-in'
     | '/reset-password'
@@ -1284,6 +1483,7 @@ export interface FileRouteTypes {
     | '/changelog'
     | '/home'
     | '/my-applications'
+    | '/my-enquiries'
     | '/my-listings'
     | '/saved-listings'
     | '/workspaces'
@@ -1293,6 +1493,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/listing-unfollow'
     | '/api/member-deal-mail-stop'
+    | '/api/real-estate-mail-stop'
     | '/awards/$slug'
     | '/deals/$slug'
     | '/directory-sitemaps/$chunk'
@@ -1305,6 +1506,16 @@ export interface FileRouteTypes {
     | '/post-sitemaps/$chunk'
     | '/posts/$slug'
     | '/profile/$profileId'
+    | '/real-estate-sitemaps/$chunk'
+    | '/real-estate/$slug'
+    | '/real-estate/compare'
+    | '/real-estate/keep'
+    | '/real-estate/manage'
+    | '/real-estate/open-houses.ics'
+    | '/real-estate/paid'
+    | '/real-estate/prices'
+    | '/real-estate/sold'
+    | '/real-estate/viewing'
     | '/admin/ai'
     | '/admin/ai-usage'
     | '/admin/analytics'
@@ -1337,6 +1548,7 @@ export interface FileRouteTypes {
     | '/admin/posts'
     | '/admin/promotion-requests'
     | '/admin/promotions'
+    | '/admin/real-estate'
     | '/admin/referrals'
     | '/admin/segments'
     | '/admin/settings'
@@ -1355,6 +1567,9 @@ export interface FileRouteTypes {
     | '/events/$slug/calendar.ics'
     | '/events/share-image/$slug'
     | '/guides/share-image/$slug'
+    | '/real-estate/$slug/open-house.ics'
+    | '/real-estate/neighbourhood/$slug'
+    | '/real-estate/share-image/$slug'
     | '/admin'
     | '/account/billing/success'
     | '/admin/newsletter/$broadcastId'
@@ -1367,6 +1582,7 @@ export interface FileRouteTypes {
     | '/api/v1/traffic/view'
     | '/api/v1/jobs/resumes/$applicationId'
     | '/api/v1/media/$mediaId/file'
+    | '/api/v1/real-estate/application-files/$fileId'
     | '/api/v1/crm/files/$messageId/$index'
   id:
     | '__root__'
@@ -1388,8 +1604,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/maintenance'
     | '/manifest.webmanifest'
+    | '/post-a-property'
     | '/posts'
     | '/pricing'
+    | '/real-estate'
     | '/register'
     | '/report-unwanted-sign-in'
     | '/reset-password'
@@ -1405,6 +1623,7 @@ export interface FileRouteTypes {
     | '/_authenticated/changelog'
     | '/_authenticated/home'
     | '/_authenticated/my-applications'
+    | '/_authenticated/my-enquiries'
     | '/_authenticated/my-listings'
     | '/_authenticated/saved-listings'
     | '/_authenticated/workspaces'
@@ -1414,6 +1633,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/listing-unfollow'
     | '/api/member-deal-mail-stop'
+    | '/api/real-estate-mail-stop'
     | '/awards_/$slug'
     | '/deals_/$slug'
     | '/directory-sitemaps/$chunk'
@@ -1426,6 +1646,16 @@ export interface FileRouteTypes {
     | '/post-sitemaps/$chunk'
     | '/posts_/$slug'
     | '/profile_/$profileId'
+    | '/real-estate-sitemaps/$chunk'
+    | '/real-estate_/$slug'
+    | '/real-estate_/compare'
+    | '/real-estate_/keep'
+    | '/real-estate_/manage'
+    | '/real-estate_/open-houses.ics'
+    | '/real-estate_/paid'
+    | '/real-estate_/prices'
+    | '/real-estate_/sold'
+    | '/real-estate_/viewing'
     | '/_authenticated/admin/ai'
     | '/_authenticated/admin/ai-usage'
     | '/_authenticated/admin/analytics'
@@ -1458,6 +1688,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/posts'
     | '/_authenticated/admin/promotion-requests'
     | '/_authenticated/admin/promotions'
+    | '/_authenticated/admin/real-estate'
     | '/_authenticated/admin/referrals'
     | '/_authenticated/admin/segments'
     | '/_authenticated/admin/settings'
@@ -1476,6 +1707,9 @@ export interface FileRouteTypes {
     | '/events_/$slug/calendar.ics'
     | '/events_/share-image/$slug'
     | '/guides_/share-image/$slug'
+    | '/real-estate_/$slug/open-house.ics'
+    | '/real-estate_/neighbourhood/$slug'
+    | '/real-estate_/share-image/$slug'
     | '/_authenticated/admin/'
     | '/_authenticated/account/billing_/success'
     | '/_authenticated/admin/newsletter_/$broadcastId'
@@ -1488,6 +1722,7 @@ export interface FileRouteTypes {
     | '/api/v1/traffic/view'
     | '/api/v1/jobs/resumes/$applicationId'
     | '/api/v1/media/$mediaId/file'
+    | '/api/v1/real-estate/application-files/$fileId'
     | '/api/v1/crm/files/$messageId/$index'
   fileRoutesById: FileRoutesById
 }
@@ -1510,8 +1745,10 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MaintenanceRoute: typeof MaintenanceRoute
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
+  PostAPropertyRoute: typeof PostAPropertyRoute
   PostsRoute: typeof PostsRoute
   PricingRoute: typeof PricingRoute
+  RealEstateRoute: typeof RealEstateRoute
   RegisterRoute: typeof RegisterRoute
   ReportUnwantedSignInRoute: typeof ReportUnwantedSignInRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -1528,6 +1765,7 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   ApiListingUnfollowRoute: typeof ApiListingUnfollowRoute
   ApiMemberDealMailStopRoute: typeof ApiMemberDealMailStopRoute
+  ApiRealEstateMailStopRoute: typeof ApiRealEstateMailStopRoute
   AwardsSlugRoute: typeof AwardsSlugRouteWithChildren
   DealsSlugRoute: typeof DealsSlugRoute
   DirectorySitemapsChunkRoute: typeof DirectorySitemapsChunkRoute
@@ -1540,6 +1778,16 @@ export interface RootRouteChildren {
   PostSitemapsChunkRoute: typeof PostSitemapsChunkRoute
   PostsSlugRoute: typeof PostsSlugRoute
   ProfileProfileIdRoute: typeof ProfileProfileIdRoute
+  RealEstateSitemapsChunkRoute: typeof RealEstateSitemapsChunkRoute
+  RealEstateSlugRoute: typeof RealEstateSlugRouteWithChildren
+  RealEstateCompareRoute: typeof RealEstateCompareRoute
+  RealEstateKeepRoute: typeof RealEstateKeepRoute
+  RealEstateManageRoute: typeof RealEstateManageRoute
+  RealEstateOpenHousesDoticsRoute: typeof RealEstateOpenHousesDoticsRoute
+  RealEstatePaidRoute: typeof RealEstatePaidRoute
+  RealEstatePricesRoute: typeof RealEstatePricesRoute
+  RealEstateSoldRoute: typeof RealEstateSoldRoute
+  RealEstateViewingRoute: typeof RealEstateViewingRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
   ApiWebhooksResendRoute: typeof ApiWebhooksResendRoute
   ApiWebhooksStripeRoute: typeof ApiWebhooksStripeRoute
@@ -1549,12 +1797,15 @@ export interface RootRouteChildren {
   EmbedListingListingIdRoute: typeof EmbedListingListingIdRoute
   EventsShareImageSlugRoute: typeof EventsShareImageSlugRoute
   GuidesShareImageSlugRoute: typeof GuidesShareImageSlugRoute
+  RealEstateNeighbourhoodSlugRoute: typeof RealEstateNeighbourhoodSlugRoute
+  RealEstateShareImageSlugRoute: typeof RealEstateShareImageSlugRoute
   ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
   ApiV1MediaResizedRoute: typeof ApiV1MediaResizedRoute
   ApiV1NotificationsStreamRoute: typeof ApiV1NotificationsStreamRoute
   ApiV1TrafficViewRoute: typeof ApiV1TrafficViewRoute
   ApiV1JobsResumesApplicationIdRoute: typeof ApiV1JobsResumesApplicationIdRoute
   ApiV1MediaMediaIdFileRoute: typeof ApiV1MediaMediaIdFileRoute
+  ApiV1RealEstateApplicationFilesFileIdRoute: typeof ApiV1RealEstateApplicationFilesFileIdRoute
   ApiV1CrmFilesMessageIdIndexRoute: typeof ApiV1CrmFilesMessageIdIndexRoute
 }
 
@@ -1686,6 +1937,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ManifestDotwebmanifestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/post-a-property': {
+      id: '/post-a-property'
+      path: '/post-a-property'
+      fullPath: '/post-a-property'
+      preLoaderRoute: typeof PostAPropertyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/posts': {
       id: '/posts'
       path: '/posts'
@@ -1698,6 +1956,13 @@ declare module '@tanstack/react-router' {
       path: '/pricing'
       fullPath: '/pricing'
       preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-estate': {
+      id: '/real-estate'
+      path: '/real-estate'
+      fullPath: '/real-estate'
+      preLoaderRoute: typeof RealEstateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register': {
@@ -1805,6 +2070,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMyApplicationsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/my-enquiries': {
+      id: '/_authenticated/my-enquiries'
+      path: '/my-enquiries'
+      fullPath: '/my-enquiries'
+      preLoaderRoute: typeof AuthenticatedMyEnquiriesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/my-listings': {
       id: '/_authenticated/my-listings'
       path: '/my-listings'
@@ -1866,6 +2138,13 @@ declare module '@tanstack/react-router' {
       path: '/api/member-deal-mail-stop'
       fullPath: '/api/member-deal-mail-stop'
       preLoaderRoute: typeof ApiMemberDealMailStopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/real-estate-mail-stop': {
+      id: '/api/real-estate-mail-stop'
+      path: '/api/real-estate-mail-stop'
+      fullPath: '/api/real-estate-mail-stop'
+      preLoaderRoute: typeof ApiRealEstateMailStopRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/awards_/$slug': {
@@ -1950,6 +2229,76 @@ declare module '@tanstack/react-router' {
       path: '/profile/$profileId'
       fullPath: '/profile/$profileId'
       preLoaderRoute: typeof ProfileProfileIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-estate-sitemaps/$chunk': {
+      id: '/real-estate-sitemaps/$chunk'
+      path: '/real-estate-sitemaps/$chunk'
+      fullPath: '/real-estate-sitemaps/$chunk'
+      preLoaderRoute: typeof RealEstateSitemapsChunkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-estate_/$slug': {
+      id: '/real-estate_/$slug'
+      path: '/real-estate/$slug'
+      fullPath: '/real-estate/$slug'
+      preLoaderRoute: typeof RealEstateSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-estate_/compare': {
+      id: '/real-estate_/compare'
+      path: '/real-estate/compare'
+      fullPath: '/real-estate/compare'
+      preLoaderRoute: typeof RealEstateCompareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-estate_/keep': {
+      id: '/real-estate_/keep'
+      path: '/real-estate/keep'
+      fullPath: '/real-estate/keep'
+      preLoaderRoute: typeof RealEstateKeepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-estate_/manage': {
+      id: '/real-estate_/manage'
+      path: '/real-estate/manage'
+      fullPath: '/real-estate/manage'
+      preLoaderRoute: typeof RealEstateManageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-estate_/open-houses.ics': {
+      id: '/real-estate_/open-houses.ics'
+      path: '/real-estate/open-houses.ics'
+      fullPath: '/real-estate/open-houses.ics'
+      preLoaderRoute: typeof RealEstateOpenHousesDoticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-estate_/paid': {
+      id: '/real-estate_/paid'
+      path: '/real-estate/paid'
+      fullPath: '/real-estate/paid'
+      preLoaderRoute: typeof RealEstatePaidRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-estate_/prices': {
+      id: '/real-estate_/prices'
+      path: '/real-estate/prices'
+      fullPath: '/real-estate/prices'
+      preLoaderRoute: typeof RealEstatePricesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-estate_/sold': {
+      id: '/real-estate_/sold'
+      path: '/real-estate/sold'
+      fullPath: '/real-estate/sold'
+      preLoaderRoute: typeof RealEstateSoldRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-estate_/viewing': {
+      id: '/real-estate_/viewing'
+      path: '/real-estate/viewing'
+      fullPath: '/real-estate/viewing'
+      preLoaderRoute: typeof RealEstateViewingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
@@ -2183,6 +2532,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPromotionsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/real-estate': {
+      id: '/_authenticated/admin/real-estate'
+      path: '/real-estate'
+      fullPath: '/admin/real-estate'
+      preLoaderRoute: typeof AuthenticatedAdminRealEstateRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/referrals': {
       id: '/_authenticated/admin/referrals'
       path: '/referrals'
@@ -2309,6 +2665,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuidesShareImageSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/real-estate_/$slug/open-house.ics': {
+      id: '/real-estate_/$slug/open-house.ics'
+      path: '/open-house.ics'
+      fullPath: '/real-estate/$slug/open-house.ics'
+      preLoaderRoute: typeof RealEstateSlugOpenHouseDoticsRouteImport
+      parentRoute: typeof RealEstateSlugRoute
+    }
+    '/real-estate_/neighbourhood/$slug': {
+      id: '/real-estate_/neighbourhood/$slug'
+      path: '/real-estate/neighbourhood/$slug'
+      fullPath: '/real-estate/neighbourhood/$slug'
+      preLoaderRoute: typeof RealEstateNeighbourhoodSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/real-estate_/share-image/$slug': {
+      id: '/real-estate_/share-image/$slug'
+      path: '/real-estate/share-image/$slug'
+      fullPath: '/real-estate/share-image/$slug'
+      preLoaderRoute: typeof RealEstateShareImageSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/account/billing_/success': {
       id: '/_authenticated/account/billing_/success'
       path: '/billing/success'
@@ -2386,6 +2763,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1MediaMediaIdFileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/real-estate/application-files/$fileId': {
+      id: '/api/v1/real-estate/application-files/$fileId'
+      path: '/api/v1/real-estate/application-files/$fileId'
+      fullPath: '/api/v1/real-estate/application-files/$fileId'
+      preLoaderRoute: typeof ApiV1RealEstateApplicationFilesFileIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/crm/files/$messageId/$index': {
       id: '/api/v1/crm/files/$messageId/$index'
       path: '/api/v1/crm/files/$messageId/$index'
@@ -2455,6 +2839,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminPostsRoute: typeof AuthenticatedAdminPostsRoute
   AuthenticatedAdminPromotionRequestsRoute: typeof AuthenticatedAdminPromotionRequestsRoute
   AuthenticatedAdminPromotionsRoute: typeof AuthenticatedAdminPromotionsRoute
+  AuthenticatedAdminRealEstateRoute: typeof AuthenticatedAdminRealEstateRoute
   AuthenticatedAdminReferralsRoute: typeof AuthenticatedAdminReferralsRoute
   AuthenticatedAdminSegmentsRoute: typeof AuthenticatedAdminSegmentsRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRouteWithChildren
@@ -2505,6 +2890,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminPromotionRequestsRoute:
     AuthenticatedAdminPromotionRequestsRoute,
   AuthenticatedAdminPromotionsRoute: AuthenticatedAdminPromotionsRoute,
+  AuthenticatedAdminRealEstateRoute: AuthenticatedAdminRealEstateRoute,
   AuthenticatedAdminReferralsRoute: AuthenticatedAdminReferralsRoute,
   AuthenticatedAdminSegmentsRoute: AuthenticatedAdminSegmentsRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRouteWithChildren,
@@ -2528,6 +2914,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedChangelogRoute: typeof AuthenticatedChangelogRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedMyApplicationsRoute: typeof AuthenticatedMyApplicationsRoute
+  AuthenticatedMyEnquiriesRoute: typeof AuthenticatedMyEnquiriesRoute
   AuthenticatedMyListingsRoute: typeof AuthenticatedMyListingsRoute
   AuthenticatedSavedListingsRoute: typeof AuthenticatedSavedListingsRoute
   AuthenticatedWorkspacesRoute: typeof AuthenticatedWorkspacesRoute
@@ -2540,6 +2927,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedChangelogRoute: AuthenticatedChangelogRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedMyApplicationsRoute: AuthenticatedMyApplicationsRoute,
+  AuthenticatedMyEnquiriesRoute: AuthenticatedMyEnquiriesRoute,
   AuthenticatedMyListingsRoute: AuthenticatedMyListingsRoute,
   AuthenticatedSavedListingsRoute: AuthenticatedSavedListingsRoute,
   AuthenticatedWorkspacesRoute: AuthenticatedWorkspacesRoute,
@@ -2574,6 +2962,18 @@ const EventsSlugRouteWithChildren = EventsSlugRoute._addFileChildren(
   EventsSlugRouteChildren,
 )
 
+interface RealEstateSlugRouteChildren {
+  RealEstateSlugOpenHouseDoticsRoute: typeof RealEstateSlugOpenHouseDoticsRoute
+}
+
+const RealEstateSlugRouteChildren: RealEstateSlugRouteChildren = {
+  RealEstateSlugOpenHouseDoticsRoute: RealEstateSlugOpenHouseDoticsRoute,
+}
+
+const RealEstateSlugRouteWithChildren = RealEstateSlugRoute._addFileChildren(
+  RealEstateSlugRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
@@ -2593,8 +2993,10 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MaintenanceRoute: MaintenanceRoute,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
+  PostAPropertyRoute: PostAPropertyRoute,
   PostsRoute: PostsRoute,
   PricingRoute: PricingRoute,
+  RealEstateRoute: RealEstateRoute,
   RegisterRoute: RegisterRoute,
   ReportUnwantedSignInRoute: ReportUnwantedSignInRoute,
   ResetPasswordRoute: ResetPasswordRoute,
@@ -2611,6 +3013,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   ApiListingUnfollowRoute: ApiListingUnfollowRoute,
   ApiMemberDealMailStopRoute: ApiMemberDealMailStopRoute,
+  ApiRealEstateMailStopRoute: ApiRealEstateMailStopRoute,
   AwardsSlugRoute: AwardsSlugRouteWithChildren,
   DealsSlugRoute: DealsSlugRoute,
   DirectorySitemapsChunkRoute: DirectorySitemapsChunkRoute,
@@ -2623,6 +3026,16 @@ const rootRouteChildren: RootRouteChildren = {
   PostSitemapsChunkRoute: PostSitemapsChunkRoute,
   PostsSlugRoute: PostsSlugRoute,
   ProfileProfileIdRoute: ProfileProfileIdRoute,
+  RealEstateSitemapsChunkRoute: RealEstateSitemapsChunkRoute,
+  RealEstateSlugRoute: RealEstateSlugRouteWithChildren,
+  RealEstateCompareRoute: RealEstateCompareRoute,
+  RealEstateKeepRoute: RealEstateKeepRoute,
+  RealEstateManageRoute: RealEstateManageRoute,
+  RealEstateOpenHousesDoticsRoute: RealEstateOpenHousesDoticsRoute,
+  RealEstatePaidRoute: RealEstatePaidRoute,
+  RealEstatePricesRoute: RealEstatePricesRoute,
+  RealEstateSoldRoute: RealEstateSoldRoute,
+  RealEstateViewingRoute: RealEstateViewingRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
   ApiWebhooksResendRoute: ApiWebhooksResendRoute,
   ApiWebhooksStripeRoute: ApiWebhooksStripeRoute,
@@ -2632,12 +3045,16 @@ const rootRouteChildren: RootRouteChildren = {
   EmbedListingListingIdRoute: EmbedListingListingIdRoute,
   EventsShareImageSlugRoute: EventsShareImageSlugRoute,
   GuidesShareImageSlugRoute: GuidesShareImageSlugRoute,
+  RealEstateNeighbourhoodSlugRoute: RealEstateNeighbourhoodSlugRoute,
+  RealEstateShareImageSlugRoute: RealEstateShareImageSlugRoute,
   ApiAuthGoogleCallbackRoute: ApiAuthGoogleCallbackRoute,
   ApiV1MediaResizedRoute: ApiV1MediaResizedRoute,
   ApiV1NotificationsStreamRoute: ApiV1NotificationsStreamRoute,
   ApiV1TrafficViewRoute: ApiV1TrafficViewRoute,
   ApiV1JobsResumesApplicationIdRoute: ApiV1JobsResumesApplicationIdRoute,
   ApiV1MediaMediaIdFileRoute: ApiV1MediaMediaIdFileRoute,
+  ApiV1RealEstateApplicationFilesFileIdRoute:
+    ApiV1RealEstateApplicationFilesFileIdRoute,
   ApiV1CrmFilesMessageIdIndexRoute: ApiV1CrmFilesMessageIdIndexRoute,
 }
 export const routeTree = rootRouteImport

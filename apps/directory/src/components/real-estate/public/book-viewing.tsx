@@ -1,0 +1,198 @@
+import * as React from "react"
+import { useRouter } from "@tanstack/react-router"
+import { Loader2Icon } from "lucide-react"
+
+import { FieldProblem } from "@/components/directory/public/field-problem"
+import { HumanCheck, type HumanCheckHandle } from "@/components/shell/human-check"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { FieldLabel } from "@/components/ui/field-label"
+import { FormDialog } from "@/components/ui/form-dialog"
+import { Input } from "@/components/ui/input"
+import { bookViewingTime } from "@/lib/api/real-estate/visitor-forms"
+import {
+  ENQUIRY_EMAIL_MAX,
+  ENQUIRY_KEEP_DAYS,
+  ENQUIRY_NAME_MAX,
+  getEnquiryErrorMessage,
+  isOneEmail,
+} from "@/lib/real-estate/enquiry-fields"
+import type { PublicViewingTime } from "@/lib/real-estate/real-estate-times"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+
+const EMPTY = { name: "", email: "" }
+
+/**
+ * "Book a viewing" beside a property that has viewing times to come (task
+ * real-estate/01, Part 36). A click on a time asks for a name and an email.
+ * Both sides are emailed, and the visitor's email has the link that cancels
+ * it. A time with no place left says Taken and is not a button.
+ */
+export function BookViewing({
+  propertyTitle,
+  times,
+  humanCheckSiteKey,
+}: {
+  propertyTitle: string
+  times: PublicViewingTime[]
+  humanCheckSiteKey: string | null
+}) {
+  const router = useRouter()
+  const [picked, setPicked] = React.useState<PublicViewingTime | null>(null)
+  /** The time just booked, in its own words, kept after the list has read again. */
+  const [booked, setBooked] = React.useState("")
+  const [values, setValues] = React.useState(EMPTY)
+  const [tried, setTried] = React.useState(false)
+  const [sending, setSending] = React.useState(false)
+  const humanCheck = React.useRef<HumanCheckHandle>(null)
+
+  const problems = tried
+    ? {
+        name: values.name.trim() ? null : "Add your name.",
+        email: isOneEmail(values.email) ? null : "Add an email the confirmation can go to.",
+      }
+    : { name: null, email: null }
+  const close = () => {
+    setPicked(null)
+    setTried(false)
+  }
+
+  async function book() {
+    if (!picked) return
+    dismissErrorToast()
+    setTried(true)
+    if (!values.name.trim()) return document.getElementById("viewing-name")?.focus()
+    if (!isOneEmail(values.email)) return document.getElementById("viewing-email")?.focus()
+    setSending(true)
+    try {
+      const token = humanCheckSiteKey ? await humanCheck.current?.getToken() : undefined
+      if (humanCheckSiteKey && !token) throw new Error("HUMAN_CHECK_FAILED")
+      const answer = await bookViewingTime({ ...values, timeId: picked.id, humanCheckToken: token ?? undefined })
+      if (answer.booked) {
+        setBooked(picked.text)
+        close()
+      } else {
+        // The boxes were checked before sending, so what comes back is about the time itself.
+        if (answer.problem) showErrorToast(answer.problem)
+        humanCheck.current?.reset()
+      }
+      // Either way the list is read again: the time may have just been taken.
+      await router.invalidate()
+    } catch (error) {
+      showErrorToast(getEnquiryErrorMessage(error))
+      humanCheck.current?.reset()
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Book a viewing</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        {booked ? (
+          <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">
+            You booked {booked}. We emailed you a link to cancel it.
+          </p>
+        ) : null}
+        <ul className="flex flex-wrap gap-2">
+          {times.map((time) => (
+            <li key={time.id}>
+              {time.taken ? (
+                <Badge variant="outline" className="h-8 px-3 text-sm font-normal text-muted-foreground">
+                  {time.text} · Taken
+                </Badge>
+              ) : (
+                <Button type="button" variant="outline" size="sm" onClick={() => setPicked(time)}>
+                  {time.text}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted-foreground">Click a time to book it. Each one says how long it runs before you confirm.</p>
+      </CardContent>
+      <FormDialog open={picked !== null} dirty={Boolean(values.name.trim() || values.email.trim())} busy={sending} onClose={close}>
+        {(requestClose) => (
+          <DialogContent variant="admin" className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Book a viewing</DialogTitle>
+              <DialogDescription>
+                {propertyTitle}, {picked?.text}, for {picked?.minutes} minutes.
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              className="flex min-h-0 flex-1 flex-col"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault()
+                void book()
+              }}
+            >
+              <DialogBody>
+                <Card size="sm">
+                  <CardContent className="grid gap-4">
+                    <div className="relative grid gap-2">
+                      <FieldLabel htmlFor="viewing-name">Name</FieldLabel>
+                      <Input
+                        id="viewing-name"
+                        autoComplete="name"
+                        maxLength={ENQUIRY_NAME_MAX}
+                        value={values.name}
+                        disabled={sending}
+                        aria-invalid={Boolean(problems.name)}
+                        aria-describedby={problems.name ? "viewing-name-problem" : undefined}
+                        onChange={(event) => setValues((was) => ({ ...was, name: event.target.value }))}
+                      />
+                      <FieldProblem id="viewing-name" problem={problems.name} />
+                    </div>
+                    <div className="relative grid gap-2">
+                      <FieldLabel htmlFor="viewing-email">Email</FieldLabel>
+                      <Input
+                        id="viewing-email"
+                        type="email"
+                        autoComplete="email"
+                        maxLength={ENQUIRY_EMAIL_MAX}
+                        value={values.email}
+                        disabled={sending}
+                        aria-invalid={Boolean(problems.email)}
+                        aria-describedby={problems.email ? "viewing-email-problem" : undefined}
+                        onChange={(event) => setValues((was) => ({ ...was, email: event.target.value }))}
+                      />
+                      <FieldProblem id="viewing-email" problem={problems.email} />
+                    </div>
+                    <HumanCheck ref={humanCheck} siteKey={humanCheckSiteKey} />
+                    <p className="text-xs text-muted-foreground">
+                      Your name and email go to whoever posted this property and to this site's admins, so they know who is
+                      coming. They are deleted {ENQUIRY_KEEP_DAYS} days after the property comes off the site.
+                    </p>
+                  </CardContent>
+                </Card>
+              </DialogBody>
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={sending} onClick={requestClose}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={sending}>
+                  {sending ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
+                  Book this time
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        )}
+      </FormDialog>
+    </Card>
+  )
+}

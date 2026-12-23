@@ -18,6 +18,7 @@ import {
   setSaveCollectionPublic,
   setSaveCollectionPublicAsAdmin,
   setListingSaved,
+  type SaveSubject,
 } from "@/server/directory/saves"
 import {
   visitorWorkspaceId,
@@ -301,19 +302,26 @@ export function adminSetSavedListPublic(
   return adminSetSavedListPublicFn({ data: { collectionId, isPublic } })
 }
 
+/** A listing or a property in a saved list, never both. */
+const savedItemSchema = z.union([
+  z.object({ listingId: z.string().uuid() }).strict(),
+  z.object({ propertyId: z.string().uuid() }).strict(),
+])
+
 const adminRemoveSavedItemFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(adminSavedListSchema.extend({ listingId: z.string().uuid() }))
+  .inputValidator(adminSavedListSchema.extend({ item: savedItemSchema }))
   .handler(async ({ data, context }) =>
     removeSavedItemAsAdmin(
       await workspaceIdForRequest(context.user.id),
       data.collectionId,
-      data.listingId
+      data.item
     )
   )
 
-export function adminRemoveSavedItem(collectionId: string, listingId: string) {
-  return adminRemoveSavedItemFn({ data: { collectionId, listingId } })
+/** Takes one listing, or one property, out of somebody's saved list. */
+export function adminRemoveSavedItem(collectionId: string, item: SaveSubject) {
+  return adminRemoveSavedItemFn({ data: { collectionId, item } })
 }
 
 const adminDeleteSavedListsFn = createServerFn({ method: "POST" })
@@ -335,6 +343,8 @@ export function adminDeleteSavedLists(collectionIds: string[]) {
 export type {
   SaveCollectionState,
   SavedCollection,
+  SavedProperty,
+  SaveSubject,
   AdminSavedCollection,
   AdminSavedCollectionSummary,
 } from "@/server/directory/saves"

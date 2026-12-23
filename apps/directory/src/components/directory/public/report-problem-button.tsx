@@ -40,17 +40,20 @@ import {
 import { reportEventProblem } from "@/lib/api/events/reports"
 import { reportJobProblem } from "@/lib/api/jobs/reports"
 import { reportDealProblem } from "@/lib/api/promotions/reports"
+import { reportRealEstateProblem } from "@/lib/api/real-estate/reports"
 import { LISTING_REPORT_NOTE_MAX } from "@/lib/directory/field-lengths"
 import {
   EVENT_REPORT_REASONS,
   JOB_REPORT_REASONS,
   LISTING_REPORT_REASONS,
   PROMOTION_REPORT_REASONS,
+  PROPERTY_REPORT_REASONS,
   REPORT_REASON_LABELS,
   type EventReportReason,
   type JobReportReason,
   type ListingReportReason,
   type PromotionReportReason,
+  type PropertyReportReason,
   type ReportKind,
   type ReportReason,
 } from "@/lib/directory/report-reasons"
@@ -91,6 +94,11 @@ const FORM_FOR: Record<
     first: "filled",
     example: "They told me it was filled last week.",
   },
+  property: {
+    reasons: PROPERTY_REPORT_REASONS,
+    first: "gone",
+    example: "The agent told me it sold last week.",
+  },
 }
 
 /**
@@ -117,7 +125,7 @@ export function ReportProblemButton({
   asRow = false,
 }: {
   kind: ReportKind
-  /** The listing's, the event's, the deal's or the job's id. */
+  /** The listing's, the event's, the deal's, the job's or the property's id. */
   subjectId: string
   title: string
   /** Drawn as a line of the listing's card rather than as a small link. */
@@ -214,7 +222,14 @@ function ReportProblemDialog({
     dismissErrorToast()
     setSending(true)
     try {
-      if (kind === "job") {
+      if (kind === "property") {
+        await reportRealEstateProblem({
+          propertyId: subjectId,
+          reason: reason as PropertyReportReason,
+          note,
+          reporterEmail: email,
+        })
+      } else if (kind === "job") {
         await reportJobProblem({
           jobId: subjectId,
           reason: reason as JobReportReason,

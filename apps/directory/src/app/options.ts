@@ -1,6 +1,7 @@
 import { redirect } from "@tanstack/react-router"
 import {
   BookOpenIcon,
+  HouseIcon,
   CalendarDaysIcon,
   NewspaperIcon,
   ShapesIcon,
@@ -85,6 +86,7 @@ const ROW_PANELS = {
   deals: "DealsRowPanel",
   posts: "PostsRowPanel",
   guides: "GuidesRowPanel",
+  properties: "PropertiesRowPanel",
 } as const
 
 /** The picture on each kind's card in the shell's Add row window. */
@@ -95,6 +97,7 @@ const ROW_ICONS = {
   deals: TagIcon,
   posts: NewspaperIcon,
   guides: BookOpenIcon,
+  properties: HouseIcon,
 } as const
 
 const ROW_CONTENT = {
@@ -104,6 +107,7 @@ const ROW_CONTENT = {
   deals: "DealsRowContent",
   posts: "PostsRowContent",
   guides: "GuidesRowContent",
+  properties: "PropertiesRowContent",
 } as const
 
 /**
@@ -127,9 +131,9 @@ export const appOptions: AppOptions = {
   pages: {
     catchAll: directoryFrontPage,
     /**
-     * The six kinds of row this app adds to the shell's front page builder:
-     * its listings, its category cards, its events, its deals, its posts and
-     * its guides.
+     * The seven kinds of row this app adds to the shell's front page builder:
+     * its listings, its category cards, its events, its deals, its posts, its
+     * guides and its properties.
      *
      * Each one is a label, a line saying what it shows, the panel that edits
      * its own fields and the component that draws it. What fills one is the

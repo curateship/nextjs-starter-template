@@ -31,6 +31,22 @@ export function ReportLinks({ report }: { report: ProblemReportSummary }) {
       </div>
     )
   }
+  if (report.kind === "property") {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <Link to="/admin/real-estate" search={{ open: report.subjectId }}>
+            Edit the property
+          </Link>
+        </Button>
+        <Button asChild variant="ghost">
+          <Link to="/real-estate/$slug" params={{ slug: report.subjectSlug }} target="_blank" rel="noreferrer">
+            See the page
+          </Link>
+        </Button>
+      </div>
+    )
+  }
   if (report.kind === "job") {
     return (
       <div className="flex flex-wrap gap-2">

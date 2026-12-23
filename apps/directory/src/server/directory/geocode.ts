@@ -14,7 +14,7 @@ type GoogleGeocodingResponse = {
   results?: Array<{
     formatted_address?: string
     geometry?: { location?: { lat?: number; lng?: number } }
-    address_components?: Array<{ short_name?: string; types?: string[] }>
+    address_components?: Array<{ short_name?: string; long_name?: string; types?: string[] }>
   }>
 }
 
@@ -125,7 +125,7 @@ export async function locateAddress(
   address: string,
   database: CustomShellDb = db
 ): Promise<
-  | { found: true; latitude: number; longitude: number; country?: string }
+  | { found: true; latitude: number; longitude: number; country?: string; areas: string[] }
   | { found: false; reason: "not-found" | "unavailable" }
 > {
   const apiKey = await directoryGeocodingKey(workspaceId, database).catch(
@@ -153,11 +153,17 @@ export async function locateAddress(
   const country = body.results?.[0]?.address_components?.find((part) =>
     part.types?.includes("country")
   )?.short_name
+  // The names Google gives the part of town the address is in, smallest
+  // first, which a property matches against the site's own neighbourhoods.
+  const areas = (body.results?.[0]?.address_components ?? [])
+    .filter((part) => part.types?.some((type) => type === "neighborhood" || type.startsWith("sublocality")))
+    .flatMap((part) => (part.long_name?.trim() ? [part.long_name.trim()] : []))
   return {
     found: true,
     latitude: round(latitude),
     longitude: round(longitude),
     ...(country && /^[A-Z]{2}$/.test(country) ? { country } : {}),
+    areas,
   }
 }
 

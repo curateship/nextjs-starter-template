@@ -26,6 +26,11 @@ A plan sells either the whole directory or one category, never both. An event
 plan can never name a category, because an event's spot is the top of the
 Events page and that page has no categories.
 
+A property plan may name one of the site's neighbourhoods, and nothing else.
+Its "Top of" offers "The whole Real estate page" and the neighbourhoods, and
+its spots are counted and held the same way. `real-estate-featured.md` says
+where such a spot shows.
+
 ## What the owner sees
 
 The Feature button on My listings shows a category plan only when their listing

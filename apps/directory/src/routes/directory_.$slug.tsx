@@ -14,6 +14,7 @@ import { JsonLd } from "@/components/directory/public/json-ld"
 import { pageGutter } from "@/lib/layout/shell-gutter"
 import { ListingCustomSections } from "@/components/directory/public/listing-custom-sections"
 import { ListingEventsBox } from "@/components/directory/public/listing-events"
+import { ListingRealEstateBox } from "@/components/real-estate/public/listing-real-estate"
 import { FollowButton } from "@/components/promotions/public/follow-button"
 import { ListingDealsBox } from "@/components/promotions/public/listing-deals"
 import { ListingSidebar } from "@/components/directory/public/listing-sidebar"
@@ -109,6 +110,7 @@ function ListingRoute() {
     ownerMessage,
     whatsOn,
     dealsHere,
+    propertiesHere,
     follow,
     awards,
   } = Route.useLoaderData()
@@ -138,6 +140,7 @@ function ListingRoute() {
     listing.gallery.length > 0 ||
     listing.customSections.length > 0 ||
     Boolean(whatsOn?.events.length) ||
+    Boolean(propertiesHere?.cards.length) ||
     Boolean(dealsHere?.length) ||
     nearby.length > 0
 
@@ -182,6 +185,7 @@ function ListingRoute() {
 
       <ListingDealsBox deals={dealsHere} />
       <ListingEventsBox whatsOn={whatsOn} listingSlug={listing.slug} />
+      <ListingRealEstateBox properties={propertiesHere} listingSlug={listing.slug} />
 
       <NearbyListings listings={nearby} />
     </>

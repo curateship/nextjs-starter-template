@@ -44,6 +44,7 @@ export type Crumb = {
   guides?: boolean
   awards?: boolean
   jobs?: boolean
+  realEstate?: boolean
 }
 
 export function DirectoryBreadcrumbs({
@@ -161,6 +162,13 @@ function CrumbLink({ crumb }: { crumb: Crumb }) {
   if (crumb.jobs) {
     return (
       <Link to="/jobs" search={{}} className={className}>
+        {crumb.label}
+      </Link>
+    )
+  }
+  if (crumb.realEstate) {
+    return (
+      <Link to="/real-estate" search={{}} className={className}>
         {crumb.label}
       </Link>
     )

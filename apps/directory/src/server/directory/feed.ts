@@ -15,6 +15,7 @@ import {
 } from "@/server/directory/schema"
 import { newestEventsForFeed } from "@/server/events/public"
 import { newestJobsForFeed } from "@/server/jobs/public"
+import { newestRealEstateForFeed } from "@/server/real-estate/public-lists"
 import { newestPostsForFeed } from "@/server/posts/public"
 import { newestGuidesForFeed } from "@/server/directory/guides"
 
@@ -25,9 +26,10 @@ export const DIRECTORY_FEED_CACHE_CONTROL =
   "public, max-age=120, stale-while-revalidate=120"
 
 /**
- * A new listing, post, event, guide or open job. `path` is where it lives on the
- * site. An event is placed by the day it was published, not the day it happens,
- * and a job by the day it opened, so the feed stays "what is new on the site".
+ * A new listing, post, event, guide, open job or active property. `path` is
+ * where it lives on the site. An event is placed by the day it was published,
+ * not the day it happens, a job by the day it opened and a property by the day
+ * it went up, so the feed stays "what is new on the site".
  */
 export type DirectoryFeedEntry = {
   title: string
@@ -53,7 +55,7 @@ async function readDirectoryFeedUncached(
   siteId: string,
   database: CustomShellDb
 ): Promise<DirectoryFeedEntry[]> {
-  const [listings, posts, events, guides, jobs] = await Promise.all([
+  const [listings, posts, events, guides, jobs, properties] = await Promise.all([
     database
       .select({
         id: directoryListings.id,
@@ -76,6 +78,7 @@ async function readDirectoryFeedUncached(
     newestEventsForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
     newestGuidesForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
     newestJobsForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
+    newestRealEstateForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
   ])
 
   const categoryFor = new Map<string, string>()
@@ -130,6 +133,13 @@ async function readDirectoryFeedUncached(
       publishedAt: job.openedAt,
       category: job.kind ?? "Job",
       description: firstSentence(job.description),
+    })),
+    ...properties.map((property) => ({
+      title: property.title,
+      path: `/real-estate/${property.slug}`,
+      publishedAt: property.listedAt,
+      category: property.kind ?? "Property",
+      description: firstSentence(property.description),
     })),
   ]
     .sort(
@@ -229,7 +239,7 @@ export function renderDirectoryFeedXml(input: {
       .join("")
   })
 
-  const title = `${input.siteName}: New listings, posts, events, guides and jobs`
+  const title = `${input.siteName}: New listings, posts, events, guides, jobs and properties`
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
@@ -237,7 +247,7 @@ export function renderDirectoryFeedXml(input: {
     `<title>${escapeXml(title)}</title>`,
     `<link>${escapeXml(homeUrl)}</link>`,
     `<atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />`,
-    `<description>${escapeXml(`Newest listings, posts, events, guides and jobs from ${input.siteName}.`)}</description>`,
+    `<description>${escapeXml(`Newest listings, posts, events, guides, jobs and properties from ${input.siteName}.`)}</description>`,
     ...(input.entries[0]
       ? [
           `<lastBuildDate>${input.entries[0].publishedAt.toUTCString()}</lastBuildDate>`,

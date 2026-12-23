@@ -97,6 +97,7 @@ const page: PublicPageRow = {
   name: "Home",
   summary: "The front page a visitor lands on.",
   canSwitchOff: false,
+  startsOff: false,
   layout: "marketing",
   source: "shell",
   blocks: true,

@@ -12,6 +12,11 @@ Custom Shell combines two types of public page:
   rather than saved HTML.
 
 A page can be visible to everyone, limited to signed-in members, or turned off.
+A page is visible to everyone until an admin changes it. The one exception is a
+coded page whose declaration says `startsOff`: it is turned off on a site until
+an admin turns it on. No page the shell ships says so. The repo's
+`docs/shell/shell-and-apps.md`, under "A page that starts switched off", says
+how an app uses it and what is saved.
 
 ## Public frame and navigation
 

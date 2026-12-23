@@ -401,6 +401,7 @@ export async function listingsOverview(workspaceId: string, database: CustomShel
     mostSaved: saved.slice(0, 50).map((row) => ({ id: row.id, title: row.title, saves: Number(row.saves), people: row.people })),
     sends: sends.history.map((row) => ({
       id: row.id,
+      kind: row.kind,
       listingId: row.listingId,
       title: row.listingTitle,
       email: row.email,
@@ -519,11 +520,12 @@ export async function listingRecordFacts(workspaceId: string, listingId: string,
 
 export type ListingRecordFacts = Awaited<ReturnType<typeof listingRecordFacts>>
 
-/** Every claim invitation written about one listing, newest first, for its Outreach record. */
+/** Every invitation written about one listing, of either kind, newest first, for its Outreach record. */
 export async function listingSends(workspaceId: string, listingId: string, database: CustomShellDb = db) {
   return database
     .select({
       id: directoryClaimOutreach.id,
+      kind: directoryClaimOutreach.kind,
       email: directoryClaimOutreach.toEmail,
       status: directoryClaimOutreach.status,
       error: directoryClaimOutreach.error,

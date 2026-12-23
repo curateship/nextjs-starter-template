@@ -173,6 +173,8 @@ export function eventCalendarFile(
     timeZone: string
     now: Date
     feed?: boolean
+    /** The feed's name in a calendar app. Without it, "<site> events". */
+    calendarName?: string
   }
 ): string {
   const stamp = utcStamp(options.now)
@@ -187,8 +189,8 @@ export function eventCalendarFile(
     "METHOD:PUBLISH",
     ...(options.feed
       ? [
-          textLine("X-WR-CALNAME", `${options.siteName} events`),
-          textLine("NAME", `${options.siteName} events`),
+          textLine("X-WR-CALNAME", options.calendarName ?? `${options.siteName} events`),
+          textLine("NAME", options.calendarName ?? `${options.siteName} events`),
           textLine("X-WR-TIMEZONE", timeZone),
           "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
           "X-PUBLISHED-TTL:PT6H",

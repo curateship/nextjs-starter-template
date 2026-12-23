@@ -30,7 +30,14 @@ function signInForCurrentPage() {
   window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`)
 }
 
-/** Loads only when opened, so personal saves never hold up a public page. */
+/** A visitor's saved lists for one thing, and a line to say under them. */
+export type SaveMenuState = {
+  lists: SaveCollectionState[]
+  /** Said under the lists, such as what saving a property will email. */
+  note?: string
+}
+
+/** A listing's save button. Loads only when opened, so personal saves never hold up a public page. */
 export function SaveDropdown({
   listingId,
   listingTitle,
@@ -43,10 +50,52 @@ export function SaveDropdown({
   overlay?: boolean
   className?: string
 }) {
+  return (
+    <SaveMenu
+      title={listingTitle}
+      overlay={overlay}
+      className={className}
+      load={() => loadSaveState(listingId).then((lists) => ({ lists }))}
+      set={(collectionId, saved) =>
+        setSaved({ listingId, collectionId, saved }).then((lists) => ({
+          lists,
+        }))
+      }
+      create={(name) =>
+        createSavedList(listingId, name).then((lists) => ({ lists }))
+      }
+    />
+  )
+}
+
+/**
+ * The save button and its menu of the visitor's lists, for a listing or a
+ * property (task real-estate/01, Part 39). What is saved decides the three
+ * calls; the lists themselves are the same ones. Nothing is read until the
+ * menu is opened, and somebody signed out is sent to sign in.
+ */
+export function SaveMenu({
+  title,
+  load: loadState,
+  set,
+  create: createList,
+  overlay = false,
+  className,
+  words = false,
+}: {
+  /** Named in the button, so a screen reader can tell one card's from the next. */
+  title: string
+  load: () => Promise<SaveMenuState>
+  set: (collectionId: string, saved: boolean) => Promise<SaveMenuState>
+  create: (name: string) => Promise<SaveMenuState>
+  overlay?: boolean
+  className?: string
+  /** A button that says Save, then Saved, for a page with room. A card shows the icon alone. */
+  words?: boolean
+}) {
   const [open, setOpen] = React.useState(false)
-  const [collections, setCollections] = React.useState<
-    SaveCollectionState[] | null
-  >(null)
+  const [state, setState] = React.useState<SaveMenuState | null>(null)
+  const collections = state?.lists ?? null
   const [loading, setLoading] = React.useState(false)
   const [loadError, setLoadError] = React.useState(false)
   const [busyId, setBusyId] = React.useState<string | null>(null)
@@ -57,8 +106,8 @@ export function SaveDropdown({
   function load() {
     setLoading(true)
     setLoadError(false)
-    void loadSaveState(listingId)
-      .then(setCollections)
+    void loadState()
+      .then(setState)
       .catch((error) => {
         if (isAuthenticationError(error)) {
           signInForCurrentPage()
@@ -78,9 +127,7 @@ export function SaveDropdown({
   async function toggle(collection: SaveCollectionState, next: boolean) {
     setBusyId(collection.id)
     try {
-      setCollections(
-        await setSaved({ listingId, collectionId: collection.id, saved: next })
-      )
+      setState(await set(collection.id, next))
     } catch (error) {
       if (isAuthenticationError(error)) {
         signInForCurrentPage()
@@ -100,7 +147,7 @@ export function SaveDropdown({
     }
     setCreating(true)
     try {
-      setCollections(await createSavedList(listingId, name))
+      setState(await createList(name))
       setName("")
       setCreateAttempted(false)
     } catch (error) {
@@ -118,23 +165,36 @@ export function SaveDropdown({
     (left, right) => Number(right.saved) - Number(left.saved)
   )
   const changingCollection = busyId !== null
+  const isSaved = sortedCollections.some((collection) => collection.saved)
 
   return (
     <DropdownMenu modal={false} open={open} onOpenChange={changeOpen}>
       <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label={`Save ${listingTitle}`}
-          className={cn(
-            "z-10 bg-transparent shadow-none hover:bg-transparent",
-            overlay && "text-white drop-shadow-sm hover:text-white",
-            className
-          )}
-        >
-          <BookmarkIcon className="size-7 fill-current" />
-        </Button>
+        {words ? (
+          <Button
+            type="button"
+            variant="outline"
+            aria-label={`${isSaved ? "Saved" : "Save"} ${title}`}
+            className={className}
+          >
+            <BookmarkIcon className={cn(isSaved && "fill-current")} />
+            {isSaved ? "Saved" : "Save"}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={`Save ${title}`}
+            className={cn(
+              "z-10 bg-transparent shadow-none hover:bg-transparent",
+              overlay && "text-white drop-shadow-sm hover:text-white",
+              className
+            )}
+          >
+            <BookmarkIcon className="size-7 fill-current" />
+          </Button>
+        )}
       </DropdownMenuTrigger>
       {open ? (
         <DropdownMenuContent
@@ -182,6 +242,11 @@ export function SaveDropdown({
             ))
           )}
 
+          {state?.note ? (
+            <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
+              {state.note}
+            </p>
+          ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuLabel>New saved list</DropdownMenuLabel>
           <div

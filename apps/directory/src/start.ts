@@ -48,7 +48,9 @@ const securityHeaders = createMiddleware().server(async ({ next }) => {
         "img-src 'self' blob: data: https:",
         "font-src 'self' data:",
         "connect-src 'self' https://api.stripe.com https://*.cloudflareinsights.com",
-        "frame-src https://js.stripe.com",
+        // The three video players a note's Video block and a property's video
+        // tour may load (`src/lib/notes/video-links.ts` builds no other).
+        "frame-src https://js.stripe.com https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com",
         "object-src 'none'",
         "frame-ancestors 'none'",
         "base-uri 'self'",

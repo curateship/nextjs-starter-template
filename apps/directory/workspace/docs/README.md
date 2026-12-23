@@ -123,6 +123,41 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `jobs-dashboard.md`: Admin → Jobs as one three-panel dashboard: its Overview,
   Jobs, Applications, Kinds and Custom fields rows, the left page and its
   blocks, and the job record that saves itself.
+- `real-estate.md`: each site's properties for sale and for rent: Tyler's
+  rules for them, what a property holds, a rental's extra answers, a building
+  with units, the price that must always show, how a property goes up and
+  ends, sold and rented, the reminder with its Keep it up link, and where
+  properties appear.
+- `real-estate-finding.md`: how a visitor finds a property: the search box,
+  the Filters panel, Sort by, the New tag, the map, neighbourhood pages, Hide
+  the exact address, search, the sitemap, the feed, a listing's box, Recently
+  sold and rented, Typical prices by area, and a shared link's picture.
+- `real-estate-property-page.md`: what sits on a property's page: what's
+  nearby, similar properties, Recently viewed, the monthly payment estimate
+  and its rate in Settings, the Compare tick with its page, price drops worked
+  out by the site, and Report a problem with the two reasons Needs you shows
+  at once.
+- `real-estate-enquiries.md`: what a visitor sends about a property: Ask
+  about this property, My enquiries, open houses with their calendar and the
+  weekend chip, viewing times with booking and the cancel link, Apply to rent
+  with locked files, the stages, views, and the 90 and 30 days they are kept.
+- `real-estate-saves-and-alerts.md`: saving a property into the visitor's
+  own lists, "Email me new ones" on the Real estate page, the emails about a
+  saved property, the one real estate email a day, the Real estate emails
+  card on the Saved page, and the stop link.
+- `real-estate-featured.md`: featured properties: the admin's free switch,
+  a plan an agent pays for, the top of one neighbourhood, the Featured
+  properties row, and why a spot ends.
+- `real-estate-posting.md`: who posts properties and what they pay: the
+  Settings card, an agent's properties on My listings with what Ontario asks,
+  the Post a property form, the confirm link, the private link, approving and
+  paying, the unpaid return, the emails, and the invitation to post
+  properties.
+- `real-estate-dashboard.md`: Admin → Real estate as one three-panel
+  dashboard: its Overview, Properties, Enquiries, Viewings, Rental
+  applications, Featured properties, Kinds and Custom fields rows, the left
+  page and its blocks, the property record that saves itself, and why the list
+  is read again before the open property moves.
 - `closed-listings.md` — marking a listing permanently closed: what its page
   keeps and hides, the lists it leaves, why it stays in the sitemap, and how
   closing ends a featured spot with no refund.

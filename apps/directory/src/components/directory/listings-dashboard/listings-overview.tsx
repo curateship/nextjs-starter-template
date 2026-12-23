@@ -164,7 +164,7 @@ function SendsWidget({ data }: { data: Overview }) {
         <Row
           key={row.id}
           title={row.title}
-          line={`${SEND_WORDS[row.status]} to ${row.email}`}
+          line={`${SEND_WORDS[row.status]} to ${row.email}${row.kind === "property" ? ", to post properties" : ""}`}
           value={formatDate(row.at)}
           onPress={() => void navigate({ to: "/admin/listings", search: { section: "outreach", open: row.listingId } })}
         />

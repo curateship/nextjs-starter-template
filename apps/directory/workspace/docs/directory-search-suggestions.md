@@ -2,7 +2,7 @@
 
 The search box above a site's listings offers a few matches while somebody is
 still typing: categories, listings,
-events that are not over yet, and open jobs. Picking one goes straight to that
+events that are not over yet, open jobs, and properties for sale or for rent. Picking one goes straight to that
 page. Ignoring them and
 pressing Enter runs the ordinary search, exactly as the box did before the list
 existed.
@@ -22,6 +22,10 @@ existed.
   everyone. `events.md` has the rest.
 - **Jobs are named with their place**, like "Line cook at Harbour Table", and
   only while the Jobs page is open to everyone (`jobs.md`).
+- **Up to three properties come last**, named with their price, like "Semi on
+  Carlaw Avenue, $949,000", and only while the Real estate page is open to
+  everyone. A property whose exact address is hidden is never found by its
+  house number (`real-estate-finding.md`).
 - **Published listings on the visited site only.** A draft never appears, and
   neither does another site's listing.
 - **A category with nothing published in it is never offered.** Clicking it

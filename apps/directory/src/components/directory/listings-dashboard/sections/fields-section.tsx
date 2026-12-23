@@ -40,6 +40,7 @@ import {
   CUSTOM_SECTION_NAME_MAX,
   MAX_CUSTOM_FIELDS_PER_SECTION,
   MAX_CUSTOM_SECTIONS,
+  kindHasFieldFilters,
   type CustomField,
   type CustomSectionKind,
   type CustomSectionLayout,
@@ -52,12 +53,16 @@ import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /** The words that change with whose fields these are. */
-const NOUNS: Record<CustomSectionKind, { one: string; many: string; page: string; shows: string }> = {
+const NOUNS: Record<
+  CustomSectionKind,
+  { one: string; many: string; page: string; shows: string; filter?: string }
+> = {
   listing: {
     one: "listing",
     many: "listings",
     page: "a listing's page",
     shows: "A listing shows only the ones it has filled in.",
+    filter: "Visitors can narrow the directory and category pages to the listings that gave this answer.",
   },
   event: {
     one: "event",
@@ -71,6 +76,13 @@ const NOUNS: Record<CustomSectionKind, { one: string; many: string; page: string
     page: "a job's page",
     shows: "A job shows only the ones it has filled in.",
   },
+  property: {
+    one: "property",
+    many: "properties",
+    page: "a property's page",
+    shows: "A property shows only the ones it has filled in.",
+    filter: "Visitors can narrow the Real estate page to the properties that gave this answer.",
+  },
 }
 
 /** An example name for a new section. */
@@ -78,6 +90,7 @@ const SECTION_EXAMPLES: Record<CustomSectionKind, string> = {
   listing: "The wine",
   event: "Good to know",
   job: "Perks",
+  property: "The building",
 }
 
 /**
@@ -575,7 +588,7 @@ function SectionRecord({
                     field={field}
                     index={index}
                     count={fields.length}
-                    filters={section.kind === "listing"}
+                    filterHint={kindHasFieldFilters(section.kind) ? (noun.filter ?? null) : null}
                     disabled={false}
                     onChange={(patch) => update(field.id, patch)}
                     onMove={(by) => moveField(field.id, by)}

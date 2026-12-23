@@ -1,21 +1,23 @@
-# Sitemap files for a site of thousands of listings, events, jobs or posts
+# Sitemap files for a site of thousands of listings, events, jobs, posts or properties
 
 ## Completed behavior
 
-- A site with anything published in its listings, events, jobs or posts serves a
-  sitemap index at `/sitemap.xml` rather than one flat file. The shell owns
+- A site with anything published in its listings, events, jobs, posts or
+  properties serves a sitemap index at `/sitemap.xml` rather than one flat file. The shell owns
   that switch. The repo's `docs/shell/public-files.md` describes it, and this
   file covers only the numbered files CMS itself serves.
-- Four kinds of record come in numbered files, 5,000 addresses each:
+- Five kinds of record come in numbered files, 5,000 addresses each:
   - listings at `/directory-sitemaps/0`, `/directory-sitemaps/1` and so on;
   - events at `/event-sitemaps/0` and on;
   - jobs at `/job-sitemaps/0` and on;
-  - posts at `/post-sitemaps/0` and on.
+  - posts at `/post-sitemaps/0` and on;
+  - properties at `/real-estate-sitemaps/0` and on.
 - The ceiling is 50,000 addresses per file, so 5,000 leaves room for a long
   address and never gets near the 50MB limit either.
-- Categories and guides stay in the flat part at `/sitemap.xml?part=pages`
-  with the shell's own pages. The biggest site here has eighty categories, and
-  guides are written by hand, so neither will fill a file.
+- Categories, guides and Real estate's neighbourhood pages stay in the flat
+  part at `/sitemap.xml?part=pages` with the shell's own pages. The biggest
+  site here has eighty categories, and guides are written by hand, so none of
+  them will fill a file.
 - Which records are in the files did not change when events and posts moved
   out of the flat part on 17 Oct 2026. Only how they are split changed.
 - One rule reads every kind: `numberedSitemapFiles` and
@@ -34,6 +36,10 @@
   everyone. A job leaves the file the moment it closes (`jobs.md`).
 - **Posts:** every published post, and none while the Posts page is not open
   to everyone. A draft is never in any file.
+- **Properties:** every active property, and none while the Real estate page
+  is not open to everyone. A property leaves the file the moment it ends, sold
+  or not. A neighbourhood's page is in the flat part only while a property is
+  in that neighbourhood (`real-estate-finding.md`).
 
 ## Repeating events
 
@@ -48,7 +54,7 @@
 
 - Listings go in address order. An address is unique within a site, so a
   listing cannot fall between two files or turn up in both.
-- Events, jobs and posts go oldest first, by when each was created, with the record's
+- Events, jobs, posts and properties go oldest first, by when each was created, with the record's
   id breaking a tie. A new event or post lands at the end of the last file and
   moves nothing else.
 - An event passing its 30 days moves every later event down one place, so the

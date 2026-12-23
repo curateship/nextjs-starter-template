@@ -4,10 +4,11 @@ A visitor who spots something wrong on a listing can tell the site. They pick
 what is wrong, add a line about it, and it lands in an admin queue. The listing
 does not change, and nothing the visitor wrote is ever shown to the public.
 
-Events, deals and jobs have the same link, feeding the same queue. "Reporting a
-problem on an event" in `events.md`, "Report a problem on a deal" in
-`promotions.md` and "Reporting a job" in `jobs.md` cover what is different
-about them: their reasons, their page's switch, and the queue's Kind filter.
+Events, deals, jobs and properties have the same link, feeding the same queue.
+"Reporting a problem on an event" in `events.md`, "Report a problem on a deal"
+in `promotions.md`, "Reporting a job" in `jobs.md` and "Report a problem" in
+`real-estate-property-page.md` cover what is different about them: their
+reasons, their page's switch, and the queue's Kind filter.
 
 ## What a visitor sees
 
@@ -92,8 +93,10 @@ asks for the history. The filter, the search box and the page all live in the
 address, so a filtered view can be reloaded or handed to somebody else.
 
 Each row shows the listing or event, the first line of the note, whether it is
-a listing, an event, a deal or a job, the reason, the status and the date. The Kind
-filter narrows the list to listings, events, deals (`?kind=promotion`) or jobs (`?kind=job`). Opening a row shows the whole note,
+a listing, an event, a deal, a job or a property, the reason, the status and the
+date. The Kind filter narrows the list to listings, events, deals
+(`?kind=promotion`), jobs (`?kind=job`) or properties (`?kind=property`).
+Opening a row shows the whole note,
 the reporter's email if they left one, a button to edit the listing or event
 and a button to see the public page.
 

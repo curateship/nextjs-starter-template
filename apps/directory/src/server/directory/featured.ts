@@ -6,6 +6,7 @@ import {
   gt,
   ilike,
   inArray,
+  isNotNull,
   isNull,
   lt,
   lte,
@@ -55,6 +56,8 @@ import {
 import { siteTimeZone } from "@/server/directory/settings"
 import { eventSubmissions, siteEvents } from "@/server/events/schema"
 import { sitePromotions } from "@/server/promotions/schema"
+import { siteNeighbourhoods } from "@/server/real-estate/neighbourhoods"
+import { siteRealEstate } from "@/server/real-estate/schema"
 import { customShellUsers } from "@/server/schema"
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -84,7 +87,8 @@ type FeaturedCheckoutReservation =
  * What Stripe keeps on the session. A listing's names the listing and the
  * days; an event's names the event and has no days, because its spot ends
  * when the event does; a deal's names the deal and the days, because its
- * spot ends after them or with the deal, whichever comes first.
+ * spot ends after them or with the deal, whichever comes first, and a
+ * property's does the same.
  */
 function featuredCheckoutMetadata(reservation: FeaturedCheckoutReservation) {
   return {
@@ -94,7 +98,9 @@ function featuredCheckoutMetadata(reservation: FeaturedCheckoutReservation) {
       ? { eventId: reservation.eventId }
       : reservation.promotionId
         ? { promotionId: reservation.promotionId }
-        : { listingId: reservation.listingId ?? "" }),
+        : reservation.propertyId
+          ? { propertyId: reservation.propertyId }
+          : { listingId: reservation.listingId ?? "" }),
     claimId: reservation.claimId,
     planId: reservation.planId,
     userId: reservation.buyerUserId,
@@ -180,11 +186,11 @@ async function sessionForFeaturedCheckout(
 }
 
 /** What a plan sells spots on. */
-export type FeaturedPlanKind = "listing" | "event" | "deal"
+export type FeaturedPlanKind = "listing" | "event" | "deal" | "property"
 
 /** A stored kind, read the one way every read reads it. Anything unknown is a listing's, the default. */
 function planKindOf(kind: string): FeaturedPlanKind {
-  return kind === "event" || kind === "deal" ? kind : "listing"
+  return kind === "event" || kind === "deal" || kind === "property" ? kind : "listing"
 }
 
 export type FeaturedPlan = {
@@ -195,11 +201,16 @@ export type FeaturedPlan = {
   priceCents: number
   currency: string
   /**
-   * A listing or deal plan's days. Null on an event plan, which lasts until
-   * the event ends. A deal's spot also ends when the deal does, if sooner.
+   * A listing, deal or property plan's days. Null on an event plan, which
+   * lasts until the event ends. A deal's spot also ends when the deal does,
+   * and a property's when the property does, if sooner.
    */
   durationDays: number | null
-  /** The one category this plan sells the top of, or null for the whole directory. */
+  /**
+   * The one category this plan sells the top of, or null for the whole
+   * directory. On a property plan it is one of the site's neighbourhoods, or
+   * null for the top of the Real estate page's tabs.
+   */
   categoryId: string | null
   /**
    * That category's name, or null when the plan has no category. Also null
@@ -227,12 +238,13 @@ export type FeaturedPlanOffer = FeaturedPlan & {
 export type FeaturedEntitlement = {
   id: string
   kind: FeaturedPlanKind
-  /** The listing it features, or null for an event's or a deal's. */
+  /** The listing it features, or null for an event's, a deal's or a property's. */
   listingId: string | null
   eventId: string | null
   promotionId: string | null
+  propertyId: string | null
   planId: string
-  /** The listing's, the event's or the deal's title. */
+  /** The listing's, the event's, the deal's or the property's title. */
   title: string
   buyerEmail: string
   planName: string
@@ -311,9 +323,9 @@ export async function saveFeaturedPlan(
     description?: string
     priceCents: number
     currency: string
-    /** A listing or deal plan's days. Ignored on an event plan. */
+    /** A listing, deal or property plan's days. Ignored on an event plan. */
     durationDays?: number | null
-    /** The one category to sell the top of, or null for the whole directory. */
+    /** The one category to sell the top of, or null. A property plan's must be a neighbourhood. */
     categoryId?: string | null
     /** How many spots that category sells. Required with a category. */
     categorySpots?: number | null
@@ -354,9 +366,9 @@ export async function saveFeaturedPlan(
     kind = planKindOf(saved.kind)
     renewsMonthly = input.renewsMonthly ?? saved.renewsMonthly
   }
-  // An event's spot ends with the event and a deal's with its days or the
-  // deal, so neither plan ever renews. A monthly plan has no days: each month
-  // lasts as long as Stripe's does.
+  // An event's spot ends with the event, and a deal's or a property's with
+  // its days or the thing itself, so none of those plans ever renews. A
+  // monthly plan has no days: each month lasts as long as Stripe's does.
   if (kind !== "listing") renewsMonthly = false
   const days = renewsMonthly || kind === "event" ? null : (input.durationDays ?? null)
   if (
@@ -369,10 +381,17 @@ export async function saveFeaturedPlan(
 
   // An event's spot is the top of the Events page and a deal's the top of the
   // Deals page, and neither page has category spots, so those plans drop any
-  // category they were sent.
-  const categoryId = kind === "listing" ? (input.categoryId ?? null) : null
+  // category they were sent. A property plan may name a neighbourhood, whose
+  // own page of properties it then sells the top of.
+  const categoryId = kind === "listing" || kind === "property" ? (input.categoryId ?? null) : null
   const categorySpots = categoryId ? (input.categorySpots ?? 0) : null
   let categoryName: string | null = null
+  if (categoryId && kind === "property") {
+    const neighbourhoods = await siteNeighbourhoods(workspaceId, database)
+    if (!neighbourhoods.some((each) => each.id === categoryId)) {
+      throw new Error("A property plan can only sell the top of one of the site's neighbourhoods.")
+    }
+  }
   if (categoryId) {
     if (
       !Number.isInteger(categorySpots) ||
@@ -526,6 +545,7 @@ export async function featuredAdminOverview(
       ilike(directoryListings.title, pattern),
       ilike(siteEvents.title, pattern),
       ilike(sitePromotions.title, pattern),
+      ilike(siteRealEstate.title, pattern),
       ilike(customShellUsers.email, pattern)
     )
     if (searchFilter) filters.push(searchFilter)
@@ -537,12 +557,13 @@ export async function featuredAdminOverview(
     database
       .select({
         id: directoryFeaturedEntitlements.id,
-        kind: sql<FeaturedPlanKind>`case when ${directoryFeaturedEntitlements.eventId} is not null then 'event' when ${directoryFeaturedEntitlements.promotionId} is not null then 'deal' else 'listing' end`,
+        kind: sql<FeaturedPlanKind>`case when ${directoryFeaturedEntitlements.eventId} is not null then 'event' when ${directoryFeaturedEntitlements.promotionId} is not null then 'deal' when ${directoryFeaturedEntitlements.propertyId} is not null then 'property' else 'listing' end`,
         listingId: directoryFeaturedEntitlements.listingId,
         eventId: directoryFeaturedEntitlements.eventId,
         promotionId: directoryFeaturedEntitlements.promotionId,
+        propertyId: directoryFeaturedEntitlements.propertyId,
         planId: directoryFeaturedEntitlements.planId,
-        title: sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, '')`,
+        title: sql<string>`coalesce(${directoryListings.title}, ${siteEvents.title}, ${sitePromotions.title}, ${siteRealEstate.title}, '')`,
         buyerEmail: customShellUsers.email,
         planName: directoryFeaturedPlans.name,
         amountTotal: directoryFeaturedEntitlements.amountTotal,
@@ -558,6 +579,7 @@ export async function featuredAdminOverview(
       .leftJoin(directoryListings, eq(directoryListings.id, directoryFeaturedEntitlements.listingId))
       .leftJoin(siteEvents, eq(siteEvents.id, directoryFeaturedEntitlements.eventId))
       .leftJoin(sitePromotions, eq(sitePromotions.id, directoryFeaturedEntitlements.promotionId))
+      .leftJoin(siteRealEstate, eq(siteRealEstate.id, directoryFeaturedEntitlements.propertyId))
       .innerJoin(customShellUsers, eq(customShellUsers.id, directoryFeaturedEntitlements.buyerUserId))
       .innerJoin(directoryFeaturedPlans, eq(directoryFeaturedPlans.id, directoryFeaturedEntitlements.planId))
       .where(where)
@@ -578,6 +600,7 @@ export async function featuredAdminOverview(
       .leftJoin(directoryListings, eq(directoryListings.id, directoryFeaturedEntitlements.listingId))
       .leftJoin(siteEvents, eq(siteEvents.id, directoryFeaturedEntitlements.eventId))
       .leftJoin(sitePromotions, eq(sitePromotions.id, directoryFeaturedEntitlements.promotionId))
+      .leftJoin(siteRealEstate, eq(siteRealEstate.id, directoryFeaturedEntitlements.propertyId))
       .innerJoin(customShellUsers, eq(customShellUsers.id, directoryFeaturedEntitlements.buyerUserId))
       .where(where),
     // "Active now" is the whole site's figure, not this page's. Counting the
@@ -602,10 +625,15 @@ export async function featuredAdminOverview(
   // polish pick, 18 Nov 2026). A category plan counts the spots its category
   // has sold or is holding for a checkout, the same count that greys a sold
   // out plan; a plan with no spot limit counts the placements running on it.
-  const [categoryTaken, runningRows] = await Promise.all([
+  const [categoryTaken, neighbourhoodTaken, runningRows] = await Promise.all([
     categorySpotsTaken(
       workspaceId,
-      plans.flatMap((plan) => (plan.categoryId ? [plan.categoryId] : [])),
+      plans.flatMap((plan) => (plan.categoryId && plan.kind === "listing" ? [plan.categoryId] : [])),
+      database
+    ),
+    neighbourhoodSpotsTaken(
+      workspaceId,
+      plans.flatMap((plan) => (plan.categoryId && plan.kind === "property" ? [plan.categoryId] : [])),
       database
     ),
     database
@@ -627,7 +655,7 @@ export async function featuredAdminOverview(
   const spotsTaken: Record<string, number> = {}
   for (const plan of plans) {
     spotsTaken[plan.id] = plan.categoryId
-      ? (categoryTaken.get(plan.categoryId) ?? 0)
+      ? ((plan.kind === "property" ? neighbourhoodTaken : categoryTaken).get(plan.categoryId) ?? 0)
       : (running.get(plan.id) ?? 0)
   }
   return {
@@ -827,6 +855,9 @@ export async function categorySpotsTaken(
         and(
           eq(directoryFeaturedCheckouts.workspaceId, workspaceId),
           inArray(directoryFeaturedCheckouts.categoryId, wanted),
+          // A property's checkout holds a spot on its neighbourhood's own
+          // page of properties, which is counted by `neighbourhoodSpotsTaken`.
+          isNull(directoryFeaturedCheckouts.propertyId),
           gt(
             directoryFeaturedCheckouts.createdAt,
             new Date(at.getTime() - CHECKOUT_HOLDS_SPOT_MS)
@@ -1735,6 +1766,373 @@ export async function fitDealSpotsToDeal(
   if (fitted.length) clearPublicDirectoryCache(workspaceId)
 }
 
+// ---------------------------------------------------------------------------
+// Properties (real estate, task real-estate/01, Parts 42 and 43)
+// ---------------------------------------------------------------------------
+
+/**
+ * Which list a property's spots are being counted for. A spot on the whole
+ * Real estate page counts on every list. A neighbourhood's spot counts only
+ * on the list narrowed to that neighbourhood: its own page, and the Real
+ * estate page with that neighbourhood picked. "any" is every spot, which is
+ * what the agent's Feature button and the guard against buying twice want.
+ */
+type PropertySpotScope = { neighbourhoodId: string | null } | "any"
+
+/**
+ * Whether a property is featured now, for any read that selects from
+ * `real_estate_properties`: an admin switched Featured on, or it has a paid
+ * spot running whose buyer is still its agent and still looks after its
+ * listing. A property that changed hands loses the paid spot. Callers only
+ * ever ask about active properties, which is what ends a spot with its
+ * property.
+ */
+export function propertyIsFeatured(scope: PropertySpotScope) {
+  const counts =
+    scope === "any"
+      ? sql`true`
+      : scope.neighbourhoodId
+        ? sql`(fe.category_id is null or fe.category_id = ${scope.neighbourhoodId})`
+        : sql`fe.category_id is null`
+  return sql<boolean>`("real_estate_properties"."featured" or exists (
+    select 1
+    from directory_featured_entitlements fe
+    inner join directory_claims fc
+      on fc.id = fe.claim_id
+      and fc.status = 'approved'
+      and fc.user_id = fe.buyer_user_id
+      and fc.listing_id = "real_estate_properties"."listing_id"
+    where fe.property_id = "real_estate_properties"."id"
+      and fe.buyer_user_id = "real_estate_properties"."owner_user_id"
+      and fe.status = 'active'
+      and fe.starts_at <= now()
+      and fe.ends_at > now()
+      and ${counts}
+  ))`
+}
+
+/** Which of these properties are featured now, by either kind of spot. */
+export async function featuredPropertyIds(
+  propertyIds: string[],
+  scope: PropertySpotScope,
+  database: CustomShellDb = db
+): Promise<Set<string>> {
+  const unique = [...new Set(propertyIds)].filter(Boolean)
+  if (unique.length === 0) return new Set()
+  const rows = await database
+    .select({ id: siteRealEstate.id })
+    .from(siteRealEstate)
+    .where(and(inArray(siteRealEstate.id, unique), propertyIsFeatured(scope)))
+  return new Set(rows.map((row) => row.id))
+}
+
+/**
+ * How many spots are taken on each of these neighbourhoods' lists of
+ * properties: the paid spots running now on a property that is still up and
+ * still in that neighbourhood, plus the checkouts still young enough to be
+ * paid. A listing's spot in the same category is a different page and is
+ * counted by `categorySpotsTaken`.
+ */
+async function neighbourhoodSpotsTaken(
+  workspaceId: string,
+  neighbourhoodIds: string[],
+  database: CustomShellDb = db
+): Promise<Map<string, number>> {
+  const wanted = [...new Set(neighbourhoodIds)].filter(Boolean)
+  const taken = new Map<string, number>()
+  if (wanted.length === 0) return taken
+
+  const at = now()
+  const [sold, holding] = await Promise.all([
+    database
+      .select({
+        categoryId: directoryFeaturedEntitlements.categoryId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(directoryFeaturedEntitlements)
+      .innerJoin(
+        siteRealEstate,
+        and(
+          eq(siteRealEstate.id, directoryFeaturedEntitlements.propertyId),
+          eq(siteRealEstate.ownerUserId, directoryFeaturedEntitlements.buyerUserId),
+          eq(siteRealEstate.neighbourhoodId, directoryFeaturedEntitlements.categoryId),
+          eq(siteRealEstate.status, "active"),
+          gt(siteRealEstate.endsAt, at)
+        )
+      )
+      .innerJoin(
+        directoryClaims,
+        and(
+          eq(directoryClaims.id, directoryFeaturedEntitlements.claimId),
+          eq(directoryClaims.status, "approved"),
+          eq(directoryClaims.userId, directoryFeaturedEntitlements.buyerUserId),
+          eq(directoryClaims.listingId, siteRealEstate.listingId)
+        )
+      )
+      .where(
+        and(
+          eq(directoryFeaturedEntitlements.workspaceId, workspaceId),
+          inArray(directoryFeaturedEntitlements.categoryId, wanted),
+          eq(directoryFeaturedEntitlements.status, "active"),
+          lte(directoryFeaturedEntitlements.startsAt, at),
+          gt(directoryFeaturedEntitlements.endsAt, at)
+        )
+      )
+      .groupBy(directoryFeaturedEntitlements.categoryId),
+    database
+      .select({
+        categoryId: directoryFeaturedCheckouts.categoryId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(directoryFeaturedCheckouts)
+      .where(
+        and(
+          eq(directoryFeaturedCheckouts.workspaceId, workspaceId),
+          inArray(directoryFeaturedCheckouts.categoryId, wanted),
+          isNotNull(directoryFeaturedCheckouts.propertyId),
+          gt(directoryFeaturedCheckouts.createdAt, new Date(at.getTime() - CHECKOUT_HOLDS_SPOT_MS))
+        )
+      )
+      .groupBy(directoryFeaturedCheckouts.categoryId),
+  ])
+  for (const row of [...sold, ...holding]) {
+    if (!row.categoryId) continue
+    taken.set(row.categoryId, (taken.get(row.categoryId) ?? 0) + row.count)
+  }
+  return taken
+}
+
+/**
+ * A property this account posted from My listings, while the account still
+ * looks after the listing it was posted through. An admin's own property,
+ * another agent's, one from the Post a property form and the old owner's
+ * after a listing changes hands are simply not found.
+ */
+async function ownedProperty(userId: string, propertyId: string, database: CustomShellDb) {
+  const [row] = await database
+    .select({
+      workspaceId: siteRealEstate.workspaceId,
+      claimId: directoryClaims.id,
+      title: siteRealEstate.title,
+      status: siteRealEstate.status,
+      endsAt: siteRealEstate.endsAt,
+      endedAt: siteRealEstate.endedAt,
+      neighbourhoodId: siteRealEstate.neighbourhoodId,
+    })
+    .from(siteRealEstate)
+    .innerJoin(
+      directoryClaims,
+      and(
+        eq(directoryClaims.listingId, siteRealEstate.listingId),
+        eq(directoryClaims.workspaceId, siteRealEstate.workspaceId),
+        eq(directoryClaims.userId, userId),
+        eq(directoryClaims.status, "approved")
+      )
+    )
+    .where(
+      and(
+        eq(siteRealEstate.id, propertyId),
+        eq(siteRealEstate.ownerUserId, userId),
+        // A real property, and not a change to one that is waiting to be read.
+        isNull(siteRealEstate.changesPropertyId)
+      )
+    )
+    .limit(1)
+  return row ?? null
+}
+
+type OwnedProperty = NonNullable<Awaited<ReturnType<typeof ownedProperty>>>
+
+const NOT_YOUR_PROPERTY = "That property is not one of yours."
+
+/** Why an agent cannot pay to feature this property now, in words for them, or null when they can. */
+async function propertyFeatureProblem(property: OwnedProperty, database: CustomShellDb): Promise<string | null> {
+  if (property.status !== "active" || !property.endsAt || property.endsAt <= now()) {
+    return "Only a property that is up on the site can be featured."
+  }
+  if ((await readPageVisibility(property.workspaceId, "/real-estate", database)) === "off") {
+    return "This site has its Real estate page switched off."
+  }
+  return null
+}
+
+/**
+ * What the agent's Feature button offers for one of their properties: the
+ * plans for the whole Real estate page, the plans for the property's own
+ * neighbourhood with how many spots are left, whether it is featured already,
+ * and why it cannot be, if so. A plan for another neighbourhood is left out,
+ * as a listing's Feature window leaves out another category's.
+ */
+export async function propertyFeaturedPurchaseState(
+  userId: string,
+  propertyId: string,
+  database: CustomShellDb = db
+): Promise<{ plans: FeaturedPlanOffer[]; active: boolean; problem: string | null }> {
+  const property = await ownedProperty(userId, propertyId, database)
+  if (!property) throw new Error(NOT_YOUR_PROPERTY)
+  const [plans, featured, problem] = await Promise.all([
+    listFeaturedPlans(property.workspaceId, { activeOnly: true, kind: "property" }, database),
+    featuredPropertyIds([propertyId], "any", database),
+    propertyFeatureProblem(property, database),
+  ])
+  const buyable = plans.filter(
+    (plan) => !plan.categoryId || (plan.categoryName !== null && plan.categoryId === property.neighbourhoodId)
+  )
+  const taken = await neighbourhoodSpotsTaken(
+    property.workspaceId,
+    buyable.flatMap((plan) => (plan.categoryId ? [plan.categoryId] : [])),
+    database
+  )
+  return {
+    plans: buyable.map((plan) => ({
+      ...plan,
+      spotsLeft:
+        plan.categoryId && plan.categorySpots !== null
+          ? Math.max(0, plan.categorySpots - (taken.get(plan.categoryId) ?? 0))
+          : null,
+    })),
+    active: featured.has(propertyId),
+    problem,
+  }
+}
+
+/**
+ * Takes one of a neighbourhood's spots, or throws with words for the agent.
+ * It locks the neighbourhood's own row, as `reserveCategorySpot` does and for
+ * the same reason, and runs inside `openFeaturedCheckout`'s transaction, so
+ * two agents racing for the last spot are served one after the other.
+ */
+async function reserveNeighbourhoodSpot(
+  workspaceId: string,
+  propertyId: string,
+  neighbourhoodId: string,
+  spots: number | null,
+  tx: CustomShellDb
+) {
+  const unavailable = "That featured plan is not available for this property."
+  const [neighbourhood] = await tx
+    .select({ name: categories.name })
+    .from(categories)
+    .where(and(eq(categories.id, neighbourhoodId), eq(categories.workspaceId, workspaceId)))
+    .for("update")
+  if (!neighbourhood || spots === null) throw new Error(unavailable)
+
+  const [property] = await tx
+    .select({ neighbourhoodId: siteRealEstate.neighbourhoodId })
+    .from(siteRealEstate)
+    .where(and(eq(siteRealEstate.id, propertyId), eq(siteRealEstate.workspaceId, workspaceId)))
+    .limit(1)
+  if (property?.neighbourhoodId !== neighbourhoodId) {
+    throw new Error(`This property is not in ${neighbourhood.name}, so it cannot buy the top of that page.`)
+  }
+  const taken = (await neighbourhoodSpotsTaken(workspaceId, [neighbourhoodId], tx)).get(neighbourhoodId) ?? 0
+  if (taken >= spots) {
+    throw new Error(`Every featured spot on ${neighbourhood.name} is taken. Try again once one ends.`)
+  }
+}
+
+/** Starts the agent's payment for a featured spot on their own property. */
+export async function createPropertyFeaturedCheckout(
+  user: { id: string; email: string },
+  input: { propertyId: string; planId: string },
+  database: CustomShellDb = db,
+  stripeCheckout?: FeaturedCheckoutStripe
+) {
+  const property = await ownedProperty(user.id, input.propertyId, database)
+  if (!property) throw new Error(NOT_YOUR_PROPERTY)
+  const problem = await propertyFeatureProblem(property, database)
+  if (problem) throw new Error(problem)
+  if ((await featuredPropertyIds([input.propertyId], "any", database)).size) {
+    throw new Error("This property is already featured.")
+  }
+
+  return openFeaturedCheckout(
+    user.id,
+    and(
+      eq(directoryFeaturedCheckouts.workspaceId, property.workspaceId),
+      eq(directoryFeaturedCheckouts.propertyId, input.propertyId)
+    ),
+    async (tx) => {
+      const [plan] = await tx
+        .select()
+        .from(directoryFeaturedPlans)
+        .where(
+          and(
+            eq(directoryFeaturedPlans.id, input.planId),
+            eq(directoryFeaturedPlans.workspaceId, property.workspaceId),
+            eq(directoryFeaturedPlans.kind, "property"),
+            eq(directoryFeaturedPlans.active, true)
+          )
+        )
+        .limit(1)
+      if (!plan || !plan.durationDays) {
+        throw new Error("That featured plan is not available for this property.")
+      }
+      if (plan.categoryId) {
+        await reserveNeighbourhoodSpot(property.workspaceId, input.propertyId, plan.categoryId, plan.categorySpots, tx)
+      }
+      const at = now()
+      return {
+        id: uuid(),
+        workspaceId: property.workspaceId,
+        propertyId: input.propertyId,
+        claimId: property.claimId,
+        buyerUserId: user.id,
+        planId: plan.id,
+        priceCents: plan.priceCents,
+        currency: plan.currency,
+        durationDays: plan.durationDays,
+        categoryId: plan.categoryId,
+        productName: `${property.title}: ${plan.name}`,
+        customerEmail: user.email,
+        successUrl: appUrlFor(FEATURED_SUCCESS_URL),
+        cancelUrl: appUrlFor(FEATURED_CANCEL_URL),
+        createdAt: at,
+        updatedAt: at,
+      }
+    },
+    database,
+    stripeCheckout ?? (await featuredCheckoutStripe())
+  )
+}
+
+/**
+ * Fits every property's paid spots to the property again: each ends when its
+ * paid days run out or when the property does, whichever comes first. A
+ * property kept up longer, or put back up, gets back the days that were paid
+ * for; one that ended stops at that moment. A spot an admin revoked stays
+ * revoked.
+ *
+ * A property's end moves in many places (its days running out, Keep it up,
+ * Sold, an admin's End), so the real estate background step calls this
+ * once a minute and no save has to remember it. Visitors never wait for it:
+ * every public list shows active properties only.
+ */
+export async function fitPropertySpots(database: CustomShellDb = db, at: Date = now()): Promise<number> {
+  const propertyEnd = sql`(
+    select case when p.status = 'active' then p.ends_at else coalesce(p.ended_at, ${at.toISOString()}::timestamptz) end
+    from real_estate_properties p
+    where p.id = "directory_featured_entitlements"."property_id"
+  )`
+  // Never before the spot started, so a property that ended while its agent
+  // was paying reads as a spot that ran for no time rather than a broken one.
+  const fittedEnd = sql`greatest(${directoryFeaturedEntitlements.startsAt}, least(${directoryFeaturedEntitlements.paidEndsAt}, ${propertyEnd}))`
+  const fitted = await database
+    .update(directoryFeaturedEntitlements)
+    .set({ endsAt: fittedEnd, updatedAt: at })
+    .where(
+      and(
+        isNotNull(directoryFeaturedEntitlements.propertyId),
+        isNotNull(directoryFeaturedEntitlements.paidEndsAt),
+        eq(directoryFeaturedEntitlements.status, "active"),
+        sql`${directoryFeaturedEntitlements.endsAt} is distinct from ${fittedEnd}`
+      )
+    )
+    .returning({ workspaceId: directoryFeaturedEntitlements.workspaceId })
+  for (const site of new Set(fitted.map((row) => row.workspaceId))) clearPublicDirectoryCache(site)
+  return fitted.length
+}
+
 export type CompletedFeaturedSession = Pick<
   Stripe.Checkout.Session,
   "id" | "metadata" | "payment_status" | "payment_intent" | "amount_total" | "currency"
@@ -1769,7 +2167,9 @@ export async function activateFeaturedSession(
     ? await paidEventTarget(userId, metadata, database)
     : metadata.promotionId
       ? await paidDealTarget(userId, metadata, database)
-      : await paidListingTarget(userId, metadata, database)
+      : metadata.propertyId
+        ? await paidPropertyTarget(userId, metadata, database)
+        : await paidListingTarget(userId, metadata, database)
 
   // New checkouts carry the server-chosen terms in Stripe's signed session so
   // a later admin edit cannot strand a payment before the buyer returns. Older
@@ -1801,6 +2201,7 @@ export async function activateFeaturedSession(
         listingId: target.listingId,
         eventId: target.eventId,
         promotionId: target.promotionId,
+        propertyId: target.propertyId,
         paidEndsAt: target.paidEndsAt?.(at) ?? null,
         categoryId: target.categoryId,
         claimId: metadata.claimId!,
@@ -1847,7 +2248,7 @@ export async function activateFeaturedSession(
   clearPublicDirectoryCache(target.workspaceId)
   return {
     id: entitlement.id,
-    kind: target.eventId ? "event" : target.promotionId ? "deal" : "listing",
+    kind: target.eventId ? "event" : target.promotionId ? "deal" : target.propertyId ? "property" : "listing",
   }
 }
 
@@ -1878,13 +2279,14 @@ type PaidTarget = {
   listingId: string | null
   eventId: string | null
   promotionId: string | null
+  propertyId: string | null
   /** The category the spot was bought for, or null for the whole directory. */
   categoryId: string | null
   /** The plan's terms now, for a session too old to carry its own. */
   priceCents: number
   currency: string
   endsAt: (startsAt: Date) => Date
-  /** A deal's only: when its paid days alone run out. */
+  /** A deal's or a property's only: when its paid days alone run out. */
   paidEndsAt?: (startsAt: Date) => Date
 }
 
@@ -1940,6 +2342,7 @@ async function paidListingTarget(
     listingId: metadata.listingId!,
     eventId: null,
     promotionId: null,
+    propertyId: null,
     // The signed session is the only thing that says which category was
     // bought. Never the plan as it stands now: an admin who adds a category
     // to a whole-directory plan mid-payment would otherwise hand the buyer
@@ -1997,6 +2400,7 @@ async function paidEventTarget(
     listingId: null,
     eventId: metadata.eventId!,
     promotionId: null,
+    propertyId: null,
     categoryId: null,
     priceCents: plan.priceCents,
     currency: plan.currency,
@@ -2058,6 +2462,7 @@ async function paidDealTarget(
     listingId: null,
     eventId: null,
     promotionId: metadata.promotionId!,
+    propertyId: null,
     categoryId: null,
     priceCents: plan.priceCents,
     currency: plan.currency,
@@ -2066,6 +2471,67 @@ async function paidDealTarget(
       const paid = paidEndsAt(startsAt)
       if (!dealEnds || paid <= dealEnds) return paid
       return dealEnds > startsAt ? dealEnds : startsAt
+    },
+  }
+}
+
+/**
+ * A property's paid session. The spot is recorded even if the property ended
+ * while its agent was paying, so the payment is never lost from the admin's
+ * list; it simply shows as ended there. It runs for the plan's days from the
+ * payment, or until the property ends, whichever comes first.
+ */
+async function paidPropertyTarget(
+  userId: string,
+  metadata: FeaturedMetadata,
+  database: CustomShellDb
+): Promise<PaidTarget> {
+  const refused = "The paid placement no longer matches a property you posted."
+  const property = await ownedProperty(userId, metadata.propertyId ?? "", database)
+  if (!property || property.claimId !== metadata.claimId || property.workspaceId !== metadata.workspaceId) {
+    throw new FeaturedSaleRefused(refused)
+  }
+  const [plan] = await database
+    .select({
+      priceCents: directoryFeaturedPlans.priceCents,
+      currency: directoryFeaturedPlans.currency,
+      durationDays: directoryFeaturedPlans.durationDays,
+    })
+    .from(directoryFeaturedPlans)
+    .where(
+      and(
+        eq(directoryFeaturedPlans.id, metadata.planId ?? ""),
+        eq(directoryFeaturedPlans.workspaceId, property.workspaceId),
+        eq(directoryFeaturedPlans.kind, "property")
+      )
+    )
+    .limit(1)
+  if (!plan) throw new FeaturedSaleRefused(refused)
+  // The days the agent saw when they paid, kept on Stripe's signed session.
+  const snapshotDays = Number(metadata.durationDays)
+  const days =
+    Number.isInteger(snapshotDays) && snapshotDays >= 1 && snapshotDays <= 3650
+      ? snapshotDays
+      : (plan.durationDays ?? 0)
+  if (days < 1) throw new FeaturedSaleRefused(refused)
+  const paidEndsAt = (startsAt: Date) => new Date(startsAt.getTime() + days * DAY_MS)
+  return {
+    workspaceId: property.workspaceId,
+    listingId: null,
+    eventId: null,
+    promotionId: null,
+    propertyId: metadata.propertyId!,
+    // The signed session says which neighbourhood was bought, never the plan
+    // as it stands now, as a listing's category spot does.
+    categoryId: metadata.categoryId ?? null,
+    priceCents: plan.priceCents,
+    currency: plan.currency,
+    paidEndsAt,
+    endsAt: (startsAt) => {
+      const paid = paidEndsAt(startsAt)
+      const propertyEnds = property.status === "active" ? property.endsAt : (property.endedAt ?? startsAt)
+      if (!propertyEnds || paid <= propertyEnds) return paid
+      return propertyEnds > startsAt ? propertyEnds : startsAt
     },
   }
 }
@@ -2103,7 +2569,15 @@ function dealsAtListings(workspaceId: string, listingIds: string[], database: Cu
     )
 }
 
-/** The paid spots deleting these listings would end: their own and their deals'. */
+/** The properties posted through these listings, as a subquery. Deleting a listing deletes them too. */
+function propertiesAtListings(workspaceId: string, listingIds: string[], database: CustomShellDb) {
+  return database
+    .select({ id: siteRealEstate.id })
+    .from(siteRealEstate)
+    .where(and(eq(siteRealEstate.workspaceId, workspaceId), inArray(siteRealEstate.listingId, listingIds)))
+}
+
+/** The paid spots deleting these listings would end: their own, their deals' and their properties'. */
 export async function featuredImpactForListings(
   workspaceId: string,
   listingIds: string[],
@@ -2121,6 +2595,10 @@ export async function featuredImpactForListings(
           inArray(
             directoryFeaturedEntitlements.promotionId,
             dealsAtListings(workspaceId, listingIds, database)
+          ),
+          inArray(
+            directoryFeaturedEntitlements.propertyId,
+            propertiesAtListings(workspaceId, listingIds, database)
           )
         ),
         eq(directoryFeaturedEntitlements.status, "active"),
@@ -2256,7 +2734,7 @@ export async function pendingFeaturedImpactForListings(
   return { pendingFeatured: row?.count ?? 0 }
 }
 
-/** The open checkouts for these listings and for the deals at them. */
+/** The open checkouts for these listings, and for the deals and the properties at them. */
 function openCheckoutsAtListings(
   workspaceId: string,
   listingIds: string[],
@@ -2269,6 +2747,10 @@ function openCheckoutsAtListings(
       inArray(
         directoryFeaturedCheckouts.promotionId,
         dealsAtListings(workspaceId, listingIds, database)
+      ),
+      inArray(
+        directoryFeaturedCheckouts.propertyId,
+        propertiesAtListings(workspaceId, listingIds, database)
       )
     )
   )
@@ -2286,7 +2768,7 @@ export async function prepareFeaturedListingsForDeletion(
   stripeCheckout?: FeaturedCheckoutStripe
 ) {
   if (listingIds.length === 0) return
-  // The listing's deals go with it, so their open checkouts are settled too:
+  // The listing's deals and properties go with it, so their open checkouts are settled too:
   // an open one would otherwise stop the delete with nothing to say why.
   await settleOpenCheckouts(
     openCheckoutsAtListings(workspaceId, listingIds, database),
@@ -2329,6 +2811,25 @@ export async function prepareFeaturedDealsForDeletion(
       inArray(directoryFeaturedCheckouts.promotionId, promotionIds)
     ),
     "The listing's owner has just paid to feature this deal. Deleting it now deletes that paid spot too, so check with them first.",
+    database,
+    stripeCheckout
+  )
+}
+
+/** The same for properties, before Admin → Real estate deletes them. */
+export async function prepareFeaturedPropertiesForDeletion(
+  workspaceId: string,
+  propertyIds: string[],
+  database: CustomShellDb = db,
+  stripeCheckout?: FeaturedCheckoutStripe
+) {
+  if (propertyIds.length === 0) return
+  await settleOpenCheckouts(
+    and(
+      eq(directoryFeaturedCheckouts.workspaceId, workspaceId),
+      inArray(directoryFeaturedCheckouts.propertyId, propertyIds)
+    ),
+    "The agent has just paid to feature this property. Deleting it now deletes that paid spot too, so check with them first.",
     database,
     stripeCheckout
   )

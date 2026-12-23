@@ -72,7 +72,7 @@ type Block = {
  * in the mock ("Price" above "Amenities"), and each kind keeps the order the
  * site defined them in.
  */
-function fieldBlocks(fieldFilters: DirectoryFieldFilter[]): Block[] {
+export function fieldBlocks(fieldFilters: DirectoryFieldFilter[]): Block[] {
   const choices: Block[] = []
   const yesNo: Block[] = []
   const bySection = new Map<string, Block>()
@@ -259,7 +259,7 @@ export function DirectoryFiltersPanel({
  * which opens the rest in place; a ticked chip past the fourth is always
  * shown, or it could only be unticked by opening the group first.
  */
-function ChipBlock({
+export function ChipBlock({
   heading,
   options,
   selected,

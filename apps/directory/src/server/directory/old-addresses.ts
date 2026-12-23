@@ -40,6 +40,7 @@ export const OLD_ADDRESS_KINDS = [
   "promotion",
   "guide",
   "job",
+  "property",
 ] as const
 
 export type OldAddressKind = (typeof OLD_ADDRESS_KINDS)[number]
@@ -208,6 +209,10 @@ async function pageExists(
   if (kind === "job") {
     const { jobPageExists } = await import("@/server/jobs/public")
     return jobPageExists(siteId, slug, database)
+  }
+  if (kind === "property") {
+    const { realEstatePageExists } = await import("@/server/real-estate/public")
+    return realEstatePageExists(siteId, slug, database)
   }
   const [found] = await (kind === "listing"
     ? database

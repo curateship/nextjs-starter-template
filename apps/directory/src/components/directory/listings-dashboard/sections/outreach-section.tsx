@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { AtSignIcon, MailIcon, SendIcon, StoreIcon } from "lucide-react"
+import { AtSignIcon, HomeIcon, MailIcon, SendIcon, StoreIcon } from "lucide-react"
 
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -16,7 +16,7 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell } from "@/components/ui/table"
 import { getListingsDashboardErrorMessage, loadListingSends } from "@/lib/api/directory/listings-dashboard"
-import { getOutreachErrorMessage, sendOutreach, type loadOutreach } from "@/lib/api/directory/outreach"
+import { getOutreachErrorMessage, sendOutreach, type loadOutreach, type OutreachKind } from "@/lib/api/directory/outreach"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -30,6 +30,21 @@ type Row = Data["listings"][number]
 /** One send carries this many, the most the server takes at once. */
 const SEND_GROUP = 50
 
+/**
+ * Whether a row can still be sent an invitation of this kind. "Post your
+ * properties" goes only to a listing whose Type is ticked in Settings, and
+ * each kind goes once (`real-estate.md`).
+ */
+function readyFor(row: Row, kind: OutreachKind) {
+  if (row.status === "opted_out") return false
+  return kind === "claim" ? row.status === "ready" : row.property !== null && row.property.sendStatus === null
+}
+
+const KIND_WORDS: Record<OutreachKind, { one: string; ask: string }> = {
+  claim: { one: "Send invitation", ask: "asking them to claim their listing" },
+  property: { one: "Invite to post properties", ask: "asking them to claim their listing and post their properties" },
+}
+
 function stateOf(row: Row) {
   if (row.status === "opted_out") return "Opted out"
   if (row.sendStatus === "sent") return "Already contacted"
@@ -42,9 +57,10 @@ function stateOf(row: Row) {
  * email, to invite their owners to claim them. It was the Claim outreach
  * page, which no menu linked to; its Send history is an Overview widget now.
  *
- * - **Header:** "N selected" (Send invitations), search, Select. Ticks
- *   survive paging, and the count is the whole selection, so nothing goes to
- *   rows somebody has scrolled away from unaware.
+ * - **Header:** "N selected" (Send invitations, Invite to post properties),
+ *   search, Select. Ticks survive paging, and each count is the ticked rows
+ *   that kind can still go to, so nothing goes to rows somebody has scrolled
+ *   away from unaware.
  * - **Sending more than 50:** split into groups of 50 by itself (Tyler's
  *   polish pick, 18 Nov 2026: "Sending to more than 50 owners splits into
  *   groups of 50 by itself instead of greying out Send"), with the count of
@@ -66,26 +82,37 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
   // Kept across pages on purpose, unlike the other rows' selections.
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const [sending, setSending] = React.useState<string[] | null>(null)
+  const [sending, setSending] = React.useState<{ ids: string[]; kind: OutreachKind } | null>(null)
   const [progress, setProgress] = React.useState<string | null>(null)
   const [run, busy] = useAsyncAction(getOutreachErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
-  const ready = rows.filter((row) => row.status === "ready").map((row) => row.id)
+  const ready = rows.filter((row) => readyFor(row, "claim") || readyFor(row, "property")).map((row) => row.id)
+  // Ticks survive paging, so every row that has been on screen is remembered:
+  // which kind a ticked row can still be sent is read from here.
+  const [seen, setSeen] = React.useState<Map<string, Row>>(() => new Map())
+  if (rows.some((row) => seen.get(row.id) !== row)) {
+    setSeen(new Map([...seen, ...rows.map((row) => [row.id, row] as const)]))
+  }
   const ticked = [...selection.selected]
+  const tickedFor = (kind: OutreachKind) =>
+    ticked.filter((id) => {
+      const row = seen.get(id)
+      return row ? readyFor(row, kind) : false
+    })
 
   /**
    * Sends in groups of 50, one after the other, and says how far it got if one
    * is refused. The ones not sent stay ticked, so sending again picks up where
    * it stopped (`changing-many-records.md`).
    */
-  const send = (list: string[]) =>
+  const send = (list: string[], kind: OutreachKind) =>
     void run(async () => {
       let sent = 0
       try {
         for (let start = 0; start < list.length; start += SEND_GROUP) {
           const group = list.slice(start, start + SEND_GROUP)
           setProgress(list.length > SEND_GROUP ? `Sending ${Math.min(start + group.length, list.length)} of ${list.length}` : "Sending")
-          await sendOutreach(group)
+          await sendOutreach(group, kind)
           sent += group.length
         }
       } catch (error) {
@@ -96,7 +123,9 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
       } finally {
         setProgress(null)
         setSending(null)
-        selection.setSelected(new Set(massSelect ? list.slice(sent) : []))
+        // The ones not sent stay ticked, with any ticked for the other kind only.
+        const done = new Set(list.slice(0, sent))
+        selection.setSelected(new Set(massSelect ? ticked.filter((id) => !done.has(id)) : []))
         await onChanged()
       }
     })
@@ -129,15 +158,30 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
                 onClear={selection.clear}
                 pages={{}}
                 main={(menu) => (
-                  <SelectedMenuRow
-                    onClick={() => {
-                      menu.close()
-                      setSending(ticked)
-                    }}
-                  >
-                    <MailIcon className="size-4" />
-                    Send invitations
-                  </SelectedMenuRow>
+                  <>
+                    {tickedFor("claim").length ? (
+                      <SelectedMenuRow
+                        onClick={() => {
+                          menu.close()
+                          setSending({ ids: tickedFor("claim"), kind: "claim" })
+                        }}
+                      >
+                        <MailIcon className="size-4" />
+                        Send invitations
+                      </SelectedMenuRow>
+                    ) : null}
+                    {tickedFor("property").length ? (
+                      <SelectedMenuRow
+                        onClick={() => {
+                          menu.close()
+                          setSending({ ids: tickedFor("property"), kind: "property" })
+                        }}
+                      >
+                        <HomeIcon className="size-4" />
+                        Invite to post properties
+                      </SelectedMenuRow>
+                    ) : null}
+                  </>
                 )}
               />
             )
@@ -185,7 +229,7 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
             key={row.id}
             open={row.id === openId}
             label={row.title}
-            tick={{ shown: massSelect, ticked: selection.selected.has(row.id), none: row.status !== "ready", onToggle: () => selection.toggle(row.id) }}
+            tick={{ shown: massSelect, ticked: selection.selected.has(row.id), none: !ready.includes(row.id), onToggle: () => selection.toggle(row.id) }}
             onOpen={() => {
               setPressedId(row.id)
               setOpen(row.id)
@@ -225,7 +269,12 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
       label: "Listing",
       showLabel: "Show the listing",
       content: openRow ? (
-        <OutreachRecord key={openRow.id} row={openRow} busy={busy} onSend={() => setSending([openRow.id])} />
+        <OutreachRecord
+          key={openRow.id}
+          row={openRow}
+          busy={busy}
+          onSend={(kind) => setSending({ ids: [openRow.id], kind })}
+        />
       ) : (
         <EmptyRecord
           title="Listing"
@@ -241,18 +290,18 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
         onOpenChange={(open) => {
           if (!open && !busy) setSending(null)
         }}
-        title={sending && sending.length > 1 ? `Send ${sending.length} invitations?` : "Send this invitation?"}
+        title={sending && sending.ids.length > 1 ? `Send ${sending.ids.length} invitations?` : "Send this invitation?"}
         description={
           sending
-            ? sending.length > SEND_GROUP
-              ? `Each owner gets one email asking them to claim their listing. ${sending.length} go out in groups of ${SEND_GROUP}, one after the other.`
-              : `Each owner gets one email asking them to claim their listing, so ${sending.length} ${plural(sending.length, "email goes", "emails go")} out.`
+            ? sending.ids.length > SEND_GROUP
+              ? `Each owner gets one email ${KIND_WORDS[sending.kind].ask}. ${sending.ids.length} go out in groups of ${SEND_GROUP}, one after the other.`
+              : `Each owner gets one email ${KIND_WORDS[sending.kind].ask}, so ${sending.ids.length} ${plural(sending.ids.length, "email goes", "emails go")} out.`
             : null
         }
-        confirmLabel={sending && sending.length > 1 ? `Send ${sending.length}` : "Send invitation"}
+        confirmLabel={sending && sending.ids.length > 1 ? `Send ${sending.ids.length}` : "Send invitation"}
         loading={busy}
         onConfirm={() => {
-          if (sending) send(sending)
+          if (sending) send(sending.ids, sending.kind)
         }}
       />
     ),
@@ -260,9 +309,11 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
 }
 
 /** One listing on the right: who would be written to, and every invitation sent so far. */
-function OutreachRecord({ row, busy, onSend }: { row: Row; busy: boolean; onSend: () => void }) {
+function OutreachRecord({ row, busy, onSend }: { row: Row; busy: boolean; onSend: (kind: OutreachKind) => void }) {
   const navigate = useNavigate()
-  const sends = useLoad(() => loadListingSends(row.id), getListingsDashboardErrorMessage, { keys: [row.id, row.sentAt?.toString()] })
+  const sends = useLoad(() => loadListingSends(row.id), getListingsDashboardErrorMessage, {
+    keys: [row.id, row.sentAt?.toString(), row.property?.sentAt?.toString()],
+  })
   return (
     <RecordFrame
       avatar={<SendIcon aria-hidden />}
@@ -281,6 +332,12 @@ function OutreachRecord({ row, busy, onSend }: { row: Row; busy: boolean; onSend
             <DetailRows>
               <DetailRow label="Owner email" value={row.email} />
               <DetailRow label="Last invitation" value={row.sentAt ? formatDate(row.sentAt) : "Never"} />
+              {row.property ? (
+                <DetailRow
+                  label="Invited to post properties"
+                  value={row.property.sentAt ? formatDate(row.property.sentAt) : "Never"}
+                />
+              ) : null}
             </DetailRows>
             {row.sendStatus === "failed" && row.error ? <p className="mt-2 text-sm text-destructive">The last one failed: {row.error}</p> : null}
             {row.status === "opted_out" ? <DetailNote>They asked not to be written to again.</DetailNote> : null}
@@ -297,7 +354,7 @@ function OutreachRecord({ row, busy, onSend }: { row: Row; busy: boolean; onSend
                     key={send.id}
                     multiline={send.status === "failed"}
                     label={formatDate(send.at)}
-                    value={send.status === "failed" ? `Failed: ${send.error || "no reason given"}` : send.status === "sent" ? `Sent to ${send.email}` : "Sending"}
+                    value={`${send.kind === "property" ? "To post properties. " : ""}${send.status === "failed" ? `Failed: ${send.error || "no reason given"}` : send.status === "sent" ? `Sent to ${send.email}` : "Sending"}`}
                   />
                 ))}
               </DetailRows>
@@ -312,10 +369,16 @@ function OutreachRecord({ row, busy, onSend }: { row: Row; busy: boolean; onSend
           <FooterState>
             <span className="text-muted-foreground">Not claimed</span>
           </FooterState>
-          {row.status === "ready" ? (
-            <Button type="button" disabled={busy} onClick={onSend}>
+          {readyFor(row, "property") ? (
+            <Button type="button" variant="outline" disabled={busy} onClick={() => onSend("property")}>
+              <HomeIcon />
+              {KIND_WORDS.property.one}
+            </Button>
+          ) : null}
+          {readyFor(row, "claim") ? (
+            <Button type="button" disabled={busy} onClick={() => onSend("claim")}>
               <MailIcon />
-              Send invitation
+              {KIND_WORDS.claim.one}
             </Button>
           ) : null}
         </>

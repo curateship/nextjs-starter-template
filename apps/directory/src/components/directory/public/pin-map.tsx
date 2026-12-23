@@ -54,8 +54,12 @@ export function PinMap<Pin extends MapPin>({
   groupLabel: string
   /** What a pin says on hover and to a keyboard. */
   pinLabel: (pin: Pin) => string
-  /** A marker image of the page's own, or undefined for Google's own pin. */
-  pinIcon?: (pin: Pin) => string | undefined
+  /**
+   * A marker image of the page's own, or undefined for Google's own pin. An
+   * image is anchored at its bottom centre unless it names the point of
+   * itself that sits on the spot, which a circle needs.
+   */
+  pinIcon?: (pin: Pin) => string | { url: string; centre: { x: number; y: number } } | undefined
   /** The card that opens behind a pin. */
   renderCard: (pin: Pin) => React.ReactNode
 }) {
@@ -144,12 +148,16 @@ export function PinMap<Pin extends MapPin>({
       markersRef.current = pins.map((pin) => {
         const position = { lat: pin.latitude, lng: pin.longitude }
         bounds.extend(position)
+        const image = pinIcon?.(pin)
         const marker = new maps.Marker({
           position,
           map,
           title: pinLabel(pin),
           clickable: true,
-          icon: pinIcon?.(pin),
+          icon:
+            typeof image === "object"
+              ? { url: image.url, anchor: new maps.Point(image.centre.x, image.centre.y) }
+              : image,
         })
         marker.addListener("click", () => open(pin.id))
         return marker

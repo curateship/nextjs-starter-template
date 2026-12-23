@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 
 import { cleanContactLinks } from "@/lib/directory/contact-links"
+import { endedWordsFor, priceText, shownAddressText } from "@/lib/real-estate/real-estate-fields"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import {
@@ -15,6 +16,21 @@ import {
   type PublicListingCard,
   type PublicSite,
 } from "@/server/directory/public"
+import { isAProperty } from "@/server/real-estate/lister"
+import { siteRealEstate } from "@/server/real-estate/schema"
+
+/**
+ * What one saved item holds: one of the site's listings, or a property (task
+ * real-estate/01, Part 39). `server/real-estate/saves.ts` checks the property
+ * and calls the three `...Of`, `...Subject...` and `...Holding` functions
+ * below with one.
+ */
+export type SaveSubject = { listingId: string } | { propertyId: string }
+
+const itemHolds = (subject: SaveSubject) =>
+  "propertyId" in subject
+    ? eq(directorySaveItems.propertyId, subject.propertyId)
+    : eq(directorySaveItems.listingId, subject.listingId)
 
 export type SaveCollectionState = {
   id: string
@@ -34,6 +50,24 @@ export type SavedListing = {
   savedAt: Date
 }
 
+/**
+ * A saved property. It stays in the list after it ends, saying so, and only
+ * its owner and an admin ever see it: a public profile leaves properties out.
+ */
+export type SavedProperty = {
+  id: string
+  title: string
+  /** Its page on its own site, which says so once it has ended. */
+  url: string
+  image: string
+  /** Without the street number when its poster hid the address. */
+  address: string
+  price: string
+  /** Empty while it is up. Then "Sold", "Rented" or "No longer available", as its own page says. */
+  ended: string
+  savedAt: Date
+}
+
 export type SavedCollection = {
   id: string
   name: string
@@ -44,6 +78,7 @@ export type SavedCollection = {
   siteUrl: string
   profileUrl: string
   items: SavedListing[]
+  properties: SavedProperty[]
 }
 
 export type PublicSavedCollection = {
@@ -134,13 +169,23 @@ export async function saveStateFor(
   database: CustomShellDb = db
 ): Promise<SaveCollectionState[]> {
   await publishedListing(workspaceId, listingId, database)
+  return saveStateOf(workspaceId, userId, { listingId }, database)
+}
+
+/** The same for anything a saved item can hold. The caller has checked the thing itself. */
+export async function saveStateOf(
+  workspaceId: string,
+  userId: string,
+  subject: SaveSubject,
+  database: CustomShellDb = db
+): Promise<SaveCollectionState[]> {
   await ensureFirstCollection(workspaceId, userId, database)
 
   const rows = await database
     .select({
       id: directorySaveCollections.id,
       name: directorySaveCollections.name,
-      saved: sql<boolean>`coalesce(bool_or(${directorySaveItems.listingId} = ${listingId}), false)`,
+      saved: sql<boolean>`coalesce(bool_or(${itemHolds(subject)}), false)`,
       itemCount: sql<number>`count(${directorySaveItems.id})::int`,
     })
     .from(directorySaveCollections)
@@ -175,6 +220,17 @@ export async function setListingSaved(
   database: CustomShellDb = db
 ) {
   await publishedListing(workspaceId, input.listingId, database)
+  return setSubjectSaved(workspaceId, userId, input, { listingId: input.listingId }, database)
+}
+
+/** The same for anything a saved item can hold. The caller has checked the thing itself. */
+export async function setSubjectSaved(
+  workspaceId: string,
+  userId: string,
+  input: { collectionId: string; saved: boolean },
+  subject: SaveSubject,
+  database: CustomShellDb = db
+) {
   const [collection] = await database
     .select({ id: directorySaveCollections.id })
     .from(directorySaveCollections)
@@ -196,7 +252,7 @@ export async function setListingSaved(
         workspaceId,
         userId,
         collectionId: collection.id,
-        listingId: input.listingId,
+        ...subject,
         createdAt: now(),
       })
       .onConflictDoNothing()
@@ -208,7 +264,7 @@ export async function setListingSaved(
           eq(directorySaveItems.workspaceId, workspaceId),
           eq(directorySaveItems.userId, userId),
           eq(directorySaveItems.collectionId, collection.id),
-          eq(directorySaveItems.listingId, input.listingId)
+          itemHolds(subject)
         )
       )
   }
@@ -217,7 +273,7 @@ export async function setListingSaved(
     .update(directorySaveCollections)
     .set({ updatedAt: now() })
     .where(eq(directorySaveCollections.id, collection.id))
-  return saveStateFor(workspaceId, userId, input.listingId, database)
+  return saveStateOf(workspaceId, userId, subject, database)
 }
 
 /** Create a named list and put this listing in it as one transaction. */
@@ -228,7 +284,18 @@ export async function createSaveCollection(
   database: CustomShellDb = db
 ) {
   await publishedListing(workspaceId, input.listingId, database)
-  const name = input.name.trim().replace(/\s+/g, " ").slice(0, 80)
+  return createSaveCollectionHolding(workspaceId, userId, input.name, { listingId: input.listingId }, database)
+}
+
+/** The same for anything a saved item can hold. The caller has checked the thing itself. */
+export async function createSaveCollectionHolding(
+  workspaceId: string,
+  userId: string,
+  nameInput: string,
+  subject: SaveSubject,
+  database: CustomShellDb = db
+) {
+  const name = nameInput.trim().replace(/\s+/g, " ").slice(0, 80)
   if (!name) throw new Error("Give the saved list a name.")
 
   const [duplicate] = await database
@@ -267,11 +334,72 @@ export async function createSaveCollection(
       workspaceId,
       userId,
       collectionId,
-      listingId: input.listingId,
+      ...subject,
       createdAt: at,
     })
   })
-  return saveStateFor(workspaceId, userId, input.listingId, database)
+  return saveStateOf(workspaceId, userId, subject, database)
+}
+
+/**
+ * The saved properties in these lists, newest first, by list. One that ended
+ * stays and says so, in the words its own page uses, and keeps its photo only
+ * while that page does. One that is neither up nor ended is left out.
+ */
+async function savedPropertiesIn(
+  siteUrls: ReadonlyMap<string, string>,
+  database: CustomShellDb,
+  at: Date = now()
+): Promise<Map<string, SavedProperty[]>> {
+  const found = new Map<string, SavedProperty[]>()
+  if (siteUrls.size === 0) return found
+  const rows = await database
+    .select({
+      collectionId: directorySaveItems.collectionId,
+      id: siteRealEstate.id,
+      title: siteRealEstate.title,
+      slug: siteRealEstate.slug,
+      deal: siteRealEstate.deal,
+      priceCents: siteRealEstate.priceCents,
+      address: siteRealEstate.address,
+      unit: siteRealEstate.unit,
+      hideAddress: siteRealEstate.hideAddress,
+      featuredImage: siteRealEstate.featuredImage,
+      gallery: siteRealEstate.gallery,
+      status: siteRealEstate.status,
+      endsAt: siteRealEstate.endsAt,
+      endReason: siteRealEstate.endReason,
+      showAsEnded: siteRealEstate.showAsEnded,
+      savedAt: directorySaveItems.createdAt,
+    })
+    .from(directorySaveItems)
+    .innerJoin(
+      siteRealEstate,
+      and(
+        eq(siteRealEstate.id, directorySaveItems.propertyId),
+        eq(siteRealEstate.workspaceId, directorySaveItems.workspaceId),
+        isAProperty,
+        inArray(siteRealEstate.status, ["active", "ended"])
+      )
+    )
+    .where(inArray(directorySaveItems.collectionId, [...siteUrls.keys()]))
+    .orderBy(desc(directorySaveItems.createdAt), asc(directorySaveItems.id))
+  for (const row of rows) {
+    const up = row.status === "active" && row.endsAt !== null && row.endsAt > at
+    const list = found.get(row.collectionId) ?? []
+    list.push({
+      id: row.id,
+      title: row.title,
+      url: `${siteUrls.get(row.collectionId)}/real-estate/${row.slug}`,
+      image: up || row.showAsEnded ? row.featuredImage || row.gallery[0] || "" : "",
+      address: shownAddressText(row),
+      price: up ? priceText({ deal: row.deal === "rent" ? "rent" : "sale", priceCents: row.priceCents }) : "",
+      ended: up ? "" : endedWordsFor(row),
+      savedAt: row.savedAt,
+    })
+    found.set(row.collectionId, list)
+  }
+  return found
 }
 
 /** All saved folders for an account, grouped by site by the caller. */
@@ -339,6 +467,7 @@ export async function savedCollectionsForUser(
         siteUrl,
         profileUrl: `${siteUrl}/profile/${userId}`,
         items: [],
+        properties: [],
       }
       collections.set(row.collectionId, collection)
     }
@@ -354,6 +483,11 @@ export async function savedCollectionsForUser(
       })
     }
   }
+  const properties = await savedPropertiesIn(
+    new Map([...collections.values()].map((collection) => [collection.id, collection.siteUrl])),
+    database
+  )
+  for (const collection of collections.values()) collection.properties = properties.get(collection.id) ?? []
   return [...collections.values()]
 }
 
@@ -581,7 +715,7 @@ export async function deleteSaveCollectionsAsAdmin(
 export async function removeSavedItemAsAdmin(
   workspaceId: string,
   collectionId: string,
-  listingId: string,
+  subject: SaveSubject,
   database: CustomShellDb = db
 ) {
   const collection = await editableSaveCollection(
@@ -596,14 +730,14 @@ export async function removeSavedItemAsAdmin(
         eq(directorySaveItems.workspaceId, workspaceId),
         eq(directorySaveItems.userId, collection.userId),
         eq(directorySaveItems.collectionId, collection.id),
-        eq(directorySaveItems.listingId, listingId)
+        itemHolds(subject)
       )
     )
   await database
     .update(directorySaveCollections)
     .set({ updatedAt: now() })
     .where(eq(directorySaveCollections.id, collection.id))
-  return { collectionId: collection.id, listingId }
+  return { collectionId: collection.id, ...subject }
 }
 
 /** One bounded page for the admin table. List contents load only when opened. */
@@ -632,7 +766,8 @@ export async function savedCollectionPageForWorkspace(
     if (searchFilter) filters.push(searchFilter)
   }
   const where = and(...filters)
-  const itemCount = sql<number>`count(${directoryListings.id})::int`
+  // What the opened list shows: its published listings, and its properties that are up or ended.
+  const itemCount = sql<number>`(count(${directoryListings.id}) + count(${siteRealEstate.id}))::int`
   const order = options.direction === "desc" ? desc : asc
   const column = {
     name: directorySaveCollections.name,
@@ -669,6 +804,15 @@ export async function savedCollectionPageForWorkspace(
           eq(directoryListings.id, directorySaveItems.listingId),
           eq(directoryListings.workspaceId, workspaceId),
           eq(directoryListings.status, "published")
+        )
+      )
+      .leftJoin(
+        siteRealEstate,
+        and(
+          eq(siteRealEstate.id, directorySaveItems.propertyId),
+          eq(siteRealEstate.workspaceId, workspaceId),
+          isAProperty,
+          inArray(siteRealEstate.status, ["active", "ended"])
         )
       )
       .where(where)
@@ -774,6 +918,7 @@ export async function savedCollectionForWorkspace(
         siteUrl,
         profileUrl: `${siteUrl}/profile/${row.ownerId}`,
         items: [],
+        properties: [],
       }
       collections.set(row.collectionId, collection)
     }
@@ -789,7 +934,11 @@ export async function savedCollectionForWorkspace(
       })
     }
   }
-  return collections.get(collectionId) ?? null
+  const collection = collections.get(collectionId)
+  if (!collection) return null
+  collection.properties =
+    (await savedPropertiesIn(new Map([[collection.id, collection.siteUrl]]), database)).get(collection.id) ?? []
+  return collection
 }
 
 /** Public lists for one account on the visited site, or the same miss as no account. */

@@ -350,6 +350,39 @@ imports `@/lib/api/*`, which builds a server function as it loads and throws
 outside a request, at boot. The pointer is never followed until a browser draws
 the panel. There is nothing to remember: the type accepts nothing else.
 
+### A page that starts switched off
+
+A public page is open to everyone until an admin changes it in Admin → Pages.
+One word in the page's own `*.page.ts` file makes it start the other way:
+
+```ts
+export default definePage({
+  path: "/real-estate",
+  name: "Real estate",
+  summary: "This site's properties for sale and for rent.",
+  startsOff: true,
+})
+```
+
+- **What a site sees:** a site that has never set the page has it switched
+  off. The page answers not-found and the sitemap leaves it out, until an
+  admin picks Everyone or Members only for it in Admin → Pages.
+- **Who it is for:** an app that serves many sites where only some want the
+  page. Directory's Real estate page is the first. Tyler picked "Off to start
+  with" for it on 22 Dec 2026.
+- **Every other page:** a page that says nothing starts on, as before. No page
+  the shell ships starts off.
+- **What is saved:** only a change from the page's own start. Switching such a
+  page on saves "everyone" for it, and switching it back off saves nothing.
+  `withPageVisibility` in `src/lib/pages/page-visibility.ts` decides, and the
+  default itself is written once, in `defaultPageVisibility` beside it.
+- **What is refused:** `startsOff` on a page that also says
+  `canSwitchOff: false`. No admin could switch that page on, so the registry
+  stops the app when it starts and names the file.
+- **Adding it to a page that is already live:** the page goes off on every
+  site that never set it, the moment that code is deployed. Switch the page on
+  first for each site that uses it.
+
 ### Where a setting belongs
 
 Three homes, and the test is simple: **if you can picture a Settings screen for

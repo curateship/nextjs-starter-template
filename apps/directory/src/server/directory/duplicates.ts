@@ -89,6 +89,7 @@ type SideFacts = {
   events: number
   deals: number
   jobs: number
+  properties: number
 }
 
 export type DuplicateSide = SideFacts & {
@@ -181,7 +182,7 @@ export async function duplicatesOfListing(
   })
 }
 
-/** The owner, saves, events, deals and jobs of the listings on one page of pairs. */
+/** The owner, saves, events, deals, jobs and properties of the listings on one page of pairs. */
 async function sideFacts(workspaceId: string, ids: string[], database: CustomShellDb) {
   if (!ids.length) return new Map<string, SideFacts>()
   const result = await database.execute(sql`
@@ -191,7 +192,9 @@ async function sideFacts(workspaceId: string, ids: string[], database: CustomShe
       (SELECT count(*)::int FROM directory_save_items item WHERE item.listing_id = listing.id) AS saves,
       (SELECT count(*)::int FROM events event WHERE event.listing_id = listing.id) AS events,
       (SELECT count(*)::int FROM promotions deal WHERE deal.listing_id = listing.id) AS deals,
-      (SELECT count(*)::int FROM jobs job WHERE job.listing_id = listing.id AND job.changes_job_id IS NULL) AS jobs
+      (SELECT count(*)::int FROM jobs job WHERE job.listing_id = listing.id AND job.changes_job_id IS NULL) AS jobs,
+      (SELECT count(*)::int FROM real_estate_properties property
+        WHERE property.listing_id = listing.id AND property.changes_property_id IS NULL) AS properties
     FROM directory_listings listing
     WHERE listing.workspace_id = ${workspaceId}
       AND listing.id IN (${sql.join(
@@ -208,6 +211,7 @@ async function sideFacts(workspaceId: string, ids: string[], database: CustomShe
         events: Number(row.events),
         deals: Number(row.deals),
         jobs: Number(row.jobs),
+        properties: Number(row.properties),
       },
     ])
   )
@@ -249,7 +253,7 @@ export async function listDuplicatePairs(
     phone: links.menuLinks.find((link) => link.type === "phone")?.value ?? "",
     website: links.menuLinks.find((link) => link.type === "website")?.value ?? "",
     createdAt: row.createdAt,
-    ...(facts.get(row.id) ?? { owner: null, saves: 0, events: 0, deals: 0, jobs: 0 }),
+    ...(facts.get(row.id) ?? { owner: null, saves: 0, events: 0, deals: 0, jobs: 0, properties: 0 }),
   })
   return {
     pairs: shown.map((pair) => ({ id: pair.id, first: side(pair.first), second: side(pair.second), matched: pair.matched })),
@@ -289,7 +293,7 @@ export function mergedSpotNote(keptTitle: string) {
  * changes nothing.
  *
  * The kept listing keeps its own fields. It takes over everything that
- * pointed at the other one: saves, follows, events placed there, deals, jobs, guide
+ * pointed at the other one: saves, follows, events placed there, deals, jobs, properties, guide
  * entries, reports, owner messages and requests, outreach sent, the
  * submission it came from, the listing cards in posts, and the owner's claim
  * when the kept one has none. Where both had the same thing (one saved list
@@ -396,6 +400,7 @@ export async function mergeListings(
       "promotions",
       "promotion_requests",
       "jobs",
+      "real_estate_properties",
     ]) {
       await run(sql`UPDATE ${sql.identifier(table)} SET listing_id = ${keepId} WHERE listing_id = ${mergeId}`)
     }

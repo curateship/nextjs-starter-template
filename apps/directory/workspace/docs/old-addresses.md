@@ -1,6 +1,6 @@
 # Old addresses keep working
 
-When a listing, event, post, deal, job or guide changes its address, the old
+When a listing, event, post, deal, job, property or guide changes its address, the old
 address forwards to the new one. Somebody following last year's link to
 `/directory/joes-diner` lands on `/directory/joes-kitchen`, not on the
 page-not-found page.
@@ -21,10 +21,11 @@ and saving is the whole of it, and the field's tooltip says old links forward.
   forward, so a new listing at `joes-diner` opens at `joes-diner`.
 - **Deleting forgets.** Tyler's call on 17 Oct 2026: a deleted record's old
   addresses show the page-not-found page, the same as its own address. A
-  listing's deals and jobs are deleted with it, and so are theirs.
+  listing's deals, jobs and properties are deleted with it, and so are theirs.
 - **Only to a public page.** The forward happens only when a record with a
   public page sits at the new address: a published or closed listing, or a
-  published event, post, deal or guide, or an open or closed job. An old address of a record now in
+  published event, post, deal or guide, an open or closed job, or an active or
+  ended property. An old address of a record now in
   draft shows the page-not-found page, like the draft's own address.
 - **Per site and per kind.** Two sites can each have once had a `joes-diner`,
   and a listing and a deal can both have once been `joes-diner` without
@@ -32,9 +33,10 @@ and saving is the whole of it, and the field's tooltip says old links forward.
 
 ## What it costs a page
 
-Nothing, on a page that exists. Each of the six public pages
+Nothing, on a page that exists. Each of the seven public pages
 (`/directory/<address>`, `/events/<address>`, `/posts/<address>`,
-`/deals/<address>`, `/guides/<address>`, `/jobs/<address>`) reads its record as before. Only
+`/deals/<address>`, `/guides/<address>`, `/jobs/<address>`,
+`/real-estate/<address>`) reads its record as before. Only
 when that read finds nothing does it ask where the address leads, in one indexed query, and then
 either forwards or shows the page-not-found page.
 

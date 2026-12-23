@@ -317,6 +317,8 @@ function SuggestionText({ row }: { row: DirectorySuggestion }) {
         <span className="shrink-0 text-xs text-muted-foreground">Category</span>
       ) : row.kind === "job" ? (
         <span className="shrink-0 text-xs text-muted-foreground">Job</span>
+      ) : row.kind === "property" ? (
+        <span className="shrink-0 text-xs text-muted-foreground">Property</span>
       ) : row.kind === "event" && row.startDate ? (
         <span className="shrink-0 text-xs text-muted-foreground">
           {formatEventShortDay(row.startDate)}
@@ -335,6 +337,8 @@ function linkFor(row: DirectorySuggestion) {
       return { to: "/events/$slug" as const, params }
     case "job":
       return { to: "/jobs/$slug" as const, params }
+    case "property":
+      return { to: "/real-estate/$slug" as const, params }
     case "listing":
       return { to: "/directory/$slug" as const, params }
   }

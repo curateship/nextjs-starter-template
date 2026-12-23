@@ -14,6 +14,8 @@ import { hasNoPhoto } from "@/lib/directory/needs-work"
 import { OwnerEventsCard } from "@/components/events/owner-events"
 import { OwnerApplicantsDialog } from "@/components/jobs/owner-applicants-dialog"
 import { OwnerJobsCard } from "@/components/jobs/owner-jobs"
+import { OwnerPeopleDialog } from "@/components/real-estate/owner-people-dialog"
+import { OwnerRealEstateCard } from "@/components/real-estate/owner-real-estate"
 import { OwnerDealsCard } from "@/components/promotions/owner-deals"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Badge } from "@/components/ui/badge"
@@ -45,6 +47,7 @@ import {
 import type { OwnerEvents } from "@/lib/api/events/submissions"
 import type { OwnerJobs } from "@/lib/api/jobs/owner"
 import type { OwnerDeals } from "@/lib/api/promotions/owner"
+import type { OwnerProperties } from "@/lib/api/real-estate/owner"
 import type { ContactLinks } from "@/lib/directory/contact-links"
 import {
   buildListingBadgeSnippet,
@@ -80,6 +83,7 @@ export function MyListings({
   ownerEvents,
   ownerDeals,
   ownerJobs,
+  ownerProperties,
   checkout,
 }: {
   listings: OwnedListing[]
@@ -89,7 +93,17 @@ export function MyListings({
   ownerDeals: OwnerDeals
   /** The jobs this account posted at its listings, and each site's switch. */
   ownerJobs: OwnerJobs
-  checkout?: { featured_session?: string; featured_checkout?: "cancelled"; applicants?: string }
+  /** The properties this account posted at its listings, and which listings may post. */
+  ownerProperties: OwnerProperties
+  checkout?: {
+    featured_session?: string
+    featured_checkout?: "cancelled"
+    applicants?: string
+    /** One of a property's three lists of people, by the property's id. */
+    enquiries?: string
+    viewings?: string
+    applications?: string
+  }
 }) {
   const navigate = useNavigate()
   const router = useRouter()
@@ -154,6 +168,14 @@ export function MyListings({
             owner={ownerJobs}
             onApplicants={(applicants) => void navigate({ to: "/my-listings", search: { applicants } })}
           />
+          {/* Only for a listing whose Type the admin ticked, or one that still has properties. */}
+          {ownerProperties.mayPost.includes(listing.listingId) || ownerProperties.properties[listing.listingId]?.length ? (
+            <OwnerRealEstateCard
+              listing={listing}
+              owner={ownerProperties}
+              onPeople={(kind, propertyId) => void navigate({ to: "/my-listings", search: { [kind]: propertyId } })}
+            />
+          ) : null}
           <ListingViewsPanel
             listingId={listing.listingId}
             listingTitle={listing.title}
@@ -162,6 +184,18 @@ export function MyListings({
       ))}
       <OwnerApplicantsDialog
         jobId={checkout?.applicants}
+        onClose={() => void navigate({ to: "/my-listings", search: {}, replace: true })}
+      />
+      <OwnerPeopleDialog
+        open={
+          checkout?.enquiries
+            ? { kind: "enquiries", propertyId: checkout.enquiries }
+            : checkout?.viewings
+              ? { kind: "viewings", propertyId: checkout.viewings }
+              : checkout?.applications
+                ? { kind: "applications", propertyId: checkout.applications }
+                : null
+        }
         onClose={() => void navigate({ to: "/my-listings", search: {}, replace: true })}
       />
     </div>

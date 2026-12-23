@@ -1,14 +1,17 @@
 import { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
+import { createListingType } from "@/server/directory/listing-types"
 import { createListing, updateListing } from "@/server/directory/listings"
 import {
   buildOutreachOptOutUrl,
   handleOutreachOptOut,
+  outreachHistory,
   outreachListings,
   recordOutreachOptOut,
   sendClaimOutreach,
 } from "@/server/directory/outreach"
+import { saveRealEstateSettings } from "@/server/real-estate/settings"
 import {
   createTestDatabase,
   insertUser,
@@ -50,6 +53,47 @@ async function contactListing(workspaceId: string, title: string, email: string)
     database
   )
 }
+
+describe("the invitation to post properties", () => {
+  it("goes only to a listing whose Type is ticked, once, and apart from the invitation to claim", async () => {
+    const admin = await insertUser(database, { role: "admin" })
+    const site = await insertWorkspace(database, { name: "Alpha" })
+    const type = await createListingType(site.id, { name: "Real estate agent", color: "blue" }, database)
+    await saveRealEstateSettings(site.id, { posterTypeIds: [type.id] }, database)
+    const agency = await contactListing(site.id, "Agency", "agent@example.com")
+    await updateListing(site.id, agency.id, { typeId: type.id }, database)
+    const cafe = await contactListing(site.id, "Cafe", "owner@example.com")
+
+    // The row says which listings can be sent it at all.
+    const before = (await outreachListings(site.id, {}, database)).listings
+    expect(before.map((row) => [row.title, row.property])).toEqual([
+      ["Agency", { sentAt: null, sendStatus: null }],
+      ["Cafe", null],
+    ])
+
+    const first = await sendClaimOutreach(site.id, admin.id, [agency.id, cafe.id], database, "property")
+    expect(first).toMatchObject({ sent: [agency.id], skipped: [cafe.id] })
+    expect((await sendClaimOutreach(site.id, admin.id, [agency.id], database, "property")).skipped).toEqual([agency.id])
+    // The invitation to claim is its own, and still goes.
+    expect((await sendClaimOutreach(site.id, admin.id, [agency.id], database)).sent).toEqual([agency.id])
+
+    const [row] = (await outreachListings(site.id, {}, database)).listings
+    expect(row).toMatchObject({ status: "sent", sendStatus: "sent", property: { sendStatus: "sent" } })
+    const kinds = (await outreachHistory(site.id, {}, database)).history.map((item) => item.kind).sort()
+    expect(kinds).toEqual(["claim", "property"])
+  })
+
+  it("respects the same opt-out", async () => {
+    const admin = await insertUser(database, { role: "admin" })
+    const site = await insertWorkspace(database, { name: "Alpha" })
+    const type = await createListingType(site.id, { name: "Real estate agent", color: "blue" }, database)
+    await saveRealEstateSettings(site.id, { posterTypeIds: [type.id] }, database)
+    const agency = await contactListing(site.id, "Agency", "agent@example.com")
+    await updateListing(site.id, agency.id, { typeId: type.id }, database)
+    await recordOutreachOptOut("agent@example.com", database)
+    expect((await sendClaimOutreach(site.id, admin.id, [agency.id], database, "property")).skipped).toEqual([agency.id])
+  })
+})
 
 describe("claim outreach", () => {
   it("never sends the same listing and address twice", async () => {

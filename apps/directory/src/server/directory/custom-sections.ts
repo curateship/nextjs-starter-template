@@ -6,6 +6,7 @@ import {
   freeCustomKey,
   isCustomSectionKind,
   isCustomSectionLayout,
+  kindHasFieldFilters,
   CUSTOM_SECTION_NAME_MAX,
   MAX_CUSTOM_SECTIONS,
   type CustomField,
@@ -23,6 +24,7 @@ import {
 } from "@/server/directory/schema"
 import { siteEvents } from "@/server/events/schema"
 import { siteJobs } from "@/server/jobs/schema"
+import { siteRealEstate } from "@/server/real-estate/schema"
 
 /**
  * The sections of extra fields a site invented for its listings and, as a
@@ -51,7 +53,7 @@ function toSection(row: DirectoryCustomSectionRow): CustomSection {
     displayOrder: row.displayOrder,
     // Cleaned on the way out as well as in: a row edited straight in the
     // database still only describes fields this app knows how to draw.
-    fields: cleanCustomFields(row.fields, { filterable: kind === "listing" }),
+    fields: cleanCustomFields(row.fields, { filterable: kindHasFieldFilters(kind) }),
   }
 }
 
@@ -64,6 +66,14 @@ function answersOf(kind: CustomSectionKind) {
         values: siteJobs.customValues,
         // An owner's waiting change repeats its job's answers, so it is not counted.
         onSite: (workspaceId: string) => and(eq(siteJobs.workspaceId, workspaceId), isNull(siteJobs.changesJobId)),
+      }
+    case "property":
+      return {
+        table: siteRealEstate,
+        values: siteRealEstate.customValues,
+        // A poster's waiting change repeats its property's answers, so it is not counted.
+        onSite: (workspaceId: string) =>
+          and(eq(siteRealEstate.workspaceId, workspaceId), isNull(siteRealEstate.changesPropertyId)),
       }
     case "event":
       return {
@@ -223,7 +233,7 @@ export async function updateCustomSection(
     const current = await findCustomSection(workspaceId, id, database)
     if (!current) throw new Error("That section no longer exists.")
     values.fields = cleanCustomFields(input.fields, {
-      filterable: current.kind === "listing",
+      filterable: kindHasFieldFilters(current.kind),
     })
   }
 

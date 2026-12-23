@@ -87,6 +87,11 @@ import {
   closeJobsAtListings,
   forgetJobAddressesAtListings,
 } from "@/server/jobs/jobs"
+import {
+  endRealEstateAtListings,
+  forgetRealEstateAddressesAtListings,
+} from "@/server/real-estate/real-estate"
+import { closeOpenCheckouts } from "@/server/real-estate/posting-fee"
 import { LISTING_TITLE_MAX } from "@/lib/directory/field-lengths"
 import { customShellTrafficDailyFacts } from "@/server/schema"
 
@@ -630,7 +635,8 @@ export async function updateListing(
  * spots end in the same transaction: a listing that closed while its spot kept
  * running would be paying for a place in lists it is no longer in. Tyler's
  * call on 17 Oct 2026, and the window warns before the save. Its open jobs
- * close too: nobody can start work at a place that has shut.
+ * close too: nobody can start work at a place that has shut. And its active
+ * properties end, because whoever listed them is gone.
  */
 export async function saveListingAsAdmin(
   workspaceId: string,
@@ -639,11 +645,15 @@ export async function saveListingAsAdmin(
   adminId: string,
   database: CustomShellDb = db
 ): Promise<DirectoryListing> {
+  // Before the save: a Stripe page left open for one of its properties is
+  // closed, so nobody pays for a property the closing is about to turn down.
+  if (input.status === "closed") await closeOpenCheckouts(workspaceId, { listingIds: [id] }, { database })
   const listing = await database.transaction(async (tx) => {
     const saved = await updateListing(workspaceId, id, input, tx)
     if (saved.status === "closed") {
       await endFeaturedSpotsOfClosedListing(workspaceId, id, adminId, tx)
       await closeJobsAtListings(workspaceId, [id], tx)
+      await endRealEstateAtListings(workspaceId, [id], tx)
     }
     return saved
   })
@@ -778,6 +788,10 @@ export async function deleteListings(
 ): Promise<{ done: string[]; kept: string[] }> {
   if (ids.length === 0) return { done: [], kept: [] }
 
+  // A Stripe page left open for one of their properties is closed first, so
+  // nobody pays for a property that is about to go with its listing.
+  await closeOpenCheckouts(workspaceId, { listingIds: ids }, { database })
+
   // Both statements or neither. The relationship table is polymorphic, so it
   // has no foreign key to follow and the database will not tidy up after a
   // deleted listing — a failure between the two would leave rows pointing at
@@ -789,6 +803,8 @@ export async function deleteListings(
     await forgetDealAddressesAtListings(workspaceId, ids, tx)
     // And so do their jobs, with everybody who applied.
     await forgetJobAddressesAtListings(workspaceId, ids, tx)
+    // And their properties, with their units.
+    await forgetRealEstateAddressesAtListings(workspaceId, ids, tx)
     const deleted = await tx
       .delete(directoryListings)
       .where(

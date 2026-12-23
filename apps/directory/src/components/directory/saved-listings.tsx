@@ -3,10 +3,12 @@ import {
   BookmarkIcon,
   CopyIcon,
   ExternalLinkIcon,
+  HouseIcon,
   SettingsIcon,
   Trash2Icon,
 } from "lucide-react"
 
+import { RealEstateMailCard } from "@/components/real-estate/real-estate-mail-card"
 import { CharacterCount } from "@/components/shared/character-count"
 import { Button } from "@/components/ui/button"
 import {
@@ -36,19 +38,36 @@ import {
   removeFromSaved,
   setSavedListPublic,
   type SavedCollection,
+  type SavedProperty,
 } from "@/lib/api/directory/saves"
+import { removePropertyFromSaved, type SiteRealEstateMail } from "@/lib/api/real-estate/saves"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
-export function SavedListings({ initial }: { initial: SavedCollection[] }) {
+/** One site's part of the page: its lists, and its real estate emails. */
+type SiteSection = {
+  siteId: string
+  siteName: string
+  collections: SavedCollection[]
+  mail: SiteRealEstateMail | null
+}
+
+export function SavedListings({
+  initial,
+  mail,
+}: {
+  initial: SavedCollection[]
+  /** Each site's alerts and saved-property switch. A site is here from the first alert or saved property on it. */
+  mail: SiteRealEstateMail[]
+}) {
   const [collections, setCollections] = React.useState(initial)
   const [renaming, setRenaming] = React.useState<SavedCollection | null>(null)
   const [deleting, setDeleting] = React.useState<SavedCollection | null>(null)
   const [run, busy] = useAsyncAction(getSaveErrorMessage)
 
-  if (collections.length === 0) {
+  if (collections.length === 0 && mail.length === 0) {
     return (
       <Card>
         <CardHeader>
@@ -61,18 +80,33 @@ export function SavedListings({ initial }: { initial: SavedCollection[] }) {
     )
   }
 
-  const sites = new Map<string, SavedCollection[]>()
+  const sites = new Map<string, SiteSection>()
   for (const collection of collections) {
-    sites.set(collection.siteId, [
-      ...(sites.get(collection.siteId) ?? []),
-      collection,
-    ])
+    const site = sites.get(collection.siteId) ?? {
+      siteId: collection.siteId,
+      siteName: collection.siteName,
+      collections: [],
+      mail: null,
+    }
+    site.collections.push(collection)
+    sites.set(collection.siteId, site)
+  }
+  // A site with an alert and no list still gets its part of the page.
+  for (const each of mail) {
+    const site = sites.get(each.siteId) ?? {
+      siteId: each.siteId,
+      siteName: each.siteName,
+      collections: [],
+      mail: null,
+    }
+    site.mail = each
+    sites.set(each.siteId, site)
   }
   return (
     <div className="grid gap-2 md:gap-3">
-      {[...sites.values()].map((siteCollections) => (
+      {[...sites.values()].map(({ siteId, siteName, collections: siteCollections, mail: siteMail }) => (
         <section
-          key={siteCollections[0]!.siteId}
+          key={siteId}
           className="grid gap-2 md:gap-3"
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -80,12 +114,14 @@ export function SavedListings({ initial }: { initial: SavedCollection[] }) {
               {/* h2: a person with lists on two sites gets one heading per
                   site, and a page has one h1. */}
               <h2 className="text-xl font-semibold">
-                {siteCollections[0]!.siteName}
+                {siteName}
               </h2>
-              <p className="text-sm text-muted-foreground">
-                Turn on a list to let anyone with your profile link see its name
-                and published listings.
-              </p>
+              {siteCollections.length ? (
+                <p className="text-sm text-muted-foreground">
+                  Turn on a list to let anyone with your profile link see its name
+                  and published listings.
+                </p>
+              ) : null}
             </div>
             {siteCollections.some((collection) => collection.isPublic) ? (
               <div className="flex flex-wrap gap-2">
@@ -122,6 +158,13 @@ export function SavedListings({ initial }: { initial: SavedCollection[] }) {
                   <CardDescription>
                     {collection.items.length}{" "}
                     {collection.items.length === 1 ? "listing" : "listings"}
+                    {collection.properties.length
+                      ? `, ${collection.properties.length} ${collection.properties.length === 1 ? "property" : "properties"}`
+                      : ""}
+                    {/* A public list shows its listings and never its properties. */}
+                    {collection.isPublic && collection.properties.length
+                      ? ". Properties stay off your profile."
+                      : ""}
                   </CardDescription>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
@@ -175,7 +218,7 @@ export function SavedListings({ initial }: { initial: SavedCollection[] }) {
                 </div>
               </CardHeader>
               <CardContent>
-                {collection.items.length ? (
+                {collection.items.length || collection.properties.length ? (
                   <ul className="divide-y">
                     {collection.items.map((item) => (
                       <li
@@ -249,6 +292,35 @@ export function SavedListings({ initial }: { initial: SavedCollection[] }) {
                         </Button>
                       </li>
                     ))}
+                    {collection.properties.map((item) => (
+                      <SavedPropertyRow
+                        key={item.id}
+                        item={item}
+                        listName={collection.name}
+                        busy={busy}
+                        onRemove={() =>
+                          void run(async () => {
+                            await removePropertyFromSaved({
+                              workspaceId: collection.siteId,
+                              collectionId: collection.id,
+                              propertyId: item.id,
+                            })
+                            setCollections((current) =>
+                              current.map((row) =>
+                                row.id === collection.id
+                                  ? {
+                                      ...row,
+                                      properties: row.properties.filter(
+                                        (saved) => saved.id !== item.id
+                                      ),
+                                    }
+                                  : row
+                              )
+                            )
+                          })
+                        }
+                      />
+                    ))}
                   </ul>
                 ) : (
                   <p className="py-4 text-sm text-muted-foreground">
@@ -258,6 +330,7 @@ export function SavedListings({ initial }: { initial: SavedCollection[] }) {
               </CardContent>
             </Card>
           ))}
+          {siteMail ? <RealEstateMailCard site={siteMail} /> : null}
         </section>
       ))}
       <SavedListNameDialog
@@ -306,6 +379,62 @@ export function SavedListings({ initial }: { initial: SavedCollection[] }) {
         }
       />
     </div>
+  )
+}
+
+/**
+ * A saved property (task real-estate/01, Part 39). One that has ended stays
+ * in the list, greyed, saying Sold, Rented or No longer available where its
+ * price was. Its page still opens and says the same.
+ */
+function SavedPropertyRow({
+  item,
+  listName,
+  busy,
+  onRemove,
+}: {
+  item: SavedProperty
+  listName: string
+  busy: boolean
+  onRemove: () => void
+}) {
+  const line = [item.ended || item.price, item.address].filter(Boolean).join(" · ")
+  return (
+    <li className="flex min-h-12 items-center gap-3 py-2">
+      <a
+        href={item.url}
+        className={`-my-1 flex min-w-0 flex-1 items-center gap-3 rounded-md py-1 hover:bg-accent/40 ${focusRing} ${item.ended ? "opacity-60" : ""}`}
+      >
+        {item.image ? (
+          <img
+            src={item.image}
+            srcSet={mediaImageSrcSet(item.image)}
+            sizes="40px"
+            alt=""
+            loading="lazy"
+            className="size-10 shrink-0 rounded-md object-cover"
+          />
+        ) : (
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted">
+            <HouseIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+          </span>
+        )}
+        <span className="grid min-w-0 flex-1">
+          <span className="truncate text-sm font-medium">{item.title}</span>
+          {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
+        </span>
+      </a>
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        disabled={busy}
+        aria-label={`Remove ${item.title} from ${listName}`}
+        onClick={onRemove}
+      >
+        <Trash2Icon />
+      </Button>
+    </li>
   )
 }
 

@@ -23,6 +23,9 @@ export type GoogleMap = {
   fitBounds(bounds: GoogleBounds, padding?: number): void
 }
 
+/** A point on a marker's own picture, in pixels from its top left corner. */
+export type GooglePoint = { x: number; y: number }
+
 export type GoogleMarker = {
   setMap(map: GoogleMap | null): void
   addListener(event: string, handler: () => void): { remove(): void }
@@ -48,10 +51,12 @@ export type GoogleMapsApi = {
     /**
      * The marker's image, as a URL. Left out for Google's own red pin. Google
      * anchors an image at the bottom centre of its intrinsic size, which is why
-     * `DEAL_MARKER_ICON` needs no size or anchor passed with it.
+     * `DEAL_MARKER_ICON` needs no size or anchor passed with it. A picture that
+     * has to sit centred on its spot, such as a circle, names its own anchor.
      */
-    icon?: string
+    icon?: string | { url: string; anchor: GooglePoint }
   }) => GoogleMarker
+  Point: new (x: number, y: number) => GooglePoint
   LatLngBounds: new () => GoogleBounds
   event: {
     addListenerOnce(

@@ -9,6 +9,7 @@ import {
   readDealsRow,
   readEventsRow,
   readGuidesRow,
+  readPropertiesRow,
   readListingsRow,
   readPostsRow,
 } from "@/server/directory/front-page-row-readers"
@@ -28,7 +29,15 @@ import { runRepeatTopUps } from "@/server/events/repeats"
 import { runEventNoticePass } from "@/server/events/schedule"
 import { runWaitingListPass } from "@/server/events/waiting-list"
 import { jobSearchResults, jobSitemapFiles } from "@/server/jobs/public"
+import {
+  realEstateNeighbourhoodSitemapEntries,
+  realEstateSearchResults,
+  realEstateSitemapFiles,
+} from "@/server/real-estate/public-lists"
 import { jobsTick } from "@/server/jobs/upkeep"
+import { handleRealEstateStripeEvent } from "@/server/real-estate/decisions"
+import { realEstateMailTick } from "@/server/real-estate/alert-mail"
+import { realEstateTick } from "@/server/real-estate/upkeep"
 import { postSearchResults, postSitemapFiles } from "@/server/posts/public"
 import {
   guideSearchResults,
@@ -64,7 +73,8 @@ export const appServerOptions: AppServerOptions = {
   billing: {
     // Monthly featured spots are Directory's own subscriptions, never a
     // member's plan, so the shell leaves their Stripe events to Directory.
-    onStripeEvent: (event) => handleFeaturedStripeEvent(event),
+    // A payment to post a property, or to keep one up, is Directory's too.
+    onStripeEvent: async (event) => (await handleRealEstateStripeEvent(event)) || handleFeaturedStripeEvent(event),
   },
   pages: {
     /**
@@ -84,6 +94,8 @@ export const appServerOptions: AppServerOptions = {
       posts: ({ settings, workspaceId }) => readPostsRow(workspaceId, settings),
       guides: ({ settings, workspaceId }) =>
         readGuidesRow(workspaceId, settings),
+      properties: ({ settings, workspaceId }) =>
+        readPropertiesRow(workspaceId, settings),
     },
   },
   automations: {
@@ -100,13 +112,15 @@ export const appServerOptions: AppServerOptions = {
     onCopy: copyDirectoryWorkspace,
   },
   sitemap: {
-    // Category pages and guides, of which no site has thousands. Listings,
-    // events, posts and open jobs are in the numbered files below.
+    // Category pages, guides and neighbourhoods with a property, of which no
+    // site has thousands. Listings, events, posts, open jobs and active
+    // properties are in the numbered files below.
     extraEntries: async (workspaceId) =>
       (
         await Promise.all([
           directorySitemapEntries(workspaceId),
           guideSitemapEntries(workspaceId),
+          realEstateNeighbourhoodSitemapEntries(workspaceId),
         ])
       ).flat(),
     chunkFiles: async (workspaceId) =>
@@ -116,6 +130,7 @@ export const appServerOptions: AppServerOptions = {
           eventSitemapFiles(workspaceId),
           postSitemapFiles(workspaceId),
           jobSitemapFiles(workspaceId),
+          realEstateSitemapFiles(workspaceId),
         ])
       ).flat(),
   },
@@ -126,6 +141,7 @@ export const appServerOptions: AppServerOptions = {
       eventSearchResults,
       guideSearchResults,
       jobSearchResults,
+      realEstateSearchResults,
     ],
   },
   background: {
@@ -167,6 +183,23 @@ export const appServerOptions: AppServerOptions = {
         // jobs/01). Public pages check the closing time themselves.
         name: "jobs closing and clean-up",
         tick: jobsTick,
+      },
+      {
+        // At most once a minute: ends properties whose days have run out, 90
+        // for a sale and 30 for a rental, and emails a poster seven days
+        // before that with a way to keep theirs up (task real-estate/01,
+        // Parts 6 and 7). Public pages check the end time themselves. It also
+        // deletes enquiries and viewing bookings 90 days after their property
+        // ends, and rental applications 30 days after (Part 38).
+        name: "properties ending and their reminders",
+        tick: realEstateTick,
+      },
+      {
+        // At most one pass every ten minutes: the one real estate email a day
+        // to somebody with an alert or a saved property (task real-estate/01,
+        // Parts 40 and 41). It waits for an hour of quiet anyway.
+        name: "real estate emails for alerts and saved properties",
+        tick: realEstateMailTick,
       },
       {
         // Asks at most once a minute: an email waits for an hour of quiet

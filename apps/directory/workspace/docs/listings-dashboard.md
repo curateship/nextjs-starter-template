@@ -155,7 +155,9 @@ cover photo when one is set. Every admin of the site shares it.
   right. New plan is the last row of the group. Duplicate and Delete are at the
   window's foot, and a copy is not made until Create plan is pressed. A box
   that stops the save turns red, and a message names it. "For" (Listings,
-  Events or Deals) is fixed once a plan is made.
+  Events, Deals or Properties) is fixed once a plan is made. A plan for
+  Properties has "Top of" with the whole Real estate page or one
+  neighbourhood (`real-estate-featured.md`).
 - **Old links still work:** `/admin/listing-featured` and `?section=plans`
   open the dashboard with the ⋮ open at General.
 
@@ -199,6 +201,12 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   more". One function says this for every row
   and for the Events dashboard's Sign-ups (`batchOutcome` in
   `src/components/directory/listings-dashboard/batch-outcome.ts`).
+- **Outreach has a second invitation, to post properties.** A listing whose
+  Type is ticked in Settings → Directory → Real estate offers "Invite to post
+  properties", on its own row and in the selection menu. The email says how
+  many properties are free. A listing can get each invitation once, and the
+  right panel and the send history say which one went
+  (`real-estate-posting.md`).
 - **Outreach keeps the unsent rows ticked.** Invitations go one listing after
   another, and a send that stops partway leaves the rows it never reached
   ticked, so Send invitations can carry on from there. A failed send's reason
@@ -247,13 +255,20 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   listing removed outside the app made Food read 2 in the table and 0 in its
   own Listings card. A listing deleted in the app takes its links with it.
 - **Custom fields** lists the listing sections only; the Events dashboard has
-  the same row for the events' own list (`events.md`), and the Jobs dashboard
-  for the jobs' (`jobs-dashboard.md`). They keep the order
+  the same row for the events' own list (`events.md`), the Jobs dashboard
+  for the jobs' (`jobs-dashboard.md`), and the Real estate dashboard for the
+  properties' (`real-estate-dashboard.md`). They keep the order
   they have on a listing's page. Move up and
   Move down are in a row's right-click menu and its ⋮. New section never
   greys out: at twelve sections it opens and says "A site can have 12
   sections. Delete one to add another."
 - **Placements** ending within seven days are tinted amber and come first.
+  A property's spot is marked Property, and "Open the property" in its ⋮
+  opens the spot in Admin → Real estate → Featured properties.
+- **A saved list's Saved column** counts its listings and its properties. The
+  open list has a Properties card when it holds one, with a remove button on
+  each, and its footer then says "10 in the list"
+  (`real-estate-saves-and-alerts.md`).
 - **Outreach** ticks survive paging. Sending to more than 50 owners goes out
   in groups of 50, one after another, and a refused group says how many went
   before it.
@@ -360,7 +375,8 @@ and Views ("move these back into the 3 dot dropdown"), and Where it appears.
 - **The order, top to bottom:**
   1. Type, Status, Categories, Rating, Hours, Street address, Map pin, Phone,
      Website, Email, Write-up.
-  2. The row of photos.
+  2. The row of photos. A property's Photos and Floor plans are the same row
+     with its own limit (`real-estate-dashboard.md`).
   3. Featured and Looks like, each only when it applies.
   4. The folding cards: one for each of the site's own sections, then Claims
      and reports.

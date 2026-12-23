@@ -4,6 +4,7 @@ import { z } from "zod"
 import {
   DIRECTORY_SORTS,
   DIRECTORY_SUGGESTION_JOB_LIMIT,
+  DIRECTORY_SUGGESTION_PROPERTY_LIMIT,
   type DirectorySort,
   type DirectorySuggestions,
   parseDirectoryNearPoint,
@@ -64,6 +65,8 @@ import {
   type PublicEventCard,
 } from "@/server/events/public"
 import { readJobSuggestions } from "@/server/jobs/public"
+import { realEstateAccessFor, type PublicRealEstateCard } from "@/server/real-estate/public"
+import { newestRealEstateCards, readRealEstateSuggestions } from "@/server/real-estate/public-lists"
 
 import { createErrorMessage } from "../error-message"
 
@@ -289,12 +292,13 @@ const readDirectorySuggestionsFn = createServerFn({ method: "GET" })
       return nothing
     }
 
-    const [directory, events, jobs] = await Promise.all([
+    const [directory, events, jobs, properties] = await Promise.all([
       readDirectorySuggestions(site.id, data.query),
       readEventSuggestions(site.id, data.query, new Date()),
       readJobSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_JOB_LIMIT),
+      readRealEstateSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_PROPERTY_LIMIT),
     ])
-    return { ...directory, events, jobs }
+    return { ...directory, events, jobs, properties }
   })
 
 /**
@@ -423,6 +427,12 @@ export type ListingEvents = {
   zone: string
 }
 
+/** A listing's newest properties, and how many it has up in all. */
+export type ListingRealEstate = { cards: PublicRealEstateCard[]; total: number }
+
+/** How many properties a listing's page shows before "See all" (task real-estate/01, Part 22). */
+const PROPERTIES_ON_A_LISTING = 3
+
 const readDirectoryListingFn = createServerFn({ method: "GET" })
   .inputValidator(z.object({ slug: slugInput }))
   .handler(
@@ -437,6 +447,8 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
           follow: ListingFollowState | null
           /** "Winner, Best patio 2026": its readers' choice badges, kept for good. */
           awards: ListingAwardBadge[]
+          /** "For sale and for rent": its newest properties, or null while Real estate is closed to this visitor. */
+          propertiesHere: ListingRealEstate | null
         })
       | null
     > => {
@@ -459,8 +471,13 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
       // A place that has shut has no deals to show, nothing on, and nothing
       // worth following.
       if (page.listing.closed) {
-        return { ...page, awards, whatsOn: null, dealsHere: null, follow: null }
+        return { ...page, awards, whatsOn: null, dealsHere: null, follow: null, propertiesHere: null }
       }
+      // The properties posted through this listing, with the Real estate
+      // page's own switch, read after the listing's cache like the rest.
+      const propertiesHere = (await realEstateAccessFor(site.id, async () => Boolean(viewer)))
+        ? await newestRealEstateCards(site.id, { listingId: page.listing.id, limit: PROPERTIES_ON_A_LISTING })
+        : null
 
       // Read after the listing's two-minute cache, by the site's clock, and only
       // when this visitor may see the Deals page, the switch every deal follows.
@@ -484,7 +501,7 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
 
       // The same for events, with the Events page's own switch.
       const access = await eventsAccessFor(site.id, async () => Boolean(viewer))
-      if (!access) return { ...page, awards, whatsOn: null, dealsHere, follow }
+      if (!access) return { ...page, awards, whatsOn: null, dealsHere, follow, propertiesHere }
       const timeZone = await siteTimeZone(site.id)
       const upcoming = await readUpcomingEvents(
         site,
@@ -498,6 +515,7 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
         awards,
         dealsHere,
         follow,
+        propertiesHere,
         whatsOn: {
           events: upcoming.events.slice(0, EVENTS_ON_A_LISTING),
           total: upcoming.total,

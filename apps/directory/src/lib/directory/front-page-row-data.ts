@@ -20,6 +20,7 @@ import type {
 import type { DirectoryFrontPageLayout } from "@/lib/directory/front-page"
 import type { DealCardView } from "@/lib/promotions/deal-content"
 import type { PublicGuideCard } from "@/lib/directory/guides"
+import type { PublicRealEstateCard } from "@/lib/real-estate/real-estate-card"
 
 /**
  * The way to the whole list, drawn by the shell beside the row's heading.
@@ -67,4 +68,9 @@ export type PostsRowData = {
 export type GuidesRowData = {
   action: FrontPageRowAction
   guides: PublicGuideCard[]
+}
+
+export type PropertiesRowData = {
+  action: FrontPageRowAction
+  properties: PublicRealEstateCard[]
 }

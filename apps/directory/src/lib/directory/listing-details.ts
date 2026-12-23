@@ -1,4 +1,7 @@
 export const MAX_LISTING_GALLERY_IMAGES = 12
+/** A property takes more photos than a listing (task real-estate/01, Part 1), and up to six floor plans (Part 4). */
+export const MAX_REAL_ESTATE_GALLERY_IMAGES = 30
+export const MAX_REAL_ESTATE_FLOOR_PLANS = 6
 
 export const LISTING_WEEKDAYS = [
   "monday",
@@ -41,7 +44,7 @@ export function blankListingHours(): ListingHours {
   ) as ListingHours
 }
 
-export function cleanListingGallery(value: unknown): string[] {
+export function cleanListingGallery(value: unknown, max = MAX_LISTING_GALLERY_IMAGES): string[] {
   if (!Array.isArray(value)) return []
   const seen = new Set<string>()
   const gallery: string[] = []
@@ -51,7 +54,7 @@ export function cleanListingGallery(value: unknown): string[] {
     if (!isSafeMediaUrl(url) || seen.has(url)) continue
     seen.add(url)
     gallery.push(url)
-    if (gallery.length === MAX_LISTING_GALLERY_IMAGES) break
+    if (gallery.length === max) break
   }
   return gallery
 }

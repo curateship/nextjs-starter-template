@@ -50,6 +50,8 @@ with no refund, and the admin is told before the save.
   Save, Claim this listing, Message the owner, Follow for deals, "Deals here"
   and "What's on here".
 - **Its open jobs close,** and stay closed if the mark is undone (`jobs.md`).
+- **Its active properties end,** and stay ended if the mark is undone
+  (`real-estate.md`).
 - **Kept:** the photo, rating, address, website and other links, social
   profiles, the write-up, the site's own fields, "Also nearby" and "Report a
   problem". A report is how a visitor says the place has reopened.

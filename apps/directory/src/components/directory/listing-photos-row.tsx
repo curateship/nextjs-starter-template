@@ -36,19 +36,31 @@ type Picking = "featured" | "new" | number
  *
  * Gallery photos drag into order among themselves. The featured photo stays
  * first and does not move: Directory keeps it apart from the gallery.
+ *
+ * A property's photos and its floor plans are the same row (task
+ * real-estate/01, Parts 1 and 4): `max` is how many it takes, and a row with
+ * no `onFeaturedImage` has no featured square, which is the floor plans.
  */
 export function ListingPhotosRow({
-  featuredImage,
+  featuredImage = "",
   gallery,
-  missing,
+  missing = false,
+  max = MAX_LISTING_GALLERY_IMAGES,
+  name = "Photos",
+  one = "gallery photo",
   onFeaturedImage,
   onGallery,
 }: {
-  featuredImage: string
+  featuredImage?: string
   gallery: string[]
   /** A published listing with no featured photo says so in amber, as the Needs work row does. */
-  missing: boolean
-  onFeaturedImage: (url: string) => void
+  missing?: boolean
+  /** How many the gallery takes. */
+  max?: number
+  /** What the row is called, and what one of its squares holds, for the labels. */
+  name?: string
+  one?: string
+  onFeaturedImage?: (url: string) => void
   onGallery: (gallery: string[]) => void
 }) {
   const [picking, setPicking] = React.useState<Picking | null>(null)
@@ -71,7 +83,7 @@ export function ListingPhotosRow({
   function pick(url: string) {
     if (!url || picking === null) return
     if (picking === "featured") {
-      onFeaturedImage(url)
+      onFeaturedImage?.(url)
       return
     }
     // The gallery holds a photo once, so one that is already in it changes nothing.
@@ -80,8 +92,8 @@ export function ListingPhotosRow({
   }
 
   return (
-    <div role="group" aria-label="Photos" className="flex flex-wrap items-center gap-2">
-      {featuredImage ? (
+    <div role="group" aria-label={name} className="flex flex-wrap items-center gap-2">
+      {!onFeaturedImage ? null : featuredImage ? (
         <Square>
           <PhotoButton url={featuredImage} label="Change the featured photo" hint="The featured photo" onClick={() => setPicking("featured")} />
           <RemoveButton label="Remove the featured photo" onClick={() => onFeaturedImage("")} />
@@ -89,22 +101,23 @@ export function ListingPhotosRow({
       ) : (
         <EmptySquare label="Add the featured photo" icon={<ImageIcon className="size-4" />} onClick={() => setPicking("featured")} />
       )}
-      {/* A fixed id, so the page drawn on the server and in the browser name the drag area alike. */}
-      <DndContext id="listing-gallery" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      {/* A fixed id, so the page drawn on the server and in the browser name the drag area alike. One per row on a page. */}
+      <DndContext id={`listing-gallery-${one.replace(/\s+/g, "-")}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={gallery} strategy={rectSortingStrategy}>
           {gallery.map((url, index) => (
             <GallerySquare
               key={url}
               url={url}
               number={index + 1}
+              one={one}
               onOpen={() => setPicking(index)}
               onRemove={() => onGallery(gallery.filter((each) => each !== url))}
             />
           ))}
         </SortableContext>
       </DndContext>
-      {gallery.length < MAX_LISTING_GALLERY_IMAGES ? (
-        <EmptySquare label="Add a gallery photo" icon={<PlusIcon className="size-4" />} onClick={() => setPicking("new")} />
+      {gallery.length < max ? (
+        <EmptySquare label={`Add a ${one}`} icon={<PlusIcon className="size-4" />} onClick={() => setPicking("new")} />
       ) : null}
       {missing ? <span className="text-sm text-amber-700 dark:text-amber-300">No photo</span> : null}
       <MediaPicker
@@ -166,14 +179,26 @@ const PhotoButton = React.forwardRef<
   )
 })
 
-function GallerySquare({ url, number, onOpen, onRemove }: { url: string; number: number; onOpen: () => void; onRemove: () => void }) {
+function GallerySquare({
+  url,
+  number,
+  one,
+  onOpen,
+  onRemove,
+}: {
+  url: string
+  number: number
+  one: string
+  onOpen: () => void
+  onRemove: () => void
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: url })
   return (
     <Square>
       <PhotoButton
         ref={setNodeRef}
         url={url}
-        label={`Change gallery photo ${number}`}
+        label={`Change ${one} ${number}`}
         hint="Drag to reorder"
         style={{ transform: CSS.Transform.toString(transform), transition }}
         className={cn(isDragging && "z-10 opacity-60")}
@@ -181,7 +206,7 @@ function GallerySquare({ url, number, onOpen, onRemove }: { url: string; number:
         {...listeners}
         onClick={onOpen}
       />
-      {isDragging ? null : <RemoveButton label={`Remove gallery photo ${number}`} onClick={onRemove} />}
+      {isDragging ? null : <RemoveButton label={`Remove ${one} ${number}`} onClick={onRemove} />}
     </Square>
   )
 }

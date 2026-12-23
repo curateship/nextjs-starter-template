@@ -1,0 +1,272 @@
+import * as React from "react"
+import { PlusIcon, Trash2Icon } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import { DatePicker } from "@/components/ui/date-picker"
+import { DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { FieldLabel } from "@/components/ui/field-label"
+import { FormDialog } from "@/components/ui/form-dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { readBaths, readBeds, readSize } from "@/lib/real-estate/real-estate-draft"
+import {
+  priceAmountText,
+  readPriceAmount,
+  REAL_ESTATE_UNIT_NAME_MAX,
+  REAL_ESTATE_UNITS_MAX,
+  type RealEstateUnit,
+} from "@/lib/real-estate/real-estate-fields"
+import type { RealEstateUnitInput } from "@/lib/real-estate/real-estate-input"
+
+/** One unit as it is being typed: its numbers as the words in their boxes. */
+type UnitDraft = {
+  /** Stays the same while the row is typed in, so the boxes keep their place. */
+  key: string
+  id?: string
+  name: string
+  rent: string
+  beds: string
+  baths: string
+  size: string
+  freeFrom: string | null
+  rented: boolean
+}
+
+const numberText = (value: number | null) => (value === null ? "" : String(value))
+
+const draftOf = (unit: RealEstateUnit): UnitDraft => ({
+  key: unit.id,
+  id: unit.id,
+  name: unit.name,
+  rent: priceAmountText(unit.rentCents),
+  beds: numberText(unit.beds),
+  baths: numberText(unit.baths),
+  size: numberText(unit.sizeSqft),
+  freeFrom: unit.freeFrom,
+  rented: unit.rented,
+})
+
+/** What the server is sent for one typed unit, or the words that say what is wrong with it. */
+function readUnit(unit: UnitDraft, number: number): RealEstateUnitInput {
+  const name = unit.name.trim()
+  if (!name) throw new Error(`Give unit ${number} a name or a number.`)
+  const rentCents = readPriceAmount(unit.rent)
+  if (rentCents === null) throw new Error(`Add the rent for unit ${name}.`)
+  return {
+    id: unit.id,
+    name,
+    rentCents,
+    beds: readBeds(unit.beds),
+    baths: readBaths(unit.baths),
+    sizeSqft: readSize(unit.size),
+    freeFrom: unit.freeFrom,
+    rented: unit.rented,
+  }
+}
+
+/**
+ * The Units window (task real-estate/01, Part 8): a building for rent is one
+ * property with its units under it. Each unit has its own rent, rooms, size,
+ * the day it is free, and whether it is rented. The list is saved whole with
+ * Save changes, and the building's rent on the site becomes its cheapest free
+ * unit's.
+ */
+export function RealEstateUnitsDialog({
+  open,
+  title,
+  units,
+  message,
+  onClose,
+  onSave,
+}: {
+  open: boolean
+  /** The property's title, for the window's heading. */
+  title: string
+  units: RealEstateUnit[]
+  message: (error: unknown) => string
+  onClose: () => void
+  onSave: (units: RealEstateUnitInput[]) => Promise<void>
+}) {
+  const [rows, setRows] = React.useState<UnitDraft[]>(() => units.map(draftOf))
+  const [made, setMade] = React.useState(0)
+  const [tried, setTried] = React.useState(false)
+  const [run, busy] = useAsyncAction(message)
+  const dirty = JSON.stringify(rows) !== JSON.stringify(units.map(draftOf))
+
+  const change = (key: string, patch: Partial<UnitDraft>) =>
+    setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)))
+  const add = () => {
+    setRows((current) => [
+      ...current,
+      { key: `new-${made}`, name: "", rent: "", beds: "", baths: "", size: "", freeFrom: null, rented: false },
+    ])
+    setMade((count) => count + 1)
+  }
+  const save = () =>
+    void run(async () => {
+      setTried(true)
+      await onSave(rows.map((row, index) => readUnit(row, index + 1)))
+    })
+
+  return (
+    <FormDialog open={open} dirty={dirty} busy={busy} onClose={onClose}>
+      {(requestClose) => (
+        <DialogContent variant="admin">
+          <DialogHeader>
+            <DialogTitle>Units at {title}</DialogTitle>
+            <DialogDescription>
+              A building is one property with its units under it. Its rent on the site is its cheapest free unit.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="flex min-h-0 flex-1 flex-col"
+            onSubmit={(event) => {
+              event.preventDefault()
+              save()
+            }}
+          >
+            <DialogBody className="grid gap-6">
+              {rows.length === 0 ? <p className="text-sm text-muted-foreground">No units yet. Add the first one.</p> : null}
+              {rows.map((row, index) => {
+                const id = `property-unit-${row.key}`
+                return (
+                  <Card key={row.key} size="sm">
+                    <CardHeader>
+                      <CardTitle>{row.name.trim() ? `Unit ${row.name.trim()}` : `Unit ${index + 1}`}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid gap-4">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                          <FieldLabel htmlFor={`${id}-name`}>Name or number</FieldLabel>
+                          <Input
+                            id={`${id}-name`}
+                            maxLength={REAL_ESTATE_UNIT_NAME_MAX}
+                            placeholder="204"
+                            value={row.name}
+                            disabled={busy}
+                            aria-invalid={tried && !row.name.trim()}
+                            onChange={(event) => change(row.key, { name: event.target.value })}
+                          />
+                        </div>
+                        <div className="grid gap-2">
+                          <FieldLabel htmlFor={`${id}-rent`} hint="For one month, in dollars.">
+                            Rent
+                          </FieldLabel>
+                          <Input
+                            id={`${id}-rent`}
+                            inputMode="decimal"
+                            maxLength={16}
+                            placeholder="2100"
+                            value={row.rent}
+                            disabled={busy}
+                            aria-invalid={tried && !row.rent.trim()}
+                            onChange={(event) => change(row.key, { rent: event.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-3">
+                        <div className="grid gap-2">
+                          <FieldLabel htmlFor={`${id}-beds`} hint="0 is a studio.">
+                            Beds
+                          </FieldLabel>
+                          <Input
+                            id={`${id}-beds`}
+                            inputMode="numeric"
+                            maxLength={2}
+                            value={row.beds}
+                            disabled={busy}
+                            onChange={(event) => change(row.key, { beds: event.target.value })}
+                          />
+                        </div>
+                        <div className="grid gap-2">
+                          <FieldLabel htmlFor={`${id}-baths`} hint="A half counts, such as 1.5.">
+                            Baths
+                          </FieldLabel>
+                          <Input
+                            id={`${id}-baths`}
+                            inputMode="decimal"
+                            maxLength={4}
+                            value={row.baths}
+                            disabled={busy}
+                            onChange={(event) => change(row.key, { baths: event.target.value })}
+                          />
+                        </div>
+                        <div className="grid gap-2">
+                          <FieldLabel htmlFor={`${id}-size`} hint="In square feet.">
+                            Size
+                          </FieldLabel>
+                          <Input
+                            id={`${id}-size`}
+                            inputMode="numeric"
+                            maxLength={10}
+                            value={row.size}
+                            disabled={busy}
+                            onChange={(event) => change(row.key, { size: event.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <div className="grid gap-2">
+                        <FieldLabel htmlFor={`${id}-free`} hint={'A day that has come reads "Now" on the site.'}>
+                          Free from
+                        </FieldLabel>
+                        <DatePicker
+                          id={`${id}-free`}
+                          value={dayForPicker(row.freeFrom ?? "")}
+                          disabled={busy}
+                          onChange={(day) => change(row.key, { freeFrom: dayFromPicker(day) || null })}
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          id={`${id}-rented`}
+                          checked={row.rented}
+                          disabled={busy}
+                          onCheckedChange={(next) => change(row.key, { rented: next === true })}
+                        />
+                        <Label htmlFor={`${id}-rented`} className="font-normal">
+                          Rented
+                        </Label>
+                      </div>
+                      <div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => setRows((current) => current.filter((each) => each.key !== row.key))}
+                        >
+                          <Trash2Icon className="size-4" />
+                          Remove unit
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
+              {rows.length < REAL_ESTATE_UNITS_MAX ? (
+                <div>
+                  <Button type="button" variant="outline" disabled={busy} onClick={add}>
+                    <PlusIcon className="size-4" />
+                    Add a unit
+                  </Button>
+                </div>
+              ) : null}
+            </DialogBody>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy}>
+                Save changes
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      )}
+    </FormDialog>
+  )
+}

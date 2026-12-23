@@ -15,6 +15,7 @@ import {
 } from "@/lib/directory/listing-details"
 import { eventShareImageUrl } from "@/lib/events/event-share-image"
 import { guideShareImageUrl } from "@/lib/directory/guides"
+import { realEstateShareImageUrl } from "@/lib/real-estate/real-estate-share-image"
 import { eventMomentText, type EventWhen } from "@/lib/events/event-time"
 import { currencyOfCountry } from "@/lib/jobs/job-country"
 import type { ApplyBy, JobHours, PayPer } from "@/lib/jobs/job-fields"
@@ -124,6 +125,22 @@ export function eventPageShareImage(input: {
   }
 }
 
+/** A property's own photo first, otherwise its versioned drawn card. */
+export function realEstatePageShareImage(input: {
+  featuredImage: string
+  siteUrl: string
+  slug: string
+  version: string
+}): DirectoryHeadImage {
+  if (input.featuredImage) return input.featuredImage
+  return {
+    url: realEstateShareImageUrl(input.siteUrl, input.slug, input.version),
+    type: LISTING_SHARE_IMAGE_TYPE,
+    width: LISTING_SHARE_IMAGE_WIDTH,
+    height: LISTING_SHARE_IMAGE_HEIGHT,
+  }
+}
+
 /** The meta tags a public page adds, in the shape a route's `head` wants. */
 export function directoryHead(
   title: string,
@@ -136,7 +153,7 @@ export function directoryHead(
       {
         rel: "alternate",
         type: "application/rss+xml",
-        title: "New listings, posts, events, guides and jobs",
+        title: "New listings, posts, events, guides, jobs and properties",
         href: "/feed.xml",
       },
     ],

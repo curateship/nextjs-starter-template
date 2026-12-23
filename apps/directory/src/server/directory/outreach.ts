@@ -13,9 +13,18 @@ import {
   directoryListings,
 } from "@/server/directory/schema"
 import { directorySiteUrl } from "@/server/directory/site-url"
+import { readRealEstateSettings } from "@/server/real-estate/settings"
 import { customShellWorkspaces } from "@/server/schema"
 
 export type OutreachStatus = "ready" | "sent" | "opted_out"
+
+/**
+ * What an invitation asks for: to claim the listing, or to post its properties
+ * on the Real estate page (`real-estate.md`). Each is remembered on its own,
+ * so a listing invited to claim can still be invited to post.
+ */
+export const OUTREACH_KINDS = ["claim", "property"] as const
+export type OutreachKind = (typeof OUTREACH_KINDS)[number]
 
 export type OutreachListing = {
   id: string
@@ -26,10 +35,16 @@ export type OutreachListing = {
   sentAt: Date | null
   sendStatus: "sending" | "sent" | "failed" | null
   error: string
+  /**
+   * The invitation to post properties: null when this listing's Type is not
+   * ticked under "Who can add properties", so it cannot be sent one.
+   */
+  property: { sentAt: Date | null; sendStatus: "sending" | "sent" | "failed" | null } | null
 }
 
 export type OutreachHistoryItem = {
   id: string
+  kind: OutreachKind
   /** The listing written about, so a history row can open its outreach record. */
   listingId: string
   listingTitle: string
@@ -89,7 +104,11 @@ const EMAIL_SHAPE = "^[^[:space:]@]+@[^[:space:]@.]+[.][^[:space:]@]+$"
  */
 function reachableListings(workspaceId: string, listingId: string | null = null) {
   return sql`candidate as (
-      select l.id, l.title, l.slug, ${contactEmailSql} as email
+      select l.id, l.title, l.slug, ${contactEmailSql} as email,
+        exists (
+          select 1 from real_estate_poster_types t
+          where t.workspace_id = ${workspaceId} and t.type_id = l.type_id
+        ) as may_post
       from directory_listings l
       where l.workspace_id = ${workspaceId}
         and l.status = 'published'
@@ -122,6 +141,9 @@ type ReadyRow = {
   sent_at: string | Date | null
   send_status: string | null
   error: string
+  may_post: boolean
+  property_sent_at: string | Date | null
+  property_send_status: string | null
   opted_out: boolean
   total: number
 }
@@ -166,6 +188,9 @@ export async function outreachListings(
       o.created_at as sent_at,
       o.status as send_status,
       coalesce(o.error, '') as error,
+      r.may_post,
+      p.created_at as property_sent_at,
+      p.status as property_send_status,
       exists (
         select 1 from directory_claim_outreach_opt_outs x
         where lower(x.email) = r.email
@@ -178,9 +203,20 @@ export async function outreachListings(
       where h.workspace_id = ${workspaceId}
         and h.listing_id = r.id
         and h.to_email = r.email
+        and h.kind = 'claim'
       order by h.created_at desc
       limit 1
     ) o on true
+    left join lateral (
+      select h.created_at, h.status
+      from directory_claim_outreach h
+      where h.workspace_id = ${workspaceId}
+        and h.listing_id = r.id
+        and h.to_email = r.email
+        and h.kind = 'property'
+      order by h.created_at desc
+      limit 1
+    ) p on true
     where ${pattern}::text is null
        or r.title ilike ${pattern}
        or r.email ilike ${pattern}
@@ -213,6 +249,12 @@ export async function outreachListings(
       sentAt: row.sent_at ? new Date(row.sent_at) : null,
       sendStatus: (row.send_status ?? null) as OutreachListing["sendStatus"],
       error: row.error,
+      property: row.may_post
+        ? {
+            sentAt: row.property_sent_at ? new Date(row.property_sent_at) : null,
+            sendStatus: (row.property_send_status ?? null) as OutreachListing["sendStatus"],
+          }
+        : null,
     })),
     total,
   }
@@ -284,6 +326,7 @@ export async function outreachHistory(
     database
       .select({
         id: directoryClaimOutreach.id,
+        kind: directoryClaimOutreach.kind,
         listingId: directoryClaimOutreach.listingId,
         listingTitle: directoryListings.title,
         email: directoryClaimOutreach.toEmail,
@@ -355,12 +398,17 @@ export type OutreachSendResult = {
 /**
  * Sends one invitation per selected listing. The database row is claimed
  * before the external send, so two admins pressing Send cannot double-email.
+ *
+ * `kind` is what it asks for. "Post your properties" goes only to a listing
+ * whose Type is ticked under "Who can add properties", and is remembered apart
+ * from the invitation to claim, so one of each can go to the same address.
  */
 export async function sendClaimOutreach(
   workspaceId: string,
   adminId: string,
   listingIds: string[],
-  database: CustomShellDb = db
+  database: CustomShellDb = db,
+  kind: OutreachKind = "claim"
 ): Promise<OutreachSendResult> {
   if (!process.env.CUSTOM_SHELL_SECRET_ENCRYPTION_KEY) {
     throw new Error("ENCRYPTION_NOT_CONFIGURED")
@@ -394,6 +442,12 @@ export async function sendClaimOutreach(
         eq(directoryListings.workspaceId, workspaceId),
         eq(directoryListings.status, "published"),
         inArray(directoryListings.id, ids),
+        kind === "property"
+          ? sql`exists (
+              select 1 from real_estate_poster_types t
+              where t.workspace_id = ${workspaceId} and t.type_id = ${directoryListings.typeId}
+            )`
+          : undefined,
         sql`not exists (
           select 1 from directory_claims c
           where c.listing_id = ${directoryListings.id}
@@ -404,6 +458,7 @@ export async function sendClaimOutreach(
     )
   const byId = new Map(rows.map((row) => [row.id, row]))
   const result: OutreachSendResult = { sent: [], skipped: [], failed: [] }
+  const free = kind === "property" ? (await readRealEstateSettings(workspaceId, database)).freeProperties : 0
 
   for (const listingId of ids) {
     const listing = byId.get(listingId)
@@ -432,6 +487,7 @@ export async function sendClaimOutreach(
         workspaceId,
         listingId,
         toEmail: email,
+        kind,
         status: "sending",
         sentByUserId: adminId,
         createdAt: at,
@@ -466,11 +522,17 @@ export async function sendClaimOutreach(
         {
           workspaceId,
           to: email,
-          subject: `Claim ${listing.title} on ${site.name}`,
-          lines: [
-            `${listing.title} is listed on ${site.name}, but nobody has claimed it yet.`,
-            "Claiming lets the business owner keep its details accurate.",
-          ],
+          subject: kind === "property" ? `Post your properties on ${site.name}` : `Claim ${listing.title} on ${site.name}`,
+          lines:
+            kind === "property"
+              ? [
+                  `${listing.title} is listed on ${site.name}, which has a page of properties for sale and for rent.`,
+                  `Claim the listing and you can post your own properties on it.${free > 0 ? ` The first ${free} ${free === 1 ? "is" : "are"} free.` : ""}`,
+                ]
+              : [
+                  `${listing.title} is listed on ${site.name}, but nobody has claimed it yet.`,
+                  "Claiming lets the business owner keep its details accurate.",
+                ],
           action: { label: `Claim ${listing.title}`, url: `${origin}/directory/${listing.slug}?claim=start` },
           unsubscribeUrl,
         },

@@ -10,10 +10,15 @@
   the list's "View profile". A listing unpublished or deleted since it was
   saved drops out of the list. Each site's name is an h2 under the page's
   own heading.
+- A list also holds saved properties, and the Saved Listings page shows them
+  under its listings with a Real estate emails card for each site.
+  `real-estate-saves-and-alerts.md` covers those. The admin's Saved lists
+  row counts both in its Saved column.
 - Approved listing owners can buy a featured placement through Stripe. The
-  same plans and checkout also sell spots on an owner's own events and deals;
-  `events.md` under "Featured events" and `promotions.md` under "Featured
-  deals" cover those. Every one of them is paid into the site's own Stripe
+  same plans and checkout also sell spots on an owner's own events and deals,
+  and on a property an agent posted; `events.md` under "Featured events",
+  `promotions.md` under "Featured deals" and `real-estate-featured.md` cover
+  those. Every one of them is paid into the site's own Stripe
   keys. A plan can also charge every month
   until the owner cancels; `featured-spot-that-renews-monthly.md` covers
   those, which never get the "ends soon" reminder.
@@ -22,7 +27,8 @@
 - Admins can manage featured plans, placements, saves, and claim outreach for
   the currently selected site.
 - Outreach respects permanent email opt-outs and will not send the same
-  listing invitation to the same address twice.
+  listing invitation to the same address twice. There are two invitations, to
+  claim the listing and to post properties, and each is counted on its own.
 - Navigation uses in-app routing, so moving between pages does not reload the
   whole document.
 

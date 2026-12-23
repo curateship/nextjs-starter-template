@@ -5,11 +5,13 @@ import { ListingMap } from "@/components/directory/public/listing-map"
 import { EventCardGrid } from "@/components/events/public/event-card"
 import { PostGrid } from "@/components/posts/public/post-grid"
 import { DealGrid } from "@/components/promotions/public/deal-grid"
+import { RealEstateCards } from "@/components/real-estate/public/real-estate-cards"
 import type { AppFrontPageRowProps } from "@/lib/app-options"
 import {
   cleanGuidesRowSettings,
   cleanListingsRowSettings,
   cleanPickedRowSettings,
+  cleanPropertiesRowSettings,
 } from "@/lib/directory/front-page-kinds"
 import type {
   CategoriesRowData,
@@ -18,6 +20,7 @@ import type {
   GuidesRowData,
   ListingsRowData,
   PostsRowData,
+  PropertiesRowData,
 } from "@/lib/directory/front-page-row-data"
 
 /**
@@ -125,6 +128,14 @@ export function PostsRowContent({ data, settings }: AppFrontPageRowProps) {
       columns={columns}
     />
   )
+}
+
+export function PropertiesRowContent({ data, settings }: AppFrontPageRowProps) {
+  if (noData(data)) return null
+  const row = data as PropertiesRowData
+  const { columns } = cleanPropertiesRowSettings(settings)
+
+  return <RealEstateCards properties={row.properties} columns={columns} />
 }
 
 export function GuidesRowContent({ data, settings }: AppFrontPageRowProps) {

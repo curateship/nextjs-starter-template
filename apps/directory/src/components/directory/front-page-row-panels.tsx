@@ -13,6 +13,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { loadCategories, type Category } from "@/lib/api/directory/categories"
+import { loadRealEstateKinds } from "@/lib/api/real-estate/kinds"
+import { loadRealEstateNeighbourhoods } from "@/lib/api/real-estate/real-estate"
 import type { AppFrontPageRowEditorProps } from "@/lib/app-options"
 import {
   cleanCategoriesRowSettings,
@@ -20,6 +22,7 @@ import {
   cleanGuidesRowSettings,
   cleanListingsRowSettings,
   cleanPickedRowSettings,
+  cleanPropertiesRowSettings,
 } from "@/lib/directory/front-page-kinds"
 import {
   DIRECTORY_FRONT_PAGE_COUNT_MAX,
@@ -34,6 +37,7 @@ import {
   PUBLIC_GRID_COLUMNS_AUTO,
   PUBLIC_GRID_COLUMNS_MAX,
 } from "@/lib/layout/grid-columns"
+import { DEAL_LABELS, DEALS } from "@/lib/real-estate/real-estate-fields"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
@@ -480,6 +484,138 @@ export function PostsRowPanel(props: AppFrontPageRowEditorProps) {
       everyLabel="Every post"
       plural="posts"
     />
+  )
+}
+
+/** One choice from a short list, with a named "every one of them" first. */
+function PickField({
+  id,
+  label,
+  hint,
+  value,
+  options,
+  everyLabel,
+  disabled,
+  onChange,
+}: {
+  id: string
+  label: string
+  hint?: string
+  value: string | null
+  options: readonly { id: string; name: string }[]
+  /** Left out, one has to be picked. */
+  everyLabel?: string
+  disabled: boolean
+  onChange: (value: string | null) => void
+}) {
+  return (
+    <div className="grid gap-2">
+      <FieldLabel htmlFor={id} hint={hint}>
+        {label}
+      </FieldLabel>
+      <Select
+        value={value ?? EVERY}
+        disabled={disabled}
+        onValueChange={(next) => onChange(next === EVERY ? null : next)}
+      >
+        <SelectTrigger id={id} className="w-full sm:w-fit">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {everyLabel ? <SelectItem value={EVERY}>{everyLabel}</SelectItem> : null}
+          {options.map((option) => (
+            <SelectItem key={option.id} value={option.id}>
+              {option.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+/** This site's property kinds and neighbourhoods, loaded once per window. */
+function usePropertyChoices() {
+  const [choices, setChoices] = React.useState<{
+    kinds: { id: string; name: string }[]
+    neighbourhoods: { id: string; name: string }[]
+  }>({ kinds: [], neighbourhoods: [] })
+
+  React.useEffect(() => {
+    let alive = true
+    void Promise.all([loadRealEstateKinds(), loadRealEstateNeighbourhoods()])
+      .then(([kinds, neighbourhoods]) => {
+        if (alive) setChoices({ kinds, neighbourhoods })
+      })
+      .catch(() => showErrorToast("The kinds and neighbourhoods could not be loaded."))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  return choices
+}
+
+/**
+ * The newest properties (task real-estate/01, Part 21): for sale or for
+ * rent, one kind or every kind, one neighbourhood or every one, how many,
+ * and how many on a line. A site with no kinds or no neighbourhoods has no
+ * box for them.
+ */
+export function PropertiesRowPanel({
+  settings,
+  disabled,
+  onChange,
+}: AppFrontPageRowEditorProps) {
+  const { kinds, neighbourhoods } = usePropertyChoices()
+  const row = cleanPropertiesRowSettings(settings)
+
+  return (
+    <>
+      <PickField
+        id="front-page-row-properties-deal"
+        label="For sale or for rent"
+        value={row.deal}
+        options={DEALS.map((deal) => ({ id: deal, name: DEAL_LABELS[deal] }))}
+        disabled={disabled}
+        onChange={(deal) => onChange({ ...row, deal: deal === "rent" ? "rent" : "sale" })}
+      />
+      {kinds.length ? (
+        <PickField
+          id="front-page-row-properties-kind"
+          label="Kind"
+          value={row.kindId}
+          options={kinds}
+          everyLabel="Every kind"
+          disabled={disabled}
+          onChange={(kindId) => onChange({ ...row, kindId })}
+        />
+      ) : null}
+      {neighbourhoods.length ? (
+        <PickField
+          id="front-page-row-properties-neighbourhood"
+          label="Neighbourhood"
+          value={row.neighbourhoodId}
+          options={neighbourhoods}
+          everyLabel="Every neighbourhood"
+          disabled={disabled}
+          onChange={(neighbourhoodId) => onChange({ ...row, neighbourhoodId })}
+        />
+      ) : null}
+      <CountField
+        id="front-page-row-properties-count"
+        value={row.count}
+        disabled={disabled}
+        hint={`At most this many properties, newest first, between ${DIRECTORY_FRONT_PAGE_COUNT_MIN} and ${DIRECTORY_FRONT_PAGE_COUNT_MAX}.`}
+        onChange={(count) => onChange({ ...row, count })}
+      />
+      <ColumnsField
+        id="front-page-row-properties-columns"
+        value={row.columns}
+        disabled={disabled}
+        onChange={(columns) => onChange({ ...row, columns })}
+      />
+    </>
   )
 }
 

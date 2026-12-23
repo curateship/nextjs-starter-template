@@ -11,6 +11,8 @@ import {
   listingTitlesFor,
   verifySubmission,
 } from "@/server/directory/submissions"
+import { tellAdminsAboutPostedProperty } from "@/server/real-estate/posting-site"
+import { confirmPostedRealEstate } from "@/server/real-estate/submissions"
 
 /**
  * The link at the bottom of a "confirm your email" message: a submission, a
@@ -33,7 +35,7 @@ export async function handleDirectoryVerifyRequest(
   const kind = url.searchParams.get("kind")
   const token = url.searchParams.get("token") ?? ""
 
-  if (!token || (kind !== "submission" && kind !== "claim" && kind !== "vote")) {
+  if (!token || (kind !== "submission" && kind !== "claim" && kind !== "vote" && kind !== "property")) {
     return page(
       "That link does not look right",
       "Check you copied the whole address from the email.",
@@ -42,6 +44,7 @@ export async function handleDirectoryVerifyRequest(
   }
 
   if (kind === "vote") return voteLinkPage(token)
+  if (kind === "property") return propertyLinkPage(token)
 
   if (kind === "submission") {
     const result = await verifySubmission(token, db)
@@ -108,6 +111,39 @@ export async function handleDirectoryVerifyRequest(
         "That link has run out",
         "Links last three days. Ask for the listing again and we will email you a fresh one.",
         410
+      )
+    case "unknown":
+      return page(
+        "We do not recognise that link",
+        "It may already have been used. Check you copied the whole address from the email.",
+        404
+      )
+  }
+}
+
+/**
+ * The link from Post a property (`real-estate.md`). The property joins the
+ * admin's Waiting tab now, and only now do the admins hear about it.
+ */
+async function propertyLinkPage(token: string): Promise<Response> {
+  const result = await confirmPostedRealEstate(token, db)
+  switch (result.outcome) {
+    case "confirmed":
+      await tellAdminsAboutPostedProperty(result)
+      return page(
+        "Thanks, that is confirmed",
+        `We have ${result.title}. Somebody reads each property by hand, and you will hear back by email.`,
+        200,
+        { label: "See the Real estate page", href: "/real-estate" }
+      )
+    case "already":
+      return page("That is already confirmed", "There is nothing more to do. Your property is waiting to be read.", 200)
+    case "expired":
+      return page(
+        "That link has run out",
+        "Links last three days. Send the form again and we will email you a fresh one.",
+        410,
+        { label: "Post a property", href: "/post-a-property" }
       )
     case "unknown":
       return page(

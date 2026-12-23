@@ -38,6 +38,7 @@ import {
   parseWorkspaceSettings,
 } from "@/server/people/workspaces"
 import { now, uuid } from "@/server/auth/security"
+import { readRealEstateSettings, saveRealEstateSettings } from "@/server/real-estate/settings"
 
 let client: PGlite
 let database: TestDatabase
@@ -266,6 +267,39 @@ describe("copying CMS site content", () => {
     expect(own).toMatchObject({ name: "Restaurant", color: "red", listingCount: source.length })
     expect(own!.id).not.toBe(type.id)
     expect((await listListingTypes(sourceId, database))[0]!.listingCount).toBe(source.length)
+  })
+
+  it("carries who may post properties and what one costs, with the copy's own Types ticked", async () => {
+    const { ownerId, sourceId } = await seedSourceSite()
+    const agent = await createListingType(sourceId, { name: "Real estate agent", color: "blue" }, database)
+    await createListingType(sourceId, { name: "Restaurant", color: "red" }, database)
+    await saveRealEstateSettings(
+      sourceId,
+      {
+        posterTypeIds: [agent.id],
+        freeProperties: 3,
+        saleFeeCents: 4000,
+        rentFeeCents: null,
+        currency: "usd",
+        mortgageRateBps: 525,
+      },
+      database
+    )
+
+    const copied = await copyUserWorkspace(ownerId, sourceId, "Gamma with agents", {}, database)
+    const own = (await listListingTypes(copied.id, database)).find((type) => type.name === "Real estate agent")!
+    expect(own.id).not.toBe(agent.id)
+    expect(await readRealEstateSettings(copied.id, database)).toEqual({
+      posterTypeIds: [own.id],
+      freeProperties: 3,
+      saleFeeCents: 4000,
+      rentFeeCents: null,
+      currency: "usd",
+      // The rate the payment estimate starts from comes along too.
+      mortgageRateBps: 525,
+    })
+    // The site it was copied from keeps its own.
+    expect((await readRealEstateSettings(sourceId, database)).posterTypeIds).toEqual([agent.id])
   })
 
   /**

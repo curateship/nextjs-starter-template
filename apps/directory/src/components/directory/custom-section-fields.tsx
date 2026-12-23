@@ -98,7 +98,7 @@ export function FieldRow({
   field,
   index,
   count,
-  filters,
+  filterHint,
   disabled,
   onChange,
   onMove,
@@ -108,10 +108,11 @@ export function FieldRow({
   index: number
   count: number
   /**
-   * Whether "Use as a filter" is offered. Only a listing's fields filter the
-   * directory; an event's never do (task events/07 leaves that to task 14).
+   * What "Use as a filter" narrows, in the words of whose field this is, or
+   * null where it is not offered. A listing's fields filter the directory and
+   * a property's the Real estate page; an event's and a job's filter nothing.
    */
-  filters: boolean
+  filterHint: string | null
   disabled: boolean
   onChange: (patch: Partial<CustomField>) => void
   onMove: (by: -1 | 1) => void
@@ -194,7 +195,7 @@ export function FieldRow({
         </div>
       </div>
 
-      {filters && field.type !== "repeater" && canFilterByType(field.type) ? (
+      {filterHint && field.type !== "repeater" && canFilterByType(field.type) ? (
         <div className="flex items-center gap-2">
           <Checkbox
             id={filterId}
@@ -206,7 +207,7 @@ export function FieldRow({
           />
           <FieldLabel
             htmlFor={filterId}
-            hint="Visitors can narrow the directory and category pages to the listings that gave this answer."
+            hint={filterHint}
           >
             Use as a filter
           </FieldLabel>

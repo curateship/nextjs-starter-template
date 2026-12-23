@@ -31,8 +31,9 @@ import {
   type DirectoryFrontPageSort,
 } from "@/lib/directory/front-page"
 import { cleanPublicGridColumns } from "@/lib/layout/grid-columns"
+import type { Deal } from "@/lib/real-estate/real-estate-fields"
 
-/** The six keys, as they are stored on a row and read back by the app. */
+/** The seven keys, as they are stored on a row and read back by the app. */
 export const CMS_FRONT_PAGE_ROW_KEYS = [
   "listings",
   "categories",
@@ -40,6 +41,7 @@ export const CMS_FRONT_PAGE_ROW_KEYS = [
   "deals",
   "posts",
   "guides",
+  "properties",
 ] as const
 
 export type CmsFrontPageRowKey = (typeof CMS_FRONT_PAGE_ROW_KEYS)[number]
@@ -51,6 +53,7 @@ export const CMS_FRONT_PAGE_ROW_LABELS: Record<CmsFrontPageRowKey, string> = {
   deals: "Current deals",
   posts: "Latest posts",
   guides: "Latest guides",
+  properties: "Properties",
 }
 
 export const CMS_FRONT_PAGE_ROW_HINTS: Record<CmsFrontPageRowKey, string> = {
@@ -65,6 +68,8 @@ export const CMS_FRONT_PAGE_ROW_HINTS: Record<CmsFrontPageRowKey, string> = {
     "The newest published posts, as cards with their cover photo and how long each takes to read. Left off the page while there are none.",
   guides:
     "The newest published guides, as cards with their cover, intro and how many places each holds. Left off the page while there are none.",
+  properties:
+    "The newest properties for sale or for rent, as cards with their photo, price and rooms. Left off the page while there are none.",
 }
 
 export function isCmsFrontPageRowKey(
@@ -114,12 +119,25 @@ export type GuidesRowSettings = {
   columns: number
 }
 
+/** A row of properties (task real-estate/01, Part 21): one tab's newest, narrowed by a kind or a neighbourhood. */
+export type PropertiesRowSettings = {
+  deal: Deal
+  /** Null is every kind. */
+  kindId: string | null
+  /** Null is every neighbourhood. */
+  neighbourhoodId: string | null
+  count: number
+  /** Cards on one line at full width, 1 to 4. 0 is the grid's own. */
+  columns: number
+}
+
 export type CmsFrontPageRowSettings =
   | ListingsRowSettings
   | CategoriesRowSettings
   | PickedRowSettings
   | DealsRowSettings
   | GuidesRowSettings
+  | PropertiesRowSettings
 
 function cleanCount(value: unknown): number {
   if (typeof value !== "number" || !Number.isInteger(value)) {
@@ -188,6 +206,18 @@ export function cleanGuidesRowSettings(
   }
 }
 
+export function cleanPropertiesRowSettings(
+  value: Record<string, unknown> | null | undefined
+): PropertiesRowSettings {
+  return {
+    deal: value?.deal === "rent" ? "rent" : "sale",
+    kindId: cleanId(value?.kindId),
+    neighbourhoodId: cleanId(value?.neighbourhoodId),
+    count: cleanCount(value?.count),
+    columns: cleanPublicGridColumns(value?.columns),
+  }
+}
+
 /** One row's settings, cleaned by the rules of whichever kind it is. */
 export function cleanCmsFrontPageRowSettings(
   key: CmsFrontPageRowKey,
@@ -197,5 +227,6 @@ export function cleanCmsFrontPageRowSettings(
   if (key === "categories") return cleanCategoriesRowSettings(value)
   if (key === "guides") return cleanGuidesRowSettings(value)
   if (key === "deals") return cleanDealsRowSettings(value)
+  if (key === "properties") return cleanPropertiesRowSettings(value)
   return cleanPickedRowSettings(value)
 }

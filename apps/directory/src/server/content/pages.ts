@@ -10,6 +10,7 @@ import { flattenPublicNavigationLinks } from "@/lib/pages/public-navigation"
 import { pageForPath, publicPages } from "@/lib/pages/page-registry"
 import {
   pageVisibility,
+  withPageVisibility,
   type PageVisibility,
   type ShellPageOverrides,
 } from "@/lib/pages/page-visibility"
@@ -82,6 +83,8 @@ function descriptorForWrittenPage(page: WrittenPage): PageDescriptor {
     name: page.title,
     summary: "Written in the app by an admin.",
     canSwitchOff: true,
+    // An admin wrote it to be read, so it is open until they switch it.
+    startsOff: false,
     // The public content column, not the centred card it used to be: a hero
     // inside a 672px card is not a hero.
     layout: "marketing",
@@ -373,18 +376,10 @@ export async function setPageVisibility(
     }
 
     const settings = parseWorkspaceSettings(existing.settings)
-    const pages = { ...settings.pages }
     // Keyed by the address the page actually answers on, not by what arrived:
     // a written page's address is tidied on the way in ("/About" is "/about"),
     // and a key written in the other spelling would be saved but never read.
-    const key = page.path
-    // Back to the default means no entry at all, so "never touched" and "set
-    // back to normal" are one state rather than two that behave the same.
-    if (visibility === "everyone") {
-      delete pages[key]
-    } else {
-      pages[key] = { visibility }
-    }
+    const pages = withPageVisibility(settings.pages, page, visibility)
 
     await tx
       .update(customShellWorkspaces)

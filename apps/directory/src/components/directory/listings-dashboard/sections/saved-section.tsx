@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { BookmarkIcon, ExternalLinkIcon, Trash2Icon, XIcon } from "lucide-react"
+import { BookmarkIcon, ExternalLinkIcon, HouseIcon, Trash2Icon, XIcon } from "lucide-react"
 
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
@@ -53,6 +53,7 @@ import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 type Data = Awaited<ReturnType<typeof loadSavesAdmin>>
 
@@ -153,7 +154,8 @@ export function SavedSection({ data, search, frame, onChanged }: SectionProps<Da
         columns={[
           { key: "name", label: "List", column: "main", className: "min-w-40" },
           { key: "owner", label: "Made by", column: "meta", className: "hidden md:hidden @xl:table-cell" },
-          { key: "listings", label: "Listings", column: "meta" },
+          // Listings and properties together: a list holds both (task real-estate/01, Part 39).
+          { key: "listings", label: "Saved", column: "meta" },
           { key: "visibility", label: "Visibility", column: "meta", className: "hidden md:hidden @2xl:table-cell" },
         ]}
         sort={sort}
@@ -297,6 +299,7 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
   const [name, setName] = React.useState(list.name)
   const [isPublic, setIsPublic] = React.useState(list.isPublic)
   const [items, setItems] = React.useState(list.items)
+  const [properties, setProperties] = React.useState(list.properties)
   const ready = name.trim().length > 0
   const auto = useAutoSave({
     value: { name: name.trim() },
@@ -320,10 +323,20 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
   const remove = (listingId: string) => {
     const was = items
     setItems((current) => current.filter((item) => item.id !== listingId))
-    adminRemoveSavedItem(list.id, listingId)
+    adminRemoveSavedItem(list.id, { listingId })
       .then(onChanged)
       .catch((error: unknown) => {
         setItems(was)
+        showErrorToast(getSaveErrorMessage(error))
+      })
+  }
+  const removeProperty = (propertyId: string) => {
+    const was = properties
+    setProperties((current) => current.filter((item) => item.id !== propertyId))
+    adminRemoveSavedItem(list.id, { propertyId })
+      .then(onChanged)
+      .catch((error: unknown) => {
+        setProperties(was)
         showErrorToast(getSaveErrorMessage(error))
       })
   }
@@ -393,16 +406,51 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
                 ))}
               </div>
             ) : (
-              <DetailNote>This saved list is empty.</DetailNote>
+              <DetailNote>{properties.length ? "This saved list holds no listings." : "This saved list is empty."}</DetailNote>
             )}
           </PanelCard>
+          {/* Only on a list that holds one: most sites have no Real estate page. */}
+          {properties.length ? (
+            <PanelCard storageId="saved-list-properties" icon={<HouseIcon />} title="Properties" meta={properties.length}>
+              <div className="-mx-1.5 grid">
+                {properties.map((item) => (
+                  <div key={item.id} className="group/item flex min-w-0 items-center gap-1">
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      onClick={() =>
+                        void navigate({ to: "/admin/real-estate", search: { tab: item.ended ? "ended" : undefined, open: item.id } })
+                      }
+                    >
+                      <span className={cn("min-w-0 flex-1 truncate", item.ended && "text-muted-foreground")}>{item.title}</span>
+                      <span className="hidden max-w-[45%] min-w-0 truncate text-xs text-muted-foreground @xs:inline">
+                        {item.ended || item.price}
+                      </span>
+                    </button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Take ${item.title} out of the list`}
+                      onClick={() => removeProperty(item.id)}
+                    >
+                      <XIcon className="size-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </PanelCard>
+          ) : null}
         </>
       }
       footer={
         <FooterState>
           <AutoSaveWords state={auto.state} ready={ready} why="Give it a name to save" />
+          {/* Each card above counts its own. With both in the list, the one line that fits is the total. */}
           <span className="text-muted-foreground">
-            · {items.length} {plural(items.length, "listing", "listings")}
+            {properties.length
+              ? `· ${items.length + properties.length} in the list`
+              : `· ${items.length} ${plural(items.length, "listing", "listings")}`}
           </span>
         </FooterState>
       }

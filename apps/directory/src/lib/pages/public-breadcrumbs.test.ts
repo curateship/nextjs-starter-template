@@ -13,6 +13,7 @@ function page(partial: Partial<PageDescriptor> & { path: string }): PageDescript
     name: partial.name ?? "Page",
     summary: "",
     canSwitchOff: true,
+    startsOff: false,
     layout: "card",
     source: "shell",
     blocks: false,

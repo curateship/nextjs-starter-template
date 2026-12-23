@@ -271,7 +271,7 @@ describe("saved listings", () => {
     await removeSavedItemAsAdmin(
       alpha.id,
       alphaList!.id,
-      alphaListing.id,
+      { listingId: alphaListing.id },
       database
     )
     adminList = await savedCollectionForWorkspace(

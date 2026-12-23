@@ -26,8 +26,8 @@ type PurchaseState = {
 
 /**
  * The owner's Feature button on My listings, for a listing or one of their
- * events or deals. The plans load when it first opens, and a plan's button goes
- * straight to Stripe's checkout.
+ * events, deals or properties. The plans load when it first opens, and a plan's
+ * button goes straight to Stripe's checkout.
  */
 export function FeaturedPlansPopover({
   featuredNow,
@@ -38,8 +38,8 @@ export function FeaturedPlansPopover({
 }: {
   /** What the page already knows, until the popover has asked the server. */
   featuredNow: boolean
-  /** "listing", "event" or "deal", for the button and the messages. */
-  noun: "listing" | "event" | "deal"
+  /** "listing", "event", "deal" or "property", for the button and the messages. */
+  noun: "listing" | "event" | "deal" | "property"
   load: () => Promise<PurchaseState>
   start: (planId: string) => Promise<{ url: string }>
   size?: "sm"
@@ -159,12 +159,14 @@ const ALREADY_FEATURED = {
   listing: "This listing is already featured. Another placement can be bought after it ends.",
   event: "This event is already featured. It stays at the top of the Events page until it ends.",
   deal: "This deal is already featured. It stays at the top of the Deals page until its spot or the deal ends.",
+  property: "This property is already featured. It comes first until its spot or the property ends.",
 } as const
 
 const NOTHING_ON_SALE = {
   listing: "This site is not offering featured placement yet.",
   event: "This site is not offering featured events yet.",
   deal: "This site is not offering featured deals yet.",
+  property: "This site is not offering featured properties yet.",
 } as const
 
 /**
@@ -185,7 +187,9 @@ function planTerms(plan: FeaturedPlanOffer) {
         ? // The days start at payment, so a deal starting next week says so
           // before the owner pays for days it is not yet on the page.
           `${plan.durationDays} days from today, or until the deal ends`
-        : `${plan.durationDays} days`
+        : plan.kind === "property"
+          ? `${plan.durationDays} days from today, or until the property ends`
+          : `${plan.durationDays} days`
   if (!plan.categoryName) return length
   const left =
     plan.spotsLeft === 1 ? "1 spot left" : `${plan.spotsLeft} spots left`

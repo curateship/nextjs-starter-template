@@ -29,6 +29,16 @@ Report a problem, and an owner's event form on My listings. They behave alike.
   button on a phone, which is why the message and report windows moved theirs
   out too.
 
+## Real estate's forms
+
+A property's page has three forms of its own: Ask about this property, Book a
+viewing and Apply to rent. They draw a box's problem with the same
+`FieldProblem`, so the message never moves the boxes below it.
+`real-estate-enquiries.md` covers what each one takes and its limits. Post a
+property is a page of its own, covered in `real-estate-posting.md`. Report a
+problem on a property is the report window above, with two more reasons
+(`real-estate-property-page.md`).
+
 ## Checking it
 
 On `http://eat-drink-toronto.localhost:3015/add-listing`, press in Business

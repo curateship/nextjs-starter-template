@@ -421,7 +421,9 @@ rather than comparing.
   within a kilometre, so the rest of the four are other places in the same
   neighbourhood. They print no distance, because there is none to measure.
 - **The heading is "Also nearby" whichever half filled the row.** Tyler's call
-  on 1 Oct 2026: the visitor is never shown the machinery behind it.
+  on 1 Oct 2026: the visitor is never shown the machinery behind it. A
+  property's page draws the same row under the heading "What's nearby"
+  (`real-estate-property-page.md`).
 - **A place found both ways is printed once.** The pinned half is read first and
   the top-up leaves out everything already in it, so the row still reaches four.
 - **A listing with neither a pin nor a neighbourhood gets no row at all**, and

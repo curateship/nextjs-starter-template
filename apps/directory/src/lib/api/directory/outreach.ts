@@ -3,10 +3,13 @@ import { z } from "zod"
 
 import { describeAuthError } from "@/lib/api/error-message"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
+import { db } from "@/server/db"
 import {
+  OUTREACH_KINDS,
   outreachHistory,
   outreachListings,
   sendClaimOutreach,
+  type OutreachKind,
 } from "@/server/directory/outreach"
 import { adminGet, adminPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
@@ -81,7 +84,10 @@ export function loadOutreach(
 const sendOutreachFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(
-    z.object({ listingIds: z.array(z.string().uuid()).min(1).max(50) })
+    z.object({
+      listingIds: z.array(z.string().uuid()).min(1).max(50),
+      kind: z.enum(OUTREACH_KINDS).optional(),
+    })
   )
   .handler(async ({ data, context }) => {
     await enforceRateLimit(`directory-outreach:${context.user.id}`, {
@@ -91,16 +97,20 @@ const sendOutreachFn = createServerFn({ method: "POST" })
     return sendClaimOutreach(
       await workspaceIdForRequest(context.user.id),
       context.user.id,
-      data.listingIds
+      data.listingIds,
+      db,
+      data.kind
     )
   })
 
-export function sendOutreach(listingIds: string[]) {
-  return sendOutreachFn({ data: { listingIds } })
+/** One email per listing: to claim it, or, with `"property"`, to post its properties. */
+export function sendOutreach(listingIds: string[], kind: OutreachKind = "claim") {
+  return sendOutreachFn({ data: { listingIds, kind } })
 }
 
 export type {
   OutreachHistoryItem,
+  OutreachKind,
   OutreachListing,
   OutreachSendResult,
 } from "@/server/directory/outreach"

@@ -25,6 +25,7 @@ import {
   type FeaturedPlan,
   type FeaturedPlanKind,
 } from "@/lib/api/directory/featured"
+import { loadRealEstateNeighbourhoods } from "@/lib/api/real-estate/real-estate"
 import { categoryTreeOrder } from "@/lib/directory/category-tree"
 import { formatMoney } from "@/lib/format/money"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -43,7 +44,7 @@ import { cn } from "@/lib/utils"
 /** The Category value when a plan sells the whole directory. */
 const WHOLE_DIRECTORY = "all"
 
-const KIND_LABELS: Record<FeaturedPlanKind, string> = { listing: "Listings", event: "Events", deal: "Deals" }
+const KIND_LABELS: Record<FeaturedPlanKind, string> = { listing: "Listings", event: "Events", deal: "Deals", property: "Properties" }
 
 type PlanDraft = {
   kind: FeaturedPlanKind
@@ -154,14 +155,60 @@ export function FeaturedPlansGroup({ version, onOpen }: { version: number; onOpe
   )
 }
 
+/**
+ * What a property plan is the top of: the whole Real estate page, or one of
+ * the site's neighbourhoods (task real-estate/01, Part 43). Read only when a
+ * property plan is open.
+ */
+function NeighbourhoodSelect({
+  value,
+  goneName,
+  onChange,
+}: {
+  value: string
+  /** The saved neighbourhood's name, for one the site no longer has and while the list is read. */
+  goneName: string
+  onChange: (categoryId: string) => void
+}) {
+  const read = useLoad(loadRealEstateNeighbourhoods, getFeaturedErrorMessage, { remember: "real-estate-neighbourhoods" })
+  const rows = read.data ?? []
+  return (
+    <>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id="featured-plan-top-of" className="h-8 w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={WHOLE_DIRECTORY}>The whole Real estate page</SelectItem>
+          {value !== WHOLE_DIRECTORY && !rows.some((each) => each.id === value) ? (
+            <SelectItem value={value}>{goneName || "Neighbourhood deleted"}</SelectItem>
+          ) : null}
+          {rows.map((each) => (
+            <SelectItem key={each.id} value={each.id}>
+              {each.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {read.error ? <ErrorRow message={read.error} onRetry={read.retry} /> : null}
+      {read.data && rows.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          This site has no neighbourhoods yet. Pick the category that holds them in Settings, Directory.
+        </p>
+      ) : null}
+    </>
+  )
+}
+
 type PlanField = "name" | "price" | "currency" | "days" | "priority" | "spots"
 
 /** The window's values as numbers, and the first box that stops a save. */
 function readPlan(draft: PlanDraft) {
   const forListings = draft.kind === "listing"
-  // Charging monthly, picking a category and a rank are a listing plan's alone.
+  const forProperties = draft.kind === "property"
+  // Charging monthly and a rank are a listing plan's alone. A property plan can sell the top of one neighbourhood (Part 43).
   const charged = forListings && draft.monthly
-  const forOneCategory = forListings && draft.categoryId !== WHOLE_DIRECTORY
+  const forOneCategory = (forListings || forProperties) && draft.categoryId !== WHOLE_DIRECTORY
   // An event's spot lasts until the event ends, and a monthly one until it is cancelled.
   const hasDays = draft.kind !== "event" && !charged
   const dollars = Number(draft.price)
@@ -181,7 +228,7 @@ function readPlan(draft: PlanDraft) {
             : forOneCategory && (!Number.isInteger(places) || places < 1 || places > 100)
               ? { field: "spots", problem: "Fix the spots first." }
               : null
-  return { wrong, forListings, charged, forOneCategory, hasDays, dollars, duration, rank, places }
+  return { wrong, forListings, forProperties, charged, forOneCategory, hasDays, dollars, duration, rank, places }
 }
 
 /**
@@ -329,6 +376,11 @@ export function FeaturedPlanDialog({
                       A deal's spot starts when the owner pays and runs for these days, or until the deal ends if that comes first. End now
                       ends it too, with no refund.
                     </CardDescription>
+                  ) : draft.kind === "property" ? (
+                    <CardDescription>
+                      A property's spot starts when its agent pays and runs for these days, or until the property ends if that comes first.
+                      Only a listing's owner can buy one, for a property they posted from My listings.
+                    </CardDescription>
                   ) : null}
                 </CardHeader>
                 <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -345,7 +397,11 @@ export function FeaturedPlanDialog({
                         {KIND_LABELS[draft.kind]}
                       </p>
                     ) : (
-                      <Select value={draft.kind} onValueChange={(value) => update({ kind: value as FeaturedPlanKind })}>
+                      <Select
+                        value={draft.kind}
+                        // A category is not a neighbourhood, so what the plan is the top of starts again.
+                        onValueChange={(value) => update({ kind: value as FeaturedPlanKind, categoryId: WHOLE_DIRECTORY })}
+                      >
                         <SelectTrigger id="featured-plan-kind" className="h-8 w-full">
                           <SelectValue />
                         </SelectTrigger>
@@ -380,11 +436,25 @@ export function FeaturedPlanDialog({
                       </Select>
                     </div>
                   ) : null}
+                  {read.forProperties ? (
+                    <div className="grid gap-2">
+                      <FieldLabel htmlFor="featured-plan-top-of">Top of</FieldLabel>
+                      <NeighbourhoodSelect
+                        value={draft.categoryId}
+                        goneName={plan?.categoryName ?? ""}
+                        onChange={(categoryId) => update({ categoryId })}
+                      />
+                    </div>
+                  ) : null}
                   {read.forOneCategory ? (
                     <div className="grid gap-2">
                       <FieldLabel
                         htmlFor="featured-plan-spots"
-                        hint="How many listings can hold a paid spot on that category's page at once. First come, first served."
+                        hint={
+                          read.forProperties
+                            ? "How many properties can hold a paid spot on that neighbourhood's page at once. First come, first served."
+                            : "How many listings can hold a paid spot on that category's page at once. First come, first served."
+                        }
                       >
                         Spots
                       </FieldLabel>

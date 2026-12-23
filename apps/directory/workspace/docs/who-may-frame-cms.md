@@ -17,5 +17,10 @@ says no. `src/start.ts` sets the rule on every response.
 - **The listing badge is the one exception everywhere.** Any website may frame
   it. `embeddable-listing-badge.md` says why that is safe.
 
+**What CMS itself may show in a frame** is a separate line of the same header,
+`frame-src`. On the live site it allows Stripe's payment frame and the three
+video players the app can build: YouTube, TikTok and Instagram. A note's Video
+block and a property's video tour use them (`real-estate.md`).
+
 Letting Personal frame CMS on the live site waits until every app is reachable
 under one domain of Tyler's. That address would then go into the live rule.

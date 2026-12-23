@@ -26,15 +26,18 @@ import { mediaImageSrcSet } from "@/lib/media/image-sizes"
  */
 export function NearbyListings({
   listings,
+  heading = "Also nearby",
 }: {
   listings: PublicListingCard[]
+  /** A property's page calls the row "What's nearby": nothing else on that page is a place. */
+  heading?: string
 }) {
   if (!listings.length) return null
 
   return (
     <Card>
       <CardContent className="grid gap-3">
-        <h2 className="text-lg font-semibold">Also nearby</h2>
+        <h2 className="text-lg font-semibold">{heading}</h2>
       </CardContent>
       <ul className="divide-y border-t">
         {listings.map((listing) => {

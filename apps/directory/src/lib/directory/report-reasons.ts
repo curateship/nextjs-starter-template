@@ -91,10 +91,31 @@ export const JOB_REPORT_REASON_LABELS: Record<JobReportReason, string> = {
 }
 
 /**
+ * A property's reasons (task real-estate/01, Part 31). "Looks fake" and
+ * "Unfair wording" are the two an admin is shown at once, in Needs you on the
+ * Real estate dashboard: a fake ad takes somebody's deposit, and Ontario's
+ * Human Rights Code covers the wording of an ad for a home.
+ */
+export const PROPERTY_REPORT_REASONS = ["gone", "wrong_details", "fake", "unfair_wording", "other"] as const
+
+export type PropertyReportReason = (typeof PROPERTY_REPORT_REASONS)[number]
+
+export const PROPERTY_REPORT_REASON_LABELS: Record<PropertyReportReason, string> = {
+  gone: "Already sold or rented",
+  wrong_details: "Wrong details",
+  fake: "Looks fake",
+  unfair_wording: "Unfair wording",
+  other: "Something else",
+}
+
+/** The property reasons that cannot wait for somebody to open the Reports row. */
+export const URGENT_PROPERTY_REPORT_REASONS = ["fake", "unfair_wording"] as const satisfies readonly PropertyReportReason[]
+
+/**
  * What a report is about. The queue shows every kind in one list. A deal is
  * stored as "promotion", its name in Admin; visitors and the queue say "Deal".
  */
-export const REPORT_KINDS = ["listing", "event", "promotion", "job"] as const
+export const REPORT_KINDS = ["listing", "event", "promotion", "job", "property"] as const
 
 export type ReportKind = (typeof REPORT_KINDS)[number]
 
@@ -103,6 +124,7 @@ export const REPORT_KIND_LABELS: Record<ReportKind, string> = {
   event: "Event",
   promotion: "Deal",
   job: "Job",
+  property: "Property",
 }
 
 export type ReportReason =
@@ -110,6 +132,7 @@ export type ReportReason =
   | EventReportReason
   | PromotionReportReason
   | JobReportReason
+  | PropertyReportReason
 
 /** Any stored reason's label, for the queue that shows every kind. */
 export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
@@ -117,6 +140,7 @@ export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
   ...EVENT_REPORT_REASON_LABELS,
   ...PROMOTION_REPORT_REASON_LABELS,
   ...JOB_REPORT_REASON_LABELS,
+  ...PROPERTY_REPORT_REASON_LABELS,
 }
 
 export const LISTING_REPORT_STATUSES = ["open", "fixed", "dismissed"] as const

@@ -2,6 +2,7 @@ import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
 import { CategoryPicker } from "@/components/directory/category-picker"
+import { RealEstateSettingsCard } from "@/components/real-estate/real-estate-settings-card"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { CollapsibleSettingsSection } from "@/components/directory/collapsible-settings-section"
 import { SecretKeyField } from "@/components/settings/secret-key-field"
@@ -738,6 +739,8 @@ export function DirectorySettings() {
           }}
         />
       </CollapsibleSettingsCard>
+
+      <RealEstateSettingsCard />
 
       <CollapsibleSettingsCard
         storageId="directory-cache"

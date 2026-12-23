@@ -10,6 +10,7 @@ import {
 import {
   cleanCategoriesRowSettings,
   cleanGuidesRowSettings,
+  cleanPropertiesRowSettings,
   cleanListingsRowSettings,
   cleanDealsRowSettings,
   cleanPickedRowSettings,
@@ -19,11 +20,13 @@ import type {
   DealsRowData,
   EventsRowData,
   GuidesRowData,
+  PropertiesRowData,
   ListingsRowData,
   PostsRowData,
 } from "@/lib/directory/front-page-row-data"
 import { guidesAccessFor, newestGuideCards } from "@/server/directory/guides"
 import { timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
+import { realEstateListHref } from "@/lib/real-estate/real-estate-page"
 import {
   readCategoryCardsForChoices,
   resolvedCategoryChoice,
@@ -40,6 +43,9 @@ import {
 import { eventsAccessFor, readUpcomingEvents } from "@/server/events/public"
 import { findCurrentUser } from "@/server/auth/security"
 import { frontPageRowPosts, postsAccessFor } from "@/server/posts/cards"
+import { siteNeighbourhoods } from "@/server/real-estate/neighbourhoods"
+import { realEstateAccessFor } from "@/server/real-estate/public"
+import { newestRealEstateCards } from "@/server/real-estate/public-lists"
 import { listedDealsAt } from "@/server/promotions/deal-view"
 import { dealsAccessFor, readNewestDeals } from "@/server/promotions/public"
 import { categories } from "@/server/directory/schema"
@@ -461,6 +467,48 @@ export async function readPostsRow(
     posts,
     siteName: site.name,
   }
+}
+
+/**
+ * A row of the newest properties on one tab (task real-estate/01, Part 21),
+ * narrowed by a kind or a neighbourhood. Its button opens the Real estate
+ * page on the same tab with the same two filters.
+ */
+export async function readPropertiesRow(
+  workspaceId: string,
+  settings: Record<string, unknown>,
+  database: CustomShellDb = db,
+  at: Date = new Date()
+): Promise<PropertiesRowData | null> {
+  const row = cleanPropertiesRowSettings(settings)
+  // Every card leads to a property's page, so a visitor who may not open the
+  // Real estate page is shown no row rather than a set of closed doors.
+  if (!(await realEstateAccessFor(workspaceId, isSignedIn, database))) return null
+  const found = await cachedPublicDirectoryRead(
+    workspaceId,
+    "front-page-properties-row",
+    // The minute, so a property that ends leaves the home page at once.
+    { ...row, columns: 0, minute: Math.floor(at.getTime() / 60_000) },
+    async () => {
+      const [{ cards }, neighbourhoods] = await Promise.all([
+        newestRealEstateCards(
+          workspaceId,
+          { deal: row.deal, kindId: row.kindId, neighbourhoodId: row.neighbourhoodId, limit: row.count },
+          database,
+          at
+        ),
+        row.neighbourhoodId ? siteNeighbourhoods(workspaceId, database) : [],
+      ])
+      const area = neighbourhoods.find((each) => each.id === row.neighbourhoodId)?.slug
+      return {
+        cards,
+        href: realEstateListHref({ tab: row.deal === "rent" ? "rent" : undefined, kind: row.kindId ?? undefined, area }),
+      }
+    }
+  )
+  if (found.cards.length === 0) return null
+
+  return { action: { label: "Browse properties", href: found.href }, properties: found.cards }
 }
 
 export async function readGuidesRow(
