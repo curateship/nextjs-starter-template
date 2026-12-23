@@ -298,7 +298,7 @@ export function DatingRulesTab({ profile }: { profile: DatingDashboard["profile"
         after={
           <GroupNote>
             {noSchedule
-              ? "No schedule: swiping runs when you press Start."
+              ? "No schedule: swiping runs when you click Start swiping."
               : `Swiping starts by itself at ${values.scheduleStart}:00 and stops at ${values.scheduleEnd}:00, on the phone's own clock. Stop inside those hours holds it until the next day.`}
           </GroupNote>
         }
@@ -338,7 +338,7 @@ export function DatingRulesTab({ profile }: { profile: DatingDashboard["profile"
           <GroupNote>
             {values.automate
               ? `The AI sends its replies without waiting for you, ${values.replyDelayMin} to ${values.replyDelayMax} minutes after theirs.`
-              : "You press Send on each reply."}
+              : "You click Send from phone on each reply."}
           </GroupNote>
         }
       >
@@ -577,7 +577,8 @@ function GoogleCalendarGroup() {
   } else {
     row = <RowButton label="Google Calendar" value="Not set up" empty disabled open={false} />
     note =
-      "Not set up on this server yet. It needs the Google app's two keys, the same ones Continue with Google uses, with the Calendar API switched on and /api/dating/google-calendar/callback listed as a redirect address."
+      // How to set it up is in workspace/docs/chats/dates-and-calendar.md, not on screen.
+      "Not set up on this site yet."
   }
 
   return (

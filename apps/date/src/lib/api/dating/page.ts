@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import { DATING_WIDGET_IDS, type DatingSections } from "@/lib/dating/dating-page"
+import { datingErrorMessage } from "@/lib/dating/errors"
 import { LEAD_TABS } from "@/lib/dating/leads"
 import { PAGE_MAX_LENGTH, type StoredPage } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
@@ -28,9 +29,12 @@ import { userGet, userPost } from "@/server/guards"
  * the browser.
  */
 
+/** The left page and the Dashboards block's hidden rows and order. */
+export type DatingPageRead = { page: StoredPage; sections: DatingSections }
+
 const loadPageFn = createServerFn({ method: "GET" })
   .middleware([userGet])
-  .handler(async ({ context }): Promise<{ page: StoredPage; sections: DatingSections }> =>
+  .handler(async ({ context }): Promise<DatingPageRead> =>
     inWords(async () => {
       const account = await requestAccount(context.user.id)
       const [page, sections] = await Promise.all([getDatingPage(account), getDatingSections(account)])
@@ -99,6 +103,19 @@ const saveOrderFn = createServerFn({ method: "POST" })
 /** The left page and the Dashboards block's hidden rows and order, together. */
 export function loadDatingPage() {
   return loadPageFn()
+}
+
+/**
+ * The same read for the dashboard's route, which draws the page with the
+ * dashboard on the first paint. A page that cannot be read comes back as its
+ * error, so the dashboard still opens and the left panel says why.
+ */
+export async function readDatingPageForRoute(): Promise<{ value: DatingPageRead } | { error: string }> {
+  try {
+    return { value: await loadPageFn() }
+  } catch (error) {
+    return { error: datingErrorMessage(error) }
+  }
 }
 
 export function saveDatingPage(body: string) {

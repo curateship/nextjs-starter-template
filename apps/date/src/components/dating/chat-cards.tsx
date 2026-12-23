@@ -9,8 +9,12 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
 
+import { focusRing } from "@/lib/layout/focus-ring"
+import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
+
 import { DatingPicture } from "./picture"
-import { dateTimeWords, whenWords } from "./words"
+import { dateTimeWords, planDateWords, whenWords } from "./words"
 
 function Line({ children }: { children: React.ReactNode }) {
   return <p className="text-sm leading-relaxed text-muted-foreground">{children}</p>
@@ -19,8 +23,11 @@ function Line({ children }: { children: React.ReactNode }) {
 /**
  * What they told you (part 2 of "features/01-chats-and-replies"), as small
  * tags under the profile's lines (task "features/05-dashboard-layout", part
- * 12). Pressing a tag changes it, its × deletes it, and + adds one. A fact the
- * member wrote or changed is theirs, and the AI never touches it.
+ * 12). Clicking a tag changes it, its × deletes it, and Add a fact adds one.
+ * Escape shuts the box with the tag as it was. A tag wraps onto a second
+ * line before it is cut, since a click changes it and so cannot be the way
+ * to read it. A fact the member wrote or changed is theirs, and the AI never
+ * touches it.
  */
 export function FactTags({
   match,
@@ -54,7 +61,20 @@ export function FactTags({
         void run(factId ?? "new", () => onSave(factId, text)).then((ok) => ok && setEditing(null))
       }}
     >
-      <Input aria-label={factId ? "The fact" : "A new fact"} value={text} maxLength={200} autoFocus placeholder="Has a dog called Biscuit" onChange={(event) => setText(event.target.value)} />
+      <Input
+        aria-label={factId ? "The fact" : "A new fact"}
+        value={text}
+        maxLength={200}
+        autoFocus
+        placeholder="Has a dog called Biscuit"
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return
+          // The box's own Escape: the panel and the list behind it never hear it.
+          event.stopPropagation()
+          setEditing(null)
+        }}
+      />
       <Button type="submit" variant="ghost" size="icon-sm" aria-label="Save the fact" disabled={busy === (factId ?? "new")}>
         {busy === (factId ?? "new") ? <Loader2Icon className="animate-spin" /> : <CheckIcon />}
       </Button>
@@ -65,7 +85,7 @@ export function FactTags({
   )
 
   return (
-    // One column that may shrink, so a long fact is cut with "…" rather than pushing the panel sideways.
+    // One column that may shrink, so a long fact wraps rather than pushing the panel sideways.
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       <p className="text-xs font-medium text-muted-foreground">What they told you</p>
       {editing && editing !== "new" ? form(editing) : null}
@@ -73,10 +93,10 @@ export function FactTags({
         {match.facts.map((fact) =>
           editing === fact.id ? null : (
             <li key={fact.id} className="max-w-full min-w-0">
-              <Badge variant="secondary" className="max-w-full gap-0 py-0 pr-0.5 font-normal">
+              <Badge variant="secondary" className="h-auto max-w-full items-start gap-0 py-0 pr-0.5 font-normal whitespace-normal">
                 <button
                   type="button"
-                  className="min-w-0 truncate py-0.5 text-left"
+                  className="line-clamp-2 min-w-0 py-0.5 text-left break-words"
                   aria-label={`Change "${fact.text}"`}
                   onClick={() => {
                     setEditing(fact.id)
@@ -109,7 +129,7 @@ export function FactTags({
                 setText("")
               }}
             >
-              <PlusIcon /> Add one
+              <PlusIcon /> Add a fact
             </Button>
           </li>
         )}
@@ -127,10 +147,23 @@ export function FactTags({
 /**
  * Before your date (part 13 of "features/01-chats-and-replies"): shown once
  * they said yes to the date. Their photos, three lines from the chat, their
- * number, and the time and place, which only the member sets.
+ * number, which a click copies, and the time and place, which only the member
+ * sets.
  */
-export function DateBriefCard({ match, onPlan, onOpenPhoto }: { match: MatchDetail; onPlan: () => void; onOpenPhoto: (id: string) => void }) {
+export function DateBriefCard({
+  match,
+  calendarConnected,
+  onPlan,
+  onOpenPhoto,
+}: {
+  match: MatchDetail
+  /** Whether Google Calendar is connected for the profile: until it is, the button does not promise a calendar. */
+  calendarConnected: boolean
+  onPlan: () => void
+  onOpenPhoto: (id: string) => void
+}) {
   if (!match.dateAcceptedAt) return null
+  const number = match.theirNumber
   const photos = match.profile?.photoIds.length ? match.profile.photoIds : match.photoId ? [match.photoId] : []
   return (
     <PanelCard storageId="date-lead-brief" title="Before your date">
@@ -154,7 +187,21 @@ export function DateBriefCard({ match, onPlan, onOpenPhoto }: { match: MatchDeta
           <dt className="text-muted-foreground">Where</dt>
           <dd>{match.datePlace || "Not set yet"}</dd>
           <dt className="text-muted-foreground">Their number</dt>
-          <dd className="tabular-nums">{match.theirNumber || "Not sent in the chat"}</dd>
+          <dd className="tabular-nums">
+            {number ? (
+              // A click copies it. It says nothing when that works; the changed clipboard is the answer.
+              <button
+                type="button"
+                className={cn("rounded-sm text-left underline decoration-dotted underline-offset-2", focusRing)}
+                aria-label={`Copy ${match.theirName}'s number, ${number}`}
+                onClick={() => void navigator.clipboard.writeText(number).catch(() => showErrorToast(`${number} could not be copied. Select it and copy it by hand.`))}
+              >
+                {number}
+              </button>
+            ) : (
+              "Not sent in the chat"
+            )}
+          </dd>
         </dl>
         {match.briefLines.length ? (
           <div className="grid gap-1">
@@ -170,7 +217,7 @@ export function DateBriefCard({ match, onPlan, onOpenPhoto }: { match: MatchDeta
         )}
         <Button type="button" variant="outline" className="justify-self-start" onClick={onPlan}>
           <CalendarPlusIcon />
-          {match.dateAt ? "Change the time or place" : "Add to calendar"}
+          {match.dateAt ? "Change the time or place" : planDateWords(calendarConnected)}
         </Button>
       </div>
     </PanelCard>

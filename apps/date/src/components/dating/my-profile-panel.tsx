@@ -99,12 +99,15 @@ export function MyProfilePanel({
         title="My profile"
         line={own ? `Read ${whenWords(own.readAt)}` : "Not read yet"}
         hideLabel="Hide my profile"
+        // 14px, as a lead's panel: the frame sets no size of its own, and the cards took the page's 16px.
+        bodyClassName="text-sm"
         actions={
           // Read it again and Review again, in the design's tabbed ⋮ (task "features/07-three-panel-design").
           <TabbedMenu
             label="My profile menu"
             align="end"
             width="20.4rem"
+            hideLoneTab
             open={menuOpen}
             onOpenChange={setMenuOpen}
             tabs={[
@@ -140,7 +143,7 @@ export function MyProfilePanel({
           <PanelCard storageId="date-me-profile" title="Your Tinder profile" meta={own ? `read ${whenWords(own.readAt)}` : "not read yet"}>
             <p className="text-muted-foreground">
               {own
-                ? "As the phone last read it. Nothing changes on Tinder until you press Apply on a suggestion."
+                ? "As the phone last read it. Nothing changes on Tinder until you click Apply on a suggestion."
                 : "Not read yet. Reading it lets the AI suggest a photo order, a bio and new prompt answers. Nothing on the profile is changed."}
             </p>
             {own?.photoIds.length ? <PhotoRow ids={own.photoIds} size="large" /> : null}

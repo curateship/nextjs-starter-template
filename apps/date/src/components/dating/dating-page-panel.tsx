@@ -1,8 +1,8 @@
 import * as React from "react"
-import { Loader2Icon, PauseIcon, PlayIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { LayoutDashboardIcon, Loader2Icon, PauseIcon, PlayIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
-import { LockedPageContext } from "@/components/shared/notes/block-card"
+import { BlockCard, LockedPageContext } from "@/components/shared/notes/block-card"
 import { PageCover } from "@/components/shared/notes/page-cover"
 import { CoverRow, LockRow } from "@/components/shared/notes/page-rows"
 import { PickGroup } from "@/components/shared/notes/pick-rows"
@@ -11,7 +11,6 @@ import { MenuFooterButton, TabbedMenu, type MySettingsTab, type TabbedMenuState 
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
-import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { lockDatingPage, saveDatingPage, setDatingPageCoverPhoto } from "@/lib/api/dating/page"
@@ -41,6 +40,9 @@ import { ProfileTitle } from "./profiles"
  *   Delete profile, Lock blocks), You, Rules and Widgets.
  * - **Page:** one per profile, written on like any page in the design, with
  *   the basic "/" blocks, Date's own blocks and the fixed Dashboards block.
+ *   It comes with the dashboard, so there is no loading state. A page that
+ *   could not be read leaves the Dashboards block, drawn as the real block
+ *   is, over the error and its Try again.
  */
 export function DatingPagePanel({
   data,
@@ -59,7 +61,7 @@ export function DatingPagePanel({
   onDelete,
 }: {
   data: DatingDashboard
-  /** Null while the page is first read, or when the read failed. */
+  /** Null when the page could not be read; `error` then says why. */
   page: StoredPage | null
   error: string | null
   onRetry: () => void
@@ -227,12 +229,16 @@ export function DatingPagePanel({
               </LockedPageContext.Provider>
             ) : (
               <>
-                {/* The sections stay reachable while the page is read, or when
-                    it could not be: the Dashboards block is their only way in. */}
-                <div className="mt-3.75 overflow-hidden rounded-[var(--shell-block-radius,1rem)] border">
-                  <DatingSectionsBlock />
+                {/* The sections stay reachable when the page could not be
+                    read: the Dashboards block is their only way in. It is the
+                    block's own card, so it follows Settings → Styling → Blocks
+                    as the real one does, edge to edge and with its heading. */}
+                <div className="mx-[calc(var(--panel-gutter,0px)*var(--shell-block-bleed,0)*-1)]">
+                  <BlockCard editable={false} kind="dating-sections" title="Dashboards" icon={<LayoutDashboardIcon />}>
+                    <DatingSectionsBlock />
+                  </BlockCard>
                 </div>
-                {error ? <ErrorRow message={error} onRetry={onRetry} /> : <LoadingRow label="Reading the page…" />}
+                {error ? <ErrorRow message={error} onRetry={onRetry} /> : null}
               </>
             )}
           </DatingBlocksProvider>

@@ -10,7 +10,17 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
-export type DatePlanTarget = { matchId: string; theirName: string; dateAt: Date | null; datePlace: string; sample: boolean }
+import { planDateWords } from "./words"
+
+export type DatePlanTarget = {
+  matchId: string
+  theirName: string
+  dateAt: Date | null
+  datePlace: string
+  sample: boolean
+  /** Whether Google Calendar is connected for the profile, which names the button that saves a new time. */
+  calendarConnected: boolean
+}
 
 function timeOf(at: Date | null): string {
   if (!at) return "19:00"
@@ -18,9 +28,11 @@ function timeOf(at: Date | null): string {
 }
 
 /**
- * Add to calendar: the date's day, time and place, typed by the member. The
- * AI never sets these (Tyler's rule, 17 Oct 2026: a firm time and place wait
- * for him). Saving also writes it to Google Calendar when that is connected.
+ * The date's day, time and place, typed by the member. The AI never sets
+ * these (Tyler's rule, 17 Oct 2026: a firm time and place wait for him).
+ * Saving also writes it to Google Calendar when that is connected, and only
+ * then does the button say "Add to calendar"; until then it is "Set the time
+ * and place".
  */
 export function DatePlanDialog({
   target,
@@ -128,7 +140,7 @@ function PlanWindow({
             </Button>
             <Button type="button" disabled={busy} onClick={save}>
               {busy ? <Loader2Icon className="animate-spin" /> : null}
-              {target.dateAt ? "Save changes" : "Add to calendar"}
+              {target.dateAt ? "Save changes" : planDateWords(target.calendarConnected)}
             </Button>
           </DialogFooter>
         </DialogContent>

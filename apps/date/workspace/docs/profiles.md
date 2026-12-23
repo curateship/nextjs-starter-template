@@ -16,10 +16,12 @@ Tyler asked for it on 20 Oct 2026: "We need to build a profile dashboard so that
 
 ## On the dashboard
 
-- **The title** of the left panel is the open profile's first photo (or its letter), its name, and its app and phone. Switching is the **Open profile** row in the ⋮'s General tab, which lists every profile with its app and phone (Tyler, 18 Nov 2026: "move the profile swicher inside the 3 dotted dropdown").
-- **The Profiles block** on the left page lists every profile: its name, its app, Paused, and how many leads wait on the member there. The open one is picked; pressing another switches. **New profile** is under the rows.
-- **Switching loads the whole page again** (`window.location.assign`), the way the shell's site switcher does, so nothing of the last profile stays on screen. Each profile remembers its own place: the place key is `date-dating-place:<profile id>`.
-- **The pick is kept on the server** (`date_account_picks`), so every device opens the same profile, and every server function acts on it. A switch made on another device or tab reloads this one on its next refresh, because its buttons would otherwise act on a profile it is not showing.
+- **The title** of the left panel is the open profile's first photo (or its letter), its name, and its app and phone. At the panel's narrowest the photo or letter goes, so the name has room. Switching is the **Open profile** row in the ⋮'s General tab, which lists every profile with its app and phone (Tyler, 18 Nov 2026: "move the profile swicher inside the 3 dotted dropdown").
+- **The Profiles block** on the left page lists every profile: its name, its app, Paused, and how many leads wait on the member there. The open one is picked; clicking another switches. **New profile** is under the rows.
+- **The middle header has a tab per app** once the member's profiles are on two apps (Tyler, 23 Dec 2026: "Add tabs here to seperate dating platforms", then "One tab per app"). A tab opens that app's profile; with two on one app, the one opened last on that app in this browser. `dating-dashboard.md` has the rest.
+- **Switching does not reload the page** (Tyler, 23 Dec 2026: "Whenever I click on a profile, the whole page reloads"). Until then it loaded the whole page again, the way the shell's site switcher does. Now the dashboard being left stays on screen as it is while the other profile's leads, left page and saved views are read and waited for, and then the other dashboard takes its place in one step, so nothing of the last profile stays and nothing blinks (`src/components/dating/profile-switch.ts`). Deleting the open profile, and New profile's last step, swap the same way.
+- **Each profile remembers its own place**: the place key is `date-dating-place:<profile id>`. A switch arrives at the bare address, so the profile goes back to its own last section, filters and open lead, or to Leads and its first lead.
+- **The pick is kept on the server** (`date_account_picks`), so every device opens the same profile, and every server function acts on it. A switch made on another device or tab swaps this one over on its next read, because its buttons would otherwise act on a profile it is not showing.
 - **A paused profile** says "Paused. Nothing runs until Resume." in the Phone block on the left page, with **Resume**.
 
 ## New profile
@@ -39,7 +41,7 @@ The ⋮ in the left panel's header holds the open profile's settings (`settings.
 - **Pause** stops the profile's loop, calls off its walks waiting on the phone, and the background pass skips the profile: no swipes, no automate sends, no AI calls. Another profile on the same phone carries on.
 - **On Facebook Dating, Pause also turns on Dating's own break** so nobody sees the profile while Date isn't answering, and Resume turns it off (Tyler, 22 Oct 2026: "Yes, both ways"). The phone reads the switch back; the Phone panel says what it read, and says so when it could not set it.
 - **Walks are refused** while paused, from the dashboard or the AI, with "This profile is paused. Resume it in the Dating settings first." Start says the same.
-- **The AI is refused** while paused, pressed by hand too: Regenerate, Show 3, Tidy, Read again, Review and Ask Date say the same sentence and spend nothing. Every Dating AI call asks `aiSpendStopped` (`src/server/dating/spend.ts`) first, which checks Pause before the spend cap.
+- **The AI is refused** while paused, clicked by hand too: Regenerate, Show 3, Tidy, Read again, Review and Ask Date say the same sentence and spend nothing. Every Dating AI call asks `aiSpendStopped` (`src/server/dating/spend.ts`) first, which checks Pause before the spend cap.
 - **Resume** starts nothing by itself. Start, or the profile's swiping schedule, starts swiping again.
 
 ## Two profiles on one phone

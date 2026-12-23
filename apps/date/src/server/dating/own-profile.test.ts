@@ -125,7 +125,7 @@ describe("your profile", () => {
         review: { ...REVIEWED, bio: "x".repeat(501), prompts: [{ question: "My simple pleasures", answer: "", keep: true }] },
       })
       await expect(applySuggestion(account, { kind: "bio" }, db, clock)).rejects.toThrow(
-        "Tinder takes 500 characters at most in a bio, and this one is 501. Press Review again for a shorter one."
+        "Tinder takes 500 characters at most in a bio, and this one is 501. Click Review again for a shorter one."
       )
       await expect(applySuggestion(account, { kind: "prompt", question: "My simple pleasures" }, db, clock)).rejects.toThrow(
         "The AI suggests keeping this answer as it is."

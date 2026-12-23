@@ -39,8 +39,9 @@ function monthGrid(month: string) {
  * The month on Dates, across the middle panel's full width (Tyler, 21 Oct
  * 2026, picking "a full-width month like Google Calendar" over a stretched
  * date picker): one square per day, each date with a time written in its
- * day as "7:00 PM Sofia", opening on the month of the next one. Pressing a
- * date opens that lead. Dates still waiting for a time are the rows below.
+ * day as "7:00 PM Sofia", opening on the month of the next one, or of the
+ * latest one when none is ahead, so a list of past dates never sits under an
+ * empty month. Clicking a date opens that lead. Dates still waiting for a time are the rows below.
  * Drawn like Project's month grid, weeks starting on Monday.
  */
 export function DatesMonth({ leads, onOpen }: { leads: LeadListItem[]; onOpen: (id: string) => void }) {
@@ -56,7 +57,10 @@ export function DatesMonth({ leads, onOpen }: { leads: LeadListItem[]; onOpen: (
     }
     return days
   }, [leads])
-  const [month, setMonth] = React.useState(() => ([...byDay.keys()].find((day) => day >= today) ?? today).slice(0, 7))
+  const [month, setMonth] = React.useState(() => {
+    const days = [...byDay.keys()]
+    return (days.find((day) => day >= today) ?? days[days.length - 1] ?? today).slice(0, 7)
+  })
   const [year, monthNumber] = month.split("-").map(Number)
   const inThisMonth = [...byDay.entries()].filter(([day]) => day.startsWith(month)).reduce((sum, [, list]) => sum + list.length, 0)
   const grid = monthGrid(month)

@@ -634,7 +634,7 @@ export async function startLoop(account: DatingAccount, db: CustomShellDb = defa
   const phone = await accountPhone(account, db)
   if (!phone.keyEncrypted) throw new Error(`${phone.name} is not paired. Pair it in the dashboard's Phone panel first.`)
   if (!phone.inControl) throw new Error(`Date is switched off for ${phone.name}. Switch it on in the dashboard's Phone panel first.`)
-  if (account.stoppedReason) throw new Error(`A ${DATING_APP_WORDS[account.app].name} screen stopped this profile. Press Resume in the dashboard's Phone panel once it is sorted.`)
+  if (account.stoppedReason) throw new Error(`A ${DATING_APP_WORDS[account.app].name} screen stopped this profile. Click Resume in the dashboard's Phone panel once it is sorted.`)
   const settings = await readDatingSettings(account.id, db)
   const cap = await aiSpendStopped(accountOwner(account), settings.spendCapDollars, db, now)
   if (cap) throw new Error(cap)
