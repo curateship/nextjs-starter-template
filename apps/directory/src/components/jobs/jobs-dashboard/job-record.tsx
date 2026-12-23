@@ -12,12 +12,15 @@ import {
   DollarSignIcon,
   FileTextIcon,
   InfoIcon,
+  ListIcon,
   MapPinIcon,
   MessageCircleQuestionIcon,
   SendIcon,
   ShapesIcon,
   SunIcon,
   Trash2Icon,
+  TypeIcon,
+  UserRoundIcon,
   UsersIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -111,7 +114,9 @@ import {
   startText,
 } from "@/lib/jobs/job-fields"
 import { jobDifferences } from "@/lib/jobs/job-lines"
+import { focusRing } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 const NONE = "none"
 
@@ -255,7 +260,48 @@ function deleteAction(label: string, actions: JobRecordActions): MenuAction {
   }
 }
 
-/** An owner's change to a live job: only the lines it would move. */
+/** Each changed line's icon, the same one the job's own line has. A site's own field gets the list icon. */
+const CHANGE_ICONS: Record<string, React.ReactNode> = {
+  Title: <TypeIcon />,
+  Kind: <ShapesIcon />,
+  Pay: <DollarSignIcon />,
+  "Full or part time": <ClockIcon />,
+  Shifts: <SunIcon />,
+  "Experience needed": <BadgeCheckIcon />,
+  "Start date": <CalendarIcon />,
+  "How people apply": <SendIcon />,
+  Link: <SendIcon />,
+  "Applications go to": <SendIcon />,
+  Question: <MessageCircleQuestionIcon />,
+  "Question must be answered": <MessageCircleQuestionIcon />,
+  "Open now": <InfoIcon />,
+  "Uses AI to screen": <BotIcon />,
+  Description: <FileTextIcon />,
+}
+
+/** Who sent a job or a change: their name, and their email to write back to (Part 1 of polish/16). */
+function PostedByLine({ postedBy }: { postedBy: JobForAdmin["postedBy"] }) {
+  if (!postedBy) return null
+  return (
+    <PropertyFact
+      icon={<UserRoundIcon />}
+      label="Posted by"
+      value={
+        <span className="grid min-w-0">
+          {postedBy.name ? <span>{postedBy.name}</span> : null}
+          <a
+            href={`mailto:${postedBy.email}`}
+            className={cn("w-fit rounded-sm underline underline-offset-2 hover:text-foreground", postedBy.name && "text-muted-foreground", focusRing)}
+          >
+            {postedBy.email}
+          </a>
+        </span>
+      }
+    />
+  )
+}
+
+/** An owner's change to a live job: who sent it, then only the lines it would move. */
 function ChangeRecord({
   record,
   live,
@@ -283,25 +329,33 @@ function ChangeRecord({
             <RecordMenu label="Change menu" actions={[deleteAction("Delete change", actions)]} />
           </>
         }
-        bodyClassName="gap-4 pt-2"
+        bodyClassName="gap-3 pt-2"
         body={
-          differences.length ? (
-            differences.map((line) => (
-              <section key={line.label} className="grid gap-1 text-sm">
-                <h3 className="text-muted-foreground">{line.label}</h3>
-                <p className="whitespace-pre-line text-muted-foreground line-through [overflow-wrap:anywhere]">
-                  <span className="sr-only">Was: </span>
-                  {line.was}
-                </p>
-                <p className="whitespace-pre-line [overflow-wrap:anywhere]">
-                  <span className="sr-only">Now: </span>
-                  {line.now}
-                </p>
-              </section>
-            ))
-          ) : (
-            <DetailNote>The live job already says all of this.</DetailNote>
-          )
+          <>
+            <PropertyRows>
+              <PostedByLine postedBy={record.postedBy} />
+              {differences.map((line) => (
+                <PropertyFact
+                  key={line.label}
+                  icon={CHANGE_ICONS[line.label] ?? <ListIcon />}
+                  label={line.label}
+                  value={
+                    <span className="grid min-w-0">
+                      <span className="whitespace-pre-line text-muted-foreground line-through">
+                        <span className="sr-only">Was: </span>
+                        {line.was}
+                      </span>
+                      <span className="whitespace-pre-line">
+                        <span className="sr-only">Now: </span>
+                        {line.now}
+                      </span>
+                    </span>
+                  }
+                />
+              ))}
+            </PropertyRows>
+            {differences.length ? null : <DetailNote>The live job already says all of this.</DetailNote>}
+          </>
         }
         footer={
           <>
@@ -430,7 +484,7 @@ function JobForm({
     choices: Pick<React.ComponentProps<typeof PropertyMenuRow>, "options" | "selected" | "onPick" | "empty">
   ) => (editable ? <PropertyMenuRow {...look} {...choices} /> : <PropertyFact {...look} />)
 
-  const postedBy = job.fromOwner ? "The owner" : (record.postedBy?.name ?? "An admin")
+  const postedBy = record.postedBy?.name || record.postedBy?.email || (job.fromOwner ? "The owner" : "An admin")
 
   return (
     <>
@@ -505,6 +559,7 @@ function JobForm({
               <DetailNote>The owner has sent a change to this job. It is under Waiting.</DetailNote>
             ) : null}
             <PropertyRows>
+              {job.fromOwner ? <PostedByLine postedBy={record.postedBy} /> : null}
               {menu(
                 {
                   icon: <ShapesIcon />,
@@ -629,22 +684,20 @@ function JobForm({
                 />
               ) : null}
               {job.status === "open" || job.status === "closed" ? (
-                onSite || job.applications ? (
+                job.applications ? (
                   <PropertyButton
                     icon={<UsersIcon />}
                     label="Applications"
-                    value={
-                      job.applications
-                        ? `${job.applications.toLocaleString()} ${plural(job.applications, "person", "people")}`
-                        : "Nobody yet"
-                    }
-                    tone={job.applications ? "plain" : "empty"}
-                    disabled={!job.applications}
-                    className={job.applications ? undefined : "cursor-default hover:bg-transparent"}
+                    value={`${job.applications.toLocaleString()} ${plural(job.applications, "person", "people")}`}
                     onClick={() => void navigate({ to: "/admin/jobs", search: { section: "applications", job: job.id } })}
                   />
                 ) : (
-                  <PropertyFact icon={<UsersIcon />} label="Applications" value="Taken on their site" tone="empty" />
+                  <PropertyFact
+                    icon={<UsersIcon />}
+                    label="Applications"
+                    value={onSite ? "Nobody yet" : "Taken on their site"}
+                    tone="empty"
+                  />
                 )
               ) : null}
               {editable ? (
@@ -783,6 +836,7 @@ function PlaceFields({
   update: (patch: Partial<Form>) => void
   onListing: (listing: { id: string; name: string; address: string } | null) => void
 }) {
+  const [typedAddress, setTypedAddress] = React.useState<string | null>(null)
   if (listing) {
     return (
       <div className="grid gap-2">
@@ -798,7 +852,10 @@ function PlaceFields({
   return (
     <div className="grid gap-4">
       <div className="grid gap-2">
-        <FieldLabel htmlFor="job-place-name">Employer</FieldLabel>
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel htmlFor="job-place-name">Employer</FieldLabel>
+          <CharacterCount value={form.placeName} max={JOB_PLACE_NAME_MAX} />
+        </div>
         <Input
           id="job-place-name"
           maxLength={JOB_PLACE_NAME_MAX}
@@ -807,15 +864,19 @@ function PlaceFields({
         />
       </div>
       <div className="grid gap-2">
-        <FieldLabel htmlFor="job-place-address" hint="Google lists a job only when it knows which country it is in, so end it with the province and postal code.">
-          Street address
-        </FieldLabel>
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel htmlFor="job-place-address" hint="Google lists a job only when it knows which country it is in, so end it with the province and postal code.">
+            Street address
+          </FieldLabel>
+          <CharacterCount value={typedAddress ?? form.placeAddress} max={JOB_PLACE_ADDRESS_MAX} />
+        </div>
         {/* Never mid-word: each address saved is looked up on the map. */}
         <SavesWhenLeft
           id="job-place-address"
           maxLength={JOB_PLACE_ADDRESS_MAX}
           placeholder="790 Queen St W, Toronto, ON M6J 1G3"
           value={form.placeAddress}
+          onType={setTypedAddress}
           onSave={(next) => update({ placeAddress: next })}
         />
       </div>

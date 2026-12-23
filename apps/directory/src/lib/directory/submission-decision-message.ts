@@ -49,6 +49,19 @@ export function dealRequestDecisionMessage(
   )
 }
 
+/**
+ * The same wording for a claim. Approving one hands the listing to the person
+ * who asked, and the email is how they find out.
+ */
+export function claimDecisionMessage(decision: "approve" | "reject", emailed: boolean): string {
+  return decisionMessage("The listing is theirs now", decision, emailed)
+}
+
+/** The same wording for an owner's changes to their listing. */
+export function editRequestDecisionMessage(decision: "approve" | "reject", emailed: boolean): string {
+  return decisionMessage("The changes are live", decision, emailed)
+}
+
 function decisionMessage(
   made: string,
   decision: "approve" | "reject",

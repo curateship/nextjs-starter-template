@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router"
+import { BriefcaseBusinessIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import type { MyApplication } from "@/lib/api/jobs/public"
 import { formatDate } from "@/lib/format/format-time"
@@ -11,7 +13,14 @@ import { focusRing } from "@/lib/layout/focus-ring"
  * My applications (task jobs/01, Part 14). It never shows the stage: an
  * employer who marks somebody Not a fit chooses whether to tell them.
  */
-export function MyApplications({ applications }: { applications: MyApplication[] }) {
+export function MyApplications({
+  applications,
+  jobsOn,
+}: {
+  applications: MyApplication[]
+  /** The Jobs page is there for this visitor, so an empty list can link to it. */
+  jobsOn: boolean
+}) {
   return (
     <Card>
       <CardHeader>
@@ -22,6 +31,16 @@ export function MyApplications({ applications }: { applications: MyApplication[]
             : "Apply to a job while you are signed in, and it is listed here."}
         </CardDescription>
       </CardHeader>
+      {!applications.length && jobsOn ? (
+        <CardContent>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/jobs">
+              <BriefcaseBusinessIcon />
+              See open jobs
+            </Link>
+          </Button>
+        </CardContent>
+      ) : null}
       {applications.length ? (
         <CardContent>
           <ul className="-mx-4 divide-y border-t">

@@ -32,6 +32,8 @@ import { cn } from "@/lib/utils"
 import { DatingPicture } from "./picture"
 import { PictureDialog } from "./picture-dialog"
 import { ScreenWindow } from "./screen-window"
+import { useVisiblePolling } from "./use-visible-polling"
+import { PHONE_APP_ROWS, appsOnPhone, type PhoneApp } from "./phone-apps"
 import { dollars, whenWords } from "./words"
 
 /** The panel looks again this often while it is open, so a check-in or a finished step shows by itself. */
@@ -62,23 +64,20 @@ export function PhonePanel({ data, onChanged }: { data: DatingDashboard; onChang
   const phone = screen?.phone ?? null
   const appName = DATING_APP_WORDS[data.profile.app].name
 
-  React.useEffect(() => {
-    let live = true
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const tick = () => {
-      loadPhoneScreen()
-        .then((next) => live && setScreen(next))
-        .catch((error: unknown) => live && showErrorToast(datingErrorMessage(error)))
-        .finally(() => {
-          if (live) timer = setTimeout(tick, EVERY_MS)
-        })
-    }
-    tick()
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [])
+  useVisiblePolling(
+    React.useCallback(
+      (live) =>
+        loadPhoneScreen()
+          .then((next) => {
+            if (live()) setScreen(next)
+          })
+          .catch((error: unknown) => {
+            if (live()) showErrorToast(datingErrorMessage(error))
+          }),
+      []
+    ),
+    EVERY_MS
+  )
 
   async function act(key: string, work: () => Promise<unknown>): Promise<boolean> {
     setBusy(key)
@@ -109,6 +108,8 @@ export function PhonePanel({ data, onChanged }: { data: DatingDashboard; onChang
         title={phone ? phone.name : "Phone"}
         line={where}
         hideLabel="Hide the phone"
+        // 14px, as a lead's panel: the frame sets no size of its own, and the cards took the page's 16px.
+        bodyClassName="text-sm"
         actions={
           phone?.paired ? (
             // The phone's own actions, in the design's tabbed ⋮ (task "features/07-three-panel-design").
@@ -116,6 +117,7 @@ export function PhonePanel({ data, onChanged }: { data: DatingDashboard; onChang
               label="Phone menu"
               align="end"
               width="20.4rem"
+              hideLoneTab
               open={menuOpen}
               onOpenChange={setMenuOpen}
               tabs={[
@@ -132,7 +134,7 @@ export function PhonePanel({ data, onChanged }: { data: DatingDashboard; onChang
                         disabled={busy === "picture"}
                         onClick={() => fromMenu(() => void act("picture", () => takePicture(phone.id)))}
                       >
-                        Picture
+                        Picture of the screen
                       </MenuFooterButton>
                       <MenuFooterButton
                         icon={busy === "code" ? <Loader2Icon className="animate-spin" /> : <KeyRoundIcon />}
@@ -170,7 +172,7 @@ export function PhonePanel({ data, onChanged }: { data: DatingDashboard; onChang
                   ? `The Android phone the AI runs ${appName} on. It dials out to Date; nothing on the phone is reachable from outside.`
                   : `Date runs ${appName} from an Android phone with the Date app on it. Pair one to start.`}
               </p>
-              {phone ? <PhoneFacts phone={phone} /> : null}
+              {phone ? <PhoneFacts phone={phone} apps={appsOnPhone(data, phone.id)} /> : null}
               {phone?.stoppedReason ? (
                 <div className="grid gap-2 rounded-lg border p-3">
                   <p className="flex gap-2 font-medium">
@@ -188,7 +190,7 @@ export function PhonePanel({ data, onChanged }: { data: DatingDashboard; onChang
                       <DatingPicture pictureId={phone.stoppedPictureId} alt="" className="h-32 w-20" />
                     </button>
                   ) : null}
-                  <p className="text-muted-foreground">Nothing runs for this profile until you sort it out on the phone itself and press Resume.</p>
+                  <p className="text-muted-foreground">Nothing runs for this profile until you sort it out on the phone itself and click Resume.</p>
                   <Button type="button" size="sm" className="justify-self-start" disabled={busy === "resume"} onClick={() => void act("resume", () => resume())}>
                     {busy === "resume" ? <Loader2Icon className="animate-spin" /> : <PlayIcon />}
                     Resume
@@ -303,11 +305,12 @@ export function PhonePanel({ data, onChanged }: { data: DatingDashboard; onChang
             <PanelCard storageId="date-phone-samples" title="Sample data">
               <p className="text-muted-foreground">
                 Twelve sample cards and seven chats, to look around before a phone is paired. The AI never reads them and no button on one reaches a phone.
+                {screen.hasSamples ? " Reset puts them back as new, so tags and notes you added to a sample are lost." : ""}
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm" disabled={busy === "samples"} onClick={() => void act("samples", addSampleData)}>
                   {busy === "samples" ? <Loader2Icon className="animate-spin" /> : null}
-                  {screen.hasSamples ? "Add them again" : "Add sample data"}
+                  {screen.hasSamples ? "Reset sample data" : "Add sample data"}
                 </Button>
                 {screen.hasSamples ? (
                   <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirm("samples")}>
@@ -348,13 +351,19 @@ export function PhonePanel({ data, onChanged }: { data: DatingDashboard; onChang
   )
 }
 
-function PhoneFacts({ phone }: { phone: PhoneView }) {
+function PhoneFacts({ phone, apps }: { phone: PhoneView; apps: PhoneApp[] }) {
+  const versions: Record<PhoneApp, { version: string; inFront: boolean }> = {
+    tinder: { version: phone.tinderVersion, inFront: phone.tinderInFront },
+    facebook: { version: phone.facebookVersion, inFront: phone.facebookInFront },
+  }
   const rows: Array<[string, string]> = [
     ["Here", !phone.paired ? "Unpaired" : phone.here ? "Yes, checking in" : phone.lastSeenAt ? `Away since ${whenWords(phone.lastSeenAt)}` : "Not heard from yet"],
     ["Model", [phone.model, phone.androidVersion ? `Android ${phone.androidVersion}` : ""].filter(Boolean).join(", ") || "Not known yet"],
     ["Battery", phone.batteryPercent === null ? "Not known yet" : `${phone.batteryPercent}%`],
-    ["Tinder", phone.tinderVersion ? `${phone.tinderVersion}${phone.tinderInFront ? ", in front now" : ""}` : phone.lastSeenAt ? "Not installed" : "Not known yet"],
-    ["Facebook", phone.facebookVersion ? `${phone.facebookVersion}${phone.facebookInFront ? ", in front now" : ""}` : phone.lastSeenAt ? "Not installed" : "Not known yet"],
+    ...apps.map((app): [string, string] => {
+      const { version, inFront } = versions[app]
+      return [PHONE_APP_ROWS[app], version ? `${version}${inFront ? ", in front now" : ""}` : phone.lastSeenAt ? "Not installed" : "Not known yet"]
+    }),
     ["On the phone itself", phone.phoneSwitchOn ? "Date is switched on" : "Date is switched off in the app"],
     ["Date app", phone.appVersion || "Not known yet"],
     ["Paired", phone.pairedAt ? whenWords(phone.pairedAt) : "Not paired"],
@@ -394,7 +403,7 @@ export function PairingSteps({ code }: { code: { code: string; expiresAt: Date }
             <span className="font-medium">{origin}</span>
           )}
         </li>
-        <li>Type the code above and press Pair.</li>
+        <li>Type the code above and tap Pair.</li>
         <li>Switch Date on in the phone's Accessibility settings when it asks, and allow its notification.</li>
       </ol>
     </div>
@@ -408,7 +417,7 @@ function discoveryWords(data: DatingDashboard): string {
   if (discovery.state === "setting") return `Setting ${app} to ${wanted} now.`
   if (discovery.state === "owed") return `${app} is set to ${wanted} once the phone is free.`
   if (discovery.state === "set") return `${app} set to ${discovery.distance}, ages ${discovery.ageMin} to ${discovery.ageMax}${discovery.at ? `, ${whenWords(discovery.at)}` : ""}.`
-  if (discovery.state === "failed") return `Setting ${app}'s distance and ages failed${discovery.at ? ` ${whenWords(discovery.at)}` : ""}: ${discovery.error} Change a setting or press Resume to try again.`
+  if (discovery.state === "failed") return `Setting ${app}'s distance and ages failed${discovery.at ? ` ${whenWords(discovery.at)}` : ""}: ${discovery.error} Change a setting or click Resume to try again.`
   return `Not set on ${app} yet. The phone sets ${wanted} once it is paired.`
 }
 

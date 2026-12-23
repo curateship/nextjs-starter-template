@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { requirePageVisible } from "@/lib/api/content/pages"
 import { forwardOldAddress } from "@/lib/api/directory/old-addresses"
 import { loadPublicJob, type PublicJob } from "@/lib/api/jobs/public"
+import { usePublicHeader } from "@/lib/branding"
 import type { CustomFieldView } from "@/lib/directory/custom-fields"
 import { directoryDescription, directoryHead, directoryTitle, jobJsonLd } from "@/lib/directory/public-seo"
 import { JOB_HOURS_LABELS } from "@/lib/jobs/job-fields"
@@ -71,6 +72,7 @@ function JobRoute() {
   const { site, job, open, dateLine, similar, humanCheckSiteKey, takesResumes } = Route.useLoaderData()
   const jsonLd = jobJsonLd({ siteUrl: site.url, open, job })
   const fields = job.customSections.flatMap((section) => section.fields)
+  const stickyTop = usePublicHeader().sticky ? "lg:top-24" : "lg:top-4"
   const longSections = job.customSections
     .map((section) => ({ ...section, fields: section.fields.filter((field) => shortAnswer(field) === null) }))
     .filter((section) => section.fields.length)
@@ -128,17 +130,24 @@ function JobRoute() {
           </Card>
           <ListingCustomSections sections={longSections} />
         </div>
-        {open ? (
-          <JobApply key={job.id} job={job} takesResumes={takesResumes} humanCheckSiteKey={humanCheckSiteKey} />
-        ) : similar.length ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>Similar jobs</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <SimilarJobs jobs={similar} />
-            </CardContent>
-          </Card>
+        {/* Sticks while a long job scrolls past it, as a listing's side
+            column does, and stops clear of a header that stays on screen.
+            On a phone it sits under the job. */}
+        {open || similar.length ? (
+          <div className={`grid min-w-0 content-start lg:sticky ${stickyTop}`}>
+            {open ? (
+              <JobApply key={job.id} job={job} takesResumes={takesResumes} humanCheckSiteKey={humanCheckSiteKey} />
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Similar jobs</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <SimilarJobs jobs={similar} />
+                </CardContent>
+              </Card>
+            )}
+          </div>
         ) : null}
       </div>
     </DirectoryFrame>

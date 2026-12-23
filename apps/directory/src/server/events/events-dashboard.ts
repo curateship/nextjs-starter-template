@@ -332,7 +332,11 @@ export type SignUpRow = {
   name: string
   email: string
   answer: string
+  /** The event's own sign-up question, empty when it asks none. */
+  question: string
   status: "confirmed" | "waiting" | "offered"
+  /** The event has been and gone, by the site's clock. */
+  over: boolean
   createdAt: Date
 }
 
@@ -343,8 +347,10 @@ export type SignUpRow = {
 export async function listAllSignUps(
   workspaceId: string,
   options: { who: SignUpFilter; search?: string; limit: number; offset: number },
-  database: CustomShellDb = db
+  database: CustomShellDb = db,
+  at: Date = now()
 ): Promise<{ rows: SignUpRow[]; total: number }> {
+  const clock = await siteClock(workspaceId, database, at)
   const statuses =
     options.who === "coming"
       ? ["confirmed"]
@@ -370,7 +376,9 @@ export async function listAllSignUps(
         name: eventSignUps.name,
         email: eventSignUps.email,
         answer: eventSignUps.answer,
+        question: siteEvents.signUpQuestion,
         status: eventSignUps.status,
+        over: sql<boolean>`not (${notOverOn(siteEvents, clock)})`,
         createdAt: eventSignUps.createdAt,
       })
       .from(eventSignUps)
@@ -386,10 +394,11 @@ export async function listAllSignUps(
       .where(where),
   ])
   return {
-    rows: rows.map(({ startDate, startTime, status, ...row }) => ({
+    rows: rows.map(({ startDate, startTime, status, over, ...row }) => ({
       ...row,
       eventStart: `${startDate}T${startTime.slice(0, 5)}`,
       status: status as SignUpRow["status"],
+      over: Boolean(over),
     })),
     total: count?.total ?? 0,
   }

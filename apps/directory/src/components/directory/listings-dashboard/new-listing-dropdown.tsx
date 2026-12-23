@@ -2,12 +2,14 @@ import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 import { PlusIcon } from "lucide-react"
 
+import { CharacterCount } from "@/components/shared/character-count"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { getListingErrorMessage, saveNewListing } from "@/lib/api/directory/listings"
+import { LISTING_TITLE_MAX } from "@/lib/directory/field-lengths"
 import { slugFromTitle } from "@/lib/directory/slugs"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 
@@ -65,11 +67,15 @@ export function NewListingDropdown({ left = false, onCreated }: { left?: boolean
       }
     >
       <div className="grid gap-2">
-        <FieldLabel htmlFor="new-listing-title">Name</FieldLabel>
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel htmlFor="new-listing-title">Name</FieldLabel>
+          <CharacterCount value={title} max={LISTING_TITLE_MAX} />
+        </div>
         <Input
           id="new-listing-title"
           autoFocus
           value={title}
+          maxLength={LISTING_TITLE_MAX}
           disabled={saving}
           onChange={(event) => {
             setTitle(event.target.value)

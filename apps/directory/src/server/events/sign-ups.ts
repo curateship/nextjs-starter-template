@@ -514,7 +514,7 @@ export async function addSignUpByHand(
   at: Date = new Date(),
   database: CustomShellDb = db
 ): Promise<AddByHandOutcome> {
-  const problem = signUpProblem(input)
+  const problem = signUpProblem(input, "their")
   if (problem) return { outcome: "refused", problem }
   const name = cleanSignUpName(input.name)
   const email = input.email.trim().toLowerCase().slice(0, SIGN_UP_EMAIL_MAX)

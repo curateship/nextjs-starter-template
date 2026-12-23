@@ -38,7 +38,7 @@ import {
 import { listProfiles, type DatingAccount, type ProfileListItem } from "./accounts"
 import { ALWAYS_PASS, NO_LIKE_COMMENT, overruledCards } from "./ai"
 import { compareProfiles, type Comparison } from "./compare"
-import { dateAccounts } from "./schema"
+import { dateAccounts, dateGoogleCalendars } from "./schema"
 import { DATING_MODEL } from "./model"
 import { ownProfileView, type OwnProfileView } from "./own-profile"
 import { readDatingSettings } from "./settings"
@@ -128,6 +128,8 @@ export type DatingDashboard = {
   secondLook: SecondLookItem[]
   /** Every profile of the member's side by side this month, and whether to move hours (parts 23 and 24). */
   compare: Comparison
+  /** Whether the open profile has Google Calendar connected, so a date's button only promises a calendar when there is one. */
+  calendarConnected: boolean
 }
 
 
@@ -155,11 +157,12 @@ function walkView(row: typeof dateWalks.$inferSelect): WalkView {
 }
 
 export async function loadDashboard(account: DatingAccount, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<DatingDashboard> {
-  const [phoneRows, settings, matchCost, profiles] = await Promise.all([
+  const [phoneRows, settings, matchCost, profiles, calendars] = await Promise.all([
     account.phoneId ? db.select().from(datePhones).where(eq(datePhones.id, account.phoneId)).limit(1) : Promise.resolve([]),
     readDatingSettings(account.id, db),
     monthMatchCost(accountOwner(account), db, now),
     listProfiles(account.userId, account.workspaceId, db, now),
+    db.select({ accountId: dateGoogleCalendars.accountId }).from(dateGoogleCalendars).where(eq(dateGoogleCalendars.accountId, account.id)).limit(1),
   ])
   const phone = phoneRows[0] ? phoneView(phoneRows[0], account, now) : null
 
@@ -271,6 +274,7 @@ export async function loadDashboard(account: DatingAccount, db: CustomShellDb = 
     tally: await dailyTally(account.id, timeZone, db, now),
     secondLook,
     compare,
+    calendarConnected: calendars.length > 0,
   }
 }
 

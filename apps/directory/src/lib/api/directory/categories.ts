@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { CATEGORY_DESCRIPTION_MAX, CATEGORY_NAME_MAX } from "@/lib/directory/field-lengths"
 import { adminGet, adminPost } from "@/server/guards"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 import {
@@ -8,7 +9,6 @@ import {
   createCategory,
   deleteCategory,
   listCategories,
-  MAX_CATEGORY_NAME,
   updateCategory,
   type Category,
 } from "@/server/directory/categories"
@@ -46,9 +46,9 @@ export function loadCategories() {
 }
 
 const categoryInput = z.object({
-  name: z.string().min(1).max(MAX_CATEGORY_NAME),
+  name: z.string().min(1).max(CATEGORY_NAME_MAX),
   slug: z.string().max(160).optional(),
-  description: z.string().max(500).optional(),
+  description: z.string().max(CATEGORY_DESCRIPTION_MAX).optional(),
   metaDescription: z.string().max(300).optional(),
   featuredImage: z.string().max(600).optional(),
   parentId: z.string().min(1).max(36).nullable().optional(),

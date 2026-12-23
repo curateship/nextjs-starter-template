@@ -56,8 +56,9 @@ import {
   saveDatingHiddenSectionList,
   saveDatingSectionOrderList,
   saveDatingWidgetLayout,
+  type DatingPageRead,
 } from "@/lib/api/dating/page"
-import { resume } from "@/lib/api/dating/phone"
+import { addSampleData, resume } from "@/lib/api/dating/phone"
 import { deleteProfile, loadProfileCounts, pickProfile, setProfilePaused } from "@/lib/api/dating/profiles"
 import type { SavedView } from "@/lib/api/saved-views"
 import { DATING_WIDGET_OFFER, type DatingSections } from "@/lib/dating/dating-page"
@@ -72,7 +73,6 @@ import {
   GOOGLE_RETURN_WORDS,
   type GoogleReturn,
 } from "@/lib/dating/options"
-import { useLoad } from "@/lib/hooks/use-load"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import type { StoredPage } from "@/lib/notes/page-body"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -87,7 +87,8 @@ import { LeadPanel, type LeadActions } from "./lead-panel"
 import { MyProfilePanel } from "./my-profile-panel"
 import { PhonePanel } from "./phone-panel"
 import { PictureDialog } from "./picture-dialog"
-import { NewProfileDialog } from "./profiles"
+import { NewProfileDialog, PlatformTabs } from "./profiles"
+import { useVisiblePolling } from "./use-visible-polling"
 
 export type DatingSearch = LeadView & {
   /**
@@ -144,12 +145,31 @@ type Settled<T> = { value: T } | { error: string }
  *   the first lead ("RIght panel always has something").
  *
  * It reads everything again every few seconds while the phone or the AI is
- * busy, and every fifteen otherwise. The up and down arrows move through the
- * list as shown, and L or P likes or passes the open lead while it is not
- * swiped yet. It shows one profile (task "features/06-profiles"); switching
- * profile loads the whole page again.
+ * busy, and every fifteen otherwise, and not at all while its tab is hidden.
+ * The up and down arrows move through the list as shown, and L or P likes or
+ * passes the open lead while it is not swiped yet. It shows one profile (task
+ * "features/06-profiles"); another profile is another dashboard, swapped in
+ * by the route with no page reload (`profile-switch.ts`).
  */
-export function DatingWorkspace({ initial, views, search }: { initial: DatingDashboard; views: SavedView[]; search: DatingSearch }) {
+export function DatingWorkspace({
+  initial,
+  views,
+  initialPage,
+  search,
+  onSwitch,
+}: {
+  initial: DatingDashboard
+  views: SavedView[]
+  /** The left page as the route read it, or why it could not be read. */
+  initialPage: { value: DatingPageRead } | { error: string }
+  search: DatingSearch
+  /**
+   * Swaps in the profile the server now holds open, after `change` when
+   * given: picking another, or deleting this one. Rejects with `change`'s
+   * own error, having changed nothing.
+   */
+  onSwitch: (change?: () => Promise<unknown>) => Promise<void>
+}) {
   const navigate = useNavigate({ from: "/admin/dating" })
   const setView = useListSearchNavigate()
   const [data, setData] = React.useState(initial)
@@ -177,7 +197,7 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
   const reportRows = (ids: string[]) => setRows({ section, ids })
   const rowIds = rows?.section === section ? rows.ids : null
 
-  // A link to My profile on a Facebook Dating profile, which has none (left out on 22 Oct 2026), opens the first lead instead.
+  // A link to My profile on a Facebook Dating profile, which has none (left out on 22 Oct 2026), opens the first lead instead (below).
   const panelView = PANEL_VIEWS.find((item) => item === search.open && !(item === "me" && data.profile.app === "facebook")) ?? null
   const lead = search.open && !panelView ? (data.leads.find((item) => item.id === search.open || item.matchId === search.open) ?? null) : null
   const openProfileId = lead?.profileId ?? null
@@ -226,13 +246,15 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
       openMatchId ? settle(loadDatingMatch(openMatchId)) : null,
     ])
     if (next.profile.id !== initial.profile.id) {
-      openDashboard()
+      // Another profile was opened elsewhere, such as on another device: this
+      // dashboard follows. Waited for, so a swap that fails is said like any failed read.
+      await onSwitch()
       return
     }
     setData(next)
     if (openProfileId && card) setProfile({ id: openProfileId, ...card })
     if (openMatchId && chat) setMatch({ id: openMatchId, ...chat })
-  }, [openProfileId, openMatchId, initial.profile.id])
+  }, [openProfileId, openMatchId, initial.profile.id, onSwitch])
 
   const cardRead = openProfileId ? (profile?.id === openProfileId ? profile : (warm[`card:${openProfileId}`] as Settled<ProfileDetail> | undefined) ?? null) : null
   const chatRead = openMatchId ? (match?.id === openMatchId ? match : (warm[`chat:${openMatchId}`] as Settled<MatchDetail> | undefined) ?? null) : null
@@ -253,31 +275,23 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
   )
   const every = active ? BUSY_EVERY_MS : QUIET_EVERY_MS
 
-  React.useEffect(() => {
-    let live = true
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const tick = () => {
-      reload()
-        .then(
+  useVisiblePolling(
+    React.useCallback(
+      (live) =>
+        reload().then(
           () => {
             failing.current = false
           },
           (error: unknown) => {
             // Said once, not every few seconds while the server is away.
-            if (live && !failing.current) showErrorToast(datingErrorMessage(error))
+            if (live() && !failing.current) showErrorToast(datingErrorMessage(error))
             failing.current = true
           }
-        )
-        .finally(() => {
-          if (live) timer = setTimeout(tick, every)
-        })
-    }
-    tick()
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [reload, every])
+        ),
+      [reload]
+    ),
+    every
+  )
 
   // Opening a chat reads it: its unread count goes back to none.
   React.useEffect(() => {
@@ -382,15 +396,33 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
     if (leadId && search.open && leadId !== search.open) openLead(leadId, true)
   }, [leadId, search.open, openLead])
 
-  // Not through `act`: the page loads again at once, so there is nothing to read again here.
-  const switchProfile = (accountId: string) =>
-    void fetchIt("pick", () => pickProfile(accountId)).then((done) => {
-      if (done !== null) openDashboard()
-    })
+  // A link to a lead that is gone, or to My profile on a profile that has
+  // none, gives way to the first row, so the right panel always has something
+  // ("RIght panel always has something"). It waits for the list to report its
+  // rows, which is also when the dashboard has gone back to its own place.
+  // Only a list with no rows keeps the address, and shows the empty panel.
+  const firstRow = rowIds?.[0]
+  const openGone = Boolean(search.open && !panelView && !lead)
+  React.useEffect(() => {
+    if (openGone && firstRow) openLead(firstRow, true)
+  }, [openGone, firstRow, openLead])
+
+  // Not through `act`: another dashboard takes this one's place, so there is nothing to read again here.
+  const switchProfile = (accountId: string) => void fetchIt("pick", () => onSwitch(() => pickProfile(accountId)))
+
+  // A sample's phone and AI buttons ask the server nothing: its foot and its
+  // reply box say why in a grey line, in place of a red error on every click.
+  const onSample = Boolean(lead?.sample)
 
   const swipe = (decision: "like" | "pass") => {
-    if (!profileValue) return
+    if (!profileValue || onSample) return
     void act("swipe", () => swipeCard(profileValue.id, decision))
+  }
+
+  // With no phone paired, a button that needs one opens the Phone panel, where Pair a phone is.
+  const needsPhone = (work: () => void) => () => {
+    if (data.phone?.paired) work()
+    else openLead("phone")
   }
   const canSwipe = Boolean(profileValue && profileValue.swipe === "none" && !profileValue.pendingSwipe && profileValue.source !== "weekly" && busy !== "swipe")
 
@@ -425,14 +457,20 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
   }, [])
 
   // The left page, and the Dashboards block's hidden rows and order, each change saved in turn.
-  const pageRead = useLoad(loadDatingPage, datingErrorMessage)
-  const page = pageRead.data?.page ?? null
-  const setPageRead = pageRead.setData
+  // The page comes with the route, so it is drawn on the first paint and a
+  // profile swaps in whole; only a read that failed is tried again from here.
+  const [pageRead, setPageRead] = React.useState<DatingPageRead | null>("value" in initialPage ? initialPage.value : null)
+  const [pageError, setPageError] = React.useState<string | null>("error" in initialPage ? initialPage.error : null)
+  const retryPage = () => {
+    setPageError(null)
+    loadDatingPage().then(setPageRead, (error: unknown) => setPageError(datingErrorMessage(error)))
+  }
+  const page = pageRead?.page ?? null
   const setPage = (next: StoredPage) => setPageRead((current) => (current ? { ...current, page: next } : current))
-  const storedSections = React.useRef<DatingSections | null>(null)
+  const storedSections = React.useRef<DatingSections | null>(pageRead?.sections ?? null)
   React.useEffect(() => {
-    if (pageRead.data && !storedSections.current) storedSections.current = pageRead.data.sections
-  }, [pageRead.data])
+    if (pageRead && !storedSections.current) storedSections.current = pageRead.sections
+  }, [pageRead])
   const sectionsQueue = React.useRef<Promise<void>>(Promise.resolve())
   const saveSections = (change: Partial<DatingSections>, save: () => Promise<Partial<DatingSections>>) => {
     setPageRead((current) => (current ? { ...current, sections: { ...current.sections, ...change } } : current))
@@ -460,7 +498,7 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
       matches: shownLeads(data.leads, { tab: "matches" }).length,
       dates: shownLeads(data.leads, { tab: "dates" }).length,
     },
-    sections: pageRead.data?.sections ?? null,
+    sections: pageRead?.sections ?? null,
     onHiddenSectionsChange: (hidden) => saveSections({ hidden }, async () => ({ hidden: await saveDatingHiddenSectionList(hidden) })),
     onSectionOrderChange: (sectionOrder) =>
       saveSections({ order: sectionOrder as DatingSections["order"] }, async () => ({ order: await saveDatingSectionOrderList(sectionOrder) })),
@@ -476,18 +514,21 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
   }
 
   const appName = DATING_APP_WORDS[data.profile.app].name
+  // On a sample, each button that would reach a phone or the AI does nothing
+  // (`onSample`). A confirm that already says "This is a sample" just closes;
+  // Send and Answer keep what was typed.
   const actions: LeadActions = {
     swipe,
-    likeFromSecondLook: () => profileValue && void act(`second-look:${profileValue.id}`, () => likeFromSecondLook(profileValue.id)),
+    likeFromSecondLook: () => profileValue && !onSample && void act(`second-look:${profileValue.id}`, () => likeFromSecondLook(profileValue.id)),
     readCardAgain: () => void act("read-again", () => readCardAgain(profileValue?.id ?? "")),
-    refresh: () => void act("refresh", () => refreshConversation(matchValue?.id ?? "")),
-    unmatch: () => act("unmatch", () => unmatchOnPhone(matchValue?.id ?? "")),
+    refresh: () => !onSample && void act("refresh", () => refreshConversation(matchValue?.id ?? "")),
+    unmatch: async () => onSample || act("unmatch", () => unmatchOnPhone(matchValue?.id ?? "")),
     movedToText: (moved) => void act("moved", () => markMovedToText(matchValue?.id ?? "", moved)),
     notOver: () => void act("not-over", () => markNotOver(matchValue?.id ?? "")),
-    send: (text) => act("send", () => sendFromPhone(matchValue?.id ?? "", text)),
-    showThree: () => void act("three", () => showThreeDrafts(matchValue?.id ?? "")),
+    send: async (text) => !onSample && act("send", () => sendFromPhone(matchValue?.id ?? "", text)),
+    showThree: () => !onSample && void act("three", () => showThreeDrafts(matchValue?.id ?? "")),
     dismissDraft: () => void act("dismiss", () => dismissAiDraft(matchValue?.id ?? "")),
-    tidy: async (text) => (await fetchIt("tidy", () => tidyMyReply(matchValue?.id ?? "", text)))?.text ?? null,
+    tidy: async (text) => (onSample ? null : ((await fetchIt("tidy", () => tidyMyReply(matchValue?.id ?? "", text)))?.text ?? null)),
     saveFact: (factId, text) => act("fact", () => saveMatchFact(matchValue?.id ?? "", factId, text)),
     deleteFact: (factId) => act("fact", () => deleteMatchFact(matchValue?.id ?? "", factId)),
     setAiDrafts: (on) => void act("ai-drafts", () => setAiDraftsHere(matchValue?.id ?? "", on)),
@@ -502,11 +543,19 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
     },
     planDate: () =>
       matchValue &&
-      setPlanning({ matchId: matchValue.id, theirName: matchValue.theirName, dateAt: matchValue.dateAt, datePlace: matchValue.datePlace, sample: matchValue.sample }),
-    answer: (answer) => act("answer", () => answerAiQuestion(matchValue?.id ?? "", answer)),
+      setPlanning({
+        matchId: matchValue.id,
+        theirName: matchValue.theirName,
+        dateAt: matchValue.dateAt,
+        datePlace: matchValue.datePlace,
+        sample: matchValue.sample,
+        calendarConnected: data.calendarConnected,
+      }),
+    answer: async (answer) => !onSample && act("answer", () => answerAiQuestion(matchValue?.id ?? "", answer)),
     letDraft: () => void act("let-draft", () => letAiDraftAgain(matchValue?.id ?? "")),
     openPicture: setPicture,
-    report: () => act("report", () => reportScam(matchValue?.id ?? "")),
+    report: async () => onSample || act("report", () => reportScam(matchValue?.id ?? "")),
+    openRules: () => openLeftMenuAt("rules"),
   }
 
   // A row's right-click (part 9), for its chat.
@@ -529,8 +578,8 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
         layout={widgets.layout}
         busy={busy}
         onChange={widgets.change}
-        onReadCard={() => void act("read-card", readCardInFront)}
-        onReadChats={() => void act("read-matches", readMatchesNow)}
+        onReadCard={needsPhone(() => void act("read-card", readCardInFront))}
+        onReadChats={needsPhone(() => void act("read-matches", readMatchesNow))}
         onChangeHours={() => openLeftMenuAt("rules")}
       />
     ) : widgets.error ? (
@@ -547,7 +596,10 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
         views={views}
         openId={lead?.id ?? search.open}
         busy={busy}
-        heading={<MiddleHeading icon={SECTION_ICONS[section]} label={sectionLabel} />}
+        heading={
+          // One tab per app once the member has profiles on two; until then, the section's icon and name.
+          <PlatformTabs data={data} onPickProfile={switchProfile} fallback={<MiddleHeading icon={SECTION_ICONS[section]} label={sectionLabel} />} />
+        }
         headingEnd={<PanelReopenButton side="right" label={rightShowLabel} />}
         onView={setView}
         onOpen={(id) => openLead(id)}
@@ -563,7 +615,9 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
         }}
         onClearDead={(ticked) => setClearing(ticked)}
         onRowAction={rowAction}
-        onStartOrStop={(run) => void act("loop", run ? startSwiping : stopSwiping)}
+        onStartOrStop={(run) => (run ? needsPhone(() => void act("loop", startSwiping))() : void act("loop", stopSwiping))}
+        onPairPhone={() => openLead("phone")}
+        onAddSamples={() => void act("samples", addSampleData)}
       />
     )
   }
@@ -593,8 +647,8 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
               <DatingPagePanel
                 data={data}
                 page={page}
-                error={pageRead.error}
-                onRetry={pageRead.retry}
+                error={pageError}
+                onRetry={retryPage}
                 blocks={blocks}
                 onPageChange={setPage}
                 menu={leftMenu}
@@ -656,12 +710,14 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
                       <LeadPanel
                         app={data.profile.app}
                         lead={lead}
-                        missing={Boolean(search.open && !lead)}
                         loading={loading}
                         error={detailError}
+                        onRetry={() => void reload().catch((error: unknown) => showErrorToast(datingErrorMessage(error)))}
                         profile={profileValue}
                         match={matchValue}
                         automate={data.settings.automate}
+                        likeAbove={data.settings.likeAbove}
+                        calendarConnected={data.calendarConnected}
                         secondLook={Boolean(lead?.profileId && data.secondLook.some((card) => card.id === lead.profileId))}
                         busy={busy}
                         actions={actions}
@@ -671,7 +727,15 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
           }
         >
           <PictureDialog picture={picture} onClose={() => setPicture(null)} />
-          <NewProfileDialog open={newOpen} copyFrom={data.profile.name} onClose={() => setNewOpen(false)} onMade={switchProfile} />
+          <NewProfileDialog
+            open={newOpen}
+            copyFrom={data.profile.name}
+            onClose={() => setNewOpen(false)}
+            onMade={(accountId) => {
+              setNewOpen(false)
+              switchProfile(accountId)
+            }}
+          />
           <ConfirmDialog
             open={deleting !== null}
             onOpenChange={(open) => !open && setDeleting(null)}
@@ -679,11 +743,8 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
             description={`Its ${countWords(deleting?.leads ?? 0, "lead")} and ${countWords(deleting?.chats ?? 0, "chat")} go with it, with its settings and its Google Calendar link${data.phone ? `, and ${data.phone.name} is unpaired` : ""}. Nothing changes on the app itself. This can't be undone.`}
             confirmLabel="Delete profile"
             loading={busy === "delete"}
-            onConfirm={() =>
-              void fetchIt("delete", () => deleteProfile(data.profile.id)).then((done) => {
-                if (done !== null) openDashboard()
-              })
-            }
+            // The server opens another of the member's profiles, and the dashboard swaps to it.
+            onConfirm={() => void fetchIt("delete", () => onSwitch(() => deleteProfile(data.profile.id)))}
           />
           <ConfirmDialog
             open={unmatching !== null}
@@ -699,6 +760,8 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
             onConfirm={() => {
               const matchId = unmatching?.matchId
               if (!matchId) return
+              // A sample's window has said nothing is sent; it only closes.
+              if (unmatching.sample) return setUnmatching(null)
               void act("unmatch", () => unmatchOnPhone(matchId)).then((ok) => ok && setUnmatching(null))
             }}
           />
@@ -721,12 +784,14 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
           <ConfirmDialog
             open={clearing !== null}
             onOpenChange={(open) => !open && setClearing(null)}
-            title={`Unmatch the dead ones of ${clearing?.length ?? 0} ${clearing?.length === 1 ? "chat" : "chats"}?`}
+            title={clearing?.length === 1 ? "Unmatch this chat if it is dead?" : `Unmatch the dead chats among these ${clearing?.length ?? 0}?`}
             description={`Only a chat with no message either way in 30 days is unmatched; the rest are left as they are. The phone unmatches each one through ${appName}'s own menu, one at a time. An unmatch cannot be undone.`}
-            confirmLabel="Unmatch the dead ones"
+            confirmLabel="Unmatch dead chats"
             loading={busy === "clear-dead"}
             onConfirm={() => {
-              const ids = (clearing ?? []).flatMap((item) => (item.matchId ? [item.matchId] : []))
+              // Samples are left out: no phone holds them, and the server refuses the whole list for one.
+              const ids = (clearing ?? []).flatMap((item) => (item.matchId && !item.sample ? [item.matchId] : []))
+              if (!ids.length) return setClearing(null)
               void fetchIt("clear-dead", () => clearDeadMatchesNow(ids)).then(async (result) => {
                 if (!result) return
                 setClearing(null)
@@ -748,14 +813,6 @@ export function DatingWorkspace({ initial, views, search }: { initial: DatingDas
       </ManageWidgetsProvider>
     </RightCoverProvider>
   )
-}
-
-/**
- * The dashboard from the top, for another profile: the whole page loads
- * again, so it opens on that profile's own last place.
- */
-function openDashboard() {
-  window.location.assign("/admin/dating")
 }
 
 function countWords(count: number, one: string): string {

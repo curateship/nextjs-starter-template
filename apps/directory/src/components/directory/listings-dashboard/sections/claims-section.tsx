@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { BadgeCheckIcon, CheckIcon, MailCheckIcon, MessageSquareTextIcon, ReplyIcon, StoreIcon, UserRoundIcon, XIcon } from "lucide-react"
+import { toast } from "sonner"
 
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
@@ -8,7 +9,7 @@ import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-tabl
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { QueueStatusFilter, useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
-import { ListPager, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { ListPager, NO_MATCH_LINE, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -23,6 +24,7 @@ import { decideClaim, getClaimErrorMessage, type ClaimsScreen } from "@/lib/api/
 import { waitedText } from "@/lib/directory/listings-dashboard-page"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
 import { REVIEW_STATUS_LABELS, REVIEW_STATUSES } from "@/lib/directory/review-status"
+import { claimDecisionMessage } from "@/lib/directory/submission-decision-message"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -143,10 +145,8 @@ export function ClaimsSection({ data, search, frame, onChanged }: SectionProps<C
             : null
         }
         empty={
-          data.claims.length > 0 ? null : q.trim() ? (
+          data.claims.length > 0 ? null : q.trim() || (status && status !== "pending_review") ? (
             <NoMatches words={q} noun="claims" onClear={() => setListSearch({ q: undefined, status: undefined, page: undefined })} />
-          ) : status && status !== "pending_review" ? (
-            "Nothing with that status."
           ) : (
             "Nothing is waiting. Owners asking to look after a listing appear here."
           )
@@ -213,7 +213,13 @@ export function ClaimsSection({ data, search, frame, onChanged }: SectionProps<C
         <EmptyRecord
           title="Claim"
           icon={<BadgeCheckIcon aria-hidden />}
-          line={data.total ? "Click a claim to see it here." : "Nothing to read yet."}
+          line={
+            data.total
+              ? "Click a claim to see it here."
+              : q.trim() || (status && status !== "pending_review")
+                ? NO_MATCH_LINE
+                : "Nothing to read yet."
+          }
           hideLabel="Hide the claim"
         />
       ),
@@ -237,9 +243,11 @@ export function ClaimsSection({ data, search, frame, onChanged }: SectionProps<C
           void run(async () => {
             if (!rejecting) return
             const refused: { row: (typeof rejecting)[number]; error: unknown }[] = []
+            let notEmailed = 0
             for (const claim of rejecting) {
               try {
-                await decideClaim({ id: claim.id, decision: "reject" })
+                const { emailed } = await decideClaim({ id: claim.id, decision: "reject" })
+                if (!emailed) notEmailed += 1
               } catch (error) {
                 refused.push({ row: claim, error })
               }
@@ -249,6 +257,7 @@ export function ClaimsSection({ data, search, frame, onChanged }: SectionProps<C
             await onChanged()
             const problem = batchOutcome({ asked: rejecting, refused, verb: "rejected", nameOf: (row) => row.listingTitle })
             if (problem) throw problem
+            if (notEmailed) toast.warning(`${notEmailed} ${plural(notEmailed, "person was", "people were")} not reached by email. The rejections still hold.`)
           })
         }
       />
@@ -268,7 +277,9 @@ function ClaimRecord({ claim, onDecided }: { claim: Claim; onDecided: () => void
   const decided = claim.status !== "pending_review"
   const decide = (decision: "approve" | "reject") =>
     void run(async () => {
-      await decideClaim({ id: claim.id, decision, note })
+      const { emailed } = await decideClaim({ id: claim.id, decision, note })
+      // Amber when the claimant was not reached: the decision held, but it is not finished.
+      if (!emailed) toast.warning(claimDecisionMessage(decision, emailed))
       onDecided()
     })
   const askFirst = useAskFirst({

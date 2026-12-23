@@ -1,6 +1,8 @@
 import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
+import { DashboardTabs } from "@/components/shared/dashboard-tabs"
+import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -24,8 +26,9 @@ import { DatingPicture } from "./picture"
  * 20 Oct 2026): one member runs several dating profiles, each one app's
  * account, and the dashboard shows one at a time. The left panel's header
  * names the open one, and its ⋮ switches to another; the Profiles block lists
- * them all with what waits on the member; New profile makes one with a copy
- * of the open profile's settings and its pair code.
+ * them all with what waits on the member; the middle header has a tab per
+ * app; New profile makes one with a copy of the open profile's settings and
+ * its pair code.
  */
 
 type ProfileItem = DatingDashboard["profiles"][number]
@@ -46,18 +49,92 @@ function profileWords(profile: ProfileItem): string {
  * The left panel header's title: the open profile's photo or letter, its
  * name and one muted line (its app and phone). Switching moved into the ⋮
  * (Tyler, 18 Nov 2026: "move the profile swicher inside the 3 dotted
- * dropdown"), so the title is words only.
+ * dropdown"), so the title is words only. In a panel at its narrowest the
+ * photo or letter goes and the name takes its room, or "Facebook check"
+ * showed as "F…".
  */
 export function ProfileTitle({ data }: { data: DatingDashboard }) {
   const open = data.profiles.find((profile) => profile.id === data.profile.id)
   return (
-    <span className="flex min-w-0 items-center gap-2 px-1">
-      {open ? <ProfileMark profile={open} className="size-7" /> : null}
+    <span className="@container/title flex min-w-0 items-center gap-2 px-1">
+      {open ? (
+        <span className="hidden shrink-0 @[10rem]/title:flex">
+          <ProfileMark profile={open} className="size-7" />
+        </span>
+      ) : null}
       <span className="grid min-w-0 leading-tight">
         <span className="truncate text-[0.891rem] font-medium">{data.profile.name}</span>
         {open ? <span className="truncate text-xs text-muted-foreground">{profileWords(open)}</span> : null}
       </span>
     </span>
+  )
+}
+
+/** Where this browser keeps the profile last opened on each app, for the middle header's tabs. */
+const LAST_ON_APP_KEY = "date-dating-last-profile-on-app"
+
+function lastOnApp(): Partial<Record<DatingApp, string>> {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(LAST_ON_APP_KEY) ?? "{}")
+    return kept && typeof kept === "object" && !Array.isArray(kept) ? (kept as Partial<Record<DatingApp, string>>) : {}
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * One tab per dating app, at the start of the middle header (Tyler, 23 Dec
+ * 2026: "Add tabs here to seperate dating platforms", then "One tab per
+ * app"): Tinder, Facebook Dating, and any other app once a profile uses it.
+ *
+ * - **A click** opens that app's profile with no page reload. With two
+ *   profiles on one app it opens the one opened last on that app, kept in
+ *   this browser, or the oldest when nothing is kept. The Profiles block and
+ *   the ⋮'s Open profile row still pick between two on the same app.
+ * - **They take the place of the section's icon and name**, as the shell's
+ *   rule has it for a middle header with tabs (`MiddleHeading`); the left
+ *   Dashboards row says which section shows. The button that brings back a
+ *   shut left panel stays first.
+ * - **Profiles on one app only** draw `fallback`, the icon and name, since a
+ *   single tab switches nothing.
+ */
+export function PlatformTabs({
+  data,
+  onPickProfile,
+  fallback,
+}: {
+  data: DatingDashboard
+  onPickProfile: (accountId: string) => void
+  /** The header's start with one app only: the section's icon and name. */
+  fallback: React.ReactNode
+}) {
+  const open = data.profile
+  // The open profile is the one opened last on its app.
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(LAST_ON_APP_KEY, JSON.stringify({ ...lastOnApp(), [open.app]: open.id }))
+    } catch {
+      // Storage may be blocked; a tab then opens its app's oldest profile.
+    }
+  }, [open.app, open.id])
+
+  const apps = DATING_APPS.filter((app) => data.profiles.some((profile) => profile.app === app))
+  if (apps.length < 2) return fallback
+  return (
+    <>
+      <PanelReopenButton side="left" label="Show the page" />
+      <DashboardTabs
+        value={open.app}
+        onValueChange={(app) => {
+          if (app === open.app) return
+          const onApp = data.profiles.filter((profile) => profile.app === app)
+          const kept = lastOnApp()[app as DatingApp]
+          const target = onApp.find((profile) => profile.id === kept) ?? onApp[0]
+          if (target) onPickProfile(target.id)
+        }}
+        tabs={apps.map((app) => ({ value: app, label: DATING_APP_WORDS[app].name }))}
+      />
+    </>
   )
 }
 

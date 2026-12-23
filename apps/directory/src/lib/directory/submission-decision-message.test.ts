@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  claimDecisionMessage,
+  editRequestDecisionMessage,
   eventSubmissionDecisionMessage,
   submissionDecisionMessage,
 } from "@/lib/directory/submission-decision-message"
@@ -55,5 +57,18 @@ describe("what the admin is told after deciding a suggested event", () => {
     expect(eventSubmissionDecisionMessage("approve", true, true)).toBe(
       "Approved. The event is live and the sender has been emailed."
     )
+  })
+})
+
+describe("what the admin is told after a claim or an owner's changes", () => {
+  it("leads with the decision and says only that the email failed", () => {
+    expect(claimDecisionMessage("approve", false)).toBe(
+      "Approved. The listing is theirs now, but the email to the sender could not be sent."
+    )
+    expect(editRequestDecisionMessage("approve", false)).toBe(
+      "Approved. The changes are live, but the email to the sender could not be sent."
+    )
+    expect(claimDecisionMessage("reject", false)).toBe("Rejected, but the email to the sender could not be sent.")
+    expect(editRequestDecisionMessage("reject", false)).toBe("Rejected, but the email to the sender could not be sent.")
   })
 })

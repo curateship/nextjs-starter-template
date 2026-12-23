@@ -193,21 +193,32 @@ export function SwitchRow({
   )
 }
 
-/** A box whose words are kept when it is left or Enter is pressed, not with every key. */
+/**
+ * A box whose words are kept when it is left or Enter is pressed, not with every key.
+ * `onType` hears each key, for a counter beside the label that follows what is typed.
+ */
 export function SavesWhenLeft({
   value,
   onSave,
+  onType,
   ...props
-}: { value: string; onSave: (value: string) => void } & Pick<React.ComponentProps<"input">, "id" | "inputMode" | "maxLength" | "placeholder">) {
+}: { value: string; onSave: (value: string) => void; onType?: (value: string | null) => void } & Pick<
+  React.ComponentProps<"input">,
+  "id" | "inputMode" | "maxLength" | "placeholder"
+>) {
   const [draft, setDraft] = React.useState<string | null>(null)
   return (
     <Input
       {...props}
       value={draft ?? value}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        onType?.(event.target.value)
+      }}
       onBlur={() => {
         if (draft !== null) onSave(draft)
         setDraft(null)
+        onType?.(null)
       }}
       onKeyDown={(event) => {
         if (event.key === "Enter") event.currentTarget.blur()

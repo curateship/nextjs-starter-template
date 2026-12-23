@@ -1,3 +1,4 @@
+import { CharacterCount } from "@/components/shared/character-count"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DatePicker } from "@/components/ui/date-picker"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -47,10 +48,13 @@ export function JobSelect<Value extends string>({
   options,
   disabled,
   notSaid = false,
+  spokenLabel,
   onChange,
 }: {
   id: string
   label: string
+  /** What a screen reader hears in place of the label, where several of these sit in one list. */
+  spokenLabel?: string
   hint?: string
   value: Value | null
   options: readonly { value: Value; label: string }[]
@@ -68,7 +72,7 @@ export function JobSelect<Value extends string>({
         disabled={disabled}
         onValueChange={(next) => onChange(options.find((option) => option.value === next)?.value ?? null)}
       >
-        <SelectTrigger id={id} className="w-full">
+        <SelectTrigger id={id} className="w-full" aria-label={spokenLabel}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -260,11 +264,23 @@ export function JobStartFields({ idPrefix, draft, update, disabled }: JobFieldsP
 }
 
 /** The site's form with the email it goes to, or the employer's own page. */
-export function JobApplyFields({ idPrefix, draft, update, disabled, labels }: JobFieldsProps & { labels: Record<ApplyBy, string> }) {
+export function JobApplyFields({
+  idPrefix,
+  draft,
+  update,
+  disabled,
+  labels,
+  missing,
+}: JobFieldsProps & {
+  labels: Record<ApplyBy, string>
+  /** Why a Send was refused for this box, said under it. */
+  missing?: string
+}) {
   const read = readJobDraft({ ...draft, payFrom: "", payTo: "" })
-  const problem = read.problem ? (
+  const said = read.problem ?? missing ?? null
+  const problem = said ? (
     <p role="status" className="text-xs text-destructive">
-      {read.problem}
+      {said}
     </p>
   ) : null
   return (
@@ -279,9 +295,12 @@ export function JobApplyFields({ idPrefix, draft, update, disabled, labels }: Jo
       />
       {draft.applyBy === "link" ? (
         <div className="grid gap-2">
-          <FieldLabel htmlFor={`${idPrefix}-apply-url`} hint="The page where people apply. The job's page gets a button that opens it.">
-            Link
-          </FieldLabel>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel htmlFor={`${idPrefix}-apply-url`} hint="The page where people apply. The job's page gets a button that opens it.">
+              Link
+            </FieldLabel>
+            <CharacterCount value={draft.applyUrl} max={JOB_URL_MAX} />
+          </div>
           <Input
             id={`${idPrefix}-apply-url`}
             type="url"
@@ -290,26 +309,29 @@ export function JobApplyFields({ idPrefix, draft, update, disabled, labels }: Jo
             placeholder="https://"
             value={draft.applyUrl}
             disabled={disabled}
-            aria-invalid={read.problem !== null}
+            aria-invalid={said !== null}
             onChange={(event) => update({ applyUrl: event.target.value })}
           />
           {problem}
         </div>
       ) : (
         <div className="grid gap-2">
-          <FieldLabel
-            htmlFor={`${idPrefix}-apply-email`}
-            hint="Each application and each question about the job is emailed here. Visitors never see this address."
-          >
-            Send applications to
-          </FieldLabel>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel
+              htmlFor={`${idPrefix}-apply-email`}
+              hint="Each application and each question about the job is emailed here. Visitors never see this address."
+            >
+              Send applications to
+            </FieldLabel>
+            <CharacterCount value={draft.applyEmail} max={JOB_EMAIL_MAX} />
+          </div>
           <Input
             id={`${idPrefix}-apply-email`}
             type="email"
             maxLength={JOB_EMAIL_MAX}
             value={draft.applyEmail}
             disabled={disabled}
-            aria-invalid={read.problem !== null}
+            aria-invalid={said !== null}
             onChange={(event) => update({ applyEmail: event.target.value })}
           />
           {problem}
@@ -324,9 +346,12 @@ export function JobQuestionFields({ idPrefix, draft, update, disabled }: JobFiel
   return (
     <div className="grid gap-4">
       <div className="grid gap-2">
-        <FieldLabel htmlFor={`${idPrefix}-question`} hint="One question of your own, asked on the application form.">
-          Question (optional)
-        </FieldLabel>
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel htmlFor={`${idPrefix}-question`} hint="One question of your own, asked on the application form.">
+            Question (optional)
+          </FieldLabel>
+          <CharacterCount value={draft.question} max={JOB_QUESTION_MAX} />
+        </div>
         <Input
           id={`${idPrefix}-question`}
           maxLength={JOB_QUESTION_MAX}

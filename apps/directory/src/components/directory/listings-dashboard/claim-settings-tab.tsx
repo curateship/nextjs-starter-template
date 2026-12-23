@@ -1,12 +1,17 @@
 import * as React from "react"
 
-import { TextPickRow } from "@/components/crm/crm-record-menu"
-import { PickGroup, PickMenuRow } from "@/components/shared/notes/pick-rows"
+import { CharacterCount } from "@/components/shared/character-count"
+import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
 import { ErrorRow } from "@/components/ui/error-row"
+import { FieldLabel } from "@/components/ui/field-label"
+import { Input } from "@/components/ui/input"
 import { LoadingRow } from "@/components/ui/loading-row"
+import { Textarea } from "@/components/ui/textarea"
 import { getClaimErrorMessage, saveClaimSettings } from "@/lib/api/directory/claims"
 import { loadDirectorySettings } from "@/lib/api/directory/settings"
+import { CLAIM_BUTTON_LABEL_MAX, CLAIM_MESSAGE_TEXT_MAX } from "@/lib/directory/field-lengths"
 import { useLoad } from "@/lib/hooks/use-load"
+import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 type ClaimSettings = {
@@ -69,26 +74,98 @@ export function ClaimSettingsTab() {
         />
       </PickGroup>
       <PickGroup title="What visitors are told">
-        <TextPickRow
+        <LimitedTextRow
+          id="claim-button-label"
           label="Button"
           value={shown.claimButtonLabel}
+          max={CLAIM_BUTTON_LABEL_MAX}
           placeholder="Is this your business?"
-          onCommit={(value) => change({ claimButtonLabel: value.slice(0, 80) })}
+          onCommit={(value) => change({ claimButtonLabel: value })}
         />
-        <TextPickRow
+        <LimitedTextRow
+          id="claim-pending-message"
           label="While it is read"
           value={shown.claimPendingMessage}
+          max={CLAIM_MESSAGE_TEXT_MAX}
           multiline
-          onCommit={(value) => change({ claimPendingMessage: value.slice(0, 300) })}
+          onCommit={(value) => change({ claimPendingMessage: value })}
         />
-        <TextPickRow
+        <LimitedTextRow
+          id="claim-approved-message"
           label="Once it is theirs"
           value={shown.claimApprovedMessage}
+          max={CLAIM_MESSAGE_TEXT_MAX}
           multiline
-          onCommit={(value) => change({ claimApprovedMessage: value.slice(0, 300) })}
+          onCommit={(value) => change({ claimApprovedMessage: value })}
         />
       </PickGroup>
       <p className="text-xs text-muted-foreground">Leave a text empty to use the wording the app comes with.</p>
     </div>
+  )
+}
+
+/**
+ * One text in the ⋮, saved when it is left: the shell's text row with the
+ * limit and a counter, so a long text stops at the box instead of losing its
+ * end on save (polish/16, Part 36). The shell's row has no limit, and is left
+ * as it is.
+ */
+function LimitedTextRow({
+  id,
+  label,
+  value,
+  max,
+  placeholder,
+  multiline = false,
+  onCommit,
+}: {
+  id: string
+  label: string
+  value: string
+  max: number
+  placeholder?: string
+  multiline?: boolean
+  onCommit: (value: string) => void
+}) {
+  const [text, setText] = useSyncedDraft(value)
+  const commit = () => {
+    const next = text.trim()
+    if (next !== value.trim()) onCommit(next)
+  }
+  return (
+    <PickRow label={label} value={value.trim() || "None"} empty={!value.trim()}>
+      <div className="grid gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <CharacterCount value={text} max={max} />
+        </div>
+        {multiline ? (
+          <Textarea
+            id={id}
+            autoFocus
+            rows={3}
+            maxLength={max}
+            value={text}
+            placeholder={placeholder}
+            className="resize-none"
+            onChange={(event) => setText(event.target.value)}
+            onBlur={commit}
+          />
+        ) : (
+          <Input
+            id={id}
+            autoFocus
+            maxLength={max}
+            value={text}
+            placeholder={placeholder}
+            onChange={(event) => setText(event.target.value)}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur()
+            }}
+          />
+        )}
+      </div>
+    </PickRow>
   )
 }

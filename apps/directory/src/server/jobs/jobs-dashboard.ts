@@ -9,6 +9,7 @@ import {
   JOBS_WIDGET_IDS,
   withJobsSectionsBlock,
 } from "@/lib/jobs/jobs-dashboard-page"
+import { readJobStatus, type JobStatus } from "@/lib/jobs/job-fields"
 import { JOBS_LIST_SECTIONS, type JobsListSection } from "@/lib/jobs/jobs-dashboard-search"
 import { PAGE_MAX_LENGTH, storedPageBody, type StoredPage } from "@/lib/notes/page-body"
 import { readCoverImages } from "@/lib/notes/page-cover"
@@ -213,7 +214,8 @@ export type JobsOverview = {
   applicationsWeekBefore: number
   open: number
   closing: { id: string; title: string; placeName: string; closesAt: Date }[]
-  mostApplied: { id: string; title: string; placeName: string; applications: number }[]
+  /** With each job's status, so a row opens on the tab the job is on. */
+  mostApplied: { id: string; title: string; placeName: string; applications: number; status: JobStatus }[]
 }
 
 export async function jobsOverview(
@@ -239,7 +241,7 @@ export async function jobsOverview(
       limit: LIST_SHOWN,
     }),
     database
-      .select({ id: siteJobs.id, title: siteJobs.title, placeName: jobPlaceName, applications: people.people })
+      .select({ id: siteJobs.id, title: siteJobs.title, placeName: jobPlaceName, applications: people.people, status: siteJobs.status })
       .from(siteJobs)
       .innerJoin(people, eq(people.jobId, siteJobs.id))
       .leftJoin(directoryListings, listingOfJob)
@@ -254,6 +256,6 @@ export async function jobsOverview(
     applicationsWeekBefore: weekBefore,
     open: opened?.total ?? 0,
     closing: closing.map((job) => ({ id: job.id, title: job.title, placeName: job.place.name, closesAt: job.closesAt! })),
-    mostApplied: most,
+    mostApplied: most.map((job) => ({ ...job, status: readJobStatus(job.status) })),
   }
 }

@@ -1,6 +1,7 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
+import { Loader2Icon, MailIcon } from "lucide-react"
 
+import { LISTING_ROW_CLASS } from "@/components/directory/public/listing-contact-links"
 import { CharacterCount } from "@/components/shared/character-count"
 import { HumanCheck, type HumanCheckHandle } from "@/components/shell/human-check"
 import { Button } from "@/components/ui/button"
@@ -68,7 +69,7 @@ export function AskAboutJob({ job, humanCheckSiteKey }: { job: PublicJob; humanC
 
   if (sent) {
     return (
-      <p role="status" className="text-sm text-muted-foreground">
+      <p role="status" className={`${LISTING_ROW_CLASS} text-muted-foreground`}>
         Your question is sent. {job.placeName} will reply to you by email.
       </p>
     )
@@ -77,12 +78,14 @@ export function AskAboutJob({ job, humanCheckSiteKey }: { job: PublicJob; humanC
     <>
       {/* A plain button for the same reason "Report a problem" is one: it is a
           line of the card, and the UI standard forbids overriding a control's
-          height at the call site to make one look like one. */}
+          height at the call site to make one look like one. It is drawn as a
+          listing's "Message the owner" is (polish/16, Part 29). */}
       <button
         type="button"
-        className={cn("w-fit rounded-sm text-sm underline-offset-4 hover:underline", focusRing)}
+        className={cn(`${LISTING_ROW_CLASS} w-full text-left hover:bg-accent/40`, focusRing)}
         onClick={() => setOpen(true)}
       >
+        <MailIcon className="size-4 shrink-0" aria-hidden="true" />
         Ask about this job
       </button>
       <FormDialog open={open} dirty={Object.values(values).some((value) => value.trim())} busy={sending} onClose={close}>

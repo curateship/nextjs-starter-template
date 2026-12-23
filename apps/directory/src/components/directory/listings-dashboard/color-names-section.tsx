@@ -19,6 +19,7 @@ import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { CharacterCount } from "@/components/shared/character-count"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -432,7 +433,10 @@ function NewNameDropdown<Row extends ColorName>({
       }
     >
       <div className="grid gap-2">
-        <FieldLabel htmlFor="new-name">Name</FieldLabel>
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel htmlFor="new-name">Name</FieldLabel>
+          <CharacterCount value={name} max={nameMax} />
+        </div>
         <Input
           id="new-name"
           autoFocus

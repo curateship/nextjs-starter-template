@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { CLAIM_BUTTON_LABEL_MAX, CLAIM_MESSAGE_TEXT_MAX } from "@/lib/directory/field-lengths"
 import {
   EDIT_REQUEST_STATUSES,
   REVIEW_STATUSES,
@@ -205,8 +206,11 @@ const decideClaimFn = createServerFn({ method: "POST" })
       reviewerId: context.user.id,
     })
 
+    // Telling the claimant is a courtesy, not part of the decision, so a
+    // failure is reported rather than thrown, and the screen says so.
+    let emailed = false
     try {
-      await sendDirectoryEmail({
+      const sent = await sendDirectoryEmail({
         workspaceId: site,
         to: result.claimantEmail,
         subject:
@@ -231,13 +235,19 @@ const decideClaimFn = createServerFn({ method: "POST" })
                   "If you think this is a mistake, reply to this email.",
               ],
       })
+      emailed = sent.delivered
     } catch {
-      // A courtesy email, not part of the decision.
+      // The decision stands. `emailed` stays false.
     }
 
-    return { status: result.claim.status }
+    return { status: result.claim.status, emailed }
   })
 
+/**
+ * Approve or reject a claim. `emailed` is whether the claimant was told:
+ * false covers a provider that refused the message and a site with no email
+ * key, and the decision holds either way.
+ */
 export function decideClaim(input: {
   id: string
   decision: "approve" | "reject"
@@ -263,8 +273,9 @@ const decideEditRequestFn = createServerFn({ method: "POST" })
       reviewerId: context.user.id,
     })
 
+    let emailed = false
     try {
-      await sendDirectoryEmail({
+      const sent = await sendDirectoryEmail({
         workspaceId: site,
         to: result.ownerEmail,
         subject: `Your changes to ${result.listingTitle}`,
@@ -277,13 +288,15 @@ const decideEditRequestFn = createServerFn({ method: "POST" })
                   "If you think this is a mistake, reply to this email.",
               ],
       })
+      emailed = sent.delivered
     } catch {
-      // A courtesy email, not part of the decision.
+      // The decision stands. `emailed` stays false, and the screen says so.
     }
 
-    return { listingId: result.listingId }
+    return { listingId: result.listingId, emailed }
   })
 
+/** Apply or turn down an owner's changes. `emailed` is whether the owner was told. */
 export function decideEditRequest(input: {
   id: string
   decision: "approve" | "reject"
@@ -297,9 +310,9 @@ const saveClaimSettingsFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       claimsEnabled: z.boolean(),
-      claimButtonLabel: z.string().max(80),
-      claimPendingMessage: z.string().max(300),
-      claimApprovedMessage: z.string().max(300),
+      claimButtonLabel: z.string().max(CLAIM_BUTTON_LABEL_MAX),
+      claimPendingMessage: z.string().max(CLAIM_MESSAGE_TEXT_MAX),
+      claimApprovedMessage: z.string().max(CLAIM_MESSAGE_TEXT_MAX),
     })
   )
   .handler(async ({ data, context }): Promise<DirectorySettings> => {

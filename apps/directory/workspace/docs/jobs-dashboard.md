@@ -16,7 +16,8 @@ Events dashboard is (`events-dashboard.md`). Task jobs/01, Part 1, built 21 Dec
 ## The rows
 
 - **Overview:** widgets, no right panel. Waiting jobs, Applications this week and
-  Open jobs on top, then Closing this week and Most applied.
+  Open jobs on top, then Closing this week and Most applied. Each job in a widget
+  opens on its own tab, so a closed job in Most applied opens under Closed.
 - **Jobs:** four tabs, each with its count.
   - **Open** and **Closed** start with the newest date, and **Draft** with the
     last saved.
@@ -25,8 +26,16 @@ Events dashboard is (`events-dashboard.md`). Task jobs/01, Part 1, built 21 Dec
   - Search, Filter (one kind), and Select: Set a kind, Close and Delete. Waiting
     offers only Delete, because each job is approved on its own.
   - Its pill counts every row on the four tabs.
+  - **The Applications column** says "Their site" for a job people apply to on
+    the employer's own page, since nobody applies here.
+  - **Delete** names what goes: "Delete Line cook?" for one job, "Delete 3
+    jobs?" for several.
 - **Applications:** everybody who applied, newest first. Filter shows one stage or
   one job. A job's Applications line opens this row with only its people.
+  - **Delete** names the person: "Delete the application from Sam Lee?".
+  - **The footer** of an application to a closed job gives the day it goes:
+    "Deleted on Mar 21, 2027, with the résumé." That day is 90 days after the
+    job closed, the same sum the background step uses.
 - **Kinds:** the site's kinds, each a name and a colour. Deleting one leaves its
   jobs with no kind, and the question counts them first.
 - **Custom fields:** the site's own job fields, such as "Smart Serve needed". It
@@ -54,8 +63,19 @@ One page of blocks per site, shared by its admins, in `directory_job_pages`.
   and the footer says why.
 - **A waiting job** has `Reject` and `Approve and publish`. Reject asks for a
   note, which is optional and goes to the owner.
-- **A waiting change** shows only the lines that differ, the old answer crossed
-  out over the new one. Its button is `Approve the change`.
+- **Posted by:** a job an owner sent has a `Posted by` line first, with the
+  owner's name and their email as a link. A waiting change has it too, so the
+  admin knows who to ask.
+- **A waiting change** shows only the lines that differ, drawn as the job's own
+  lines with the same icons: the old answer crossed out over the new one. Its
+  button is `Approve the change`.
+- **The Applications line** is a button ("4 people") that opens the
+  Applications row for the job. With nobody yet it is a plain line: "Nobody
+  yet", or "Taken on their site" for a job with a link.
+- **Counters:** Employer, Street address, Link, Send applications to and Question
+  each count their characters as they are typed. The title in the header has
+  no counter, because the header belongs to the shell; a name that is too long
+  is refused with a message.
 - **Same job twice:** a card on top says the place already has an open or waiting
   job with the same title, ignoring capitals and spacing. It only warns.
 - **A new job** starts as a draft. People apply to the admin's own email address

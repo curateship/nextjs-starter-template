@@ -2,6 +2,7 @@ import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 import { PlusIcon } from "lucide-react"
 
+import { CharacterCount } from "@/components/shared/character-count"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { Button } from "@/components/ui/button"
@@ -9,6 +10,7 @@ import { DatePicker } from "@/components/ui/date-picker"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { getEventErrorMessage, saveNewEvent } from "@/lib/api/events/events"
+import { EVENT_TITLE_MAX } from "@/lib/events/field-lengths"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 
@@ -71,11 +73,15 @@ export function NewEventDropdown({ left = false }: { left?: boolean }) {
       }
     >
       <div className="grid gap-2">
-        <FieldLabel htmlFor="new-event-title">Title</FieldLabel>
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel htmlFor="new-event-title">Title</FieldLabel>
+          <CharacterCount value={title} max={EVENT_TITLE_MAX} />
+        </div>
         <Input
           id="new-event-title"
           autoFocus
           value={title}
+          maxLength={EVENT_TITLE_MAX}
           disabled={saving}
           aria-invalid={tried && !title.trim()}
           onChange={(event) => setTitle(event.target.value)}

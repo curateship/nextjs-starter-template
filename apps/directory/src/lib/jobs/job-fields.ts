@@ -337,19 +337,30 @@ export function applyHost(url: string): string {
 
 export const PAY_MISSING = "Add the pay first. A job can't be published without it."
 
+type PublishCheck = Pick<JobDetails, "title" | "payFromCents" | "applyBy" | "applyEmail" | "applyUrl"> & { placeName: string }
+
 /**
- * What still has to be filled in before visitors can see this job, or null.
- * The server asks it on every send, publish and approval, and on every save
- * of a job that is already open.
+ * Each box that still has to be filled in before visitors can see this job,
+ * with what to say under it, so a form can put each reason by its own box.
  */
-export function publishProblem(
-  job: Pick<JobDetails, "title" | "payFromCents" | "applyBy" | "applyEmail" | "applyUrl"> & { placeName: string },
+export function publishProblems(
+  job: PublishCheck,
   options: { payRequired: boolean }
-): string | null {
-  if (!job.title.trim()) return "Give the job a title first."
-  if (options.payRequired && job.payFromCents === null) return PAY_MISSING
-  if (!job.placeName.trim()) return "Add the employer's name first, so people know who the job is with."
-  if (job.applyBy === "link" && !job.applyUrl) return "Add the link people apply at first."
-  if (job.applyBy === "form" && !looksLikeEmail(job.applyEmail)) return "Add the email applications go to first."
-  return null
+): Partial<Record<"title" | "pay" | "place" | "apply", string>> {
+  const problems: Partial<Record<"title" | "pay" | "place" | "apply", string>> = {}
+  if (!job.title.trim()) problems.title = "Give the job a title first."
+  if (options.payRequired && job.payFromCents === null) problems.pay = PAY_MISSING
+  if (!job.placeName.trim()) problems.place = "Add the employer's name first, so people know who the job is with."
+  if (job.applyBy === "link" && !job.applyUrl) problems.apply = "Add the link people apply at first."
+  if (job.applyBy === "form" && !looksLikeEmail(job.applyEmail)) problems.apply = "Add the email applications go to first."
+  return problems
+}
+
+/**
+ * The first thing that still has to be filled in before visitors can see
+ * this job, or null. The server asks it on every send, publish and approval,
+ * and on every save of a job that is already open.
+ */
+export function publishProblem(job: PublishCheck, options: { payRequired: boolean }): string | null {
+  return Object.values(publishProblems(job, options))[0] ?? null
 }

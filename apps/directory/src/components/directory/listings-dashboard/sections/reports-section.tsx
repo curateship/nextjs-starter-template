@@ -8,7 +8,7 @@ import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-f
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
-import { ListPager, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { ReportLinks } from "@/components/directory/report-links"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
@@ -109,6 +109,7 @@ export function ReportsSection({ data, search, frame, onChanged }: SectionProps<
                     Mark fixed
                   </SelectedMenuRow>
                   <SelectedMenuRow
+                    className="text-destructive"
                     onClick={() => {
                       menu.close()
                       setClosing({ reports: ticked, decision: "dismissed" })
@@ -190,10 +191,8 @@ export function ReportsSection({ data, search, frame, onChanged }: SectionProps<
             : null
         }
         empty={
-          data.reports.length > 0 ? null : q.trim() || kind ? (
+          data.reports.length > 0 ? null : q.trim() || kind || (status && status !== "open") ? (
             <NoMatches words={q} noun="reports" onClear={() => setListSearch({ q: undefined, status: undefined, kind: undefined, page: undefined })} />
-          ) : status && status !== "open" ? (
-            "Nothing with that status."
           ) : (
             "Nothing is open. Problems visitors report appear here."
           )
@@ -260,7 +259,13 @@ export function ReportsSection({ data, search, frame, onChanged }: SectionProps<
         <EmptyRecord
           title="Report"
           icon={<FlagIcon aria-hidden />}
-          line={data.total ? "Click a report to see it here." : "Nothing to read yet."}
+          line={
+            data.total
+              ? "Click a report to see it here."
+              : q.trim() || (status && status !== "open") || kind
+                ? NO_MATCH_LINE
+                : "Nothing to read yet."
+          }
           hideLabel="Hide the report"
         />
       ),
@@ -284,6 +289,8 @@ export function ReportsSection({ data, search, frame, onChanged }: SectionProps<
             : null
         }
         confirmLabel={closing ? (closing.decision === "fixed" ? "Mark fixed" : "Dismiss") : ""}
+        // Only Dismiss throws a report away; Mark fixed says a page was put right.
+        destructive={closing?.decision !== "fixed"}
         loading={busy}
         onConfirm={() =>
           void run(async () => {
@@ -338,7 +345,13 @@ function ReportRecord({ report, onClosed }: { report: Report; onClosed: () => vo
               ? []
               : [
                   { label: "Mark fixed", icon: <CheckIcon className="size-4" />, onSelect: () => decide("fixed"), disabled: busy },
-                  { label: "Dismiss", icon: <XIcon className="size-4" />, onSelect: () => askFirst.ask(() => decide("dismissed")), disabled: busy },
+                  {
+                    label: "Dismiss",
+                    icon: <XIcon className="size-4" />,
+                    destructive: true,
+                    onSelect: () => askFirst.ask(() => decide("dismissed")),
+                    disabled: busy,
+                  },
                 ]
           }
         />
@@ -360,7 +373,10 @@ function ReportRecord({ report, onClosed }: { report: Report; onClosed: () => vo
       footer={
         done ? (
           <FooterState>
-            <span className="text-muted-foreground">Marked {LISTING_REPORT_STATUS_LABELS[report.status].toLowerCase()}.</span>
+            <span className="text-muted-foreground">
+              {LISTING_REPORT_STATUS_LABELS[report.status]}
+              {report.closedAt ? ` on ${formatDate(report.closedAt)}` : ""}.
+            </span>
           </FooterState>
         ) : (
           <>

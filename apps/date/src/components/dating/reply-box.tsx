@@ -7,9 +7,12 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
+import { focusRing } from "@/lib/layout/focus-ring"
+import { cn } from "@/lib/utils"
 
 import { ChatNote } from "./chat-cards"
-import { whenWords } from "./words"
+import { KeyMark } from "./key-mark"
+import { SAMPLE_LINE, whenWords } from "./words"
 
 export type ReplyActions = {
   send: (text: string) => Promise<boolean>
@@ -21,6 +24,8 @@ export type ReplyActions = {
   tidy: (text: string) => Promise<string | null>
   setAiDrafts: (on: boolean) => void
   saveNote: (note: string) => Promise<boolean>
+  /** The left ⋮ at Rules, where automate is switched. */
+  openRules: () => void
 }
 
 function draftLabel(match: MatchDetail): string {
@@ -46,19 +51,23 @@ function quietWords(match: MatchDetail): string | null {
  *
  * - **The AI's draft** in its own box: "AI draft · 1 of 3" with Next to step
  *   through the three from Draft, Use this to put it in your box, and
- *   Dismiss to drop it. With automate on, when it goes out by itself.
+ *   Dismiss to drop it. With automate on, when it goes out by itself, and
+ *   Rules in that line opens the left ⋮ where automate is switched.
  * - **Your box**, "Write your own reply", three lines tall to start (Tyler,
  *   20 Oct 2026: "the chat field needs to be 3 row"). It keeps what is typed
  *   while drafts come and go, and empties only on Send or another chat. With
- *   Draft (three new drafts), Tidy (your words in your voice, with Undo),
- *   Note (the note to the AI about this chat) and Send from phone.
+ *   Draft (three new drafts), Tidy (your words in your voice), Note (the note
+ *   to the AI about this chat) and Send from phone, which Cmd+Enter, or
+ *   Ctrl+Enter on Windows, clicks too.
+ * - **Undo** brings back what the box held before the last Tidy or Use this,
+ *   the newest of the two, so words typed are never lost to a click.
  * - **AI drafts replies here**, the chat's own switch, and how many drafts are
  *   ready.
  */
 export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetail; automate: boolean; busy: string | null; actions: ReplyActions }) {
   const [text, setText] = React.useState("")
-  // The member's own words from before a Tidy, for Undo.
-  const [beforeTidy, setBeforeTidy] = React.useState<string | null>(null)
+  // The member's own words from before the last Tidy or Use this, for Undo.
+  const [undo, setUndo] = React.useState<{ text: string; label: string } | null>(null)
   const [noteOpen, setNoteOpen] = React.useState(Boolean(match.memberNote))
   const drafts = match.draft ? [match.draft, ...match.draftChoices] : []
   const [shown, setShown] = React.useState(0)
@@ -83,8 +92,12 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
     )
   }
 
+  // Read where the box is drawn, in the browser: a chat only opens there.
+  const sendKeys = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘↵" : "Ctrl ↵"
+
   return (
     <div className="grid gap-3 border-t bg-muted/50 p-3">
+      {match.sample ? <p className="px-1 text-xs text-muted-foreground">{SAMPLE_LINE}</p> : null}
       {quiet ? <p className="px-1 text-xs text-muted-foreground">{quiet}</p> : null}
       {match.aiError ? <p className="px-1 text-sm text-destructive">{match.aiError}</p> : null}
       {drafts.length ? (
@@ -105,7 +118,11 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
           <p className="text-sm leading-relaxed whitespace-pre-line">{drafts[at]}</p>
           {automated && match.draftSendAt && at === 0 ? (
             <p className="text-xs text-muted-foreground">
-              Sends by itself at {whenWords(match.draftSendAt)}. Dismiss stops it, or switch automate off in the Dating settings.
+              Sends by itself at {whenWords(match.draftSendAt)}. Dismiss stops it, or switch automate off in{" "}
+              <button type="button" className={cn("rounded-sm font-medium text-foreground underline underline-offset-2", focusRing)} onClick={actions.openRules}>
+                Rules
+              </button>
+              .
             </p>
           ) : null}
           <div className="flex gap-2">
@@ -114,8 +131,9 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
               variant="outline"
               size="sm"
               onClick={() => {
+                // Words already in the box come back with Undo; an empty box has nothing to bring back.
+                setUndo(text.trim() && text !== drafts[at] ? { text, label: "Undo" } : null)
                 setText(drafts[at])
-                setBeforeTidy(null)
               }}
             >
               Use this
@@ -141,7 +159,7 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
           void actions.send(text).then((ok) => {
             if (!ok) return
             setText("")
-            setBeforeTidy(null)
+            setUndo(null)
           })
         }}
       >
@@ -152,6 +170,12 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
           id={boxId}
           value={text}
           onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            // Cmd+Enter, or Ctrl+Enter, sends; Enter alone stays a new line.
+            if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return
+            event.preventDefault()
+            event.currentTarget.form?.requestSubmit()
+          }}
           placeholder="Write your own reply"
           rows={3}
           className="min-h-[calc(3lh+1rem)] max-h-48 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
@@ -168,17 +192,17 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
               <TooltipContent>Three new drafts to pick from. Automate only ever sends the first.</TooltipContent>
             </Tooltip>
           )}
-          {beforeTidy !== null ? (
+          {undo ? (
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => {
-                setText(beforeTidy)
-                setBeforeTidy(null)
+                setText(undo.text)
+                setUndo(null)
               }}
             >
-              <Undo2Icon /> Undo tidy
+              <Undo2Icon /> {undo.label}
             </Button>
           ) : (
             <Tooltip>
@@ -192,7 +216,7 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
                     const mine = text
                     void actions.tidy(mine).then((tidied) => {
                       if (tidied === null) return
-                      setBeforeTidy(mine)
+                      setUndo({ text: mine, label: "Undo tidy" })
                       setText(tidied)
                     })
                   }}
@@ -208,9 +232,9 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
             <MessageSquareIcon />
             Note
           </Button>
-          <Button type="submit" className="ml-auto" disabled={busy === "send"}>
+          <Button type="submit" className="ml-auto" disabled={busy === "send"} aria-keyshortcuts="Meta+Enter Control+Enter">
             {busy === "send" ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-            Send from phone
+            Send from phone <KeyMark>{sendKeys}</KeyMark>
           </Button>
         </div>
       </form>

@@ -1,23 +1,56 @@
 import { formatClockTime } from "@/lib/format/format-time"
 import type { SwipeDecision } from "@/lib/dating/options"
 
+type Moment = Date | string
+
+/**
+ * What a sample's foot and reply box say, in place of a red error on each
+ * click (task "features/08-dashboard-polish", part 35). The dashboard never
+ * asks the server for a sample, and the server would refuse if it did.
+ */
+export const SAMPLE_LINE = "This is a sample. Nothing reaches a phone."
+
+function asDate(value: Moment): Date {
+  return typeof value === "string" ? new Date(value) : value
+}
+
+/**
+ * A day and month, such as "18 Oct", in the reader's own time zone. A day in
+ * another year says which, "18 Oct 2026", so in January an October chat does
+ * not read as ten months ahead.
+ */
+export function dayWords(value: Moment, now: Date = new Date()): string {
+  const at = asDate(value)
+  return at.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) })
+}
+
+/** Today (or later), yesterday or an older day, in the reader's own time zone. */
+function dayOf(at: Date, now: Date): "today" | "yesterday" | "older" {
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  if (at.getTime() >= startOfToday) return "today"
+  if (at.getTime() >= startOfToday - 86_400_000) return "yesterday"
+  return "older"
+}
+
 /**
  * How the Dating screens say a time: the clock for today, "Yesterday" and the
  * clock, or the day and month, in the reader's own time zone.
  */
-export function whenWords(value: Date | string | null): string {
+export function whenWords(value: Moment | null, now: Date = new Date()): string {
   if (!value) return ""
-  const at = typeof value === "string" ? new Date(value) : value
-  const now = new Date()
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-  if (at.getTime() >= startOfToday) return formatClockTime(at)
-  if (at.getTime() >= startOfToday - 86_400_000) return `Yesterday ${formatClockTime(at)}`
-  return `${at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${formatClockTime(at)}`
+  const at = asDate(value)
+  const day = dayOf(at, now)
+  if (day === "today") return formatClockTime(at)
+  if (day === "yesterday") return `Yesterday ${formatClockTime(at)}`
+  return `${dayWords(at, now)} ${formatClockTime(at)}`
 }
 
-/** A day and month, such as "18 Oct", in the reader's own time zone. */
-export function dayWords(value: Date | string): string {
-  return (typeof value === "string" ? new Date(value) : value).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+/** The same time inside a sentence: "today at 9:16 AM", "yesterday at 9:16 AM" or "on 22 Oct at 9:16 AM". */
+export function onDayWords(value: Moment, now: Date = new Date()): string {
+  const at = asDate(value)
+  const day = dayOf(at, now)
+  if (day === "older") return `on ${dayWords(at, now)} at ${formatClockTime(at)}`
+  return `${day} at ${formatClockTime(at)}`
 }
 
 export function nameAndAge(name: string, age: number | null): string {
@@ -34,8 +67,31 @@ export function dollars(value: number): string {
   return value < 10 ? `$${value.toFixed(2)}` : `$${Math.round(value)}`
 }
 
-/** A date's day and time, such as "Sat 3 Jan, 19:00", in the reader's own time zone. */
-export function dateTimeWords(value: Date | string): string {
-  const at = typeof value === "string" ? new Date(value) : value
-  return `${at.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}, ${formatClockTime(at)}`
+/** A date's day and time, such as "Sat 3 Jan, 7:00 PM", in the reader's own time zone, with the year when it is not this one. */
+export function dateTimeWords(value: Moment, now: Date = new Date()): string {
+  const at = asDate(value)
+  // The weekday is asked for alone: with a year beside it, the browser puts a comma after it.
+  const weekday = at.toLocaleDateString("en-GB", { weekday: "short" })
+  return `${weekday} ${dayWords(at, now)}, ${formatClockTime(at)}`
+}
+
+/** A date this near says its weekday; a later one its day and month. */
+const WEEK_MS = 7 * 86_400_000
+
+/**
+ * A date's day in a few words, for the list's Needs column and its grey line
+ * (task "features/08-dashboard-polish", part 5): "Was 25 Oct" once it has
+ * passed, "Date Sun 7:00 PM" in the coming week, and "Date 3 Jan" after that,
+ * so a weekday never stands for a day months away.
+ */
+export function dateDayWords(value: Moment, now: Date = new Date()): string {
+  const at = asDate(value)
+  if (at.getTime() < now.getTime()) return `Was ${dayWords(at, now)}`
+  if (at.getTime() - now.getTime() <= WEEK_MS) return `Date ${at.toLocaleDateString("en-GB", { weekday: "short" })} ${formatClockTime(at)}`
+  return `Date ${dayWords(at, now)}`
+}
+
+/** The button that sets a date's time: it only names the calendar once Google Calendar is connected. */
+export function planDateWords(calendarConnected: boolean): string {
+  return calendarConnected ? "Add to calendar" : "Set the time and place"
 }

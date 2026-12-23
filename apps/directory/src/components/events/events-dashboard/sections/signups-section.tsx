@@ -1,17 +1,33 @@
 import * as React from "react"
-import { Trash2Icon, UsersIcon } from "lucide-react"
+import {
+  CalendarDaysIcon,
+  CheckIcon,
+  CircleDotIcon,
+  ClockIcon,
+  MailIcon,
+  MessageCircleQuestionIcon,
+  Trash2Icon,
+  UsersIcon,
+} from "lucide-react"
 
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
-import { EmptyRecord } from "@/components/crm/record-frame"
-import { ListPager, NoMatches, useOpenFirstRow } from "@/components/directory/listings-dashboard/section-parts"
-import { EventRecord } from "@/components/events/events-dashboard/event-record"
+import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import {
+  ListPager,
+  NO_MATCH_LINE,
+  NoMatches,
+  RecordMenu,
+  useOpenFirstRow,
+} from "@/components/directory/listings-dashboard/section-parts"
+import { PropertyButton, PropertyFact, PropertyRows, PropertyText } from "@/components/directory/property-rows"
 import type { EventsLoaded, EventsSectionProps } from "@/components/events/events-dashboard/load-section"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { batchOutcome } from "@/components/directory/listings-dashboard/batch-outcome"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -19,6 +35,7 @@ import { TableCell } from "@/components/ui/table"
 import type { SignUpRow } from "@/lib/api/events/events-dashboard"
 import { getSignUpErrorMessage, removeEventSignUp } from "@/lib/api/events/sign-ups"
 import { SIGN_UP_FILTER_LABELS, SIGN_UP_FILTERS } from "@/lib/events/events-dashboard-search"
+import { initialsFor } from "@/lib/crm/inbox-time"
 import { formatWallClock } from "@/lib/events/event-time"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -34,13 +51,19 @@ const STATUS_WORDS: Record<SignUpRow["status"], string> = {
   offered: "Seat held",
 }
 
+/** "Coming" only while the event is still to come; after it, they "Signed up" (polish/16, Part 22). */
+function statusWords(row: SignUpRow): string {
+  return row.over && row.status === "confirmed" ? "Signed up" : STATUS_WORDS[row.status]
+}
+
 /**
  * The Sign-ups row (task events/37, Part 1): everyone signed up across the
  * site's events, newest first, with the event they are for. Filter shows who
  * is coming (the default), who is waiting for a seat, or both. A row opens
- * its event on the right, where its Sign-ups card is; that is where somebody
- * is added by hand. Removing somebody here is the same as the bin in that
- * card: their seat is freed, and the waiting list is offered it.
+ * the person on the right (polish/16, Part 21), with a line that opens their
+ * event, where its Sign-ups card is; that is where somebody is added by hand.
+ * Removing somebody here is the same as the bin in that card: their seat is
+ * freed, and the waiting list is offered it.
  */
 export function SignUpsSection({ data, search, frame, onChanged }: EventsSectionProps<Data>) {
   const setListSearch = useListSearchNavigate()
@@ -54,8 +77,6 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
   const [confirm, setConfirm] = React.useState<SignUpRow[] | null>(null)
   const [run, busy] = useAsyncAction(getSignUpErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
-  /** Bumped after a removal, so the event on the right reads its lists again. */
-  const [recordRead, setRecordRead] = React.useState(0)
 
   const listKey = `${q}|${who}|${page.page}|${page.pageSize}`
   useClearSelectionOnListChange(selection.setSelected, listKey)
@@ -81,7 +102,7 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <CrmListHeader
         tabs={<MiddleHeading icon={UsersIcon} label="Sign-ups" />}
-        end={<PanelReopenButton side="right" label="Show the event" />}
+        end={<PanelReopenButton side="right" label="Show the sign-up" />}
         selected={
           massSelect && ticked.length ? (
             <SelectedMenu
@@ -194,7 +215,7 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
               {formatDate(row.createdAt)}
             </TableCell>
             <TableCell column="mutedMeta" className="hidden md:hidden @xl:table-cell">
-              <Badge variant={row.status === "confirmed" ? "secondary" : "outline"}>{STATUS_WORDS[row.status]}</Badge>
+              <Badge variant={row.status === "confirmed" && !row.over ? "secondary" : "outline"}>{statusWords(row)}</Badge>
             </TableCell>
           </CrmTableRow>
         ))}
@@ -225,23 +246,37 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
     showRightFor: pressedId && pressedId === openId ? pressedId : undefined,
     middle,
     right: {
-      label: "Event",
-      showLabel: "Show the event",
+      label: "Sign-up",
+      showLabel: "Show the sign-up",
       content: openRow ? (
-        <EventRecord
-          key={`${openRow.eventId}:${recordRead}`}
-          eventId={openRow.eventId}
-          title={openRow.eventTitle}
-          categories={data.categories}
-          onSaved={() => void onChanged()}
-          onOpenEvent={(id) => void setListSearch({ section: undefined, open: id, q: undefined, who: undefined, page: undefined })}
+        <SignUpRecord
+          signUp={openRow}
+          busy={busy}
+          onRemove={() => setConfirm([openRow])}
+          onOpenEvent={() =>
+            void setListSearch({
+              section: undefined,
+              // A past event is under Past, not in Upcoming's list.
+              tab: openRow.over ? "past" : undefined,
+              open: openRow.eventId,
+              q: undefined,
+              who: undefined,
+              page: undefined,
+            })
+          }
         />
       ) : (
         <EmptyRecord
-          title="Event"
+          title="Sign-up"
           icon={<UsersIcon aria-hidden />}
-          line="Click a sign-up to see its event here."
-          hideLabel="Hide the event"
+          line={
+            rows.length
+              ? "Click a sign-up to see the person here."
+              : q.trim() || who === "waiting"
+                ? NO_MATCH_LINE
+                : "Nobody has signed up yet."
+          }
+          hideLabel="Hide the sign-up"
         />
       ),
     },
@@ -277,7 +312,6 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
             const asked = confirm
             selection.setSelected(new Set(refused.map(({ row }) => row.id)))
             setConfirm(null)
-            setRecordRead((count) => count + 1)
             await onChanged()
             const problem = batchOutcome({ asked, refused, verb: "removed", nameOf: (row) => row.name })
             if (problem) throw problem
@@ -286,4 +320,92 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
       />
     ),
   })
+}
+
+/**
+ * One person on the right: who they are, what they answered, where they
+ * stand, and their event, a line that opens it. Nothing here is typed.
+ */
+function SignUpRecord({
+  signUp,
+  busy,
+  onRemove,
+  onOpenEvent,
+}: {
+  signUp: SignUpRow
+  busy: boolean
+  onRemove: () => void
+  onOpenEvent: () => void
+}) {
+  return (
+    <RecordFrame
+      avatar={initialsFor(signUp.name, signUp.email)}
+      title={signUp.name}
+      line={signUp.email}
+      hideLabel="Hide the sign-up"
+      actions={
+        <RecordMenu
+          label="Sign-up menu"
+          actions={[
+            {
+              label: "Remove from the list",
+              icon: <Trash2Icon className="size-4" />,
+              destructive: true,
+              onSelect: onRemove,
+              disabled: busy,
+            },
+          ]}
+        />
+      }
+      bodyClassName="gap-4 pt-2"
+      body={
+        <PropertyRows>
+          <PropertyFact icon={<CircleDotIcon />} label="Status" value={statusWords(signUp)} />
+          <PropertyButton
+            icon={<CalendarDaysIcon />}
+            label="Event"
+            value={<PropertyText>{`${signUp.eventTitle}, ${formatWallClock(signUp.eventStart)}`}</PropertyText>}
+            onClick={onOpenEvent}
+          />
+          <PropertyFact icon={<ClockIcon />} label="Signed up" value={formatDate(signUp.createdAt)} />
+          <PropertyFact
+            icon={<MailIcon />}
+            label="Email"
+            value={
+              <a href={`mailto:${signUp.email}`} className="underline underline-offset-2">
+                {signUp.email}
+              </a>
+            }
+          />
+          {signUp.question ? (
+            <PropertyFact icon={<MessageCircleQuestionIcon />} label="Question" value={signUp.question} />
+          ) : null}
+          {signUp.question || signUp.answer ? (
+            <PropertyFact
+              icon={<CheckIcon />}
+              label="Answer"
+              value={signUp.answer || "Not answered"}
+              tone={signUp.answer ? "plain" : "empty"}
+            />
+          ) : null}
+        </PropertyRows>
+      }
+      footer={
+        <>
+          <FooterState>
+            <span className="text-muted-foreground">
+              {signUp.over
+                ? "The event is over."
+                : signUp.status === "waiting"
+                  ? "Waiting for a seat to come free."
+                  : "Removing them frees their seat for the waiting list."}
+            </span>
+          </FooterState>
+          <Button asChild variant="outline">
+            <a href={`mailto:${signUp.email}?subject=${encodeURIComponent(signUp.eventTitle)}`}>Email them</a>
+          </Button>
+        </>
+      }
+    />
+  )
 }

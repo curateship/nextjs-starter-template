@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import { PaperclipIcon } from "lucide-react"
+import { toast } from "sonner"
 
 import { JobSelect } from "@/components/jobs/job-form-fields"
 import { NotAFitDialog } from "@/components/jobs/not-a-fit-dialog"
@@ -56,7 +57,8 @@ export function OwnerApplicantsDialog({ jobId, onClose }: { jobId: string | unde
       })
       setRefusing(null)
       read.retry()
-      if (emailThem && !emailed) throw new Error("Marked as Not a fit, but the email could not be sent.")
+      // Amber, as on the admin's side: the stage held, only the email did not go.
+      if (emailThem && !emailed) toast.warning("Marked as Not a fit, but the email could not be sent.")
     })
 
   const close = () => {
@@ -160,6 +162,7 @@ function Applicant({
         <JobSelect
           id={`stage-${application.id}`}
           label="Stage"
+          spokenLabel={`Stage for ${application.name}`}
           value={application.stage}
           options={STAGES.map((stage) => ({ value: stage, label: STAGE_LABELS[stage] }))}
           disabled={busy}

@@ -118,13 +118,23 @@ function Today({ data, busy, onReadCard, onReadChats }: { data: DatingDashboard;
 
 function Spend({ data }: { data: DatingDashboard }) {
   return (
-    <Facts
+    <>
+      {/* The month's spend against its cap, drawn as Today draws its swipes. */}
+      <Meter
+        size="sm"
+        value={data.spendDollars}
+        max={data.settings.spendCapDollars}
+        label="AI spend this month"
+        valueText={`${dollars(data.spendDollars)} of $${data.settings.spendCapDollars}`}
+      />
+      <Facts
       rows={[
         ["Spent this month", `${dollars(data.spendDollars)} of $${data.settings.spendCapDollars}`],
         ["Cost per match", data.matchCost.perMatch === null ? "None yet" : dollars(data.matchCost.perMatch)],
         ["Cost per date", data.matchCost.perDate === null ? "None yet" : dollars(data.matchCost.perDate)],
       ]}
-    />
+      />
+    </>
   )
 }
 

@@ -133,7 +133,8 @@ published event has its own page at `/events/<address>`.
   `notice` and `notice_number`, and `told_notice` on a sign-up, for
   "Cancelled or postponed" below.
 - **The body:** the same writing box as a post, listing cards included. The
-  rules for it live in `src/lib/posts/post-body.ts`.
+  rules for it live in `src/lib/posts/post-body.ts`. Empty, it says "Write
+  about the event…" where a post's says "Write the post…".
 - **The address:** unique on its own site. A title typed on a new event writes
   the address until the address is typed in directly, and a clash is numbered,
   like `night-market-2`.

@@ -61,6 +61,7 @@ function JobsRoute() {
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <p role="status" className="font-medium">
               {total.toLocaleString()} {plural(total, "open job", "open jobs")}
+              {q ? <> matching “{q}”</> : null}
             </p>
             <p className="text-muted-foreground">Newest first</p>
           </div>
@@ -73,11 +74,16 @@ function JobsRoute() {
               {/* Past the last page is not the same as no jobs at all. */}
               {total ? "There are no jobs on this page." : q ? `No jobs match "${q}".` : "No open jobs right now."}
             </p>
-            {total || !q ? null : (
+            {total ? (
+              // An old link past the end: back to the start of the same search.
+              <Button type="button" variant="outline" size="sm" onClick={() => void navigate({ search: q ? { q } : {} })}>
+                Go to the first page
+              </Button>
+            ) : q ? (
               <Button type="button" variant="outline" size="sm" onClick={() => search("")}>
                 Clear search
               </Button>
-            )}
+            ) : null}
           </CardContent>
         </Card>
       )}

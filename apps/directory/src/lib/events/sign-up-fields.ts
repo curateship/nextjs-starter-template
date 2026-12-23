@@ -61,14 +61,21 @@ export function cleanSignUpName(raw: string): string {
     .slice(0, SIGN_UP_NAME_MAX)
 }
 
-/** The first thing wrong with a name and email, or null when both are fine. */
-export function signUpProblem(input: {
-  name: string
-  email: string
-}): string | null {
+/**
+ * The first thing wrong with a name and email, or null when both are fine.
+ * A visitor is asked for their own name; an admin adding somebody by hand is
+ * asked for theirs (polish/16, Part 40).
+ */
+export function signUpProblem(
+  input: {
+    name: string
+    email: string
+  },
+  whose: "your" | "their" = "your"
+): string | null {
   // Checked as it would be kept, so a name of nothing but invisible
   // characters is not saved as a blank one.
-  if (!cleanSignUpName(input.name)) return "Enter your name."
+  if (!cleanSignUpName(input.name)) return `Enter ${whose} name.`
   if (
     CONTROL_CHARACTERS.test(input.email.trim()) ||
     !looksLikeEmail(input.email)

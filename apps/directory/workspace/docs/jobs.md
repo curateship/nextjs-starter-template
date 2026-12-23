@@ -79,11 +79,32 @@ jobs are not built yet. They are Release 2 in the same task file.
 - **Changing an open job** sends the change to the admin and leaves the live job
   as it was. One change waits at a time, and a change never adds days.
   Approving it puts the change's details onto the live job and keeps the live
-  job's place, including any name an admin typed for it.
-- **`Mark as filled`** asks first, then closes the job with no review. A change
-  still waiting on that job is dropped.
+  job's place, including any name an admin typed for it. While a change waits,
+  the job has no `Change` button at all; the "Change waiting for approval" badge
+  says why.
+- **A job that was not approved** has `Fix` in place of `Change`, and its window
+  is titled "Fix …". Fixing it sends it to the Waiting tab again.
+- **`Withdraw`** takes back whatever still waits for the admin, after asking. A
+  new job that waits is deleted, and leaves the admin's Waiting tab and Needs
+  you block. On an open job the button says `Withdraw change`: the waiting
+  change is deleted and the live job stays exactly as it was. Only the owner
+  who sent it can, and once the admin has answered there is nothing left to
+  withdraw. This is the same as the owner's `Withdraw` on an event.
+- **A refused Send** says why under the box it is about (Title, Pay, or the
+  link or email in How people apply) and moves the cursor there. A reason that
+  is not about one box, such as the hourly limit, is an error message.
+  `Send for approval` appears once the form has loaded, and is greyed only
+  while it sends.
+- **`Mark as filled`** asks first ("Mark Line cook as filled?", with a `Mark as
+  filled` button), then closes the job with no review. A change still waiting
+  on that job is dropped.
 - **`Post again`** on a closed job sends a new job with the same details. It gets
-  its own address, dates and applicants.
+  its own address, dates and applicants. Only the clicked button spins, and
+  every Post again on the card waits until it is done, so one job is never
+  sent twice.
+- **Every button names its job** to a screen reader ("Mark Line cook as
+  filled", "Post Line cook again"), and each Stage menu in the Applicants
+  window names its person. The words on screen stay short.
 - **An owner sees applicants** only for jobs they posted, and only while their
   claim on the listing is approved. A listing's next owner never sees the last
   owner's jobs or applicants.
@@ -109,10 +130,17 @@ jobs are not built yet. They are Release 2 in the same task file.
   hidden box that only a bot fills in.
 - **Stages** are New, Contacted, Hired and Not a fit. Applicants never see them.
 - **Not a fit** asks "Email them too", unticked. The email is short, always the
-  same, and goes to a person once however often it is pressed.
+  same, and goes to a person once however often it is pressed. Somebody already
+  emailed sees no box: the window says "They were emailed on Dec 21, 2026, and
+  are not emailed again."
+- **When the email fails,** the stage still changes and an amber warning says
+  "Marked as Not a fit, but the email could not be sent.", on the dashboard and
+  on My listings alike.
 - **My applications,** at `/my-applications`, lists the jobs a signed-in member
   applied to and whether each is still open. It never shows a stage. Nothing
   links to the page until an admin adds it to the member menu in Settings.
+  With no applications it has a `See open jobs` button, unless the Jobs page
+  is switched off.
 
 ## Résumés stay private
 
@@ -137,7 +165,8 @@ jobs are not built yet. They are Release 2 in the same task file.
 
 ## Ask about this job
 
-- **What it is:** a small line under the form. The question goes to the address
+- **What it is:** a line across the foot of the Apply card, with a mail icon,
+  drawn as a listing's "Message the owner" is. The question goes to the address
   applications go to, and Reply goes back to the visitor. A job with a link has
   no such address, so its question goes to the account that posted it.
 - **It is "Message the owner" for a job,** with the same limits, the same copy
@@ -154,7 +183,13 @@ Listings dashboard with the rest (`listing-problem-reports.md`).
 ## Where jobs appear
 
 - **The Jobs page,** newest first, 24 at a time, with a search that matches
-  title, place, address, kind and the listing's categories.
+  title, place, address, kind and the listing's categories. After a search the
+  count says what was searched: '3 open jobs matching "cook"'. An old link to a
+  page past the end says "There are no jobs on this page." with a `Go to the
+  first page` button that keeps the search.
+- **A job's page:** on a wide screen the Apply card (or Similar jobs, on a
+  closed job) stays on screen while the job scrolls, stopping clear of a
+  header that stays on screen. On a phone it sits under the job.
 - **Its own switch:** Admin → Pages → System pages turns the Jobs page off, or keeps it for
   members. Each job's page, search, the sitemap, the feed and the apply form
   follow it. The page is on to start with, like Deals and Events. No menu links

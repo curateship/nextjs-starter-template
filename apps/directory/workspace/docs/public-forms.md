@@ -1,8 +1,9 @@
 # The public forms
 
-Six forms take something from a visitor or an owner: Add your listing, Suggest
-an event, the claim window ("Is this your business?"), Message the owner,
-Report a problem, and an owner's event form on My listings. They behave alike.
+Seven forms take something from a visitor or an owner: Add your listing,
+Suggest an event, the claim window ("Is this your business?"), Message the
+owner, Report a problem, an owner's event form on My listings, and the Apply
+form on a job's page. They behave alike.
 
 - **Send shows it is working.** While a form is sending, its button shows the
   spinning circle and cannot be pressed twice, the same as the deal buttons.
@@ -11,6 +12,9 @@ Report a problem, and an owner's event form on My listings. They behave alike.
   problem is outlined red and says what is wrong under itself, and Send
   stays pressable: pressing it with something missing marks every box and
   says the first problem in the error message, without asking the server.
+  The Apply form checks Name, Email and the employer's question as each is
+  left; on Send it moves the cursor to the first box with a problem instead of
+  showing an error message, since the box already says what is wrong.
 - **The message under a box never moves the boxes below it.** It is drawn in
   the 16px gap between two boxes (`FieldProblem` in
   `src/components/directory/public/field-problem.tsx`). When it pushed the
@@ -18,7 +22,9 @@ Report a problem, and an owner's event form on My listings. They behave alike.
 - **Every capped box says how much is left**, and stops at the same length
   the server allows, so a long paste is cut at the box rather than refused
   after Send. The claim window's caps: email 255, name 200, role 120, phone
-  60, link 2000, message 1000. Boxes that may be left empty say "(optional)".
+  60, link 2000, message 1000. The Apply form's: note 3,000 and the answer to
+  the employer's question 1,000. Boxes that may be left empty say
+  "(optional)", the Apply form's Note included.
 - **A window starts empty each time it opens.** The claim, message and report
   windows forget what was typed when they are cancelled.
 - **No message pops up when a form works**, by the app's rule

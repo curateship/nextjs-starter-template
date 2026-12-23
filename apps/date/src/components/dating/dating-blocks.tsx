@@ -150,7 +150,7 @@ export function NeedsYouBlock() {
     return {
       key: lead.id,
       name: lead.name,
-      line: needs?.words,
+      line: needs?.short,
       dot: needs?.urgent ? "bg-red-500" : LEAD_DOT.waiting,
       picked: blocks.openId === lead.id,
       onPress: () => blocks.onOpen(lead.id),
@@ -162,7 +162,7 @@ export function NeedsYouBlock() {
 /** The phone's one line: not paired, here or away, swiping, or the screen that stopped it. */
 function phoneRow(data: DatingDashboard): { name: string; line: string; dot: string } {
   const phone = data.phone
-  if (!phone?.paired) return { name: "No phone paired", line: "Press to pair one", dot: "bg-muted-foreground/50" }
+  if (!phone?.paired) return { name: "No phone paired", line: "Click to pair one", dot: "bg-muted-foreground/50" }
   if (phone.stoppedReason) {
     return { name: phone.name, line: `Stopped: ${stopReasonWords(phone.stoppedReason, data.profile.app).toLowerCase()}`, dot: "bg-red-500" }
   }
@@ -271,7 +271,8 @@ export function SecondLookBlock() {
       value: String(card.score),
       picked: blocks.openId === card.id,
       onPress: () => blocks.onOpen(card.id),
-      menu: (
+      // A sample has no heart here: nothing about it reaches a phone, and the row has no room to say so. Its card's foot does.
+      menu: card.sample ? undefined : (
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -296,7 +297,7 @@ export function SecondLookBlock() {
       empty="No near misses in the last two weeks."
       after={
         <p className="px-2.5 pt-1 text-xs text-muted-foreground">
-          Cards the AI passed by {SECOND_LOOK_POINTS} points or fewer under your line of {blocks.data.settings.likeAbove}. Nothing is liked until you press Like.
+          Cards the AI passed by {SECOND_LOOK_POINTS} points or fewer under your line of {blocks.data.settings.likeAbove}. Nothing is liked until you click Like.
         </p>
       }
     />

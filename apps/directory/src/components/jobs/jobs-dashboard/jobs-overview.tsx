@@ -9,6 +9,8 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import { getJobsDashboardErrorMessage, loadJobsOverview } from "@/lib/api/jobs/jobs-dashboard"
 import { waitedText } from "@/lib/directory/listings-dashboard-page"
+import type { JobStatus } from "@/lib/jobs/job-fields"
+import type { JobTab } from "@/lib/jobs/job-sort"
 import { JOBS_WIDGET_OFFER, findJobsWidget, type JobsWidgetId } from "@/lib/jobs/jobs-dashboard-page"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
@@ -127,11 +129,16 @@ function Row({ title, line, value, onPress }: { title: string; line?: string; va
   )
 }
 
+/** The tab a job is on, so it opens where its row is. A refused or unpaid job is on none, and opens on Open. */
+function tabOf(status: JobStatus | undefined): Exclude<JobTab, "open"> | undefined {
+  return status === "waiting" || status === "closed" || status === "draft" ? status : undefined
+}
+
 function JobRows({
   rows,
   empty,
 }: {
-  rows: { id: string; title: string; placeName: string; value: string }[]
+  rows: { id: string; title: string; placeName: string; value: string; status?: JobStatus }[]
   empty: string
 }) {
   const navigate = useNavigate()
@@ -144,7 +151,7 @@ function JobRows({
           title={job.title}
           line={job.placeName}
           value={job.value}
-          onPress={() => void navigate({ to: "/admin/jobs", search: { open: job.id } })}
+          onPress={() => void navigate({ to: "/admin/jobs", search: { open: job.id, tab: tabOf(job.status) } })}
         />
       ))}
     </Scroll>

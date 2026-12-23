@@ -40,8 +40,13 @@ widgets, Sign-ups, Featured events", besides Events itself):
   and the Featured events row dates its rows the same way.
 - **Sign-ups:** everyone signed up across the site's events, newest first,
   with the event each is for. Filter shows who is coming (the default and the
-  pill's count), who is waiting for a seat, or everyone. A row opens its event
-  on the right. The bin, right-click and Select take people off their list,
+  pill's count), who is waiting for a seat, or everyone. A row opens the
+  person on the right: status, their event (a line that opens it, under Past
+  once it is over), when they signed up, their email, and the event's
+  question with their answer. "Email them" sits in its footer, and its ⋮ has
+  Remove from the list. Once an event is over, the people who had a seat read
+  "Signed up" instead of "Coming"; the filter's words stay as they are. The
+  bin, right-click and Select take people off their list,
   the same as the bin in the Sign-ups tab of an event's ⋮. Taking several
   off tries every one, reads the list again, and says how far it got ("3 of
   5 removed"), with the ones refused left ticked. It used to stop at the
@@ -55,7 +60,9 @@ widgets, Sign-ups, Featured events", besides Events itself):
   to come. Search finds them by title, and Filter shows ended spots too.
   Clear filters on an empty search also goes back to spots running now. A row opens its event under a Featured
   spot card. "Stop featuring" switches an admin's off, or revokes a paid spot
-  with no refund. Its pill counts the spots running now.
+  with no refund. Its pill counts the spots running now. With nothing in the
+  list the right panel says "Nothing is featured now.", and "No match" after a
+  search that finds nothing.
 - **Custom fields:** the site's own event fields, the sections of them in
   the order they sit on an event's page. It is the Listings dashboard's
   Custom fields row with the events' own list (task events/07; Tyler, 19 Nov
@@ -113,6 +120,9 @@ the button above the text. `events.md` says what each field does.
     it, and the Featured switch on a main event.
 - **Sign-ups tab:** the switch, seats, closing time, question, who is coming
   and who is waiting.
+  Add a person, in the same tab, talks to the admin: a blank name says
+  "Enter their name." (the public box keeps "Enter your name."), and the
+  answer to the event's question stops at 500 letters with a counter.
 - **Later dates tab:** only on a main event that repeats. Pressing a date opens
   it on the right.
 - **No Save button and no window.** A seat count or tickets link the server
