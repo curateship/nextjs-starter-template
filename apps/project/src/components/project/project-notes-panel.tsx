@@ -33,7 +33,7 @@ import {
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell, type TableSortDirection } from "@/components/ui/table"
-import { duplicateNote, pinNote, saveNote, type ProjectNote } from "@/lib/api/project/project-notes"
+import { pinNote, saveNote, type ProjectNote } from "@/lib/api/project/project-notes"
 import { formatDate } from "@/lib/format/format-time"
 import type { NoteNode } from "@/lib/project/note-blocks"
 import { TASK_HEADER_BUTTONS } from "@/lib/project/task-header-look"
@@ -71,7 +71,17 @@ export const PointAnchor = React.forwardRef<HTMLSpanElement, { x: number; y: num
  * so the Dashboards block can count them too.
  */
 /** Pin, Duplicate, Move up and Move down, and Delete, in a row's right-click menu and the open note's ⋮. */
-function NoteMenuItems({ state, note, onDeleted }: { state: ProjectNotesState; note: ProjectNote; onDeleted: () => void }) {
+function NoteMenuItems({
+  state,
+  note,
+  onOpen,
+  onDeleted,
+}: {
+  state: ProjectNotesState
+  note: ProjectNote
+  onOpen: (noteId: string) => void
+  onDeleted: () => void
+}) {
   const up = state.moveOf(note, -1)
   const down = state.moveOf(note, 1)
   return (
@@ -80,7 +90,7 @@ function NoteMenuItems({ state, note, onDeleted }: { state: ProjectNotesState; n
         {note.pinned ? <PinOffIcon className="size-4" /> : <PinIcon className="size-4" />}
         {note.pinned ? "Unpin" : "Pin to top"}
       </DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => void state.change(() => duplicateNote(note.id))}>
+      <DropdownMenuItem onSelect={() => void state.duplicate(note).then((id) => (id ? onOpen(id) : undefined))}>
         <CopyIcon className="size-4" />
         Duplicate
       </DropdownMenuItem>
@@ -337,7 +347,7 @@ export function ProjectNotesMiddle({
               <ListChecksIcon className="size-4" />
               {massSelect ? "Hide select" : "Mass select"}
             </DropdownMenuItem>
-            <NoteMenuItems state={state} note={menu.note} onDeleted={() => onDeleted(menu.note.id)} />
+            <NoteMenuItems state={state} note={menu.note} onOpen={onOpen} onDeleted={() => onDeleted(menu.note.id)} />
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
@@ -358,10 +368,12 @@ export function ProjectNotesMiddle({
 export function ProjectNoteSide({
   state,
   note,
+  onOpen,
   onDeleted,
 }: {
   state: ProjectNotesState
   note: ProjectNote | undefined
+  onOpen: (noteId: string) => void
   onDeleted: (noteId: string) => void
 }) {
   const ready = state.loaded.state === "ready" ? state.loaded.list : null
@@ -372,7 +384,7 @@ export function ProjectNoteSide({
         {/* Nothing while the notes load, never a loading circle in a panel. */}
         {ready ? (
           <p className="text-sm text-muted-foreground">
-            {canWrite ? "No notes on this project yet. Press New note to write the first." : "No notes on this project."}
+            {canWrite ? "No notes on this project yet. Click New note to write the first." : "No notes on this project."}
           </p>
         ) : null}
       </SideRecord>
@@ -383,7 +395,7 @@ export function ProjectNoteSide({
       key={note.id}
       icon={<NotebookPenIcon className="size-4" />}
       title={note.title}
-      menu={canWrite ? <NoteMenu state={state} note={note} onDeleted={() => onDeleted(note.id)} /> : null}
+      menu={canWrite ? <NoteMenu state={state} note={note} onOpen={onOpen} onDeleted={() => onDeleted(note.id)} /> : null}
       hideLabel="Hide the note"
       footer={
         <span className="text-sm text-muted-foreground">
@@ -398,13 +410,24 @@ export function ProjectNoteSide({
         placeholder="Write a note. Type / for a picture, a checklist and more."
         onSave={(next: NoteNode) => saveNote(note.id, next)}
         onSaved={(stored) => state.keep(note.id, stored)}
+        saveNow={state.saveOpen}
       />
     </SideRecord>
   )
 }
 
 /** The open note's ⋮: its actions as the task menu's rows, Delete last in red. */
-function NoteMenu({ state, note, onDeleted }: { state: ProjectNotesState; note: ProjectNote; onDeleted: () => void }) {
+function NoteMenu({
+  state,
+  note,
+  onOpen,
+  onDeleted,
+}: {
+  state: ProjectNotesState
+  note: ProjectNote
+  onOpen: (noteId: string) => void
+  onDeleted: () => void
+}) {
   const [open, setOpen] = React.useState(false)
   const up = state.moveOf(note, -1)
   const down = state.moveOf(note, 1)
@@ -425,7 +448,10 @@ function NoteMenu({ state, note, onDeleted }: { state: ProjectNotesState; note: 
           >
             {note.pinned ? "Unpin" : "Pin to top"}
           </SideRecordAction>
-          <SideRecordAction icon={<CopyIcon className="size-4" />} onSelect={act(() => void state.change(() => duplicateNote(note.id)))}>
+          <SideRecordAction
+            icon={<CopyIcon className="size-4" />}
+            onSelect={act(() => void state.duplicate(note).then((id) => (id ? onOpen(id) : undefined)))}
+          >
             Duplicate
           </SideRecordAction>
           {up ? (

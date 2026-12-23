@@ -19,6 +19,7 @@ import type { Change } from "@/components/project/task-body"
 import { SmallPicture } from "@/components/project/task-files-card"
 import { TagTextarea, TaggedWords, type TaskLinking } from "@/components/project/tag-textarea"
 import { PersonAvatar } from "@/components/project/task-bits"
+import { TimeAgo } from "@/components/project/time-ago"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -44,7 +45,7 @@ import type { TaskFile } from "@/lib/api/project/tasks"
 import type { PersonRoom } from "@/lib/api/project/team-running"
 import { formatFileSize } from "@/lib/format/format-bytes"
 import { plural } from "@/lib/format/plural"
-import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
+import { useChatDraft } from "@/lib/project/chat-drafts"
 import { dayLabel } from "@/lib/project/days"
 import { taskFileHref } from "@/lib/project/files"
 import {
@@ -58,6 +59,7 @@ import {
 import { NOTE_LINK, isNoteLink } from "@/lib/project/notes"
 import { namesLine } from "@/lib/project/names-line"
 import { useOpenPerson } from "@/lib/project/person-pages"
+import { refusedFilesLine, type RefusedFile } from "@/lib/project/refused-files"
 import { LIMITS, REACTIONS, REACTION_LOOK, type ChatPlace, type Reaction } from "@/lib/project/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -70,7 +72,8 @@ export type ChatPerson = { id: string; name: string; avatarUrl: string }
  * a new line. Typing @ lists the project's members and # lists tasks to link.
  * The paperclip, or dropping files on the box, sends files with the message.
  * Each message has five reactions, a Reply that quotes it, and Edit and
- * Delete for whoever may.
+ * Delete for whoever may. Words not sent yet wait in the box while other tasks
+ * are open (`chat-drafts.ts`).
  */
 export function ChatThread({
   chat,
@@ -85,6 +88,7 @@ export function ChatThread({
   listClassName,
   fill = false,
   earlier,
+  onFindEarlier,
 }: {
   chat: ChatPlace
   messages: ChatMessage[]
@@ -103,6 +107,11 @@ export function ChatThread({
   fill?: boolean
   /** "Show earlier messages", above the oldest one loaded. */
   earlier?: React.ReactNode
+  /**
+   * Loads earlier messages until this one is drawn, for a chat that opens on
+   * its newest. "stopped" has said why, or is still busy with another load.
+   */
+  onFindEarlier?: (messageId: string) => Promise<"found" | "missing" | "stopped">
 }) {
   const navigate = useNavigate()
   const [replyTo, setReplyTo] = React.useState<ChatMessage | null>(null)
@@ -158,10 +167,12 @@ export function ChatThread({
     [navigate]
   )
 
-  function jumpTo(messageId: string) {
-    const target = document.getElementById(`${listId}-${messageId}`)
+  async function jumpTo(messageId: string) {
+    const find = () => document.getElementById(`${listId}-${messageId}`)
+    if (!find() && (await onFindEarlier?.(messageId)) === "stopped") return
+    const target = find()
     if (!target) {
-      showErrorToast("That message is further back. Show earlier messages to find it.")
+      showErrorToast("That message isn't in this chat any more.")
       return
     }
     target.scrollIntoView({ block: "center", behavior: "smooth" })
@@ -186,15 +197,17 @@ export function ChatThread({
             setReplyTo(message)
             box.current?.focus()
           }}
-          onJump={jumpTo}
+          onJump={(messageId) => void jumpTo(messageId)}
           onOpenTask={openTask}
         />
       ))}
     </ul>
   )
 
+  const draftKey = `${myUserId} ${"taskId" in chat ? `task ${chat.taskId}` : `project ${chat.projectId}`}`
   const composer = readOnly ? null : (
     <Composer
+      draftKey={draftKey}
       chat={chat}
       people={people.filter((person) => person.id !== myUserId)}
       room={room}
@@ -250,6 +263,7 @@ function useTaskLinking(onPick: (task: LinkChoice) => void): TaskLinking {
 }
 
 function Composer({
+  draftKey,
   chat,
   people,
   room,
@@ -259,6 +273,8 @@ function Composer({
   onClearReply,
   boxRef,
 }: {
+  /** Whose words these are and for which chat. */
+  draftKey: string
   chat: ChatPlace
   people: ChatPerson[]
   room: Record<string, PersonRoom>
@@ -268,64 +284,64 @@ function Composer({
   onClearReply: () => void
   boxRef: React.RefObject<HTMLTextAreaElement | null>
 }) {
-  const [text, setText] = React.useState("")
+  const [{ text, links, sending }, changeDraft] = useChatDraft(draftKey)
   const [files, setFiles] = React.useState<File[]>([])
-  const [links, setLinks] = React.useState<LinkChoice[]>([])
-  const [sending, setSending] = React.useState(false)
   const [dragging, setDragging] = React.useState(false)
   const [polling, setPolling] = React.useState(false)
-  // A ref as well as the state: two Enters in one frame both see the old state.
-  const inFlight = React.useRef(false)
   const input = React.useRef<HTMLInputElement>(null)
-  const linking = useTaskLinking((task) => setLinks((current) => [...current, task]))
+  const linking = useTaskLinking((task) => changeDraft((was) => ({ ...was, links: [...was.links, task] })))
   const id = "taskId" in chat ? "task-chat-message" : "project-chat-message"
 
   function attach(picked: File[]) {
     if (picked.length === 0) return
-    const fitting = picked.filter((file) => {
-      if (file.size <= LIMITS.fileBytes) return true
-      showErrorToast(
-        `"${file.name}" is ${formatFileSize(file.size)}. A file can be at most ${formatFileSize(LIMITS.fileBytes)}.`
-      )
-      return false
-    })
-    const space = Math.min(LIMITS.filesPerMessage, fileRoom ?? Infinity) - files.length
-    if (space <= 0) {
-      showErrorToast(
-        fileRoom !== null && fileRoom <= files.length
-          ? `This task has ${LIMITS.filesPerTask} files. Delete one to add another.`
-          : `A message can carry at most ${LIMITS.filesPerMessage} files. Send the rest in another message.`
-      )
-      return
-    }
-    if (fitting.length > space) {
-      showErrorToast(`Only ${space} more ${plural(space, "file")} fit in this message, so the rest were left out.`)
-    }
+    const fitting = picked.filter((file) => file.size <= LIMITS.fileBytes)
+    const taskIsTighter = fileRoom !== null && fileRoom < LIMITS.filesPerMessage
+    const space = Math.max(0, (taskIsTighter ? fileRoom : LIMITS.filesPerMessage) - files.length)
+    const refused: RefusedFile[] = [
+      ...picked
+        .filter((file) => file.size > LIMITS.fileBytes)
+        .map((file) => ({ name: file.name, reason: `A file can be at most ${formatFileSize(LIMITS.fileBytes)}.` })),
+      ...fitting.slice(space).map((file) => ({
+        name: file.name,
+        reason: taskIsTighter
+          ? `A task can hold ${LIMITS.filesPerTask} files. Delete one to add another.`
+          : `A message can carry ${LIMITS.filesPerMessage} files. Send the rest in another message.`,
+      })),
+    ]
+    if (refused.length) showErrorToast(refusedFilesLine(refused))
     setFiles((current) => [...current, ...fitting.slice(0, space)])
   }
 
   async function send() {
-    if (inFlight.current) return
     const sent = text
     const body = tokenizeMessage(sent.trim(), [...people, PROJECT_TAG], links)
     if (!body && files.length === 0) {
       showErrorToast("Write the message or add a file first.")
       return
     }
-    inFlight.current = true
-    setSending(true)
+    // Read from the draft itself: two Enters in one frame both see the old `sending`.
+    let alreadySending = false
+    changeDraft((was) => {
+      alreadySending = was.sending
+      return { ...was, sending: true }
+    })
+    if (alreadySending) return
     const sentFiles = files
     const sentLinks = links
     const ok = await change(
       () => sendChatMessage({ chat, body, replyToId: replyTo?.id ?? null, files: sentFiles })
     )
-    inFlight.current = false
-    setSending(false)
-    if (!ok) return
-    // Only what went out is cleared; anything typed meanwhile stays.
-    setText((current) => (current === sent ? "" : current))
-    // Tasks picked from the # list went with it; a later "#Title" links only when picked again.
-    setLinks((current) => current.filter((link) => !sentLinks.includes(link)))
+    if (!ok) {
+      changeDraft((was) => ({ ...was, sending: false }))
+      return
+    }
+    changeDraft((was) => ({
+      sending: false,
+      // Only what went out is cleared; anything typed meanwhile stays.
+      text: was.text === sent ? "" : was.text,
+      // Tasks picked from the # list went with it; a later "#Title" links only when picked again.
+      links: was.links.filter((link) => !sentLinks.includes(link)),
+    }))
     setFiles((current) => current.filter((file) => !sentFiles.includes(file)))
     onClearReply()
   }
@@ -386,7 +402,7 @@ function Composer({
       <MessageBox
         id={id}
         value={text}
-        onChange={setText}
+        onChange={(next) => changeDraft((was) => ({ ...was, text: next }))}
         people={people}
         room={room}
         linking={linking}
@@ -687,9 +703,7 @@ function MessageRow({
             <span className="font-medium text-foreground">{name}</span>
           )}{" "}
           ·{" "}
-          <time dateTime={message.createdAt} title={formatDateTime(message.createdAt)}>
-            {formatTimeAgo(message.createdAt)}
-          </time>
+          <TimeAgo at={message.createdAt} />
           {message.editedAt && !message.deleted ? " · edited" : ""}
         </p>
         {message.replyTo ? (

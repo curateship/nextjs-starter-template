@@ -97,7 +97,7 @@ export function NewProjectDialog({
           <DialogHeader>
             <DialogTitle>New project</DialogTitle>
             <DialogDescription>
-              You'll be the project's first member. Add teammates from its settings.
+              Nobody is on it yet. Add people from its settings.
             </DialogDescription>
           </DialogHeader>
           <form

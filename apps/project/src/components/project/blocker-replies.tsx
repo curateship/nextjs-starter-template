@@ -3,11 +3,11 @@ import { useRouter } from "@tanstack/react-router"
 import { Loader2Icon, MessageSquareReplyIcon } from "lucide-react"
 
 import { PersonAvatar } from "@/components/project/task-bits"
+import { TimeAgo } from "@/components/project/time-ago"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { replyToBlocker, type BlockerReply } from "@/lib/api/project/checkins"
-import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { LIMITS } from "@/lib/project/rules"
@@ -91,9 +91,7 @@ export function BlockerReplies({
                 <span className="text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">{reply.author?.name ?? "Former member"}</span>{" "}
                   ·{" "}
-                  <time dateTime={reply.createdAt} title={formatDateTime(reply.createdAt)}>
-                    {formatTimeAgo(reply.createdAt)}
-                  </time>
+                  <TimeAgo at={reply.createdAt} />
                 </span>
                 <span className="break-words">{reply.body}</span>
               </div>

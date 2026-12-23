@@ -2,6 +2,7 @@ import * as React from "react"
 
 import {
   deleteNote,
+  duplicateNote,
   loadProjectNotes,
   moveNote,
   newProjectNote,
@@ -27,6 +28,10 @@ export type ProjectNotesState = {
   reload: () => void
   /** Makes a note and hands back its id, once the list holds it. */
   create: () => Promise<string | null>
+  /** The same for a copy, once the words just typed in the open note are saved. */
+  duplicate: (note: ProjectNote) => Promise<string | null>
+  /** Set by the open note: saves what is typed in it, and answers false when that failed. */
+  saveOpen: React.RefObject<(() => Promise<boolean>) | null>
   remove: (note: ProjectNote) => Promise<boolean>
   removeMany: (notes: ProjectNote[]) => Promise<string[]>
   change: (work: () => Promise<unknown>) => Promise<void>
@@ -46,6 +51,7 @@ export function useProjectNotes(projectId: string, enabled = true): ProjectNotes
   const [reloads, setReloads] = React.useState(0)
   const [justMade, setJustMade] = React.useState<string | null>(null)
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
+  const saveOpen = React.useRef<(() => Promise<boolean>) | null>(null)
 
   React.useEffect(() => {
     if (!enabled) return
@@ -79,17 +85,28 @@ export function useProjectNotes(projectId: string, enabled = true): ProjectNotes
     )
   }, [])
 
-  async function create() {
+  async function add(make: () => Promise<{ id: string }>) {
     let made: string | null = null
     await run(async () => {
-      const { id } = await newProjectNote(projectId)
+      const { id } = await make()
       // Shown together with a list that holds it, so it never reads as missing.
       const fresh = await loadProjectNotes(projectId)
       setLoaded({ state: "ready", list: fresh })
-      setJustMade(id)
       made = id
     })
     return made
+  }
+
+  async function create() {
+    const id = await add(() => newProjectNote(projectId))
+    if (id) setJustMade(id)
+    return id
+  }
+
+  async function duplicate(note: ProjectNote) {
+    // The server copies the note as saved; a failed save has said why, and the copy would miss its words.
+    if (saveOpen.current && !(await saveOpen.current())) return null
+    return add(() => duplicateNote(note.id))
   }
 
   async function remove(note: ProjectNote) {
@@ -137,6 +154,6 @@ export function useProjectNotes(projectId: string, enabled = true): ProjectNotes
     }
   }
 
-  return { loaded, busy, justMade, reload, create, remove, removeMany, change, moveOf, keep }
+  return { loaded, busy, justMade, reload, create, duplicate, saveOpen, remove, removeMany, change, moveOf, keep }
 }
 

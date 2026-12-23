@@ -21,6 +21,10 @@ import type { AppHeaderActionProps } from "@/lib/app-options"
 import { searchProjectTasks, type SearchHit } from "@/lib/api/project/finding"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { LIMITS } from "@/lib/project/rules"
+import { cn } from "@/lib/utils"
+
+/** A match's id in the page, for the box to name the marked one to a screen reader. */
+const hitDomId = (listId: string, hit: SearchHit) => `${listId}-${hit.id}`
 
 /** How long typing pauses before the search goes out. */
 const PAUSE_MS = 250
@@ -35,8 +39,10 @@ type Found =
  * Search in the signed-in header, beside New task: one box for every project
  * the person can see and their own "Just me" list, so "where was that task
  * about the logo?" is one step. It looks through titles and notes, every
- * word typed, and lists up to 20 matches with their project. A match opens on
- * its project page. Tasks in the bin never show.
+ * word typed, and lists up to 20 matches with their project. Up and Down move
+ * through them and Enter opens the marked one, the first to begin with, once
+ * they answer the words in the box. A match opens on its project page. Tasks
+ * in the bin never show.
  */
 export default function TaskSearchHeader(_props: AppHeaderActionProps) {
   const [open, setOpen] = React.useState(false)
@@ -62,7 +68,9 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
   const [q, setQ] = React.useState("")
   const [found, setFound] = React.useState<Found>({ state: "idle" })
   const [tries, setTries] = React.useState(0)
+  const [marked, setMarked] = React.useState<string | null>(null)
   const searchId = React.useId()
+  const listId = React.useId()
   const words = q.trim()
 
   React.useEffect(() => {
@@ -92,6 +100,7 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
   function close() {
     onClose()
     setQ("")
+    setMarked(null)
     setFound({ state: "idle" })
   }
 
@@ -105,6 +114,26 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
   }
 
   const hits = found.state === "ready" || found.state === "loading" ? found.hits : []
+  // Matches for older words stay on screen while the next ones load, but no key opens one.
+  const current = found.state === "ready" && found.q === words ? hits : []
+  const at = Math.max(0, current.findIndex((hit) => hit.id === marked))
+  const markedHit: SearchHit | undefined = current[at]
+
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (!markedHit || event.nativeEvent.isComposing) return
+    if (event.key === "Enter") {
+      event.preventDefault()
+      openHit(markedHit)
+      return
+    }
+    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0
+    if (!step) return
+    event.preventDefault()
+    const next = current[Math.min(current.length - 1, Math.max(0, at + step))]
+    setMarked(next.id)
+    document.getElementById(hitDomId(listId, next))?.scrollIntoView({ block: "nearest" })
+  }
+
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : close())}>
       <DialogContent variant="admin">
@@ -125,14 +154,16 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
             placeholder="Search tasks…"
             autoFocus
             value={q}
-            onChange={(event) => setQ(event.target.value)}
-            onKeyDown={(event) => {
-              // Enter opens the first match, so a known title is two keys away.
-              if (event.key === "Enter" && hits[0]) {
-                event.preventDefault()
-                openHit(hits[0])
-              }
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={hits.length > 0}
+            aria-controls={hits.length ? listId : undefined}
+            aria-activedescendant={markedHit ? hitDomId(listId, markedHit) : undefined}
+            onChange={(event) => {
+              setQ(event.target.value)
+              setMarked(null)
             }}
+            onKeyDown={onKeyDown}
           />
         </DialogToolbar>
         <DialogBody className="gap-0 pt-0">
@@ -141,7 +172,13 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
               Type a word from a task's title or notes.
             </p>
           ) : found.state === "error" ? (
-            <ErrorRow message={found.message} onRetry={() => setTries((n) => n + 1)} />
+            <ErrorRow
+              message={found.message}
+              onRetry={() => {
+                setFound({ state: "loading", q: words, hits: [] })
+                setTries((n) => n + 1)
+              }}
+            />
           ) : hits.length === 0 && found.state !== "ready" ? (
             <LoadingRow label="Searching…" />
           ) : hits.length === 0 ? (
@@ -150,13 +187,25 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
             </p>
           ) : (
             <>
-              <ul className="-mx-2 grid gap-0.5" aria-label="Matching tasks" aria-busy={found.state === "loading"}>
+              <ul
+                id={listId}
+                role="listbox"
+                className="-mx-2 grid gap-0.5"
+                aria-label="Matching tasks"
+                aria-busy={found.state === "loading"}
+              >
                 {hits.map((hit) => (
-                  <li key={hit.id}>
+                  <li key={hit.id} role="presentation">
                     <button
                       type="button"
+                      id={hitDomId(listId, hit)}
+                      role="option"
+                      aria-selected={hit === markedHit}
                       onClick={() => openHit(hit)}
-                      className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                        hit === markedHit && "bg-accent"
+                      )}
                     >
                       <span className="grid min-w-0 flex-1 gap-0.5">
                         <span className="truncate font-medium">{hit.title}</span>

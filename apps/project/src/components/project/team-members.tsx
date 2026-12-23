@@ -210,20 +210,34 @@ function MembersTable({ data, canRun }: { data: TeamDashboardData; canRun: boole
             sort={sort}
             direction={direction}
             onSort={toggleSort}
+            // Ticks and actions are the site admin's, so an employee's table has neither column.
             leading={
-              <SelectAllTableHead
-                noun="members"
-                disabled={selectableIds.length === 0}
-                checked={selection.selectAllState(selectableIds)}
-                onCheckedChange={() => selection.toggleVisible(selectableIds)}
-              />
+              canRun ? (
+                <SelectAllTableHead
+                  noun="members"
+                  disabled={selectableIds.length === 0}
+                  checked={selection.selectAllState(selectableIds)}
+                  onCheckedChange={() => selection.toggleVisible(selectableIds)}
+                />
+              ) : null
             }
-            trailing={<TableHead column="meta">Actions</TableHead>}
+            trailing={canRun ? <TableHead column="meta">Actions</TableHead> : null}
           />
         }
         isEmpty={rows.length === 0}
-        emptyText="Nobody matches that search."
-        emptyColSpan={6}
+        emptyText={
+          query.trim() ? (
+            <span className="grid justify-items-center gap-2">
+              Nobody matches that search.
+              <Button type="button" variant="outline" size="sm" onClick={() => setQuery("")}>
+                Clear search
+              </Button>
+            </span>
+          ) : (
+            "Nobody on the team yet."
+          )
+        }
+        emptyColSpan={columns.length + (canRun ? 2 : 0)}
         footer={footer}
       >
         {visible.map((member) => {
@@ -234,14 +248,15 @@ function MembersTable({ data, canRun }: { data: TeamDashboardData; canRun: boole
               className="group"
               rowAction={() => setEditing(member)}
             >
-              <TableCell column="select">
-                <Checkbox
-                  checked={selection.selected.has(member.userId)}
-                  disabled={!canRun}
-                  onCheckedChange={() => selection.toggle(member.userId)}
-                  aria-label={`Select ${member.name}`}
-                />
-              </TableCell>
+              {canRun ? (
+                <TableCell column="select">
+                  <Checkbox
+                    checked={selection.selected.has(member.userId)}
+                    onCheckedChange={() => selection.toggle(member.userId)}
+                    aria-label={`Select ${member.name}`}
+                  />
+                </TableCell>
+              ) : null}
               <TableCell column="main">
                 <span className="flex min-w-0 items-center gap-3">
                   <PersonAvatar name={member.name} avatarUrl={member.avatarUrl} size="default" />
@@ -261,37 +276,37 @@ function MembersTable({ data, canRun }: { data: TeamDashboardData; canRun: boole
                 {member.invited ? <span className="text-muted-foreground">Invited</span> : "Active"}
               </TableCell>
               <TableCell column="preview">{formatDate(member.joinedAt)}</TableCell>
-              <TableCell column="actions">
-                {canRun && !isMe ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Open ${member.name}'s page`}
-                    onClick={() => setEditing(member)}
-                  >
-                    <SettingsIcon className="size-4" />
-                  </Button>
-                ) : null}
-                {canRun && member.invited ? (
-                  // The tooltip says it before the press: a fresh email stops the old link.
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Send ${member.name} a fresh link to set their password. The old link stops working.`}
-                        disabled={busy}
-                        onClick={() => void resend(member)}
-                      >
-                        <RefreshCwIcon className="size-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Send the invite again. The old link stops working.</TooltipContent>
-                  </Tooltip>
-                ) : null}
-                {canRun ? (
+              {canRun ? (
+                <TableCell column="actions">
+                  {isMe ? null : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Open ${member.name}'s page`}
+                      onClick={() => setEditing(member)}
+                    >
+                      <SettingsIcon className="size-4" />
+                    </Button>
+                  )}
+                  {member.invited ? (
+                    // The tooltip says it before the click: a fresh email stops the old link.
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Send ${member.name} a fresh link to set their password. The old link stops working.`}
+                          disabled={busy}
+                          onClick={() => void resend(member)}
+                        >
+                          <RefreshCwIcon className="size-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Send the invite again. The old link stops working.</TooltipContent>
+                    </Tooltip>
+                  ) : null}
                   <Button
                     type="button"
                     variant="ghost"
@@ -301,8 +316,6 @@ function MembersTable({ data, canRun }: { data: TeamDashboardData; canRun: boole
                   >
                     <ArrowRightLeftIcon className="size-4" />
                   </Button>
-                ) : null}
-                {canRun ? (
                   <Button
                     type="button"
                     variant="ghost"
@@ -312,8 +325,8 @@ function MembersTable({ data, canRun }: { data: TeamDashboardData; canRun: boole
                   >
                     <Trash2Icon className="size-4" />
                   </Button>
-                ) : null}
-              </TableCell>
+                </TableCell>
+              ) : null}
             </TableRow>
           )
         })}

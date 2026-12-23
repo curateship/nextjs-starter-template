@@ -1,6 +1,7 @@
 import { CircleAlertIcon, FlagIcon, ListTodoIcon, PartyPopperIcon } from "lucide-react"
 
 import { AwayChip } from "@/components/project/team-away"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { AwayDay, TeamDeadline, TeamDueTask, TeamMonth } from "@/lib/api/project/checkins"
 import { clockLabel, longDayLabel, weekdayOf } from "@/lib/project/days"
 import { awayWords, deadlineWords, dueWords } from "@/lib/project/due-days"
@@ -233,20 +234,24 @@ function MeetingBlock({
   const height = Math.max(((block.end - block.start) / 60) * HOUR_PX, 20) - 2
   const width = 100 / block.slots
   return (
-    <button
-      type="button"
-      title={`${block.meeting.title}, ${time}`}
-      aria-label={`${block.meeting.title}, ${time}`}
-      onClick={onPick}
-      // A solid card under the chip's light wash, so the hour lines don't show through.
-      className="absolute overflow-hidden rounded bg-card text-left text-[11px] leading-tight focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      style={{ top: top + 1, height, left: `calc(${block.slot * width}% + 2px)`, width: `calc(${width}% - 4px)` }}
-    >
-      <span className={cn("block h-full px-1 py-0.5", MEETING_CHIP[block.meeting.color])}>
-        <span className="block truncate font-medium">{block.meeting.title}</span>
-        {height > 30 ? <span className="block truncate opacity-80">{time}</span> : null}
-      </span>
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${block.meeting.title}, ${time}`}
+          onClick={onPick}
+          // A solid card under the chip's light wash, so the hour lines don't show through.
+          className="absolute overflow-hidden rounded bg-card text-left text-[11px] leading-tight focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          style={{ top: top + 1, height, left: `calc(${block.slot * width}% + 2px)`, width: `calc(${width}% - 4px)` }}
+        >
+          <span className={cn("block h-full px-1 py-0.5", MEETING_CHIP[block.meeting.color])}>
+            <span className="block truncate font-medium">{block.meeting.title}</span>
+            {height > 30 ? <span className="block truncate opacity-80">{time}</span> : null}
+          </span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{`${block.meeting.title}, ${time}`}</TooltipContent>
+    </Tooltip>
   )
 }
 

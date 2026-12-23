@@ -104,8 +104,9 @@ On 6 Nov 2026:
 - **Pinned notes sit above the rest,** and a pin is the same for everyone on
   the project. Pinning puts a note at the top of the pinned ones. Unpinning
   puts it at the top of the rest.
-- **Duplicate** makes a copy at the top of the unpinned notes. Whoever made
-  the copy is its writer.
+- **Duplicate** makes a copy at the top of the unpinned notes and opens it.
+  Words typed in the open note a moment before are saved first, so the copy
+  has them. Whoever made the copy is its writer.
 - **Move up and Move down** in the same menus change the order, the same for
   everyone. A pinned note only moves among pinned notes, and an unpinned
   note among the rest. Until the notes became a table on 16 Nov 2026 a note
@@ -128,8 +129,10 @@ On 6 Nov 2026:
   as one note's Delete does. Ticks on notes the search hides are left out.
   If the open note goes, the right panel moves to another.
 - **The Bin,** under the tasks panel's More menu, lists deleted notes beside
-  deleted tasks, newest first. Each note says "Note, deleted by Ben" and when.
-  Bring back works for everyone who can see the project.
+  deleted tasks, newest first. Each note says "Note, deleted by Ben", when, and
+  how long it has left, "12 days left", then "Goes today".
+  Bring back works for everyone who can see the project, and the note is back
+  in Notes at once.
 - **After 30 days** a note in the Bin is deleted for good, in the same daily
   clean-up as tasks. Empty bin, the site admin's, takes the notes too.
 

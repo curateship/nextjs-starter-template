@@ -442,8 +442,7 @@ function NewMilestoneForm({ projectId, onDone }: { projectId: string; onDone: (m
         <DueDayPicker id="milestone-date" value={dueDate} placeholder="No date" clearLabel="Clear the milestone's date" onChange={setDueDate} />
       </div>
       <p className="text-xs text-muted-foreground">
-        Link tasks to it from each task's Plan card. A section is where a task sits; a milestone is
-        when it must be finished.
+        Put tasks in it with Add task on the milestone, or with Milestone in a task's ⋮ menu.
       </p>
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="outline" onClick={() => onDone(null)} disabled={saving}>
@@ -475,12 +474,15 @@ function NewMilestoneForm({ projectId, onDone }: { projectId: string; onDone: (m
 export function ProjectMilestoneSide({
   projectId,
   milestone,
+  milestones,
   tasks,
   readOnly,
   newTaskAssignee,
 }: {
   projectId: string
   milestone: Milestone | undefined
+  /** All of the project's, so a task in another one can say which. */
+  milestones: Milestone[]
   /** The project's tasks; the milestone's own are picked out here. */
   tasks: TaskCard[]
   readOnly: boolean
@@ -495,7 +497,7 @@ export function ProjectMilestoneSide({
         <p className="text-sm text-muted-foreground">
           {readOnly
             ? "This project has no milestones."
-            : "No milestones yet. Press New milestone for each date a set of tasks must be finished by."}
+            : "No milestones yet. Click New milestone for each date a set of tasks must be finished by."}
         </p>
       </SideRecord>
     )
@@ -564,7 +566,13 @@ export function ProjectMilestoneSide({
         )}
         {readOnly ? null : (
           <PanelCardFooter>
-            <AddTaskButton projectId={projectId} milestone={milestone} allTasks={tasks} assignee={newTaskAssignee} />
+            <AddTaskButton
+              projectId={projectId}
+              milestone={milestone}
+              milestones={milestones}
+              allTasks={tasks}
+              assignee={newTaskAssignee}
+            />
           </PanelCardFooter>
         )}
       </PanelCard>
@@ -655,17 +663,19 @@ function MilestoneMenu({ milestone }: { milestone: Milestone }) {
  * Add task, the footer's main button, as the task's footer has Completed. It
  * opens a box of two plain parts: New task, whose title makes the task in the
  * project counted toward this milestone, and Connect a task, the project's
- * other tasks found by title, one press moving a task here. A task in another
- * milestone says so, since a task counts toward one at most.
+ * other tasks found by title, one click moving a task here. A task in another
+ * milestone names it, since a task counts toward one at most.
  */
 function AddTaskButton({
   projectId,
   milestone,
+  milestones,
   allTasks,
   assignee,
 }: {
   projectId: string
   milestone: Milestone
+  milestones: Milestone[]
   allTasks: TaskCard[]
   assignee: string | null
 }) {
@@ -674,6 +684,7 @@ function AddTaskButton({
   const [title, setTitle] = React.useState("")
   const [query, setQuery] = React.useState("")
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
+  const nameOf = new Map(milestones.map((other) => [other.id, other.name]))
   const others = allTasks.filter((task) => task.milestoneId !== milestone.id)
   const words = query.trim().toLowerCase()
   const found = (words ? others.filter((task) => task.title.toLowerCase().includes(words)) : others)
@@ -756,7 +767,11 @@ function AddTaskButton({
                   >
                     <StatusDot status={task.status} />
                     <span className="min-w-0 flex-1 truncate">{task.title}</span>
-                    {task.milestoneId ? <span className="shrink-0 text-xs text-muted-foreground">In another</span> : null}
+                    {task.milestoneId ? (
+                      <span className="max-w-[35%] shrink-0 truncate text-xs text-muted-foreground">
+                        In {nameOf.get(task.milestoneId) ?? "another"}
+                      </span>
+                    ) : null}
                   </button>
                 ))}
               </div>

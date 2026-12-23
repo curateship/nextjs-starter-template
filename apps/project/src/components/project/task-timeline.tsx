@@ -3,6 +3,7 @@ import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, HourglassIcon } fro
 
 import { Button } from "@/components/ui/button"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { TaskCard } from "@/lib/api/project/tasks"
 import { plural } from "@/lib/format/plural"
 import { todayKey } from "@/lib/project/dates"
@@ -52,7 +53,8 @@ function spanOf(task: TaskCard) {
  * a bar from one to the other, six weeks at a time, under the groups picked
  * in Filter's Group row. Dragging a bar's left end moves its start day, its right end its
  * due date, and its middle both, the same saves as picking the dates on the
- * task. Clicking a bar opens the task. Tasks waiting on others carry the same
+ * task. Clicking a bar opens the task, on an archived project too, where
+ * nothing drags. Tasks waiting on others carry the same
  * Waiting mark as on the List; there are no arrows (Tyler, 13 Oct 2026). The
  * filters above apply. On a phone the timeline scrolls sideways inside its
  * panel. See `workspace/docs/projects-and-tasks.md`, "The Timeline tab".
@@ -78,6 +80,9 @@ export function TaskTimeline({
   const [today] = React.useState(() => todayKey())
   const [first, setFirst] = React.useState(() => mondayOf(addDays(today, -7)))
   const [drag, setDrag] = React.useState<Drag | null>(null)
+  // The bar held down while nothing can be dragged, so only its click opens the task.
+  // After a drag the page is read only while it saves, and that click must not.
+  const pressedToOpen = React.useRef<string | null>(null)
   const last = addDays(first, WINDOW_DAYS - 1)
   const days = React.useMemo(() => Array.from({ length: WINDOW_DAYS }, (_, index) => addDays(first, index)), [first])
 
@@ -106,7 +111,7 @@ export function TaskTimeline({
     setDrag(null)
     if (!span || !change) return
     if (change.days === 0) {
-      // A press without a drag is a click.
+      // Let go where it was held: a click.
       if (change.end === "both") onOpenTask(task.id)
       return
     }
@@ -119,7 +124,9 @@ export function TaskTimeline({
   }
 
   function press(event: React.PointerEvent, task: TaskCard, end: Drag["end"]) {
-    if (readOnly || event.button !== 0) return
+    if (event.button !== 0) return
+    pressedToOpen.current = readOnly ? task.id : null
+    if (readOnly) return
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
     setDrag({ taskId: task.id, end, fromX: event.clientX, days: 0 })
@@ -241,59 +248,65 @@ export function TaskTimeline({
                           </button>
                         </span>
                         {inView ? (
-                          <button
-                            type="button"
-                            aria-label={`${task.title}: ${TASK_STATUS_LABEL[task.status]}, ${dates}. Open the task`}
-                            title={`${task.title}, ${dates}`}
-                            className={cn(
-                              "absolute flex h-7 items-center gap-1 overflow-hidden rounded-md px-1.5 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                              STATUS_BAR[task.status],
-                              !readOnly && "cursor-grab touch-none",
-                              drag?.taskId === task.id && "cursor-grabbing shadow-md"
-                            )}
-                            style={{ left: TITLE_PX + left * DAY_PX + 2, width: width * DAY_PX - 4 }}
-                            onPointerDown={(event) => press(event, task, "both")}
-                            onPointerMove={follow}
-                            onPointerUp={() => release(task)}
-                            onPointerCancel={() => setDrag(null)}
-                            onClick={(event) => {
-                              // Pointer presses are handled on release; this is the keyboard's Enter or Space.
-                              if (event.detail === 0) onOpenTask(task.id)
-                            }}
-                          >
-                            {readOnly ? null : (
-                              <>
-                                <span
-                                  aria-hidden
-                                  className="absolute inset-y-0 left-0 w-2 cursor-ew-resize"
-                                  onPointerDown={(event) => press(event, task, "start")}
-                                  onPointerMove={follow}
-                                  onPointerUp={(event) => {
-                                    event.stopPropagation()
-                                    release(task)
-                                  }}
-                                />
-                                <span
-                                  aria-hidden
-                                  className="absolute inset-y-0 right-0 w-2 cursor-ew-resize"
-                                  onPointerDown={(event) => press(event, task, "due")}
-                                  onPointerMove={follow}
-                                  onPointerUp={(event) => {
-                                    event.stopPropagation()
-                                    release(task)
-                                  }}
-                                />
-                              </>
-                            )}
-                            {task.status === "stuck" ? <CircleAlertIcon className="size-3 shrink-0" aria-hidden /> : null}
-                            {/* A one-day bar has no room for words; its label and the task's name say them. */}
-                            {width > 1 ? (
-                              <span className="truncate">
-                                {TASK_STATUS_LABEL[task.status]}
-                                {task.assignee ? ` · ${task.assignee.name}` : ""}
-                              </span>
-                            ) : null}
-                          </button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label={`${task.title}: ${TASK_STATUS_LABEL[task.status]}, ${dates}. Open the task`}
+                                className={cn(
+                                  "absolute flex h-7 items-center gap-1 overflow-hidden rounded-md px-1.5 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                                  STATUS_BAR[task.status],
+                                  !readOnly && "cursor-grab touch-none",
+                                  drag?.taskId === task.id && "cursor-grabbing shadow-md"
+                                )}
+                                style={{ left: TITLE_PX + left * DAY_PX + 2, width: width * DAY_PX - 4 }}
+                                onPointerDown={(event) => press(event, task, "both")}
+                                onPointerMove={follow}
+                                onPointerUp={() => release(task)}
+                                onPointerCancel={() => setDrag(null)}
+                                onClick={(event) => {
+                                  // The keyboard's Enter or Space, or a bar that couldn't be dragged; otherwise
+                                  // `release` opens it.
+                                  if (event.detail === 0 || pressedToOpen.current === task.id) onOpenTask(task.id)
+                                  pressedToOpen.current = null
+                                }}
+                              >
+                                {readOnly ? null : (
+                                  <>
+                                    <span
+                                      aria-hidden
+                                      className="absolute inset-y-0 left-0 w-2 cursor-ew-resize"
+                                      onPointerDown={(event) => press(event, task, "start")}
+                                      onPointerMove={follow}
+                                      onPointerUp={(event) => {
+                                        event.stopPropagation()
+                                        release(task)
+                                      }}
+                                    />
+                                    <span
+                                      aria-hidden
+                                      className="absolute inset-y-0 right-0 w-2 cursor-ew-resize"
+                                      onPointerDown={(event) => press(event, task, "due")}
+                                      onPointerMove={follow}
+                                      onPointerUp={(event) => {
+                                        event.stopPropagation()
+                                        release(task)
+                                      }}
+                                    />
+                                  </>
+                                )}
+                                {task.status === "stuck" ? <CircleAlertIcon className="size-3 shrink-0" aria-hidden /> : null}
+                                {/* A one-day bar has no room for words; its label and the task's name say them. */}
+                                {width > 1 ? (
+                                  <span className="truncate">
+                                    {TASK_STATUS_LABEL[task.status]}
+                                    {task.assignee ? ` · ${task.assignee.name}` : ""}
+                                  </span>
+                                ) : null}
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent>{`${task.title}, ${dates}`}</TooltipContent>
+                          </Tooltip>
                         ) : (
                           <span
                             className={cn(

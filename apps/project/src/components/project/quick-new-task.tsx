@@ -4,7 +4,7 @@ import { Loader2Icon } from "lucide-react"
 
 import { DueDayPicker } from "@/components/project/due-day-picker"
 import { NOBODY, type NewTaskStart } from "@/components/project/new-task-dialog"
-import { DayOffNote, PersonAvatar, ProjectDot, StatusDot } from "@/components/project/task-bits"
+import { DayOffNote, PersonAvatar, ProjectDot, RoomNote, StatusDot } from "@/components/project/task-bits"
 import { NoteEditor } from "@/components/project/notes/note-editor"
 import { useNotesBoxSetup } from "@/components/project/notes/note-setup"
 import { Button } from "@/components/ui/button"
@@ -31,6 +31,7 @@ import {
   type TaskStatus,
 } from "@/lib/project/rules"
 import { useDaysOff } from "@/lib/project/use-days-off"
+import { usePeopleRoom } from "@/lib/project/use-people-room"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const authenticatedRoute = getRouteApi("/_authenticated")
@@ -108,6 +109,8 @@ export function QuickNewTask({
   const [milestoneId, setMilestoneId] = React.useState<string | null>(null)
   // What was typed in Description; null while nothing is.
   const [written, setWritten] = React.useState<NoteNode | null>(null)
+  const [peopleOpen, setPeopleOpen] = React.useState(false)
+  const room = usePeopleRoom(peopleOpen, project?.teamId)
   const [stuckReason, setStuckReason] = React.useState("")
   const [invalid, setInvalid] = React.useState<"title" | "reason" | null>(null)
   const [run, saving] = useAsyncAction(getProjectErrorMessage)
@@ -290,7 +293,7 @@ export function QuickNewTask({
           <div className="grid grid-cols-2 gap-2">
             <div className="grid min-w-0 gap-2">
               <Label htmlFor="quick-task-person">Assigned to</Label>
-              <Select value={person} onValueChange={setPerson}>
+              <Select value={person} onValueChange={setPerson} open={peopleOpen} onOpenChange={setPeopleOpen}>
                 {/* Shrinks to its half and cuts a long name with "…" rather than pushing into Due date. */}
                 <SelectTrigger
                   id="quick-task-person"
@@ -304,6 +307,7 @@ export function QuickNewTask({
                     <SelectItem key={member.userId} value={member.userId}>
                       <PersonAvatar name={member.name} avatarUrl={member.avatarUrl} />
                       <span className="truncate">{member.userId === me.id ? `${member.name} (you)` : member.name}</span>
+                      <RoomNote room={room[member.userId]} />
                     </SelectItem>
                   ))}
                 </SelectContent>

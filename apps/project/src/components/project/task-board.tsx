@@ -108,7 +108,7 @@ export type AddTask = (
  * project's order, which everyone on it sees, and across to another column to
  * change its status, landing where it is let go. A click opens the task. The
  * Done column shows tasks finished in the last 14 days, with the rest behind
- * "Show older".
+ * "Show older" and put away again with "Hide older".
  *
  * Grouped by person, each member gets a row of the four columns, plus
  * "Nobody assigned", so who is stuck and who is idle shows at once. Dragging
@@ -187,7 +187,7 @@ export function TaskBoard({
 
   const columns = React.useMemo(() => {
     const sorted = [...tasks].sort(cardOrder === "due" ? byDue : byPosition)
-    const result: Record<string, { shown: TaskCard[]; hidden: number }> = {}
+    const result: Record<string, { shown: TaskCard[]; older: number }> = {}
     for (const lane of rows) {
       const mine = grouped ? sorted.filter((task) => laneOf(task) === lane.id) : sorted
       const done = splitRecentDone(
@@ -199,9 +199,9 @@ export function TaskBoard({
           status === "done"
             ? {
                 shown: showOlder ? [...done.recent, ...done.older] : done.recent,
-                hidden: showOlder ? 0 : done.older.length,
+                older: done.older.length,
               }
-            : { shown: mine.filter((task) => task.status === status), hidden: 0 }
+            : { shown: mine.filter((task) => task.status === status), older: 0 }
       }
     }
     return result
@@ -323,11 +323,12 @@ export function TaskBoard({
           id={key}
           status={status}
           tasks={held ? held.columns[key].flatMap((id) => byId.get(id) ?? []) : columns[key].shown}
-          hidden={columns[key].hidden}
+          older={columns[key].older}
+          showOlder={showOlder}
           warnings={
             status === "doing" && !grouped ? doingWarnings.map((warning) => warning.text) : []
           }
-          onShowOlder={() => setShowOlder(true)}
+          onShowOlder={setShowOlder}
           readOnly={readOnly}
           onOpenTask={onOpenTask}
           openTaskId={openTaskId}
@@ -501,7 +502,8 @@ function BoardColumn({
   id,
   status,
   tasks,
-  hidden,
+  older,
+  showOlder,
   warnings,
   onShowOlder,
   readOnly,
@@ -517,11 +519,12 @@ function BoardColumn({
   id: string
   status: TaskStatus
   tasks: TaskCard[]
-  /** Done tasks older than 14 days, not shown yet. */
-  hidden: number
+  /** How many Done tasks are older than 14 days, and whether they show. */
+  older: number
+  showOlder: boolean
   /** People over the project's Doing limit. A warning only: nothing is blocked. */
   warnings: string[]
-  onShowOlder: () => void
+  onShowOlder: (show: boolean) => void
   readOnly: boolean
   onOpenTask: (taskId: string) => void
   openTaskId: string | undefined
@@ -570,7 +573,7 @@ function BoardColumn({
         <h3 id={headingId} className="flex flex-1 items-center gap-2 px-1 text-sm font-medium">
           <StatusDot status={status} />
           {TASK_STATUS_LABEL[status]}
-          <span className="text-muted-foreground">{tasks.length + hidden}</span>
+          <span className="text-muted-foreground">{tasks.length + (showOlder ? 0 : older)}</span>
         </h3>
         {addButton}
       </div>
@@ -586,7 +589,7 @@ function BoardColumn({
       ) : null}
       {tasks.length === 0 ? (
         <p className="px-1 py-2 text-xs text-muted-foreground">
-          {hidden ? "Nothing finished in the last 14 days" : "No tasks"}
+          {older ? "Nothing finished in the last 14 days" : "No tasks"}
         </p>
       ) : (
         <SortableContext items={tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
@@ -605,9 +608,15 @@ function BoardColumn({
           </ul>
         </SortableContext>
       )}
-      {hidden ? (
-        <Button type="button" variant="ghost" size="sm" className="self-start" onClick={onShowOlder}>
-          Show {hidden} older
+      {older ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          onClick={() => onShowOlder(!showOlder)}
+        >
+          {showOlder ? "Hide older" : `Show ${older} older`}
         </Button>
       ) : null}
     </section>

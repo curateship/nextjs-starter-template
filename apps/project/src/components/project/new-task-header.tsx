@@ -30,6 +30,12 @@ export default function NewTaskHeader(_props: AppHeaderActionProps) {
   )
 }
 
+/** Where a New task starts: a heading's, a column's or a day's own values, and a project. */
+export type NewTaskFrom = {
+  start?: { status?: TaskStatus; due?: string | null; priority?: TaskPriority }
+  projectId?: string
+}
+
 /**
  * The New task dropdown with a Project picker, for wherever no one project is
  * in view: the signed-in header and My dashboard. "More options" opens the
@@ -45,7 +51,8 @@ export function NewTaskWithProjectPicker({
   start: startsAs,
   projectId,
   teamId,
-}: {
+  tooltip,
+}: NewTaskFrom & {
   align: "start" | "end"
   /** The button, told while the projects load. */
   children: (loading: boolean) => React.ReactNode
@@ -53,20 +60,20 @@ export function NewTaskWithProjectPicker({
   openAtOnce?: boolean
   /** Told when it shuts, or couldn't open. */
   onClosed?: () => void
-  /** The status, due date or priority it starts on, from the My dashboard heading it was opened under. */
-  start?: { status?: TaskStatus; due?: string | null; priority?: TaskPriority }
-  /** The project it starts on, as from a project's own "+" on the site admin's Projects card. */
-  projectId?: string
   /**
    * Offers only this team's projects, as on the Team dashboard's Tasks tab.
    * Left out, the site admin is offered every team's.
    */
   teamId?: string
+  /** The hover hint for an icon-only button, such as a Board column's "+". */
+  tooltip?: string
 }) {
   const here = useParams({ strict: false }).projectId
   const [projects, setProjects] = React.useState<NewTaskProject[] | null>(null)
   const [open, setOpen] = React.useState(false)
   const [full, setFull] = React.useState<{ projectId: string; start: NewTaskStart } | null>(null)
+  // The dropdown shuts as the full window opens, which isn't yet the end of it.
+  const openingFull = React.useRef(false)
   const [run, loading] = useAsyncAction(getProjectErrorMessage)
 
   async function start() {
@@ -121,12 +128,16 @@ export function NewTaskWithProjectPicker({
           if (next) void start()
           else {
             setOpen(false)
-            onClosed?.()
+            if (!openingFull.current) onClosed?.()
           }
         }}
-        onMoreOptions={(projectId, draft) => setFull({ projectId, start: draft })}
+        onMoreOptions={(projectId, draft) => {
+          openingFull.current = true
+          setFull({ projectId, start: draft })
+        }}
         onCreated={rememberProject}
         align={align}
+        tooltip={tooltip}
       >
         {children(loading)}
       </QuickNewTask>
@@ -136,7 +147,11 @@ export function NewTaskWithProjectPicker({
             initialProjectId={full?.projectId ?? initial}
           start={full?.start}
           open={Boolean(full)}
-          onClose={() => setFull(null)}
+          onClose={() => {
+            openingFull.current = false
+            setFull(null)
+            onClosed?.()
+          }}
           onCreated={rememberProject}
         />
       ) : null}

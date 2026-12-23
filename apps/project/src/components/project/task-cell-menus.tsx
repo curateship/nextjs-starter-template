@@ -10,6 +10,7 @@ import {
   PriorityChip,
   ProjectChip,
   ProjectDot,
+  RoomNote,
   StatusBadge,
   StatusDot,
 } from "@/components/project/task-bits"
@@ -41,7 +42,9 @@ import {
   type TaskStatus,
   isOpenStatus,
 } from "@/lib/project/rules"
+import { assigneePatch, saveShown, statusPatch } from "@/lib/project/shown-changes"
 import { useDaysOff } from "@/lib/project/use-days-off"
+import { usePeopleRoom } from "@/lib/project/use-people-room"
 import { useQuickDays } from "@/lib/project/use-quick-days"
 import { cn } from "@/lib/utils"
 
@@ -51,6 +54,8 @@ import { cn } from "@/lib/utils"
  * the task (Tyler, 19 Oct 2026). They save the way the task's own panel does:
  * Stuck asks why first, handing the task to someone else asks for an
  * optional note and waits for them to accept, and a refusal names its reason.
+ * The new value shows on the click and goes back if the save is refused
+ * (`lib/project/shown-changes.ts`).
  *
  * The row opens the task when clicked, and a click inside a dropdown or a
  * window drawn elsewhere on the page still travels up to the row in React, so
@@ -61,14 +66,12 @@ import { cn } from "@/lib/utils"
 const CELL_TRIGGER =
   "-mx-1.5 inline-flex max-w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-expanded:bg-muted"
 
-function useTaskChange() {
+function useTaskChange(task: TaskCard) {
   const router = useRouter()
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
-  async function change(action: () => Promise<unknown>) {
-    const ok = await run(action)
-    if (ok) await router.invalidate()
-    return ok
-  }
+  /** `asked`: a window asked for something first, so the value shows once saved. */
+  const change = (action: () => Promise<unknown>, patch: Partial<TaskCard>, asked = false) =>
+    saveShown({ router, taskId: task.id, patch, save: () => run(action), asked })
   return { change, busy }
 }
 
@@ -96,14 +99,14 @@ function Choice({
 
 /** The status, as its badge in the Status column or as a dot before the title. */
 export function StatusCellMenu({ task, look }: { task: TaskCard; look: "badge" | "dot" }) {
-  const { change, busy } = useTaskChange()
+  const { change, busy } = useTaskChange(task)
   const [askingStuck, setAskingStuck] = React.useState(false)
   const label = `Status: ${TASK_STATUS_LABEL[task.status]}. Change it`
 
   function pick(status: TaskStatus) {
     if (status === task.status) return
     if (status === "stuck") setAskingStuck(true)
-    else void change(() => setStatus({ taskId: task.id, status, stuckReason: null }))
+    else void change(() => setStatus({ taskId: task.id, status, stuckReason: null }), statusPatch(status))
   }
 
   return (
@@ -146,7 +149,9 @@ export function StatusCellMenu({ task, look }: { task: TaskCard; look: "badge" |
           onClose={() => setAskingStuck(false)}
           onConfirm={async (reason) => {
             const ok = await change(
-              () => setStatus({ taskId: task.id, status: "stuck", stuckReason: reason })
+              () => setStatus({ taskId: task.id, status: "stuck", stuckReason: reason }),
+              statusPatch("stuck", reason),
+              true
             )
             if (ok) setAskingStuck(false)
             return ok
@@ -158,7 +163,7 @@ export function StatusCellMenu({ task, look }: { task: TaskCard; look: "badge" |
 }
 
 export function PriorityCellMenu({ task }: { task: TaskCard }) {
-  const { change, busy } = useTaskChange()
+  const { change, busy } = useTaskChange(task)
   return (
     <KeepClicks>
       <DropdownMenu>
@@ -179,7 +184,7 @@ export function PriorityCellMenu({ task }: { task: TaskCard }) {
               checked={priority === task.priority}
               onSelect={() => {
                 if (priority !== task.priority) {
-                  void change(() => saveTask({ taskId: task.id, priority }))
+                  void change(() => saveTask({ taskId: task.id, priority }), { priority })
                 }
               }}
             >
@@ -211,7 +216,7 @@ export function ProjectCellMenu({
   project: { name: string; color: ProjectColor }
   choices: ProjectChoice[]
 }) {
-  const { change, busy } = useTaskChange()
+  const { change, busy } = useTaskChange(task)
   const groups = [...new Set(choices.map((choice) => choice.group))]
   return (
     <KeepClicks>
@@ -240,7 +245,12 @@ export function ProjectCellMenu({
                         checked={choice.id === task.projectId}
                         // No message: the chip itself shows where it went (Tyler, 23 Oct 2026).
                         onSelect={() =>
-                          choice.id === task.projectId ? undefined : void change(() => moveProjectTask(task.id, choice.id))
+                          choice.id === task.projectId
+                            ? undefined
+                            : void change(() => moveProjectTask(task.id, choice.id), {
+                                projectId: choice.id,
+                                projectName: choice.name,
+                              })
                         }
                       >
                         <ProjectDot color={choice.color} />
@@ -272,22 +282,28 @@ export function AssigneeCellMenu({
   people: { id: string; name: string; avatarUrl?: string }[]
   myUserId?: string
 }) {
-  const { change, busy } = useTaskChange()
-  const [handingTo, setHandingTo] = React.useState<{ id: string; name: string } | null>(null)
+  const { change, busy } = useTaskChange(task)
+  const [handingTo, setHandingTo] = React.useState<{ id: string; name: string; avatarUrl?: string } | null>(null)
+  const [open, setOpen] = React.useState(false)
+  // Read as this list opens, never once per row of the table.
+  const room = usePeopleRoom(open)
   const current = task.assignee?.id ?? null
 
-  function pick(person: { id: string; name: string } | null) {
+  function pick(person: { id: string; name: string; avatarUrl?: string } | null) {
     if ((person?.id ?? null) === current) return
     if (person && person.id !== myUserId) {
       setHandingTo(person)
       return
     }
-    void change(() => assignProjectTask({ taskId: task.id, assigneeUserId: person?.id ?? null }))
+    void change(
+      () => assignProjectTask({ taskId: task.id, assigneeUserId: person?.id ?? null }),
+      assigneePatch(person, myUserId)
+    )
   }
 
   return (
     <KeepClicks>
-      <DropdownMenu>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
@@ -306,7 +322,10 @@ export function AssigneeCellMenu({
             {people.map((person) => (
               <Choice key={person.id} checked={current === person.id} onSelect={() => pick(person)}>
                 <PersonAvatar name={person.name} avatarUrl={person.avatarUrl} />
-                <span className="truncate">{person.id === myUserId ? `${person.name} (you)` : person.name}</span>
+                <span className="truncate">
+                  {person.id === myUserId ? `${person.name} (you)` : person.name}
+                  <RoomNote room={room[person.id]} />
+                </span>
               </Choice>
             ))}
           </ScrollArea>
@@ -326,7 +345,9 @@ export function AssigneeCellMenu({
           onClose={() => setHandingTo(null)}
           onConfirm={async (note) => {
             const ok = await change(
-              () => assignProjectTask({ taskId: task.id, assigneeUserId: handingTo.id, note: note || null })
+              () => assignProjectTask({ taskId: task.id, assigneeUserId: handingTo.id, note: note || null }),
+              assigneePatch(handingTo, myUserId, note || null),
+              true
             )
             if (ok) setHandingTo(null)
             return ok
@@ -339,7 +360,7 @@ export function AssigneeCellMenu({
 
 /** The due date: none, one of the quick days, or any day on the calendar. */
 export function DueCellMenu({ task }: { task: TaskCard }) {
-  const { change, busy } = useTaskChange()
+  const { change, busy } = useTaskChange(task)
   const [open, setOpen] = React.useState(false)
   const quick = useQuickDays(open)
   const daysOff = useDaysOff(open)
@@ -347,9 +368,9 @@ export function DueCellMenu({ task }: { task: TaskCard }) {
   function pick(dueDate: string | null) {
     setOpen(false)
     if (dueDate === task.dueDate) return
-    // The picker has closed, so a day off is said once the date has saved (Seven features, part 1).
+    // A new date drops the "Due by" time, as the server does. The picker has closed, so a day off is said once the date has saved (Seven features, part 1).
     const note = !isOpenStatus(task.status) ? null : dayOffNote(daysOff, dueDate, task.assignee)
-    void change(() => saveTask({ taskId: task.id, dueDate })).then((ok) => {
+    void change(() => saveTask({ taskId: task.id, dueDate }), { dueDate, dueAt: null }).then((ok) => {
       if (ok && note) toast.warning(note)
     })
   }

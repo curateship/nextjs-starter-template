@@ -229,7 +229,10 @@ function ProjectsTable({
           : openTasks(row)
     return projects
       .filter((row) => row.archived === (group === "archived"))
-      .filter((row) => !needle || row.name.toLowerCase().includes(needle))
+      .filter(
+        (row) =>
+          !needle || row.name.toLowerCase().includes(needle) || (row.client ?? "").toLowerCase().includes(needle)
+      )
       .filter((row) =>
         client === ALL_CLIENTS ? true : matchesClient(row.client, client)
       )
@@ -307,7 +310,7 @@ function ProjectsTable({
             {/* Search first, then the rest (Tyler, 19 Oct 2026). */}
             <DashboardToolbarSearch
               name="project-search"
-              aria-label="Search projects by name"
+              aria-label="Search projects by name or client"
               placeholder="Search projects…"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -446,9 +449,22 @@ function ProjectsTable({
         }
         isEmpty={rows.length === 0}
         emptyText={
-          query || filterCount
-            ? "No projects match that search or filter."
-            : group === "archived"
+          query || filterCount ? (
+            <span className="grid justify-items-center gap-2">
+              No projects match that search or filter.
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setQuery("")
+                  onFilter({ team: undefined, client: undefined, category: undefined, group: undefined })
+                }}
+              >
+                Clear
+              </Button>
+            </span>
+          ) : group === "archived"
               ? "No archived projects."
               : siteAdmin
                 ? "No projects yet. Make one with New project."

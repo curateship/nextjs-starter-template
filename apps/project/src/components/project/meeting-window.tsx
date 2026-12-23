@@ -13,6 +13,7 @@ import {
 import { WrittenPageBody } from "@/components/pages/written-page-body"
 import { PersonAvatar } from "@/components/project/task-bits"
 import { TaskNotesField } from "@/components/project/task-notes"
+import { TimeAgo } from "@/components/project/time-ago"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -35,7 +36,6 @@ import {
   type MeetingNotes,
   type MeetingOccurrence,
 } from "@/lib/api/project/meetings"
-import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { WrittenPageNode } from "@/lib/pages/written-page-body"
 import type { NoteNode } from "@/lib/project/note-blocks"
@@ -349,10 +349,7 @@ function NotesCard({
             {state.notes.updatedAt ? (
               <p className="text-sm text-muted-foreground">
                 Last changed by {state.notes.updatedBy ?? "a former member"},{" "}
-                <time dateTime={state.notes.updatedAt} title={formatDateTime(state.notes.updatedAt)}>
-                  {formatTimeAgo(state.notes.updatedAt)}
-                </time>
-                .
+                <TimeAgo at={state.notes.updatedAt} />.
               </p>
             ) : null}
             {meeting.repeatEvery ? (

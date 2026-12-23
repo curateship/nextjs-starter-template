@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useNavigate, useRouter } from "@tanstack/react-router"
+import { useRouter } from "@tanstack/react-router"
 import { ChevronDownIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import { BinDialog } from "@/components/project/bin-dialog"
@@ -64,7 +64,9 @@ import { overDoingLimit } from "@/lib/project/doing-limit"
 import { TASK_GROUPINGS, canMoveInGroup, groupTasks, type TaskGrouping } from "@/lib/project/task-groups"
 import { placesAfterReorder } from "@/lib/project/task-order"
 import { useProjectLive } from "@/lib/project/use-project-live"
+import { useAfterDelete } from "@/lib/project/use-remembered-task"
 import { viewHasFilters } from "@/lib/project/saved-views"
+import { useShownTasks } from "@/lib/project/shown-changes"
 import { pickedWordsUnder, readRightClick, type RightClickTarget } from "@/lib/project/right-click"
 import { TASK_HEADER_BUTTONS, TASK_HEADER_EARLY, TASK_HEADER_NEW } from "@/lib/project/task-header-look"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -155,6 +157,7 @@ export function ProjectTasksPanel({
   openChat,
   onChatOpened,
   onRows,
+  onNoteRestored,
 }: {
   page: ProjectPage
   filters: TaskFilters
@@ -171,9 +174,11 @@ export function ProjectTasksPanel({
    * the first task on arrival.
    */
   onRows: (ids: string[]) => void
+  /** A note came back from the Bin, so the page loads its notes again. */
+  onNoteRestored: () => void
 }) {
   const router = useRouter()
-  const navigate = useNavigate()
+  const afterDelete = useAfterDelete()
   // List first, and where a new browser starts (Tyler, 19 Oct 2026).
   const [chosenView, setView] = useRememberedChoice<View>(PROJECT_TASK_VIEW_KEY, "list", VIEWS)
   // A "Just me" list has no Chat and no Files tab, since nobody else shares it.
@@ -185,7 +190,8 @@ export function ProjectTasksPanel({
     if (hasChat) setView("chat")
     onChatOpened()
   }, [openChat, hasChat, setView, onChatOpened])
-  const [tasks, setTasks] = useSyncedDraft(page.tasks)
+  const [draft, setTasks] = useSyncedDraft(page.tasks)
+  const tasks = useShownTasks(draft)
   const [statusOrder, setStatusOrder] = useSyncedDraft(page.project.statusOrder)
   // "3 new" on the Chat tab. Opening the chat reads it, so nothing shows there
   // and nothing is left once I move on; elsewhere it follows new messages.
@@ -251,7 +257,7 @@ export function ProjectTasksPanel({
   const grouped = groupTasks(filtered, grouping)
 
   async function reorder(taskIds: string[]) {
-    const before = tasks
+    const before = draft
     const places = placesAfterReorder(tasks, taskIds)
     setTasks((current) =>
       current.map((t) => (places.has(t.id) ? { ...t, position: places.get(t.id)! } : t))
@@ -297,7 +303,7 @@ export function ProjectTasksPanel({
 
   /** One change from a List drop and the task's place under its new heading: shown at once, put back if refused. */
   async function moveTask(task: TaskCard, patch: Partial<TaskCard>, save: () => Promise<unknown>, order: string[]) {
-    const before = tasks
+    const before = draft
     const places = placesAfterReorder(tasks, order)
     setTasks((current) =>
       current.map((t) => ({
@@ -322,7 +328,7 @@ export function ProjectTasksPanel({
     order?: string[]
   ) {
     if (task.status === status) return true
-    const before = tasks
+    const before = draft
     const places = order ? placesAfterReorder(tasks, order) : new Map<string, number>()
     setTasks((current) =>
       current.map((t) => ({
@@ -351,7 +357,7 @@ export function ProjectTasksPanel({
 
   /** A day dropped on the Calendar: the same save as picking the date on the task. */
   async function changeDueDate(task: TaskCard, dueDate: string | null) {
-    const before = tasks
+    const before = draft
     setTasks((current) => current.map((t) => (t.id === task.id ? { ...t, dueDate } : t)))
     const ok = await run(() => saveTask({ taskId: task.id, dueDate }))
     if (!ok) setTasks(before)
@@ -360,7 +366,7 @@ export function ProjectTasksPanel({
 
   /** A bar moved or stretched on the Timeline: the same save as picking the dates on the task. */
   async function changeDates(task: TaskCard, dates: { startDate?: string | null; dueDate?: string | null }) {
-    const before = tasks
+    const before = draft
     setTasks((current) => current.map((t) => (t.id === task.id ? { ...t, ...dates } : t)))
     const ok = await run(() => saveTask({ taskId: task.id, ...dates }))
     if (!ok) setTasks(before)
@@ -453,14 +459,7 @@ export function ProjectTasksPanel({
     if (!ok) return
     setDeleting(null)
     // A deleted task can't stay open beside the Board.
-    if (task.id === openTaskId) {
-      void navigate({
-        to: ".",
-        replace: true,
-        search: (previous: Record<string, unknown>) => ({ ...previous, task: undefined }),
-      })
-    }
-    await router.invalidate()
+    await afterDelete(task.id)
   }
 
   /** What a right-click on empty space starts on: the Board column, Calendar day or List heading under the mouse. */
@@ -778,7 +777,7 @@ export function ProjectTasksPanel({
         onClose={() => setFull(null)}
         onCreated={rememberProject}
       />
-      <BinDialog projectId={page.project.id} open={binOpen} onClose={() => setBinOpen(false)} />
+      <BinDialog projectId={page.project.id} open={binOpen} onClose={() => setBinOpen(false)} onNoteRestored={onNoteRestored} />
       <SaveViewDialog open={savingView} filters={viewToSave} here={here} onClose={() => setSavingView(false)} />
       <ConfirmDialog
         open={Boolean(handingOver)}

@@ -27,6 +27,10 @@ It works the same as a task's chat, except for who it tells (see
   only, since the box sits under its chat's heading.
 - **Enter sends, Shift+Enter starts a new line.** A message goes once however
   fast Enter is pressed, and anything typed while it sends stays in the box.
+- **Words not sent yet wait in their own chat** while another task or tab is
+  open, with the people tagged and the tasks linked in them, until they are
+  sent or the page is reloaded. Files picked and the message being replied to
+  are not kept (`src/lib/project/chat-drafts.ts`).
 - **A writer's name and photo open their page** (see
   [Teams and invites](teams-and-invites.md#a-teammates-page)) on the project
   page and My dashboard. Inside a task's window they stay plain.
@@ -112,8 +116,8 @@ doesn't; a reload is fine there (Tyler, 16 Oct 2026).
   Escape, stops replying.
 - **The sent message shows the quote.** Clicking it scrolls to the message
   replied to and lights it up for a moment. In a project's chat, a quote of
-  a message further back than the ones loaded says "Show earlier messages to
-  find it."
+  a message further back than the ones loaded loads earlier messages until it
+  is there. A message that isn't in the chat any more says so.
 - **A reply to a message deleted later** reads "Message deleted" in the quote.
 - **The person replied to gets the same notice as any comment**, "Anna
   commented on a task", even if they wouldn't otherwise be told about the
@@ -240,7 +244,8 @@ the launch?" is settled without twelve messages.
   to the message. They show as names above the box, each with an X to leave
   it out, and go when Send is pressed. A message can be files alone.
 - **Up to 5 files per message**, so one send stays one upload of at most
-  50 MB. More in one go are left out with the reason.
+  50 MB. The ones left out, for size or for room, are all named in one
+  message with the reason.
 - **In a task's chat, the files are the task's files.** They show in the
   message and on the Files card, and count toward the task's 10 files of
   10 MB each and the team's 5 GB. A message whose files don't fit is refused
@@ -338,14 +343,15 @@ the launch?" is settled without twelve messages.
   GIF, WebP) show small and open full size in a new tab. Anything else is a
   name to download.
 - **The limits are Tyler's, 10 Oct 2026:** 10 files of 10 MB each per task,
-  and 5 GB for the whole team. A file over 10 MB is refused with its size. An
+  and 5 GB for the whole team. A file over 10 MB, an
   eleventh file, or one that would take the team past 5 GB, is refused with
-  the reason. The server checks again under a lock, so two uploads at once
+  the reason. Everything refused from one drop is named in one message,
+  ending "and 4 more" when the list is long. The server checks again under a lock, so two uploads at once
   can't both squeeze into the last space.
 - **A full task says so before anything is picked.** At 10 files the card
   reads "This task has 10 files. Delete one to add another." and Browse is
-  greyed out. A drop while files are still going up is ignored, and a finished
-  upload says "2 files added."
+  greyed out. Files dropped on it anyway are named as refused. A drop while
+  files are still going up is ignored.
 - **Only people who can see the task can download its files.** Files are kept
   in the template's storage bucket under a random name that never leaves the
   server. People download through `/api/project/task-files/<id>`, which checks

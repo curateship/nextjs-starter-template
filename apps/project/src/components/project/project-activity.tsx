@@ -5,13 +5,13 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { ProjectDot } from "@/components/project/task-bits"
+import { TimeAgo } from "@/components/project/time-ago"
 import { loadTeamActivityPage } from "@/lib/api/project/finding"
 import {
   loadActivity,
   type ActivityEntry,
   type ProjectActivity as ProjectActivityPage,
 } from "@/lib/api/project/projects"
-import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
 import { dayLabel } from "@/lib/project/days"
 import { readDueMove, readTimeAsk } from "@/lib/project/due-moves"
 import { getProjectErrorMessage } from "@/lib/project/errors"
@@ -88,8 +88,13 @@ function ActivityFeed({
     }
   }, [load, older, tries])
 
+  function retry() {
+    setState("loading")
+    setTries((n) => n + 1)
+  }
+
   if (state === "error" && entries.length === 0) {
-    return <ErrorRow message={error} onRetry={() => setTries((n) => n + 1)} />
+    return <ErrorRow message={error} onRetry={retry} />
   }
   if (state === "loading" && entries.length === 0) return <LoadingRow label="Loading the activity…" />
 
@@ -115,23 +120,14 @@ function ActivityFeed({
                     <span aria-hidden>·</span>
                   </>
                 ) : null}
-                <time dateTime={entry.at} title={formatDateTime(entry.at)} className="shrink-0">
-                  {formatTimeAgo(entry.at)}
-                </time>
+                <TimeAgo at={entry.at} className="shrink-0" />
               </span>
             </li>
           ))}
         </ol>
       )}
       {more && state === "error" ? (
-        <ErrorRow
-          message={error}
-          className="py-4"
-          onRetry={() => {
-            setState("loading")
-            setTries((n) => n + 1)
-          }}
-        />
+        <ErrorRow message={error} className="py-4" onRetry={retry} />
       ) : more ? (
         <div className="px-5 pb-4">
           <Button

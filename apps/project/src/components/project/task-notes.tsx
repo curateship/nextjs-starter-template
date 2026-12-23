@@ -37,7 +37,6 @@ import { findLinkTargets } from "@/lib/api/project/project-notes"
 import type { TaskLink } from "@/lib/api/project/linked-records"
 import type { TaskFile } from "@/lib/api/project/tasks"
 import { bringBackNoteVersion, loadNoteVersions, type NoteVersion } from "@/lib/api/project/tasks"
-import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
 import { emptyWrittenPageBody, type WrittenPageNode } from "@/lib/pages/written-page-body"
 import type { NoteNode } from "@/lib/project/note-blocks"
 import { getProjectErrorMessage } from "@/lib/project/errors"
@@ -55,6 +54,7 @@ import {
 } from "@/lib/project/notes"
 import { taskHref } from "@/lib/project/notices"
 import type { Change } from "@/components/project/task-body"
+import { TimeAgo } from "@/components/project/time-ago"
 import { cn } from "@/lib/utils"
 import { useTeamId } from "@/lib/project/team-scope"
 
@@ -859,9 +859,7 @@ export function NoteVersionsList({
                   {version.savedAt ? (
                     <>
                       {version.savedBy ?? "Former member"} ·{" "}
-                      <time dateTime={version.savedAt} title={formatDateTime(version.savedAt)}>
-                        {formatTimeAgo(version.savedAt)}
-                      </time>
+                      <TimeAgo at={version.savedAt} />
                     </>
                   ) : (
                     "The notes before anyone edited them"

@@ -9,7 +9,7 @@ import type { TaskDetail, TaskFile } from "@/lib/api/project/tasks"
 import { formatFileSize } from "@/lib/format/format-bytes"
 import { getProjectErrorMessage } from "@/lib/project/errors"
 import { taskFileHref } from "@/lib/project/files"
-import { plural } from "@/lib/format/plural"
+import { refusedFilesLine, type RefusedFile } from "@/lib/project/refused-files"
 import { LIMITS } from "@/lib/project/rules"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -19,7 +19,8 @@ import { cn } from "@/lib/utils"
  * small and open full size in a new tab; anything else is a name to download.
  * Up to 10 files of 10 MB each, and 5 GB for the whole team, which the server
  * checks too. A full task locks the drop area before anything is picked, and
- * a drop while files are still going up is ignored. Files sent in the
+ * a drop while files are still going up is ignored. Files that weren't added
+ * are all named in one message. Files sent in the
  * task's chat are the task's files too, so they show here and count toward
  * the 10.
  *
@@ -85,35 +86,36 @@ function TaskFileDrop({
   const maxSize = formatFileSize(LIMITS.fileBytes)
 
   async function upload(picked: File[]) {
-    if (picked.length === 0 || inFlight.current || full) return
-    const tooBig = picked.filter((file) => file.size > LIMITS.fileBytes)
-    for (const file of tooBig) {
-      showErrorToast(`"${file.name}" is ${formatFileSize(file.size)}. A file can be at most ${maxSize}.`)
-    }
+    if (picked.length === 0 || inFlight.current) return
     const fitting = picked.filter((file) => file.size <= LIMITS.fileBytes)
-    if (fitting.length > room) {
-      showErrorToast(
-        `This task has room for ${room} more ${plural(room, "file")}, so only the first ${room} ${room === 1 ? "was" : "were"} added.`
-      )
-    }
-    const sending = fitting.slice(0, room)
+    const sending = fitting.slice(0, Math.max(room, 0))
+    const refused: RefusedFile[] = [
+      ...picked
+        .filter((file) => file.size > LIMITS.fileBytes)
+        .map((file) => ({ name: file.name, reason: `A file can be at most ${maxSize}.` })),
+      ...fitting.slice(sending.length).map((file) => ({
+        name: file.name,
+        reason: `A task can hold ${LIMITS.filesPerTask} files. Delete one to add another.`,
+      })),
+    ]
+    if (refused.length) showErrorToast(refusedFilesLine(refused))
     if (sending.length === 0) return
     inFlight.current = true
     setUploading(sending.map((file) => file.name))
-    let added = 0
+    const refusedAtOnce = refused.length
     for (const file of sending) {
       try {
         await addFileToTask(taskId, file)
-        added += 1
       } catch (error) {
-        showErrorToast(`"${file.name}" wasn't added. ${getProjectErrorMessage(error)}`)
+        refused.push({ name: file.name, reason: getProjectErrorMessage(error) })
       }
       setUploading((current) => current.slice(1))
     }
     inFlight.current = false
-    if (added) {
-      await refresh()
-    }
+    const failed = refused.length - refusedAtOnce
+    // Said again with the ones refused at once, since this message takes that one's place.
+    if (failed) showErrorToast(refusedFilesLine(refused))
+    if (failed < sending.length) await refresh()
   }
 
   return (

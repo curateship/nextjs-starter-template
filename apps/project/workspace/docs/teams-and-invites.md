@@ -60,8 +60,12 @@ two kinds of people, both ordinary shell accounts signing in on the one
   is a team holiday; and "Nobody expected" for a team with nobody on it.
   "Stuck" and "Overdue" count open tasks in its shared, open projects, with
   overdue read on the team's own calendar, the way its Needs attention reads
-  it; above zero they are red. Clicking a number opens that team's dashboard,
-  whose page holds the Check-ins and Attention blocks. The
+  it; above zero they are red. Clicking Stuck or Overdue opens that team's
+  Tasks tab filtered to those tasks, whichever tab was open there last.
+  Clicking Checked in today opens the team's dashboard, whose page holds the
+  Check-ins and Attention blocks. The Overdue list can be longer than the
+  number: the list also counts a task due today by a time that has passed,
+  and reads the day on the reader's own clock. The
   columns sort (`listTeams` in `teams.ts`). Each team's count of today is
   read one team at a time, which is fine for a handful of teams.
 - **Each page names its team.** A project's page uses the project's team, and
@@ -190,7 +194,8 @@ For when someone leaves or goes away, so their work isn't left with nobody.
 
 - **"Hand over all tasks"** is on each row of the Members page, and in the
   remove-member window ("Hand over their tasks first"), for the site admin.
-  Pick who receives them.
+  Pick who receives them. Closing the window with a person picked or a note
+  written asks first.
 - **Every task of theirs that isn't Done** goes to the receiver, who has to
   accept each one, as with any hand-over. Each writes its history line.
 - **One notice**, "Anna gave you 9 tasks", opens the receiver's My dashboard,
@@ -570,7 +575,10 @@ week?" in one click.
   with Resend (its hover label says the old link stops working), hands all of
   someone's tasks on, and removes people one at a time or several at once.
   Searching clears the ticks, so Remove never acts on someone the search has
-  hidden. Employees see the same page to read.
+  hidden. Employees see the same page to read, without the tick boxes and
+  the Actions column.
+- **With nobody on the team** it says "Nobody on the team yet." A search that
+  finds nobody says so, with Clear search under it.
 
 ## Where it lives
 

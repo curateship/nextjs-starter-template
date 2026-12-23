@@ -27,6 +27,8 @@
   in it or it is still set. The button counts the filters set ("Filter 1");
   grouping is not counted. Clear resets all four. There is no save button,
   as this table has no saved views.
+- **Search** matches a project's name or its client. When the search and the
+  filters leave nothing, a Clear button under the message empties them all.
 - **Filter is remembered.** Tyler, 16 Nov 2026: "can you make it remember
   my filter?". Team, Client, Category and Group are kept in the address
   (`?team=`, `?client=`, `?category=`, `?group=client`, with `-` for "No
@@ -98,7 +100,8 @@
   nobody assigned and no due date (Tyler's choice, 10 Oct 2026). People,
   chat, files and history stay behind. Only
   the site admin copies, and the copy starts with nobody on it, like a new
-  project. The page opens on the copy.
+  project; the New project and Copy project windows both say "Nobody is on it
+  yet. Add people from its settings." The page opens on the copy.
 - **A project's due date** sits in Project settings (the ⋮) and saves the
   moment one is picked (Tyler, 11 Oct 2026: "the due date should be in the
   settings cog"). Clear takes it off.
@@ -221,11 +224,12 @@ So a long project shows whether it's on time well before its end date.
   parts, with no grey behind them ("remove bg"). New task takes a title and makes the task in the project, counting
   toward this milestone and handed to me when I'm on the project, as New task
   does. Connect a task lists the project's other tasks, open ones first,
-  searchable by title; pressing one moves it into this milestone. One in
-  another milestone says "In another" and leaves it, since a task counts
-  toward one at most.
-- **New milestone** opens a dropdown with the name and the date, and the new
-  one opens on the right. Anyone who can change the project can add, change
+  searchable by title; clicking one moves it into this milestone. One in
+  another milestone names it, "In Launch", cut with "…" when long, and leaves
+  it, since a task counts toward one at most.
+- **New milestone** opens a dropdown with the name and the date, and a line
+  saying how tasks get into it: Add task on the milestone, or Milestone in a
+  task's ⋮. The new one opens on the right. Anyone who can change the project can add, change
   or delete them, up to 30 per project.
 - **Each reads "3 of 5 done, Nov 15"** with a bar, and turns red with
   "Overdue" once its date has passed with tasks still open. Tasks in the bin
@@ -609,6 +613,15 @@ show out of the left panel and into that header.
   the message count, "Waiting" while a task it waits on is open (or
   "Ready"), and the person at the line's end. A task with no due date shows
   no date. The card of the task open on the right is outlined.
+- **A change to a task shows on the click**, before it has saved (22 Dec
+  2026): its status, person, dates, priority or review, from a List cell,
+  the open task or its Completed button. Every list and the open task change
+  together. If the save is refused the old value comes back with the reason,
+  and any other change made meanwhile stays. A change that asks for
+  something first, such as why a task is Stuck, shows once it has saved
+  (`src/lib/project/shown-changes.ts`).
+- **Sorting the List by Due or Assigned to** keeps the tasks with no due
+  date, or with nobody, at the bottom in both directions.
 - **A card's "..."** shows at its top right while it is pointed at (always on
   a touch screen). It opens Duplicate, which makes the copy and opens it on
   the right, and Delete, which asks the bin's question first. Delete shows
@@ -721,7 +734,8 @@ So the site admin sees how a project's work overlaps over the coming weeks.
 - **Dragging changes the dates:** the bar's left end moves the start day,
   its right end the due date, and its middle both. Each is the same save as
   picking the date on the task, so a moved due date writes the same history
-  line. Clicking a bar, or the task's name on the left, opens the task.
+  line. Clicking a bar, or the task's name on the left, opens the task, on an
+  archived project too, where bars don't drag.
 - **Waiting tasks carry a mark**, the hourglass, beside their name. There
   are no arrows between bars (Tyler, 13 Oct 2026).
 - **Tasks without both dates** are counted in the header ("2 tasks without
@@ -813,13 +827,16 @@ goes, so it no longer ends up on whatever task was open.
   person can see, and their own "Just me" list, every word typed, whatever
   its capitals. It lists up to 20 matches, a title match first, each with
   its project's name and status, and "Archived" for an archived project.
-  Clicking one, or Enter for the first, opens it on its project page. A task
+  Clicking one opens it on its project page. So does Enter: the first match
+  is marked, and the up and down arrows move the mark. While the matches for
+  the words just typed are still loading, the older ones stay on screen with
+  none marked, and Enter opens nothing. A task
   in a project the person isn't on never shows, and neither does one in the
   bin, someone else's "Just me" task, or a word that is only in a # link to
   another task. On a phone it folds into the header's three-dot menu.
 - **Saved views.** With a search, a filter or a group on, Save as view, at the foot of
   the Filter popover on the project page (Save view on My tasks), asks for a name (the filters to start with, such as "Stuck ·
-  Leo") and keeps them. The Views menu lists them, each with what it shows.
+  Overdue · Acme") and keeps them. The Views menu lists them, each with what it shows.
   "Delete views…" at its foot turns the rows into delete buttons until the
   menu closes. The cog at the end of each row opens Edit view (Tyler, 20 Oct
   2026): its name, then what it shows, with the search, the Filter popover's
@@ -876,7 +893,8 @@ goes, so it no longer ends up on whatever task was open.
   2026 (Tyler: "We need to remove the tasks templates feature too"). It had
   a Time column until the task clock was removed the same day.
 - **Old Done tasks fold away.** The Board's Done column shows tasks finished
-  in the last 14 days, then "Show 34 older" for the rest. The List tab shows
+  in the last 14 days, then "Show 34 older" for the rest, which turns into
+  "Hide older". The List tab shows
   every task. A task's finish time is saved when it becomes Done
   (`completed_at`) and cleared when it leaves Done. Tasks finished before
   10 Oct 2026 have none, and count as older.
@@ -1190,7 +1208,7 @@ window over the page.
   it folds into the header's three-dot menu.
 - **Paste a list.** Pasting more than one line into a new task's title asks
   "Make 8 tasks, one per line?". Yes makes them all in the chosen project,
-  each with the person and due date picked in the window. Blank lines and
+  each with the person, due date and priority picked in the window. Blank lines and
   bullet marks (-, *, •, 1., [ ]) are left out. At most 50 at once; more is
   refused with the reason and nothing is made. "No, make one task" joins the
   lines into one title instead.
@@ -1330,10 +1348,11 @@ Each task has a Plan card with three fields that save the moment they change.
   (on the project page, from Delete task in the ⋮ menu); in the
   task's window it's a line in the footer, so a window never opens over a
   window. It leaves every list at once, and its history notes who
-  deleted it.
+  deleted it. When it was the open one, the list's next first task opens.
 - **Bin**, at the foot of the tasks panel's More menu (it sat beside New task
   until 13 Oct 2026), lists what was deleted,
-  by whom and when, with Bring back. A task comes back whole: chat,
+  by whom and when, and how long it has left ("12 days left", "1 day left",
+  then "Goes today"), with Bring back. A task comes back whole: chat,
   files and history.
 - **Who may bring it back:** the same people who may delete it, that is
   whoever made it and the site admin (Tyler's choice, 10 Oct 2026).
@@ -1381,12 +1400,15 @@ Each task has a Plan card with three fields that save the moment they change.
   still saves. Only the dates of time off travel, never a reason
   (`loadDaysOff` in `team-running.ts`, `lib/project/days-off.ts`). A Done
   task shows no line.
-- **Who has room.** Each name in every hand-to picker shows "6 open", and
+- **Who has room.** Each name in every hand-to list, New task's Assigned to,
+  the List's Assigned to cell and the Hand to on Need your attention among
+  them, shows "6 open", and
   "Away until Dec 4" when today falls in their time off. The count is the
   Workload tab's for the same viewer, so a member counts only their own
   projects (`loadPeopleRoom` in `team-running.ts`). Only the dates of time
   off show, never a reason. Handing to someone away is still allowed. The
-  counts load when the picker's window opens; until then names show alone.
+  counts load when the list opens; until then names show alone. The site
+  admin is on no team, so the counts are those of the project's own team.
 - **Accept all** on My dashboard accepts every task waiting for me, each on
   its own (see [My dashboard](my-dashboard.md)).
 - **Accept or hand back.** The person it was handed to can accept it, or hand it

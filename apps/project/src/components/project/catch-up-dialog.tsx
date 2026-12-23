@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
-  Dialog,
   DialogBody,
   DialogContent,
   DialogDescription,
@@ -16,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { FormDialog } from "@/components/ui/form-dialog"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { changeTasks, type TaskCard } from "@/lib/api/project/tasks"
@@ -33,7 +33,8 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  *
  * Today and Tomorrow sit beside the date and pick it in one click (Tyler,
  * 25 Oct 2026). No date is the footer's "Leave with no date". Tomorrow skips
- * the team's days off, as everywhere else.
+ * the team's days off, as everywhere else. Closing after unticking a task or
+ * picking a day asks first.
  */
 export function CatchUpDialog({
   open,
@@ -84,112 +85,114 @@ export function CatchUpDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (!next && !busy ? close() : undefined)}>
-      <DialogContent variant="admin" className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Catch up on overdue</DialogTitle>
-          <DialogDescription>
-            Untick any you'll still finish today, then move the rest to one day or leave them with no date.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>
-                {ticked.length} of {tasks.length} {plural(tasks.length, "task")} ticked
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ScrollArea viewportClassName="max-h-72">
-                <ul className="grid gap-2 pr-3">
-                  {tasks.map((task) => {
-                    const boxId = `catch-up-${task.id}`
-                    return (
-                      <li key={task.id} className="flex items-start gap-3">
-                        <Checkbox
-                          id={boxId}
-                          className="mt-0.5"
-                          checked={!unticked.has(task.id)}
+    <FormDialog open={open} dirty={ticked.length < tasks.length || day !== null} busy={busy} onClose={close}>
+      {(requestClose) => (
+        <DialogContent variant="admin" className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Catch up on overdue</DialogTitle>
+            <DialogDescription>
+              Untick any you'll still finish today, then move the rest to one day or leave them with no date.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <Card size="sm">
+              <CardHeader>
+                <CardTitle>
+                  {ticked.length} of {tasks.length} {plural(tasks.length, "task")} ticked
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ScrollArea viewportClassName="max-h-72">
+                  <ul className="grid gap-2 pr-3">
+                    {tasks.map((task) => {
+                      const boxId = `catch-up-${task.id}`
+                      return (
+                        <li key={task.id} className="flex items-start gap-3">
+                          <Checkbox
+                            id={boxId}
+                            className="mt-0.5"
+                            checked={!unticked.has(task.id)}
+                            disabled={busy}
+                            onCheckedChange={(value) =>
+                              setUnticked((current) => {
+                                const next = new Set(current)
+                                if (value === true) next.delete(task.id)
+                                else next.add(task.id)
+                                return next
+                              })
+                            }
+                          />
+                          <div className="grid min-w-0 flex-1 gap-0.5">
+                            <Label htmlFor={boxId} className="font-medium break-words">
+                              {task.title}
+                            </Label>
+                            <span className="flex flex-wrap gap-x-3 text-xs">
+                              <span className="text-muted-foreground">{task.projectName}</span>
+                              <DueDate dueDate={task.dueDate} dueAt={task.dueAt} status={task.status} />
+                            </span>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </ScrollArea>
+              </CardContent>
+            </Card>
+            <Card size="sm">
+              <CardHeader>
+                <CardTitle>Move them to</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="catch-up-day">New due date</Label>
+                  <div className="flex gap-2">
+                    <DueDayPicker
+                      id="catch-up-day"
+                      className="w-auto min-w-0 flex-1"
+                      value={day}
+                      disabled={busy}
+                      aria-invalid={dayMissing}
+                      onChange={(next) => {
+                        setDay(next)
+                        setDayMissing(false)
+                      }}
+                    />
+                    {quick
+                      ?.filter((option) => option.key === "today" || option.key === "tomorrow")
+                      .map((option) => (
+                        <Button
+                          key={option.key}
+                          type="button"
+                          variant={day === option.day ? "secondary" : "outline"}
+                          aria-pressed={day === option.day}
                           disabled={busy}
-                          onCheckedChange={(value) =>
-                            setUnticked((current) => {
-                              const next = new Set(current)
-                              if (value === true) next.delete(task.id)
-                              else next.add(task.id)
-                              return next
-                            })
-                          }
-                        />
-                        <div className="grid min-w-0 flex-1 gap-0.5">
-                          <Label htmlFor={boxId} className="font-medium break-words">
-                            {task.title}
-                          </Label>
-                          <span className="flex flex-wrap gap-x-3 text-xs">
-                            <span className="text-muted-foreground">{task.projectName}</span>
-                            <DueDate dueDate={task.dueDate} dueAt={task.dueAt} status={task.status} />
-                          </span>
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </ScrollArea>
-            </CardContent>
-          </Card>
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Move them to</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="catch-up-day">New due date</Label>
-                <div className="flex gap-2">
-                  <DueDayPicker
-                    id="catch-up-day"
-                    className="w-auto min-w-0 flex-1"
-                    value={day}
-                    disabled={busy}
-                    aria-invalid={dayMissing}
-                    onChange={(next) => {
-                      setDay(next)
-                      setDayMissing(false)
-                    }}
-                  />
-                  {quick
-                    ?.filter((option) => option.key === "today" || option.key === "tomorrow")
-                    .map((option) => (
-                      <Button
-                        key={option.key}
-                        type="button"
-                        variant={day === option.day ? "secondary" : "outline"}
-                        aria-pressed={day === option.day}
-                        disabled={busy}
-                        onClick={() => {
-                          setDay(option.day)
-                          setDayMissing(false)
-                        }}
-                      >
-                        {option.label}
-                      </Button>
-                    ))}
+                          onClick={() => {
+                            setDay(option.day)
+                            setDayMissing(false)
+                          }}
+                        >
+                          {option.label}
+                        </Button>
+                      ))}
+                  </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={close} disabled={busy}>
-            Cancel
-          </Button>
-          <Button type="button" variant="outline" onClick={() => void apply(null)} disabled={busy}>
-            Leave with no date
-          </Button>
-          <Button type="button" onClick={move} disabled={busy}>
-            {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-            Move {ticked.length} {plural(ticked.length, "task")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+              </CardContent>
+            </Card>
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={requestClose} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void apply(null)} disabled={busy}>
+              Leave with no date
+            </Button>
+            <Button type="button" onClick={move} disabled={busy}>
+              {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
+              Move {ticked.length} {plural(ticked.length, "task")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      )}
+    </FormDialog>
   )
 }
