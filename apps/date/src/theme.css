@@ -1026,6 +1026,25 @@ body:has(
   [data-side-panel-body] [data-block-card][data-state="closed"] > [data-fold-heading] {
     border-bottom-width: 0;
   }
+  /* One line under a side panel's header, never two (Tyler, 20 Dec 2026:
+     "there's a double border here"). The first card or block sits right
+     under the header, so its own top line or border landed against the
+     header's. The body goes up 1px and the scroll area clips that line. A
+     header over a cover photo hides its own line (border-b-transparent), so
+     there the card's line is the only one and stays. The header is the
+     scroll area's neighbour, or inside the one before it. */
+  [data-slot="dashboard-card-header"]:not(.border-b-transparent)
+    + [data-slot="scroll-area"]
+    [data-side-panel-body],
+  :has(> [data-slot="dashboard-card-header"]:not(.border-b-transparent))
+    + [data-slot="scroll-area"]
+    [data-side-panel-body],
+  :has(> [data-slot="dashboard-card-header"]:not(.border-b-transparent))
+    + div
+    > [data-slot="scroll-area"]:first-child
+    [data-side-panel-body] {
+    margin-top: -1px;
+  }
   [data-panel-card-tile="whole"] {
     margin: var(--shell-panel-card-inset, 0px);
     padding: 1rem;

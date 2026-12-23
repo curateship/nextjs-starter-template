@@ -76,3 +76,21 @@ Every shell change since `9757749ff` is in Date, up to the shell at `83d208d87`:
 **No migration was new**, nothing was deleted, and no route changed. `scripts/setup-database.mjs` keeps Date's own version.
 
 **Checked.** Typecheck has 2 errors in Date's own `dates-month.tsx`, both there before the merge. The 140 tests in the 9 changed test files pass. Not checked in a browser: no dev server on this app's port runs from workspace-4.
+
+## Shell merge, 23 December 2026
+
+Every shell change since the 14 Dec shell at `0d61d6756` is in Date, up to the shell at `88a35e62f`: 17 files replaced and 1 added, with nothing deleted. Each replaced file was an unedited copy of the 14 Dec shell version. The merges between 15 Nov and 14 Dec went in with every other active app and have no entry here. The git history of `apps/date` holds them.
+
+**What arrived.**
+
+- **The signed-in pages and the public site keep separate light and dark choices.** The public site still saves its choice as `theme` in the browser, so a visitor keeps what they picked. The signed-in pages save theirs as `admin-theme`. Tyler, 15 Dec 2026: "the light dark theme changing in admin also changes on the frontend. it should be sepearte". Somebody who had picked dark in admin starts on the default there once, because `admin-theme` starts empty.
+- **Tabs no longer blink as they appear.** The pill behind the chosen tab used to fade in, so the tab showed no background for a fifth of a second.
+- **One line under a side panel's header, never two.** The first card under the header used to draw its own top line against the header's. Tyler, 20 Dec 2026: "there's a double border here".
+- **A page can start switched off**, with `startsOff: true` in its `*.page.ts` file, as `docs/shell/shell-and-apps.md` explains. No Date page uses it, so every Date page starts on as before.
+- **A long value in a pick row is cut at its end with "…"**. Date already had this file from 22 Dec.
+
+**No migration was new**, nothing was deleted, and no route changed.
+
+**Kept as Date's own.** `src/app/` stays Date's own.
+
+**Checked.** Typecheck is clean in both the app and node configs. The 102 tests in the 8 changed test files pass, and so do the 4 in `scripts/worker-page-registry.test.mjs`. Not checked in a browser: the dev server on Date's port 3023 runs from workspace-24, not workspace-4.
