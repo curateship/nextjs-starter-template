@@ -312,11 +312,12 @@ fields automatically including the cover"; Tyler then picked "On an activity".
     from New activity and from Fill in the Place row. With the key nothing pops up.
   - **The live site needs a browser:** locally the app uses the Chromium that
     Playwright installed, and a link fills the name, type, address and photo
-    there. The live web container has none. Two settings on Travel's website in
-    Coolify add it, with no change to the shared Dockerfile:
-    `WEB_PACKAGES=chromium` as a build-time variable, and `TRAVEL_CHROMIUM_PATH`
-    pointing at the browser that installs. Neither is set yet (22 Dec 2026), so
-    the live site fills from the link alone.
+    there. Two settings on Travel's website in Coolify give the live site one,
+    with no change to the shared Dockerfile: `WEB_PACKAGES=chromium` as a
+    build-time variable, set on 22 Dec 2026, and
+    `TRAVEL_CHROMIUM_PATH=/usr/bin/chromium` at run time. The second was on for
+    a few minutes that night and is off again until the cookie-question fix
+    below is live, so the live site fills from the link alone.
   - **What the live site can't get on its own** (checked 20 Dec 2026, after
     Tyler: "it doesnt capture the image"): the page Google sends a server
     with no browser holds no photo of the place, no phone and no website.
@@ -329,7 +330,12 @@ fields automatically including the cover"; Tyler then picked "On an activity".
   no photo.
 - **Cookie question:** in some countries a short link first goes to Google's
   cookie question; the real address inside it is read and checked like any
-  other.
+  other. The hidden browser is asked too, on the live server in Germany. It
+  clicks the button that turns cookies down, told by the form's own field
+  since its words are in the country's language, and it never reads that page
+  as a place. Without that, a live link was named "Bevor Sie zu Google
+  weitergehen" (23 Dec 2026). Every page is asked for in English, because the
+  type is read from Google's English category.
 - **When it can't:** a link to something else says it isn't a Google Maps
   link; a link with no place in it says to copy the place's own link. From
   New activity the activity is still made, on the day picked with the name
