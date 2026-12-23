@@ -330,7 +330,7 @@ describe("placing a Lighter order", () => {
       ],
     })
     await expect(placeLighterOrder("mainnet", auth(), order())).rejects.toThrow(
-      /^LIVE_ORDER_REFUSED:.*post-only/
+      /^LIVE_ORDER_REFUSED:.*Post-only/
     )
   }, 60_000)
 

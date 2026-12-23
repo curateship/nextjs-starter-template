@@ -11,6 +11,7 @@ import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-c
 import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
+import { DisabledReason } from "@/components/ui/disabled-reason"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { PANEL_FOOTER_PADDING, PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { cn } from "@/lib/utils"
@@ -26,6 +27,8 @@ export type RecordAction = {
   icon: React.ReactNode
   onClick: () => void
   disabled?: boolean
+  /** Why the row is greyed, said on hover and on keyboard focus. */
+  disabledReason?: string
   /** Drawn red, under a line of its own, last. */
   destructive?: boolean
 }
@@ -83,24 +86,37 @@ export function RecordMenu({
               {plain.length ? (
                 <div className="grid">
                   {plain.map((action) => (
-                    <ActionRow key={action.label} icon={action.icon} disabled={action.disabled} onClick={() => run(action)}>
-                      {action.label}
-                    </ActionRow>
+                    <DisabledReason
+                      key={action.label}
+                      reason={action.disabledReason}
+                      disabled={Boolean(action.disabled && action.disabledReason)}
+                      className="flex w-full"
+                    >
+                      <ActionRow icon={action.icon} disabled={action.disabled} onClick={() => run(action)}>
+                        {action.label}
+                      </ActionRow>
+                    </DisabledReason>
                   ))}
                 </div>
               ) : null}
               {red.length ? (
                 <div className="-mx-3 grid border-t px-3 pt-3">
                   {red.map((action) => (
-                    <ActionRow
+                    <DisabledReason
                       key={action.label}
-                      icon={action.icon}
-                      destructive
-                      disabled={action.disabled}
-                      onClick={() => run(action)}
+                      reason={action.disabledReason}
+                      disabled={Boolean(action.disabled && action.disabledReason)}
+                      className="flex w-full"
                     >
-                      {action.label}
-                    </ActionRow>
+                      <ActionRow
+                        icon={action.icon}
+                        destructive
+                        disabled={action.disabled}
+                        onClick={() => run(action)}
+                      >
+                        {action.label}
+                      </ActionRow>
+                    </DisabledReason>
                   ))}
                 </div>
               ) : null}

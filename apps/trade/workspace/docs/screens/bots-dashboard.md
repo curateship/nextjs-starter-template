@@ -250,6 +250,26 @@ too"); the Dashboards block's row goes back to the table.
   places, the eight Admin sections, the six CRM sections, Automations) found
   each side panel with its fold button and, folded, a way back.
 
+## What the tables remember
+
+Recipes and Bots reopen in the sort they were left in: the column and
+direction last clicked are kept in this browser, one choice per table, and a
+reload draws the table already in that order. Backtests does not, and opens
+newest first every time. `src/components/trade/use-remembered-table-sort.ts`
+holds the rule, the same one the Trade dashboard's bottom tables use.
+
+## What the delete windows say
+
+The window names the thing being deleted, in its title and on its button. A
+bot's reads "Delete this bot?" with Delete bot, or "Delete 3 bots?" with
+Delete bots, because the row's menu and the list both call it a bot. A
+recipe's button is Delete recipe or Delete recipes.
+
+A row in a record's ⋮ can carry the reason it is greyed, shown on hover and
+on keyboard focus. The Trade details panel uses it for "Waiting on the
+exchange." Delete on a bot still switched on is not greyed at all and says why
+when clicked, as below.
+
 ## How the three tables read (11 Nov 2026)
 
 Redrawn after Tyler's drawings ("redesign the backtest table", "revamp the

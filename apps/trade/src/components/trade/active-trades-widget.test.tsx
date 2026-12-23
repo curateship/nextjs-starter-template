@@ -175,7 +175,7 @@ describe("the Active Trades widget", () => {
     const document = new DOMParser().parseFromString(html, "text/html")
 
     expect(
-      document.querySelector("tfoot")?.textContent?.match(/—/g)
+      document.querySelector("tfoot")?.textContent?.match(/-(?![$\d])/g)
     ).toHaveLength(2)
   })
 

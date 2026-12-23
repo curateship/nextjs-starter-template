@@ -144,7 +144,7 @@ export function describeFlowStop(outcome: FlowStopOutcome): string {
     return `Stopping: ${outcome.remaining} ${outcome.remaining === 1 ? "ladder" : "ladders"} left to call off.`
   }
   if (outcome.held > 0) {
-    return `Stopped: ${outcome.held} ${outcome.held === 1 ? "coin is" : "coins are"} still held — their stops and targets are untouched.`
+    return `Stopped: ${outcome.held} ${outcome.held === 1 ? "coin is" : "coins are"} still held. Their stops and targets are untouched.`
   }
   return "Stopped. Nothing was in the market."
 }

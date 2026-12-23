@@ -16,6 +16,12 @@ colour, and every panel asks it.
 - **Lost money** is `text-destructive`. That is the theme's own token, and the
   theme already gives it a different value on a dark screen, so a call site
   cannot get the dark half wrong by forgetting it.
+  The chart's own loss marks use it too: a Journal mark for a losing trade
+  and the indicator layer's stop line. They used a fixed red, so changing the
+  red in Settings → Styling moved every figure and left the chart behind.
+- **A warning is one amber**, `WARNING` in the same file. The warning lines in
+  the Grid order window, the Grid settings window and the Stop and target
+  window used two different ambers and now share it.
 - **Broke even is left alone.** Zero keeps whatever colour the text around it
   has. Zero is a real answer, and greying it out is how this app says "the
   exchange never told us", which it prints as a dash. A real $0.00 and an
@@ -60,6 +66,21 @@ else formats one.
 **Leverage is written with `×`**, the multiplication sign, everywhere: `10×`,
 `40×`. The tables already did; the market header and the picker wrote a letter
 `x`.
+
+**A missing figure is a single dash, `-`.** Trade's own screens never print the
+long dash, in a figure or in a sentence (Tyler, 11 Oct 2026, on Pomoder: "I
+dont like the em dashes. Scan the codes and replace it with a single dash.").
+A sentence that used one is two sentences now. A loss still reads `-$12.34`,
+so in a money column a bare `-` is "no figure" and a `-` with dollars after it
+is a loss. Two things still carry the long dash and are meant to:
+
+- The shell's own formatters, such as `src/lib/format/format-time.ts`, which
+  Trade does not edit. `figure-rows.tsx` greys both marks for that reason.
+- The hidden text between the server and the browser when an exchange will
+  not answer, `EXCHANGE_BUSY:Lighter — detail`. The long dash there is a
+  separator the code splits on, chosen because no exchange's own words hold
+  it. Every place that shows the message rewrites it first, as "Lighter would
+  not answer just now: detail."
 
 ## One spelling for how long
 
@@ -140,21 +161,30 @@ and no exchange adapter supplies that combined answer.
 Trade uses the app's type scale and nothing else. The smallest step it offers
 is `text-xs`, which is 12px, and that is the floor for anything a person reads.
 
-Twenty-nine places used to type a size in by hand — `text-[10px]` nineteen
-times and `text-[11px]` ten — which is why the bottom panel and the right
-panel never quite agreed about how small "small" was, and why no setting could
-ever move them.
+Places that typed a size in by hand, `text-[10px]` and `text-[11px]` mostly, are
+why the bottom panel and the right panel never quite agreed about how small
+"small" was, and why no setting could ever move them. Forty-four more were
+found on 22 Dec 2026, in Bots, recipes, backtests, bot runs and the Trade
+dashboard's panels, and went to `text-xs`.
 
-**Two exceptions, both marks rather than words:**
+**Three exceptions that are marks rather than words:**
 
 - The letter inside a market's fallback circle (`market-icon.tsx`). One letter
   has to sit inside a 16px circle standing in for a coin's logo, and 12px fills
   it edge to edge.
 - The count tucked into the corner of the Indicators button on a phone
   (`indicators-menu.tsx`). At 12px it lands on top of the icon it is marking.
+- The same kind of count on a Filter button (`counted-filter-popover.tsx`).
 
-Both are commented where they sit. Nothing else in `src/components/trade` types
-a size in by hand.
+**Four sizes Tyler asked for by name, which stay:**
+
+- The right panel's Buys and sells table at 10.8px (11 Nov 2026: "Maybe try
+  resize the font by 10%").
+- The PnL Graph's badge on a phone at 10px (23 Nov 2026: "reduce the size of
+  this on mobile by 20%"), and its row of figures at 11.2px (23 Sep 2026).
+- The "% away" under a Manual order's price at 10px (14 Sep 2026).
+
+Nothing else in Trade's own components types a size under 12px by hand.
 
 **The chart's own labels are not on this scale** and are not meant to be. They
 are drawn into the canvas or positioned as SVG by chart geometry

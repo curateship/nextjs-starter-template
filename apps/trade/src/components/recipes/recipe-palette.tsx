@@ -53,7 +53,7 @@ export function RecipePalette({
             <section key={group.label} aria-labelledby={`recipe-palette-${group.label}`}>
               <h2
                 id={`recipe-palette-${group.label}`}
-                className="mb-2 px-[9px] text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+                className="mb-2 px-[9px] text-xs font-semibold tracking-wide text-muted-foreground uppercase"
               >
                 {group.label}
               </h2>
@@ -122,7 +122,7 @@ function StepCard({
         </span>
         <span className="grid min-w-0 flex-1">
           <span className="truncate text-xs font-medium">{item.name}</span>
-          <span className="truncate text-[10px] leading-4 text-muted-foreground">
+          <span className="truncate text-xs leading-4 text-muted-foreground">
             {placed ? "On the canvas" : item.description}
           </span>
         </span>

@@ -752,7 +752,7 @@ export default function TradeMarketsFields({
 
         {folderMode ? (
           foldersError ? null : folders === null ? (
-            <LoadingRow label="Loading folders…" />
+            <LoadingRow label="Reading your folders" />
           ) : (
             <div className="grid gap-1.5">
               <FieldLabel
@@ -797,7 +797,7 @@ export default function TradeMarketsFields({
         ) : null}
 
         {!folderMode && markets === null && !error ? (
-          <LoadingRow label="Loading the market list…" />
+          <LoadingRow label="Reading the market list" />
         ) : null}
 
         {!folderMode && markets !== null ? (
@@ -924,7 +924,7 @@ export default function TradeMarketsFields({
                     ? `Select the busiest ${allowed.toLocaleString()} of ${visible.length.toLocaleString()} shown`
                     : `Select all ${visible.length.toLocaleString()} shown`}
                 </span>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   24h volume
                 </span>
               </div>
@@ -1066,12 +1066,12 @@ const CoinRow = React.memo(function CoinRow({
         {note ? (
           // Wraps rather than truncates: a stock on three venues is a
           // sentence, and cutting it mid-word hides which venue was cut.
-          <span className="block text-[10px] leading-tight text-muted-foreground">
+          <span className="block text-xs leading-tight text-muted-foreground">
             {note}
           </span>
         ) : null}
       </span>
-      <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
+      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
         {formatCompactUsd(volume24hUsd)} a day
       </span>
     </label>

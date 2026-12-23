@@ -401,7 +401,7 @@ export function IntervalPicker({
                   variant="ghost"
                   size="icon-sm"
                   aria-label="Candle interval"
-                  className="h-7 rounded-md hover:bg-background/70"
+                  className="rounded-md hover:bg-background/70"
                 >
                   <ChevronDownIcon className="size-3.5" />
                 </Button>
@@ -1523,7 +1523,7 @@ export function ChartPanel({
           (slFollowed && !same(brackets.slPx, ladder.plan.aimedSlPx))
         ) {
           toast.info(
-            "That line is yours now — it no longer follows the ladder's rule."
+            "That line is yours now. It no longer follows the ladder's rule."
           )
         }
       }
@@ -1738,7 +1738,7 @@ export function ChartPanel({
       return {
         // Just the count in the bar; the words live on hover.
         text: `${waiting}`,
-        hint: `DCA ladder — ${waiting} ${
+        hint: `DCA ladder: ${waiting} ${
           waiting === 1 ? "rung" : "rungs"
         } still waiting to buy. The gear changes its settings; the × stops it buying deeper.`,
         onSettings: (anchor: Element) => {
@@ -2538,7 +2538,7 @@ export function ChartPanel({
       {!current || waitingForBorrowedBars ? (
         <div
           role="status"
-          aria-label="Loading candles"
+          aria-label="Reading candles"
           className="h-full min-h-0 w-full bg-muted/30 motion-safe:animate-pulse motion-reduce:bg-muted/20"
         />
       ) : current.error ? (
@@ -2562,7 +2562,7 @@ export function ChartPanel({
           {options.volume &&
           olderBars?.key === wanted &&
           olderBars.volumeNote ? (
-            <span className="pointer-events-none absolute bottom-1 left-1 z-10 text-[10px] text-muted-foreground">
+            <span className="pointer-events-none absolute bottom-1 left-1 z-10 text-xs text-muted-foreground">
               {olderBars.volumeNote}
             </span>
           ) : null}

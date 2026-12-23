@@ -273,7 +273,7 @@ export const DCA_TP_MODE_HINTS: Record<DcaTpMode, string> = {
   average:
     "The exit sits the chosen percent above the average buy price, and is re-aimed after every fill.",
   prevRung:
-    "Each buy sells at the price of the buy above it — the first at the clicked price itself.",
+    "Each buy sells at the price of the buy above it, and the first at the clicked price itself.",
   nearestRung:
     "One sell for everything at the rung above the deepest buy; it slides deeper as more rungs fill.",
   firstRung:

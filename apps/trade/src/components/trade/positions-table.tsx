@@ -21,6 +21,7 @@ import {
 import { MarketIcon } from "@/components/trade/market-icon"
 import { TradeBadge, type TradeBadgeTone } from "@/components/trade/trade-badge"
 import { TradeTable, type ColumnSpec } from "@/components/trade/trade-table"
+import { useRememberedTableSort } from "@/components/trade/use-remembered-table-sort"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DisabledReason } from "@/components/ui/disabled-reason"
@@ -148,6 +149,20 @@ type PositionColumn =
   | "slippage"
   | "unrealized"
 
+/** Every column Positions sorts by, for the sort this browser remembers. */
+const POSITION_SORTS: readonly PositionColumn[] = [
+  "market",
+  "type",
+  "value",
+  "margin",
+  "liquidation",
+  "projected",
+  "ifStopped",
+  "fees",
+  "slippage",
+  "unrealized",
+]
+
 const POSITION_COLUMNS: ColumnSpec<PositionColumn>[] = [
   { key: "market", label: "Market" },
   { key: "type", label: "Type" },
@@ -163,6 +178,18 @@ const POSITION_COLUMNS: ColumnSpec<PositionColumn>[] = [
 
 type OrderColumn =
   "market" | "wallet" | "side" | "price" | "distance" | "size" | "value" | "leverage"
+
+/** Every column Open orders sorts by, for the sort this browser remembers. */
+const ORDER_SORTS: readonly OrderColumn[] = [
+  "market",
+  "wallet",
+  "side",
+  "price",
+  "distance",
+  "size",
+  "value",
+  "leverage",
+]
 
 const ORDER_COLUMNS: ColumnSpec<OrderColumn>[] = [
   { key: "market", label: "Market" },
@@ -238,14 +265,14 @@ function CopyNoteRow({
         onSelect={onSelectMarket ? () => onSelectMarket(note.marketKey) : undefined}
       />
       <WalletCell wallet={wallet} />
-      <Cell className="text-muted-foreground">&mdash;</Cell>
+      <Cell className="text-muted-foreground">-</Cell>
       <Cell className="text-muted-foreground">
         {formatDateTime(new Date(note.at))}
       </Cell>
-      <Cell>&mdash;</Cell>
-      <Cell>&mdash;</Cell>
-      <Cell>&mdash;</Cell>
-      <Cell>&mdash;</Cell>
+      <Cell>-</Cell>
+      <Cell>-</Cell>
+      <Cell>-</Cell>
+      <Cell>-</Cell>
       <Cell>
         <TradeBadge tone="alarm">
           {note.traderHandle ? `Copy of @${note.traderHandle} skipped` : "Copy skipped"}
@@ -321,7 +348,7 @@ function SlippageCell({ value }: { value: number | null }) {
   return (
     <Cell>
       {value === null ? (
-        <span className="text-muted-foreground">&mdash;</span>
+        <span className="text-muted-foreground">-</span>
       ) : (
         <PnlAmount className={moneyTone(value)}>{formatSignedUsd(value)}</PnlAmount>
       )}
@@ -374,7 +401,7 @@ function TotalsFooter<Key extends string>({
           return (
             <Cell key={key} className={cn("font-medium", value != null && signed.includes(key) ? moneyTone(value) : undefined, value != null && signed.includes(key) ? hiddenPnl : undefined)}>
               {customCells[key] ?? (value === undefined ? null : value === null ? (
-                <span title="A complete total is unavailable because a row has no value.">—</span>
+                <span title="A complete total is unavailable because a row has no value.">-</span>
               ) : signed.includes(key) ? formatSignedUsd(value) : formatUsd(value))}
             </Cell>
           )
@@ -387,7 +414,7 @@ function TotalsFooter<Key extends string>({
 
 function TotalMoney({ value, fee = false }: { value: number | null; fee?: boolean }) {
   return value === null ? (
-    <span title="A complete total is unavailable because a row is missing data or has incomplete fees.">—</span>
+    <span title="A complete total is unavailable because a row is missing data or has incomplete fees.">-</span>
   ) : (
     <PnlAmount className={fee ? "text-muted-foreground" : moneyTone(value)}>
       {fee ? formatFeeUsd(value) : formatSignedUsd(value)}
@@ -621,14 +648,14 @@ function PositionRow({
       </Cell>
       <Cell>
         {position.owned ? (
-          <span className="text-muted-foreground">—</span>
+          <span className="text-muted-foreground">-</span>
         ) : (
           formatUsd(margin)
         )}
       </Cell>
       <Cell>
         {away === null ? (
-          <span className="text-muted-foreground">—</span>
+          <span className="text-muted-foreground">-</span>
         ) : (
           <span
             className={cn(
@@ -650,13 +677,13 @@ function PositionRow({
               with a made-up figure. */}
           <PnlAmount className={MADE_MONEY}>
             {targetsProfit(position) === null
-              ? "—"
+              ? "-"
               : `${position.targets.length > 1 ? `${position.targets.length} · ` : ""}${formatSignedUsd(targetsProfit(position) ?? 0)}`}
           </PnlAmount>
           <span className="text-muted-foreground">/</span>
           <PnlAmount className={LOST_MONEY}>
             {position.slPx === null
-              ? "—"
+              ? "-"
               : formatSignedUsd(projectedProfit(position, position.slPx))}
           </PnlAmount>
         </span>
@@ -666,7 +693,7 @@ function PositionRow({
             do to the money. A stop already on the good side of the price
             banks a gain, and says so in the same column. */}
         {ifStopped === null ? (
-          <span className="text-muted-foreground">—</span>
+          <span className="text-muted-foreground">-</span>
         ) : (
           <PnlAmount className={cn("font-medium", moneyTone(ifStopped))}>
             {formatSignedUsd(ifStopped)}
@@ -681,7 +708,7 @@ function PositionRow({
         {!position.live ? (
           formatFeeUsd(position.feesPaid)
         ) : fees === null ? (
-          <span>—</span>
+          <span>-</span>
         ) : (
           <span className="inline-flex items-center gap-1">
             {formatFeeUsd(fees.paid)}
@@ -701,7 +728,7 @@ function PositionRow({
       <Cell>
         {entryUnknown || unpriced ? (
           // No entry price to measure from, or no price to measure to.
-          <span className="text-muted-foreground">—</span>
+          <span className="text-muted-foreground">-</span>
         ) : (
           <>
             <PnlAmount className={cn("font-medium", moneyTone(profit))}>
@@ -933,7 +960,9 @@ export function PositionsTable({
   // Money columns start biggest-first, which is the order anybody scanning a
   // list of positions actually wants. If stopped starts with the biggest loss
   // first, because that column exists to find the trade that hurts most.
-  const { sort, direction, toggleSort } = useTableSort<PositionColumn>(
+  const { sort, direction, toggleSort } = useRememberedTableSort<PositionColumn>(
+    "positions",
+    POSITION_SORTS,
     "unrealized",
     "desc",
     (column) =>
@@ -1190,7 +1219,9 @@ export function OpenOrdersTable({
    */
   onResume: (order: TradeOrder) => Promise<boolean>
 }) {
-  const { sort, direction, toggleSort } = useTableSort<OrderColumn>(
+  const { sort, direction, toggleSort } = useRememberedTableSort<OrderColumn>(
+    "open-orders",
+    ORDER_SORTS,
     "price",
     "desc",
     (column) =>
@@ -1290,7 +1321,7 @@ export function OpenOrdersTable({
           <Cell className="text-muted-foreground">
             {/* A real order rides the account's leverage setting, which is
                   not the order's to say — a dash beats a made-up number. */}
-            {order.live ? "—" : `${order.leverage}×`}
+            {order.live ? "-" : `${order.leverage}×`}
           </Cell>
           {/* Named so a click on a DISABLED cancel — whose button lets the
                 click fall through — does not read as a click on the row. */}
@@ -1384,7 +1415,7 @@ function historyValue(history: UnmatchedTradeHistory): number | null {
 }
 
 function UsdOrDash({ value }: { value: number | null }) {
-  return value === null ? <>&mdash;</> : <>{formatUsd(value)}</>
+  return value === null ? <>-</> : <>{formatUsd(value)}</>
 }
 
 /**
@@ -1794,7 +1825,7 @@ export function TradesTable({
                   {row.history.position.szi > 0 ? "Long" : "Short"}
                 </TradeBadge>
               ) : (
-                <span className="text-muted-foreground">&mdash;</span>
+                <span className="text-muted-foreground">-</span>
               )}
             </Cell>
             {/* When it really opened is not known; the oldest saved fill is
@@ -1803,14 +1834,14 @@ export function TradesTable({
               First saved {formatDateTime(new Date(row.history.firstAt))}
             </Cell>
             <Cell className="text-muted-foreground">
-              {row.history.open ? "Still open" : <>&mdash;</>}
+              {row.history.open ? "Still open" : <>-</>}
             </Cell>
             <Cell>
               <UsdOrDash value={historyValue(row.history)} />
             </Cell>
-            <Cell>&mdash;</Cell>
+            <Cell>-</Cell>
             {/* An incomplete history's fills are not a whole trade. */}
-            <Cell>&mdash;</Cell>
+            <Cell>-</Cell>
             <Cell>
               <span className="inline-flex items-center gap-1.5">
                 <TradeBadge tone="alarm">
@@ -1875,7 +1906,8 @@ export function TradesTable({
                     disabled={olderBusy}
                     onClick={onLoadOlder}
                   >
-                    {olderBusy ? "Reading older trades…" : "Show older"}
+                    {olderBusy ? <Loader2Icon className="animate-spin" /> : null}
+                    Show older
                   </Button>
                 )}
               </td>

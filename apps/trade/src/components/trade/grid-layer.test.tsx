@@ -342,7 +342,7 @@ describe("the grid stop-loss line", () => {
         () => null
       )
     )
-    expect(html).toContain("SL —")
+    expect(html).toContain("SL -")
   })
 
   it("drags the stop from the line away from its label", async () => {

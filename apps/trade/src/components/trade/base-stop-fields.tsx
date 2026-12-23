@@ -70,8 +70,8 @@ export function BaseStopFields({
             htmlFor="base-stop-on"
             hint={
               short
-                ? `The stop moves onto the ${BASE_STOP_INTERVAL} resistance once one confirms above your short. Until then the percent above stands — 100 means no stop before it.`
-                : `The stop moves onto the ${BASE_STOP_INTERVAL} base once one confirms below your buy. Until then the percent above stands — 100 means no stop before it.`
+                ? `The stop moves onto the ${BASE_STOP_INTERVAL} resistance once one confirms above your short. Until then the percent above stands. 100 means no stop before it.`
+                : `The stop moves onto the ${BASE_STOP_INTERVAL} base once one confirms below your buy. Until then the percent above stands. 100 means no stop before it.`
             }
           >
             {short ? "Stop above resistance" : "Stop under the base"}

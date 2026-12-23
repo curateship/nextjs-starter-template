@@ -148,7 +148,7 @@ function FlattenWording({
     <>
       {held} and {waiting}.{" "}
       {working.length > 0
-        ? "The ladders and grids are called off first and lose their plan — what they bought stays, with its stop under it. Then each"
+        ? "The ladders and grids are called off first and lose their plan. What they bought stays, with its stop under it. Then each"
         : "Each"}{" "}
       position is sold with a limit that follows the price and never pays the
       spread, so it fills when the market comes to it rather than straight away.{" "}
@@ -156,7 +156,7 @@ function FlattenWording({
         ? "This is real money, and it cannot be undone. "
         : "This cannot be undone. "}
       {working.length > 0
-        ? "If a ladder will not come off, nothing is sold and the refusal is named — selling under a live ladder would only buy the coin back a minute later."
+        ? "If a ladder will not come off, nothing is sold and the refusal is named. Selling under a live ladder would only buy the coin back a minute later."
         : ""}
     </>
   )

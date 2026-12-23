@@ -108,6 +108,51 @@ const EMA_ROWS = [
   { show: "show200", period: "period200", color: "color200" },
 ] as const
 
+/** A whole number of candles from 1 to 1,000, or null for anything else. */
+function readEmaPeriod(text: string): number | null {
+  if (text.trim() === "") return null
+  const next = Number(text)
+  return Number.isInteger(next) && next >= 1 && next <= 1_000 ? next : null
+}
+
+/**
+ * One EMA line's period. The box holds whatever is typed, so "9" can be
+ * deleted before "21" goes in. Only a whole number from 1 to 1,000 reaches
+ * the line, and leaving the box with anything else puts the saved one back.
+ */
+export function EmaPeriodInput({
+  value,
+  disabled,
+  onCommit,
+}: {
+  value: number
+  disabled: boolean
+  onCommit: (period: number) => void
+}) {
+  // Null while the box is not being typed in, so it shows the saved period.
+  const [typed, setTyped] = React.useState<string | null>(null)
+  return (
+    <Input
+      aria-label={`EMA ${value} candle period`}
+      aria-invalid={
+        (typed !== null && readEmaPeriod(typed) === null) || undefined
+      }
+      type="number"
+      inputMode="numeric"
+      min={1}
+      max={1_000}
+      value={typed ?? value}
+      disabled={disabled}
+      onChange={(event) => {
+        setTyped(event.target.value)
+        const next = readEmaPeriod(event.target.value)
+        if (next !== null) onCommit(next)
+      }}
+      onBlur={() => setTyped(null)}
+    />
+  )
+}
+
 function EmaSettingsCards({
   draft,
   onSet,
@@ -161,19 +206,10 @@ function EmaSettingsCards({
                     <span className="truncate">EMA {value}</span>
                   </label>
                 </div>
-                <Input
-                  aria-label={`EMA ${value} candle period`}
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={1_000}
+                <EmaPeriodInput
                   value={value}
                   disabled={!shown}
-                  onChange={(event) => {
-                    const next = Number(event.target.value)
-                    if (Number.isInteger(next) && next >= 1 && next <= 1_000)
-                      onSet(row.period, next)
-                  }}
+                  onCommit={(next) => onSet(row.period, next)}
                 />
                 <div className="flex min-w-0 items-center gap-1 sm:gap-2">
                   <ColorSwatch

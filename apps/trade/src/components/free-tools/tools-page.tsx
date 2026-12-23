@@ -47,7 +47,7 @@ export function ToolsPage({
           <DashboardToolbarSearch
             name="tool-search"
             aria-label="Search free tools"
-            placeholder="Search tools…"
+            placeholder="Search tools"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />

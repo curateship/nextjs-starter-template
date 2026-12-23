@@ -244,7 +244,7 @@ function ClearDrawingsCard() {
         ]
           .filter(Boolean)
           .join(" ")}
-        confirmLabel="Delete them"
+        confirmLabel="Clear from every market"
         onConfirm={() => void clear()}
       />
     </Card>

@@ -114,7 +114,7 @@ export function FlowRunControls({
             "The bot stops looking for coins and calls off the orders that have not bought anything. Coins already held keep their stops and targets. Use Pause to leave every order where it is."
           )
         }
-        confirmLabel={confirm === "restart" ? "Run again" : "Stop it"}
+        confirmLabel={confirm === "restart" ? "Run again" : "Stop bot"}
         destructive={false}
         loading={busy}
         onConfirm={() =>

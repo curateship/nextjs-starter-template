@@ -62,7 +62,7 @@ export function TestnetStrip() {
       )}
     >
       <span className="min-w-0 flex-1 text-xs font-medium">
-        Testnet — practice network, pretend money.
+        Testnet: practice network, pretend money.
       </span>
       {/* The way back, also available in the market header.
 
@@ -164,7 +164,7 @@ export const MarketRowLine = React.memo(function MarketRowLine({
                 )
           )}
         >
-          {change24h === null ? "—" : formatChange(change24h)}
+          {change24h === null ? "-" : formatChange(change24h)}
         </span>
       </span>
     </button>

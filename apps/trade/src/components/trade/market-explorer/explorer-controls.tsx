@@ -221,7 +221,7 @@ export function ExplorerControls({
         <DashboardToolbarControls>
           <DashboardToolbarSearch
             aria-label="Search markets"
-            placeholder="Search markets…"
+            placeholder="Search markets"
             value={view.search}
             maxLength={120}
             onChange={(event) => update({ search: event.target.value })}

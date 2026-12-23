@@ -16,7 +16,9 @@ both reading "BTC" have to be told apart. A ticker already holding a colon keeps
 what it has, since the exchange has spelled the book into the name itself.
 
 Clicking a row opens that exchange's chart screen with the market already
-selected. Holding cmd, ctrl, shift or alt opens it in another tab instead, the
+selected. It moves there inside the app, with no reload of the page, from the
+Trade dashboard and from any other dashboard, so the browser's Back button
+returns to the market before. Holding cmd, ctrl, shift or alt opens it in another tab instead, the
 way any other link on the page does. A venue with no chart screen yet is still
 listed, dimmed, with a hover saying why, rather than left out of the answer.
 
@@ -77,6 +79,13 @@ The field is a combobox. Down and Up move through the rows, Enter opens the
 highlighted one, Escape shuts the panel. Moving the mouse over a row highlights
 it, so the keyboard and the mouse never disagree about which row Enter would
 open.
+
+Typing `/` anywhere puts the cursor in the field. Where the header shows only
+the magnifier, `/` opens the search panel with the cursor in its field, and
+the magnifier's tooltip says "Search markets, or type /". The key does
+nothing while the cursor is in a box, a note or a dropdown, or while a window
+or menu is open, so a slash typed into a note still opens the note's own menu
+and a slash in an order box is still a slash.
 
 ## Where it lives
 

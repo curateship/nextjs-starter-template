@@ -433,7 +433,7 @@ async function confirmLighterOrder(
     }
     if (inactive.status === "canceled-post-only") {
       throw new Error(
-        "LIVE_ORDER_REFUSED:Lighter cancelled the order rather than let it take the market — post-only may only rest. Nothing was kept."
+        "LIVE_ORDER_REFUSED:Lighter cancelled the order rather than let it take the market. Post-only may only rest. Nothing was kept."
       )
     }
     throw new Error(
@@ -447,7 +447,7 @@ async function confirmLighterOrder(
   // thrown away and the next order asks Lighter where the sequence really is.
   forgetLighterNonce(network, where.accountIndex, where.apiKeyIndex)
   throw new Error(
-    "LIVE_ORDER_REFUSED:Lighter never kept the order — the transaction was accepted and produced nothing. Nothing was kept."
+    "LIVE_ORDER_REFUSED:Lighter never kept the order. The transaction was accepted and produced nothing. Nothing was kept."
   )
 }
 

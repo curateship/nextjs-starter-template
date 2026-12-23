@@ -97,7 +97,7 @@ export function LiquidationWarningSettings({
         <p className="text-sm text-muted-foreground">
           {loadFailed
             ? "The liquidation warning could not be loaded."
-            : "Loading liquidation warning…"}
+            : "Reading the liquidation warning"}
         </p>
         {loadFailed ? (
           <Button

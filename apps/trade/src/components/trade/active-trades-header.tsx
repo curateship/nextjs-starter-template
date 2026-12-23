@@ -53,7 +53,7 @@ function ActiveTradesHeaderContent() {
             <Loader2Icon className="size-3.5 animate-spin" />
           )}
           <span className="font-mono text-xs tabular-nums">
-            {figures?.value ?? "—"}
+            {figures?.value ?? "-"}
           </span>
           <span
             className={cn(
@@ -62,7 +62,7 @@ function ActiveTradesHeaderContent() {
               hiddenPnl
             )}
           >
-            {figures?.profit ?? "—"}
+            {figures?.profit ?? "-"}
           </span>
         </Button>
       </PopoverTrigger>

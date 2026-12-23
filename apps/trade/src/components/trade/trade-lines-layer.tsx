@@ -499,7 +499,7 @@ export const TradeLinesLayer = React.memo(function TradeLinesLayer({
     if (liq !== null) {
       const liquidationResult = resultAfterFees(liq)
       const liquidationText =
-        liquidationResult === null ? "—" : formatSignedUsd(liquidationResult)
+        liquidationResult === null ? "-" : formatSignedUsd(liquidationResult)
       lines.push({
         id: `liq:${position.id}`,
         kind: "liquidation",
@@ -566,7 +566,7 @@ export const TradeLinesLayer = React.memo(function TradeLinesLayer({
         label: (at) => {
           const result = resultAfterFees(at)
           return `Stop Loss ${
-            result === null ? "—" : formatSignedUsd(result)
+            result === null ? "-" : formatSignedUsd(result)
           }${tag}`
         },
         hint:

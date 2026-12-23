@@ -17,7 +17,8 @@ panel design, 7 Nov 2026, `dashboard-blocks.md`).
   standard dashboard heading font, height and spacing. Result rows use the same
   36px height, 12px side gutter and ticker font as other workspace market rows.
   Its right-hand cog opens account settings.
-  Save changes persists the settings. Closing untouched settings needs no confirmation. Older saved settings receive defaults for new fields before changes are compared. Cancel offers to discard only actual unsaved edits.
+  Each change saves itself, which is the UI standard's rule for every settings surface (Tyler, 9 Oct 2026, about Pomoder's settings page: "it has to be auto save."). There is no Save changes button and no question about discarding edits: the window ends with one Done button, and Done or Escape saves anything typed a moment before. A tick or a dropdown saves at once and a typed number saves a moment after the typing stops. A number that is not valid yet stays in its box, marked red, with a line saying the range and the value the scanner keeps using until then; leaving the box puts the saved number back. A save the server refuses puts the last saved settings back in the window and says so. Older saved settings receive defaults for new fields.
+  One exchange always stays ticked, as one direction does: the last ticked box is greyed and says "One exchange has to stay ticked. Tick another one first."
 - Rows show ticker, time since qualifying, and signed candle price change.
   Gains use the chart's green; losses use its red. The percentage is captured at detection and remains unchanged. Zero is neutral and missing
   candle measurements show a dash. Panel rows and the cog have no hover tooltips. Screen-reader labels retain measurement details.
@@ -114,8 +115,9 @@ migration `0177_trade_market_scanner.sql`. Discovery preferences are independent
 ## Testing the dashboard
 
 1. Open a protocol chart and find the Scanner block on the left page.
-2. Open the cog with the mouse and keyboard. Change thresholds and save, then
-   reload. Settings should persist. Cancel and discard should retain saved values.
+2. Open the cog with the mouse and keyboard. Change a threshold, click Done,
+   then reload. The change should still be there with no Save click. Clear a
+   number box and leave it: the saved number should come back.
 3. Select a supported exchange and wait for volume history to warm up.
    Lower the volume multiple and dollar minimum to make matches easier to see.
 4. Compare a row's details with its chosen candle timeframe. Follow a row and
@@ -136,8 +138,11 @@ A Playwright run rendered the real components with controlled data. Keyboard
 opening, saving and reopening settings, and selecting the exact market passed.
 No page errors occurred. The modal measured 768px wide on a 1440px viewport and
 390px wide on a 390px viewport, with no horizontal overflow in either theme.
-Component tests additionally verify invalid values, cancel/discard, save failures,
-focus return, row signs and unavailable values. The real sign-in attempt failed,
+Component tests additionally verify invalid values, a change saving itself,
+Done saving what was just typed, a refused save putting the saved settings
+back, the last ticked exchange, focus return, row signs and unavailable values.
+That Playwright run was of the window while it still had Save changes; the
+autosaving window has not been through a browser yet. The real sign-in attempt failed,
 so the authenticated dashboard and live exchanges were not verified end to end.
 
 The added price rule and retained-result behavior have focused tests for the 5%

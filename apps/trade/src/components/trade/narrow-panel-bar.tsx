@@ -88,7 +88,7 @@ export function NarrowPanelBar({
             <Icon className="size-4 shrink-0" aria-hidden />
             <span className="max-w-full truncate">{label}</span>
             {count !== undefined ? (
-              <span className="absolute top-1 right-1.5 rounded-md bg-muted px-1 text-[0.625rem] leading-4 text-muted-foreground tabular-nums">
+              <span className="absolute top-1 right-1.5 rounded-md bg-muted px-1 text-xs leading-4 text-muted-foreground tabular-nums">
                 {count}
               </span>
             ) : null}

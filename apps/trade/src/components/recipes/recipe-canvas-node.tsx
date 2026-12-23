@@ -108,7 +108,7 @@ export function RecipeCanvasNode({
             ) : null}
           </span>
           <span
-            className="mt-0.5 line-clamp-2 text-[10px] leading-4 text-muted-foreground"
+            className="mt-0.5 line-clamp-2 text-xs leading-4 text-muted-foreground"
             title={recipeNodeDescription(node)}
           >
             {recipeNodeDescription(node)}
@@ -145,7 +145,7 @@ export function RecipeCanvasNode({
           <React.Fragment key={port.id}>
             <span
               aria-hidden="true"
-              className="absolute right-4 text-[9px] font-semibold tracking-wide text-muted-foreground uppercase"
+              className="absolute right-4 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
               style={{ top: centerY - 6 }}
             >
               {port.label}

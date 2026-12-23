@@ -78,7 +78,7 @@ describe("a refusal that carries its own figures", () => {
   it("hands back both prices when margin out would pass the stop", () => {
     const said = getLiveErrorMessage(
       new Error(
-        "LIVE_MARGIN_PAST_STOP:Taking that out moves the liquidation price to about $92.00, which the market reaches before the stop at $90.00 — the exchange would take the trade before the stop could. Take out less, or move the stop first."
+        "LIVE_MARGIN_PAST_STOP:Taking that out moves the liquidation price to about $92.00, which the market reaches before the stop at $90.00. The exchange would take the trade before the stop could. Take out less, or move the stop first."
       )
     )
     expect(said).toContain("$92.00")

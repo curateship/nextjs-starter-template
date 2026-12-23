@@ -104,7 +104,11 @@ describe("Markets table", () => {
     await draw(Array.from({ length: 3000 }, (_, index) => row(index)))
     expect(host.querySelectorAll("tbody tr").length).toBeLessThan(50)
     expect(host.querySelector("tbody a")?.textContent).toBe("COIN2999")
-    expect(host.textContent).toContain("—")
+    expect(
+      [...host.querySelectorAll("tbody td")].some(
+        (cell) => cell.textContent === "-"
+      )
+    ).toBe(true)
     expect(
       host.querySelector(
         'a[href="/trade?market=aster%3Amainnet%3ACOIN2999"]'
@@ -278,6 +282,14 @@ it("pins selected markets ahead of the sort and lets the same selection unpin th
       .querySelector<HTMLButtonElement>('[aria-label="Select COIN1 on Aster"]')!
       .click()
   )
+  // The bar counts the ticks. Nothing ticked is pinned yet, so Unpin selected
+  // is greyed inside a wrapper the keyboard can reach for the reason.
+  expect(host.textContent).toContain("1 selected")
+  const unpin = [...host.querySelectorAll("button")].find(
+    (button) => button.textContent === "Unpin selected"
+  )!
+  expect(unpin.disabled).toBe(true)
+  expect(unpin.parentElement?.tabIndex).toBe(0)
   await act(async () =>
     [...host.querySelectorAll("button")]
       .find((button) => button.textContent === "Pin selected")!
@@ -301,6 +313,20 @@ it("pins selected markets ahead of the sort and lets the same selection unpin th
       .click()
   )
   expect(changeView.mock.calls.at(-1)![0].pins).toEqual([])
+
+  // Clear unticks every row, and the bar goes with them.
+  await act(async () =>
+    host
+      .querySelector<HTMLButtonElement>('[aria-label="Select COIN1 on Aster"]')!
+      .click()
+  )
+  expect(host.textContent).toContain("1 selected")
+  await act(async () =>
+    [...host.querySelectorAll("button")]
+      .find((button) => button.textContent === "Clear")!
+      .click()
+  )
+  expect(host.textContent).not.toContain("selected")
 })
 
 it("shows both wallet sizes and leaves missing funding at the end of either sort", async () => {

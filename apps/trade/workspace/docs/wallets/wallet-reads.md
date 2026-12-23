@@ -1,6 +1,9 @@
 # Wallet figures — who is asked, how often, and what a miss means
 
-The wallet details window shows Free, In trades, Margin used, Nearest position,
+The wallet details window shows the wallet's address, shortened, with a Copy
+button beside it that copies the whole address and reads "Copied" for two
+seconds. A wallet with no address has no Copy button. Under it the window shows
+Free, In trades, Margin used, Nearest position,
 Open profit, Settled, and Made or lost. The exchange supplies the account and
 open-position figures.
 Settled comes from its recorded fills since midnight on the start day,

@@ -155,7 +155,7 @@ async function fetchRange(
     if (rows.length < PAGE_LIMIT) break
     if (byTime.size >= MAX_BARS_PER_FETCH) {
       throw new Error(
-        `Binance klines ${symbol} ${interval}: passed ${MAX_BARS_PER_FETCH} bars — refusing to silently truncate history.`
+        `Binance klines ${symbol} ${interval}: passed ${MAX_BARS_PER_FETCH} bars. Refusing to silently truncate history.`
       )
     }
     // A page that fails to advance the cursor would loop forever.

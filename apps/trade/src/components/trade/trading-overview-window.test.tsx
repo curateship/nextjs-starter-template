@@ -485,10 +485,10 @@ describe("what the widgets say about when they started", () => {
     })
 
     const buy = [...host.querySelectorAll("span")].find(
-      (node) => node.textContent === "BUY"
+      (node) => node.textContent === "Buy"
     )
     const sell = [...host.querySelectorAll("span")].find(
-      (node) => node.textContent === "SELL"
+      (node) => node.textContent === "Sell"
     )
     expect(buy?.className).toContain("bg-emerald-500/10")
     expect(buy?.className).toContain("rounded-md")

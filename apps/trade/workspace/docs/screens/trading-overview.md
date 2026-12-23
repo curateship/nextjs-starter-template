@@ -157,6 +157,9 @@ trade. The ticker cell has a 16px icon, 12px medium symbol, then a compact
 Testnet or Practice badge when the account is pretend. Clicking the symbol or
 anywhere else on the row opens that market on its protocol's chart. A narrow
 screen keeps every column reachable through the table's horizontal scroll.
+A row's side badge reads Buy or Sell, written like Long and Short on every
+other badge, not in capitals.
+
 Trade rows use 10px of vertical padding, 2px more than the bottom Positions
 panel, to give the list a little more air without changing its type size. The
 table opens

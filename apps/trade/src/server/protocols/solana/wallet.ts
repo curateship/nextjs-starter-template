@@ -19,7 +19,7 @@ import { decodeBase58, encodeBase58 } from "@/server/protocols/solana/base58"
  */
 
 const SECRET_SHAPE =
-  "A Solana secret key is the base58 string a wallet app such as Phantom exports — about 88 characters of letters and numbers, no spaces or brackets. A list of numbers in square brackets is the same key written another way and is not accepted here."
+  "A Solana secret key is the base58 string a wallet app such as Phantom exports: about 88 characters of letters and numbers, no spaces or brackets. A list of numbers in square brackets is the same key written another way and is not accepted here."
 
 /**
  * A keypair from whatever was pasted, or null.

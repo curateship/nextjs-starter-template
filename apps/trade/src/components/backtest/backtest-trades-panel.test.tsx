@@ -36,7 +36,7 @@ describe("the backtest trades panel", () => {
       )
     })
 
-    expect(host.textContent).not.toContain("Loading…")
+    expect(host.textContent).not.toContain("Reading the trades")
     expect(showErrorToast).toHaveBeenCalledWith(
       "The BTC candles could not be read.",
       expect.objectContaining({

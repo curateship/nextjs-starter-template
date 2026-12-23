@@ -262,7 +262,7 @@ export default function FlowStatusHeader({
             base, and keeps going whether or not this page is open.
           </>
         }
-        confirmLabel={trades.real ? "Yes, trade real money" : "Run it"}
+        confirmLabel={trades.real ? "Yes, trade real money" : "Run recipe"}
         onConfirm={startNow}
       />
 
@@ -280,7 +280,7 @@ export default function FlowStatusHeader({
             <strong>Pause</strong> instead.
           </>
         }
-        confirmLabel="Stop it"
+        confirmLabel="Stop flow"
         onConfirm={stopNow}
       />
     </>
@@ -341,7 +341,7 @@ export default function FlowStatusHeader({
             {live.walletLabel}
             <span
               className={cn(
-                "rounded-md px-1.5 py-0.5 text-[10px] font-medium",
+                "rounded-md px-1.5 py-0.5 text-xs font-medium",
                 live.stopping ? "bg-muted text-muted-foreground" : "bg-white/20 text-white"
               )}
             >
@@ -404,7 +404,7 @@ export default function FlowStatusHeader({
                 {live.waiting.slice(0, SHOW_AT_MOST).map((one) => (
                   <div
                     key={one.marketKey}
-                    className="flex items-baseline justify-between gap-3 text-[11px]"
+                    className="flex items-baseline justify-between gap-3 text-xs"
                   >
                     <span className="font-medium">{one.coin}</span>
                     <span
@@ -420,7 +420,7 @@ export default function FlowStatusHeader({
                   </div>
                 ))}
                 {live.waiting.length > SHOW_AT_MOST ? (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     and {live.waiting.length - SHOW_AT_MOST} more.
                   </p>
                 ) : null}

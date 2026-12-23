@@ -241,7 +241,7 @@ export function BacktestMarketsPanel({
                       </span>
                       {coin.summary ? null : (
                         <Hint words={coin.skipReason ?? coin.error}>
-                          <span className="block truncate pl-5 text-[10px] text-muted-foreground">
+                          <span className="block truncate pl-5 text-xs text-muted-foreground">
                             {(coin.status === "waiting" ||
                               coin.status === "running") &&
                             coin.progressNote
@@ -259,7 +259,7 @@ export function BacktestMarketsPanel({
                         <Hint
                           words={`${noLadder.bars} ${plural(noLadder.bars, "bar", "bars")}, last on ${formatDate(new Date(noLadder.lastAt))}`}
                         >
-                          <span className="block truncate pl-5 text-[10px] text-muted-foreground">
+                          <span className="block truncate pl-5 text-xs text-muted-foreground">
                             {noLadder.words}
                           </span>
                         </Hint>
@@ -273,13 +273,13 @@ export function BacktestMarketsPanel({
                           </span>
                         </span>
                       ) : (
-                        <span className="text-muted-foreground">—</span>
+                        <span className="text-muted-foreground">-</span>
                       )}
                     </TableCell>
                     <TableCell
                       className={cn("px-1 py-1.5 font-mono text-xs text-muted-foreground tabular-nums", HIDE.dip)}
                     >
-                      {coin.summary ? usd(coin.summary.worstDipUsd) : "—"}
+                      {coin.summary ? usd(coin.summary.worstDipUsd) : "-"}
                     </TableCell>
                     {/* Win carries the count with it — "2/6" already says six
                       trades — so a column repeating the six was a column of
@@ -290,7 +290,7 @@ export function BacktestMarketsPanel({
                       {coin.summary ? (
                         `${coin.summary.won}/${coin.summary.closed}`
                       ) : (
-                        <span className="text-muted-foreground">—</span>
+                        <span className="text-muted-foreground">-</span>
                       )}
                     </TableCell>
                   </TableRow>
@@ -325,7 +325,7 @@ export function BacktestMarketsPanel({
                     would describe a day that never happened. The run's own dip
                     is on the left, measured on the one combined line. */}
                   <TableCell className={cn("px-1 py-2.5 text-xs text-muted-foreground", HIDE.dip)}>
-                    —
+                    -
                   </TableCell>
                   <TableCell className={cn("px-1 py-2.5 font-mono text-xs font-semibold tabular-nums", HIDE.win)}>
                     {wonTotal}/{closedTotal}

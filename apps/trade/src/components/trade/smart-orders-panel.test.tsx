@@ -278,7 +278,7 @@ describe("the Smart orders panel", () => {
     expect(cells[0]).toBe("2 trades")
     expect(cells[1]).toBe("")
     // Nothing in a waiting grid has made or lost anything yet.
-    expect(cells[3]).toBe("—")
+    expect(cells[3]).toBe("-")
   })
 
   it("has no totals row while there is nothing to add up", () => {

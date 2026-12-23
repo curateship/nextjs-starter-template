@@ -277,7 +277,7 @@ function CredentialInputs({
             onChange={(event) => onPassphrase(event.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            The passphrase you set when creating the API key — the exchange
+            The passphrase you set when creating the API key. The exchange
             demands all three values together.
           </p>
         </div>
@@ -366,7 +366,7 @@ export function AddWalletDialog({
           ? "Enter the cash a practice wallet starts with."
           : null
         : !chosen || !form
-          ? "The exchange list has not loaded — close the window and try again."
+          ? "The exchange list has not loaded. Close the window and try again."
           : !new RegExp(form.addressPattern).test(address.trim())
             ? `Enter the ${form.addressLabel.toLowerCase()} the way the exchange shows it.`
             : secret.trim() === ""
@@ -879,7 +879,7 @@ function WalletSettingsWindow({
               </DialogTitle>
               <DialogDescription>
                 {wallet.kind === "paper"
-                  ? "A practice wallet — pretend cash at real prices."
+                  ? "A practice wallet: pretend cash at real prices."
                   : `A real ${venueLabel(wallet.protocol, wallet.network)} account.`}
               </DialogDescription>
             </DialogHeader>
@@ -968,14 +968,20 @@ function WalletSettingsWindow({
                         <div className="grid gap-2">
                           <KeyPermissionNotice wallet={wallet} />
                           <Label>{form?.addressLabel ?? "Account"}</Label>
-                          <p
-                            className="text-sm text-muted-foreground"
-                            title={wallet.address ?? undefined}
-                          >
-                            {wallet.address
-                              ? shortenAddress(wallet.address)
-                              : "—"}
-                          </p>
+                          <div className="flex items-center gap-2">
+                            <p
+                              className="min-w-0 flex-1 text-sm text-muted-foreground"
+                              title={wallet.address ?? undefined}
+                            >
+                              {wallet.address
+                                ? shortenAddress(wallet.address)
+                                : "-"}
+                            </p>
+                            {/* The whole address, not the short one shown. */}
+                            {wallet.address ? (
+                              <CopyButton value={wallet.address} what="address" />
+                            ) : null}
+                          </div>
                         </div>
                         {form ? (
                           <CredentialInputs
@@ -1082,8 +1088,8 @@ function WalletSettingsWindow({
         title={`Delete "${wallet.label}"?`}
         description={
           wallet.kind === "paper"
-            ? "This practice wallet is removed from this app. It only ever held pretend cash — there is nothing anywhere else to change."
-            : "This removes the wallet and its stored key from this app. The account on the exchange itself is untouched — nothing moves and nothing is closed."
+            ? "This practice wallet is removed from this app. It only ever held pretend cash. There is nothing anywhere else to change."
+            : "This removes the wallet and its stored key from this app. The account on the exchange itself is untouched. Nothing moves and nothing is closed."
         }
         confirmLabel="Delete wallet"
         loading={deleting}

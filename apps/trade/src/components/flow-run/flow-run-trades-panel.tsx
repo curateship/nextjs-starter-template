@@ -170,7 +170,7 @@ export function FlowRunTradesPanel({
                     <TableCell column="meta" className="font-medium whitespace-nowrap">
                       {trade.coin}
                       {trade.direction === "short" ? (
-                        <span className="ml-1 text-[10px] text-muted-foreground">
+                        <span className="ml-1 text-xs text-muted-foreground">
                           short
                         </span>
                       ) : null}
@@ -179,21 +179,21 @@ export function FlowRunTradesPanel({
                   {shown("opened") ? (
                     <TableCell column="meta" className="whitespace-nowrap tabular-nums">
                       {formatDateTime(new Date(trade.openedAt))}
-                      <span className="block text-[10px] text-muted-foreground">
+                      <span className="block text-xs text-muted-foreground">
                         {formatPrice(trade.entryPx)}
                       </span>
                     </TableCell>
                   ) : null}
                   <TableCell column="meta" className="whitespace-nowrap tabular-nums">
                     {formatDateTime(new Date(trade.closedAt))}
-                    <span className="block text-[10px] text-muted-foreground">
+                    <span className="block text-xs text-muted-foreground">
                       {formatPrice(trade.exitPx)}
                     </span>
                   </TableCell>
                   {shown("ended") ? (
                     <TableCell column="meta" className="whitespace-nowrap">
                       {tradeEndingLabel(trade)}
-                      <span className="block text-[10px] text-muted-foreground">
+                      <span className="block text-xs text-muted-foreground">
                         held {formatDuration(trade.heldMs)}
                       </span>
                     </TableCell>

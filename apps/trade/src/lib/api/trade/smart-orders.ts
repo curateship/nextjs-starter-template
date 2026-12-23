@@ -1000,7 +1000,7 @@ const baseSmartOrderErrorMessage = withLinkedGridStopMessage(createErrorMessage(
     TRADE_ORDER_RATE_LIMITED:
       "The app is sending orders too fast. Try again in a moment.",
     PAPER_WALLET_NOT_FOUND:
-      "That wallet is not there any more — it may have been deleted in another tab.",
+      "That wallet is not there any more. It may have been deleted in another tab.",
     PAPER_WALLET_KIND: "Only a practice wallet trades this way.",
     WALLET_INACTIVE: "Make this wallet active before placing a Smart order.",
     LIVE_WALLET_KEY:
@@ -1013,7 +1013,7 @@ const baseSmartOrderErrorMessage = withLinkedGridStopMessage(createErrorMessage(
     LIVE_ENGINE_DCA_MARKET_FIRST_OLD:
       "The trading engine has not been updated for an immediate DCA buy, so nothing was placed. Deploy the web app and trading engine together, then try again.",
     EXCHANGE_BUSY:
-      "The exchange is asking us to slow down, so it would not give a price. Nothing was placed. Try again in a minute — it clears on its own.",
+      "The exchange is asking us to slow down, so it would not give a price. Nothing was placed. Try again in a minute. It clears on its own.",
     LIVE_MAINNET_OFF:
       "Real-money trading is switched off. Turn it on in Settings before placing a live Smart order.",
     LIVE_ORDER_GONE:
@@ -1033,21 +1033,21 @@ const baseSmartOrderErrorMessage = withLinkedGridStopMessage(createErrorMessage(
     PAPER_ORDER_LIMIT:
       "That many rungs would pass the fifty-order cap. Cancel some orders or use fewer rungs.",
     SMART_LADDER_EXISTS:
-      "This market already has a live ladder in that wallet — cancel it before placing another.",
+      "This market already has a live ladder in that wallet. Cancel it before placing another.",
     SMART_PAIR_LIVE_ONLY:
-      "A grid and a ladder can share a coin on a live wallet only — a practice wallet can hold one stop per position and cannot play the handoff honestly.",
+      "A grid and a ladder can share a coin on a live wallet only. A practice wallet can hold one stop per position and cannot play the handoff honestly.",
     SMART_PAIR_PROTOCOL:
       "This exchange cannot hold the grid's own part-size stop beside the ladder's, so the pairing is refused here. It works on Hyperliquid, Aster and KuCoin.",
     SMART_PAIR_LEVERAGE:
       "The grid and ladder share one position, so they must use the same borrowing. Change this order to match the one already working.",
     SMART_PAIR_GRID_STOP_REQUIRED:
-      "To share a coin with a ladder the grid needs a stop — the stop is what hands the coin over to the ladder on the way down.",
+      "To share a coin with a ladder the grid needs a stop. The stop is what hands the coin over to the ladder on the way down.",
     SMART_PAIR_GRID_STOP_BASE:
       "A stop riding the 4h base can move down later, below where the ladder starts buying. Give the grid a plain percent or fixed stop to pair it with a ladder.",
     SMART_HAND_STOP_BELOW_LADDER:
       "Your stop has to sit above the price where the ladder on this coin starts buying. Below it, the ladder's own stop would have sold everything first, so yours could never fire.",
     SMART_PAIR_STOP_BELOW_BASE:
-      "The grid's stop must sit above the price where the ladder starts buying — that ordering is what makes the pairing safe, so it is refused, not warned about.",
+      "The grid's stop must sit above the price where the ladder starts buying. That ordering is what makes the pairing safe, so it is refused, not warned about.",
     SMART_PAIR_SHORT_GRID:
       "A selling grid and a DCA ladder cannot share a coin. The ladder buys and the grid sells, and the exchange holds one position for the coin, so the ladder's buys would close the grid's short instead of building anything.",
     SMART_SHORT_HELD:
@@ -1057,15 +1057,15 @@ const baseSmartOrderErrorMessage = withLinkedGridStopMessage(createErrorMessage(
     SMART_GRID_STOP_PAST_LIQUIDATION:
       "The exchange would close this short out before the stop was reached, so the stop would never fire. Move the stop closer to the range, use less borrowing, use a smaller share of the account, or use fewer levels.",
     SMART_RUNG_TOO_SMALL:
-      "A rung is too small to be an order at this market's size step — nothing was placed. Use fewer rungs, a gentler ramp, or a bigger share.",
+      "A rung is too small to be an order at this market's size step. Nothing was placed. Use fewer rungs, a gentler ramp, or a bigger share.",
     SMART_RUNG_DOLLAR_FLOOR:
       "A rung is below this market's smallest dollar order, so nothing was placed.",
     SMART_LADDER_ABOVE_MARKET:
-      "Every rung sits above the price right now, so there is nothing left to wait for — nothing was placed.",
+      "Every rung sits above the price right now, so there is nothing left to wait for. Nothing was placed.",
     SMART_LADDER_NO_BASE:
-      "This market has no confirmed base yet, and the ladder hangs from one — nothing was placed. Wait for the chart to mark a base.",
+      "This market has no confirmed base yet, and the ladder hangs from one. Nothing was placed. Wait for the chart to mark a base.",
     SMART_LADDER_NOT_FOUND:
-      "That ladder is not there any more — it may have finished or been cancelled.",
+      "That ladder is not there any more. It may have finished or been cancelled.",
     SMART_LADDER_STARTED:
       "That ladder has already started buying, so its rung prices can no longer be changed. Cancel the waiting rungs and place a new ladder for a different shape.",
     SMART_LADDER_RANGE:
@@ -1083,13 +1083,13 @@ const baseSmartOrderErrorMessage = withLinkedGridStopMessage(createErrorMessage(
     SMART_GRID_RANGE:
       "The bottom of the grid has to be below the top. Check the two prices and try again.",
     SMART_GRID_STEP_TOO_THIN:
-      "Those levels sit too close together to clear the trading fee — each round trip would lose money. Use a wider range or fewer levels.",
+      "Those levels sit too close together to clear the trading fee. Each round trip would lose money. Use a wider range or fewer levels.",
     SMART_GRID_LEVEL_TOO_SMALL:
-      "A level is too small to be an order at this market's size step — nothing was placed. Use fewer levels, a bigger share, or the same size at every level.",
+      "A level is too small to be an order at this market's size step. Nothing was placed. Use fewer levels, a bigger share, or the same size at every level.",
     SMART_GRID_RUNG_COUNT:
       "The rungs no longer match the grid's levels, so nothing was changed. Close the window and open it again.",
     SMART_GRID_NOT_FOUND:
-      "That grid is not there any more — it may have finished or been cancelled.",
+      "That grid is not there any more. It may have finished or been cancelled.",
     SMART_GRID_FINISHED:
       "That grid has already finished, so nothing was changed.",
     SMART_GRID_LEVEL_DONE:
@@ -1105,7 +1105,7 @@ const baseSmartOrderErrorMessage = withLinkedGridStopMessage(createErrorMessage(
     SMART_GRID_ADJUST_NO_PRICE:
       "The exchange would not give a current price, so your grid changes were not saved. The existing grid is still running.",
     SMART_GRID_TARGET_IN_RANGE:
-      "The End Grid line has to sit above the top of the range — inside it is where the grid is working, so a line in there would close it on an ordinary swing.",
+      "The End Grid line has to sit above the top of the range. Inside it is where the grid is working, so a line in there would close it on an ordinary swing.",
     SMART_GRID_STOP_IN_RANGE:
       "The exchange would not give a current price, so the stop could only be put past the losing end of the range. Try again in a moment for a stop inside it.",
     SMART_GRID_STOP_PASSED:

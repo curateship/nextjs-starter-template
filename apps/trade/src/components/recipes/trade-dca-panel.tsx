@@ -182,7 +182,7 @@ export default function TradeDcaFields({
               {potUsd === null
                 ? walletReadDone
                   ? "Amount unavailable"
-                  : "Reading wallet…"
+                  : "Reading the wallet"
                 : formatUsdRounded(perCoinBuyingUsd)}
             </span>
           </div>
@@ -201,7 +201,7 @@ export default function TradeDcaFields({
           </p>
         </div>
 
-        <div className={cn(RUNG_GRID, "text-[11px] text-muted-foreground")}>
+        <div className={cn(RUNG_GRID, "text-xs text-muted-foreground")}>
           <span>#</span>
           <span>% below the buy above</span>
           <span>Buy size</span>
@@ -239,7 +239,7 @@ export default function TradeDcaFields({
               aria-label={`Rung ${index + 1} buy size`}
             >
               {potUsd === null
-                ? "—"
+                ? "-"
                 : formatUsdRounded(
                     (potUsd * (shares[index] ?? 0) * params.leverage) / 100
                   )}
@@ -846,7 +846,7 @@ export default function TradeDcaFields({
       </InspectorCard>
 
       <InspectorNote>
-        Pressing Run above the canvas starts the test. Nothing follows this step.
+        Clicking Run backtest in the Backtest panel starts the test. Nothing follows this step.
         It is the end of the flow, and where it got to shows in the Backtests
         tab below.
       </InspectorNote>

@@ -42,7 +42,7 @@ import {
 } from "@/lib/trade/dca"
 import { formatPrice, formatSignedUsd, formatUsd } from "@/lib/trade/format"
 import { marketLeverageLimit } from "@/lib/trade/leverage"
-import { BUY_BUTTON, LOST_MONEY, SELL_BUTTON } from "@/lib/trade/money-tone"
+import { BUY_BUTTON, LOST_MONEY, SELL_BUTTON, WARNING } from "@/lib/trade/money-tone"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import {
@@ -945,10 +945,10 @@ export function GridOrderDialog({
                 : manualOn && !rungsUsable
                   ? `A hand-set grid needs between ${MIN_GRID_LEVELS} and ${MAX_GRID_LEVELS} rungs.`
                   : !params
-                    ? `Something here does not make sense yet — between ${MIN_GRID_LEVELS} and ${MAX_GRID_LEVELS} levels, and a weight above zero.`
+                    ? `Something here does not make sense yet. It needs between ${MIN_GRID_LEVELS} and ${MAX_GRID_LEVELS} levels, and a weight above zero.`
                     : plan &&
                         plan.stepPct <= takerFeeRate * GRID_STEP_FEE_MULTIPLE
-                      ? "Those levels sit too close together to clear the trading fee — each round trip would lose money. Use a wider range or fewer levels."
+                      ? "Those levels sit too close together to clear the trading fee. Each round trip would lose money. Use a wider range or fewer levels."
                       : plan && plan.tooSmallIndex !== null
                         ? manualOn
                           ? `Rung ${gridRungNumber(plan.tooSmallIndex, plan.levels.length, direction)} is too small to be an order on this market. Give it a bigger share, or raise the share of the account.`
@@ -1089,7 +1089,7 @@ export function GridOrderDialog({
               draggedRange
                 ? `${formatPrice(draggedRange.bottomPx)} – ${formatPrice(draggedRange.topPx)}`
                 : depths === null
-                  ? "—"
+                  ? "-"
                   : anchor === "click"
                     ? direction === "long"
                       ? `−${pctText(depths.below)}%`
@@ -1193,7 +1193,7 @@ export function GridOrderDialog({
               </span>
               <span className="tabular-nums">
                 {depths === null
-                  ? "—"
+                  ? "-"
                   : anchor === "click"
                     ? `${pctText(direction === "long" ? depths.below : depths.above)}%`
                     : `${pctText(depths.above)}%`}
@@ -1284,13 +1284,13 @@ export function GridOrderDialog({
                   <div className="flex items-baseline justify-between gap-2">
                     <span>Smallest {entryWord(direction)} controls</span>
                     <span className="tabular-nums">
-                      {smallestUsd === null ? "—" : formatUsd(smallestUsd)}
+                      {smallestUsd === null ? "-" : formatUsd(smallestUsd)}
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
                     <span>Biggest {entryWord(direction)} controls</span>
                     <span className="tabular-nums">
-                      {largestUsd === null ? "—" : formatUsd(largestUsd)}
+                      {largestUsd === null ? "-" : formatUsd(largestUsd)}
                     </span>
                   </div>
                 </>
@@ -1299,13 +1299,13 @@ export function GridOrderDialog({
                   <div className="flex items-baseline justify-between gap-2">
                     <span>Each {entryWord(direction)} controls</span>
                     <span className="tabular-nums">
-                      {deepestUsd === null ? "—" : formatUsd(deepestUsd)}
+                      {deepestUsd === null ? "-" : formatUsd(deepestUsd)}
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
                     <span>Margin per {entryWord(direction)}</span>
                     <span className="tabular-nums">
-                      {deepestMargin === null ? "—" : formatUsd(deepestMargin)}
+                      {deepestMargin === null ? "-" : formatUsd(deepestMargin)}
                     </span>
                   </div>
                 </>
@@ -1313,7 +1313,7 @@ export function GridOrderDialog({
               <div className="flex items-baseline justify-between gap-2">
                 <span>Whole grid controls</span>
                 <span className="tabular-nums">
-                  {plan === null ? "—" : formatUsd(plan.totalCost)}
+                  {plan === null ? "-" : formatUsd(plan.totalCost)}
                 </span>
               </div>
             </div>
@@ -1365,7 +1365,7 @@ export function GridOrderDialog({
                   {/* The money, the way the DCA ladder's rows say it. The
                       price is on the chart, where prices live. */}
                   <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground tabular-nums">
-                    {level ? formatUsd(level.dollars) : "—"}
+                    {level ? formatUsd(level.dollars) : "-"}
                   </span>
                   <DisabledReason
                     disabled={busy || rungs.length <= MIN_GRID_LEVELS}
@@ -1464,7 +1464,7 @@ export function GridOrderDialog({
                 : lineChoice.enabled
                   ? "Line alert"
                   : stopUnderPct === null
-                    ? "—"
+                    ? "-"
                     : `${direction === "long" ? "−" : "+"}${pctText(stopUnderPct)}%`
             }
             hint={
@@ -1483,7 +1483,7 @@ export function GridOrderDialog({
                 <span>Sits past the range by</span>
                 <span className="tabular-nums">
                   {stopUnderPct === null
-                    ? "—"
+                    ? "-"
                     : `${direction === "long" ? "−" : "+"}${pctText(stopUnderPct)}%`}
                 </span>
               </div>
@@ -1525,7 +1525,7 @@ export function GridOrderDialog({
             footer={
               plan?.volumeCapped ? (
                 <p className="text-xs text-muted-foreground">
-                  The liquidity guard is shrinking some buys — the amounts above
+                  The liquidity guard is shrinking some buys. The amounts above
                   show it.
                 </p>
               ) : null
@@ -1563,7 +1563,7 @@ export function GridOrderDialog({
                 </span>
                 <span className="tabular-nums">
                   {takeProfitPct === null
-                    ? "—"
+                    ? "-"
                     : `${direction === "long" ? "+" : "−"}${pctText(takeProfitPct)}%`}
                 </span>
               </div>
@@ -1687,13 +1687,13 @@ export function GridOrderDialog({
           <p className="pb-3 text-xs text-muted-foreground">
             This coin already has a ladder. Placing this grid pairs the two: the
             grid's stop must sit above the ladder's first buy, and on the
-            exchange they still share one position — one pot of margin and one
+            exchange they still share one position: one pot of margin and one
             borrowing choice and one liquidation price. If the ladder falls far
             enough, the exchange can close the grid's coins with it.
           </p>
         ) : null}
         {overPromised && gridsNeed !== null ? (
-          <p className="pb-3 text-xs text-amber-700 dark:text-amber-400">
+          <p className={cn("pb-3 text-xs", WARNING)}>
             {`Your grids on this wallet would need ${formatUsd(gridsNeed)} to buy every waiting rung, this one included, and it has ${formatUsd(Math.max(free, 0))} free. A rung price reaches while money is short is skipped until money frees up.`}
           </p>
         ) : null}

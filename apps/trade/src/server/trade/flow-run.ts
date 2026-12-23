@@ -1248,7 +1248,7 @@ export async function advanceRunningFlows(
         if (code === "FLOW_UNKNOWN") {
           recordEngineWarning(
             "flow-run",
-            `Flow refusal with no words: ${marketKey} — ${scrubSecrets(
+            `Flow refusal with no words: ${marketKey}: ${scrubSecrets(
               error instanceof Error ? error.message : String(error)
             )}`
           )
@@ -1422,7 +1422,7 @@ async function advanceSignalRun(
     if (code === "FLOW_UNKNOWN") {
       recordEngineWarning(
         "flow-run",
-        `Signal refusal with no words — ${scrubSecrets(
+        `Signal refusal with no words: ${scrubSecrets(
           error instanceof Error ? error.message : String(error)
         )}`
       )

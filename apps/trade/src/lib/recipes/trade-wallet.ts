@@ -179,9 +179,9 @@ export const tradeWalletNode = defineNode({
       // Real money says so first, in capitals, before anything else on the
       // card. A live flow must be impossible to mistake for a backtest at a
       // glance, and this line is the glance.
-      const lead = wallet.kind === "live" ? "REAL MONEY — " : ""
+      const lead = wallet.kind === "live" ? "REAL MONEY. " : ""
       const money = walletMoneyWords(wallet.kind)
-      return `${lead}Trades ${wallet.label} — ${money}. Each watched buy is refused if the wallet cannot afford it when the price arrives.`
+      return `${lead}Trades ${wallet.label}, ${money}. Each watched buy is refused if the wallet cannot afford it when the price arrives.`
     }
     const starting =
       typeof settings.startingUsd === "number" ? settings.startingUsd : null

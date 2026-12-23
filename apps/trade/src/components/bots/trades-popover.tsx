@@ -213,7 +213,7 @@ export function TradesPopover({
             {pinned ? <PinOffIcon className="size-4" /> : <PinIcon className="size-4" />}
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{pinned ? "Unpin: close when I press elsewhere" : "Pin: stay open while I press elsewhere"}</TooltipContent>
+        <TooltipContent>{pinned ? "Unpin: close when I click elsewhere" : "Pin: stay open while I click elsewhere"}</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>

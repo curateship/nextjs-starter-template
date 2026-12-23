@@ -348,7 +348,7 @@ export default function BacktestCanvasPanel({
   const startBlocked =
     !flowSettled || flow === null || Boolean(trades && !trades.drawnIsBacktest)
   const startReason = !flowSettled
-    ? "Reading trading status…"
+    ? "Reading trading status"
     : flow === null
       ? "Could not read trading status. Retrying…"
       : "Choose pretend money in the Wallet step to start a backtest."
@@ -406,7 +406,7 @@ export default function BacktestCanvasPanel({
             reported as "finished but not clickable". */}
         {running && run && !startingOnly ? (
           <span
-            className="min-w-0 truncate text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+            className="min-w-0 truncate text-xs font-medium text-emerald-600 dark:text-emerald-400"
             aria-live="polite"
           >
             {run.progressNote}
@@ -455,7 +455,7 @@ export default function BacktestCanvasPanel({
             // everything else on the card. The figures below it, if there are
             // any, belong to an earlier run and saying so is the whole point.
             <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs leading-4 text-destructive">
-              <p className="font-medium">That last press tested nothing.</p>
+              <p className="font-medium">That last click on Run backtest tested nothing.</p>
               <p className="mt-1">{refused}</p>
             </div>
           ) : null}
@@ -464,8 +464,8 @@ export default function BacktestCanvasPanel({
             refused ? null : (
               <p className="text-xs text-muted-foreground">
                 {noneYet
-                  ? "This flow has not run a backtest yet. Press Run above."
-                  : "Reading the run…"}
+                  ? "This flow has not run a backtest yet. Click Run backtest."
+                  : "Reading the run"}
               </p>
             )
           ) : startingOnly ? (
@@ -527,7 +527,7 @@ export default function BacktestCanvasPanel({
                             )
                           )
                         )
-                      : "—"
+                      : "-"
                   }
                 />
                 <Line
@@ -558,7 +558,7 @@ export default function BacktestCanvasPanel({
           ) : (
             <p className="text-xs text-muted-foreground">
               That run ended without testing a coin. It was stopped, or every
-              coin was skipped. Press Backtest to run it again.
+              coin was skipped. Click Run backtest to run it again.
             </p>
           )}
 
@@ -638,7 +638,7 @@ export default function BacktestCanvasPanel({
             </p>
           ) : null}
           <div className="mt-2 flex items-center justify-between gap-3">
-            <p className="text-[11px] leading-4 text-muted-foreground">
+            <p className="text-xs leading-4 text-muted-foreground">
               {/* Left off while a press is on its way: it is the previous
                   run's finish time, and beside "Starting…" it says the wrong
                   thing about the wrong run. */}

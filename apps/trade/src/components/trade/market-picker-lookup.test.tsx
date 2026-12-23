@@ -193,7 +193,11 @@ describe("the Solana list", () => {
       rows.filter((row) => row.caution !== null).length
     )
     // A coin with no day's figures shows a dash, never a zero.
-    expect(text).toContain("—")
+    expect(
+      [...host.querySelectorAll("*")].some(
+        (one) => one.children.length === 0 && one.textContent === "-"
+      )
+    ).toBe(true)
   })
 
   it("combines checkbox filters and keeps only three market columns", async () => {

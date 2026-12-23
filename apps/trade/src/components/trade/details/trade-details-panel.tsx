@@ -27,6 +27,7 @@ import { PnlAmount } from "@/components/trade/pnl-amount"
 import { PositionSideBadge } from "@/components/trade/position-side-badge"
 import { TradeBadge } from "@/components/trade/trade-badge"
 import { Button } from "@/components/ui/button"
+import { DisabledReason } from "@/components/ui/disabled-reason"
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSortButton } from "@/components/ui/table"
@@ -106,8 +107,30 @@ function symbolOf(data: Pick<Data, "markets">, marketKey: string): string {
   return data.markets.get(marketKey)?.symbol ?? marketSymbol(marketKey)
 }
 
-/** How many buys and sells show before "Show all", so a long grid stays quick. */
+/**
+ * How many buys and sells show before "Show all", so a long grid stays quick.
+ * "Show fewer" folds the list back to this many.
+ */
 const FIRST_FILLS = 100
+
+/**
+ * Puts a box's top back at the top of the panel it scrolls in. The panel's own
+ * scroll box is moved by hand: `scrollIntoView` also scrolls every box above
+ * it, which on a phone is the page.
+ */
+function bringTopBack(box: HTMLElement | null) {
+  const scroller = box?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')
+  if (!box || !scroller) return
+  const above = box.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+  if (above < 0) scroller.scrollTop += above
+}
+
+/**
+ * Why the panel's buttons are greyed: one order at a time goes to the
+ * exchange, and the panel waits for its answer. The Positions rows say the
+ * same words (`positions-table.tsx`).
+ */
+const WAITING_ON_EXCHANGE = "Waiting on the exchange."
 
 /** The grid or ladder working one wallet's coin, if there is one. */
 function smartOrderOn(
@@ -228,10 +251,10 @@ function PositionDetails({
   const flowRunId = order?.flowRunId ?? tradeFlowRunId(fills)
 
   const menuActions: RecordAction[] = [
-    { label: "Add to position", icon: <PlusIcon className="size-4" />, onClick: () => actions.onAdd(position), disabled: data.busy },
+    { label: "Add to position", icon: <PlusIcon className="size-4" />, onClick: () => actions.onAdd(position), disabled: data.busy, disabledReason: WAITING_ON_EXCHANGE },
     ...(position.owned
       ? []
-      : [{ label: "Stop and target", icon: <SettingsIcon className="size-4" />, onClick: () => actions.onEdit(position), disabled: data.busy }]),
+      : [{ label: "Stop and target", icon: <SettingsIcon className="size-4" />, onClick: () => actions.onEdit(position), disabled: data.busy, disabledReason: WAITING_ON_EXCHANGE }]),
     {
       label: "Share as a picture",
       icon: <ImageDownIcon className="size-4" />,
@@ -242,6 +265,7 @@ function PositionDetails({
       icon: <XIcon className="size-4" />,
       onClick: () => actions.onClose(position),
       disabled: data.busy,
+      disabledReason: WAITING_ON_EXCHANGE,
       destructive: true,
     },
   ]
@@ -259,16 +283,21 @@ function PositionDetails({
               trades]"); Add and Stop and target are in the ⋮. Side by side
               with room, one under the other without. */}
           <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2">
-            <Button type="button" disabled={data.busy} onClick={() => actions.onClose(position)}>
-              <XIcon className="size-4" />
-              {position.owned ? "Sell all" : "Close trade"}
-            </Button>
-            {actions.closeAll(
-              <Button type="button" variant="outline" disabled={data.busy}>
-                <ListXIcon className="size-4" />
-                Close all trades
+            {/* `grid`, so the greyed button still fills its half of the row. */}
+            <DisabledReason reason={WAITING_ON_EXCHANGE} disabled={data.busy} className="grid">
+              <Button type="button" disabled={data.busy} onClick={() => actions.onClose(position)}>
+                <XIcon className="size-4" />
+                {position.owned ? "Sell all" : "Close trade"}
               </Button>
-            )}
+            </DisabledReason>
+            <DisabledReason reason={WAITING_ON_EXCHANGE} disabled={data.busy} className="grid">
+              {actions.closeAll(
+                <Button type="button" variant="outline" disabled={data.busy}>
+                  <ListXIcon className="size-4" />
+                  Close all trades
+                </Button>
+              )}
+            </DisabledReason>
           </div>
         </>
       }
@@ -277,7 +306,7 @@ function PositionDetails({
         <FigureGroup title="Now">
           <FigureStat
             label="Made or lost"
-            value={position.owned?.entryKnown === false ? "—" : formatSignedUsd(profit)}
+            value={position.owned?.entryKnown === false ? "-" : formatSignedUsd(profit)}
             tone={profit}
             valueClassName={hiddenPnl}
           />
@@ -290,9 +319,9 @@ function PositionDetails({
           </div>
           <FigureLine
             label="Fees"
-            value={position.live ? (fees ? formatFeeUsd(fees.paid) : "—") : formatFeeUsd(position.feesPaid)}
+            value={position.live ? (fees ? formatFeeUsd(fees.paid) : "-") : formatFeeUsd(position.feesPaid)}
           />
-          <FigureLine label="Slippage" value={fees?.slippage == null ? "—" : formatSignedUsd(fees.slippage)} />
+          <FigureLine label="Slippage" value={fees?.slippage == null ? "-" : formatSignedUsd(fees.slippage)} />
           <FigureLine label="Wallet" value={data.walletName(position.walletId)} />
           <MakerLine maker={maker} flowRunId={flowRunId} copiedFrom={undefined} />
         </FigureGroup>
@@ -346,7 +375,7 @@ function TradeDetails({ trade, data, actions }: { trade: LiveTrade; data: Data; 
   const menuActions: RecordAction[] = [
     { label: "Show on chart", icon: <ChartCandlestickIcon className="size-4" />, onClick: () => actions.onShowOnChart(trade) },
     { label: "Share as a picture", icon: <ImageDownIcon className="size-4" />, onClick: share },
-    { label: "Remove", icon: <Trash2Icon className="size-4" />, onClick: () => actions.onRemove(trade), disabled: data.busy, destructive: true },
+    { label: "Remove", icon: <Trash2Icon className="size-4" />, onClick: () => actions.onRemove(trade), disabled: data.busy, disabledReason: WAITING_ON_EXCHANGE, destructive: true },
   ]
   const gridSales = trade.fills.some((fill) => fill.grid)
   return (
@@ -386,7 +415,7 @@ function TradeDetails({ trade, data, actions }: { trade: LiveTrade; data: Data; 
           <FigureLine label="Size" value={`${formatSize(trade.sz)} ${symbol}`} />
           <FigureLine label="Put in" value={formatUsd(trade.amountUsd)} />
           <FigureLine label="Fees" value={formatFeeUsd(fees)} />
-          <FigureLine label="Slippage" value={slippage === null ? "—" : formatSignedUsd(slippage)} />
+          <FigureLine label="Slippage" value={slippage === null ? "-" : formatSignedUsd(slippage)} />
           <FigureLine label="Wallet" value={data.walletName(trade.walletId)} />
           <MakerLine maker={maker} flowRunId={flowRunId} copiedFrom={trade.copiedFrom} />
         </FigureGroup>
@@ -434,7 +463,7 @@ function HistoryDetails({
           <RecordMenu
             label={`${symbol} history menu`}
             actions={[
-              { label: "Remove", icon: <Trash2Icon className="size-4" />, onClick: () => actions.onRemove(history), disabled: data.busy, destructive: true },
+              { label: "Remove", icon: <Trash2Icon className="size-4" />, onClick: () => actions.onRemove(history), disabled: data.busy, disabledReason: WAITING_ON_EXCHANGE, destructive: true },
             ]}
           />
         )
@@ -458,7 +487,11 @@ function HistoryDetails({
   )
 }
 
-/** A footer button drawn as its icon, named on its tooltip. */
+/**
+ * A footer button drawn as its icon, named on its tooltip. Greyed, the tooltip
+ * says why instead: the panel only greys a button while an order is going
+ * through.
+ */
 function IconAction({
   label,
   disabled,
@@ -470,13 +503,20 @@ function IconAction({
   onClick: () => void
   children: React.ReactNode
 }) {
+  const button = (
+    <Button type="button" variant="ghost" size="icon-sm" aria-label={label} disabled={disabled} onClick={onClick}>
+      {children}
+    </Button>
+  )
+  if (disabled)
+    return (
+      <DisabledReason reason={WAITING_ON_EXCHANGE} disabled>
+        {button}
+      </DisabledReason>
+    )
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} disabled={disabled} onClick={onClick}>
-          {children}
-        </Button>
-      </TooltipTrigger>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   )
@@ -623,7 +663,7 @@ function SalesCard({
                 {sale.level ? <span className="text-muted-foreground"> · {sale.level}</span> : null}
               </span>
               <PnlAmount className={cn("shrink-0 font-medium tabular-nums", sale.money === null ? "text-muted-foreground" : moneyTone(sale.money))}>
-                {sale.money === null ? "—" : formatSignedUsd(sale.money)}
+                {sale.money === null ? "-" : formatSignedUsd(sale.money)}
               </PnlAmount>
             </li>
           ))}
@@ -687,6 +727,7 @@ const FILL_TIME = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2
  */
 function FillsCard({ fills }: { fills: readonly LiveFill[] }) {
   const [all, setAll] = React.useState(false)
+  const table = React.useRef<HTMLDivElement>(null)
   const { sort, direction, toggleSort } = useTableSort<FillColumn>("date", "desc", () => "desc")
   const sorted = React.useMemo(() => {
     const way = direction === "asc" ? 1 : -1
@@ -717,7 +758,10 @@ function FillsCard({ fills }: { fills: readonly LiveFill[] }) {
         <p className="text-sm text-muted-foreground">No fills on hand for this trade.</p>
       ) : (
         // In a panel under 18rem wide Fee drops out, or every cell was cut short.
-        <div className="@container -mx-4 -mb-4 mt-[calc(var(--shell-panel-card-tile-top,0px)*-1)] [&_thead_tr]:bg-transparent">
+        <div
+          ref={table}
+          className="@container -mx-4 -mb-4 mt-[calc(var(--shell-panel-card-tile-top,0px)*-1)] [&_thead_tr]:bg-transparent"
+        >
           <Table className="table-fixed text-[0.675rem] [&_td]:overflow-hidden [&_td]:text-ellipsis [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th]:overflow-hidden [&_th:first-child]:pl-4 [&_th:last-child]:pr-4 [&_tbody_tr:first-child_td]:pt-2 [&_tbody_tr:last-child_td]:pb-2">
             <TableHeader>
               <TableRow>
@@ -764,9 +808,19 @@ function FillsCard({ fills }: { fills: readonly LiveFill[] }) {
           </Table>
         </div>
       )}
-      {!all && fills.length > FIRST_FILLS ? (
-        <Button type="button" variant="ghost" size="sm" className="justify-self-start" onClick={() => setAll(true)}>
-          Show all {fills.length.toLocaleString()}
+      {fills.length > FIRST_FILLS ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="justify-self-start"
+          onClick={() => {
+            // Folding a long list would leave the reader far below it.
+            if (all) bringTopBack(table.current)
+            setAll(!all)
+          }}
+        >
+          {all ? "Show fewer" : `Show all ${fills.length.toLocaleString()}`}
         </Button>
       ) : null}
     </PanelCard>

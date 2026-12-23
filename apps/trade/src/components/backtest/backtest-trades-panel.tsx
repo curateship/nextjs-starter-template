@@ -180,13 +180,13 @@ export function BacktestTradesPanel({
       <ScrollArea className="min-h-0 flex-1" viewportClassName={cn("[&>div]:block!", listClassName)}>
         {!symbol ? (
           <p className="p-6 text-center text-sm text-muted-foreground">
-            Press a market in Trades to see its trades.
+            Click a market in Trades to see its trades.
           </p>
         ) : error ? (
           <ErrorRow message={error} onRetry={onRetry} />
         ) : loading ? (
           <p className="p-6 text-center text-sm text-muted-foreground">
-            Loading…
+            Reading the trades
           </p>
         ) : trades.length === 0 ? (
           <p className="p-6 text-center text-sm text-muted-foreground">
@@ -308,7 +308,7 @@ function Row({
         >
           {open
             ? openPnl == null
-              ? "—"
+              ? "-"
               : signedUsd(openPnl)
             : signedUsd(trade.pnl)}
         </TableCell>
@@ -325,7 +325,7 @@ function Row({
               the return rather than in a column of its own: it is the reason for
               the number next to it, and on a cash run it never appears at all. */}
           {open ? (
-            "—"
+            "-"
           ) : trade.exitReason === "liquidated" ? (
             <span className="inline-flex items-center gap-1.5">
               <Badge variant="destructive">Liquidated</Badge>
@@ -341,7 +341,7 @@ function Row({
           column="meta"
           className={cn("text-right tabular-nums", toneClass(cumPnl ?? 0))}
         >
-          {cumPnl === null ? "—" : signedUsd(cumPnl)}
+          {cumPnl === null ? "-" : signedUsd(cumPnl)}
         </TableCell>
       ) : null}
     </TableRow>

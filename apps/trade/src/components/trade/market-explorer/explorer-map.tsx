@@ -182,10 +182,10 @@ const MapSquare = React.memo(function MapSquare({
           </span>
           <span>Price {formatPrice(price)}</span>
           <span className={moneyTone(move ?? 0)}>
-            Move {move === null ? "—" : formatChange(move)}
+            Move {move === null ? "-" : formatChange(move)}
           </span>
           <span>24h volume {formatCompactUsd(volume)}</span>
-          <span>Pace {pace === null ? "—" : `${pace.toFixed(1)}× usual`}</span>
+          <span>Pace {pace === null ? "-" : `${pace.toFixed(1)}× usual`}</span>
         </div>
       </TooltipContent>
     </Tooltip>

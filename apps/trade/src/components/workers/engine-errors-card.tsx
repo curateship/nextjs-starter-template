@@ -82,7 +82,7 @@ export function EngineErrorsCard({ errors }: { errors: EngineErrorRow[] }) {
         rows={rows}
         loading={false}
         failed={false}
-        loadingLabel="Loading the engine's errors"
+        loadingLabel="Reading the engine's errors"
         failedWords="The engine's errors could not be loaded."
         emptyWords={`No errors recorded. The last ${ENGINE_ERROR_KEEP.toLocaleString()} are kept.`}
         stateClassName="flex min-h-24 items-center justify-center text-sm"

@@ -214,7 +214,7 @@ export function CloseAllChoices({
     )
     if (ladders > 0) {
       said.push(
-        "A ladder's waiting rungs were its plan, and calling them off ends that ladder for good — another one means setting it up from scratch."
+        "A ladder's waiting rungs were its plan, and calling them off ends that ladder for good. Another one means setting it up from scratch."
       )
     }
   }
@@ -282,7 +282,7 @@ export function CloseAllChoices({
 
       <div className="mt-2 -mx-2 border-t px-2 pt-2 text-xs text-muted-foreground">
         {nothing ? (
-          <p>Nothing is ticked, so this press would do nothing.</p>
+          <p>Nothing is ticked, so clicking Confirm close all would do nothing.</p>
         ) : (
           <>
             {said.map((line) => (

@@ -28,7 +28,7 @@ export function FigureGroup({
     // Tied to the card's width, so a long label shortens itself instead of
     // pushing the figure past the panel's edge.
     <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
-      <h3 className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground/80 uppercase">
+      <h3 className="text-xs font-semibold tracking-[0.08em] text-muted-foreground/80 uppercase">
         {title}
       </h3>
       <dl className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)]", small ? "gap-1 text-[13px]" : "gap-1.5 text-sm")}>
@@ -58,7 +58,7 @@ export function FigureStat({
     <dd
       className={cn(
         "shrink-0 font-semibold tabular-nums",
-        value === "—" ? "text-muted-foreground" : toneClass(tone),
+        value === "-" || value === "\u2014" ? "text-muted-foreground" : toneClass(tone),
         valueClassName
       )}
     >

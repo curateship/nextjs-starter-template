@@ -14,7 +14,7 @@ import {
   TableRow,
   TableSortButton,
 } from "@/components/ui/table"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
+import { useRememberedTableSort } from "@/components/trade/use-remembered-table-sort"
 import { stickyPanelTableHeaderClassName } from "@/lib/layout/panel-section-bar"
 import { orderDistance, orderDistanceLabel } from "@/lib/trade/order-distance"
 
@@ -75,6 +75,14 @@ import { SlideBar } from "@/components/shared/notes/side-rows"
  */
 /** The four columns, the same set the Smart orders panel sorts by. */
 type ManualOrderColumn = "ticker" | "type" | "held" | "pnl"
+
+/** Every column Manual sorts by, for the sort this browser remembers. */
+const MANUAL_ORDER_SORTS: readonly ManualOrderColumn[] = [
+  "ticker",
+  "type",
+  "held",
+  "pnl",
+]
 
 /** Money columns start biggest-first; words start A to Z. */
 function defaultManualOrderDirection(column: ManualOrderColumn) {
@@ -237,7 +245,9 @@ export function WatchedOrdersList({
   // The panel is a couple of hundred pixels wide, and with every level in the
   // same wallet its name is the same word on every row — it pushes the level
   // and the distance into an ellipsis to say nothing.
-  const { sort, direction, toggleSort } = useTableSort<ManualOrderColumn>(
+  const { sort, direction, toggleSort } = useRememberedTableSort<ManualOrderColumn>(
+    "manual",
+    MANUAL_ORDER_SORTS,
     "pnl",
     "desc",
     defaultManualOrderDirection
@@ -480,7 +490,7 @@ export function WatchedOrdersList({
                     {shows("value") ? (
                       <TableCell className="px-1 py-2 font-mono text-xs tabular-nums">
                         <span className="text-muted-foreground">
-                          {row.money === null ? "—" : formatWholeUsd(row.money)}
+                          {row.money === null ? "-" : formatWholeUsd(row.money)}
                         </span>
                       </TableCell>
                     ) : null}
@@ -505,7 +515,7 @@ export function WatchedOrdersList({
                         // would be 6px, which nobody can read.
                         <span className="text-[10px] text-muted-foreground">
                           {row.distance === null
-                            ? "—"
+                            ? "-"
                             : orderDistanceLabel(row.distance)}
                         </span>
                       )}

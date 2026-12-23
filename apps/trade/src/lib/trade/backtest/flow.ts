@@ -315,7 +315,7 @@ export function backtestSpecFromFlow(
     return {
       spec: null,
       problem:
-        `That is ${market.data.marketKeys.length} coins of ${interval} candles over ${days} days — about ${each.toLocaleString()} candles each, and every coin's candles are held in memory at once. ` +
+        `That is ${market.data.marketKeys.length} coins of ${interval} candles over ${days} days. About ${each.toLocaleString()} candles each, and every coin's candles are held in memory at once. ` +
         `Pick at most ${allowed} coins, shorten the window, or use a bigger candle.`,
     }
   }

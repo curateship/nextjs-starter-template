@@ -485,7 +485,7 @@ it("shows a dash for profit while only levels are waiting", () => {
   ).map((cell) => cell.textContent?.trim())
   expect(cells[0]).toBe("1 trade")
   expect(cells[2]).toBe("$90")
-  expect(cells[3]).toBe("—")
+  expect(cells[3]).toBe("-")
 })
 
 // Hide on empty (Tyler, 8 Oct 2026): the dashboard leaves out a panel that

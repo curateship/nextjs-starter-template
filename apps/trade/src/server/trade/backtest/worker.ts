@@ -450,6 +450,9 @@ async function loadOneCoin(
     dukascopy.refused = true
     const said = (error instanceof Error ? error.message : String(error))
       .replace(/^EXCHANGE_BUSY:/, "")
+      // The code's hidden separator between the exchange and the detail is
+      // a long dash, which the app never shows.
+      .replace(" \u2014 ", ": ")
     await skipCoin(
       userId,
       groupId,
@@ -691,7 +694,7 @@ async function walkAndSave(claimed: ClaimedGroup): Promise<void> {
           // ladder was live, which takes far longer than the walk itself. Say
           // so, or a run that is working looks like a run that has hung.
           zoom.zoomedBars() > 0
-            ? `Running the strategy — reading minute prices (${zoom.zoomedBars()} bars so far)`
+            ? `Running the strategy: reading minute prices (${zoom.zoomedBars()} bars so far)`
             : "Running the strategy"
         ),
     }
@@ -1057,7 +1060,7 @@ async function credibilityWarnings(
     // trail off in "and 81 more", which reads as a handful of oddities when it
     // was 86 of the 154 coins the result is built from.
     warnings.push(
-      `${holed.length} of ${coins.length} coins had stretches with no prices — ${holed.slice(0, 5).join(", ")}${holed.length > 5 ? ` and ${holed.length - 5} more` : ""}. Those stretches were not traded.`
+      `${holed.length} of ${coins.length} coins had stretches with no prices: ${holed.slice(0, 5).join(", ")}${holed.length > 5 ? ` and ${holed.length - 5} more` : ""}. Those stretches were not traded.`
     )
   }
 
@@ -1066,14 +1069,14 @@ async function credibilityWarnings(
     .map((report) => report.symbol)
   if (fundingMissing.length > 0) {
     warnings.push(
-      `${fundingMissing.length} of ${coins.length} coins had stretches with no funding history — ${fundingMissing.slice(0, 5).join(", ")}${fundingMissing.length > 5 ? ` and ${fundingMissing.length - 5} more` : ""}. Those charges are missing from this result, not assumed to be free.`
+      `${fundingMissing.length} of ${coins.length} coins had stretches with no funding history: ${fundingMissing.slice(0, 5).join(", ")}${fundingMissing.length > 5 ? ` and ${fundingMissing.length - 5} more` : ""}. Those charges are missing from this result, not assumed to be free.`
     )
   }
 
   if (withoutMinutes.length > 0) {
     const names = withoutMinutes.map((marketKey) => marketKey.split(":").pop())
     warnings.push(
-      `${withoutMinutes.length} of ${coins.length} coins had no minute prices — ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` and ${names.length - 5} more` : ""}. Their busy candles were read as one straight move rather than what really happened inside them.`
+      `${withoutMinutes.length} of ${coins.length} coins had no minute prices: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` and ${names.length - 5} more` : ""}. Their busy candles were read as one straight move rather than what really happened inside them.`
     )
   }
 

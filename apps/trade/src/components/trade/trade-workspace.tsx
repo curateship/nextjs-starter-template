@@ -157,6 +157,7 @@ import {
   ChartCandlestickIcon,
 } from "lucide-react"
 import { useRememberedChoice } from "@/lib/remembered-choice"
+import { typingTarget } from "@/lib/trade/typing-target"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { ShowLeftPanelProvider, SideTogglesProvider } from "@/components/shared/three-panels"
 import {
@@ -739,7 +740,7 @@ export function TradeWorkspace({
         event.metaKey ||
         event.shiftKey ||
         event.repeat ||
-        editableTarget(event.target)
+        typingTarget(event.target)
       ) {
         return
       }
@@ -837,7 +838,6 @@ export function TradeWorkspace({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 px-2 text-xs"
             onClick={olderBars.retry}
           >
             Try again
@@ -1702,15 +1702,5 @@ export function TradeWorkspace({
     </SideTogglesProvider>
     </RightCoverProvider>
     </ShowLeftPanelProvider>
-  )
-}
-
-function editableTarget(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLTextAreaElement ||
-      target instanceof HTMLSelectElement)
   )
 }

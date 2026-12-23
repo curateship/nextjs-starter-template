@@ -18,7 +18,7 @@ const WORDS: Record<NonNullable<MarketRow["caution"]>, { word: string; why: stri
     },
     suspicious: {
       word: "Suspicious",
-      why: "The venue's own audit flagged this coin. Treat it as a likely trap.",
+      why: "An audit flagged this coin. Treat it as a likely trap.",
     },
   }
 

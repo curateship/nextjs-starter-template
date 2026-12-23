@@ -623,7 +623,7 @@ const LIVE_SENTENCES: Record<string, string> = {
   TRADE_ORDER_RATE_LIMITED:
     "The app is sending orders too fast. Try again in a moment.",
   LIVE_WALLET_NOT_FOUND:
-    "That wallet is not there any more — it may have been deleted in another tab.",
+    "That wallet is not there any more. It may have been deleted in another tab.",
   SMART_ORDER_WRITE_BUSY:
     "Another action is still updating this wallet. Your change was not made. Try again in a moment.",
   LIVE_WALLET_KIND: "Only a live wallet trades this way.",
@@ -632,10 +632,10 @@ const LIVE_SENTENCES: Record<string, string> = {
   WALLET_INACTIVE: "Make this wallet active before placing a new order.",
   LIVE_MARKET: "That market is not one this wallet can trade.",
   SMART_LADDER_EXISTS:
-    "This market already has a ladder, grid or watched price in that wallet. There can only be one of them per market — cancel it before setting another.",
+    "This market already has a ladder, grid or watched price in that wallet. There can only be one of them per market. Cancel it before setting another.",
   LIVE_WALLET: "That wallet is not there any more.",
   LIVE_NETWORK_MISMATCH:
-    "This wallet and this chart are on different networks — a test-network wallet cannot trade a real-money market, or the reverse.",
+    "This wallet and this chart are on different networks. A test-network wallet cannot trade a real-money market, or the reverse.",
   LIVE_MAINNET_OFF:
     "Real-money trading is switched off on this server. Turn it on in Settings before placing a live order.",
   LIVE_NO_PRICE:
@@ -650,27 +650,27 @@ const LIVE_SENTENCES: Record<string, string> = {
   LIVE_TAKE_PROFIT_LIST_SIZE:
     "Each exit needs its own size when a position has more than one exit.",
   LIVE_STOP_SIDE:
-    "A stop must stay beyond the current price — below it on a long, above it on a short.",
+    "A stop must stay beyond the current price: below it on a long, above it on a short.",
   LIVE_STOP_SIZE: "The stop cannot sell more than the position holds.",
   LIVE_SIZED_STOP_UNSUPPORTED:
     "This exchange cannot hold a stop that sells only part of the position, so nothing was placed.",
   SMART_PAIR_LIVE_ONLY:
-    "A grid and a ladder can share a coin on a live wallet only — a practice wallet can hold one stop per position and cannot play the handoff honestly.",
+    "A grid and a ladder can share a coin on a live wallet only. A practice wallet can hold one stop per position and cannot play the handoff honestly.",
   SMART_PAIR_PROTOCOL:
     "This exchange cannot hold the grid's own part-size stop beside the ladder's, so the pairing is refused here. It works on Hyperliquid, Aster and KuCoin.",
   SMART_PAIR_GRID_STOP_REQUIRED:
-    "To share a coin with a ladder the grid needs a stop — the stop is what hands the coin over to the ladder on the way down.",
+    "To share a coin with a ladder the grid needs a stop. The stop is what hands the coin over to the ladder on the way down.",
   SMART_PAIR_GRID_STOP_BASE:
     "A stop riding the 4h base can move down later, below where the ladder starts buying. Give the grid a plain percent or fixed stop to pair it with a ladder.",
   SMART_HAND_STOP_BELOW_LADDER:
     "Your stop has to sit above the price where the ladder on this coin starts buying. Below it, the ladder's own stop would have sold everything first, so yours could never fire.",
   SMART_PAIR_STOP_BELOW_BASE:
-    "The grid's stop must sit above the price where the ladder starts buying — that ordering is what makes the pairing safe, so it is refused, not warned about.",
+    "The grid's stop must sit above the price where the ladder starts buying. That ordering is what makes the pairing safe, so it is refused, not warned about.",
   LIVE_SIZE: "That size is smaller than this market's smallest step.",
   LIVE_PRICE: "That price cannot be used. Pick a level on the chart again.",
   LIVE_ORDER_ID: "That order id is not one the exchange would recognise.",
   LIVE_ORDER_GONE:
-    "That order is not on the exchange any more — it may have filled or been cancelled elsewhere.",
+    "That order is not on the exchange any more. It may have filled or been cancelled elsewhere.",
   LIVE_FLIP_OWNED: "This wallet owns coins outright and cannot open a short.",
   LIVE_FLIP_CHANGED: "The position changed. Refresh and check its direction and size before flipping again.",
   LIVE_FLIP_SMART_ORDER: "A smart order is still managing this market. Stop its remaining orders before flipping the position.",
@@ -696,7 +696,7 @@ const LIVE_SENTENCES: Record<string, string> = {
 /** A couple of exchange phrasings rewritten where the raw words mislead. */
 function humanizeExchangeReason(reason: string): string {
   if (/insufficient margin/i.test(reason)) {
-    return "Not enough free cash on the exchange for that order — margin held by resting orders counts against it too."
+    return "Not enough free cash on the exchange for that order. Margin held by resting orders counts against it too."
   }
   return reason
 }
@@ -784,11 +784,11 @@ export function getLiveErrorMessage(error: unknown): string {
   // that is standing there with its stop.
   const targetGone = message.match(/LIVE_TARGET_GONE:(.*)$/s)
   if (targetGone) {
-    return `The stop is on, but the new exit was refused (${humanizeExchangeReason(targetGone[1].trim())}). The position has no target — set it again.`
+    return `The stop is on, but the new exit was refused (${humanizeExchangeReason(targetGone[1].trim())}). The position has no target. Set it again.`
   }
   const gone = message.match(/LIVE_BRACKETS_GONE:(.*)$/s)
   if (gone) {
-    return `The old stop and target were removed but the new ones were refused (${humanizeExchangeReason(gone[1].trim())}). The position is UNPROTECTED — set them again now.`
+    return `The old stop and target were removed but the new ones were refused (${humanizeExchangeReason(gone[1].trim())}). The position is UNPROTECTED. Set them again now.`
   }
   /**
    * An exchange this app can hold a wallet on but cannot yet trade.
@@ -804,7 +804,7 @@ export function getLiveErrorMessage(error: unknown): string {
     const named = KNOWN_PROTOCOLS.includes(id)
       ? protocolLabel(id)
       : "This exchange"
-    return `Trade cannot place ${named} orders yet — the wallet is connected and its positions are readable, but ordering is still being built. Use ${named}'s own site to trade for now.`
+    return `Trade cannot place ${named} orders yet. The wallet is connected and its positions are readable, but ordering is still being built. Use ${named}'s own site to trade for now.`
   }
   return "That did not go through. Try it again."
 }

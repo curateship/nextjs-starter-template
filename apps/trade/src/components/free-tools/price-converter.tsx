@@ -176,7 +176,7 @@ export function PriceConverter({
               unit={typingCoins ? "$" : coin.symbol}
               value={
                 answer === null
-                  ? "—"
+                  ? "-"
                   : typingCoins
                     ? formatConvertedUsd(answer).replace(/^\$/, "")
                     : formatConvertedCoins(answer)
@@ -291,7 +291,7 @@ function AnswerCard({
           <p className="text-sm text-muted-foreground">
             {prices.exchange} price for one {coin.symbol}:{" "}
             <span className="font-medium text-foreground tabular-nums">
-              {coin.price === null ? "—" : formatPrice(coin.price)}
+              {coin.price === null ? "-" : formatPrice(coin.price)}
             </span>
             {ageMs === null ? (
               ", no price received yet."

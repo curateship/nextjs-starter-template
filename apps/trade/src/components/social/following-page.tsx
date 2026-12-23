@@ -219,7 +219,7 @@ export function FollowingPage({ rows }: { rows: FollowingRow[] }) {
           />
         }
         isEmpty={rows.length === 0}
-        emptyText="You follow nobody yet. Find a trader on the Traders page, then press Follow or Copy on their profile."
+        emptyText="You follow nobody yet. Find a trader on the Traders page, then click Follow or Copy on their profile."
         emptyColSpan={6}
         footer={footer}
       >
@@ -299,7 +299,7 @@ export function FollowingPage({ rows }: { rows: FollowingRow[] }) {
                   {signedWholeUsd(row.copy.madeUsd)}
                 </PnlAmount>
               ) : (
-                <span className="text-muted-foreground">&mdash;</span>
+                <span className="text-muted-foreground">-</span>
               )}
             </TableCell>
             <TableCell column="actions">

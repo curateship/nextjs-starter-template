@@ -475,7 +475,7 @@ export function BacktestGraph({
         {shape.ticks.map((tick) => (
           <div
             key={tick.value}
-            className="pointer-events-none absolute text-right text-[11px] text-muted-foreground tabular-nums"
+            className="pointer-events-none absolute text-right text-xs text-muted-foreground tabular-nums"
             style={{ top: tick.y - 7, left: 0, width: PAD_LEFT - 10 }}
           >
             {formatCompactUsd(tick.value)}
@@ -484,7 +484,7 @@ export function BacktestGraph({
 
         {overlays.offPeak && shape.worstOffPeak < 0 ? (
           <div
-            className="pointer-events-none absolute text-[11px] whitespace-nowrap text-red-600/80 dark:text-red-400/80"
+            className="pointer-events-none absolute text-xs whitespace-nowrap text-red-600/80 dark:text-red-400/80"
             style={{ top: paneHeight - 16, left: PAD_LEFT + 4 }}
           >
             Off peak · worst {roundedPct(shape.worstOffPeak)}
@@ -496,7 +496,7 @@ export function BacktestGraph({
             <span
               // A short run can put two labels on one moment, so the place in the list keeps them apart.
               key={`${tick.at}:${index}`}
-              className="absolute text-[11px] whitespace-nowrap text-muted-foreground"
+              className="absolute text-xs whitespace-nowrap text-muted-foreground"
               style={{ left: xOf(tick.bar), transform: tick.shift }}
             >
               {formatDate(new Date(tick.at))}
@@ -506,7 +506,7 @@ export function BacktestGraph({
 
         {hover !== null && reading ? (
           <div
-            className="pointer-events-none absolute top-0 min-w-44 rounded-lg border bg-popover px-2.5 py-2 text-[11px] shadow-md"
+            className="pointer-events-none absolute top-0 min-w-44 rounded-lg border bg-popover px-2.5 py-2 text-xs shadow-md"
             style={{
               left: Math.max(
                 4,
@@ -529,11 +529,11 @@ export function BacktestGraph({
             />
             <ReadingRow
               label="Open"
-              value={reading.open === null ? "—" : String(reading.open)}
+              value={reading.open === null ? "-" : String(reading.open)}
             />
             <ReadingRow
               label="Realised"
-              value={reading.banked === null ? "—" : usd(reading.banked)}
+              value={reading.banked === null ? "-" : usd(reading.banked)}
             />
           </div>
         ) : null}
@@ -565,7 +565,7 @@ function ReadingRow({
 /** "Apr 5, 2026 · 08:00" — the moment the crosshair is standing on. */
 function readingWhen(series: GraphSeries, bar: number): string {
   const at = series.t[bar]
-  if (at === undefined) return "—"
+  if (at === undefined) return "-"
   const when = new Date(at)
   const hour = String(when.getUTCHours()).padStart(2, "0")
   return `${formatDate(when)} · ${hour}:00`

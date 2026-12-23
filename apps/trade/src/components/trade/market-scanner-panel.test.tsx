@@ -22,7 +22,14 @@ vi.mock("@/lib/trade/use-market-scanner", () => ({
 vi.mock("@/lib/protocols/live-registry", () => ({
   getLiveAdapter: () => ({ watchFigures: vi.fn() }),
 }))
-vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: mocks.error }))
+vi.mock("@/lib/toast/error-toast", () => ({
+  showErrorToast: mocks.error,
+  dismissErrorToast: vi.fn(),
+}))
+// The settings window reports Saving and Saved to the page header.
+vi.mock("@/components/shell/shell-layout", () => ({
+  useShellRuntime: () => ({ reportSaveStatus: vi.fn() }),
+}))
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }))
 import { BlockHeadingContext } from "@/components/trade/notes/trade-block-views"
 import { MarketScannerMenu } from "./market-scanner-panel"
@@ -139,7 +146,16 @@ afterEach(async () => {
   host.remove()
   vi.unstubAllGlobals()
 })
-it("opens the real settings modal, validates, saves and restores the cog focus", async () => {
+/** The wait after the last change before the window saves, and a little more. */
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 760))
+  })
+}
+function box(id: string) {
+  return document.getElementById(id) as HTMLInputElement
+}
+async function openSettings() {
   await act(async () =>
     root.render(
       <InBlock>
@@ -154,21 +170,34 @@ it("opens the real settings modal, validates, saves and restores the cog focus",
   )
   const cog = settingsCog()
   await act(async () => cog.click())
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-    "Market scanner settings"
-  )
+}
+it("saves a change by itself, holds a box that is not a number yet, and ends with Done", async () => {
+  await openSettings()
+  const dialog = () => document.querySelector('[role="dialog"]')
+  expect(dialog()?.textContent).toContain("Market scanner settings")
+  expect(button("Save changes")).toBeUndefined()
+  expect(button("Cancel")).toBeUndefined()
+
+  // A box cleared to type a new figure is marked, says its range, and saves
+  // nothing.
   await input("scanner-volumeMultiple", "")
-  await act(async () => button("Save changes").click())
+  expect(box("scanner-volumeMultiple").getAttribute("aria-invalid")).toBe("true")
+  expect(dialog()?.textContent).toContain(
+    "Enter a number from 0.1 to 1,000. Until then the scanner keeps using 5."
+  )
+  await settle()
   expect(mocks.save).not.toHaveBeenCalled()
-  expect(
-    document
-      .getElementById("scanner-volumeMultiple")
-      ?.getAttribute("aria-invalid")
-  ).toBe("true")
+
+  // A real figure saves itself, with no click, and the window stays open.
   await input("scanner-volumeMultiple", "3")
-  await act(async () => button("Save changes").click())
-  expect(mocks.save).toHaveBeenCalledWith({ ...settings, volumeMultiple: 3 })
-  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(box("scanner-volumeMultiple").getAttribute("aria-invalid")).toBeNull()
+  expect(mocks.save).not.toHaveBeenCalled()
+  await settle()
+  expect(mocks.save.mock.calls).toEqual([[{ ...settings, volumeMultiple: 3 }]])
+  expect(dialog()).not.toBeNull()
+
+  await act(async () => button("Done").click())
+  expect(dialog()).toBeNull()
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 5))
   })
@@ -176,45 +205,47 @@ it("opens the real settings modal, validates, saves and restores the cog focus",
   expect(document.activeElement).toBe(settingsCog())
   const again = settingsCog()
   await act(async () => again.click())
-  expect(
-    (document.getElementById("scanner-volumeMultiple") as HTMLInputElement)
-      .value
-  ).toBe("3")
+  expect(box("scanner-volumeMultiple").value).toBe("3")
 })
-it("keeps saved settings when edits are discarded and retains edits after save failure", async () => {
-  await act(async () =>
-    root.render(
-      <InBlock>
-        <MarketScannerMenu
-          accountId="test-account"
-          catalogs={[catalog]}
-          selectedMarketKey={null}
-          onSelectMarket={vi.fn()}
-        />
-      </InBlock>
-    )
-  )
-  const cog = settingsCog()
-  await act(async () => cog.click())
+it("sends a change still settling when Done is clicked", async () => {
+  await openSettings()
   await input("scanner-volumeMultiple", "9")
-  await act(async () => button("Cancel").click())
-  await act(async () => button("Discard changes").click())
-  expect(mocks.save).not.toHaveBeenCalled()
+  await act(async () => button("Done").click())
+  expect(mocks.save.mock.calls).toEqual([[{ ...settings, volumeMultiple: 9 }]])
   const again = settingsCog()
   await act(async () => again.click())
-  expect(
-    (document.getElementById("scanner-volumeMultiple") as HTMLInputElement)
-      .value
-  ).toBe("5")
-  await input("scanner-volumeMultiple", "8")
+  expect(box("scanner-volumeMultiple").value).toBe("9")
+})
+it("puts the last saved settings back when a save is refused", async () => {
+  await openSettings()
   mocks.save.mockRejectedValueOnce(new Error("offline"))
-  await act(async () => button("Save changes").click())
+  await input("scanner-volumeMultiple", "8")
+  await settle()
+  expect(mocks.error).toHaveBeenCalledWith(
+    "Could not save Market scanner settings, so the last saved ones are back. Make the change again."
+  )
   expect(document.querySelector('[role="dialog"]')).not.toBeNull()
-  expect(
-    (document.getElementById("scanner-volumeMultiple") as HTMLInputElement)
-      .value
-  ).toBe("8")
-  expect(mocks.error).toHaveBeenCalled()
+  expect(box("scanner-volumeMultiple").value).toBe("5")
+})
+it("leaves a box with the figure in force when it is left holding nothing", async () => {
+  await openSettings()
+  await input("scanner-volumeMultiple", "")
+  await act(async () => {
+    // React listens for focusout, which is what a blur bubbles as.
+    box("scanner-volumeMultiple").dispatchEvent(
+      new FocusEvent("focusout", { bubbles: true })
+    )
+  })
+  expect(box("scanner-volumeMultiple").value).toBe("5")
+  expect(box("scanner-volumeMultiple").getAttribute("aria-invalid")).toBeNull()
+})
+it("keeps the last exchange ticked", async () => {
+  await openSettings()
+  const only = document.getElementById("scanner-hyperliquid") as HTMLButtonElement
+  expect(only.disabled).toBe(true)
+  await act(async () => only.click())
+  await settle()
+  expect(mocks.save).not.toHaveBeenCalled()
 })
 it("shows signed movement, unavailable values and exact chart navigation", async () => {
   const select = vi.fn()
@@ -288,7 +319,7 @@ it("shows signed movement, unavailable values and exact chart navigation", async
     "/trade?market=aster%3Amainnet%3ABTCUSDT"
   )
   expect(rows[2].lastElementChild?.textContent).toBe("0.00%")
-  expect(rows[3].lastElementChild?.textContent).toBe("—")
+  expect(rows[3].lastElementChild?.textContent).toBe("-")
   await act(async () => (rows[0] as HTMLAnchorElement).click())
   expect(select).toHaveBeenCalledWith(market.key)
   expect(
@@ -356,7 +387,7 @@ it("offers the plain 5% one-minute preset and shows only its controls while pres
   expect(document.getElementById("scanner-atrPeriod")).toBeNull()
   expect(document.getElementById("scanner-volumeMultiple")).toBeNull()
   expect(document.body.textContent).toContain("1 minute ago")
-  await act(async () => button("Save changes").click())
+  await act(async () => button("Done").click())
   expect(mocks.save).toHaveBeenCalledWith(
     expect.objectContaining({
       mode: "price",
@@ -369,7 +400,7 @@ it("offers the plain 5% one-minute preset and shows only its controls while pres
   )
 })
 
-it("closes untouched older saved settings without asking to discard", async () => {
+it("saves nothing when untouched older settings are closed", async () => {
   const {
     priceIncreasePct: _increase,
     priceWindowSeconds: _window,
@@ -393,8 +424,7 @@ it("closes untouched older saved settings without asking to discard", async () =
   )
   const cog = settingsCog()
   await act(async () => cog.click())
-  await act(async () => button("Cancel").click())
-  expect(document.body.textContent).not.toContain("Discard changes?")
+  await act(async () => button("Done").click())
   expect(document.querySelector('[role="dialog"]')).toBeNull()
   expect(mocks.save).not.toHaveBeenCalled()
 })

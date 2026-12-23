@@ -83,7 +83,7 @@ function busyMessage(said: string): string | null {
   // "Lighter — spent 34 of 34 this minute (22 read, 12 socket)"
   const [venue, detail] = named.split(" — ")
   return detail
-    ? `${venue} would not answer just now — ${detail}. The chart will draw itself as soon as there is room.`
+    ? `${venue} would not answer just now: ${detail}. The chart will draw itself as soon as there is room.`
     : `${venue} would not answer just now. The chart will draw itself as soon as it does.`
 }
 
@@ -99,11 +99,11 @@ const candlesMessage = createErrorMessage(
     // of them now, and being told Hyperliquid is busy while looking at a
     // KuCoin coin sends somebody hunting for the wrong problem.
     "429":
-      "The exchange is asking us to slow down — give it a few seconds and try again.",
+      "The exchange is asking us to slow down. Give it a few seconds and try again.",
     "rate limit":
-      "The exchange is asking us to slow down — give it a few seconds and try again.",
+      "The exchange is asking us to slow down. Give it a few seconds and try again.",
   },
-  "The chart could not load. Nothing is wrong on your side — try again in a moment."
+  "The chart could not load. Nothing is wrong on your side. Try again in a moment."
 )
 
 export function getCandlesErrorMessage(error: unknown): string {

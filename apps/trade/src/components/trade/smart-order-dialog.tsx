@@ -460,7 +460,7 @@ export function SmartOrderDialog({
           <p className="pb-3 text-xs text-muted-foreground">
             This coin already has a grid. Placing this ladder pairs the two: the
             grid's stop must sit above this ladder's first buy, and on the
-            exchange they still share one position — one pot of margin and one
+            exchange they still share one position: one pot of margin and one
             liquidation price. If this ladder falls far enough, the exchange can
             close the grid's coins with it.
           </p>

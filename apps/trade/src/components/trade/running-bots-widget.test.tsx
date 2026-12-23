@@ -27,7 +27,7 @@ const bots: TradingOverviewBot[] = [
     runId: "run-2",
     name: "Needs cash",
     state: "waiting",
-    statusWords: "BTC — not enough free cash to place the whole ladder.",
+    statusWords: "BTC: not enough free cash to place the whole ladder.",
     marketCount: 8,
     positionCount: 1,
     netUsd: -4,
@@ -74,7 +74,7 @@ describe("the running bots widget", () => {
     expect(html).toContain(">3<")
     expect(html).toContain("+$24.50")
     expect(html).toContain("Waiting")
-    expect(html).toContain("BTC — not enough free cash")
+    expect(html).toContain("BTC: not enough free cash")
     expect(html.match(/data-slot="table-row"/g)).toHaveLength(3)
     expect(html).toContain("-$4.00")
   })

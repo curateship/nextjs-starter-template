@@ -65,7 +65,7 @@ function figure(value: number | null | undefined): number | null {
 
 /** A whole number, or a dash when the trades that would answer are missing. */
 function count(value: number | null): string {
-  return value === null ? "—" : String(value)
+  return value === null ? "-" : String(value)
 }
 
 export function BacktestStatsPanel({
@@ -186,7 +186,7 @@ export function BacktestStatsPanel({
                     stats.tradesClosed !== null &&
                     stats.tradesWon !== null
                       ? sharePct(stats.tradesWon, stats.tradesClosed)
-                      : "—"
+                      : "-"
                   }
                   note={
                     stats &&
@@ -201,7 +201,7 @@ export function BacktestStatsPanel({
                   label="Profit factor"
                   value={
                     !stats || stats.tradesClosed === null
-                      ? "—"
+                      ? "-"
                       : stats.profitFactor === null
                         ? "no losses"
                         : stats.profitFactor.toFixed(2)
@@ -224,7 +224,7 @@ export function BacktestStatsPanel({
                   value={
                     stats && stats.expectancy !== null
                       ? signedUsd(stats.expectancy)
-                      : "—"
+                      : "-"
                   }
                   note="What one closed trade made on average"
                   tone={stats?.expectancy ?? undefined}
@@ -243,7 +243,7 @@ export function BacktestStatsPanel({
               <Group title="Risk">
                 <Stat
                   label="Max drawdown"
-                  value={stats ? `-${roundedPct(stats.worstDipPct)}` : "—"}
+                  value={stats ? `-${roundedPct(stats.worstDipPct)}` : "-"}
                   note={
                     stats
                       ? `${usd(stats.worstDipUsd)} off ${usd(stats.worstDipPeak)}`
@@ -268,7 +268,7 @@ export function BacktestStatsPanel({
                   label="Recovery"
                   value={
                     !stats
-                      ? "—"
+                      ? "-"
                       : stats.recoveryDays === null
                         ? "not yet"
                         : `${stats.recoveryDays}d`
@@ -297,7 +297,7 @@ export function BacktestStatsPanel({
                   value={
                     stats && stats.timeInMarketPct !== null
                       ? `${Math.round(stats.timeInMarketPct)}%`
-                      : "—"
+                      : "-"
                   }
                   note={
                     stats && stats.avgHoldMs !== null
@@ -311,7 +311,7 @@ export function BacktestStatsPanel({
                   label="In markets now"
                   // Already the coin bought, not the margin behind it:
                   // `windowStats` multiplies the borrowing in.
-                  value={stats ? usd(stats.inCoinsUsd) : "—"}
+                  value={stats ? usd(stats.inCoinsUsd) : "-"}
                   note={
                     stats?.openNow === null || stats?.openNow === undefined
                       ? "At the end of the window"
@@ -320,7 +320,7 @@ export function BacktestStatsPanel({
                 />
                 <Stat
                   label="Peak wallet"
-                  value={stats ? `${Math.round(stats.peakWalletPct)}%` : "—"}
+                  value={stats ? `${Math.round(stats.peakWalletPct)}%` : "-"}
                   note={
                     stats
                       ? `${usd(stats.peakWalletUsd)} on ${formatDate(new Date(stats.peakWalletAt))}`
@@ -329,7 +329,7 @@ export function BacktestStatsPanel({
                 />
                 <Stat
                   label="Avg wallet"
-                  value={stats ? `${Math.round(stats.typicalWalletPct)}%` : "—"}
+                  value={stats ? `${Math.round(stats.typicalWalletPct)}%` : "-"}
                   note={stats ? `${usd(stats.typicalWalletUsd)} typically` : null}
                 />
               </Group>
@@ -353,7 +353,7 @@ export function BacktestStatsPanel({
                     stats.coinsGreen !== null &&
                     stats.coinsTraded !== null
                       ? `${stats.coinsGreen}/${stats.coinsTraded}`
-                      : "—"
+                      : "-"
                   }
                   note="Made money, of the ones that traded"
                 />
@@ -464,7 +464,7 @@ export function BacktestStatsPanel({
                   }
                   value={
                     figure(summary.fundingPaid) === null
-                      ? "—"
+                      ? "-"
                       : usd(Math.abs(summary.fundingPaid))
                   }
                 />
@@ -520,7 +520,7 @@ export function BacktestStatsPanel({
 
 /** Every coin's fees added up, or a dash when no coin recorded any. */
 function feesPaid(result: BacktestResult | null): string {
-  if (!result) return "—"
+  if (!result) return "-"
   let total = 0
   let known = false
   for (const coin of result.coins) {
@@ -529,7 +529,7 @@ function feesPaid(result: BacktestResult | null): string {
     known = true
     total += fees
   }
-  if (!known) return "—"
+  if (!known) return "-"
   return total > 0 ? `-${usd(total)}` : usd(0)
 }
 
@@ -542,5 +542,5 @@ function pricesFrom(marketKeys: readonly string[]): string {
     const label = protocolLabel(ref.protocol)
     if (!labels.includes(label)) labels.push(label)
   }
-  return labels.length > 0 ? labels.join(", ") : "—"
+  return labels.length > 0 ? labels.join(", ") : "-"
 }

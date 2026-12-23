@@ -94,7 +94,7 @@ describe("Aster margin settings", () => {
       )
     )
 
-    expect(host.textContent).not.toContain("Loading Aster margin")
+    expect(host.textContent).not.toContain("Reading Aster's margin setting")
     expect(host.querySelector<HTMLSelectElement>("select")?.value).toBe("cross")
   })
 

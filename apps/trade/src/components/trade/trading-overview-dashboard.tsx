@@ -393,7 +393,7 @@ function TradeRow({ fill }: { fill: TradingOverviewFill }) {
         <div className="flex items-center gap-2">
           <span className="font-medium">{fill.market}</span>
           <TradeBadge tone={fill.side === "buy" ? "made" : "lost"}>
-            {fill.side.toUpperCase()}
+            {fill.side === "buy" ? "Buy" : "Sell"}
           </TradeBadge>
         </div>
         <p
@@ -416,7 +416,7 @@ function TradeRow({ fill }: { fill: TradingOverviewFill }) {
               : moneyTone(fill.money)
           )}
         >
-          {fill.money === null ? "—" : formatSignedUsd(fill.money)}
+          {fill.money === null ? "-" : formatSignedUsd(fill.money)}
         </PnlAmount>
         <p className="text-xs text-muted-foreground">
           {fill.sz.toLocaleString()} · fee {formatUsd(fill.fee)}

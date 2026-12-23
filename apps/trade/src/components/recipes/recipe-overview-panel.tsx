@@ -59,7 +59,7 @@ export function RecipeOverviewPanel({
         title="Last result"
       >
         {last.state === "loading" ? (
-          <LoadingRow label="Loading the last backtest" />
+          <LoadingRow label="Reading the last backtest" />
         ) : last.state === "error" ? (
           <ErrorRow message={last.message} onRetry={last.retry} />
         ) : last.state === "none" ? (

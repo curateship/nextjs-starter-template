@@ -194,14 +194,14 @@ function GoalPanel({
         />
         <Figure
           label="Still to go"
-          value={remaining === null ? "—" : formatWholeUsd(remaining)}
+          value={remaining === null ? "-" : formatWholeUsd(remaining)}
           className={hiddenPnl}
         />
         <Figure
           label="Open positions"
           value={
             progress.openProfit === null
-              ? "—"
+              ? "-"
               : formatSignedUsd(progress.openProfit)
           }
           className={cn(
@@ -262,5 +262,5 @@ function Figure({
 
 /** Whole dollars, or a dash when the figure never arrived. */
 function money(value: number | null): string {
-  return value === null ? "—" : formatWholeUsd(value)
+  return value === null ? "-" : formatWholeUsd(value)
 }

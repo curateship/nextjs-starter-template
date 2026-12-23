@@ -163,7 +163,7 @@ export function BotsPagePanel({
                   <BotsSectionsBlock />
                 </BotsBlocksProvider>
               </div>
-              {error ? <ErrorRow message={error} onRetry={onRetry} /> : <LoadingRow label="Reading the page…" />}
+              {error ? <ErrorRow message={error} onRetry={onRetry} /> : <LoadingRow label="Reading the page" />}
             </>
           )}
         </div>

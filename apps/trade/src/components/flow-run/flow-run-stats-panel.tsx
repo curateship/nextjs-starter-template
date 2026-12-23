@@ -91,7 +91,7 @@ export function FlowRunStatsPanel({
                 {formatSignedUsd(stats ? stats.net : banked)}
               </span>
             </div>
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               {scoped
                 ? "over the stretch picked on the line"
                 : "since this run was switched on"}
@@ -147,7 +147,7 @@ export function FlowRunStatsPanel({
               value={
                 stats && stats.tradesClosed && stats.tradesWon !== null
                   ? sharePct(stats.tradesWon, stats.tradesClosed)
-                  : "—"
+                  : "-"
               }
               sub={
                 stats && stats.tradesClosed
@@ -166,7 +166,7 @@ export function FlowRunStatsPanel({
             />
             <BacktestKpi
               label="Worst dip"
-              value={stats ? `-${roundedPct(stats.worstDipPct)}` : "—"}
+              value={stats ? `-${roundedPct(stats.worstDipPct)}` : "-"}
               sub={
                 stats
                   ? `${usd(stats.worstDipUsd)} off ${usd(stats.worstDipPeak)}`
@@ -178,7 +178,7 @@ export function FlowRunStatsPanel({
               label="Recovery"
               value={
                 !stats
-                  ? "—"
+                  ? "-"
                   : stats.recoveryDays === null
                     ? "not yet"
                     : `${stats.recoveryDays}d`
@@ -193,7 +193,7 @@ export function FlowRunStatsPanel({
               label="Profit factor"
               value={
                 !stats || stats.tradesClosed === null
-                  ? "—"
+                  ? "-"
                   : stats.profitFactor === null
                     ? "no losses"
                     : stats.profitFactor.toFixed(2)
@@ -210,7 +210,7 @@ export function FlowRunStatsPanel({
               label="Expectancy"
               value={
                 stats?.expectancy === null || !stats
-                  ? "—"
+                  ? "-"
                   : usd(stats.expectancy)
               }
               sub="the average trade"
@@ -221,7 +221,7 @@ export function FlowRunStatsPanel({
               value={
                 stats && stats.coinsGreen !== null && stats.coinsTraded !== null
                   ? `${stats.coinsGreen}/${stats.coinsTraded}`
-                  : "—"
+                  : "-"
               }
               sub="of the ones it traded"
             />
@@ -246,11 +246,11 @@ export function FlowRunStatsPanel({
           {/* What it was set up to do, frozen when it was switched on. Editing
               the drawing since then has changed nothing here, which is the
               whole reason it is worth showing. */}
-          <dl className="grid gap-1.5 pt-2 text-[11px]">
+          <dl className="grid gap-1.5 pt-2 text-xs">
             <Line label="Wallet">
               {head.walletLabel} · {head.real ? "real money" : "practice"}
             </Line>
-            <Line label="Venue">{head.venue}</Line>
+            <Line label="Exchange">{head.venue}</Line>
             <Line label="Candles">{spec.strategy.interval}</Line>
             {spec.strategy.kind === "dca" ? (
               <>

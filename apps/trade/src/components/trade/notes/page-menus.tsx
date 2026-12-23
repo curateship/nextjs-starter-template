@@ -25,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import type {
   MarketFolder,
   MarketFolderActions,
@@ -174,7 +175,11 @@ export function FoldersMenuRow({
   async function create(event: React.FormEvent) {
     event.preventDefault()
     const trimmed = name.trim()
-    if (!trimmed || actions.busy) return
+    if (actions.busy) return
+    if (!trimmed) {
+      showErrorToast("Type the folder's name first.")
+      return
+    }
     if (await actions.create(marketKey, trimmed)) setName("")
   }
   return (
@@ -233,7 +238,9 @@ export function FoldersMenuRow({
             size="icon-sm"
             variant="outline"
             aria-label="Create folder"
-            disabled={actions.busy || !name.trim()}
+            // Never greyed for an empty box: the click says what is missing.
+            disabled={actions.busy}
+            aria-disabled={actions.busy || !name.trim()}
             className="size-8"
           >
             <PlusIcon className="size-4" />

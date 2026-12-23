@@ -326,12 +326,12 @@ export function BacktestChartPanel({
           <p className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
             {chartable.length === 0
               ? "No market was tested, so there is nothing to chart."
-              : "Pick a market above, or press one in the Trades card."}
+              : "Pick a market above, or click one in the Trades card."}
           </p>
         ) : loading ? (
           <div
             role="status"
-            aria-label="Loading candles"
+            aria-label="Reading candles"
             className="h-full min-h-0 w-full flex-1 bg-muted/30 motion-safe:animate-pulse motion-reduce:bg-muted/20"
           />
         ) : (

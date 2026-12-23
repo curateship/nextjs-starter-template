@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useNavigate } from "@tanstack/react-router"
 import { Loader2Icon, SearchIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -9,6 +10,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DashboardToolbarSearch } from "@/components/shared/dashboard-toolbar"
 import { searchAllMarkets } from "@/lib/api/trade/market-search"
 import type { AppHeaderActionProps } from "@/lib/app-options"
@@ -16,6 +18,7 @@ import {
   LEAST_SEARCH_LETTERS,
   type MarketSearchAnswer,
 } from "@/lib/trade/market-search"
+import { typingTarget } from "@/lib/trade/typing-target"
 import { cn } from "@/lib/utils"
 
 /** How long after the last keystroke the exchanges are asked. */
@@ -106,12 +109,50 @@ function MarketSearchHeaderContent() {
     setOpen(next.trim().length >= LEAST_SEARCH_LETTERS)
   }
 
+  const navigate = useNavigate()
   const openMarket = (href: string | null) => {
     if (!href) return
     setOpen(false)
     setTyped("")
-    window.location.assign(href)
+    // The cursor leaves the field with the choice, so the chart's own keys
+    // work on the market that opens.
+    fieldRef.current?.blur()
+    // Through the router, so the page is not built again: the same move a
+    // pinned market's chip and the Active trades list make, on this exchange
+    // or another.
+    void navigate({ href })
   }
+
+  // Typing / anywhere puts the cursor in the field, or opens the panel where
+  // the header holds a magnifier instead. The key stays with whatever is
+  // being typed in, and with an open window or menu, which holds the cursor.
+  React.useEffect(() => {
+    const onSlash = (event: KeyboardEvent) => {
+      if (
+        event.key !== "/" ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.repeat ||
+        event.defaultPrevented ||
+        typingTarget(event.target)
+      )
+        return
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
+        )
+      )
+        return
+      event.preventDefault()
+      const field = fieldRef.current
+      if (field && field.offsetParent !== null) field.focus()
+      else setOpen(true)
+    }
+    window.addEventListener("keydown", onSlash)
+    return () => window.removeEventListener("keydown", onSlash)
+  }, [])
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
@@ -286,16 +327,21 @@ function MarketSearchHeaderContent() {
             if (asked.length >= LEAST_SEARCH_LETTERS) setOpen(true)
           }}
         />
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="lg:hidden"
-          aria-label="Search markets on every exchange"
-          onClick={() => setOpen((current) => !current)}
-        >
-          <SearchIcon className="size-3.5" />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="lg:hidden"
+              aria-label="Search markets on every exchange"
+              onClick={() => setOpen((current) => !current)}
+            >
+              <SearchIcon className="size-3.5" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Search markets, or type /</TooltipContent>
+        </Tooltip>
       </div>
       <PopoverContent
         align="end"

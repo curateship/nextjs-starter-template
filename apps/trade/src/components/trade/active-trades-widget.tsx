@@ -270,14 +270,14 @@ function ActiveTradesFooter({
 
 function SummaryMoney({ value }: { value: number | null }) {
   return value === null ? (
-    <span className="text-muted-foreground">—</span>
+    <span className="text-muted-foreground">-</span>
   ) : (
     <span>{formatUsd(value)}</span>
   )
 }
 
 function SummaryProfit({ value }: { value: number | null }) {
-  if (value === null) return <span className="text-muted-foreground">—</span>
+  if (value === null) return <span className="text-muted-foreground">-</span>
   return (
     <PnlAmount className={cn("font-medium tabular-nums", moneyTone(value))}>
       {formatSignedUsd(value)}
@@ -334,7 +334,7 @@ function ActiveTradeRow({
           className="py-2.5 text-left font-mono text-xs tabular-nums"
         >
           {trade.value === null ? (
-            <span className="text-muted-foreground">—</span>
+            <span className="text-muted-foreground">-</span>
           ) : (
             formatUsd(trade.value)
           )}
@@ -343,7 +343,7 @@ function ActiveTradeRow({
       {shows("profit") ? (
         <TableCell column="meta" className="py-2.5 text-left text-xs">
           {trade.profit === null || trade.profitShare === null ? (
-            <span className="text-muted-foreground">—</span>
+            <span className="text-muted-foreground">-</span>
           ) : (
             <>
               <PnlAmount
