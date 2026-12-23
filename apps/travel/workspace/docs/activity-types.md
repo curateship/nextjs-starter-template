@@ -20,6 +20,7 @@ of that type.
   move to Other. Other can't be removed, so every activity always has a home.
   Its bin is greyed out, and pointing at it or tabbing to it says why: "Other
   can't be removed. Every activity with a removed type goes there."
+- **The arrows and the bin** say Move up, Move down and Remove on hover.
 - **At most 30 types.** Add type stays clickable at 30. A click then adds
   nothing and says "You can have at most 30 activity types. Remove one to add
   another."

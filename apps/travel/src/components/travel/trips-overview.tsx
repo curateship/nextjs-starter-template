@@ -24,7 +24,7 @@ import {
 } from "@/lib/api/travel/trips-dashboard"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { useLoad } from "@/lib/hooks/use-load"
-import { countdown, dateOfDay, formatDayDate, formatTripDates, todayIn } from "@/lib/travel/dates"
+import { countdown, dateOfDay, formatDayDate, formatTripDates, todayIn, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { formatMoney } from "@/lib/travel/rules"
 import { dayOfTripLine, nextTripOf, tabOf, whereFromAddress } from "@/lib/travel/trips-lists"
@@ -313,6 +313,7 @@ function WeatherWidget({ trip, read }: { trip: TripListRow | null; read: Weather
     }))
     .filter((row) => row.forecast || row.typical)
   if (days.length === 0) return <Quiet>No weather for these dates yet.</Quiet>
+  const today = todaysDay(trip)
   return (
     <Scroll>
       {days.map((row) => (
@@ -320,6 +321,7 @@ function WeatherWidget({ trip, read }: { trip: TripListRow | null; read: Weather
           <span className="text-sm">
             Day {row.day}
             {row.date ? <span className="text-muted-foreground"> · {formatDayDate(row.date)}</span> : null}
+            {row.day === today ? " · Today" : null}
           </span>
           {row.forecast ? <DayWeatherLine weather={row.forecast} /> : row.typical ? <TypicalWeatherLine typical={row.typical} /> : null}
         </div>

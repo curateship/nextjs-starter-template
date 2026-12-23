@@ -8,7 +8,7 @@ import { PanelHeading } from "@/components/shared/panel-card"
 import { RatingValue, STAR_ON } from "@/components/travel/stars"
 import { AddToTrip } from "@/components/travel/add-to-trip"
 import { mapsLink } from "@/components/travel/activity-place-fields"
-import { GoogleMap } from "@/components/travel/google-map"
+import { GoogleMap, type MapPin } from "@/components/travel/google-map"
 import { BlendedBanner } from "@/components/travel/panel-bits"
 import { SavedPlaceEditor } from "@/components/travel/saved-place-editor"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
@@ -24,6 +24,7 @@ import type { TripPlace } from "@/lib/api/travel/trips-dashboard"
 import { saveActivity, type TripListRow } from "@/lib/api/travel/trips"
 import type { ActivityType } from "@/lib/api/travel/types"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { googleRatingLine } from "@/lib/travel/google-rating"
 import { cn } from "@/lib/utils"
@@ -41,6 +42,10 @@ import { cn } from "@/lib/utils"
  * - **Foot:** Open in Google Maps and Add to a trip, then the bin; in the Bin,
  *   Put back and Delete for good. Only a place ticked Would go again can be
  *   added to a trip from Been, as on the trip page.
+ *
+ * The panel is kept from one place to the next, so its small map is made once
+ * and only its pin moves (Travel polish 6, part 30). Everything a person can
+ * change starts fresh for each place, by its key.
  */
 export function PlaceRecord({
   row,
@@ -69,6 +74,11 @@ export function PlaceRecord({
   const banner = facts.photoUrl && facts.photoUrl !== broken ? facts.photoUrl : null
   const again = row.kind === "trip" ? row.visits.find((visit) => visit.goAgain) : undefined
   const canAdd = !readOnly && !binned && (row.kind === "saved" || again)
+  // The panel is one for every place, so each place starts at its top.
+  const bodyRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    bodyRef.current?.closest('[data-slot="scroll-area-viewport"]')?.scrollTo({ top: 0 })
+  }, [row.id])
 
   return (
     <RecordFrame
@@ -77,7 +87,7 @@ export function PlaceRecord({
       line={row.kind === "trip" ? visitLine(row.card, row.visits.length) : facts.place?.address}
       hideLabel="Hide the place"
       body={
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        <div ref={bodyRef} className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {banner ? <BlendedBanner url={banner} onBroken={() => setBroken(banner)} /> : null}
           <PlaceDetails facts={facts} />
           {row.kind === "trip" ? (
@@ -88,7 +98,7 @@ export function PlaceRecord({
           ) : !binned && !readOnly ? (
             <section className="relative grid gap-1.5" aria-label="About the place">
               <PanelHeading>About the place</PanelHeading>
-              <SavedPlaceEditor place={row.saved} types={types} onChange={onSavedChange} />
+              <SavedPlaceEditor key={row.id} place={row.saved} types={types} onChange={onSavedChange} />
             </section>
           ) : null}
         </div>
@@ -106,6 +116,7 @@ export function PlaceRecord({
             ) : null}
             {canAdd ? (
               <AddToTrip
+                key={row.id}
                 trips={trips}
                 add={(tripId, day) =>
                   row.kind === "saved" ? addSavedPlace(tripId, row.saved.id, day) : addGoAgain(tripId, (again ?? row.card).id, day)
@@ -142,6 +153,15 @@ export function PlaceRecord({
 /** The small map, the address, Google's stars and price, and the links. */
 function PlaceDetails({ facts }: { facts: ReturnType<typeof placeFacts> }) {
   const { place } = facts
+  const lat = place?.lat ?? null
+  const lng = place?.lng ?? null
+  const pin = React.useMemo<MapPin | null>(
+    () => (lat === null || lng === null ? null : { id: `${lat},${lng}`, lat, lng, title: facts.title }),
+    [facts.title, lat, lng]
+  )
+  // A place with no map position hides the map rather than taking it away. It keeps its size, which Google needs to
+  // move it to the next pin.
+  const mapPin = useLastValue(pin)
   const google = googleRatingLine(place)
   const links = [
     facts.website ? { label: "Website", href: facts.website } : null,
@@ -150,10 +170,10 @@ function PlaceDetails({ facts }: { facts: ReturnType<typeof placeFacts> }) {
   ].filter((link): link is { label: string; href: string } => link !== null)
   return (
     <div className="relative grid gap-2">
-      {place?.lat !== null && place?.lat !== undefined && place.lng !== null ? (
+      {mapPin ? (
         <GoogleMap
-          className="h-36 overflow-hidden rounded-lg"
-          pins={[{ id: "place", lat: place.lat, lng: place.lng, title: facts.title }]}
+          className={cn("h-36 overflow-hidden rounded-lg", !pin && "invisible absolute inset-x-0 top-0")}
+          pins={[mapPin]}
           emptyText="The map shows once Google Maps is set up."
           onPick={() => undefined}
         />

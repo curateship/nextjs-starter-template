@@ -19,12 +19,13 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { dateOfDay, weekday } from "@/lib/travel/dates"
 import { alreadyOnTripMessage, getTravelErrorMessage } from "@/lib/travel/errors"
 import { googleRatingLine } from "@/lib/travel/google-rating"
-import { hoursLines, hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
+import { hoursLines, hoursWarning, nearestOpenDay, nextOpening } from "@/lib/travel/hours"
 import { findSamePlace } from "@/lib/travel/same-place"
-import type { OpeningHours } from "@/lib/travel/rules"
+import { MAX_DAY_OPENINGS, type OpeningHours } from "@/lib/travel/rules"
 import { missingLine } from "@/lib/travel/maps-fill"
 import { webAddress } from "@/lib/travel/schemas"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 /** A Google Maps search for a place: its own page when Google named it, otherwise its name and address. */
 export function mapsLink(place: NonNullable<Activity["place"]>) {
@@ -47,7 +48,8 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
   const [editingHours, setEditingHours] = React.useState(false)
   const idBase = `activity-${activity.id}`
   const date = activity.day === null ? null : dateOfDay(page.trip.startDate, activity.day)
-  const warning = hoursWarning(activity.openingHours, date ? weekday(date) : null, activity.startTime)
+  const onWeekday = date ? weekday(date) : null
+  const warning = hoursWarning(activity.openingHours, onWeekday, activity.startTime)
   // Shut all day: the nearest day it's open, as on the card (Travel features part 1).
   const openDay = nearestOpenDay(activity.openingHours, page.trip, activity.day)
   const actions = useBoardActions()
@@ -163,12 +165,18 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
             />
           ) : activity.openingHours ? (
             <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
-              {hoursLines(activity.openingHours).map((line) => (
-                <React.Fragment key={line.weekday}>
-                  <dt className="text-muted-foreground">{line.weekday}</dt>
-                  <dd>{line.text}</dd>
-                </React.Fragment>
-              ))}
+              {hoursLines(activity.openingHours).map((line) => {
+                // The activity's own day stands out (Travel polish 6, part 7).
+                const own = line.index === onWeekday
+                return (
+                  <React.Fragment key={line.weekday}>
+                    <dt aria-current={own ? "date" : undefined} className={own ? "font-semibold" : "text-muted-foreground"}>
+                      {line.weekday}
+                    </dt>
+                    <dd className={cn(own && "font-semibold")}>{line.text}</dd>
+                  </React.Fragment>
+                )
+              })}
             </dl>
           ) : (
             <p className="text-xs text-muted-foreground">
@@ -292,7 +300,9 @@ const sameHours = (a: OpeningHours, b: OpeningHours) =>
  * left as it was saves nothing (Travel polish 3, part 2). A closing time
  * before the opening time runs past midnight. A time left empty goes back to
  * the last one saved and says why (Travel polish 5, part 25), and Copy to every
- * day gives the whole week one day's hours in one save (part 26).
+ * day gives the whole week one day's hours in one save (part 26). Add hours
+ * gives a day one more opening, up to four, and Remove takes one away (Travel
+ * polish 6, part 14).
  */
 function HoursEditor({
   idBase,
@@ -392,10 +402,36 @@ function HoursEditor({
                           onChange={(event) => setSpan({ close: event.target.value })}
                           onBlur={() => leave(weekdayIndex, at, "close")}
                         />
+                        {at > 0 ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            aria-label={`Remove ${dayName}'s opening ${at + 1}`}
+                            onClick={() => setDay(spans.filter((_, index) => index !== at))}
+                          >
+                            Remove
+                          </Button>
+                        ) : null}
                       </div>
                     )
                   })}
-                  <div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      aria-label={`Add hours to ${dayName}`}
+                      onClick={() => {
+                        if (spans.length >= MAX_DAY_OPENINGS) {
+                          showErrorToast(`A day can have at most ${MAX_DAY_OPENINGS} openings. Remove one to add another.`)
+                          return
+                        }
+                        setDay([...spans, nextOpening(spans[spans.length - 1].close)])
+                      }}
+                    >
+                      Add hours
+                    </Button>
                     <Button
                       type="button"
                       variant="ghost"

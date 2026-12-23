@@ -91,7 +91,7 @@ describe("opening hours (part 21)", () => {
     expect(hoursWarning(monday, 2, "18:00")).toBeNull()
     expect(hoursWarning(monday, 2, null)).toBeNull()
     expect(hoursWarning(monday, 1, "18:00")).toBe("Closed at 6:00 PM on Mondays")
-    expect(hoursLines(monday)).toEqual([{ weekday: "Monday", text: "9:00 AM to 5:00 PM" }])
+    expect(hoursLines(monday)).toEqual([{ index: 1, weekday: "Monday", text: "9:00 AM to 5:00 PM" }])
     // Only Monday was set, as closed: it warns, and Tuesday to Saturday are not known to be open.
     const shut = week({ 1: [] })
     const trip = { startDate: "2099-01-05", days: 6 }

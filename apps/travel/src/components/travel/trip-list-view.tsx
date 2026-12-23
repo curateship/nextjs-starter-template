@@ -38,7 +38,7 @@ import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { boardColumns, columnKey, draggedCards, formatWhen, placeCards } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
-import { landingColumn, scrollBoxTo } from "@/lib/travel/landing"
+import { landingColumn, scrollBoxTo, type DayJump } from "@/lib/travel/landing"
 import { listFoldsKey } from "@/lib/travel/panel-keys"
 import { formatMoney } from "@/lib/travel/rules"
 import { cn } from "@/lib/utils"
@@ -91,8 +91,10 @@ export function TripListView({
   onToggleSelected,
   onSelectMany,
   onMassSelect,
+  jump,
 }: {
   activities: Activity[]
+  jump: DayJump
   /** The New activity dropdown, opened from a heading's "+" already set to its day. */
   newActivity: (key: string, day: number | null, trigger: React.ReactNode) => React.ReactNode
   actions: BoardActions
@@ -156,14 +158,26 @@ export function TripListView({
   // (Travel polish 5, part 22). A frame later, once the folded days are read, so the rows above are their real height.
   const area = React.useRef<HTMLDivElement>(null)
   const [opensOn] = React.useState(() => landingColumn(landOn, page.activities, trip.days, today))
-  React.useEffect(() => {
-    if (!opensOn) return
+  const showHeading = React.useCallback((key: string) => {
     const frame = window.requestAnimationFrame(() => {
       const box = area.current?.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]") ?? null
-      scrollBoxTo(box, box?.querySelector<HTMLElement>(`[data-day-heading="${opensOn}"]`) ?? null)
+      scrollBoxTo(box, box?.querySelector<HTMLElement>(`[data-day-heading="${key}"]`) ?? null)
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [opensOn])
+  }, [])
+  React.useEffect(() => (opensOn ? showHeading(opensOn) : undefined), [opensOn, showHeading])
+
+  // Jump to a day (Travel polish 6, part 31): a folded day opens and its heading goes to the top. One asked for
+  // before this tab opened is over.
+  const seenJump = React.useRef(jump)
+  const { unfold } = folds
+  React.useEffect(() => {
+    if (!jump || jump === seenJump.current) return
+    seenJump.current = jump
+    const key = columnKey(jump.day)
+    unfold(key)
+    showHeading(key)
+  }, [jump, showHeading, unfold])
 
   const byId = React.useMemo(() => new Map(activities.map((activity) => [activity.id, activity])), [activities])
   // Select all ticks only the rows in view, never those under a folded day.
@@ -566,17 +580,23 @@ function useListFolds(storageKey: string) {
       setShut(new Set())
     }
   }, [storageKey])
+  const change = React.useCallback(
+    (edit: (next: Set<string>) => void) =>
+      setShut((was) => {
+        const next = new Set(was)
+        edit(next)
+        try {
+          window.localStorage.setItem(storageKey, JSON.stringify([...next]))
+        } catch {
+          // A browser that won't store it still folds until the page is closed.
+        }
+        return next
+      }),
+    [storageKey]
+  )
   return {
     folded: (key: string) => shut.has(key),
-    toggle: (key: string) => {
-      const next = new Set(shut)
-      if (!next.delete(key)) next.add(key)
-      setShut(next)
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify([...next]))
-      } catch {
-        // A browser that won't store it still folds until the page is closed.
-      }
-    },
+    toggle: (key: string) => change((next) => void (next.delete(key) || next.add(key))),
+    unfold: React.useCallback((key: string) => change((next) => void next.delete(key)), [change]),
   }
 }

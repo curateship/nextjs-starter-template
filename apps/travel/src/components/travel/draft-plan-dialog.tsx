@@ -24,7 +24,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { formatMinutes } from "@/lib/travel/board"
 import { canAskAgain, getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
-import { showErrorToast } from "@/lib/toast/error-toast"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 type Row = DraftItem & { key: string; ticked: boolean }
 
@@ -51,7 +51,8 @@ const activities = (count: number) => (count === 1 ? "1 activity" : `${count} ac
  * for 3 to 5 timed sights and meals on each empty day. The plan shows here,
  * day by day, to untick, rename or retime; nothing is saved until Create, and
  * closing it before then asks first, since the answer took up to a minute
- * (Travel polish 5, part 11).
+ * (Travel polish 5, part 11). Ask again asks for another plan in the same
+ * window, and counts as one more ask (Travel polish 6, part 27).
  *
  * With `day` set it is Fill this day (More Travel features part 6: "Timed, in
  * the gaps"): the AI fills that one day's free time around what it holds, and
@@ -102,6 +103,17 @@ export function DraftPlanDialog({
     }
   }
 
+  // Ask again was refused, by the month's limit or a failure: the list it would have replaced stays, ticks and all.
+  const refused = React.useEffectEvent((error: unknown) => {
+    const reason = getTravelErrorMessage(error)
+    if (!draft) {
+      setFailed({ ask, reason })
+      return
+    }
+    setDraft({ ask, plan: draft.plan })
+    showErrorToast(reason)
+  })
+
   // The AI's answer is the outside world's, so it lands from the request's callback.
   React.useEffect(() => {
     if (!open || ask === 0) return
@@ -121,7 +133,7 @@ export function DraftPlanDialog({
         setRows(plan.items.map((item, index) => ({ ...item, key: `${ask}-${index}`, ticked: true })))
       })
       .catch((error: unknown) => {
-        if (alive) setFailed({ ask, reason: getTravelErrorMessage(error) })
+        if (alive) refused(error)
       })
     return () => {
       alive = false
@@ -139,6 +151,11 @@ export function DraftPlanDialog({
   const reason = failed?.ask === ask ? failed.reason : null
   const reading = open && !plan && !reason
   const ticked = rows.filter((row) => row.ticked)
+  /** Another list in place of this one (Travel polish 6, part 27). */
+  const askAgain = () => {
+    dismissErrorToast()
+    setAsk((was) => was + 1)
+  }
   const change = (key: string, patch: Partial<Row>) => {
     setRows((was) => was.map((row) => (row.key === key ? { ...row, ...patch } : row)))
   }
@@ -183,7 +200,7 @@ export function DraftPlanDialog({
   }
 
   return (
-    <FormDialog open={open} dirty={open && plan !== null} busy={busy} onClose={close}>
+    <FormDialog open={open} dirty={open && draft !== null} busy={busy} onClose={close}>
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-xl">
           <DialogHeader>
@@ -287,6 +304,11 @@ export function DraftPlanDialog({
             ) : null}
           </DialogBody>
           <DialogFooter>
+            {plan ? (
+              <Button type="button" variant="outline" className="sm:mr-auto" disabled={busy} onClick={askAgain}>
+                Ask again
+              </Button>
+            ) : null}
             <Button type="button" variant="outline" onClick={requestClose} disabled={busy}>
               Cancel
             </Button>

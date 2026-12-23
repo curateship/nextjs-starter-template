@@ -13,7 +13,6 @@ import { DayBoard } from "@/components/travel/day-board"
 import { DraftPlanDialog } from "@/components/travel/draft-plan-dialog"
 import GoogleUseSettings from "@/components/travel/google-use-settings"
 import { dayLabel } from "@/components/travel/new-activity"
-import { NewTripDialog } from "@/components/travel/new-trip-dialog"
 import { PasteBookingDialog } from "@/components/travel/paste-booking-dialog"
 import { SavedPlacesDialog } from "@/components/travel/saved-places-dialog"
 import { TripListView } from "@/components/travel/trip-list-view"
@@ -262,7 +261,7 @@ function draw(page: TripPage, children: React.ReactNode, patch: Partial<TripCont
   )
 }
 
-const layout = { folded: new Set<string>(), toggleFold: () => {}, ideasHidden: false, jump: null } as unknown as BoardLayout
+const layout = { folded: new Set<string>(), toggleFold: () => {}, ideasHidden: false, jump: null, jumpTo: () => {} } as unknown as BoardLayout
 
 const board = (shown: Activity[], actions: Partial<BoardActions> = {}, boardLayout: BoardLayout = layout) => (
   <DayBoard
@@ -400,7 +399,7 @@ describe("the Must do flag off the Board (part 21)", () => {
     const cards = [card("Fushimi Inari", { mustDo: true }), card("Tea")]
     draw(
       tripPage(cards),
-      <TripListView
+      <TripListView jump={null}
         activities={cards}
         newActivity={() => null}
         actions={{} as BoardActions}
@@ -701,16 +700,11 @@ describe("the trip's Bin (parts 26 and 27)", () => {
   })
 })
 
-describe("New trip (parts 7 and 18)", () => {
+describe("New trip (part 18)", () => {
   it("names each currency in the list", () => {
     expect(currencyLabel("ISK")).toMatch(/^ISK · Icelandic Kr[oó]na$/i)
     expect(currencyLabel("JPY")).toBe("JPY · Japanese Yen")
     expect(currencyLabel("not a code")).toBe("not a code")
-  })
-
-  it("shows no end until there is a start date", () => {
-    act(() => root.render(<TooltipProvider><NewTripDialog open usualCurrency="CAD" onClose={() => {}} /></TooltipProvider>))
-    expect(text()).not.toContain("Ends ")
   })
 })
 

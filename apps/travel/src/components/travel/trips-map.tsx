@@ -22,7 +22,7 @@ const MAP_PINS = ["destinations", "visited"] as const
  * opens the trip. Places I've been (Travel features 3, part 12; Tyler, 5 Nov
  * 2026: "Small card on the map") pins every card marked Done, and a click
  * shows a small card with the place, its trip and its stars, and a way to
- * open the trip. The switch sits in the widget's heading and is remembered
+ * open the trip, and makes that pin bigger (Travel polish 6, part 29). The switch sits in the widget's heading and is remembered
  * in this browser. Google Maps loads only while the widget is on Overview.
  */
 export function TripsMap() {
@@ -106,6 +106,7 @@ export function TripsMap() {
         <GoogleMap
           className="min-h-48 flex-1"
           pins={(visited ?? []).map((pin) => ({ id: pin.activityId, lat: pin.lat, lng: pin.lng, title: `${pin.title}, ${pin.tripName}` }))}
+          openId={shownPin?.activityId}
           emptyText={visited === null ? "Loading the places you've been…" : "Mark a card with a place Done to see it here."}
           onPick={setPicked}
         />

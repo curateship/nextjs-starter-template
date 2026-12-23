@@ -24,13 +24,15 @@ export type MapLine = {
   points: { lat: number; lng: number }[]
 }
 
+type MapOnScreen = {
+  fitBounds: (bounds: unknown, padding?: number) => void
+  setCenter: (point: { lat: number; lng: number }) => void
+  setZoom: (zoom: number) => void
+}
+
 type GoogleMaps = {
   maps: {
-    Map: new (element: HTMLElement, options: Record<string, unknown>) => {
-      fitBounds: (bounds: unknown, padding?: number) => void
-      setCenter: (point: { lat: number; lng: number }) => void
-      setZoom: (zoom: number) => void
-    }
+    Map: new (element: HTMLElement, options: Record<string, unknown>) => MapOnScreen
     Marker: new (options: Record<string, unknown>) => {
       addListener: (event: string, handler: () => void) => void
       setMap: (map: unknown) => void
@@ -48,6 +50,11 @@ declare global {
     google?: GoogleMaps
   }
 }
+
+type DrawnMap = { google: GoogleMaps; map: MapOnScreen }
+
+/** How close a map with one pin looks. */
+const PIN_ZOOM = 12
 
 let loading: Promise<GoogleMaps> | null = null
 
@@ -78,7 +85,9 @@ function loadGoogleMaps(key: string): Promise<GoogleMaps> {
  * itself to its pins. Without a browser map key it says what's missing
  * instead of drawing a blank box, and a map that didn't load has Try again.
  * The open card's pin is bigger and over the others (Travel features 6, part
- * 11). It is changed where it stands: drawing the map again is a paid load.
+ * 11). The map is made once for as long as it is on screen, and its pins and
+ * lines are swapped where it stands: each map made is a paid load (Travel
+ * polish 6, part 1).
  */
 export function GoogleMap({
   pins,
@@ -95,6 +104,7 @@ export function GoogleMap({
   lines?: MapLine[]
   onPick: (id: string) => void
   className?: string
+  /** Said under a map with no pins; blank says nothing. */
   emptyText: string
 }) {
   const { mapsKey, ready } = useTravelServices()
@@ -114,83 +124,113 @@ export function GoogleMap({
   }, [openId])
   const pinsJson = JSON.stringify(pins)
   const linesJson = JSON.stringify(lines)
+  const pinsRef = React.useRef(pins)
+  React.useEffect(() => {
+    pinsRef.current = pins
+  })
+  const [drawn, setDrawn] = React.useState<DrawnMap | null>(null)
 
+  // Makes the map, once.
   React.useEffect(() => {
     if (!mapsKey || !box.current) return
     let alive = true
-    // Pins and lines both come off the map when it is drawn again.
-    const markers: { setMap: (map: unknown) => void }[] = []
     loadGoogleMaps(mapsKey)
       .then((google) => {
         if (!alive || !box.current) return
-        const shown = JSON.parse(pinsJson) as MapPin[]
+        const first = pinsRef.current[0]
         const map = new google.maps.Map(box.current, {
-          center: shown[0] ? { lat: shown[0].lat, lng: shown[0].lng } : { lat: 20, lng: 0 },
-          zoom: shown.length ? 12 : 2,
+          center: first ? { lat: first.lat, lng: first.lng } : { lat: 20, lng: 0 },
+          zoom: first ? PIN_ZOOM : 2,
           mapTypeControl: false,
           streetViewControl: false,
           fullscreenControl: false,
         })
-        const bounds = new google.maps.LatLngBounds()
-        for (const line of JSON.parse(linesJson) as MapLine[]) {
-          if (line.points.length < 2) continue
-          markers.push(
-            new google.maps.Polyline({
-              map,
-              path: line.points,
-              geodesic: true,
-              clickable: false,
-              strokeColor: line.color,
-              strokeOpacity: 0.8,
-              strokeWeight: 3,
-              // Under the pins, so a pin is always what a click lands on.
-              zIndex: 0,
-            })
-          )
-        }
-        const pinMarkers = shown.map((pin) => {
-          const icon = {
-            path: google.maps.SymbolPath.CIRCLE,
-            scale: 11,
-            fillColor: pin.color ?? "#2563eb",
-            fillOpacity: 1,
-            strokeColor: "#ffffff",
-            strokeWeight: 2,
-          }
-          const marker = new google.maps.Marker({
-            map,
-            position: { lat: pin.lat, lng: pin.lng },
-            title: pin.title,
-            label: pin.label ? { text: pin.label, color: "#ffffff", fontSize: "11px", fontWeight: "600" } : undefined,
-            icon,
-          })
-          marker.addListener("click", () => onPickRef.current(pin.id))
-          markers.push(marker)
-          bounds.extend({ lat: pin.lat, lng: pin.lng })
-          return { id: pin.id, marker, icon }
-        })
-        let big: (typeof pinMarkers)[number] | undefined
-        showOpen.current = (id) => {
-          const next = pinMarkers.find((each) => each.id === id)
-          if (next === big) return
-          big?.marker.setIcon(big.icon)
-          big?.marker.setZIndex(null)
-          next?.marker.setIcon({ ...next.icon, scale: 17, strokeWeight: 3 })
-          next?.marker.setZIndex(shown.length + 1)
-          big = next
-        }
-        showOpen.current(openIdRef.current)
-        if (shown.length > 1) map.fitBounds(bounds, 48)
+        setDrawn({ google, map })
       })
       .catch(() => {
         if (alive) setFailed(true)
       })
     return () => {
       alive = false
-      showOpen.current = null
-      for (const marker of markers) marker.setMap(null)
     }
-  }, [mapsKey, pinsJson, linesJson, attempt])
+  }, [mapsKey, attempt])
+
+  // Where the pins were when the map last moved to fit them.
+  const fitted = React.useRef("")
+
+  // Puts the pins and lines on it, and swaps them when they change.
+  React.useEffect(() => {
+    if (!drawn) return
+    const { google, map } = drawn
+    const shown = JSON.parse(pinsJson) as MapPin[]
+    const onMap: { setMap: (map: unknown) => void }[] = []
+    for (const line of JSON.parse(linesJson) as MapLine[]) {
+      if (line.points.length < 2) continue
+      onMap.push(
+        new google.maps.Polyline({
+          map,
+          path: line.points,
+          geodesic: true,
+          clickable: false,
+          strokeColor: line.color,
+          strokeOpacity: 0.8,
+          strokeWeight: 3,
+          // Under the pins, so a pin is always what a click lands on.
+          zIndex: 0,
+        })
+      )
+    }
+    const pinMarkers = shown.map((pin) => {
+      const icon = {
+        path: google.maps.SymbolPath.CIRCLE,
+        scale: 11,
+        fillColor: pin.color ?? "#2563eb",
+        fillOpacity: 1,
+        strokeColor: "#ffffff",
+        strokeWeight: 2,
+      }
+      const marker = new google.maps.Marker({
+        map,
+        position: { lat: pin.lat, lng: pin.lng },
+        title: pin.title,
+        label: pin.label ? { text: pin.label, color: "#ffffff", fontSize: "11px", fontWeight: "600" } : undefined,
+        icon,
+      })
+      marker.addListener("click", () => onPickRef.current(pin.id))
+      onMap.push(marker)
+      return { id: pin.id, marker, icon }
+    })
+    let big: (typeof pinMarkers)[number] | undefined
+    showOpen.current = (id) => {
+      const next = pinMarkers.find((each) => each.id === id)
+      if (next === big) return
+      big?.marker.setIcon(big.icon)
+      big?.marker.setZIndex(null)
+      next?.marker.setIcon({ ...next.icon, scale: 17, strokeWeight: 3 })
+      next?.marker.setZIndex(shown.length + 1)
+      big = next
+    }
+    showOpen.current(openIdRef.current)
+
+    // The map moves only when a pin came, went or changed place. A new name, number or colour leaves it be, and
+    // with no pins left it stays where it was.
+    const places = shown.map((pin) => `${pin.id} ${pin.lat} ${pin.lng}`).sort().join("\n")
+    if (shown.length && places !== fitted.current) {
+      if (shown.length === 1) {
+        map.setCenter({ lat: shown[0].lat, lng: shown[0].lng })
+        map.setZoom(PIN_ZOOM)
+      } else {
+        const bounds = new google.maps.LatLngBounds()
+        for (const pin of shown) bounds.extend({ lat: pin.lat, lng: pin.lng })
+        map.fitBounds(bounds, 48)
+      }
+    }
+    fitted.current = places
+    return () => {
+      showOpen.current = null
+      for (const each of onMap) each.setMap(null)
+    }
+  }, [drawn, pinsJson, linesJson])
 
   if (ready && !mapsKey) {
     return (
@@ -222,7 +262,7 @@ export function GoogleMap({
   return (
     <div className={className}>
       <div ref={box} className="size-full min-h-64 overflow-hidden rounded-lg border bg-muted/40" role="region" aria-label="Map" />
-      {pins.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">{emptyText}</p> : null}
+      {pins.length === 0 && emptyText ? <p className="mt-2 text-xs text-muted-foreground">{emptyText}</p> : null}
     </div>
   )
 }

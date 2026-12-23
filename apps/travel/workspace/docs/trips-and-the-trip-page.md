@@ -147,7 +147,7 @@ after the day it was made. It is given once, ever:
   is the first view. Its columns are Ideas, then Day 1, Day 2 and so on, one
   per day of the trip. Each column's "+" opens New activity already set to
   that day, and the header's "+ Add" → New activity opens the same dropdown
-  set to Day 1.
+  on the day being looked at (see "+ Add" in [The day board](the-day-board.md)).
 - **Right panel:** the open activity ([Activities](activities.md)). The bin
   icon moves it to the trip's bin.
 - **The open activity is in the address**, `?open=<id>`, so a reload or a

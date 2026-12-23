@@ -25,6 +25,11 @@ export type YearBar<T> = {
 
 const yearLength = (year: number) => daysBetween(`${year}-01-01`, `${year + 1}-01-01`)
 
+/** Where a date falls in `year`, from 0 to 1, measured as the bars' starts are. Null in any other year. */
+export function shareOfYear(date: string, year: number) {
+  return date.startsWith(`${year}-`) ? daysBetween(`${year}-01-01`, date) / yearLength(year) : null
+}
+
 /** Each trip with days in `year`, placed, the earliest first. Trips with no dates are left out. */
 export function yearBars<T extends DatedTrip>(trips: readonly T[], year: number): { bars: YearBar<T>[]; rows: number } {
   const first = `${year}-01-01`

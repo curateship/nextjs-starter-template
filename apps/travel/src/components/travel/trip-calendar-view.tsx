@@ -23,7 +23,7 @@ import { DatePicker } from "@/components/ui/date-picker"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
 import { boardColumns, dayOfColumn, formatTime, placeCards } from "@/lib/travel/board"
-import { landingColumn, scrollBoxTo } from "@/lib/travel/landing"
+import { landingColumn, scrollBoxTo, type DayJump } from "@/lib/travel/landing"
 import { DAY_PART_LABEL } from "@/lib/travel/rules"
 import { addDays, dateOfDay, daysBetween, lastDate, localDateToIso, todayIn, todaysDay, weekday } from "@/lib/travel/dates"
 import { cn } from "@/lib/utils"
@@ -45,8 +45,11 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
  * The week is never narrower than 720px and scrolls sideways in a narrow
  * panel, as the Year widget's months do. There a card's name takes its own
  * line under the time, or the time would leave it no room.
+ *
+ * The weekday names stay at the top while the weeks scroll under them, and the
+ * first square of each week names its month (Travel polish 6, part 8).
  */
-export function TripCalendarView({ activities: shown }: { activities: Activity[] }) {
+export function TripCalendarView({ activities: shown, jump }: { activities: Activity[]; jump: DayJump }) {
   const { page, typesById, openActivity, landOn, readOnly } = useTrip()
   const { trip } = page
   const saveTrip = useSaveTrip()
@@ -71,11 +74,23 @@ export function TripCalendarView({ activities: shown }: { activities: Activity[]
     const key = landingColumn(landOn, page.activities, trip.days, today)
     return dateOfDay(trip.startDate, (key && dayOfColumn(key)) || (today ?? 1))
   })
-  React.useEffect(() => {
+  const weekdays = React.useRef<HTMLDivElement>(null)
+  // A week already in view stays where it is.
+  const showDate = React.useCallback((date: string | null) => {
     const box = area.current?.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]") ?? null
-    // A week already in view stays where it is, with the days' names over it.
-    scrollBoxTo(box, box?.querySelector<HTMLElement>(`[data-date="${opensOn}"]`) ?? null, { onlyIfCut: true })
-  }, [opensOn])
+    scrollBoxTo(box, box?.querySelector<HTMLElement>(`[data-date="${date}"]`) ?? null, {
+      onlyIfCut: true,
+      under: weekdays.current?.offsetHeight ?? 0,
+    })
+  }, [])
+  React.useEffect(() => showDate(opensOn), [opensOn, showDate])
+  // Jump to a day (Travel polish 6, part 31). One asked for before this tab opened is over.
+  const seenJump = React.useRef(jump)
+  React.useEffect(() => {
+    if (!jump || jump === seenJump.current) return
+    seenJump.current = jump
+    showDate(dateOfDay(trip.startDate, jump.day))
+  }, [jump, showDate, trip.startDate])
 
   if (!trip.startDate) {
     return (
@@ -120,8 +135,8 @@ export function TripCalendarView({ activities: shown }: { activities: Activity[]
       onDragCancel={() => setHeld(null)}
     >
     <ScrollArea ref={area} className="@container min-h-0 flex-1" viewportClassName="h-full">
-      <div className="grid min-w-[720px] gap-px p-3">
-        <div className="grid grid-cols-7 gap-px">
+      <div className="grid min-w-[720px] gap-px px-3 pb-3">
+        <div ref={weekdays} className="sticky top-0 z-10 grid grid-cols-7 gap-px bg-card pt-3">
           {WEEKDAYS.map((name) => (
             <div key={name} className="px-2 pb-1 text-xs font-medium text-muted-foreground">
               {name}
@@ -140,7 +155,7 @@ export function TripCalendarView({ activities: shown }: { activities: Activity[]
               <CalendarDay key={date} date={date} day={inTrip && !readOnly ? day : null} outside={!inTrip}>
                 <div className="flex items-baseline gap-1.5 px-0.5 text-xs">
                   <span className={cn("font-medium", date === today && "rounded bg-foreground px-1 text-background")}>
-                    {dayOfMonth === 1 || index === 0 ? `${dayOfMonth} ${MONTHS[month - 1]}` : dayOfMonth}
+                    {dayOfMonth === 1 || index % 7 === 0 ? `${dayOfMonth} ${MONTHS[month - 1]}` : dayOfMonth}
                   </span>
                   {inTrip ? <span className="text-muted-foreground">Day {day}</span> : null}
                 </div>

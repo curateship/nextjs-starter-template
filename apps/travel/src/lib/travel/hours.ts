@@ -76,12 +76,20 @@ export function nearestOpenDay(
   return null
 }
 
-/** "9:00 AM to 5:00 PM", "Closed", or two spans joined: one line per weekday that is set, for the right panel. */
+/** What Add hours starts a day's next opening on: an hour after the last closing, for three hours, inside the day. */
+export function nextOpening(lastClose: string) {
+  const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
+  const open = Math.min(minutesOf(lastClose) + 60, 23 * 60)
+  return { open: clock(open), close: clock(Math.min(open + 180, 24 * 60 - 1)) }
+}
+
+/** "9:00 AM to 5:00 PM", "Closed", or two spans joined: one line per weekday that is set, for the right panel. `index` is 0 for Sunday. */
 export function hoursLines(hours: OpeningHours) {
   return hours.flatMap((spans, weekday) =>
     spans
       ? [
           {
+            index: weekday,
             weekday: WEEKDAY_NAME[weekday],
             text:
               spans.length === 0

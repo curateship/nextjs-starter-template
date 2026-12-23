@@ -269,7 +269,7 @@ function draw(page: TripPage, children: React.ReactNode, patch: Partial<TripCont
   )
 }
 
-const layout = { folded: new Set<string>(), toggleFold: () => {}, ideasHidden: false, jump: null } as unknown as BoardLayout
+const layout = { folded: new Set<string>(), toggleFold: () => {}, ideasHidden: false, jump: null, jumpTo: () => {} } as unknown as BoardLayout
 
 const board = (shown: Activity[], actions: Partial<BoardActions> = {}) => (
   <DayBoard
@@ -287,7 +287,7 @@ const board = (shown: Activity[], actions: Partial<BoardActions> = {}) => (
 )
 
 const list = (shown: Activity[], actions: Partial<BoardActions> = {}) => (
-  <TripListView
+  <TripListView jump={null}
     activities={shown}
     newActivity={() => null}
     actions={actions as BoardActions}
@@ -463,7 +463,7 @@ describe("the Board on a phone (part 10)", () => {
 describe("the Calendar tab on a phone (part 7)", () => {
   it("keeps the week at a readable width inside a box that scrolls sideways", () => {
     const tea = card("Tea ceremony", { startTime: "09:00" })
-    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView activities={[tea]} />)
+    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView jump={null} activities={[tea]} />)
     const week = host.querySelector('[data-date="2099-01-19"]')!.closest(".min-w-\\[720px\\]")
     expect(week).not.toBeNull()
     expect(week!.closest("[data-radix-scroll-area-viewport]")).not.toBeNull()
@@ -471,7 +471,7 @@ describe("the Calendar tab on a phone (part 7)", () => {
 
   it("drags a card with a mouse, and never with a finger, so a finger scrolls", async () => {
     const tea = card("Tea ceremony", { startTime: "09:00" })
-    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView activities={[tea]} />)
+    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView jump={null} activities={[tea]} />)
     // The card's own name, and the copy that follows the pointer while it is dragged.
     // The span holding the words alone: the one around it also holds the Must do flag (Travel polish 4, part 21).
     const copies = () =>
@@ -918,7 +918,7 @@ describe("Activity types' names (parts 27 and 28)", () => {
 
   it("puts the cursor in a new type's name, selected, and never on opening the page", async () => {
     vi.mocked(addActivityType).mockResolvedValue({ id: "new", name: "New type", icon: "star", color: "pink", builtin: null, position: 1 } as never)
-    act(() => root.render(<ActivityTypesSettings />))
+    act(() => root.render(<TooltipProvider><ActivityTypesSettings /></TooltipProvider>))
     await settle()
     expect(names()).not.toContain(document.activeElement)
     await act(async () => button("Add type")!.click())
@@ -931,7 +931,7 @@ describe("Activity types' names (parts 27 and 28)", () => {
   })
 
   it("brings the saved name back when the box is left blank or the name is refused, never under the cursor", async () => {
-    act(() => root.render(<ActivityTypesSettings />))
+    act(() => root.render(<TooltipProvider><ActivityTypesSettings /></TooltipProvider>))
     await settle()
     const box = names()[0]
     act(() => box.focus())

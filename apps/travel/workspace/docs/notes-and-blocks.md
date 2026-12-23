@@ -89,8 +89,10 @@ on 6 Nov 2026 and work as they do there:
   - **At the trip's left panel's narrowest** the tabs read "Day" and "Type",
     and each day's name sits over its money. With room, they go back to one line
     and "By day", "By type".
-  - **Opened, it shows** a bar that turns red over budget with how far over,
-    then the By day and By type tabs, underlined (Tyler, 19 Dec 2026: "turn this
+  - **Opened, it shows** a bar that turns red over budget with how far over.
+    With no budget typed and at least one cost, a line reads "Total" with the sum
+    in the bar's place, since the heading holds no amounts. With no costs either,
+    neither shows. Under that are the By day and By type tabs, underlined (Tyler, 19 Dec 2026: "turn this
     into underline tab"; pills until then). By day is a line per day. By type is a line per activity type
     with its icon, biggest first; cards with no type, or a removed one, count
     under Other. Costs in Ideas are listed apart and not counted. A stay

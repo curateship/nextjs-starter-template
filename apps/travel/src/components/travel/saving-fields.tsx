@@ -2,6 +2,8 @@ import * as React from "react"
 
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { focusRingInset } from "@/lib/layout/focus-ring"
+import { cn } from "@/lib/utils"
 
 /**
  * A text field that saves itself: when it is left, or on Enter, if the text
@@ -91,4 +93,65 @@ export function SavingTextarea({
       }}
     />
   )
+}
+
+/**
+ * A name written in place, in the heading it stands in: the open activity's
+ * and the trip's. It is as wide as its words and shortens with the heading,
+ * or with `wrap` runs over as many lines as it needs. Click it and type: Enter
+ * or leaving it saves, Escape puts it back, and an emptied name goes back to
+ * the saved one. A refused save keeps what was typed and the error toast says
+ * why.
+ */
+export function NameInPlace({
+  value,
+  maxLength,
+  readOnly,
+  wrap = false,
+  onSave,
+}: {
+  value: string
+  maxLength: number
+  readOnly: boolean
+  wrap?: boolean
+  /** Resolves false when the save was refused, so the typed name stays. */
+  onSave: (name: string) => Promise<boolean>
+}) {
+  const [draft, setDraft] = React.useState<string | null>(null)
+  async function commit() {
+    const name = (draft ?? "").replace(/\s+/g, " ").trim()
+    if (draft === null || !name || name === value) {
+      setDraft(null)
+      return
+    }
+    if (await onSave(name)) setDraft(null)
+  }
+  const box = {
+    "aria-label": "Name",
+    value: draft ?? value,
+    maxLength,
+    readOnly,
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(event.target.value),
+    onBlur: () => void commit(),
+    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (event.key === "Enter") {
+        event.preventDefault()
+        event.currentTarget.blur()
+      }
+      if (event.key === "Escape" && draft !== null) {
+        event.preventDefault()
+        event.stopPropagation()
+        setDraft(null)
+      }
+    },
+    // The heading's own words, not a box: grey while pointed at or typed in, as the details' lines are, with
+    // the keyboard ring drawn inside so the header never cuts it off.
+    className: cn(
+      "max-w-full min-w-0 rounded-md bg-transparent px-1.5 [font:inherit] [field-sizing:content] outline-none",
+      wrap ? "block resize-none py-0.5 break-words" : "h-8 truncate",
+      !readOnly && "hover:bg-muted focus:bg-muted",
+      focusRingInset
+    ),
+  }
+  return wrap ? <textarea {...box} rows={1} /> : <input {...box} />
 }

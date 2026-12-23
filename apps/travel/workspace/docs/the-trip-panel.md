@@ -10,8 +10,13 @@ opens Trip settings.
 - **The back arrow to Trips** is in the middle header, before the tabs (Tyler,
   19 Dec 2026: "move the arrow icon to the middle tab"), so it stays in reach
   with the left panel hidden.
-- **The trip's name** is in the header. In a panel under 14rem wide it sits on
-  its own line under the icons instead of shrinking to a dot.
+- **The trip's name** is in the header, written in place as an activity's is.
+  Click it and type: Enter or leaving it saves, Escape puts it back, and an
+  emptied name goes back to the saved one. A refused save keeps what was typed
+  and says why. It is read only with no signal. Trip settings still has its Name
+  row. In a panel under 14rem wide the name sits on its own line under the icons,
+  wrapping when it is long, and is typed there. Both names are `NameInPlace` in
+  `saving-fields.tsx`.
 - **The cover photo** lies faintly behind the top of the panel, the way
   Project's banner does, with its Unsplash credit under the description. It is
   set in Trip settings → Cover photo and shows as a small picture in the Trips

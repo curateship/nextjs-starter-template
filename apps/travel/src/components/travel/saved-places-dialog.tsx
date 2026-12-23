@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   addGoAgain,
   addSavedPlace,
@@ -33,6 +34,8 @@ import {
 import { getActivityTypes, type ActivityType } from "@/lib/api/travel/types"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { findSamePlace, type PlaceLike } from "@/lib/travel/same-place"
+import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 
 /**
  * Saved places (task part 41) from inside a trip: the person's favourite
@@ -50,6 +53,10 @@ import { getTravelErrorMessage } from "@/lib/travel/errors"
  *
  * The search box above the tabs narrows both lists by name or address, in the
  * browser, since both are already loaded (Travel polish 4, part 17).
+ *
+ * A place already on the trip reads "On Day 2" or "In Ideas" where Add to trip
+ * would be (Travel polish 6, part 25). `findSamePlace` is the check the server
+ * refuses a second copy with, so the two always agree.
  */
 export function SavedPlacesDialog({
   open,
@@ -62,7 +69,7 @@ export function SavedPlacesDialog({
   tripId: string
   onAdded?: (activityId: string) => void
 }) {
-  const { refresh } = useTrip()
+  const { page, refresh } = useTrip()
   const [places, setPlaces] = React.useState<SavedPlace[] | null>(null)
   const [goAgain, setGoAgain] = React.useState<GoAgainPlace[] | null>(null)
   // A failed load says why, with Try again, rather than looking like an empty list (UI standard, loading states).
@@ -133,6 +140,13 @@ export function SavedPlacesDialog({
       alive = false
     }
   }, [editingId, types, typesAsk])
+
+  /** Where the trip already has this place: "On Day 2" or "In Ideas". Null when it doesn't. */
+  function whereOnTrip(place: PlaceLike) {
+    const same = findSamePlace(place, page.activities)
+    if (!same) return null
+    return same.day !== null && same.day <= page.trip.days ? `On Day ${same.day}` : "In Ideas"
+  }
 
   /** A copy of a saved or Go again place into the trip's Ideas, made by `copy`. */
   async function add(placeId: string, copy: (tripId: string, placeId: string) => Promise<{ id: string }>) {
@@ -242,6 +256,7 @@ export function SavedPlacesDialog({
                         </span>
                         <AddButton
                           added={added.has(place.id)}
+                          where={whereOnTrip(place)}
                           working={working === place.id}
                           busy={busy}
                           onAdd={() => void add(place.id, addGoAgain)}
@@ -301,20 +316,26 @@ export function SavedPlacesDialog({
                       </button>
                       <AddButton
                         added={added.has(place.id)}
+                        where={whereOnTrip(place)}
                         working={working === place.id}
                         busy={busy}
                         onAdd={() => void add(place.id, addSavedPlace)}
                       />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Delete ${place.title}`}
-                        disabled={busy}
-                        onClick={() => void binPlace(place)}
-                      >
-                        <Trash2Icon className="size-4" />
-                      </Button>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Delete ${place.title}`}
+                            disabled={busy}
+                            onClick={() => void binPlace(place)}
+                          >
+                            <Trash2Icon className="size-4" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Delete. Waits {TRIP_BIN_DAYS} days in the Bin under Places.</TooltipContent>
+                      </Tooltip>
                     </li>
                   ))}
                 </ul>
@@ -333,8 +354,22 @@ export function SavedPlacesDialog({
   )
 }
 
-/** "Add to trip", then "Added" with a tick, when a press does nothing more. */
-function AddButton({ added, working, busy, onAdd }: { added: boolean; working: boolean; busy: boolean; onAdd: () => void }) {
+/** "Add to trip", then "Added" with a tick, when a click does nothing more. A place the trip had before says where. */
+function AddButton({
+  added,
+  where,
+  working,
+  busy,
+  onAdd,
+}: {
+  added: boolean
+  where: string | null
+  working: boolean
+  busy: boolean
+  onAdd: () => void
+}) {
+  // While its copy is on the way, the button stays rather than turning into words for a moment.
+  if (where && !added && !working) return <span className="shrink-0 px-2 text-sm text-muted-foreground">{where}</span>
   return (
     <Button
       type="button"

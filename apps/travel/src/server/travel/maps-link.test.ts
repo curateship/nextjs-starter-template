@@ -307,6 +307,36 @@ describe("pasting several Maps links (Travel features part 6)", () => {
     expect((await loadTripPage(anna.id, tripId, database)).activities).toHaveLength(1)
   })
 
+  // Travel polish 6, part 23, with and without a Google key.
+  it.each(["", "key"])("keeps the name typed and the type picked in New activity over the link's (key %j)", async (key) => {
+    vi.stubEnv("GOOGLE_MAPS_API_KEY", key)
+    vi.mocked(readVenue).mockResolvedValueOnce(
+      key ? null : { name: "Senso-ji", category: "Buddhist temple", address: "Asakusa", phone: null, website: null, photoUrl: null }
+    )
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        const url = String(input)
+        if (url.endsWith(":searchText")) return Response.json({ places: [{ id: "ChIJsensoji" }] })
+        if (url.startsWith("https://places.googleapis.com/")) {
+          return Response.json({ id: "ChIJsensoji", displayName: { text: "Senso-ji" }, primaryType: "buddhist_temple" })
+        }
+        return new Response("<html></html>", { headers: { "content-type": "text/html" } })
+      })
+    )
+    const { id: tripId } = await createTrip(anna.id, { name: "Tokyo", days: 3, currency: "JPY", startDate: null }, database)
+    const food = (await listTypes(anna.id, database)).find((type) => type.builtin === "food")!
+    const made = await addActivityFromMapsLink(
+      anna.id,
+      { tripId, link: LONG, day: 1, title: "Dinner with Sam", typeId: food.id },
+      database,
+      { keepOnFailure: true }
+    )
+    expect(made.title).toBe("Dinner with Sam")
+    const [card] = (await loadTripPage(anna.id, tripId, database)).activities
+    expect(card).toMatchObject({ title: "Dinner with Sam", typeId: food.id, place: { name: "Senso-ji" } })
+  })
+
   it("keeps New activity's card, named as typed, when its link can't be read", async () => {
     vi.stubEnv("GOOGLE_MAPS_API_KEY", "")
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<html></html>", { headers: { "content-type": "text/html" } })))
