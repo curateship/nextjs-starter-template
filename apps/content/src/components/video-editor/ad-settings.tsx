@@ -145,7 +145,7 @@ export default function AdSettings() {
             }}
           />
         ) : !draft ? (
-          <LoadingRow label="Reading the ad rules…" />
+          <LoadingRow label="Reading the ad rules" />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             {FIELDS.map((field) => (

@@ -94,7 +94,10 @@ than a few seconds, the browser program is not running." Since 22 Dec 2026
 
 - **Back to the list:** the back arrow, the browser's own Back button, or
   Profiles on the left page. The browser keeps running, so a sign-in is there
-  the next time it is shown.
+  the next time it is shown. A browser opened from an email has **Back to the
+  email** instead, held as `&fromEmail=<id>`.
+- **Narrow,** the buttons over the picture are icons alone, and hovering one
+  says its name. With the words showing there is no tooltip.
 - **The address** holds the profile whose browser shows, `?browser=<id>`, always
   the same as the open row, so a reload or coming back shows it again.
 - **Dragging a side panel over the picture** works because the picture lets the
@@ -112,11 +115,17 @@ server", has the details.
 
 Clicking a profile opens it in the right panel, with `?open=<id>` in the
 address, drawn as the shell's records are. What can be changed is in its ⋮,
-each row saving itself; the body is grey cards (Browser, Signed in, This
+each row saving itself; the body is grey cards (Browser, Accounts, Email, This
 profile's machine, Site check, Backups, History); the footer opens or
 shows the browser ([the Anti Detect dashboard](../anti-detect-dashboard.md)).
 What each part holds:
 
+- **Browser.** Its proxy and the country it last went out from, by name. The
+  warning about a jump of country compares the two as two-letter codes.
+- **Accounts.** Each one opens the account on the Projects dashboard.
+- **Email.** Its mailboxes, "Signed out" in red beside one that was signed out
+  the last time this profile looked, a sign-up left unfinished, and Make an
+  email ([Emails](../account-emails.md#making-an-email)).
 - **Settings.** Name and notes; the proxy, with its test badge, the warning
   about a change of country, and the restart offer for an open browser; the
   folder, the label and the tags.

@@ -554,7 +554,7 @@ function ProjectSummary({
           {view.error ? (
             <ErrorRow message={view.error} onRetry={view.retry} />
           ) : !view.data || !project ? (
-            <LoadingRow label="Opening the project…" />
+            <LoadingRow label="Opening the project" />
           ) : (
             <>
               {/* Grey cards of facts, as the shell's records are (Tyler, 12 Nov 2026: "the right panel is

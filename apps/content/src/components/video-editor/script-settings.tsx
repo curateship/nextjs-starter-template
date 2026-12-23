@@ -112,7 +112,7 @@ export default function ScriptSettings() {
             }}
           />
         ) : !ready ? (
-          <LoadingRow label="Reading the banned words…" />
+          <LoadingRow label="Reading the banned words" />
         ) : (
           <div className="grid gap-2">
             <FieldLabel

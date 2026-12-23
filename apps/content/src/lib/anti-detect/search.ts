@@ -75,10 +75,20 @@ export type AntiDetectSearch = {
    */
   browser?: string
   /**
+   * Profiles: the email whose ⋮ opened that browser, so its back arrow
+   * returns to the email (Polish/19 Part 5). Only beside `browser`.
+   */
+  fromEmail?: string
+  /**
    * Emails: the email whose mailbox shows in the middle, in place of the list.
    * Always the open row's id, as `browser` is.
    */
   inbox?: string
+  /**
+   * Emails: the message open in that mailbox, by the provider's own key, when
+   * a link named one (Polish/19 Part 33). Only beside `inbox`.
+   */
+  message?: string
   /** Profiles: only the ones no email was made on or seen signed in on. */
   profileEmail?: "none"
   /** Profiles: one folder's id, or `NO_GROUP`. */
@@ -138,6 +148,12 @@ export type AntiDetectSearch = {
 
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
+/** The longest message key the server takes (`openMessage` in `lib/api/mailboxes.ts`). */
+const MESSAGE_KEY_MAX = 300
+
+/** The browser or the inbox taking the list's place, all put away: a patch that brings the list back. */
+export const BACK_TO_LIST = { browser: undefined, fromEmail: undefined, inbox: undefined, message: undefined } satisfies Partial<AntiDetectSearch>
+
 const id = (value: unknown) => (typeof value === "string" && ID.test(value) ? value : undefined)
 
 /** The address read safely: anything unknown falls back to the default. */
@@ -151,8 +167,11 @@ export function readAntiDetectSearch(search: Record<string, unknown>): AntiDetec
   if (open && ID.test(open)) out.open = open
   const browser = id(search.browser)
   if (browser && browser === out.open) out.browser = browser
+  const fromEmail = id(search.fromEmail)
+  if (fromEmail && out.browser) out.fromEmail = fromEmail
   const inbox = id(search.inbox)
   if (inbox && inbox === out.open) out.inbox = inbox
+  if (out.inbox && typeof search.message === "string" && search.message && search.message.length <= MESSAGE_KEY_MAX) out.message = search.message
   if (search.profileEmail === "none") out.profileEmail = "none"
   const q = readSearchText(search.q)
   if (q) out.q = q

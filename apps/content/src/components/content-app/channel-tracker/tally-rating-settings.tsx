@@ -67,7 +67,7 @@ export function TallyRatingSettings() {
           }}
         />
       ) : !mode ? (
-        <LoadingRow label="Reading the Rating…" />
+        <LoadingRow label="Reading the Rating" />
       ) : (
         <div className="grid gap-2">
           <FieldLabel

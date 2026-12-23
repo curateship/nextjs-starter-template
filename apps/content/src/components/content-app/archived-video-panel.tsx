@@ -17,6 +17,7 @@ import { TextPickRow } from "@/components/dashboard-page/text-pick-row"
 import { MenuAction } from "@/components/shared/folding-menu"
 import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { binThings, getArchiveErrorMessage } from "@/lib/api/archive/items"
@@ -58,22 +59,35 @@ export function ArchivedVideoPanel({
   })
   const shown = details.data?.id === draft.id ? details.data : null
   const files = draft.archivedFiles
+  // One for the panel, so its button and the ⋮ share the window and the wait.
+  const archive = useArchiveVideo({ onChanged })
   return (
     <DraftPanelFrame
       draft={draft}
-      menu={<ArchivedVideoMenu projectId={projectId} draft={draft} details={shown} onChanged={onChanged} onLeft={onLeft} />}
+      menu={<ArchivedVideoMenu projectId={projectId} draft={draft} details={shown} archive={archive} onChanged={onChanged} onLeft={onLeft} />}
       top={
         <>
           {files?.goAt ? (
-            <p className="text-sm text-muted-foreground">
-              Video files are deleted {pressWhenText(new Date(files.goAt), Intl.DateTimeFormat().resolvedOptions().timeZone)}. Undo is on the ⋮ until then.
-            </p>
+            <div className="grid justify-items-start gap-2">
+              <p className="text-sm text-muted-foreground">
+                Video files are deleted {pressWhenText(new Date(files.goAt), Intl.DateTimeFormat().resolvedOptions().timeZone)}. Undo works until then.
+              </p>
+              <Button type="button" variant="outline" size="sm" disabled={archive.busy} onClick={() => archive.undo(draft.id)}>
+                {archive.busy ? <Loader2Icon className="motion-safe:animate-spin" /> : <Undo2Icon />}
+                Undo Archived
+              </Button>
+            </div>
           ) : files?.unfinished ? (
-            <p className="text-sm text-muted-foreground">
-              Some of its files could not be deleted. Delete the rest of its files, on the ⋮, tries again.
-            </p>
+            <div className="grid justify-items-start gap-2">
+              <p className="text-sm text-muted-foreground">Some of its files could not be deleted.</p>
+              <Button type="button" variant="outline" size="sm" disabled={archive.busy} onClick={() => archive.ask([draft.id])}>
+                {archive.busy ? <Loader2Icon className="motion-safe:animate-spin" /> : <HardDriveIcon />}
+                Delete the rest of its files
+              </Button>
+            </div>
           ) : null}
-          {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : !shown ? <LoadingRow label="Reading the video…" /> : null}
+          {archive.dialog}
+          {details.error ? <ErrorRow message={details.error} onRetry={details.retry} /> : !shown ? <LoadingRow label="Reading the video" /> : null}
         </>
       }
     >
@@ -122,18 +136,19 @@ function ArchivedVideoMenu({
   projectId,
   draft,
   details,
+  archive,
   onChanged,
   onLeft,
 }: {
   projectId: string
   draft: Draft
   details: VideoDraftDetails | null
+  archive: ReturnType<typeof useArchiveVideo>
   onChanged: () => void
   onLeft: () => void
 }) {
   const [open, setOpen] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
-  const archive = useArchiveVideo({ onChanged })
 
   async function rename(text: string) {
     const clean = text.trim()
@@ -206,21 +221,18 @@ function ArchivedVideoMenu({
     </RecordMenuBody>
   )
   return (
-    <>
-      <TabbedMenu
-        label="More for this video"
-        align="end"
-        width="20.4rem"
-        open={open}
-        onOpenChange={setOpen}
-        tabs={[
-          { value: "general", label: "General", content: general },
-          ...(details && routeStops(details.subtitles).length
-            ? [{ value: "route", label: "Route", content: <RouteTab videoId={details.id} subtitles={details.subtitles} /> }]
-            : []),
-        ]}
-      />
-      {archive.dialog}
-    </>
+    <TabbedMenu
+      label="More for this video"
+      align="end"
+      width="20.4rem"
+      open={open}
+      onOpenChange={setOpen}
+      tabs={[
+        { value: "general", label: "General", content: general },
+        ...(details && routeStops(details.subtitles).length
+          ? [{ value: "route", label: "Route", content: <RouteTab videoId={details.id} subtitles={details.subtitles} /> }]
+          : []),
+      ]}
+    />
   )
 }

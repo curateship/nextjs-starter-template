@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, ne, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm"
 
-import { MAIL_RECENT_MS } from "@/lib/account-emails/mail"
+import { linkDomainsFor, MAIL_RECENT_MS } from "@/lib/account-emails/mail"
 import { domainOf, isOwnDomain, webInboxOf, YOUNG_EMAIL_MS, type WebInbox } from "@/lib/account-emails/mailbox"
+import type { EmailTaskKind } from "@/lib/account-emails/tasks"
 import { countsAsBan, retiredReasonWords, type BanKind } from "@/lib/bans/options"
 import type { AccountImportance } from "@/lib/social/importance"
 import { promoBans } from "@/server/bans/schema"
@@ -11,7 +12,7 @@ import { promoPhones } from "@/server/phones/schema"
 import { promoAccounts, promoJobs, promoProjects } from "@/server/social/schema"
 
 import { accountCountries, accountProxies, domainBans, linkedEmails, otherProxyWords, type EmailLink } from "./emails"
-import { promoEmailFolders, promoEmailLabels, promoEmails, promoEmailSignIns, promoMailFindings, promoMailRows } from "./schema"
+import { promoEmailFolders, promoEmailLabels, promoEmails, promoEmailSignIns, promoEmailTasks, promoMailFindings, promoMailRows } from "./schema"
 
 /**
  * What the Anti Detect dashboard's Emails reads (Emails task, part 1): every
@@ -94,7 +95,17 @@ export type EmailView = {
     /** Unread messages in that read (part 15). */
     unread: number
     /** Confirm links that wait for Open, newest first (part 19). */
-    links: Array<{ id: string; network: string; sender: string; words: string; error: string; opening: boolean; at: Date }>
+    links: Array<{
+      id: string
+      network: string
+      sender: string
+      /** The only sites the link may open on. The link itself is never kept, so its exact address is not known here. */
+      sites: string[]
+      words: string
+      error: string
+      opening: boolean
+      at: Date
+    }>
     /** Networks a welcome email names and no account on this email is on (part 22). */
     found: Array<{ network: string; at: Date }>
     /** Google's or Microsoft's own warning, while it still counts (part 21). */
@@ -102,19 +113,44 @@ export type EmailView = {
   }
 }
 
+/** What somebody started for an email in a profile's browser and has not saved or stopped. */
+export type UnfinishedEmail = { id: string; kind: EmailTaskKind; provider: WebInbox; profileId: string; emailId: string | null; createdAt: Date }
+
+/**
+ * Every one of them, for the profile's and the email's right panels (Polish/19
+ * Part 31). A sign-up whose address is saved has nothing left to lose, so it
+ * is not among them. No password is read.
+ */
+async function unfinishedEmails(userId: string, db: CustomShellDb): Promise<UnfinishedEmail[]> {
+  return db
+    .select({
+      id: promoEmailTasks.id,
+      kind: promoEmailTasks.kind,
+      provider: promoEmailTasks.provider,
+      profileId: promoEmailTasks.profileId,
+      emailId: promoEmailTasks.emailId,
+      createdAt: promoEmailTasks.createdAt,
+    })
+    .from(promoEmailTasks)
+    .where(and(eq(promoEmailTasks.userId, userId), or(ne(promoEmailTasks.kind, "sign_up"), isNull(promoEmailTasks.emailId))))
+}
+
 export type EmailsPage = {
   emails: EmailView[]
   folders: Array<{ id: string; name: string }>
   labels: Array<{ id: string; name: string }>
+  /** Emails being made or changed in a profile's browser, one per profile at most. */
+  unfinished: UnfinishedEmail[]
 }
 
 export async function listEmailsPage(userId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<EmailsPage> {
-  const [emails, folders, labels] = await Promise.all([
+  const [emails, folders, labels, unfinished] = await Promise.all([
     db.select().from(promoEmails).where(eq(promoEmails.userId, userId)).orderBy(asc(promoEmails.address)),
     db.select({ id: promoEmailFolders.id, name: promoEmailFolders.name }).from(promoEmailFolders).where(eq(promoEmailFolders.userId, userId)).orderBy(asc(promoEmailFolders.name)),
     db.select({ id: promoEmailLabels.id, name: promoEmailLabels.name }).from(promoEmailLabels).where(eq(promoEmailLabels.userId, userId)).orderBy(asc(promoEmailLabels.name)),
+    unfinishedEmails(userId, db),
   ])
-  if (!emails.length) return { emails: [], folders, labels }
+  if (!emails.length) return { emails: [], folders, labels, unfinished }
   const ids = emails.map((email) => email.id)
 
   const accounts = await db
@@ -201,6 +237,7 @@ export async function listEmailsPage(userId: string, db: CustomShellDb = default
   return {
     folders,
     labels,
+    unfinished,
     emails: emails.map((email): EmailView => {
       const mine = accounts.filter((row) => row.account.emailId === email.id)
       const views = mine.map(({ account, ...row }): EmailAccount => {
@@ -270,7 +307,7 @@ export async function listEmailsPage(userId: string, db: CustomShellDb = default
           error: email.mailError,
           reading: readingNow.has(email.id),
           unread: unreadOf.get(email.id) ?? 0,
-          links: mail.filter((row) => row.kind === "confirm").map(({ id, network, sender, words, error, state, at }) => ({ id, network, sender, words, error, opening: state === "opening", at })),
+          links: mail.filter((row) => row.kind === "confirm").map(({ id, network, sender, words, error, state, at }) => ({ id, network, sender, sites: linkDomainsFor(network, sender), words, error, opening: state === "opening", at })),
           found: mail
             .filter((row, index) => row.kind === "welcome" && !views.some((view) => view.platform === row.network) && mail.findIndex((other) => other.kind === "welcome" && other.network === row.network) === index)
             .map(({ network, at }) => ({ network, at })),

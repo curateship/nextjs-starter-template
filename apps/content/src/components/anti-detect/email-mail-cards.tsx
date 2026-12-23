@@ -1,5 +1,6 @@
 import * as React from "react"
-import { ChevronDownIcon, InboxIcon, Link2Icon, Loader2Icon, MailSearchIcon, MonitorIcon } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+import { ChevronDownIcon, InboxIcon, Link2Icon, Loader2Icon, MailSearchIcon, MonitorIcon, RefreshCwIcon } from "lucide-react"
 
 import { AddAccountFor, type AddAccountRequest } from "@/components/anti-detect/add-account-for"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -8,7 +9,8 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import type { EmailView } from "@/lib/api/account-emails"
-import { mailboxErrorMessage, openConfirmLink } from "@/lib/api/mailboxes"
+import { mailboxErrorMessage, openConfirmLink, readMailNow } from "@/lib/api/mailboxes"
+import { mailboxPlaces } from "@/lib/account-emails/words"
 import { appName } from "@/lib/bans/options"
 import { formatTimeAgo } from "@/lib/format/format-time"
 import { isNetwork } from "@/lib/social/networks"
@@ -16,9 +18,10 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * An email's mailbox on its right panel (`workspace/docs/mailbox-inbox.md`):
- * the last read with Show inbox and Open mailbox, then the confirm links that
- * wait for Open, then the networks a welcome email names that no account on
- * this email is on, each with Add account.
+ * the last read with Show inbox, Open mailbox and Read now, then the confirm
+ * links that wait for Open with the sites each may go to, then the networks a
+ * welcome email names that no account on this email is on, each with Add
+ * account.
  */
 export function EmailMailCards({
   email,
@@ -34,7 +37,9 @@ export function EmailMailCards({
 }) {
   const [opening, setOpening] = React.useState(false)
   const [link, setLink] = React.useState("")
-  const [adding, setAdding] = React.useState<AddAccountRequest | null>(null)
+  const [asking, setAsking] = React.useState(false)
+  // `opened` once its window shows; until then the button that was clicked spins.
+  const [adding, setAdding] = React.useState<(AddAccountRequest & { opened: boolean }) | null>(null)
   const { mail, mailboxProfiles: profiles } = email
 
   async function openIn(profileId?: string) {
@@ -43,6 +48,18 @@ export function EmailMailCards({
       await onOpenMailbox(profileId)
     } finally {
       setOpening(false)
+    }
+  }
+
+  async function readNow() {
+    setAsking(true)
+    try {
+      await readMailNow({ emailId: email.id })
+      await onChanged()
+    } catch (failure) {
+      showErrorToast(mailboxErrorMessage(failure))
+    } finally {
+      setAsking(false)
     }
   }
 
@@ -73,7 +90,18 @@ export function EmailMailCards({
           <>
             <DetailRows>
               <DetailRow label="Last read" value={mail.reading ? "Reading it now" : mail.readAt ? formatTimeAgo(mail.readAt) : "Not yet"} />
-              <DetailRow label="Read in" value={profiles[0]?.name ?? "No profile yet"} />
+              <DetailRow
+                label="Read in"
+                value={
+                  profiles[0] ? (
+                    <Link to="/admin/anti-detect" search={{ section: "profiles", open: profiles[0].id }} className="hover:underline">
+                      {profiles[0].name}
+                    </Link>
+                  ) : (
+                    "No profile yet"
+                  )
+                }
+              />
             </DetailRows>
             {mail.error && !mail.reading ? <p className="text-sm text-destructive">{mail.error}</p> : null}
             {profiles.length ? null : <DetailNote>Make or sign in to this mailbox in a browser profile first. It is read there once a day.</DetailNote>}
@@ -86,9 +114,9 @@ export function EmailMailCards({
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>{openButton}</DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
-                    {profiles.map((profile) => (
-                      <DropdownMenuItem key={profile.id} onSelect={() => void openIn(profile.id)}>
-                        {profile.id === email.made?.profileId ? `${profile.name}, where it was made` : profile.name}
+                    {mailboxPlaces(email).map((place) => (
+                      <DropdownMenuItem key={place.id} onSelect={() => void openIn(place.id)}>
+                        {place.words}
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
@@ -96,6 +124,10 @@ export function EmailMailCards({
               ) : (
                 openButton
               )}
+              <Button type="button" variant="outline" size="sm" className="bg-background" disabled={asking || mail.reading} onClick={() => void readNow()}>
+                {asking || mail.reading ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
+                Read now
+              </Button>
             </div>
           </>
         ) : (
@@ -111,6 +143,8 @@ export function EmailMailCards({
                 <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   {[isNetwork(one.network) ? appName(one.network) : "", one.sender, formatTimeAgo(one.at)].filter(Boolean).join(" · ")}
                 </span>
+                {/* The sites the browser holds it to, as plain words: the link itself is never kept. */}
+                {one.sites.length ? <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Opens only on {one.sites.join(" or ")}</span> : null}
                 {one.error ? <span className="text-xs text-destructive">{one.error}</span> : null}
                 <Button
                   type="button"
@@ -146,8 +180,10 @@ export function EmailMailCards({
                     size="sm"
                     className="bg-background"
                     aria-label={`Add account on ${appName(network)}`}
-                    onClick={() => setAdding({ network, profileId: profiles[0]?.id ?? null, email: email.address })}
+                    disabled={adding !== null}
+                    onClick={() => setAdding({ network, profileId: profiles[0]?.id ?? null, email: email.address, opened: false })}
                   >
+                    {adding?.network === network && !adding.opened ? <Loader2Icon className="animate-spin" /> : null}
                     Add account
                   </Button>
                 ) : null}
@@ -160,6 +196,7 @@ export function EmailMailCards({
       {adding ? (
         <AddAccountFor
           request={adding}
+          onOpened={() => setAdding((current) => (current ? { ...current, opened: true } : current))}
           onClose={() => setAdding(null)}
           onAdded={async () => {
             setAdding(null)

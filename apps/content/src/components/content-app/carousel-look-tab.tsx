@@ -100,7 +100,7 @@ export function CarouselLookTab({ projectId }: { projectId: string }) {
   if (!loaded.data) {
     return (
       <div className="p-3">
-        <LoadingRow label="Opening the carousel look…" />
+        <LoadingRow label="Opening the carousel look" />
       </div>
     )
   }

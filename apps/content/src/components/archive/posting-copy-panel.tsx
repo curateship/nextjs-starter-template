@@ -77,7 +77,7 @@ export function PostingCopyPanel({ shown }: { shown: PanelDraft }) {
         ) : none ? (
           <p className="text-sm text-muted-foreground">Its export is gone. Export it again to post it.</p>
         ) : (
-          <LoadingRow label="Getting it ready to post…" />
+          <LoadingRow label="Getting it ready to post" />
         )}
         <Button type="button" variant="outline" className="justify-self-start" onClick={shown.open}>
           Open in the editor

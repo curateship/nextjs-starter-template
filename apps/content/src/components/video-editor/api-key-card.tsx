@@ -212,7 +212,7 @@ export function ApiKeyCard({
             }}
           />
         ) : !status ? (
-          <LoadingRow label="Checking for a saved key…" />
+          <LoadingRow label="Checking for a saved key" />
         ) : (
           <div className="grid gap-2">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

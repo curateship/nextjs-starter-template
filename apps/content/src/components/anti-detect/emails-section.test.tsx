@@ -101,6 +101,7 @@ function email(patch: Partial<EmailView>): EmailView {
 const PAGE: EmailsPage = {
   folders: [],
   labels: [],
+  unfinished: [],
   emails: [
     email({
       accounts: [account({ state: "banned", bans: ["suspended"] }), account({ id: "a2", platform: "x", handle: "near", project: { id: "pr2", name: "Blog" } })],
@@ -155,7 +156,7 @@ describe("the Emails section", () => {
       | undefined
 
   it("lists every email with its accounts and what it was banned on", async () => {
-    await draw(<EmailsSection initial={PAGE} profiles={[]} search={{ section: "emails" }} projectId="" frame={frame} />)
+    await draw(<EmailsSection initial={PAGE} profiles={[]} onNewProfile={() => undefined} search={{ section: "emails" }} projectId="" frame={frame} />)
     expect(rows()).toHaveLength(2)
     expect(rows()[0]).toContain("sam@gmail.com")
     expect(rows()[0]).toContain("2 accounts")
@@ -165,20 +166,20 @@ describe("the Emails section", () => {
   })
 
   it("filters by which, by network and by the project picked", async () => {
-    await draw(<EmailsSection initial={PAGE} profiles={[]} search={{ section: "emails", emailState: "banned" }} projectId="" frame={frame} />)
+    await draw(<EmailsSection initial={PAGE} profiles={[]} onNewProfile={() => undefined} search={{ section: "emails", emailState: "banned" }} projectId="" frame={frame} />)
     expect(rows()).toEqual([expect.stringContaining("sam@gmail.com")])
-    await draw(<EmailsSection initial={PAGE} profiles={[]} search={{ section: "emails", emailState: "free" }} projectId="" frame={frame} />)
+    await draw(<EmailsSection initial={PAGE} profiles={[]} onNewProfile={() => undefined} search={{ section: "emails", emailState: "free" }} projectId="" frame={frame} />)
     expect(rows()).toEqual([expect.stringContaining("spare@example.org")])
-    await draw(<EmailsSection initial={PAGE} profiles={[]} search={{ section: "emails", app: "x" }} projectId="" frame={frame} />)
+    await draw(<EmailsSection initial={PAGE} profiles={[]} onNewProfile={() => undefined} search={{ section: "emails", app: "x" }} projectId="" frame={frame} />)
     expect(rows()).toEqual([expect.stringContaining("sam@gmail.com")])
-    await draw(<EmailsSection initial={PAGE} profiles={[]} search={{ section: "emails" }} projectId="pr2" frame={frame} />)
+    await draw(<EmailsSection initial={PAGE} profiles={[]} onNewProfile={() => undefined} search={{ section: "emails" }} projectId="pr2" frame={frame} />)
     expect(rows()).toEqual([expect.stringContaining("sam@gmail.com")])
-    await draw(<EmailsSection initial={{ emails: [], folders: [], labels: [] }} profiles={[]} search={{ section: "emails" }} projectId="" frame={frame} />)
+    await draw(<EmailsSection initial={{ emails: [], folders: [], labels: [], unfinished: [] }} profiles={[]} onNewProfile={() => undefined} search={{ section: "emails" }} projectId="" frame={frame} />)
     expect(container.textContent).toContain("No email saved yet.")
   })
 
   it("opens an email on the right with its banned and retired accounts, its links and the two profiles it is open in", async () => {
-    await draw(<EmailsSection initial={PAGE} profiles={[]} search={{ section: "emails", open: "e1" }} projectId="" frame={frame} />)
+    await draw(<EmailsSection initial={PAGE} profiles={[]} onNewProfile={() => undefined} search={{ section: "emails", open: "e1" }} projectId="" frame={frame} />)
     const words = document.body.textContent ?? ""
     expect(words).toContain("u/lost")
     expect(words).toContain("Banned")
@@ -191,7 +192,7 @@ describe("the Emails section", () => {
   })
 
   it("asks before marking the mailbox disabled, saying how many accounts stop", async () => {
-    await draw(<EmailsSection initial={PAGE} profiles={[]} search={{ section: "emails", open: "e1" }} projectId="" frame={frame} />)
+    await draw(<EmailsSection initial={PAGE} profiles={[]} onNewProfile={() => undefined} search={{ section: "emails", open: "e1" }} projectId="" frame={frame} />)
     // The right-click menu holds the same actions as the email's ⋮.
     const row = container.querySelector("tbody tr") as HTMLTableRowElement
     await act(async () => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 10 })))
@@ -205,7 +206,7 @@ describe("the Emails section", () => {
 
   it("shows the password only after the eye is pressed", async () => {
     const withPassword = { ...PAGE, emails: [email({ ...PAGE.emails[0], hasPassword: true })] }
-    await draw(<EmailsSection initial={withPassword} profiles={[]} search={{ section: "emails", open: "e1" }} projectId="" frame={frame} />)
+    await draw(<EmailsSection initial={withPassword} profiles={[]} onNewProfile={() => undefined} search={{ section: "emails", open: "e1" }} projectId="" frame={frame} />)
     expect(document.body.textContent).not.toContain("hunter2")
     await act(async () => buttonByText("Show the password")?.click())
     expect(emailsApi.showEmailPassword).toHaveBeenCalledWith("e1")

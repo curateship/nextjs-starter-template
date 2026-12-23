@@ -128,7 +128,7 @@ function PhonePage() {
       <Card className="w-full max-w-md">
         {stage.kind === "opening" ? (
           <CardContent>
-            <LoadingRow label="Opening…" />
+            <LoadingRow label="Opening" />
           </CardContent>
         ) : stage.kind === "refused" ? (
           <CardHeader>

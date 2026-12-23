@@ -14,20 +14,35 @@ export type AddAccountRequest = { network: Network; profileId: string | null; em
  * may hold is read as it opens, so every rule of the window still applies: a
  * profile the network's rules leave out is not picked, and the window says why.
  */
-export function AddAccountFor({ request, onClose, onAdded }: { request: AddAccountRequest; onClose: () => void; onAdded: () => Promise<void> }) {
+export function AddAccountFor({
+  request,
+  onOpened,
+  onClose,
+  onAdded,
+}: {
+  request: AddAccountRequest
+  /** The window is on the screen, so the button that asked for it stops spinning. */
+  onOpened: () => void
+  onClose: () => void
+  onAdded: () => Promise<void>
+}) {
   const [page, setPage] = React.useState<RedditAccountsPage | null>(null)
-  const closeRef = React.useRef(onClose)
+  const calls = React.useRef({ onOpened, onClose })
   React.useEffect(() => {
-    closeRef.current = onClose
+    calls.current = { onOpened, onClose }
   })
   React.useEffect(() => {
     let live = true
     loadRedditAccounts(false).then(
-      (next) => live && setPage(next),
+      (next) => {
+        if (!live) return
+        setPage(next)
+        calls.current.onOpened()
+      },
       (failure: unknown) => {
         if (!live) return
         showErrorToast(getRedditAccountsErrorMessage(failure))
-        closeRef.current()
+        calls.current.onClose()
       }
     )
     return () => {
