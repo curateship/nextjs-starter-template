@@ -18,9 +18,9 @@ import {
 } from "@/server/project/time-off"
 
 /**
- * A teammate's page, opened from their name on the Team dashboard or the
- * Members page: what they have open and when they are away. It shows only
- * what the app already shows elsewhere, so it never becomes a way to watch
+ * A teammate's page, opened from their name on the Team dashboard or in
+ * Team settings' Members tab: what they have open and when they are away.
+ * It shows only what the app already shows elsewhere, so it never becomes a way to watch
  * someone. Their tasks come only from shared projects the viewer can see, and
  * their check-in record stays private (Tyler, 13 Oct 2026).
  *

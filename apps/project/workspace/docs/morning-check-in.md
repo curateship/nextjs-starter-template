@@ -271,7 +271,8 @@ A person's own days off, such as a holiday, so they don't count as missed.
 
 - **Each person marks their own** on My dashboard's left panel, with a first
   and last day. **The site admin can mark anyone's**, from that
-  person's window on the Members page. Tyler chose both on 10 Oct 2026. Up
+  person's window, opened from their name on the Team dashboard or in Team
+  settings' Members tab. Tyler chose both on 10 Oct 2026. Up
   to a year at a time.
 - **No reminder** on those days of the person's own calendar, and no due-date
   reminders either.

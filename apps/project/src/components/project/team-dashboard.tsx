@@ -29,7 +29,7 @@ import { ClientFilterSelect } from "@/components/project/client-filter-select"
 import { AwayChip } from "@/components/project/team-away"
 import { DayDueTasks, DeadlineChips, DueChips } from "@/components/project/team-due-dates"
 import { MeetingChips, MeetingsCard } from "@/components/project/team-meetings"
-import { InviteResentDialog } from "@/components/project/team-members"
+import { InviteResentDialog } from "@/components/project/team-members-list"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { TeamMenu } from "@/components/project/team-menu"
 import { TeamStart } from "@/components/project/team-start"
@@ -210,6 +210,23 @@ function Dashboard({
       }),
     [navigate]
   )
+  // The address asks for Team settings at Members. Only the site admin has that menu, so for
+  // anyone else the word does nothing.
+  const atMembers = search.settings === "members" && runsTheTeam(data.myRole)
+  // Team settings opened at Members by the address shuts in place, so Back doesn't reopen it.
+  const closeMembers = React.useCallback(
+    () =>
+      void navigate({
+        to: ".",
+        replace: true,
+        search: (previous: Record<string, unknown>) => {
+          const next = { ...previous }
+          delete next.settings
+          return next
+        },
+      }),
+    [navigate]
+  )
   // The right panel is the open task, as on a project's page and My dashboard
   // (Tyler, 7 Nov 2026: "Right panel now shows task detail like project and my
   // dashboard"): the one last open here, or the Tasks tab's first row.
@@ -251,6 +268,8 @@ function Dashboard({
     <ThreePanels
       reopenInHeader
       layoutKey={TEAM_PANEL_LAYOUT_KEY}
+      // Below 1280px one panel shows at a time: Members is in the team's panel, so that one shows.
+      narrowStart={atMembers ? "left" : "middle"}
       // A task opened on arrival leaves a narrow screen on the list.
       showRightFor={search.task === quietTask ? undefined : search.task}
       left={{
@@ -266,6 +285,8 @@ function Dashboard({
             client={client}
             onClient={(next) => go({ client: next })}
             onOpenTask={taskAddress.open}
+            atMembers={atMembers}
+            onMembersClosed={closeMembers}
           />
         ),
       }}
@@ -317,7 +338,12 @@ function Dashboard({
           <PersonPages>
             {/* The team page's cover carried on behind the task's header. */}
             <RightCoverProvider value={data.team.photoUrl}>
-              <TaskSidePanel taskId={search.task} onClose={taskAddress.back} onLoaded={taskLoaded} />
+              <TaskSidePanel
+                taskId={search.task}
+                onClose={taskAddress.back}
+                onLoaded={taskLoaded}
+                leaveKeyboard={atMembers}
+              />
             </RightCoverProvider>
           </PersonPages>
         ),
@@ -409,6 +435,8 @@ function TeamPanel({
   client,
   onClient,
   onOpenTask,
+  atMembers,
+  onMembersClosed,
 }: {
   data: TeamDashboardData
   figures: TeamFigures
@@ -418,6 +446,9 @@ function TeamPanel({
   client: string | undefined
   onClient: (client: string | undefined) => void
   onOpenTask: (taskId: string) => void
+  /** The address asks for Team settings at Members. */
+  atMembers: boolean
+  onMembersClosed: () => void
 }) {
   const teamId = useTeamId()
   const { team } = data
@@ -430,7 +461,7 @@ function TeamPanel({
   const [resent, setResent] = React.useState<{ sent: SentInvite; email: string } | null>(null)
   const [run, busy] = useAsyncAction(getProjectErrorMessage)
 
-  /** The same resend as the Members page: a fresh link, the old one stops working. */
+  /** The same resend as Team settings' Members tab: a fresh link, the old one stops working. */
   async function resend(member: TeamMemberRow) {
     let sent: SentInvite | null = null
     const ok = await run(async () => {
@@ -450,7 +481,7 @@ function TeamPanel({
         <h2 className="min-w-0 flex-1 truncate pl-1 text-sm font-medium">{team.name}</h2>
         {/* Team settings are the tabbed ⋮ the skill draws, the site admin's alone (Tyler, 7 Nov 2026:
             "the teams settings is not following the skill"). */}
-        {canRun ? <TeamMenu data={data} /> : null}
+        {canRun ? <TeamMenu data={data} atMembers={atMembers} onMembersClosed={onMembersClosed} /> : null}
       </DashboardCardHeader>
       </div>
       <ScrollArea className="relative min-h-0 flex-1" viewportClassName="h-full">

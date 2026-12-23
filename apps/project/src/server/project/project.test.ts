@@ -681,7 +681,7 @@ describe("running the team", () => {
         expect.objectContaining({
           message: "Dave joined the team through the link",
           kind: "team_joined",
-          href: `/teams/${team.id}/members`,
+          href: `/teams/${team.id}?settings=members`,
         })
       )
       expect((await noticesFor(anna.id)).map((n) => n.kind)).not.toContain("team_joined")

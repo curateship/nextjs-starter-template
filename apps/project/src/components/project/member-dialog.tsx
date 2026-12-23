@@ -32,9 +32,9 @@ import { useSaveLine } from "@/lib/project/use-save-line"
 import { useTeamId } from "@/lib/project/team-scope"
 
 /**
- * A teammate's page, opened from their name on the Team dashboard or the
- * Members page: what they have open in projects I can see, their time off and
- * job title. To a teammate it shows only what the app shows elsewhere (Tyler,
+ * A teammate's page, opened from their name on the Team dashboard or in
+ * Team settings' Members tab: what they have open in projects I can see,
+ * their time off and job title. To a teammate it shows only what the app shows elsewhere (Tyler,
  * 13 Oct 2026). The site admin also sees their private things, changes their
  * job title and time off, and hands all their tasks on from here.
  */

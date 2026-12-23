@@ -326,12 +326,14 @@ function DeleteTeam({ team, onClose }: { team: TeamListRow; onClose: () => void 
             <Card size="sm">
               <CardContent className="grid gap-2 text-sm">
                 {team.people ? (
+                  // Opens the team's dashboard with Team settings showing Members.
                   <Link
-                    to="/teams/$teamId/members"
+                    to="/teams/$teamId"
                     params={{ teamId: team.id }}
+                    search={{ settings: "members" }}
                     className="underline-offset-4 hover:underline"
                   >
-                    Remove its {plural(team.people, "person", "people")} on Members
+                    Remove its {plural(team.people, "person", "people")} in Members
                   </Link>
                 ) : null}
                 {team.openProjects ? (

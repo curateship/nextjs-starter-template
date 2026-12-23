@@ -138,7 +138,7 @@ describe("an invite makes an employee", () => {
         .from(customShellNotifications)
         .innerJoin(projectNoticeLinks, eq(projectNoticeLinks.noticeId, customShellNotifications.id))
         .where(eq(customShellNotifications.recipientUserId, tyler.id))
-      expect(joined).toEqual([{ kind: "team_joined", href: `/teams/${teamId}/members` }])
+      expect(joined).toEqual([{ kind: "team_joined", href: `/teams/${teamId}?settings=members` }])
       await expect(joinTeamByLink({ name: "Ben", email: ben.email }, token, database)).rejects.toThrow(
         PROJECT_ERRORS.joinEmailTaken
       )
