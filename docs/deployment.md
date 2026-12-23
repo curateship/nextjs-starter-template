@@ -82,7 +82,7 @@ installs nothing.
 | App | `WEB_PACKAGES` | Why |
 | --- | --- | --- |
 | Content | `ffmpeg` | "Make a thumbnail from this frame" draws the frame on the website (`renderTimelineFrame`, `apps/content/src/server/video/thumbnails.ts`). Without it live's log said "ffmpeg is not installed on this server" and the thumbnail came out with no picture (8 Dec 2026). Set as a build-time variable on Content Web in Coolify. |
-| Travel | `chromium`, set 22 Dec 2026 | A Google Maps link's photo and type are read in a hidden browser (`apps/travel/src/server/travel/maps-browser.ts`), found through the run-time value `TRAVEL_CHROMIUM_PATH=/usr/bin/chromium`. Without both, a link fills in only its name, address and pin. The path is off until the cookie-question fix is live (`apps/travel/workspace/docs/launch.md`, Release record). |
+| Travel | `chromium`, set 22 Dec 2026 | A Google Maps link's photo and type are read in a hidden browser (`apps/travel/src/server/travel/maps-browser.ts`), found through the run-time value `TRAVEL_CHROMIUM_PATH=/usr/bin/chromium`. Without both, a link fills in only its name, address and pin. Both are on since 23 Dec 2026. |
 | Every other app | not set | Their websites call no outside program. |
 
 | App | `WORKER_PACKAGES` | Why |

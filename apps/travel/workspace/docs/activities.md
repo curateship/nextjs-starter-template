@@ -314,10 +314,10 @@ fields automatically including the cover"; Tyler then picked "On an activity".
     Playwright installed, and a link fills the name, type, address and photo
     there. Two settings on Travel's website in Coolify give the live site one,
     with no change to the shared Dockerfile: `WEB_PACKAGES=chromium` as a
-    build-time variable, set on 22 Dec 2026, and
-    `TRAVEL_CHROMIUM_PATH=/usr/bin/chromium` at run time. The second was on for
-    a few minutes that night and is off again until the cookie-question fix
-    below is live, so the live site fills from the link alone.
+    build-time variable and `TRAVEL_CHROMIUM_PATH=/usr/bin/chromium` at run
+    time. Both are on since 23 Dec 2026, and a link pasted on live fills the
+    name, type and photo in about 12 to 17 seconds. Without the second, the
+    live site fills from the link alone.
   - **What the live site can't get on its own** (checked 20 Dec 2026, after
     Tyler: "it doesnt capture the image"): the page Google sends a server
     with no browser holds no photo of the place, no phone and no website.
