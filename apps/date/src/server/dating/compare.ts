@@ -5,32 +5,30 @@ import { aiUsageMonthStart } from "@/server/ai/usage"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { dateMatches, dateProfiles } from "@/server/tinder/schema"
 
-import { listAccounts } from "./accounts"
-import { accountOwner, monthMatchCost } from "./spend"
+import type { DatingAccount } from "./accounts"
+import { monthMatchCost, type MonthSpend } from "./spend"
 
 /**
- * Compare the apps (part 23 of "facebook/01-facebook-dating"): every profile
- * of the member's side by side for this month, in What's working: likes,
- * matches out of 100 likes, how many matches replied, dates agreed, and the
- * AI's dollars per match. Samples are left out.
+ * Compare apps (part 23 of "facebook/01-facebook-dating"): the member's apps
+ * side by side for this month, on Overview: likes, matches out of 100 likes,
+ * how many matches replied, dates agreed, and the AI's dollars per match.
+ * Samples are left out.
  *
- * Move hours to the app that works (part 24): when two profiles both have
- * enough likes this month and one gets clearly more matches out of 100, the
+ * Move hours to the app that works (part 24): when two apps both have enough
+ * likes this month and one gets clearly more matches out of 100, the
  * dashboard suggests giving it more swiping hours. Only a suggestion; nothing
  * changes by itself.
  */
 
-/** A profile needs this many likes this month before its numbers mean anything. */
+/** An app needs this many likes this month before its numbers mean anything. */
 const COMPARE_NEEDS_LIKES = 20
 
-/** The suggestion needs this many likes on each profile, and the better one this many times the other's matches out of 100, and two more. */
+/** The suggestion needs this many likes on each app, and the better one this many times the other's matches out of 100, and two more. */
 const MOVE_HOURS_NEEDS_LIKES = 100
 const MOVE_HOURS_TIMES = 1.5
 const MOVE_HOURS_MORE = 2
 
-export type ProfileNumbers = {
-  accountId: string
-  name: string
+export type AppNumbers = {
   app: DatingApp
   likes: number
   matches: number
@@ -42,14 +40,15 @@ export type ProfileNumbers = {
   perMatch: number | null
 }
 
-export type MoveHours = { better: Pick<ProfileNumbers, "accountId" | "name" | "app" | "perHundred">; worse: Pick<ProfileNumbers, "accountId" | "name" | "app" | "perHundred"> }
+/** The app with more matches out of 100 likes, and the one with fewer. */
+type MoveHours = { better: AppNumbers; worse: AppNumbers }
 
-export type Comparison = { rows: ProfileNumbers[]; moveHours: MoveHours | null; words: string }
+/** Each app's numbers, and the suggestion to move hours when there is one: the app it is about, and the words. */
+export type Comparison = { rows: AppNumbers[]; moveHours: { to: DatingApp; words: string } | null }
 
-/** Every profile's numbers this month, and the suggestion when there is one. Empty for a member with one profile. */
-export async function compareProfiles(userId: string, workspaceId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<Comparison> {
-  const accounts = await listAccounts(userId, workspaceId, db)
-  if (accounts.length < 2) return { rows: [], moveHours: null, words: "" }
+/** Every app's numbers this month, and the suggestion when there is one. Empty for a member with one app. */
+export async function compareApps(accounts: DatingAccount[], spent: MonthSpend["byApp"], db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<Comparison> {
+  if (accounts.length < 2) return { rows: [], moveHours: null }
   const monthStart = new Date(`${aiUsageMonthStart(now)}T00:00:00Z`)
   const ids = accounts.map((account) => account.id)
   const [likes, matches] = await Promise.all([
@@ -68,15 +67,13 @@ export async function compareProfiles(userId: string, workspaceId: string, db: C
       .where(and(inArray(dateMatches.accountId, ids), eq(dateMatches.sample, false), gte(dateMatches.matchedAt, monthStart)))
       .groupBy(dateMatches.accountId),
   ])
-  const costs = await Promise.all(accounts.map((account) => monthMatchCost(accountOwner(account), db, now)))
-  const rows: ProfileNumbers[] = []
+  const costs = await Promise.all(accounts.map((account) => monthMatchCost(spent.find((part) => part.app === account.app)?.dollars ?? 0, [account.id], db, now)))
+  const rows: AppNumbers[] = []
   for (const [index, account] of accounts.entries()) {
     const cost = costs[index]
     const liked = likes.find((row) => row.accountId === account.id)?.count ?? 0
     const matched = matches.find((row) => row.accountId === account.id)
     rows.push({
-      accountId: account.id,
-      name: account.name,
       app: account.app,
       likes: liked,
       matches: matched?.count ?? 0,
@@ -87,12 +84,12 @@ export async function compareProfiles(userId: string, workspaceId: string, db: C
       perMatch: cost.perMatch,
     })
   }
-  const moveHours = suggestMoveHours(rows)
-  return { rows, moveHours, words: moveHours ? moveHoursWords(moveHours) : "" }
+  const move = suggestMoveHours(rows)
+  return { rows, moveHours: move ? { to: move.better.app, words: moveHoursWords(move) } : null }
 }
 
-/** The suggestion, when two profiles both have enough likes and one clearly gets more matches out of 100. */
-function suggestMoveHours(rows: ProfileNumbers[]): MoveHours | null {
+/** The suggestion, when two apps both have enough likes and one clearly gets more matches out of 100. */
+function suggestMoveHours(rows: AppNumbers[]): MoveHours | null {
   const ready = rows.filter((row) => row.likes >= MOVE_HOURS_NEEDS_LIKES && row.perHundred !== null)
   if (ready.length < 2) return null
   const sorted = [...ready].sort((a, b) => (b.perHundred as number) - (a.perHundred as number))
@@ -100,12 +97,11 @@ function suggestMoveHours(rows: ProfileNumbers[]): MoveHours | null {
   const high = better.perHundred as number
   const low = worse.perHundred as number
   if (high < low * MOVE_HOURS_TIMES || high < low + MOVE_HOURS_MORE) return null
-  const pick = (row: ProfileNumbers) => ({ accountId: row.accountId, name: row.name, app: row.app, perHundred: row.perHundred })
-  return { better: pick(better), worse: pick(worse) }
+  return { better, worse }
 }
 
-/** "Facebook Dating (Weekends) made 9 matches out of 100 likes this month, Tinder (Tyler) 4. Give Facebook Dating (Weekends) more hours?" */
+/** "Facebook Dating made 9 matches out of 100 likes this month, Tinder 4. Give Facebook Dating more hours?" */
 function moveHoursWords(move: MoveHours): string {
-  const name = (side: MoveHours["better"]) => `${DATING_APP_WORDS[side.app].name} (${side.name})`
+  const name = (side: MoveHours["better"]) => DATING_APP_WORDS[side.app].name
   return `${name(move.better)} made ${move.better.perHundred} matches out of 100 likes this month, ${name(move.worse)} ${move.worse.perHundred}. Give ${name(move.better)} more hours?`
 }

@@ -7,13 +7,16 @@ import { dateMatches, type MatchFact } from "@/server/tinder/schema"
 import { NO_DRAFT } from "@/server/tinder/store"
 
 import { newestMessages } from "./dashboard"
+import { memberIsOwner, type DatingMember } from "./members"
+import { ownMatch } from "./owned"
 
 /**
  * What the member does to one chat from the dashboard, outside sending:
  * the facts they keep, the note to the AI, taking the chat over, moving it to
  * text, "Not over", the date's time and place, and clearing dead matches.
- * Every function acts only on the member's own matches; the server functions
- * in `src/lib/api/dating/chats.ts` add the sign-in and the site.
+ * Every function proves the chat is the member's on this site before it does
+ * anything (`owned.ts`); the server functions in `src/lib/api/dating/chats.ts`
+ * add the sign-in.
  */
 
 const SAMPLE_WORDS = "This is a sample, so nothing was sent to a phone."
@@ -21,15 +24,9 @@ const SAMPLE_WORDS = "This is a sample, so nothing was sent to a phone."
 /** A match is dead after this long with no message from either side. Tyler's choice, 18 Oct 2026. */
 const DEAD_AFTER_MS = 30 * 86_400_000
 
-export async function ownMatch(userId: string, matchId: string, db: CustomShellDb = defaultDb) {
-  const [match] = await db.select().from(dateMatches).where(and(eq(dateMatches.id, matchId), eq(dateMatches.userId, userId))).limit(1)
-  if (!match) throw new Error("That match is gone.")
-  return match
-}
-
 /** Adds a fact, or changes one. Either way it is the member's now, and the AI never overwrites it. */
 export async function saveFact(
-  userId: string,
+  member: DatingMember,
   matchId: string,
   factId: string | null,
   text: string,
@@ -39,7 +36,7 @@ export async function saveFact(
   const words = text.trim().replace(/\s+/g, " ")
   if (!words) throw new Error("Write the fact first, or delete it.")
   if (words.length > 200) throw new Error("Keep a fact under 200 characters.")
-  const match = await ownMatch(userId, matchId, db)
+  const match = await ownMatch(member, matchId, db)
   let facts: MatchFact[]
   if (factId) {
     if (!match.facts.some((fact) => fact.id === factId && !fact.deleted)) throw new Error("That fact is gone.")
@@ -52,18 +49,18 @@ export async function saveFact(
 }
 
 /** Deletes a fact. It is kept hidden, so the AI does not read it back off the chat. */
-export async function deleteFact(userId: string, matchId: string, factId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
-  const match = await ownMatch(userId, matchId, db)
+export async function deleteFact(member: DatingMember, matchId: string, factId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const match = await ownMatch(member, matchId, db)
   if (!match.facts.some((fact) => fact.id === factId)) throw new Error("That fact is gone.")
   const facts = match.facts.map((fact) => (fact.id === factId ? { ...fact, deleted: true } : fact))
   await db.update(dateMatches).set({ facts, updatedAt: now }).where(eq(dateMatches.id, match.id))
 }
 
 /** The member's note to the AI about this chat only. Empty clears it. */
-export async function saveNote(userId: string, matchId: string, note: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+export async function saveNote(member: DatingMember, matchId: string, note: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
   const words = note.trim()
   if (words.length > 1_000) throw new Error("Keep the note under 1,000 characters.")
-  const match = await ownMatch(userId, matchId, db)
+  const match = await ownMatch(member, matchId, db)
   await db.update(dateMatches).set({ memberNote: words, updatedAt: now }).where(eq(dateMatches.id, match.id))
 }
 
@@ -71,8 +68,8 @@ export async function saveNote(userId: string, matchId: string, note: string, db
  * "AI drafts here", on by default. Off, the AI writes nothing in this chat and
  * a waiting draft is cleared, with its send time, so automate cannot send it.
  */
-export async function setAiDrafts(userId: string, matchId: string, on: boolean, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
-  const match = await ownMatch(userId, matchId, db)
+export async function setAiDrafts(member: DatingMember, matchId: string, on: boolean, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const match = await ownMatch(member, matchId, db)
   await db
     .update(dateMatches)
     .set({ aiOff: !on, ...(on ? {} : NO_DRAFT), updatedAt: now })
@@ -80,8 +77,8 @@ export async function setAiDrafts(userId: string, matchId: string, on: boolean, 
 }
 
 /** Moved to text: the AI stops here and the chat sinks below the live ones. Undo puts it back. */
-export async function setMovedToText(userId: string, matchId: string, moved: boolean, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
-  const match = await ownMatch(userId, matchId, db)
+export async function setMovedToText(member: DatingMember, matchId: string, moved: boolean, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const match = await ownMatch(member, matchId, db)
   await db
     .update(dateMatches)
     .set({ movedToTextAt: moved ? (match.movedToTextAt ?? now) : null, ...(moved ? NO_DRAFT : {}), updatedAt: now })
@@ -94,8 +91,8 @@ export async function setMovedToText(userId: string, matchId: string, moved: boo
  * message. Draft on the dashboard still writes one at once, and a newer
  * message from them moves the chat on.
  */
-export async function dismissDraft(userId: string, matchId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
-  const match = await ownMatch(userId, matchId, db)
+export async function dismissDraft(member: DatingMember, matchId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const match = await ownMatch(member, matchId, db)
   const [newest] = await newestMessages([match.id], db)
   await db
     .update(dateMatches)
@@ -109,7 +106,7 @@ export async function dismissDraft(userId: string, matchId: string, db: CustomSh
  * one write.
  */
 export async function setManyMovedToText(
-  userId: string,
+  member: DatingMember,
   matchIds: string[],
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
@@ -118,20 +115,20 @@ export async function setManyMovedToText(
   const rows = await db
     .select({ id: dateMatches.id, movedToTextAt: dateMatches.movedToTextAt, unmatchedAt: dateMatches.unmatchedAt })
     .from(dateMatches)
-    .where(and(eq(dateMatches.userId, userId), inArray(dateMatches.id, matchIds)))
+    .where(and(memberIsOwner(dateMatches, member), inArray(dateMatches.id, matchIds)))
   const moving = new Set(rows.filter((row) => !row.movedToTextAt && !row.unmatchedAt).map((row) => row.id))
   if (moving.size) {
     await db
       .update(dateMatches)
       .set({ movedToTextAt: now, ...NO_DRAFT, updatedAt: now })
-      .where(and(eq(dateMatches.userId, userId), inArray(dateMatches.id, [...moving])))
+      .where(and(memberIsOwner(dateMatches, member), inArray(dateMatches.id, [...moving])))
   }
   return { moved: matchIds.filter((id) => moving.has(id)), skipped: matchIds.filter((id) => !moving.has(id)) }
 }
 
 /** "Not over": the AI read the chat as over and the member disagrees. It drafts here again from the next pass. */
-export async function setNotOver(userId: string, matchId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
-  const match = await ownMatch(userId, matchId, db)
+export async function setNotOver(member: DatingMember, matchId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const match = await ownMatch(member, matchId, db)
   await db.update(dateMatches).set({ endedAt: null, endedLine: "", aiError: "", updatedAt: now }).where(eq(dateMatches.id, match.id))
 }
 
@@ -141,13 +138,13 @@ export async function setNotOver(userId: string, matchId: string, db: CustomShel
  * place with it.
  */
 export async function setDatePlan(
-  userId: string,
+  member: DatingMember,
   matchId: string,
   plan: { dateAt: Date | null; place: string },
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ): Promise<void> {
-  const match = await ownMatch(userId, matchId, db)
+  const match = await ownMatch(member, matchId, db)
   if (!match.dateAcceptedAt) throw new Error(`${match.theirName} has not said yes to a date yet, so there is nothing to put in the calendar.`)
   const place = plan.place.trim()
   if (place.length > 300) throw new Error("Keep the place under 300 characters.")
@@ -165,14 +162,14 @@ export type DeadMatch = { id: string; theirName: string; photoId: string | null;
  * matched, not marked over, not moved to text, not a sample. A match nobody
  * ever wrote to counts from when it matched.
  */
-export async function deadMatches(accountId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<DeadMatch[]> {
+export async function deadMatches(member: DatingMember, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<DeadMatch[]> {
   const before = new Date(now.getTime() - DEAD_AFTER_MS)
   const rows = await db
     .select()
     .from(dateMatches)
     .where(
       and(
-        eq(dateMatches.accountId, accountId),
+        memberIsOwner(dateMatches, member),
         eq(dateMatches.sample, false),
         isNull(dateMatches.unmatchedAt),
         isNull(dateMatches.endedAt),
@@ -188,22 +185,22 @@ export async function deadMatches(accountId: string, db: CustomShellDb = default
 
 /**
  * Clear dead matches: one unmatch on the phone for each one still dead, after
- * the dashboard's confirm listed them by name. The phone runs them one at a
- * time. A match that came back to life, or was already being unmatched, is
- * skipped and counted.
+ * the dashboard's confirm listed them by name, whichever app each is on. A
+ * phone runs them one at a time. A match that came back to life, or was
+ * already being unmatched, is skipped and counted.
  */
 export async function clearDeadMatches(
-  account: { id: string; userId: string },
+  member: DatingMember,
   matchIds: string[],
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ): Promise<{ queued: string[]; skipped: string[] }> {
   if (!matchIds.length) return { queued: [], skipped: [] }
-  const dead = new Map((await deadMatches(account.id, db, now)).map((match) => [match.id, match]))
+  const dead = new Map((await deadMatches(member, db, now)).map((match) => [match.id, match]))
   const rows = await db
     .select()
     .from(dateMatches)
-    .where(and(eq(dateMatches.accountId, account.id), inArray(dateMatches.id, matchIds)))
+    .where(and(memberIsOwner(dateMatches, member), inArray(dateMatches.id, matchIds)))
   if (rows.some((match) => match.sample)) throw new Error(SAMPLE_WORDS)
   const queued: string[] = []
   const skipped: string[] = []
@@ -213,7 +210,7 @@ export async function clearDeadMatches(
       skipped.push(id)
       continue
     }
-    await queueWalk({ userId: account.userId, accountId: account.id, phoneId: row.phoneId, kind: "unmatch", input: { matchId: row.id }, askedBy: "member" }, db, now)
+    await queueWalk({ userId: member.userId, accountId: row.accountId, phoneId: row.phoneId, kind: "unmatch", input: { matchId: row.id }, askedBy: "member" }, db, now)
     queued.push(id)
   }
   return { queued, skipped }

@@ -1,0 +1,70 @@
+import { createServerFn } from "@tanstack/react-start"
+import { z } from "zod"
+
+import { DATING_APPS, type DatingApp } from "@/lib/dating/options"
+import { accountCounts, addApp, deleteApp, ownApp, setAppPaused, setEverythingPaused } from "@/server/dating/accounts"
+import { requestMember } from "@/server/dating/members"
+import { inWords } from "@/server/dating/words"
+import { userGet, userPost } from "@/server/guards"
+import { createPairingCode } from "@/server/phone/link"
+
+/**
+ * The Apps block's server functions: Add an app, Pause and Resume, Pause
+ * everything, and Delete. Every one is behind sign-in, and an app named from
+ * the browser is the member's own account for it on this site.
+ */
+
+const appInput = z.object({ app: z.enum(DATING_APPS) })
+
+const addFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(appInput)
+  .handler(async ({ data, context }): Promise<{ code: string; expiresAt: Date }> =>
+    inWords(async () => createPairingCode(await addApp(await requestMember(context.user.id), data.app)))
+  )
+
+/** Add an app: set up with a copy of the oldest app's Rules, and given a pair code for its phone. */
+export function addDatingApp(app: DatingApp) {
+  return addFn({ data: { app } })
+}
+
+const pauseFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ app: z.enum(DATING_APPS).nullable(), paused: z.boolean() }))
+  .handler(async ({ data, context }) =>
+    inWords(async () => {
+      const member = await requestMember(context.user.id)
+      if (data.app) await setAppPaused(await ownApp(member, data.app), data.paused)
+      else await setEverythingPaused(member, data.paused)
+    })
+  )
+
+/** Pause or Resume on one app's row. */
+export function pauseDatingApp(app: DatingApp, paused: boolean) {
+  return pauseFn({ data: { app, paused } })
+}
+
+/** Pause everything or Resume everything. An app paused by itself stays paused. */
+export function pauseEverything(paused: boolean) {
+  return pauseFn({ data: { app: null, paused } })
+}
+
+const countsFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .inputValidator(appInput)
+  .handler(async ({ data, context }) => inWords(async () => accountCounts((await ownApp(await requestMember(context.user.id), data.app)).id)))
+
+/** How many leads and chats Delete takes with it, for the confirm. */
+export function loadAppCounts(app: DatingApp) {
+  return countsFn({ data: { app } })
+}
+
+const deleteFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(appInput)
+  .handler(async ({ data, context }) => inWords(async () => deleteApp(await ownApp(await requestMember(context.user.id), data.app))))
+
+/** Deletes an app with its leads and chats, after the confirm, and frees its phone. */
+export function deleteDatingApp(app: DatingApp) {
+  return deleteFn({ data: { app } })
+}

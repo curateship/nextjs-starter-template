@@ -12,9 +12,8 @@ import { withFixedBlock } from "@/lib/notes/fixed-block"
 import type { NoteNode } from "@/lib/notes/note-blocks"
 
 /**
- * The Dating dashboard's left page, one per profile (task
- * "features/07-three-panel-design", Tyler, 18 Nov 2026), and its Overview's
- * widgets.
+ * The Dating dashboard's left page, one per member for every app (Tyler,
+ * 23 Dec 2026: "A fresh page"), and its Overview's widgets.
  *
  * The Dashboards block is fixed, as on the shell's Admin, CRM and Automations
  * pages: never offered in the "/" list, refused by the editor when taken off,
@@ -26,7 +25,7 @@ export const DATING_SECTIONS_NODE = "noteDatingSections"
 export const DATING_BLOCK_NODES = {
   needsYou: "noteDatingNeedsYou",
   phone: "noteDatingPhone",
-  profiles: "noteDatingProfiles",
+  apps: "noteDatingApps",
   leads: "noteDatingLeads",
   secondLook: "noteDatingSecondLook",
   myProfile: "noteDatingMyProfile",
@@ -41,21 +40,30 @@ export function datingPageBlockTypes(): readonly string[] {
   return [DATING_SECTIONS_NODE, ...Object.values(DATING_BLOCK_NODES)]
 }
 
-/**
- * A page nobody has written on: today's left-panel sections as blocks, in
- * their old order, so nothing goes missing on the first visit. Second Look is
- * Facebook Dating's, and My profile is not on a Facebook Dating profile.
- */
-export function defaultDatingPage(app: DatingApp): NoteNode {
+/** The apps a block is about, for the ones that are about one app only: Second Look is Facebook Dating's, and My Tinder profile Tinder's. */
+const DATING_BLOCK_APP: Partial<Record<string, DatingApp>> = {
+  [DATING_BLOCK_NODES.secondLook]: "facebook",
+  [DATING_BLOCK_NODES.myProfile]: "tinder",
+}
+
+/** A page nobody has written on: the standard blocks, for the apps set up. */
+export function defaultDatingPage(apps: readonly DatingApp[]): NoteNode {
   const blocks = [
     DATING_SECTIONS_NODE,
     DATING_BLOCK_NODES.needsYou,
     DATING_BLOCK_NODES.phone,
-    DATING_BLOCK_NODES.profiles,
+    DATING_BLOCK_NODES.apps,
     DATING_BLOCK_NODES.leads,
-    ...(app === "facebook" ? [DATING_BLOCK_NODES.secondLook] : [DATING_BLOCK_NODES.myProfile]),
-  ]
+    DATING_BLOCK_NODES.secondLook,
+    DATING_BLOCK_NODES.myProfile,
+  ].filter((type) => blockIsForApps(type, apps))
   return { type: "doc", content: [...blocks.map((type) => ({ type })), { type: "paragraph" }] }
+}
+
+/** Whether a block has an app to be about: always, for one that is about every app. */
+export function blockIsForApps(type: string, apps: readonly DatingApp[]): boolean {
+  const app = DATING_BLOCK_APP[type]
+  return !app || apps.includes(app)
 }
 
 /** The page with its one Dashboards block (`withFixedBlock`). */
@@ -97,9 +105,9 @@ export function findDatingWidget(id: string) {
   return DATING_WIDGETS.find((widget) => widget.id === id)
 }
 
-/** A fresh start: Today and AI spend on top, then the last 7 days, Openers and What's working. */
+/** A fresh start: Today, AI spend and Compare apps on top, then the last 7 days, Openers and What's working. */
 export const DEFAULT_DATING_WIDGET_LAYOUT: WidgetLayout = {
-  top: { columns: 2, spots: ["today", "spend"] },
+  top: { columns: 3, spots: ["today", "spend", "compare"] },
   bottom: { columns: 3, spots: ["week", "openers", "working"] },
 }
 

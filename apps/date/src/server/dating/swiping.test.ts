@@ -22,8 +22,8 @@ vi.mock("@/server/media/storage", () => ({
 }))
 
 import type { DatingAccount } from "@/server/dating/accounts"
-import { insertAccount } from "@/server/tinder/fixtures/accounts"
-import { DEFAULT_DATING_SETTINGS, parseKnownPeople, type DatingSettings } from "@/lib/dating/settings"
+import { insertAccount, saveTestSettings, TEST_SETTINGS } from "@/server/tinder/fixtures/accounts"
+import { parseKnownPeople, type DatingSettings } from "@/lib/dating/settings"
 import { keepPicture } from "@/server/phone/pictures"
 import { datePhones, datePictures } from "@/server/phone/schema"
 import { customShellAiUsageEvents } from "@/server/schema"
@@ -36,7 +36,6 @@ import { scoreCard, type AiAsk } from "./ai"
 import { scoreBands } from "./dashboard"
 import { forgetPassedPhotos } from "./forget-photos"
 import { DATING_MODEL, FIRST_LOOK_MODEL } from "./model"
-import { saveDatingSettings } from "./settings"
 import { dollarsEach, monthMatchCost } from "./spend"
 import { runDatingPass, startLoop, stopLoopByHand } from "./worker"
 
@@ -102,7 +101,7 @@ describe("swiping and scoring", () => {
   })
 
   async function settings(change: Partial<DatingSettings> = {}) {
-    await saveDatingSettings(account, { ...DEFAULT_DATING_SETTINGS, lookingFor: "Someone outdoorsy who reads", ...change }, db, clock)
+    await saveTestSettings(account, { lookingFor: "Someone outdoorsy who reads", ...change }, db, clock)
   }
 
   /** One pass of the background loop, 15 seconds after the last, waiting for everything it started. */
@@ -354,11 +353,11 @@ describe("swiping and scoring", () => {
       }
       const [row] = await db.select().from(datePhones)
       const owner = { accountId: account.id, app: account.app, timeZone: row.timeZone }
-      const refusal = await walkRefusal(owner, "like", { ...DEFAULT_DATING_SETTINGS, quietStart: 0, quietEnd: 0 }, db, clock)
+      const refusal = await walkRefusal(owner, "like", { ...TEST_SETTINGS, quietStart: 0, quietEnd: 0 }, db, clock)
       expect(refusal).toMatchObject({ limit: "day", words: "150 swipes today, the most allowed. Allowed again at 00:00." })
       expect(refusal?.until.toISOString()).toBe("2099-01-02T00:00:00.000Z")
       // Yesterday's swipes do not count.
-      expect(await walkRefusal(owner, "like", { ...DEFAULT_DATING_SETTINGS, quietStart: 0, quietEnd: 0 }, db, new Date("2099-01-02T12:00:00Z"))).toBeNull()
+      expect(await walkRefusal(owner, "like", { ...TEST_SETTINGS, quietStart: 0, quietEnd: 0 }, db, new Date("2099-01-02T12:00:00Z"))).toBeNull()
     })
   })
 
@@ -440,7 +439,7 @@ describe("swiping and scoring", () => {
       await card({ name: "Passed", aiScore: 85, swipe: "pass", swipedBy: "ai", swipedAt: T0 })
       await card({ name: "Sample", aiScore: 85, swipe: "like", swipedBy: "ai", swipedAt: T0, sample: true })
 
-      expect(await scoreBands(account.id, db)).toEqual([
+      expect(await scoreBands([account.id], db)).toEqual([
         { from: 90, to: 100, likes: 1, matches: 0, replied: 0 },
         { from: 80, to: 89, likes: 40, matches: 9, replied: 5 },
         { from: 70, to: 79, likes: 3, matches: 1, replied: 0 },
@@ -452,27 +451,12 @@ describe("swiping and scoring", () => {
     it("gives $1.40 a match for $4.20 and 3 matches, and nothing for no dates", async () => {
       expect(dollarsEach(4.2, 3)).toBe(1.4)
       expect(dollarsEach(4.2, 0)).toBeNull()
-      // $4.20 of Opus: 1,050,000 tokens in at $4 a million.
-      await db.insert(customShellAiUsageEvents).values({
-        id: uuid(),
-        userId,
-        provider: "anthropic",
-        model: DATING_MODEL,
-        feature: "dating-read-card",
-        inputTokens: 1_050_000,
-        outputTokens: 0,
-        costCents: 0,
-        status: "success",
-        monthStart: "2099-01-01",
-        metadata: { accountId: account.id },
-        createdAt: T0,
-      })
       for (let index = 0; index < 3; index += 1) {
         await db.insert(dateMatches).values({ id: uuid(), userId, workspaceId, accountId: account.id, phoneId, theirName: `M${index}`, matchedAt: T0 })
       }
       // Last month's match does not count.
       await db.insert(dateMatches).values({ id: uuid(), userId, workspaceId, accountId: account.id, phoneId, theirName: "Old", matchedAt: new Date("2098-12-20T12:00:00Z") })
-      expect(await monthMatchCost({ userId, accountId: account.id }, db, T0)).toEqual({ dollars: 4.2, matches: 3, dates: 0, perMatch: 1.4, perDate: null })
+      expect(await monthMatchCost(4.2, [account.id], db, T0)).toEqual({ dollars: 4.2, matches: 3, dates: 0, perMatch: 1.4, perDate: null })
     })
   })
 })

@@ -17,7 +17,7 @@ type PhotoTest = NonNullable<Own["photoTest"]>
 
 /**
  * The member's own Tinder profile, in the Dating dashboard's right panel
- * (`?open=me`), opened from the My profile block on the left page. The profile as the
+ * (`?open=me`), opened from the My Tinder profile block on the left page. The profile as the
  * phone last read it; the AI's suggested photo order, bio and prompt
  * answers, each with before and after and its own Apply (Tyler, 18 Oct 2026:
  * "nothing changes until you press Apply"), and Undo for the last one; and
@@ -96,15 +96,15 @@ export function MyProfilePanel({
     <>
       <RecordFrame
         avatar={<UserRoundIcon />}
-        title="My profile"
+        title="My Tinder profile"
         line={own ? `Read ${whenWords(own.readAt)}` : "Not read yet"}
-        hideLabel="Hide my profile"
+        hideLabel="Hide my Tinder profile"
         // 14px, as a lead's panel: the frame sets no size of its own, and the cards took the page's 16px.
         bodyClassName="text-sm"
         actions={
           // Read it again and Review again, in the design's tabbed ⋮ (task "features/07-three-panel-design").
           <TabbedMenu
-            label="My profile menu"
+            label="My Tinder profile menu"
             align="end"
             width="20.4rem"
             hideLoneTab

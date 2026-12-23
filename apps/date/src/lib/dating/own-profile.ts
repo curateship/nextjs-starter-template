@@ -3,7 +3,7 @@ export type ProfileSuggestion = { kind: "photos" } | { kind: "bio" } | { kind: "
 
 /**
  * The name one change to the member's own profile is known by, on the server
- * (`appliedAt`, the walk making it) and on the My profile panel: "photos",
+ * (`appliedAt`, the walk making it) and on the My Tinder profile panel: "photos",
  * "bio", or "prompt:" and the prompt's question.
  */
 export function changeKey(change: ProfileSuggestion): string {

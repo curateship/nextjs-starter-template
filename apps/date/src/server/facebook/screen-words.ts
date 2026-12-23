@@ -197,7 +197,7 @@ export function onWeeklyMatch(screen: ScreenRead): boolean {
  * A screen inside Facebook Dating (part 3, "a sure mark for Dating's
  * screens"): two of Dating's tabs in a row, "It's a match" or the weekly
  * match, or "Dating" (or "Dating settings") written across the top. A screen
- * it cannot tell is outside, which stops the profile: the safe side.
+ * it cannot tell is outside, which stops the app: the safe side.
  */
 function insideDating(screen: ScreenRead): boolean {
   if (datingTabsRow(screen) || findNode(screen, FACEBOOK_WORDS.matchScreen) || onWeeklyMatch(screen)) return true

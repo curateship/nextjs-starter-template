@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar, type AnyPgColumn } from "drizzle-orm/pg-core"
 
 import type {
   CardFlag,
@@ -24,7 +24,7 @@ import { customShellUsers, customShellWorkspaces } from "@/server/schema"
  * `drizzle/0103_date_first_look_model.sql` and
  * `drizzle/0104_date_forget_passed_photos.sql`, and the own profile's Apply
  * and Undo `drizzle/0109_date_profile_apply.sql`. Every record belongs to one
- * profile (`accountId`, `drizzle/0108_date_profiles.sql`), and goes with it.
+ * app's account (`accountId`, `drizzle/0108_date_profiles.sql`), and goes with it.
  * Facebook Dating's additions (task "facebook/01") are `drizzle/0115` to
  * `drizzle/0122`. Stored fields are never renamed.
  */
@@ -69,7 +69,7 @@ export type OwnProfileChange =
   | { kind: "bio"; bio: string }
   | { kind: "prompt"; question: string; answer: string }
 
-/** What happened to the same person on another of the member's profiles (part 15 of "facebook/01"). */
+/** What happened to the same person on another of the member's apps (part 15 of "facebook/01"). */
 export type SeenOutcome = "passed" | "liked" | "matched" | "chatted"
 
 /** One card read off the app's cards, Facebook's Likes you list or its weekly match. */
@@ -139,9 +139,11 @@ export const dateProfiles = pgTable(
     instagramPhotoIds: jsonb("instagram_photo_ids").$type<string[]>().notNull().default([]),
     /** The member liked this card from Second Look after the AI passed it (0119, part 14). */
     secondLookAt: timestamp("second_look_at", { withTimezone: true }),
-    /** The first photo's look, to find the same person on the member's other profiles (0120, part 15). */
+    /** The first photo's look, to find the same person on the member's other apps (0120, part 15). */
     faceHash: varchar("face_hash", { length: 16 }).notNull().default(""),
+    /** Who this card looks like on another app: that app's account and card, and what happened there. Never a join by itself; the member decides (`dateSamePeople`). */
     seenOnAccountId: varchar("seen_on_account_id", { length: 36 }),
+    seenOnProfileId: varchar("seen_on_profile_id", { length: 36 }).references((): AnyPgColumn => dateProfiles.id, { onDelete: "set null" }),
     seenOnOutcome: varchar("seen_on_outcome", { length: 10 }).$type<SeenOutcome>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -149,6 +151,38 @@ export const dateProfiles = pgTable(
   (table) => [
     index("ix_date_profiles_user_read").on(table.userId, table.workspaceId, table.readAt.desc()),
     index("ix_date_profiles_account_read").on(table.accountId, table.readAt.desc()),
+  ]
+)
+
+/**
+ * What the member said about two cards of two apps: the same person, or not
+ * (Tyler, 23 Dec 2026: "One row after you confirm"). No row is not asked yet.
+ * Same shows the two as one lead; not the same is never asked again. The pair
+ * is kept once, the smaller id first, and goes with either card. The SQL is
+ * `drizzle/0154_date_same_people.sql`.
+ */
+export const dateSamePeople = pgTable(
+  "date_same_people",
+  {
+    profileA: varchar("profile_a", { length: 36 })
+      .notNull()
+      .references(() => dateProfiles.id, { onDelete: "cascade" }),
+    profileB: varchar("profile_b", { length: 36 })
+      .notNull()
+      .references(() => dateProfiles.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    same: boolean("same").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.profileA, table.profileB] }),
+    index("ix_date_same_people_b").on(table.profileB),
+    index("ix_date_same_people_member").on(table.userId, table.workspaceId),
   ]
 )
 
@@ -286,7 +320,7 @@ export const dateMessages = pgTable(
   (table) => [index("ix_date_messages_match").on(table.matchId, table.position)]
 )
 
-/** The member's own profile on the app as last read, and the AI's suggestions for it. One per profile. */
+/** The member's own profile on the app as last read, and the AI's suggestions for it. One per app. */
 export const dateOwnProfiles = pgTable("date_own_profile", {
   accountId: varchar("account_id", { length: 36 })
     .primaryKey()

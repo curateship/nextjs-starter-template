@@ -8,12 +8,14 @@ import { decryptSecret, encryptSecret } from "@/server/auth/encryption"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { dateMatches } from "@/server/tinder/schema"
 
+import { memberIsOwner, type DatingMember } from "./members"
 import { dateGoogleCalendars } from "./schema"
 
 /**
  * Agreed dates in the member's Google Calendar, one way: Date makes, moves
  * and deletes its own event for each date, and never reads the calendar.
  * Tyler's choice, 18 Oct 2026 (part 15 of "features/01-chats-and-replies").
+ * One calendar for every app, since 23 Dec 2026.
  *
  * It uses the same Google app as the shell's "Continue with Google"
  * (`CUSTOM_SHELL_GOOGLE_CLIENT_ID` and `_SECRET`), asking only for the
@@ -60,13 +62,13 @@ const HANDSHAKE_TTL_SECONDS = 10 * 60
  * calendar to this account, and the PKCE verifier means a stolen code is
  * useless on its own.
  */
-export function startCalendarConnect(accountId: string): string {
+export function startCalendarConnect(member: DatingMember): string {
   const keys = credentials()
   if (!keys) throw new Error(GOOGLE_NOT_SET_UP)
   const state = randomBytes(32).toString("base64url")
   const verifier = randomBytes(32).toString("base64url")
   const challenge = createHash("sha256").update(verifier).digest("base64url")
-  setCookie(HANDSHAKE_COOKIE, JSON.stringify({ state, verifier, accountId }), {
+  setCookie(HANDSHAKE_COOKIE, JSON.stringify({ state, verifier, userId: member.userId, workspaceId: member.workspaceId }), {
     httpOnly: true,
     maxAge: HANDSHAKE_TTL_SECONDS,
     path: "/",
@@ -91,10 +93,10 @@ export function startCalendarConnect(accountId: string): string {
 }
 
 /**
- * The handshake's verifier and the profile that asked, when Google's `state`
- * matches the cookie, cleared either way so one trip connects once.
+ * The handshake's verifier and the member and site that asked, when Google's
+ * `state` matches the cookie, cleared either way so one trip connects once.
  */
-export function takeCalendarHandshake(state: string | null): { verifier: string; accountId: string } | null {
+export function takeCalendarHandshake(state: string | null): (DatingMember & { verifier: string }) | null {
   const raw = getCookie(HANDSHAKE_COOKIE)
   setCookie(HANDSHAKE_COOKIE, "", {
     httpOnly: true,
@@ -105,8 +107,8 @@ export function takeCalendarHandshake(state: string | null): { verifier: string;
   })
   if (!raw || !state) return null
   try {
-    const parsed = JSON.parse(raw) as { state?: string; verifier?: string; accountId?: string }
-    return parsed.state === state && parsed.verifier && parsed.accountId ? { verifier: parsed.verifier, accountId: parsed.accountId } : null
+    const { state: asked, verifier, userId, workspaceId } = JSON.parse(raw) as { state?: string; verifier?: string; userId?: string; workspaceId?: string }
+    return asked === state && verifier && userId && workspaceId ? { verifier, userId, workspaceId } : null
   } catch {
     return null
   }
@@ -130,9 +132,9 @@ async function googleJson<T>(fetcher: Fetcher, url: string, init: RequestInit, w
   return (response.status === 204 ? {} : await response.json()) as T
 }
 
-/** Swaps the code Google sent back for a refresh token, and keeps it encrypted against the profile. */
+/** Swaps the code Google sent back for a refresh token, and keeps it encrypted. A calendar already connected is replaced. */
 export async function finishCalendarConnect(
-  account: { id: string; userId: string; workspaceId: string },
+  member: DatingMember,
   code: string,
   verifier: string,
   db: CustomShellDb = defaultDb,
@@ -175,20 +177,20 @@ export async function finishCalendarConnect(
   }
   await db
     .insert(dateGoogleCalendars)
-    .values({ accountId: account.id, userId: account.userId, workspaceId: account.workspaceId, ...values })
-    .onConflictDoUpdate({ target: dateGoogleCalendars.accountId, set: values })
+    .values({ userId: member.userId, workspaceId: member.workspaceId, ...values })
+    .onConflictDoUpdate({ target: [dateGoogleCalendars.userId, dateGoogleCalendars.workspaceId], set: values })
 }
 
 export type CalendarConnection = { available: boolean; connected: boolean; email: string; lastError: string }
 
-export async function calendarConnection(accountId: string, db: CustomShellDb = defaultDb): Promise<CalendarConnection> {
-  const [row] = await db.select().from(dateGoogleCalendars).where(eq(dateGoogleCalendars.accountId, accountId)).limit(1)
+export async function calendarConnection(member: DatingMember, db: CustomShellDb = defaultDb): Promise<CalendarConnection> {
+  const [row] = await db.select().from(dateGoogleCalendars).where(memberIsOwner(dateGoogleCalendars, member)).limit(1)
   return { available: googleCalendarAvailable(), connected: Boolean(row), email: row?.email ?? "", lastError: row?.lastError ?? "" }
 }
 
 /** Forgets the calendar and asks Google to cancel Date's access. Events already written stay in the calendar. */
-export async function disconnectCalendar(accountId: string, db: CustomShellDb = defaultDb, fetcher: Fetcher = fetch): Promise<void> {
-  const [row] = await db.delete(dateGoogleCalendars).where(eq(dateGoogleCalendars.accountId, accountId)).returning()
+export async function disconnectCalendar(member: DatingMember, db: CustomShellDb = defaultDb, fetcher: Fetcher = fetch): Promise<void> {
+  const [row] = await db.delete(dateGoogleCalendars).where(memberIsOwner(dateGoogleCalendars, member)).returning()
   if (!row) return
   try {
     await fetcher(`${REVOKE_URL}?${new URLSearchParams({ token: decryptSecret(row.refreshTokenEncrypted) })}`, {
@@ -224,21 +226,21 @@ async function accessToken(row: typeof dateGoogleCalendars.$inferSelect, fetcher
 }
 
 /**
- * Brings one date's event in its profile's Google Calendar into line with the
+ * Brings one date's event in the member's Google Calendar into line with the
  * date: made when it has a time, moved when the time or place changed, and
  * deleted when the time was cleared. Nothing happens without a connected
  * calendar. A failure is kept on the connection and thrown in words; the date
  * itself stays saved in Date.
  */
 export async function syncDateEvent(
-  userId: string,
+  member: DatingMember,
   matchId: string,
   db: CustomShellDb = defaultDb,
   fetcher: Fetcher = fetch
 ): Promise<"none" | "written" | "deleted"> {
-  const [match] = await db.select().from(dateMatches).where(and(eq(dateMatches.id, matchId), eq(dateMatches.userId, userId))).limit(1)
+  const [match] = await db.select().from(dateMatches).where(and(eq(dateMatches.id, matchId), memberIsOwner(dateMatches, member))).limit(1)
   if (!match || match.sample) return "none"
-  const calendar = eq(dateGoogleCalendars.accountId, match.accountId)
+  const calendar = memberIsOwner(dateGoogleCalendars, member)
   const [row] = await db.select().from(dateGoogleCalendars).where(calendar).limit(1)
   if (!row) return "none"
   try {

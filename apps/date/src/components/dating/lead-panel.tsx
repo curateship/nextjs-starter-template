@@ -11,6 +11,7 @@ import {
   RefreshCwIcon,
   ScanSearchIcon,
   ShieldAlertIcon,
+  UnlinkIcon,
   UserRoundIcon,
   UserRoundXIcon,
   XIcon,
@@ -29,6 +30,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import type { MatchDetail, ProfileDetail } from "@/lib/api/dating/dashboard"
 import { formatClockTime } from "@/lib/format/format-time"
@@ -42,6 +44,7 @@ import { DateBriefCard, FactTags } from "./chat-cards"
 import { KeyMark } from "./key-mark"
 import { LeadAvatar } from "./lead-avatar"
 import { StatusPill } from "./lead-status"
+import { appNames } from "./phone-apps"
 import { DatingPicture } from "./picture"
 import { ReplyBox, type ReplyActions } from "./reply-box"
 import { SAMPLE_LINE, dayWords, nameAndAge, onDayWords, swipeWords, whenWords } from "./words"
@@ -57,14 +60,19 @@ export type LeadActions = ReplyActions & {
   /** Moved to text, or its Undo. */
   movedToText: (moved: boolean) => void
   notOver: () => void
-  saveFact: (factId: string | null, text: string) => Promise<boolean>
-  deleteFact: (factId: string) => Promise<boolean>
+  /** In the chat the fact is from, which for a person on two apps may be the one not showing. */
+  saveFact: (matchId: string, factId: string | null, text: string) => Promise<boolean>
+  deleteFact: (matchId: string, factId: string) => Promise<boolean>
   planDate: () => void
   answer: (answer: string) => Promise<boolean>
   letDraft: () => void
   openPicture: (picture: { id: string; title: string; description?: string }) => void
   /** Resolves true when the report was put on the phone's list. */
   report: () => Promise<boolean>
+  /** Same person or Not the same person, on a card met on another app. */
+  answerSame: (same: boolean) => void
+  /** One person on two apps becomes two leads again. */
+  separate: () => void
 }
 
 type LeadTab = "profile" | "ai" | "chat"
@@ -84,6 +92,10 @@ type LeadTab = "profile" | "ai" | "chat"
  *   2026: "chat tab first"); the tab picked stays while other leads open, and
  *   Chat picked on a lead with no chat shows Profile. In a panel too narrow
  *   for all three names, AI analysis is "AI".
+ * - **A person on two apps** (task "features/09-one-dashboard-for-all-apps",
+ *   part 15) has a small switch over the chat when both apps have one. The
+ *   reply box, the ⋮ and the date act on the chat showing; Like and Pass on
+ *   the card not swiped yet, at the foot of the other two tabs.
  * - **The ⋮** is the design's tabbed menu: the lead's facts as grouped rows,
  *   the actions, then Unmatch in red.
  * - **Footer:** the status and Pass and Like while the card is not swiped,
@@ -94,22 +106,22 @@ type LeadTab = "profile" | "ai" | "chat"
  * a red error on each click (task "features/08-dashboard-polish", part 35).
  */
 export function LeadPanel({
-  app,
   lead,
   loading,
   error,
   onRetry,
   profile,
   match,
+  chatApp,
+  onChatApp,
   automate,
   likeAbove,
   calendarConnected,
+  swipeable,
   secondLook,
   busy,
   actions,
 }: {
-  /** The open profile's app, for its name in words. */
-  app: DatingApp
   lead: LeadListItem | null
   loading: boolean
   error: string | null
@@ -117,11 +129,17 @@ export function LeadPanel({
   onRetry: () => void
   profile: ProfileDetail | null
   match: MatchDetail | null
+  /** Whose chat shows, for a person with a chat on two apps. */
+  chatApp: DatingApp | null
+  onChatApp: (app: DatingApp) => void
+  /** Whether the AI sends by itself on the chat's app. */
   automate: boolean
-  /** The open profile's Like at, said beside a card's score. */
+  /** Like at on the card's app, said beside its score. */
   likeAbove: number
   /** Whether a date's time goes to Google Calendar too, which names the button that sets it. */
   calendarConnected: boolean
+  /** The card can be liked or passed now. */
+  swipeable: boolean
   /** The card is on Second Look: the AI passed it by a few points. */
   secondLook: boolean
   busy: string | null
@@ -143,10 +161,11 @@ export function LeadPanel({
   // Chat comes first and opens first (Tyler, 20 Oct 2026: "chat tab first"). It
   // is only there for a lead with a chat; on a card, Profile shows instead.
   const shownTab: LeadTab = tab === "chat" && !match ? "profile" : tab
-  // Facebook's weekly surprise match is a match already, never swiped.
-  const swipeable = Boolean(profile && profile.swipe === "none" && !profile.pendingSwipe && profile.source !== "weekly")
-  const line = profile ? `Read ${whenWords(profile.readAt)}` : `Matched ${whenWords(lead.changedAt)}`
-  const footer = !match && (swipeable || secondLook)
+  // Inside a sentence, so "yesterday"; a month keeps its capital.
+  const line = `${profile ? "read" : "matched"} ${whenWords(profile ? profile.readAt : lead.changedAt).replace("Yesterday", "yesterday")}`
+  // Beside a chat, which has its reply box there, the foot is the other tabs' and names its app.
+  const footer = (swipeable || (secondLook && !match)) && !(match && shownTab === "chat")
+  const chats = lead.halves.filter((half) => half.matchId)
   return (
     <div className="@container/lead relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <RightPanelCover />
@@ -157,10 +176,12 @@ export function LeadPanel({
           <span className="grid min-w-0 flex-1 leading-tight">
             <h2 className="font-heading truncate text-[0.891rem] font-medium">{nameAndAge(lead.name, lead.age ?? profile?.age ?? null)}</h2>
             <span className="truncate text-xs text-muted-foreground">
-              {/* A narrow panel has room for the status alone, in words now its pill has given way to the name. When the card was read is in the ⋮. */}
-              <span className="@xs/lead:hidden">{LEAD_STATUS_WORDS[lead.status]}</span>
+              {/* In a narrow panel the pill has given way to the name, so the status comes first, where a long app name cannot cut it off. When the card was read is in the ⋮. */}
+              <span className="@xs/lead:hidden">
+                {LEAD_STATUS_WORDS[lead.status]}, {appNames(lead.apps)}
+              </span>
               <span className="hidden @xs/lead:inline">
-                {line}
+                {appNames(lead.apps)}, {line}
                 {lead.sample ? ", sample" : ""}
               </span>
             </span>
@@ -168,7 +189,7 @@ export function LeadPanel({
           <span className="hidden shrink-0 @xs/lead:inline-flex">
             <StatusPill status={lead.status} />
           </span>
-          <LeadMenu app={app} lead={lead} profile={profile} match={match} busy={busy} actions={actions} />
+          <LeadMenu lead={lead} profile={profile} match={match} busy={busy} actions={actions} />
           <SidePanelCollapseButton side="right" label="Hide the lead" />
         </DashboardCardHeader>
       </div>
@@ -201,6 +222,19 @@ export function LeadPanel({
         <div className="flex-1" aria-busy="true" aria-label={`Opening ${lead.name}`} />
       ) : (
         <>
+          {shownTab === "chat" && chatApp && chats.length > 1 ? (
+            <div className="flex shrink-0 justify-center border-b px-4 py-2">
+              <Tabs value={chatApp} onValueChange={(next) => onChatApp(next as DatingApp)}>
+                <TabsList aria-label="Which chat">
+                  {chats.map((half) => (
+                    <TabsTrigger key={half.app} value={half.app}>
+                      {DATING_APP_WORDS[half.app].name}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </div>
+          ) : null}
           <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
             {/* A side panel's body, so its first card follows Settings ->
                 Styling -> Panel cards -> Opacity (UI standard, "A side
@@ -216,12 +250,12 @@ export function LeadPanel({
                       onOpenPhoto={(id) => actions.openPicture({ id, title: match.theirName })}
                     />
                   ) : null}
-                  <ProfileBox key={lead.id} app={app} lead={lead} profile={profile} match={match} actions={actions} />
+                  <ProfileBox key={lead.id} lead={lead} profile={profile} match={match} busy={busy} actions={actions} />
                 </>
               ) : shownTab === "ai" ? (
-                <AiAnalyzed app={app} profile={profile} match={match} likeAbove={likeAbove} busy={busy} actions={actions} />
+                <AiAnalyzed profile={profile} match={match} likeAbove={likeAbove} busy={busy} actions={actions} />
               ) : match ? (
-                <Chat app={app} match={match} busy={busy} actions={actions} />
+                <Chat match={match} busy={busy} actions={actions} />
               ) : null}
             </div>
           </ScrollArea>
@@ -235,7 +269,13 @@ export function LeadPanel({
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-t p-3.75">
               <FooterState>
                 <span className="text-muted-foreground">
-                  {lead.sample ? SAMPLE_LINE : secondLook && !swipeable ? `Passed by the AI, score ${profile?.score ?? "-"}` : LEAD_STATUS_WORDS[lead.status]}
+                  {lead.sample
+                    ? SAMPLE_LINE
+                    : !swipeable
+                      ? `Passed by the AI, score ${profile?.score ?? "-"}`
+                      : lead.halves.length && profile
+                        ? `Not swiped on ${DATING_APP_WORDS[profile.app].name}`
+                        : LEAD_STATUS_WORDS[lead.status]}
                 </span>
               </FooterState>
               {swipeable ? (
@@ -266,14 +306,12 @@ export function LeadPanel({
  * shared confirm. It took the place of the "…" dropdown.
  */
 function LeadMenu({
-  app,
   lead,
   profile,
   match,
   busy,
   actions,
 }: {
-  app: DatingApp
   lead: LeadListItem
   profile: ProfileDetail | null
   match: MatchDetail | null
@@ -283,6 +321,7 @@ function LeadMenu({
   const [open, setOpen] = React.useState(false)
   const [confirming, setConfirming] = React.useState(false)
   const live = Boolean(match && !match.unmatchedAt)
+  const chatAppName = match ? DATING_APP_WORDS[match.app].name : ""
   const run = (work: () => void) => {
     setOpen(false)
     work()
@@ -303,6 +342,7 @@ function LeadMenu({
             content: (
               <div className="grid gap-3 p-3">
                 <PickGroup title="Lead">
+                  <RowButton label={lead.apps.length > 1 ? "Apps" : "App"} value={appNames(lead.apps)} disabled open={false} />
                   <RowButton label="Status" value={LEAD_STATUS_WORDS[lead.status]} disabled open={false} />
                   <RowButton
                     label="Score"
@@ -335,11 +375,16 @@ function LeadMenu({
                   {live && match ? (
                     <>
                       <MenuFooterButton icon={<MessageSquareShareIcon />} onClick={() => run(() => actions.movedToText(!match.movedToTextAt))}>
-                        {match.movedToTextAt ? `Back on ${DATING_APP_WORDS[app].name}` : "Moved to text"}
+                        {match.movedToTextAt ? `Back on ${chatAppName}` : "Moved to text"}
                       </MenuFooterButton>
                       {/* Under the icon's column, so it reads as the row's own second line. */}
                       {match.movedToTextAt ? null : <p className="px-2 pb-1.5 pl-8 text-xs text-muted-foreground">The AI stops writing here.</p>}
                     </>
+                  ) : null}
+                  {lead.halves.length ? (
+                    <MenuFooterButton icon={<UnlinkIcon />} onClick={() => run(actions.separate)}>
+                      Separate them
+                    </MenuFooterButton>
                   ) : null}
                 </div>
               </div>
@@ -352,7 +397,7 @@ function LeadMenu({
                 onClick={() => run(() => setConfirming(true))}
               >
                 <UserRoundXIcon />
-                Unmatch
+                {lead.halves.length ? `Unmatch on ${chatAppName}` : "Unmatch"}
               </Button>
             ) : undefined,
           },
@@ -366,7 +411,7 @@ function LeadMenu({
           description={
             match.sample
               ? "This is a sample, so nothing is sent to a phone."
-              : `The phone opens your chat with ${match.theirName} and unmatches through ${DATING_APP_WORDS[app].name}'s own menu. It cannot undo an unmatch.`
+              : `The phone opens your chat with ${match.theirName} and unmatches through ${chatAppName}'s own menu. It cannot undo an unmatch.`
           }
           confirmLabel="Unmatch"
           loading={busy === "unmatch"}
@@ -385,16 +430,16 @@ function LeadMenu({
  * own trab"), so it always shows whole.
  */
 function ProfileBox({
-  app,
   lead,
   profile,
   match,
+  busy,
   actions,
 }: {
-  app: DatingApp
   lead: LeadListItem
   profile: ProfileDetail | null
   match: MatchDetail | null
+  busy: string | null
   actions: LeadActions
 }) {
   const [index, setIndex] = React.useState(0)
@@ -491,7 +536,9 @@ function ProfileBox({
         <p className="text-sm text-muted-foreground">Date did not read {lead.name}'s card, so there is only the chat, on the Chat tab.</p>
       )}
 
-      {profile ? <FacebookExtras app={app} name={lead.name} profile={profile} onOpenPicture={actions.openPicture} /> : null}
+      {profile ? <SeenElsewhere name={lead.name} profile={profile} joined={lead.halves.length > 0} busy={busy} onAnswer={actions.answerSame} /> : null}
+
+      {profile ? <FacebookExtras name={lead.name} profile={profile} onOpenPicture={actions.openPicture} /> : null}
 
       {match ? <FactTags key={`facts:${match.id}`} match={match} onSave={actions.saveFact} onDelete={actions.deleteFact} /> : null}
 
@@ -501,41 +548,77 @@ function ProfileBox({
 }
 
 /**
+ * Somebody who looks the same on another of the member's apps (part 15 of
+ * task "features/09-one-dashboard-for-all-apps"): what happened there, and
+ * Same person or Not the same person. Date never joins two people by itself
+ * (Tyler, 23 Dec 2026: "One row after you confirm"). Once they are one lead
+ * the question is answered and only the line stays.
+ */
+function SeenElsewhere({
+  name,
+  profile,
+  joined,
+  busy,
+  onAnswer,
+}: {
+  name: string
+  profile: ProfileDetail
+  joined: boolean
+  busy: string | null
+  onAnswer: (same: boolean) => void
+}) {
+  const seen = profile.seenOn
+  if (!seen) return null
+  const yours = seen.outcome === "matched" || seen.outcome === "chatted"
+  return (
+    <div className="grid gap-2 rounded-md border px-3 py-2 text-sm">
+      <p className={cn(yours && profile.swipe === "none" && "font-medium")}>
+        {`You met ${name} on ${DATING_APP_WORDS[seen.app].name}: ${SEEN_WORDS[seen.outcome]}.`}
+        {yours ? (profile.swipe === "none" ? " Like or Pass is yours; the AI leaves it." : "") : seen.outcome === "passed" ? " The AI passes here too." : ""}
+      </p>
+      {joined ? null : (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" disabled={busy === "same"} onClick={() => onAnswer(true)}>
+            {busy === "same" ? <Loader2Icon className="animate-spin" /> : null}
+            Same person
+          </Button>
+          <Button type="button" variant="outline" size="sm" disabled={busy === "not-same"} onClick={() => onAnswer(false)}>
+            {busy === "not-same" ? <Loader2Icon className="animate-spin" /> : null}
+            Not the same person
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
  * What Facebook Dating shows beside the profile (task "facebook/01"): the
  * comment they sent with their like and the one ours carried, the weekly
- * match, Second Look, mutual friends and shared groups, Instagram pictures,
- * and the same person met on another of the member's profiles. Each line
- * shows only when there is something to say, so a Tinder card shows none.
+ * match, Second Look, mutual friends and shared groups, and Instagram
+ * pictures. Each line shows only when there is something to say, so a Tinder
+ * card shows none.
  */
 function FacebookExtras({
-  app,
   name,
   profile,
   onOpenPicture,
 }: {
-  app: DatingApp
   name: string
   profile: ProfileDetail
   onOpenPicture: LeadActions["openPicture"]
 }) {
   const lines = [
     profile.source === "likes_you" ? (profile.theirComment ? `Liked you first, and wrote on your ${profile.theirCommentOn || "profile"}: "${profile.theirComment}"` : "Liked you first.") : "",
-    profile.source === "weekly" ? `${DATING_APP_WORDS[app].name}'s weekly surprise match.` : "",
+    profile.source === "weekly" ? `${DATING_APP_WORDS[profile.app].name}'s weekly surprise match.` : "",
     profile.likeComment ? `Your like said: "${profile.likeComment}"${profile.likeCommentOn && profile.likeCommentOn !== "photo" ? `, on "${profile.likeCommentOn}"` : ", on a photo"}.` : "",
     profile.secondLookAt ? `Liked from Second Look ${whenWords(profile.secondLookAt)}, after the AI passed.` : "",
     profile.mutualFriends ? `${profile.mutualFriends} mutual friend${profile.mutualFriends === 1 ? "" : "s"}${profile.mutualNames.length ? `: ${profile.mutualNames.join(", ")}` : ""}.` : "",
     profile.sharedGroups.length ? `Groups you share: ${profile.sharedGroups.join(", ")}.` : "",
   ].filter(Boolean)
-  const seen = profile.seenOn
-  if (!lines.length && !profile.instagramPhotoIds.length && !seen) return null
+  if (!lines.length && !profile.instagramPhotoIds.length) return null
   return (
     <div className="grid gap-2 text-sm">
-      {seen ? (
-        <p className={cn("rounded-md border px-3 py-2", (seen.outcome === "matched" || seen.outcome === "chatted") && profile.swipe === "none" && "font-medium")}>
-          {`You met ${name} on ${seen.profileName}: ${SEEN_WORDS[seen.outcome]}.`}
-          {seen.outcome === "matched" || seen.outcome === "chatted" ? (profile.swipe === "none" ? " Like or Pass is yours; the AI leaves it." : "") : seen.outcome === "passed" ? " The AI passes here too." : ""}
-        </p>
-      ) : null}
       {lines.length ? (
         <ul className="grid gap-1 text-muted-foreground">
           {lines.map((line) => (
@@ -602,14 +685,12 @@ function SwipeLine({ profile }: { profile: ProfileDetail }) {
 
 /** The Ai analyzed tab: what the AI thinks of the card, and of the chat once there is one. */
 function AiAnalyzed({
-  app,
   profile,
   match,
   likeAbove,
   busy,
   actions,
 }: {
-  app: DatingApp
   profile: ProfileDetail | null
   match: MatchDetail | null
   likeAbove: number
@@ -711,7 +792,7 @@ function AiAnalyzed({
               </div>
             </div>
           ) : null}
-          {match.reportedAt ? <p className="text-sm text-muted-foreground">Reported to {DATING_APP_WORDS[app].name} as a scam {whenWords(match.reportedAt)}.</p> : null}
+          {match.reportedAt ? <p className="text-sm text-muted-foreground">Reported to {DATING_APP_WORDS[match.app].name} as a scam {whenWords(match.reportedAt)}.</p> : null}
           <ConfirmDialog
             open={reporting}
             onOpenChange={setReporting}
@@ -719,7 +800,7 @@ function AiAnalyzed({
             description={
               match.sample
                 ? "This is a sample, so nothing is sent to a phone."
-                : `The phone reports ${match.theirName} to ${DATING_APP_WORDS[app].name} as a scam, then unmatches. Neither can be undone.`
+                : `The phone reports ${match.theirName} to ${DATING_APP_WORDS[match.app].name} as a scam, then unmatches. Neither can be undone.`
             }
             confirmLabel="Report and unmatch"
             loading={busy === "report"}
@@ -738,7 +819,7 @@ function AiAnalyzed({
  * theirs on the left with the time under it, ours on the right with "You" or
  * "AI" and the time, newest at the bottom.
  */
-function Chat({ app, match, busy, actions }: { app: DatingApp; match: MatchDetail; busy: string | null; actions: LeadActions }) {
+function Chat({ match, busy, actions }: { match: MatchDetail; busy: string | null; actions: LeadActions }) {
   const end = React.useRef<HTMLDivElement | null>(null)
   const newest = match.messages[match.messages.length - 1]?.id
 
@@ -806,7 +887,7 @@ function Chat({ app, match, busy, actions }: { app: DatingApp; match: MatchDetai
       {match.unmatchedAt ? (
         <p className="text-center text-sm text-muted-foreground">
           {match.unmatchedBy === "them"
-            ? `${match.theirName} unmatched you: ${DATING_APP_WORDS[app].name} showed them gone by ${whenWords(match.unmatchedAt)}.`
+            ? `${match.theirName} unmatched you: ${DATING_APP_WORDS[match.app].name} showed them gone by ${whenWords(match.unmatchedAt)}.`
             : `You unmatched ${match.theirName} ${whenWords(match.unmatchedAt)}.`}
         </p>
       ) : null}

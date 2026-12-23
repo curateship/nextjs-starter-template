@@ -12,16 +12,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { DATING_WIDGET_OFFER, findDatingWidget, type DatingWidgetId } from "@/lib/dating/dating-page"
-import { BAND_NEEDS_LIKES, DATING_APP_WORDS, OPENER_STYLE_WORDS } from "@/lib/dating/options"
+import { BAND_NEEDS_LIKES, DATING_APP_WORDS, OPENER_STYLE_WORDS, type DatingApp } from "@/lib/dating/options"
 
+import { AppPicker } from "./apps"
 import { dollars } from "./words"
 
 /**
  * The Dating dashboard's Overview (part 5 of task
  * "features/07-three-panel-design"): what the left panel's stats were, each
  * in the shell's widget card, in the shell's two rows straight on the
- * dashboard beside the left page. Set in the left ⋮'s Widgets tab and saved
- * per profile. The figures are the dashboard's own, read again with it.
+ * dashboard beside the left page. Set in the left ⋮'s Widgets tab. The
+ * figures are the dashboard's own, read again with it, and count every app
+ * together (Tyler, 23 Dec 2026: "All apps together").
  */
 export function DatingOverview({
   data,
@@ -36,10 +38,10 @@ export function DatingOverview({
   layout: WidgetLayout
   busy: string | null
   onChange: (layout: WidgetLayout) => void
-  onReadCard: () => void
-  onReadChats: () => void
-  /** Compare apps' Change hours: the left ⋮ at Rules, where the swiping hours are. */
-  onChangeHours: () => void
+  onReadCard: (app: DatingApp) => void
+  onReadChats: (app: DatingApp) => void
+  /** Compare apps' Change hours: the left ⋮ at Rules, on that app's set. */
+  onChangeHours: (app: DatingApp) => void
 }) {
   return (
     <WidgetGrid
@@ -75,9 +77,9 @@ function WidgetBody({
   id: DatingWidgetId
   data: DatingDashboard
   busy: string | null
-  onReadCard: () => void
-  onReadChats: () => void
-  onChangeHours: () => void
+  onReadCard: (app: DatingApp) => void
+  onReadChats: (app: DatingApp) => void
+  onChangeHours: (app: DatingApp) => void
 }) {
   if (id === "today") return <Today data={data} busy={busy} onReadCard={onReadCard} onReadChats={onReadChats} />
   if (id === "spend") return <Spend data={data} />
@@ -87,21 +89,28 @@ function WidgetBody({
   return <Compare data={data} onChangeHours={onChangeHours} />
 }
 
-/** The day's swipes against the limit, its counts, and the two reads the phone does on request. */
-function Today({ data, busy, onReadCard, onReadChats }: { data: DatingDashboard; busy: string | null; onReadCard: () => void; onReadChats: () => void }) {
+/** The day's swipes against the apps' limits added up, its counts, and the two reads a phone does on request. */
+function Today({
+  data,
+  busy,
+  onReadCard,
+  onReadChats,
+}: {
+  data: DatingDashboard
+  busy: string | null
+  onReadCard: (app: DatingApp) => void
+  onReadChats: (app: DatingApp) => void
+}) {
+  if (!data.apps.length) return <p className="text-sm text-muted-foreground">Shows once you add an app.</p>
   const today = data.tally[0]
+  const swipes = data.apps.reduce((sum, app) => sum + app.hour.swipesToday, 0)
+  const limit = data.apps.reduce((sum, app) => sum + app.rules.swipesPerDay, 0)
   return (
     <>
-      <Meter
-        size="sm"
-        value={data.hour.swipesToday}
-        max={data.settings.swipesPerDay}
-        label="Swipes today"
-        valueText={`${data.hour.swipesToday} of ${data.settings.swipesPerDay} swipes`}
-      />
+      <Meter size="sm" value={swipes} max={limit} label="Swipes today" valueText={`${swipes} of ${limit} swipes`} />
       <Facts
         rows={[
-          ["Swipes", `${data.hour.swipesToday} of ${data.settings.swipesPerDay}`],
+          ["Swipes", `${swipes} of ${limit}`],
           ["Likes", today?.likes ?? 0],
           ["Matches", today?.matches ?? 0],
           ["Messages sent", today?.messages ?? 0],
@@ -109,31 +118,29 @@ function Today({ data, busy, onReadCard, onReadChats }: { data: DatingDashboard;
         ]}
       />
       <div className="flex flex-wrap gap-2">
-        <ReadButton label="Profiles" hint="Read the profile on the phone's screen now, without swiping" busy={busy === "read-card"} onClick={onReadCard} />
-        <ReadButton label="Chats" hint={`Read ${DATING_APP_WORDS[data.profile.app].name}'s chat list on the phone now`} busy={busy === "read-matches"} onClick={onReadChats} />
+        <ReadButton data={data} label="Profiles" hint="Read the profile on the phone's screen now, without swiping" busy={busy === "read-card"} onRead={onReadCard} />
+        <ReadButton data={data} label="Chats" hint="Read the app's chat list on the phone now" busy={busy === "read-matches"} onRead={onReadChats} />
       </div>
     </>
   )
 }
 
+/** The month's AI spend on every app against the one cap, and what each app's part of it was. */
 function Spend({ data }: { data: DatingDashboard }) {
+  const { dollars: spent, capDollars, byApp } = data.spend
+  const spentOn = (app: DatingApp) => byApp.find((part) => part.app === app)?.dollars ?? 0
   return (
     <>
       {/* The month's spend against its cap, drawn as Today draws its swipes. */}
-      <Meter
-        size="sm"
-        value={data.spendDollars}
-        max={data.settings.spendCapDollars}
-        label="AI spend this month"
-        valueText={`${dollars(data.spendDollars)} of $${data.settings.spendCapDollars}`}
-      />
+      <Meter size="sm" value={spent} max={capDollars} label="AI spend this month" valueText={`${dollars(spent)} of $${capDollars}`} />
       <Facts
-      rows={[
-        ["Spent this month", `${dollars(data.spendDollars)} of $${data.settings.spendCapDollars}`],
-        ["Cost per match", data.matchCost.perMatch === null ? "None yet" : dollars(data.matchCost.perMatch)],
-        ["Cost per date", data.matchCost.perDate === null ? "None yet" : dollars(data.matchCost.perDate)],
-      ]}
+        rows={[
+          ["Spent this month", `${dollars(spent)} of $${capDollars}`],
+          ["Cost per match", data.matchCost.perMatch === null ? "None yet" : dollars(data.matchCost.perMatch)],
+          ["Cost per date", data.matchCost.perDate === null ? "None yet" : dollars(data.matchCost.perDate)],
+        ]}
       />
+      {data.apps.length > 1 ? <Note>{data.apps.map(({ app }) => `${DATING_APP_WORDS[app].name} ${dollars(spentOn(app))}`).join(" · ")}</Note> : null}
     </>
   )
 }
@@ -195,24 +202,19 @@ function Working({ data }: { data: DatingDashboard }) {
 }
 
 /**
- * Compare apps (parts 23 and 24 of "facebook/01"): each profile's month side
- * by side, and the suggestion to move swiping hours when one app clearly does
- * better. Change hours opens the open profile's Rules; nothing changes by
- * itself.
+ * Compare apps (parts 23 and 24 of "facebook/01"): each app's month side by
+ * side, and the suggestion to move swiping hours when one app clearly does
+ * better. Change hours opens that app's Rules; nothing changes by itself.
  */
-function Compare({ data, onChangeHours }: { data: DatingDashboard; onChangeHours: () => void }) {
-  if (data.compare.rows.length < 2) return <p className="text-sm text-muted-foreground">Shows once you have two profiles.</p>
+function Compare({ data, onChangeHours }: { data: DatingDashboard; onChangeHours: (app: DatingApp) => void }) {
+  const { rows, moveHours } = data.compare
+  if (rows.length < 2) return <p className="text-sm text-muted-foreground">Shows once you have two apps.</p>
   return (
     <>
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5 text-sm">
-        {data.compare.rows.map((row) => (
-          <li key={row.accountId} className="grid gap-0.5">
-            <span className="truncate font-medium">
-              {DATING_APP_WORDS[row.app].name}{" "}
-              <span className="font-normal text-muted-foreground">
-                ({row.name}){row.accountId === data.profile.id ? ", open now" : ""}
-              </span>
-            </span>
+        {rows.map((row) => (
+          <li key={row.app} className="grid gap-0.5">
+            <span className="truncate font-medium">{DATING_APP_WORDS[row.app].name}</span>
             <span className="text-muted-foreground tabular-nums">
               {row.perHundred === null ? `${row.likes} likes, not enough yet` : `${row.perHundred} matches out of 100 likes`}
               {`, ${row.replied} replied, ${row.dates} ${row.dates === 1 ? "date" : "dates"}, ${row.perMatch === null ? "no matches yet" : `${dollars(row.perMatch)} a match`}`}
@@ -220,15 +222,12 @@ function Compare({ data, onChangeHours }: { data: DatingDashboard; onChangeHours
           </li>
         ))}
       </ul>
-      {data.compare.moveHours ? (
+      {moveHours ? (
         <div className="grid gap-2">
-          <p className="text-sm">{data.compare.words}</p>
-          {/* The Rules tab holds the open profile's hours, so the button shows only when the suggestion is about it. */}
-          {[data.compare.moveHours.better.accountId, data.compare.moveHours.worse.accountId].includes(data.profile.id) ? (
-            <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={onChangeHours}>
-              Change hours
-            </Button>
-          ) : null}
+          <p className="text-sm">{moveHours.words}</p>
+          <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => onChangeHours(moveHours.to)}>
+            Change hours
+          </Button>
         </div>
       ) : null}
       <Note>Likes and matches since the 1st, and what the AI cost. Samples are not counted.</Note>
@@ -259,15 +258,20 @@ function dayName(day: string, index: number): string {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
 }
 
-function ReadButton({ label, hint, busy, onClick }: { label: string; hint: string; busy: boolean; onClick: () => void }) {
+/** One of Today's two reads. With two apps set up, it asks which. */
+function ReadButton({ data, label, hint, busy, onRead }: { data: DatingDashboard; label: string; hint: string; busy: boolean; onRead: (app: DatingApp) => void }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onClick}>
-          {busy ? <Loader2Icon className="animate-spin" /> : null}
-          {label}
-        </Button>
-      </TooltipTrigger>
+      <AppPicker label={`${label}, on which app`} data={data} apps={data.apps} onPick={onRead}>
+        {(onClick) => (
+          <TooltipTrigger asChild>
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onClick}>
+              {busy ? <Loader2Icon className="animate-spin" /> : null}
+              {label}
+            </Button>
+          </TooltipTrigger>
+        )}
+      </AppPicker>
       <TooltipContent>{hint}</TooltipContent>
     </Tooltip>
   )

@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 
 import type { CardSource, MessageSender, OpenerStyle, SwipeDecision } from "@/lib/dating/options"
 import { uuid } from "@/server/auth/security"
@@ -12,6 +13,7 @@ import {
   dateOwnProfiles,
   datePhotoTests,
   dateProfiles,
+  dateSamePeople,
   type OwnProfileChange,
   type ProfileHandles,
   type ProfileSection,
@@ -39,7 +41,7 @@ export type CardRecord = {
   photoIds: string[]
   /** The first photo's hash, part of telling the same person read twice apart from somebody new. */
   firstPhotoSha: string
-  /** The first photo's look (`averageHash`), to find the same person on the member's other profiles. Empty when no photo was kept. */
+  /** The first photo's look (`averageHash`), to find the same person on the member's other apps. Empty when no photo was kept. */
   faceHash: string
   /** Facebook Dating's extras (task "facebook/01"). Left out on Tinder. */
   source?: CardSource
@@ -51,7 +53,7 @@ export type CardRecord = {
   instagramPhotoIds?: string[]
 }
 
-/** How many of 64 bits two pictures of one person may differ by: a chat picture, or a first photo on two profiles. */
+/** How many of 64 bits two pictures of one person may differ by: a chat picture, or a first photo on two apps. */
 const SAME_FACE_BITS = 12
 
 /** A name as it is compared: no accents, no capitals, no spaces round it. */
@@ -60,20 +62,39 @@ export function plainName(name: string): string {
 }
 
 /**
- * The same person on another of the member's profiles (part 15 of
- * "facebook/01", Tyler's "Mark and follow"): a card of the same name whose
- * first photo looks the same, and what happened there. A chat with messages
- * outranks a match, a match a like, a like a pass. Null when nobody matches.
+ * The people on other apps the member already said are not this one, as the
+ * cards' fingerprints, so neither of the two is ever asked about again when
+ * their card comes round once more as a new one.
+ */
+async function saidDifferent(accountId: string, fingerprint: string, db: CustomShellDb): Promise<Set<string>> {
+  const mine = alias(dateProfiles, "mine")
+  const theirs = alias(dateProfiles, "theirs")
+  const rows = await db
+    .select({ fingerprint: theirs.fingerprint })
+    .from(dateSamePeople)
+    .innerJoin(mine, or(eq(mine.id, dateSamePeople.profileA), eq(mine.id, dateSamePeople.profileB)))
+    .innerJoin(theirs, and(or(eq(theirs.id, dateSamePeople.profileA), eq(theirs.id, dateSamePeople.profileB)), sql`${theirs.id} <> ${mine.id}`))
+    .where(and(eq(dateSamePeople.same, false), eq(mine.accountId, accountId), eq(mine.fingerprint, fingerprint)))
+  return new Set(rows.map((row) => row.fingerprint))
+}
+
+/**
+ * The same person on another of the member's apps (part 15 of "facebook/01",
+ * Tyler's "Mark and follow"): a card of the same name whose first photo looks
+ * the same, and what happened there. A chat with messages outranks a match, a
+ * match a like, a like a pass. Null when nobody matches, or when the member
+ * said they are somebody else. It only marks the card: the member decides
+ * whether the two are one person (`src/server/dating/same-people.ts`).
  */
 async function seenElsewhere(
   owner: Pick<RecordOwner, "userId" | "workspaceId" | "accountId">,
-  card: { name: string; faceHash: string },
+  card: { name: string; faceHash: string; fingerprint: string },
   db: CustomShellDb = defaultDb
-): Promise<{ accountId: string; outcome: SeenOutcome } | null> {
+): Promise<{ accountId: string; profileId: string; outcome: SeenOutcome } | null> {
   if (!card.faceHash) return null
   const name = plainName(card.name)
   const others = await db
-    .select({ id: dateProfiles.id, accountId: dateProfiles.accountId, name: dateProfiles.name, faceHash: dateProfiles.faceHash, swipe: dateProfiles.swipe })
+    .select({ id: dateProfiles.id, fingerprint: dateProfiles.fingerprint, accountId: dateProfiles.accountId, name: dateProfiles.name, faceHash: dateProfiles.faceHash, swipe: dateProfiles.swipe })
     .from(dateProfiles)
     .where(
       and(
@@ -86,23 +107,26 @@ async function seenElsewhere(
         eq(dateProfiles.sample, false)
       )
     )
-  const same = others.filter((other) => plainName(other.name) === name && hashDistance(other.faceHash, card.faceHash) <= SAME_FACE_BITS)
+  const alike = others.filter((other) => plainName(other.name) === name && hashDistance(other.faceHash, card.faceHash) <= SAME_FACE_BITS)
+  if (!alike.length) return null
+  const different = await saidDifferent(owner.accountId, card.fingerprint, db)
+  const same = alike.filter((other) => !different.has(other.fingerprint))
   if (!same.length) return null
   const chats = await db
     .select({ profileId: dateMatches.profileId, messages: sql<number>`(${dateMatches.messagesFromThem} + ${dateMatches.messagesFromUs})::int` })
     .from(dateMatches)
     .where(inArray(dateMatches.profileId, same.map((other) => other.id)))
   const rank: Record<SeenOutcome, number> = { passed: 1, liked: 2, matched: 3, chatted: 4 }
-  let best: { accountId: string; outcome: SeenOutcome } | null = null
+  let best: { accountId: string; profileId: string; outcome: SeenOutcome } | null = null
   for (const other of same) {
     const chat = chats.find((row) => row.profileId === other.id)
     const outcome: SeenOutcome | null = chat ? (chat.messages > 0 ? "chatted" : "matched") : other.swipe === "pass" ? "passed" : other.swipe === "none" ? null : "liked"
-    if (outcome && (!best || rank[outcome] > rank[best.outcome])) best = { accountId: other.accountId, outcome }
+    if (outcome && (!best || rank[outcome] > rank[best.outcome])) best = { accountId: other.accountId, profileId: other.id, outcome }
   }
   return best
 }
 
-/** Whose a record read off the phone is: the member, the site, the phone that read it and the profile it belongs to. */
+/** Whose a record read off the phone is: the member, the site, the phone that read it and the app it belongs to. */
 export type RecordOwner = { userId: string; workspaceId: string; phoneId: string; accountId: string }
 
 /**
@@ -117,7 +141,7 @@ export async function saveCard(
   now: Date = new Date()
 ): Promise<string> {
   const fingerprint = sha256Hex(`${card.name.toLowerCase()}|${card.age ?? ""}|${card.firstPhotoSha}`)
-  const seen = await seenElsewhere(owner, card, db)
+  const seen = await seenElsewhere(owner, { ...card, fingerprint }, db)
   const values = {
     name: card.name.slice(0, 120),
     age: card.age,
@@ -140,6 +164,7 @@ export async function saveCard(
     ...(card.sharedGroups ? { sharedGroups: card.sharedGroups } : {}),
     ...(card.instagramPhotoIds ? { instagramPhotoIds: card.instagramPhotoIds } : {}),
     seenOnAccountId: seen?.accountId ?? null,
+    seenOnProfileId: seen?.profileId ?? null,
     seenOnOutcome: seen?.outcome ?? null,
     readAt: now,
     updatedAt: now,
@@ -598,7 +623,7 @@ export async function settleMessage(
 export type OwnProfileRecord = { name: string; photoIds: string[]; bio: string; sections: ProfileSection[]; texts: string[] }
 
 /**
- * The member's own profile as last read, one per profile. A read the member
+ * The member's own profile as last read, one per app. A read the member
  * asked for drops the AI's review of the old one, so the AI looks again. A
  * read that checks a change the phone just made keeps it (`keepReview`), so
  * the card can say the suggestion was applied.

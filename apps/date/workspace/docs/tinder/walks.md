@@ -20,18 +20,18 @@ A walk is a list of plain phone actions that does one thing in Tinder. Walks run
 
 ## Every walk checks these after each screen it reads
 
-- **A stop screen** stops the profile until Resume. See `stop-screens-and-limits.md`.
+- **A stop screen** stops the app until Resume. See `stop-screens-and-limits.md`.
 - **Android saying the app isn't responding** closes and reopens the app and starts the walk over, once, unless something was typed. See `stop-screens-and-limits.md`.
 - **Another app in front** fails the walk and stops nothing. The phone was picked up, which is normal.
-- **On Facebook, a screen outside Dating** stops the profile. See `../facebook/facebook-dating.md`.
+- **On Facebook, a screen outside Dating** stops Facebook Dating. See `../facebook/facebook-dating.md`.
 
 ## One kit for every app
 
-The walk kit (`src/server/tinder/walks/kit.ts`) drives whichever app the walk's profile is. Each app gives it its screens (`AppScreens`, `src/server/tinder/app-screens.ts`): its package, the words the shared walks look for, its own lines to leave out, its stop screens, and how to get from the app just opened to its dating screens. The chat walks (`walks/chat.ts`) and the chat parsers (`walks/parse.ts`) run on Tinder and Facebook Dating alike with each app's words. Reading and swiping a card, the member's own profile and the settings are each app's own. The job list (`src/server/tinder/jobs.ts`) holds each app's walks and refuses a walk the profile's app does not have, such as a Super Like on Facebook, with "Date does not do that on Facebook Dating."
+The walk kit (`src/server/tinder/walks/kit.ts`) drives whichever app the walk is for. Each app gives it its screens (`AppScreens`, `src/server/tinder/app-screens.ts`): its package, the words the shared walks look for, its own lines to leave out, its stop screens, and how to get from the app just opened to its dating screens. The chat walks (`walks/chat.ts`) and the chat parsers (`walks/parse.ts`) run on Tinder and Facebook Dating alike with each app's words. Reading and swiping a card, the member's own profile and the settings are each app's own. The job list (`src/server/tinder/jobs.ts`) holds each app's walks and refuses a walk that app does not have, such as a Super Like on Facebook, with "Date does not do that on Facebook Dating."
 
 ## The walk list
 
-- **One walk per phone at a time**, oldest first, whichever profile on the phone it is for. The same walk waiting for the same profile is not added twice.
+- **One walk per phone at a time**, oldest first, whichever app on the phone it is for. The same walk waiting for the same app is not added twice.
 - **A walk runs apart from the 15-second pass**, so a card that takes a minute never holds up the shell's emails.
 - **A lease is moved on before every step.** A walk past its lease belonged to a process that stopped and is marked "stopped part-way".
 - **A failed walk keeps a picture** of the screen it stopped on, on its last step, shown under What the phone did in the dashboard's phone panel.

@@ -1,5 +1,6 @@
 import { and, count, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm"
 
+import { noPhoneWords } from "@/lib/dating/options"
 import { changeKey, samePhotos, sameWords, type ProfileSuggestion } from "@/lib/dating/own-profile"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
@@ -23,7 +24,7 @@ import { TINDER_BIO_MAX } from "./prompts/review-profile"
 /**
  * The member's own profile, changed by the phone (task
  * "features/03-your-profile", Tyler, 18 Oct 2026): each of the AI's
- * suggestions is applied one press at a time, Undo puts back what the last
+ * suggestions is applied one click at a time, Undo puts back what the last
  * Apply replaced, and the first-photo test puts each of the top 3 photos
  * first for a week and keeps the one that brought the most matches per 100
  * likes. Nothing changes on the phone without a press of the member's.
@@ -49,7 +50,7 @@ export function suggestedPhotoOrder(review: OwnProfileReview, photoIds: string[]
 }
 
 function phoneOf(account: DatingAccount): string {
-  if (!account.phoneId) throw new Error("No phone is paired for this profile yet. Pair one in the dashboard's Phone panel first.")
+  if (!account.phoneId) throw new Error(noPhoneWords(account.app))
   return account.phoneId
 }
 

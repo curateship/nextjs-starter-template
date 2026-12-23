@@ -1,35 +1,33 @@
 import * as React from "react"
 import { CalendarPlusIcon, CalendarX2Icon } from "lucide-react"
 
-import { ProfileOption } from "./profiles"
-
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { PickGroup, PickMenuRow, PickRow, RowButton } from "@/components/shared/notes/pick-rows"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { Switch } from "@/components/ui/switch"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { disconnectGoogleCalendar, loadGoogleCalendar, type CalendarConnection } from "@/lib/api/dating/chats"
-import { renameProfile } from "@/lib/api/dating/profiles"
-import { loadDatingSettings, saveDatingSettingsNow } from "@/lib/api/dating/settings"
+import { loadDatingSettings, saveDatingRulesNow, saveDatingYouNow, saveSpendCapNow, type DatingSettingsRead } from "@/lib/api/dating/settings"
 import { datingErrorMessage } from "@/lib/dating/errors"
-import { DATING_APP_WORDS, FACEBOOK_PACE, PROFILE_NAME_MAX } from "@/lib/dating/options"
+import { DATING_APP_WORDS, FACEBOOK_PACE, type DatingApp } from "@/lib/dating/options"
 import {
   DATING_STYLES,
   DATING_STYLE_WORDS,
-  datingSettingsProblem,
+  datingRulesProblem,
+  datingYouProblem,
   knownPeopleText,
   MAX_EXAMPLES,
   parseKnownPeople,
-  type DatingSettings,
+  type DatingRules,
   type DatingStyle,
+  type DatingYou,
   type KnownPerson,
 } from "@/lib/dating/settings"
 import { focusRingInset } from "@/lib/layout/focus-ring"
@@ -37,73 +35,93 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 /**
- * The open profile's Dating settings, as tabs of the left page's ⋮ (task
+ * The Dating settings, as tabs of the left page's ⋮ (task
  * "features/07-three-panel-design", Tyler, 18 Nov 2026: "THe left panel cog
  * needs to be changed to a 3 dot dropdown and the modal needs to be a
- * dropdown with the new dropdown ui"). They differ per profile (task
- * "features/06-profiles"), which is why they are here and not in Settings.
+ * dropdown with the new dropdown ui"). You is typed once and used on every
+ * app, the AI spend cap is one across them all, and each app has Rules of its
+ * own (Tyler, 23 Dec 2026: "You once, Rules per app").
  *
  * Every field is a grouped row, as every settings ⋮ in the design is: a short
  * list of choices drops from its row, and a typed value opens a small box.
  * Every change saves by itself: typing 700ms after the last key or when the
  * box closes, a switch or a pick at once. The page header says Saving…, Saved
  * or Not saved. Tyler's choices of 17 Oct 2026 are the defaults.
- *
- * Read once per page and held for the profile they belong to, so moving
- * between the ⋮'s tabs draws at once.
  */
 
 /** Typing waits this long after the last key, the same as the shell's own Settings. */
 const SAVE_DELAY_MS = 700
 
-/** The settings as last saved or edited, and whose, held while the page is open. Written in the browser only. */
-let held: { accountId: string; values: DatingSettings } | null = null
-const inBrowser = () => typeof window !== "undefined"
-
 const HOURS = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: `${hour}:00` }))
 
-/** The open profile's settings, read once and saved as they change; a save still waiting when the tab closes goes then. */
-function useDatingSettings(accountId: string) {
-  const [values, setValues] = React.useState<DatingSettings | null>(() => (inBrowser() && held?.accountId === accountId ? held.values : null))
-  const [error, setError] = React.useState<string | null>(null)
-  const [reloads, setReloads] = React.useState(0)
-  const setSaveStatus = useReportedSaveStatus()
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+/** What is saved by itself: You, the cap, or one app's Rules. */
+type Part = "you" | "cap" | DatingApp
 
-  React.useEffect(() => {
-    let live = true
+function partProblem(part: Part, values: DatingSettingsRead): string | null {
+  if (part === "cap") return null
+  if (part === "you") return datingYouProblem(values.you)
+  const rules = values.rules[part]
+  return rules ? datingRulesProblem(rules) : null
+}
+
+async function savePart(part: Part, values: DatingSettingsRead): Promise<unknown> {
+  if (part === "you") return saveDatingYouNow(values.you)
+  if (part === "cap") return saveSpendCapNow(values.you.spendCapDollars)
+  const rules = values.rules[part]
+  return rules ? saveDatingRulesNow(part, rules) : undefined
+}
+
+/**
+ * The Dating settings, held by the left panel for as long as the dashboard
+ * shows, so moving between the ⋮'s tabs draws at once. Each opening of a tab
+ * reads them again behind what is drawn, since an answer to the AI's question
+ * is added to About me from a chat; a change made meanwhile wins. You, the
+ * cap and each app's Rules are saved apart, each after its own wait, and a
+ * save still waiting when the dashboard is left goes then.
+ */
+export function useDatingSettings() {
+  const [values, setValues] = React.useState<DatingSettingsRead | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
+  const setSaveStatus = useReportedSaveStatus()
+  const latest = React.useRef<DatingSettingsRead | null>(null)
+  const waiting = React.useRef(new Map<Part, ReturnType<typeof setTimeout>>())
+  /** What is changed here and not saved yet: waiting, on its way, or refused. A read never writes over it. */
+  const unsaved = React.useRef(new Set<Part>())
+  /** Goes up with every change, so a read knows one was made while it was on its way. */
+  const changes = React.useRef(0)
+
+  const read = React.useCallback(() => {
+    if (unsaved.current.size) return
+    const before = changes.current
+    setError(null)
     loadDatingSettings().then(
       (next) => {
-        // An edit made while this was on its way wins.
-        if (held?.accountId !== accountId) held = { accountId, values: next }
-        if (live) {
-          setValues(held.values)
-          setError(null)
-        }
+        if (changes.current !== before) return
+        latest.current = next
+        setValues(next)
       },
       (failure: unknown) => {
-        if (live && held?.accountId !== accountId) setError(datingErrorMessage(failure))
+        if (!latest.current) setError(datingErrorMessage(failure))
       }
     )
+  }, [])
+
+  React.useEffect(() => {
+    const timers = waiting.current
     return () => {
-      live = false
-    }
-  }, [reloads, accountId])
-
-  React.useEffect(
-    () => () => {
-      if (timer.current && held) {
-        clearTimeout(timer.current)
-        void saveDatingSettingsNow(held.values).catch(() => {})
+      for (const [part, timer] of timers) {
+        clearTimeout(timer)
+        if (latest.current) void savePart(part, latest.current).catch(() => {})
       }
-    },
-    []
-  )
+      timers.clear()
+    }
+  }, [])
 
-  async function save(next: DatingSettings) {
-    clearTimeout(timer.current)
-    timer.current = undefined
-    const problem = datingSettingsProblem(next)
+  async function save(part: Part) {
+    clearTimeout(waiting.current.get(part))
+    waiting.current.delete(part)
+    if (!latest.current) return
+    const problem = partProblem(part, latest.current)
     if (problem) {
       setSaveStatus({ blocked: problem })
       showErrorToast(problem)
@@ -112,7 +130,8 @@ function useDatingSettings(accountId: string) {
     setSaveStatus("saving")
     dismissErrorToast()
     try {
-      await saveDatingSettingsNow(next)
+      await savePart(part, latest.current)
+      if (!waiting.current.has(part)) unsaved.current.delete(part)
       setSaveStatus("saved")
     } catch (failure) {
       const words = datingErrorMessage(failure)
@@ -121,21 +140,42 @@ function useDatingSettings(accountId: string) {
     }
   }
 
-  function change(next: DatingSettings, at: "now" | "soon") {
-    held = { accountId, values: next }
+  function change(part: Part, next: DatingSettingsRead, at: "now" | "soon") {
+    changes.current += 1
+    unsaved.current.add(part)
+    latest.current = next
     setValues(next)
-    clearTimeout(timer.current)
-    if (at === "now") void save(next)
-    else timer.current = setTimeout(() => void save(next), SAVE_DELAY_MS)
+    clearTimeout(waiting.current.get(part))
+    if (at === "now") void save(part)
+    else waiting.current.set(part, setTimeout(() => void save(part), SAVE_DELAY_MS))
   }
 
-  const set = <K extends keyof DatingSettings>(key: K, value: DatingSettings[K], at: "now" | "soon" = "soon") => {
-    if (values) change({ ...values, [key]: value }, at)
+  return {
+    values,
+    error,
+    read,
+    setYou: (patch: Partial<DatingYou>, at: "now" | "soon" = "soon") => {
+      if (latest.current) change("you", { ...latest.current, you: { ...latest.current.you, ...patch } }, at)
+    },
+    setCap: (spendCapDollars: number) => {
+      if (latest.current) change("cap", { ...latest.current, you: { ...latest.current.you, spendCapDollars } }, "soon")
+    },
+    setRules: (app: DatingApp, patch: Partial<DatingRules>, at: "now" | "soon" = "soon") => {
+      const rules = latest.current?.rules[app]
+      if (latest.current && rules) change(app, { ...latest.current, rules: { ...latest.current.rules, [app]: { ...rules, ...patch } } }, at)
+    },
+    /** A field was left: what waits is saved now. */
+    commit: () => {
+      for (const part of [...waiting.current.keys()]) void save(part)
+    },
   }
-  const commit = () => {
-    if (timer.current && values) void save(values)
-  }
-  return { values, error, retry: () => setReloads((count) => count + 1), change, set, commit }
+}
+
+export type DatingSettingsStore = ReturnType<typeof useDatingSettings>
+
+/** Reads the settings again as a tab that shows them opens. */
+function useReadOnOpen(read: () => void) {
+  React.useEffect(() => read(), [read])
 }
 
 /** What a tab shows while the settings are read, or when they could not be. */
@@ -168,23 +208,24 @@ function shortWords(text: string): { value: string; empty: boolean } {
 
 /**
  * The You tab: what the AI is told about the member, the voice it writes in,
- * and who they are looking for.
+ * and who they are looking for. Typed once, for every app.
  */
-export function DatingYouTab({ profile }: { profile: DatingDashboard["profile"] }) {
-  const { values, error, retry, set, commit } = useDatingSettings(profile.id)
-  if (!values) return <Waiting error={error} onRetry={retry} />
+export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
+  const { error, read, setYou, commit } = store
+  useReadOnOpen(read)
+  const values = store.values?.you
+  if (!values) return <Waiting error={error} onRetry={read} />
   const examples = Array.from({ length: MAX_EXAMPLES }, (_, index) => values.examples[index] ?? "")
   const written = examples.filter((example) => example.trim()).length
-  const appName = DATING_APP_WORDS[profile.app].name
   return (
     <div className="grid gap-3 p-3">
-      <PickGroup title="About you" after={<GroupNote>The AI uses only these facts about you, and never makes one up.</GroupNote>}>
+      <PickGroup title="About you" after={<GroupNote>Typed once and used on every app. The AI uses only these facts about you, and never makes one up.</GroupNote>}>
         <PickRow label="About me" {...shortWords(values.aboutMe)}>
           <div className="grid gap-2">
             <FieldLabel htmlFor="date-about-me" hint="Your job, where you live, what you like doing. Answers to the AI's questions are added here too.">
               About me
             </FieldLabel>
-            <Textarea id="date-about-me" rows={4} value={values.aboutMe} onChange={(event) => set("aboutMe", event.target.value)} onBlur={commit} />
+            <Textarea id="date-about-me" rows={4} value={values.aboutMe} onChange={(event) => setYou({ aboutMe: event.target.value })} onBlur={commit} />
           </div>
         </PickRow>
         <PickRow label="Example messages" value={written ? `${written} of ${MAX_EXAMPLES}` : "None"} empty={!written}>
@@ -202,7 +243,7 @@ export function DatingYouTab({ profile }: { profile: DatingDashboard["profile"] 
                 onChange={(event) => {
                   const next = [...examples]
                   next[index] = event.target.value
-                  set("examples", next)
+                  setYou({ examples: next })
                 }}
                 onBlur={commit}
               />
@@ -213,24 +254,24 @@ export function DatingYouTab({ profile }: { profile: DatingDashboard["profile"] 
           id="date-learn-from-sends"
           label="Learn from my last 10 sends"
           checked={values.learnFromSends}
-          onCheckedChange={(on) => set("learnFromSends", on, "now")}
+          onCheckedChange={(on) => setYou({ learnFromSends: on }, "now")}
         />
         <PickMenuRow
           label="Style"
           value={DATING_STYLE_WORDS[values.style]}
           options={DATING_STYLES.map((style) => ({ value: style, label: DATING_STYLE_WORDS[style] }))}
           selected={values.style}
-          onPick={(style) => set("style", style as DatingStyle, "now")}
+          onPick={(style) => setYou({ style: style as DatingStyle }, "now")}
         />
       </PickGroup>
       <PickGroup
         title="Who you are looking for"
-        after={<GroupNote>The AI scores each card out of 100 against this. The phone copies the ages and distance into {appName}'s own settings.</GroupNote>}
+        after={<GroupNote>The AI scores each card out of 100 against this. The phone copies the ages and distance into each app's own settings.</GroupNote>}
       >
         <PickRow label="Looking for" {...shortWords(values.lookingFor)}>
           <div className="grid gap-2">
             <FieldLabel htmlFor="date-looking-for">Looking for</FieldLabel>
-            <Textarea id="date-looking-for" rows={4} value={values.lookingFor} onChange={(event) => set("lookingFor", event.target.value)} onBlur={commit} />
+            <Textarea id="date-looking-for" rows={4} value={values.lookingFor} onChange={(event) => setYou({ lookingFor: event.target.value })} onBlur={commit} />
           </div>
         </PickRow>
         <PickRow label="Dealbreakers" {...shortWords(values.dealbreakers)}>
@@ -238,13 +279,13 @@ export function DatingYouTab({ profile }: { profile: DatingDashboard["profile"] 
             <FieldLabel htmlFor="date-dealbreakers" hint="A card that clearly hits one of these is always passed, whatever its score.">
               Dealbreakers
             </FieldLabel>
-            <Textarea id="date-dealbreakers" rows={4} value={values.dealbreakers} onChange={(event) => set("dealbreakers", event.target.value)} onBlur={commit} />
+            <Textarea id="date-dealbreakers" rows={4} value={values.dealbreakers} onChange={(event) => setYou({ dealbreakers: event.target.value })} onBlur={commit} />
           </div>
         </PickRow>
         <PickRow label="Ages" value={`${values.ageMin} to ${values.ageMax}`}>
           <div className="grid grid-cols-2 gap-3">
-            <NumberField id="date-age-min" label="Youngest" value={values.ageMin} min={18} max={99} onChange={(value) => set("ageMin", value)} onCommit={commit} />
-            <NumberField id="date-age-max" label="Oldest" value={values.ageMax} min={18} max={99} onChange={(value) => set("ageMax", value)} onCommit={commit} />
+            <NumberField id="date-age-min" label="Youngest" value={values.ageMin} min={18} max={99} onChange={(value) => setYou({ ageMin: value })} onCommit={commit} />
+            <NumberField id="date-age-max" label="Oldest" value={values.ageMax} min={18} max={99} onChange={(value) => setYou({ ageMax: value })} onCommit={commit} />
           </div>
         </PickRow>
         <PickRow label="Furthest away" value={`${values.maxDistanceKm} km`}>
@@ -254,7 +295,7 @@ export function DatingYouTab({ profile }: { profile: DatingDashboard["profile"] 
             value={values.maxDistanceKm}
             min={2}
             max={160}
-            onChange={(value) => set("maxDistanceKm", value)}
+            onChange={(value) => setYou({ maxDistanceKm: value })}
             onCommit={commit}
           />
         </PickRow>
@@ -263,7 +304,7 @@ export function DatingYouTab({ profile }: { profile: DatingDashboard["profile"] 
           value={values.knownPeople.length ? `${values.knownPeople.length} ${values.knownPeople.length === 1 ? "person" : "people"}` : "None"}
           empty={!values.knownPeople.length}
         >
-          <KnownPeopleField people={values.knownPeople} onChange={(people) => set("knownPeople", people)} onCommit={commit} />
+          <KnownPeopleField people={values.knownPeople} onChange={(people) => setYou({ knownPeople: people })} onCommit={commit} />
         </PickRow>
       </PickGroup>
     </div>
@@ -271,28 +312,82 @@ export function DatingYouTab({ profile }: { profile: DatingDashboard["profile"] 
 }
 
 /**
- * The Rules tab: how the AI swipes and replies, the limits that keep the
- * account looking like one person with a phone, and the monthly AI cap.
+ * The Rules tab: the one monthly AI cap, then each app's own Rules, picked by
+ * its name at the top of them. With one app there is nothing to pick.
  */
-export function DatingRulesTab({ profile }: { profile: DatingDashboard["profile"] }) {
-  const { values, error, retry, change, set, commit } = useDatingSettings(profile.id)
-  if (!values) return <Waiting error={error} onRetry={retry} />
-  const facebook = profile.app === "facebook"
+export function DatingRulesTab({
+  store,
+  apps,
+  app,
+  onApp,
+}: {
+  store: DatingSettingsStore
+  /** The apps set up. */
+  apps: DatingApp[]
+  /** The app whose Rules show. */
+  app: DatingApp | undefined
+  onApp: (app: DatingApp) => void
+}) {
+  const { values, error, read, setCap, commit } = store
+  useReadOnOpen(read)
+  if (!values) return <Waiting error={error} onRetry={read} />
+  const rules = app ? values.rules[app] : undefined
+  return (
+    <div className="grid gap-3 p-3">
+      <PickGroup
+        title="AI spend"
+        after={
+          <GroupNote>One cap for every app. Once this month's AI spend reaches it, the AI stops and swiping stops, until the 1st or until the cap is raised.</GroupNote>
+        }
+      >
+        <PickRow label="Monthly cap" value={`$${values.you.spendCapDollars}`}>
+          <NumberField id="date-spend-cap" label="Monthly cap, in dollars" value={values.you.spendCapDollars} min={0} max={1_000} onChange={setCap} onCommit={commit} />
+        </PickRow>
+      </PickGroup>
+      {app && apps.length > 1 ? (
+        <Tabs value={app} onValueChange={(next) => onApp(next as DatingApp)}>
+          <TabsList aria-label="Whose Rules">
+            {apps.map((item) => (
+              <TabsTrigger key={item} value={item}>
+                {DATING_APP_WORDS[item].name}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      ) : null}
+      {app && rules ? (
+        // Keyed by the app, so an open box of one app's never holds the other's number.
+        <AppRules key={app} app={app} values={rules} set={(patch, at) => store.setRules(app, patch, at)} commit={commit} />
+      ) : apps.length ? null : (
+        <p className="text-sm text-muted-foreground">Each app you add gets Rules of its own here.</p>
+      )}
+    </div>
+  )
+}
+
+/** One app's Rules: how the AI swipes and replies there, and the limits that keep the account looking like one person with a phone. */
+function AppRules({
+  app,
+  values,
+  set,
+  commit,
+}: {
+  app: DatingApp
+  values: DatingRules
+  set: (patch: Partial<DatingRules>, at?: "now" | "soon") => void
+  commit: () => void
+}) {
+  const facebook = app === "facebook"
   const scheduleOptions = [{ value: "none", label: "No schedule" }, ...HOURS]
   const pickSchedule = (side: "start" | "end", picked: string) => {
-    if (picked === "none") return change({ ...values, scheduleStart: null, scheduleEnd: null }, "now")
+    if (picked === "none") return set({ scheduleStart: null, scheduleEnd: null }, "now")
     const hour = Number(picked)
     // Picking one hour when neither is set fills the other three hours away.
-    change(
-      side === "start"
-        ? { ...values, scheduleStart: hour, scheduleEnd: values.scheduleEnd ?? (hour + 3) % 24 }
-        : { ...values, scheduleEnd: hour, scheduleStart: values.scheduleStart ?? (hour + 21) % 24 },
-      "now"
-    )
+    set(side === "start" ? { scheduleStart: hour, scheduleEnd: values.scheduleEnd ?? (hour + 3) % 24 } : { scheduleEnd: hour, scheduleStart: values.scheduleStart ?? (hour + 21) % 24 }, "now")
   }
   const noSchedule = values.scheduleStart === null || values.scheduleEnd === null
   return (
-    <div className="grid gap-3 p-3">
+    <>
       <PickGroup
         title="Swiping"
         after={
@@ -311,7 +406,7 @@ export function DatingRulesTab({ profile }: { profile: DatingDashboard["profile"
             value={values.likeAbove}
             min={0}
             max={100}
-            onChange={(value) => set("likeAbove", value)}
+            onChange={(value) => set({ likeAbove: value })}
             onCommit={commit}
           />
         </PickRow>
@@ -342,11 +437,11 @@ export function DatingRulesTab({ profile }: { profile: DatingDashboard["profile"
           </GroupNote>
         }
       >
-        <SwitchRow id="date-automate" label="The AI sends replies by itself" checked={values.automate} onCheckedChange={(on) => set("automate", on, "now")} />
+        <SwitchRow id="date-automate" label="The AI sends replies by itself" checked={values.automate} onCheckedChange={(on) => set({ automate: on }, "now")} />
         <PickRow label="Reply after" value={`${values.replyDelayMin} to ${values.replyDelayMax} min`}>
           <div className="grid grid-cols-2 gap-3">
-            <NumberField id="date-delay-min" label="Soonest, in minutes" value={values.replyDelayMin} min={0} max={1_440} onChange={(value) => set("replyDelayMin", value)} onCommit={commit} />
-            <NumberField id="date-delay-max" label="Latest, in minutes" value={values.replyDelayMax} min={0} max={1_440} onChange={(value) => set("replyDelayMax", value)} onCommit={commit} />
+            <NumberField id="date-delay-min" label="Soonest, in minutes" value={values.replyDelayMin} min={0} max={1_440} onChange={(value) => set({ replyDelayMin: value })} onCommit={commit} />
+            <NumberField id="date-delay-max" label="Latest, in minutes" value={values.replyDelayMax} min={0} max={1_440} onChange={(value) => set({ replyDelayMax: value })} onCommit={commit} />
           </div>
         </PickRow>
       </PickGroup>
@@ -370,7 +465,7 @@ export function DatingRulesTab({ profile }: { profile: DatingDashboard["profile"
             value={values.swipesPerHour}
             min={1}
             max={facebook ? FACEBOOK_PACE.swipesPerHour : 300}
-            onChange={(value) => set("swipesPerHour", value)}
+            onChange={(value) => set({ swipesPerHour: value })}
             onCommit={commit}
           />
         </PickRow>
@@ -382,7 +477,7 @@ export function DatingRulesTab({ profile }: { profile: DatingDashboard["profile"
             value={values.swipesPerDay}
             min={1}
             max={facebook ? FACEBOOK_PACE.swipesPerDay : 2_000}
-            onChange={(value) => set("swipesPerDay", value)}
+            onChange={(value) => set({ swipesPerDay: value })}
             onCommit={commit}
           />
         </PickRow>
@@ -393,7 +488,7 @@ export function DatingRulesTab({ profile }: { profile: DatingDashboard["profile"
             value={values.messagesPerHour}
             min={1}
             max={100}
-            onChange={(value) => set("messagesPerHour", value)}
+            onChange={(value) => set({ messagesPerHour: value })}
             onCommit={commit}
           />
         </PickRow>
@@ -402,133 +497,27 @@ export function DatingRulesTab({ profile }: { profile: DatingDashboard["profile"
           value={`${values.quietStart}:00`}
           options={HOURS}
           selected={String(values.quietStart)}
-          onPick={(hour) => set("quietStart", Number(hour), "now")}
+          onPick={(hour) => set({ quietStart: Number(hour) }, "now")}
         />
         <PickMenuRow
           label="Quiet until"
           value={`${values.quietEnd}:00`}
           options={HOURS}
           selected={String(values.quietEnd)}
-          onPick={(hour) => set("quietEnd", Number(hour), "now")}
+          onPick={(hour) => set({ quietEnd: Number(hour) }, "now")}
         />
       </PickGroup>
-      <PickGroup
-        title="AI spend"
-        after={<GroupNote>Once this month's AI spend reaches the cap, the AI stops and swiping stops, until the 1st or until the cap is raised.</GroupNote>}
-      >
-        <PickRow label="Monthly cap" value={`$${values.spendCapDollars}`}>
-          <NumberField
-            id="date-spend-cap"
-            label="Monthly cap, in dollars"
-            value={values.spendCapDollars}
-            min={0}
-            max={1_000}
-            onChange={(value) => set("spendCapDollars", value)}
-            onCommit={commit}
-          />
-        </PickRow>
-      </PickGroup>
-    </div>
-  )
-}
-
-/**
- * The General tab's own groups, after the shell's Page group: the open
- * profile, picked here to switch (Tyler, 18 Nov 2026: "move the profile
- * swicher inside the 3 dotted dropdown"), its name, which saves as every
- * setting here does, and Google Calendar.
- */
-export function DatingGeneralGroups({
-  data,
-  onPickProfile,
-  onRenamed,
-}: {
-  data: DatingDashboard
-  onPickProfile: (accountId: string) => void
-  onRenamed: () => void
-}) {
-  const profile = data.profile
-  return (
-    <>
-      <PickGroup title="Profile" after={<GroupNote>One {DATING_APP_WORDS[profile.app].name} account. Every setting in this menu is this profile's own.</GroupNote>}>
-        <PickMenuRow
-          label="Open profile"
-          value={profile.name}
-          options={data.profiles.map((item) => ({ value: item.id, label: <ProfileOption profile={item} /> }))}
-          selected={profile.id}
-          onPick={onPickProfile}
-        />
-        <PickRow label="Name" value={profile.name}>
-          <ProfileName profile={profile} onRenamed={onRenamed} />
-        </PickRow>
-      </PickGroup>
-      <GoogleCalendarGroup />
     </>
   )
 }
 
-function ProfileName({ profile, onRenamed }: { profile: DatingDashboard["profile"]; onRenamed: () => void }) {
-  const [name, setName] = React.useState(profile.name)
-  const [invalid, setInvalid] = React.useState(false)
-  const saved = React.useRef(profile.name)
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const setSaveStatus = useReportedSaveStatus()
-
-  async function save(next: string) {
-    clearTimeout(timer.current)
-    timer.current = undefined
-    if (next.trim() === saved.current) return
-    if (!next.trim()) {
-      setInvalid(true)
-      setSaveStatus({ blocked: "Give the profile a name." })
-      showErrorToast("Give the profile a name.")
-      return
-    }
-    setSaveStatus("saving")
-    dismissErrorToast()
-    try {
-      await renameProfile(next)
-      saved.current = next.trim()
-      setInvalid(false)
-      setSaveStatus("saved")
-      onRenamed()
-    } catch (failure) {
-      const words = datingErrorMessage(failure)
-      setSaveStatus({ blocked: words })
-      showErrorToast(words)
-    }
-  }
-
-  return (
-    <div className="grid gap-2">
-      <FieldLabel htmlFor="date-profile-name">Name</FieldLabel>
-      <Input
-        id="date-profile-name"
-        value={name}
-        maxLength={PROFILE_NAME_MAX}
-        aria-invalid={invalid || undefined}
-        onChange={(event) => {
-          const next = event.target.value
-          setName(next)
-          clearTimeout(timer.current)
-          timer.current = setTimeout(() => void save(next), SAVE_DELAY_MS)
-        }}
-        onBlur={() => void save(name)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") void save(name)
-        }}
-      />
-    </div>
-  )
-}
-
 /**
- * Google Calendar, one way (part 15 of "features/01-chats-and-replies"):
- * Date adds, moves and removes its own event for each date with a time, and
- * never reads the calendar. Connect goes to Google and back; Disconnect asks
- * first.
+ * Google Calendar in the General tab, one for every app's dates, and one way
+ * (part 15 of "features/01-chats-and-replies"): Date adds, moves and removes
+ * its own event for each date with a time, and never reads the calendar.
+ * Connect goes to Google and back; Disconnect asks first.
  */
-function GoogleCalendarGroup() {
+export function GoogleCalendarGroup() {
   const [google, setGoogle] = React.useState<CalendarConnection | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [confirming, setConfirming] = React.useState(false)

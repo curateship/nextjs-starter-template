@@ -2,16 +2,16 @@
 
 The ⋮ in the Dating dashboard's left header holds these, as tabs of the design's dropdown (Tyler, 18 Nov 2026: "THe left panel cog needs to be changed to a 3 dot dropdown and the modal needs to be a dropdown with the new dropdown ui"). Until then a cog opened them in a window (Tyler, 20 Oct 2026: "all the settings needs to be in this cog modal"). They are nowhere else: they left Settings → App settings on 20 Oct 2026, because "we're gonna build a Profiles dashboard so all the settings will be differfent depending on the profile". Coming back from Google Calendar's screen opens the ⋮ at General and says how it went.
 
-Every setting belongs to one profile (`profiles.md`): the ⋮ is the open profile's. A new profile starts with a copy of the open one's settings.
+"You once, Rules per app" and "One cap for everything" (Tyler, 23 Dec 2026). What is under You, and the cap, is typed once and used on every app; each app has a set of Rules of its own (`profiles.md`). Until then every setting belonged to one profile.
 
-- **General**: Cover photo (the page's), **Open profile** (switches profile), the profile's **Name** and **Google Calendar**; then **New profile**, **Pause profile** or **Resume profile**, **Delete profile** in red, and **Lock blocks** at the foot.
+- **General**: Cover photo (the page's) and **Google Calendar**; then **Add an app**, **Pause everything** or **Resume everything**, and **Lock blocks** at the foot.
 - **You**: About you (About me, Example messages, Learn from my last 10 sends, Style) and Who you are looking for (Looking for, Dealbreakers, Ages, Furthest away, People I know).
-- **Rules**: Swiping (Like at, Swipe every day from, Until), Replies (The AI sends replies by itself, Reply after), Limits (Swipes an hour, Swipes a day, Messages an hour, Quiet from, Quiet until) and AI spend (Monthly cap).
+- **Rules**: AI spend (Monthly cap) at the top, for every app. Then, with two apps, a tab for each, and under it that app's Swiping (Like at, Swipe every day from, Until), Replies (The AI sends replies by itself, Reply after) and Limits (Swipes an hour, Swipes a day, Messages an hour, Quiet from, Quiet until). It opens on the app the list is narrowed to, or the one looked at last.
 - **Widgets**: Overview's rows and spots (`dating-dashboard.md`).
 
 Each field is a row: its name on the left, its value on the right. A short list of choices drops from the row and a pick saves at once. A typed value opens a small box under the row; Escape closes the box and leaves the menu open. A switch is the row's own.
 
-The rows are `src/components/dating/dating-settings.tsx`. They save by themselves: typing 700ms after the last key or when the box closes, a switch or a pick at once. The page header says Saving…, Saved or Not saved. They are read once per page and held for the profile they belong to, so moving between the tabs draws at once.
+The rows are `src/components/dating/dating-settings.tsx`. They save by themselves: typing 700ms after the last key or when the box closes, a switch or a pick at once. The page header says Saving…, Saved or Not saved. You, the cap and each app's Rules are saved apart, so a change to one never writes over another. They are read again as a tab opens, and a read never replaces something typed and not saved yet.
 
 | Setting | Default |
 | --- | --- |
@@ -28,13 +28,13 @@ The rows are `src/components/dating/dating-settings.tsx`. They save by themselve
 | Swipe every day from, until | no schedule |
 | The AI sends its replies by itself | off |
 | Soonest and latest reply, in minutes | 10 and 90 |
-| Swipes an hour, swipes a day, messages an hour | 60, 150 and 20 |
+| Swipes an hour, swipes a day, messages an hour | 60, 150 and 20 (Facebook Dating: 20, 50 and 20) |
 | Quiet from, quiet until | 1:00 and 7:00 |
 | Monthly AI cap, in dollars | 20 |
 
-- **A youngest age above the oldest**, or a soonest reply later than the latest, is refused with a toast and not saved. So is a schedule that starts and ends at the same hour, and one that shares an hour with another profile's on the same phone.
+- **A youngest age above the oldest**, or a soonest reply later than the latest, is refused with a toast and not saved. So is a schedule that starts and ends at the same hour, and one that shares an hour with the other app's on the same phone.
 - **The schedule's two hours go together.** Picking one when neither is set fills the other three hours away; No schedule on either clears both.
 - **A People I know line that is not a name and an age** is marked and named in a toast when the box is left, and the list is not saved until it reads.
-- **Changing the distance or an age** has the phone set Tinder's own filters to match on its next free pass (`ai/swiping-and-scoring.md`).
-- **Google Calendar** is a row of General: Connect, or, once connected, a box with who it is connected as and **Disconnect**, after a confirm, for this profile only. On a site whose Google keys are not set, the row says "Not set up on this site yet." and nothing more; the setup steps are in `chats/dates-and-calendar.md`. It is a connection, not a saved value; `chats/dates-and-calendar.md` explains it.
-- **Saved as one JSON object** per profile in `date_settings`, keyed by `account_id`. A value that no longer passes its check takes its default, so one bad value never blanks the rest.
+- **Changing the distance or an age** has each app's phone set that app's own filters to match on its next free pass (`ai/swiping-and-scoring.md`).
+- **Google Calendar** is a row of General: Connect, or, once connected, a box with who it is connected as and **Disconnect**, after a confirm. There is one connection, for dates from every app. On a site whose Google keys are not set, the row says "Not set up on this site yet." and nothing more; the setup steps are in `chats/dates-and-calendar.md`. It is a connection, not a saved value; `chats/dates-and-calendar.md` explains it.
+- **Saved as JSON**: You and the cap in `date_members`, one row for the member on a site, and Rules in `date_settings`, one row per app. A value that no longer passes its check takes its default, so one bad value never blanks the rest.

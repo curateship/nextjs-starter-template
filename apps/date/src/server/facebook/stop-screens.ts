@@ -3,7 +3,7 @@ import { allWords, findNode, type ScreenRead } from "@/server/tinder/screen"
 import type { StopScreen } from "@/server/tinder/stop-screens"
 
 /**
- * Facebook's screens that stop the profile until Tyler presses Resume (part
+ * Facebook's screens that stop the app until Tyler clicks Resume (part
  * 4 of "facebook/01-facebook-dating"): Facebook asking to confirm it's you,
  * an account restricted, disabled or under review, a Dating profile that is
  * not available, an update Facebook insists on, being signed out, and out of

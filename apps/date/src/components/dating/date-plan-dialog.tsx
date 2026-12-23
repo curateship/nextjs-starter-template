@@ -18,7 +18,7 @@ export type DatePlanTarget = {
   dateAt: Date | null
   datePlace: string
   sample: boolean
-  /** Whether Google Calendar is connected for the profile, which names the button that saves a new time. */
+  /** Whether Google Calendar is connected, which names the button that saves a new time. */
   calendarConnected: boolean
 }
 

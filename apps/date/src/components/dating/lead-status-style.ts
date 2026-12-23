@@ -39,7 +39,7 @@ export function needsWords(lead: LeadListItem): { words: string; short: string; 
   if (lead.waiting === "draft") return { words: "Review draft", short: "Draft", urgent: false }
   if (lead.waiting === "flag") return { words: "Reply yourself", short: "Reply", urgent: true }
   if (lead.waiting === "question") return { words: "Answer the AI", short: "Answer", urgent: true }
-  // Met on another profile and matched or chatted there: Like or Pass is the member's (part 15 of "facebook/01").
+  // Met on another app and matched or chatted there: Like or Pass is the member's (part 15 of "facebook/01").
   if (lead.waiting === "decide") return { words: "Your call", short: "Your call", urgent: true }
   if (lead.status === "date" && lead.dateAt) {
     // "Date Tue 7:00 PM", short enough for the column; the right panel has the full day.

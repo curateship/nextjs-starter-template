@@ -35,7 +35,7 @@ export type AppScreens = {
   chromeLines: readonly RegExp[]
   /** Words in a chat that are the app's, not a message. */
   chatChromeLines: readonly RegExp[]
-  /** A screen that stops the profile until Resume, or null. */
+  /** A screen that stops the app until Resume, or null. */
   stopScreen: (screen: ScreenRead) => StopScreen | null
   /** From the app just opened to its dating screens. */
   arrive: (kit: WalkKit, seen: Seen) => Promise<Seen>

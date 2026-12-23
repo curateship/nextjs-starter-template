@@ -42,7 +42,7 @@ Drawn as Tyler's mock of 20 Oct 2026 has it (`../dating-dashboard.md`, the Chat 
 
 ## The member's voice from what they send
 
-In the Dating settings, "Also learn from my last 10 sent messages", on to start with. The member's last 10 messages that were their own words, from other chats, join the pasted examples in the drafting prompt. Their own words means typed with no draft, or a draft they changed. Left out: the AI's messages, drafts sent unchanged, one-word messages and anything with a phone number.
+In the Dating settings, "Also learn from my last 10 sent messages", on to start with. The member's last 10 messages that were their own words, from other chats on every app, join the pasted examples in the drafting prompt. Their own words means typed with no draft, or a draft they changed. Left out: the AI's messages, drafts sent unchanged, one-word messages and anything with a phone number.
 
 ## Under the reply box
 
@@ -65,7 +65,7 @@ Off the screen since Tyler's mock of 20 Oct 2026, which has no place for it; the
 
 ## Unmatch dead chats
 
-Through mass select: tick chats in the lead list, then **Unmatch dead chats** in the "N selected" menu ("Clear dead" until 23 Dec 2026). A dead match has had no message from either side for 30 days, or matched 30 days ago with no message at all. Matches that are over, moved to text, unmatched or samples are left out. A confirm, "Unmatch the dead chats among these 4?", lists the ticked names. Ticked samples are dropped before the server is asked. Then one unmatch per dead match goes on the phone's list, in one request, and the phone runs them one at a time. A ticked chat that is not dead, or came back to life since, is skipped and counted.
+Through mass select: tick chats in the lead list, then **Unmatch dead chats** in the "N selected" menu ("Clear dead" until 23 Dec 2026). A dead match has had no message from either side for 30 days, or matched 30 days ago with no message at all. Matches that are over, moved to text, unmatched or samples are left out. A confirm, "Unmatch the dead chats among these 4?", lists the ticked names. Ticked samples are dropped before the server is asked. Both chats of a joined person are looked at. Then one unmatch per dead match goes on its app's phone's list, in one request, and the phone runs them one at a time. A ticked chat that is not dead, or came back to life since, is skipped and counted.
 
 ## Which openers work
 

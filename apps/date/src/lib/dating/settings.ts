@@ -1,10 +1,17 @@
 import { z } from "zod"
 
 /**
- * The member's Dating settings: what the AI is told about them and what they
- * want, how it decides, and the limits that keep the account looking like a
- * person. Shown as rows of the Dating dashboard's left ⋮, which save each
- * change by themselves. Tyler's choices, 17 Oct 2026, are the defaults here.
+ * The member's Dating settings, in three groups (Tyler, 23 Dec 2026: "You
+ * once, Rules per app" and "One cap for everything"):
+ *
+ * - **You**: what the AI is told about the member and what they want. Typed
+ *   once, used on every app.
+ * - **Rules**: how one app decides, and the limits that keep its account
+ *   looking like a person. One set per app.
+ * - **The monthly cap** on AI spend: once, across every app.
+ *
+ * Shown as rows of the Dating dashboard's left ⋮, which save each change by
+ * themselves. Tyler's choices, 17 Oct 2026, are the defaults here.
  */
 
 /**
@@ -34,14 +41,15 @@ export const knownPersonShape = z.object({
 })
 export type KnownPerson = z.infer<typeof knownPersonShape>
 
-export const datingSettingsShape = z.object({
+/** You: the member's own, used on every app. */
+export const datingYouShape = z.object({
   /** Facts about the member the AI may use. It never makes one up. */
   aboutMe: z.string().max(4_000).default(""),
   lookingFor: z.string().max(4_000).default(""),
   dealbreakers: z.string().max(4_000).default(""),
   ageMin: z.number().int().min(18).max(99).default(18),
   ageMax: z.number().int().min(18).max(99).default(99),
-  /** Tinder's own distance filter, in kilometres. The phone copies it and the ages into Tinder. Tyler's choice, 18 Oct 2026: 25 to start with. */
+  /** Each app's own distance filter, in kilometres. The phone copies it and the ages into every app. Tyler's choice, 18 Oct 2026: 25 to start with. */
   maxDistanceKm: z.number().int().min(2).max(160).default(25),
   /** Cards with one of these names and ages are passed without an AI call. Tyler, 18 Oct 2026: typed as "Sarah, 31". */
   knownPeople: z.array(knownPersonShape).max(MAX_KNOWN_PEOPLE).default([]),
@@ -50,6 +58,18 @@ export const datingSettingsShape = z.object({
   style: z.enum(DATING_STYLES).default("examples"),
   /** The member's last ten own messages, written or changed by them, are also examples of their voice. On to start with (18 Oct 2026). */
   learnFromSends: z.boolean().default(true),
+})
+export type DatingYou = z.infer<typeof datingYouShape>
+
+/** The AI stops calling, on every app, once this month's spend across all of them reaches this, in dollars. */
+export const spendCapShape = z.number().min(0).max(1_000)
+
+/** What is kept once for the member: You, and the cap. */
+export const datingMemberShape = datingYouShape.extend({ spendCapDollars: spendCapShape.default(20) })
+export type DatingMemberSettings = z.infer<typeof datingMemberShape>
+
+/** Rules: one set per app. */
+export const datingRulesShape = z.object({
   /** Like a card scored at this or more, out of 100. */
   likeAbove: z.number().int().min(0).max(100).default(70),
   /** Tyler, 17 Oct 2026: "AI can craft messages and I will send it, but that should be an option if I want it automated later." Off to start with. */
@@ -71,20 +91,25 @@ export const datingSettingsShape = z.object({
   /** Nothing happens on the phone from this hour to that one, in the phone's own time. Equal hours means no quiet time. */
   quietStart: z.number().int().min(0).max(23).default(1),
   quietEnd: z.number().int().min(0).max(23).default(7),
-  /** The AI stops calling once this month's spend reaches this, in dollars. */
-  spendCapDollars: z.number().min(0).max(1_000).default(20),
 })
+export type DatingRules = z.infer<typeof datingRulesShape>
 
-export type DatingSettings = z.infer<typeof datingSettingsShape>
+/** Everything one app runs on: the member's own, and its Rules. */
+export type DatingSettings = DatingMemberSettings & DatingRules
 
-export const DEFAULT_DATING_SETTINGS: DatingSettings = datingSettingsShape.parse({})
+export const DEFAULT_DATING_YOU: DatingYou = datingYouShape.parse({})
+export const DEFAULT_DATING_RULES: DatingRules = datingRulesShape.parse({})
 
-/** What is wrong with a set of settings as a whole, in words, or null. */
-export function datingSettingsProblem(settings: DatingSettings): string | null {
-  if (settings.ageMin > settings.ageMax) return "The youngest age is above the oldest. Swap them round."
-  if (settings.replyDelayMin > settings.replyDelayMax) return "The shortest reply wait is longer than the longest."
-  if ((settings.scheduleStart === null) !== (settings.scheduleEnd === null)) return "The swiping schedule needs both a start and an end hour, or neither."
-  if (settings.scheduleStart !== null && settings.scheduleStart === settings.scheduleEnd) return "The swiping schedule starts and ends at the same hour."
+/** What is wrong with You as a whole, in words, or null. */
+export function datingYouProblem(you: DatingYou): string | null {
+  return you.ageMin > you.ageMax ? "The youngest age is above the oldest. Swap them round." : null
+}
+
+/** What is wrong with a set of Rules as a whole, in words, or null. */
+export function datingRulesProblem(rules: DatingRules): string | null {
+  if (rules.replyDelayMin > rules.replyDelayMax) return "The shortest reply wait is longer than the longest."
+  if ((rules.scheduleStart === null) !== (rules.scheduleEnd === null)) return "The swiping schedule needs both a start and an end hour, or neither."
+  if (rules.scheduleStart !== null && rules.scheduleStart === rules.scheduleEnd) return "The swiping schedule starts and ends at the same hour."
   return null
 }
 
@@ -95,7 +120,7 @@ export function inHourWindow(start: number, end: number, hour: number): boolean 
 }
 
 /**
- * Whether two swiping windows share an hour. Two profiles on one phone may
+ * Whether two swiping windows share an hour. Two apps on one phone may
  * not, because the phone runs one app at a time (Tyler, 20 Oct 2026: "Own
  * hours, no overlap").
  */

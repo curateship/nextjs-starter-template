@@ -1,19 +1,24 @@
 import * as React from "react"
 import {
   BellRingIcon,
+  EllipsisVerticalIcon,
   EyeIcon,
   EyeOffIcon,
   HeartIcon,
   LayoutDashboardIcon,
+  LayoutGridIcon,
   Loader2Icon,
   MonitorSmartphoneIcon,
+  PauseIcon,
+  PlayIcon,
   PlusIcon,
   RotateCcwIcon,
+  Trash2Icon,
   UserRoundIcon,
-  UsersIcon,
   type LucideIcon,
 } from "lucide-react"
 
+import { FoldingMenu, MenuAction, MenuLine } from "@/components/shared/folding-menu"
 import { blockView, useBlockCount, useBlockMenu } from "@/components/shared/notes/block-card"
 import { DashboardsRows } from "@/components/shared/notes/dashboards-rows"
 import { blockNode, keepOnPage, type AppBlock } from "@/components/shared/notes/note-block-nodes"
@@ -21,11 +26,13 @@ import { SideRows, type SideRow } from "@/components/shared/notes/side-rows"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
-import { DATING_BLOCK_NODES, DATING_SECTIONS_NODE, type DatingSections } from "@/lib/dating/dating-page"
-import { LEAD_GROUP_WORDS, LEAD_TAB_WORDS, LEAD_TABS, leadGroupCounts, type LeadGroup, type LeadTab } from "@/lib/dating/leads"
-import { DATING_APP_WORDS, SECOND_LOOK_POINTS, stopReasonWords, type DatingApp } from "@/lib/dating/options"
+import { blockIsForApps, DATING_BLOCK_NODES, DATING_SECTIONS_NODE, type DatingSections } from "@/lib/dating/dating-page"
+import { LEAD_GROUP_WORDS, LEAD_TAB_WORDS, LEAD_TABS, leadGroupCounts, leadHalves, type LeadGroup, type LeadTab } from "@/lib/dating/leads"
+import { DATING_APP_WORDS, pausedWords, SECOND_LOOK_POINTS, stopReasonWords, type DatingApp, type PauseOf } from "@/lib/dating/options"
 import { orderSections } from "@/lib/layout/styling-values"
 
+import { AppMark } from "./apps"
+import { appsOnPhone, appsToAdd, type AppOnDashboard } from "./phone-apps"
 import { LEAD_DOT, needsWords } from "./lead-status-style"
 import { whenWords } from "./words"
 
@@ -33,15 +40,16 @@ import { whenWords } from "./words"
  * The Dating dashboard's own "/" blocks on its left page (task
  * "features/07-three-panel-design"). They keep no values of their own: the
  * dashboard hands everything down through `DatingBlocksProvider`, so the
- * blocks read the same rows the list and the right panel do.
+ * blocks read the same rows the list and the right panel do. Their counts are
+ * always every app's together, whichever app's tab the list is on.
  *
  * - **Dashboards**, fixed: Overview, Leads, Matches and Dates, each with its count.
  * - **Needs you**: every lead waiting on the member, each opening that lead.
- * - **Phone**: the phone's line, opening the phone in the right panel.
- * - **Profiles**: every profile, the open one picked, pressing another switches.
+ * - **Phone**: one line per paired phone, opening the Phone panel.
+ * - **Apps**: every app set up, each narrowing the list to its leads, with its Pause and Delete.
  * - **Leads**: the groups, each narrowing the list in place.
- * - **Second Look** (Facebook Dating): near misses, each opening its card, with Like.
- * - **My profile** (not on Facebook Dating): opens the member's own profile.
+ * - **Second Look** (with Facebook Dating set up): near misses, each opening its card, with Like.
+ * - **My Tinder profile** (with Tinder set up): opens the member's own profile.
  */
 export type DatingBlocks = {
   data: DatingDashboard
@@ -57,12 +65,16 @@ export type DatingBlocks = {
   onSectionOrderChange: (order: string[]) => void
   group: LeadGroup | undefined
   onGroup: (group: LeadGroup) => void
+  /** The app the list is narrowed to, by its tab or its row here. */
+  app: DatingApp | undefined
+  onPickApp: (app: DatingApp) => void
+  onAddApp: () => void
+  onDeleteApp: (app: DatingApp) => void
+  /** Pause and Resume, of one app or of everything. */
+  onPause: (what: PauseOf, paused: boolean) => void
   /** What the right panel shows: a lead's id, `phone` or `me`. */
   openId: string | undefined
   onOpen: (id: string) => void
-  onPickProfile: (accountId: string) => void
-  onNewProfile: () => void
-  onResumeProfile: () => void
   busy: string | null
   onSecondLookLike: (cardId: string) => void
 }
@@ -138,7 +150,8 @@ export function DatingSectionsBlock() {
 /**
  * Needs you: every lead waiting on the member (part 3), the same rule as the
  * list's Waiting on you, because the list's Needs column only shows once the
- * middle is wide. Five, then "Show all".
+ * middle is wide. With two apps set up each row starts with its app's mark.
+ * Five, then "Show all".
  */
 export function NeedsYouBlock() {
   const blocks = useDatingBlocks()
@@ -149,7 +162,17 @@ export function NeedsYouBlock() {
     const needs = needsWords(lead)
     return {
       key: lead.id,
-      name: lead.name,
+      name:
+        blocks.data.apps.length > 1 ? (
+          <span className="flex min-w-0 items-center gap-1">
+            {lead.apps.map((app) => (
+              <AppMark key={app} app={app} />
+            ))}
+            <span className="truncate">{lead.name}</span>
+          </span>
+        ) : (
+          lead.name
+        ),
       line: needs?.short,
       dot: needs?.urgent ? "bg-red-500" : LEAD_DOT.waiting,
       picked: blocks.openId === lead.id,
@@ -159,70 +182,111 @@ export function NeedsYouBlock() {
   return <SideRows rows={rows} empty="Nobody is waiting on you." />
 }
 
-/** The phone's one line: not paired, here or away, swiping, or the screen that stopped it. */
-function phoneRow(data: DatingDashboard): { name: string; line: string; dot: string } {
-  const phone = data.phone
-  if (!phone?.paired) return { name: "No phone paired", line: "Click to pair one", dot: "bg-muted-foreground/50" }
-  if (phone.stoppedReason) {
-    return { name: phone.name, line: `Stopped: ${stopReasonWords(phone.stoppedReason, data.profile.app).toLowerCase()}`, dot: "bg-red-500" }
-  }
+/** A phone's one line: here or away, the app swiping on it, or the screen that stopped one. */
+function phoneLine(data: DatingDashboard, phone: DatingDashboard["phones"][number]): { line: string; dot: string } {
+  const apps = appsOnPhone(data, phone.id)
+  const stopped = apps.find((app) => app.stopped)
+  if (stopped?.stopped) return { line: `Stopped: ${stopReasonWords(stopped.stopped.reason, stopped.app)}`, dot: "bg-red-500" }
   const where = phone.here ? "Here" : phone.lastSeenAt ? `Away since ${whenWords(phone.lastSeenAt)}` : "Not heard from"
   // Today's swipes against the limit, now that Today is a widget on Overview.
-  const swiping = phone.running ? `swiping, ${data.hour.swipesToday} of ${data.settings.swipesPerDay}` : null
-  return { name: phone.name, line: [where, swiping].filter(Boolean).join(", "), dot: phone.here ? "bg-emerald-500" : "bg-muted-foreground/50" }
+  const swiping = apps.filter((app) => app.running).map((app) => `swiping ${DATING_APP_WORDS[app.app].name}, ${app.hour.swipesToday} of ${app.rules.swipesPerDay}`)
+  return { line: [where, ...swiping].join(", "), dot: phone.here ? "bg-emerald-500" : "bg-muted-foreground/50" }
 }
 
-/** The phone: its line opens it in the right panel, and a paused profile says so with Resume. */
+/** What is paused, in words, with its own Resume: everything, or each app paused by itself. */
+function PausedLines({ blocks }: { blocks: DatingBlocks }) {
+  const { data } = blocks
+  const paused: PauseOf[] = data.everythingPaused ? ["everything"] : data.apps.filter((app) => app.paused).map((app) => app.app)
+  return paused.map((what) => (
+    <div key={what} className="flex items-center gap-2 px-2.5 py-1 text-sm">
+      <span className="min-w-0 flex-1 text-muted-foreground">{pausedWords(what)}</span>
+      <Button type="button" variant="outline" size="sm" disabled={blocks.busy === `pause:${what}`} onClick={() => blocks.onPause(what, false)}>
+        {blocks.busy === `pause:${what}` ? <Loader2Icon className="animate-spin" /> : <RotateCcwIcon />}
+        {what === "everything" ? "Resume everything" : "Resume"}
+      </Button>
+    </div>
+  ))
+}
+
+/** The phones: a row each, all opening the Phone panel, and under them what is paused with its Resume. */
 export function PhoneBlock() {
   const blocks = useDatingBlocks()
   if (!blocks) return <Elsewhere />
   const { data } = blocks
-  const row = phoneRow(data)
-  const rows: SideRow[] = [
-    { key: "phone", name: row.name, line: row.line, dot: row.dot, picked: blocks.openId === "phone", onPress: () => blocks.onOpen("phone") },
-  ]
+  const press = { picked: blocks.openId === "phone", onPress: () => blocks.onOpen("phone") }
+  const rows: SideRow[] = data.phones.filter((phone) => phone.paired).map((phone) => ({ key: phone.id, name: phone.name, ...phoneLine(data, phone), ...press }))
+  if (!rows.length) rows.push({ key: "none", name: "No phone paired", line: "Click to pair one", dot: "bg-muted-foreground/50", ...press })
+  return <SideRows rows={rows} empty="" after={<PausedLines blocks={blocks} />} />
+}
+
+/** An app's ⋮: Pause or Resume, then Delete in red, which asks first. */
+function AppRowMenu({ blocks, app }: { blocks: DatingBlocks; app: AppOnDashboard }) {
+  const [open, setOpen] = React.useState(false)
+  const name = DATING_APP_WORDS[app.app].name
+  const run = (work: () => void) => {
+    setOpen(false)
+    work()
+  }
+  const busy = blocks.busy === `pause:${app.app}`
   return (
-    <SideRows
-      rows={rows}
-      empty=""
-      after={
-        data.profile.paused ? (
-          <div className="flex items-center gap-2 px-2.5 py-1 text-sm">
-            <span className="min-w-0 flex-1 text-muted-foreground">Paused. Nothing runs until Resume.</span>
-            <Button type="button" variant="outline" size="sm" disabled={blocks.busy === "pause"} onClick={blocks.onResumeProfile}>
-              {blocks.busy === "pause" ? <Loader2Icon className="animate-spin" /> : <RotateCcwIcon />}
-              Resume
-            </Button>
-          </div>
-        ) : null
+    <FoldingMenu
+      label={`More for ${name}`}
+      fit
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={`More for ${name}`} className="text-muted-foreground" disabled={busy}>
+          {busy ? <Loader2Icon className="animate-spin" /> : <EllipsisVerticalIcon />}
+        </Button>
       }
-    />
+    >
+      <MenuAction icon={app.paused ? <PlayIcon /> : <PauseIcon />} onClick={() => run(() => blocks.onPause(app.app, !app.paused))}>
+        {app.paused ? "Resume" : "Pause"}
+      </MenuAction>
+      <MenuLine />
+      <MenuAction icon={<Trash2Icon />} destructive onClick={() => run(() => blocks.onDeleteApp(app.app))}>
+        Delete
+      </MenuAction>
+    </FoldingMenu>
   )
 }
 
-/** Every profile: the open one picked, another switches the dashboard, and New profile under them. */
-export function ProfilesBlock() {
+/**
+ * Apps (Tyler, 23 Dec 2026: "It becomes an Apps block"): each app set up, how
+ * many leads wait on the member there, and Paused while it is. A click narrows
+ * the list to the app, the same as its tab, and again lets go; from Overview
+ * it opens Leads narrowed. Add an app is under them while there is one to add.
+ */
+export function AppsBlock() {
   const blocks = useDatingBlocks()
-  useBlockCount(blocks?.data.profiles.length)
+  useBlockCount(blocks?.data.apps.length)
   if (!blocks) return <Elsewhere />
-  const rows: SideRow[] = blocks.data.profiles.map((profile) => ({
-    key: profile.id,
-    name: profile.name,
-    line: `${DATING_APP_WORDS[profile.app].name}${profile.paused ? ", paused" : ""}`,
-    // How many leads wait on the member there; the pill always shows, so a bare number.
-    value: profile.waiting ? String(profile.waiting) : undefined,
-    picked: profile.id === blocks.data.profile.id,
-    onPress: () => profile.id !== blocks.data.profile.id && blocks.onPickProfile(profile.id),
-  }))
+  const { data } = blocks
+  const waiting = (app: DatingApp) => data.leads.filter((lead) => leadHalves(lead).some((half) => half.app === app && half.waiting !== null && half.status !== "over")).length
+  const rows: SideRow[] = data.apps.map((app) => {
+    const count = waiting(app.app)
+    return {
+      key: app.app,
+      name: DATING_APP_WORDS[app.app].name,
+      line: app.paused || data.everythingPaused ? "Paused" : undefined,
+      value: count ? String(count) : undefined,
+      // With one app every list is that app's.
+      picked: blocks.section !== "overview" && (blocks.app === app.app || data.apps.length === 1),
+      onPress: () => blocks.onPickApp(app.app),
+      menu: <AppRowMenu blocks={blocks} app={app} />,
+    }
+  })
   return (
     <SideRows
       rows={rows}
-      empty=""
+      empty="No app yet."
       showAll
       after={
-        <Button type="button" variant="ghost" size="sm" className="justify-self-start" onClick={blocks.onNewProfile}>
-          <PlusIcon /> New profile
-        </Button>
+        appsToAdd(data).length ? (
+          <Button type="button" variant="ghost" size="sm" className="gap-1 justify-self-start px-1.5" onClick={blocks.onAddApp}>
+            <PlusIcon /> Add an app
+          </Button>
+        ) : null
       }
     />
   )
@@ -251,18 +315,17 @@ export function LeadsBlock() {
 }
 
 /**
- * Second Look, on a Facebook Dating profile (part 14 of "facebook/01"): the
- * cards the AI passed by a few points. A row opens the card on the right, so
+ * Second Look, Facebook Dating's own (part 14 of "facebook/01"): the cards
+ * the AI passed there by a few points. A row opens the card on the right, so
  * the photos come before the like (part 10); Like on the row has the phone
  * like them on Facebook's Second Look.
  */
 export function SecondLookBlock() {
   const blocks = useDatingBlocks()
-  useBlockCount(blocks?.data.profile.app === "facebook" ? blocks.data.secondLook.length : undefined)
+  const facebook = blocks?.data.apps.find((app) => app.app === "facebook")
+  useBlockCount(facebook ? blocks?.data.secondLook.length : undefined)
   if (!blocks) return <Elsewhere />
-  if (blocks.data.profile.app !== "facebook") {
-    return <p className="p-3 text-sm text-muted-foreground">Second Look is on Facebook Dating profiles only.</p>
-  }
+  if (!facebook) return <p className="p-3 text-sm text-muted-foreground">Second Look is Facebook Dating's, which is not set up.</p>
   const rows: SideRow[] = blocks.data.secondLook.map((card) => {
     const busy = blocks.busy === `second-look:${card.id}`
     return {
@@ -297,25 +360,23 @@ export function SecondLookBlock() {
       empty="No near misses in the last two weeks."
       after={
         <p className="px-2.5 pt-1 text-xs text-muted-foreground">
-          Cards the AI passed by {SECOND_LOOK_POINTS} points or fewer under your line of {blocks.data.settings.likeAbove}. Nothing is liked until you click Like.
+          Cards the AI passed by {SECOND_LOOK_POINTS} points or fewer under your line of {facebook.rules.likeAbove}. Nothing is liked until you click Like.
         </p>
       }
     />
   )
 }
 
-/** My profile: the member's own profile as the phone last read it, opened in the right panel. */
+/** My Tinder profile: the member's own, as the phone last read it, opened in the right panel. */
 function MyProfileBlock() {
   const blocks = useDatingBlocks()
   if (!blocks) return <Elsewhere />
   const { data } = blocks
-  if (data.profile.app === "facebook") {
-    return <p className="p-3 text-sm text-muted-foreground">Date does not change a Facebook Dating profile.</p>
-  }
+  if (!data.apps.some((app) => app.app === "tinder")) return <p className="p-3 text-sm text-muted-foreground">Tinder is not set up.</p>
   const rows: SideRow[] = [
     {
       key: "me",
-      name: `Your ${DATING_APP_WORDS[data.profile.app].name} profile`,
+      name: "Your Tinder profile",
       line: data.own ? `Read ${whenWords(data.own.readAt)}${data.own.review ? ", with suggestions" : ""}` : "Not read yet",
       picked: blocks.openId === "me",
       onPress: () => blocks.onOpen("me"),
@@ -324,39 +385,25 @@ function MyProfileBlock() {
   return <SideRows rows={rows} empty="" />
 }
 
-type BlockSpec = { key: string; label: string; icon: LucideIcon; node: string; Draw: () => React.ReactNode; offered?: boolean }
+type BlockSpec = { key: string; label: string; icon: LucideIcon; node: string; Draw: () => React.ReactNode }
 
-const made = new Map<DatingApp, readonly AppBlock[]>()
+const made = new Map<string, readonly AppBlock[]>()
 
 /**
- * The page's own blocks, made once per app: the Dashboards block, fixed and
- * never in the "/" list, then the rest. Second Look is offered on a Facebook
- * Dating profile and My profile on the others.
+ * The page's own blocks, made once for each set of apps: the Dashboards
+ * block, fixed and never in the "/" list, then the rest. A block about one
+ * app is offered while that app is set up.
  */
-export function datingBlocks(app: DatingApp): readonly AppBlock[] {
-  const known = made.get(app)
+export function datingBlocks(apps: readonly DatingApp[]): readonly AppBlock[] {
+  const known = made.get(apps.join())
   if (known) return known
   const specs: BlockSpec[] = [
     { key: "needs-you", label: "Needs you", icon: BellRingIcon, node: DATING_BLOCK_NODES.needsYou, Draw: NeedsYouBlock },
     { key: "phone", label: "Phone", icon: MonitorSmartphoneIcon, node: DATING_BLOCK_NODES.phone, Draw: PhoneBlock },
-    { key: "profiles", label: "Profiles", icon: UsersIcon, node: DATING_BLOCK_NODES.profiles, Draw: ProfilesBlock },
+    { key: "apps", label: "Apps", icon: LayoutGridIcon, node: DATING_BLOCK_NODES.apps, Draw: AppsBlock },
     { key: "leads", label: "Leads", icon: HeartIcon, node: DATING_BLOCK_NODES.leads, Draw: LeadsBlock },
-    {
-      key: "second-look",
-      label: "Second Look",
-      icon: RotateCcwIcon,
-      node: DATING_BLOCK_NODES.secondLook,
-      Draw: SecondLookBlock,
-      offered: app === "facebook",
-    },
-    {
-      key: "my-profile",
-      label: "My profile",
-      icon: UserRoundIcon,
-      node: DATING_BLOCK_NODES.myProfile,
-      Draw: MyProfileBlock,
-      offered: app !== "facebook",
-    },
+    { key: "second-look", label: "Second Look", icon: RotateCcwIcon, node: DATING_BLOCK_NODES.secondLook, Draw: SecondLookBlock },
+    { key: "my-profile", label: "My Tinder profile", icon: UserRoundIcon, node: DATING_BLOCK_NODES.myProfile, Draw: MyProfileBlock },
   ]
   const blocks: AppBlock[] = [
     {
@@ -381,10 +428,10 @@ export function datingBlocks(app: DatingApp): readonly AppBlock[] {
         icon: spec.icon,
         node: spec.node,
         extension: blockNode(spec.node, {}, blockView({ kind: `dating-${spec.key}`, title: spec.label, icon: <Icon />, Draw: spec.Draw })),
-        offered: spec.offered,
+        offered: blockIsForApps(spec.node, apps),
       }
     }),
   ]
-  made.set(app, blocks)
+  made.set(apps.join(), blocks)
   return blocks
 }
