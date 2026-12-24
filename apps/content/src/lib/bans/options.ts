@@ -147,6 +147,9 @@ export const ACCOUNT_EVENT_KINDS = [
   // Its mailbox: a confirm link opened, or the provider's own warning (Emails task 02, parts 19 and 21).
   "email_confirmed",
   "mailbox_warning",
+  // Its own password saved or removed (Features/16, Part 7). The line never holds the password.
+  "password_saved",
+  "password_removed",
 ] as const
 export type AccountEventKind = (typeof ACCOUNT_EVENT_KINDS)[number]
 
@@ -163,6 +166,8 @@ export const ACCOUNT_EVENT_WORDS: Record<AccountEventKind, string> = {
   proxy_changed: "Proxy changed",
   email_confirmed: "Email confirmed",
   mailbox_warning: "Mailbox warning",
+  password_saved: "Password saved",
+  password_removed: "Password removed",
 }
 
 /**

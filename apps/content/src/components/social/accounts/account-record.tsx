@@ -26,6 +26,7 @@ import { ImportanceCard } from "@/components/social/accounts/importance-card"
 import { LinkedinAccountCard } from "@/components/social/accounts/linkedin-account-card"
 import { RedditResultsCard } from "@/components/social/accounts/reddit-results-card"
 import { YoutubeAccountCard } from "@/components/social/accounts/youtube-account-card"
+import { PasswordCard } from "@/components/social/accounts/password-card"
 import { TwoFactorCard } from "@/components/social/accounts/two-factor-card"
 import { XAccountCard } from "@/components/social/accounts/x-account-card"
 import { MediumSignInButton } from "@/components/social/medium/medium-sign-in-button"
@@ -101,12 +102,13 @@ function ageLine(row: RedditAccountRow) {
  * - **The ⋮:** General is Project, Voice, Runs on, Email (Emails task) and
  *   Status as rows that save on a pick; then Check now, Send sign-in code, Help-only posts,
  *   Pause or Resume, and Retire or Bring back in red. Setup is important or
- *   throwaway (with Move to a phone), its two-factor code and where it came
- *   from.
+ *   throwaway (with Move to a phone), its password, its two-factor code and
+ *   where it came from.
  * - **Body:** its status with every line it adds, what was last read of it,
  *   then a ban, its app profile, and X's and LinkedIn's own cards. Its
  *   history is last.
- * - **Footer:** its status, and Check now.
+ * - **Footer:** its status, with the amber line of what it is missing or who
+ *   shares its password, and Check now.
  */
 export function AccountRecord({
   row,
@@ -327,6 +329,7 @@ export function AccountRecord({
                 content: (
                   <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-3 pt-2 pb-2">
                     <ImportanceCard account={row} phones={phones} onChanged={onChanged} />
+                    <PasswordCard account={row} onChanged={onChanged} />
                     <TwoFactorCard accountId={row.id} saved={row.twoFactor} onChanged={onChanged} />
                     <AccountSourceCard accountId={row.id} initial={row.source} onSaved={onChanged} />
                   </div>
@@ -412,7 +415,7 @@ export function AccountRecord({
       footer={
         <>
           <FooterState>
-            <AccountStatusBadge view={row.status} />
+            <AccountStatusBadge view={row.status} line={row.detailsLine} />
           </FooterState>
           {retired ? (
             <Button type="button" variant="outline" disabled={busy} onClick={onBringBack}>

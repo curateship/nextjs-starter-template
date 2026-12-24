@@ -5,6 +5,7 @@ import { adminGet, adminPost } from "@/server/guards"
 import { listProfiles } from "@/server/browser/profiles"
 import { phonesFreeFor } from "@/server/phones/phones"
 import { accountsByProfile, addAccount, setAccountRunsOn } from "@/server/social/accounts"
+import { removeAccountPassword, revealAccountPassword, saveAccountPassword } from "@/server/social/account-passwords"
 import {
   checkAccountsNow,
   listRedditAccounts,
@@ -63,6 +64,11 @@ export const getRedditAccountsErrorMessage = passReaderWritten(createErrorMessag
     "not an authenticator secret": "That is not an authenticator secret. Paste the letters the site showed, or the otpauth:// link from its QR code.",
     "kind of code Content does not make": "That link asks for a kind of code Content does not make. Paste the secret letters instead.",
     ENCRYPTION_NOT_CONFIGURED: "This server has no encryption key set, so a secret cannot be kept.",
+    SECRET_UNREADABLE: "The saved password can no longer be read, because this server's key changed since it was saved. Type it in again.",
+    "Type the password first": "Type the password first.",
+    "500 characters at most": "A password can be 500 characters at most.",
+    "has no password to keep": "A Medium account signs in with an emailed link, so it has no password to keep.",
+    "Save the password on that email": "A YouTube channel signs in with its Google email. Save the password on that email.",
     "not stopped by a ban screen": "That account is not stopped any more. Reload the page.",
     "is the self-test phone": "That phone is the self-test phone, which carries only its test account. Pick another phone, or change the self-test phone in Settings → Phones.",
     "is held": "That phone is held. Release it on its rack's page first.",
@@ -330,6 +336,35 @@ const codeFn = createServerFn({ method: "GET" })
 /** The account's current authenticator code, or null when no secret is saved. */
 export function loadRedditAccountCode(accountId: string) {
   return codeFn({ data: { accountId } })
+}
+
+const passwordFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  // Longer than a password may be, so the refusal comes from the server in words (500 is its limit).
+  .inputValidator(z.object({ accountId: z.string().min(1), password: z.string().min(1).max(2000).nullable() }))
+  .handler(async ({ context, data }): Promise<void> => {
+    if (data.password === null) await removeAccountPassword(context.user.id, data.accountId)
+    else await saveAccountPassword(context.user.id, data.accountId, data.password)
+  })
+
+/** Saves an account's password, encrypted, or with null removes it (Features/16, Part 7). */
+export function setRedditAccountPassword(accountId: string, password: string | null) {
+  return passwordFn({ data: { accountId, password } })
+}
+
+const showPasswordFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ accountId: z.string().min(1) }))
+  .handler(async ({ context, data }): Promise<{ password: string }> => ({
+    password: await revealAccountPassword(context.user.id, data.accountId),
+  }))
+
+/**
+ * The stored password, only when the eye beside it is clicked: the account's
+ * own, or a YouTube channel's Google email's. No list or page carries it.
+ */
+export function showRedditAccountPassword(accountId: string) {
+  return showPasswordFn({ data: { accountId } })
 }
 
 const banScreenFn = createServerFn({ method: "POST" })

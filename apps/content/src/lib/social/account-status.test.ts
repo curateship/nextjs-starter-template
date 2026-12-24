@@ -3,7 +3,17 @@ import { describe, expect, it } from "vitest"
 import type { ProfileCheck } from "@/lib/social/options"
 import type { PostingState } from "@/server/social/posting"
 
-import { accountStatus, commentReadiness } from "./account-status"
+import {
+  accountStatus,
+  commentReadiness,
+  detailsLine,
+  missingDetails,
+  missingLine,
+  passwordKept,
+  samePasswordLine,
+  samePasswordNote,
+  SIGNED_OUT_WARNING,
+} from "./account-status"
 
 const NOW = new Date("2099-06-15T12:00:00Z")
 const DAY_MS = 86_400_000
@@ -91,5 +101,57 @@ describe("how soon an account may comment", () => {
       commentReadiness({ status: "banned" }, posting({}), NOW),
     ]
     expect(ranks).toEqual([0, 1, 2, 3, 4])
+  })
+})
+
+/** What an account has no copy of, and who shares its password (Features/16, Parts 10 and 12). */
+describe("an account's missing details", () => {
+  const whole = { platform: "reddit", hasPassword: true, hasAuthenticator: true, hasEmail: true, bought: false, passwordChanged: false }
+
+  it("says each line alone, and two or more as one line", () => {
+    expect(missingDetails(whole)).toEqual([])
+    expect(missingLine(missingDetails({ ...whole, hasPassword: false }))).toBe("No password saved")
+    expect(missingLine(missingDetails({ ...whole, hasAuthenticator: false }))).toBe("No authenticator")
+    expect(missingLine(missingDetails({ ...whole, hasEmail: false }))).toBe("No email linked")
+    expect(missingLine(missingDetails({ ...whole, bought: true }))).toBe("Still seller's password")
+    expect(missingLine(missingDetails({ ...whole, hasPassword: false, hasAuthenticator: false }))).toBe("No password saved, no authenticator")
+    expect(missingLine([])).toBeNull()
+  })
+
+  it("leaves a line out where it cannot apply", () => {
+    // Medium has no password and no authenticator, so it is never missing either, and never a seller's.
+    expect(missingDetails({ ...whole, platform: "medium", hasPassword: false, hasAuthenticator: false, bought: true })).toEqual([])
+    expect(missingDetails({ ...whole, platform: "medium", hasEmail: false })).toEqual(["email"])
+    // A YouTube channel's password is its Google email's: missing when the email has none, never a seller's.
+    expect(missingDetails({ ...whole, platform: "youtube", hasPassword: false, bought: true })).toEqual(["password"])
+    // A bought account with no password saved says that, and nothing about the seller.
+    expect(missingDetails({ ...whole, hasPassword: false, bought: true })).toEqual(["password"])
+    expect(missingDetails({ ...whole, bought: true, passwordChanged: true })).toEqual([])
+    expect(passwordKept("instagram")).toBe("own")
+  })
+
+  it("names one other account, and counts two or more", () => {
+    expect(samePasswordLine([])).toBeNull()
+    expect(samePasswordLine(["u/sample_birch"])).toBe("Same password as u/sample_birch")
+    expect(samePasswordLine(["u/sample_birch", "@sample_oak"])).toBe("Same password as 2 other accounts")
+    expect(samePasswordNote(["u/sample_birch"])).toBe("u/sample_birch has the same password.")
+    expect(samePasswordNote(["a Reddit account"])).toBe("A Reddit account has the same password.")
+    expect(samePasswordNote(["u/sample_birch", "@sample_oak"])).toBe("2 other accounts have the same password.")
+  })
+
+  it("lets a more serious line win, then the same password, then what is missing", () => {
+    const details = { stoppedByBan: false, samePassword: ["u/sample_birch"], missing: missingDetails({ ...whole, hasEmail: false }) }
+    const ready = { status: "ready" as const, warning: null }
+    expect(detailsLine(ready, details)).toBe("Same password as u/sample_birch")
+    expect(detailsLine(ready, { ...details, samePassword: [] })).toBe("No email linked")
+    expect(detailsLine(ready, { ...details, samePassword: [], missing: [] })).toBeNull()
+    expect(detailsLine({ status: "banned", warning: null }, details)).toBeNull()
+    expect(detailsLine(ready, { ...details, stoppedByBan: true })).toBeNull()
+    expect(detailsLine({ status: "at_risk", warning: "Shadowbanned" }, details)).toBeNull()
+    // At risk set by hand carries no warning of its own, and still comes first.
+    expect(detailsLine({ status: "at_risk", warning: null }, details)).toBeNull()
+    expect(detailsLine({ status: "ready", warning: SIGNED_OUT_WARNING }, details)).toBeNull()
+    // An account the app cannot read yet still says what it is missing.
+    expect(detailsLine({ status: null, warning: null }, { ...details, samePassword: [] })).toBe("No email linked")
   })
 })

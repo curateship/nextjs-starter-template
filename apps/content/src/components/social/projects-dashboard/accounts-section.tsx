@@ -51,7 +51,14 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
-import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABELS, UNKNOWN_STATUS_LABEL, type AccountStatus } from "@/lib/social/account-status"
+import {
+  ACCOUNT_STATUSES,
+  ACCOUNT_STATUS_LABELS,
+  MISSING_DETAILS,
+  MISSING_DETAIL_WORDS,
+  UNKNOWN_STATUS_LABEL,
+  type AccountStatus,
+} from "@/lib/social/account-status"
 import { IMPORTANCE_WORDS } from "@/lib/social/importance"
 import { handleWords, isNetwork, NETWORK_NAMES, NETWORKS, type Network } from "@/lib/social/networks"
 import { REASON_NOT_RECORDED, type ProjectsSearch } from "@/lib/social/projects-dashboard-search"
@@ -80,8 +87,8 @@ function platformName(platform: string) {
  * - **Header:** a tab per network, All first, then YouTube, then the rest
  *   (Tyler, 26 Nov 2026: "we need tabs for all the networks starting with
  *   "All" then "Youtube""); search, Select, Filter (Show: In use or Retired,
- *   which were the tabs before; Status, Important or throwaway, Tag, and on
- *   Retired the reason) and New account. The counts strip went: its figures
+ *   which were the tabs before; Status, Important or throwaway, Tag, Missing,
+ *   and on Retired the reason) and New account. The counts strip went: its figures
  *   are in Filter's choices and Overview's Accounts by status, so the middle
  *   keeps one header.
  * - **Table:** each account's name and platform, its status, project, where
@@ -216,6 +223,8 @@ export function AccountsSection({
       .filter((row) => !search.status || (search.status === "unknown" ? !row.status.status : row.status.status === search.status))
       .filter((row) => !search.importance || row.importance === search.importance)
       .filter((row) => !search.tag || (row.profile?.tags ?? row.phone?.tags ?? []).includes(search.tag))
+      // What it has no copy of, whichever line its row is showing (Features/16, Part 10). A retired account has none.
+      .filter((row) => retiredTab || !search.missing || row.missing.includes(search.missing))
       .filter(
         (row) =>
           !retiredTab ||
@@ -245,7 +254,7 @@ export function AccountsSection({
             return (a.handle || "~").localeCompare(b.handle || "~") * sign
         }
       })
-  }, [accounts, direction, projectId, q, retiredTab, search.importance, search.platform, search.reason, search.status, search.tag, sort])
+  }, [accounts, direction, projectId, q, retiredTab, search.importance, search.missing, search.platform, search.reason, search.status, search.tag, sort])
 
   /** The rows under their profile's or phone's folder, by name, and "No folder" last. */
   const groups = React.useMemo(() => {
@@ -282,7 +291,7 @@ export function AccountsSection({
     setOpen(id)
   }
 
-  const filterKey = `${retiredTab}|${q}|${projectId}|${search.platform}|${search.status}|${search.importance}|${search.tag}|${search.reason}`
+  const filterKey = `${retiredTab}|${q}|${projectId}|${search.platform}|${search.status}|${search.importance}|${search.tag}|${search.reason}|${search.missing}`
   useClearSelectionOnListChange(selection.setSelected, filterKey)
   const selected = rows.filter((row) => selection.selected.has(row.id))
   const toggleMassSelect = (tickId?: string) => {
@@ -317,7 +326,7 @@ export function AccountsSection({
           { label: "Retire", icon: <ArchiveIcon className="size-4" />, destructive: true, onSelect: () => setRetiring([row]) },
         ]
 
-  const filterCount = [search.show, search.status, search.importance, search.tag, retiredTab ? search.reason : undefined].filter(Boolean).length
+  const filterCount = [search.show, search.status, search.importance, search.tag, retiredTab ? search.reason : search.missing].filter(Boolean).length
   const tabs = [
     { value: ALL, label: "All", count: page ? accounts.filter((row) => !projectId || row.project?.id === projectId).length : undefined },
     ...TAB_NETWORKS.map((network) => ({ value: network, label: NETWORK_NAMES[network] })),
@@ -461,7 +470,9 @@ export function AccountsSection({
         filter={
           <FilterPopover
             count={filterCount}
-            onClear={() => setListSearch({ show: undefined, status: undefined, importance: undefined, tag: undefined, reason: undefined, open: undefined })}
+            onClear={() =>
+              setListSearch({ show: undefined, status: undefined, importance: undefined, tag: undefined, reason: undefined, missing: undefined, open: undefined })
+            }
             save={null}
             contentClassName="w-60"
           >
@@ -471,7 +482,7 @@ export function AccountsSection({
               value={search.show}
               any="In use"
               options={[["retired", "Retired"]]}
-              onChange={(show) => setListSearch({ show, reason: undefined, open: undefined })}
+              onChange={(show) => setListSearch({ show, reason: undefined, missing: undefined, open: undefined })}
             />
             <FilterPick
               id="accounts-status"
@@ -502,6 +513,16 @@ export function AccountsSection({
                 onChange={(tag) => setListSearch({ tag })}
               />
             ) : null}
+            {retiredTab ? null : (
+              <FilterPick
+                id="accounts-missing"
+                label="Missing"
+                value={search.missing}
+                any="All accounts"
+                options={MISSING_DETAILS.map((detail): [string, string] => [detail, MISSING_DETAIL_WORDS[detail]])}
+                onChange={(missing) => setListSearch({ missing })}
+              />
+            )}
             {retiredTab ? (
               <FilterPick
                 id="accounts-reason"
@@ -616,10 +637,10 @@ export function AccountsSection({
                             <Badge variant="outline" className="text-muted-foreground">
                               {row.paused === "project" ? "Project paused" : row.paused === "network" ? "Network paused" : "Paused"}
                             </Badge>
-                            {row.status.status ? <AccountStatusBadge view={row.status} /> : null}
+                            {row.status.status ? <AccountStatusBadge view={row.status} line={row.detailsLine} /> : null}
                           </span>
                         ) : (
-                          <AccountStatusBadge view={row.status} />
+                          <AccountStatusBadge view={row.status} line={row.detailsLine} />
                         )}
                       </TableCell>
                       <TableCell column="preview" className="hidden md:hidden @2xl:table-cell">

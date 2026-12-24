@@ -113,3 +113,99 @@ export function commentReadiness(
   if (posting.limit && (!posting.limit.nextAllowedAt || posting.limit.nextAllowedAt > now)) return 1
   return 0
 }
+
+/**
+ * Where the password an account signs in with is kept (Features/16, Part 7).
+ * Most accounts keep their own. A YouTube channel signs in with its Google
+ * email's, which stays on the email's record, so there is one copy. Medium
+ * signs in with an emailed link and has no password at all.
+ */
+export type PasswordKept = "own" | "email" | "none"
+
+export function passwordKept(platform: string): PasswordKept {
+  if (platform === "medium") return "none"
+  return platform === "youtube" ? "email" : "own"
+}
+
+/**
+ * What an account has no copy of (Features/16, Part 10; Tyler, 23 Dec 2026,
+ * picked all four). Values are only ever added, never renamed, because Filter
+ * keeps one in the address.
+ */
+export const MISSING_DETAILS = ["password", "authenticator", "email", "seller_password"] as const
+export type MissingDetail = (typeof MISSING_DETAILS)[number]
+
+export const MISSING_DETAIL_WORDS: Record<MissingDetail, string> = {
+  password: "No password saved",
+  authenticator: "No authenticator",
+  email: "No email linked",
+  seller_password: "Still seller's password",
+}
+
+/**
+ * What this account is missing, in the order the line says them. A line is
+ * left out where it cannot apply. Medium has no password and no authenticator
+ * of its own: it signs in with an emailed link, and its help pages leave
+ * two-step sign-in to the email. A YouTube channel's password is its Google
+ * email's, which keeps no date, so a bought channel never says "Still
+ * seller's password".
+ */
+export function missingDetails(account: {
+  platform: string
+  /** The password it signs in with is saved: its own, or its Google email's on YouTube. */
+  hasPassword: boolean
+  hasAuthenticator: boolean
+  hasEmail: boolean
+  bought: boolean
+  /** The first password saved for it was replaced or removed since. */
+  passwordChanged: boolean
+}): MissingDetail[] {
+  const kept = passwordKept(account.platform)
+  const missing: MissingDetail[] = []
+  if (kept !== "none" && !account.hasPassword) missing.push("password")
+  if (kept !== "none" && !account.hasAuthenticator) missing.push("authenticator")
+  if (!account.hasEmail) missing.push("email")
+  if (kept === "own" && account.bought && account.hasPassword && !account.passwordChanged) missing.push("seller_password")
+  return missing
+}
+
+/** Two or more read as one line: "No password saved, no authenticator". Null with nothing missing. */
+export function missingLine(missing: readonly MissingDetail[]): string | null {
+  if (!missing.length) return null
+  return missing
+    .map((detail, index) => {
+      const words = MISSING_DETAIL_WORDS[detail]
+      return index ? words.charAt(0).toLowerCase() + words.slice(1) : words
+    })
+    .join(", ")
+}
+
+/** The line on each row that shares a password (Features/16, Part 12), or null with nobody sharing it. */
+export function samePasswordLine(others: readonly string[]): string | null {
+  if (!others.length) return null
+  return others.length === 1 ? `Same password as ${others[0]}` : `Same password as ${others.length} other accounts`
+}
+
+/** The same, as the sentence under the Password box. */
+export function samePasswordNote(others: readonly string[]): string | null {
+  if (!others.length) return null
+  if (others.length > 1) return `${others.length} other accounts have the same password.`
+  // "a Reddit account", for one whose name was never read, starts the sentence with a capital; "u/name" stays as it is.
+  const name = /^an? /.test(others[0]) ? others[0].charAt(0).toUpperCase() + others[0].slice(1) : others[0]
+  return `${name} has the same password.`
+}
+
+/**
+ * The amber line beside an account's status, where "Signed out" shows
+ * (Features/16, Parts 10 and 12). A more serious line wins: a ban, At risk,
+ * a ban screen that stopped it under a status set by hand, and any warning
+ * the status already carries (a shadowban, Signed out). Then the same
+ * password, then what is missing. It never changes the status.
+ */
+export function detailsLine(
+  view: Pick<AccountStatusView, "status" | "warning">,
+  details: { stoppedByBan: boolean; samePassword: readonly string[]; missing: readonly MissingDetail[] }
+): string | null {
+  if (view.status === "banned" || view.status === "at_risk" || details.stoppedByBan || view.warning) return null
+  return samePasswordLine(details.samePassword) ?? missingLine(details.missing)
+}

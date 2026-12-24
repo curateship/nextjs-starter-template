@@ -191,6 +191,11 @@ the middle narrows, the last first.
   `server/social/account-list.ts` for an account with no handle read), so a
   more serious warning already there wins, and the stored status never
   changes.
+- **The same amber place says what an account has no copy of,** such as "No
+  password saved, no authenticator", or "Same password as u/sample_birch"
+  when another account has its password. A ban, At risk, a shadowban and
+  "Signed out" come first. The column cuts a long line, and pointing at it
+  shows the whole line ([Account passwords](../accounts/passwords.md)).
 
 - **No counts strip.** The cards of counts per app that sat above the list
   (Bans task, part 17) went on 12 Nov 2026, so the middle keeps one header.
@@ -199,7 +204,9 @@ the middle narrows, the last first.
 - **Filter** by Show (In use, the default, or Retired), status (Warming up,
   Ready, Working, At risk, Banned, or Not read yet for an account whose status
   the app cannot tell, `?status=unknown`), important or throwaway, the profile's or
-  phone's tag, and on Retired why it was retired. Clear filters leaves the
+  phone's tag, **Missing** (No password saved, No authenticator, No email
+  linked or Still seller's password, `?missing=`), and on Retired why it was
+  retired in place of Missing. Clear filters leaves the
   network tab as it is. **Rows group** under their profile's or phone's
   folder, with "No folder" last; with no folders anywhere there are no
   headings. Nothing new is stored for either.
@@ -223,7 +230,8 @@ settings window on 12 Nov 2026.
 - **The header** has its name and platform, its project (or when and why it
   was retired), Medium's sign-in key on a Medium account, and the ⋮.
 - **The status is said once**, as the badge at the panel's foot beside Check
-  now. The panel's top holds only what the status leaves out, one line each
+  now, with the account's amber line beside it when it has one. The panel's
+  top holds only what the status leaves out, one line each
   (paused and why, slowed down, important, shadowbanned and the like), and
   takes no room when there is nothing to say. "Ready" used to show at the
   top and again at the foot (polish batch 9, 30 Nov 2026). A stopped
@@ -245,6 +253,11 @@ settings window on 12 Nov 2026.
     phone** row whose pick starts the move, then **Check sign-in** and
     **Cancel move** while it moves ([Reddit on phones](reddit-on-phones.md)).
     A move's progress reads itself again only while the ⋮ is open.
+  - **Password:** a Password row whose box takes the password, saved when it
+    is left or on Enter; once saved, dots, the eye, Copy while it shows, a New
+    password row, and **Remove the password** under it. A YouTube channel
+    shows its Google email's, and Medium has none
+    ([Account passwords](../accounts/passwords.md)).
   - **Two-factor code:** an Authenticator secret row whose box takes the
     secret, saved when it is left or on Enter; once saved, a Code row with the
     seconds left and Copy, and **Remove the secret** under it.
@@ -257,7 +270,8 @@ settings window on 12 Nov 2026.
 - **The ⋮'s History tab** starts with **Last read**: its age or joined date,
   karma or followers, last comment or post, and how it goes online. Under it,
   **History** lists what happened to it: added, moved, banned, appealed, let
-  run again, retired and cleaned up, newest first.
+  run again, retired and cleaned up, and a password saved or removed (never
+  the password), newest first.
 - **Last read and History left the body on 1 Dec 2026** (Tyler: "all these
   should be in the 3 dot dropdown", then "last read should merge to
   history"). Last read's Runs on and Email lines went rather than say twice
