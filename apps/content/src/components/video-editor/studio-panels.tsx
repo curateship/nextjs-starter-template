@@ -751,7 +751,7 @@ function MediaPanel() {
   // file, so it draws no outline here.
   const fromComputer = (event: React.DragEvent) => event.dataTransfer.types.includes("Files")
 
-  // Which files show, in one dropdown (media-panel.md): in the header, or on the line under it in a narrow panel.
+  // Which files show, behind the header's filter icon (media-panel.md).
   const picker = (
     <MediaPicker
       value={mediaFilter}
@@ -811,9 +811,9 @@ function MediaPanel() {
           Drop to upload
         </div>
       ) : null}
-      {/* Which files show, Select, the other look and +, all in the header, as in Tyler's picture of 20 Dec 2026
-          ("revamp the media header"). The film icon steps aside first when the room is short, then the dropdown
-          goes to a line of its own under the header. */}
+      {/* Filter, Select, the other look and +, all in the header, as in Tyler's picture of 20 Dec 2026 ("revamp the
+          media header"). When the room is short the film icon steps aside, and at the panel's narrowest the icons
+          are a size smaller, so "Media" stays beside all four. */}
       <EditorPanelHeader
         className="@container/media-head @max-[18.5rem]/media-head:[&>:first-child]:hidden"
         icon={<FilmIcon className="size-4" />}
@@ -821,8 +821,8 @@ function MediaPanel() {
         meta={counts?.all ? counts.all.toLocaleString() : null}
         action={
           // Closer to the word in a narrow panel, where the header's usual gap pushed "Media" out.
-          <div className="flex items-center @max-[18.5rem]/media-head:-ml-2.5">
-            <div className="mr-1 max-w-29 min-w-0 @max-[16.5rem]/media-head:hidden @[24rem]/media-head:max-w-44">{picker}</div>
+          <div className="flex items-center @max-[18.5rem]/media-head:-ml-2.5 @max-[13rem]/media-head:[&_button]:size-7">
+            {picker}
             {/* Only the files loaded so far can be ticked, so it says how many when there are more (Polish/14 Part 23). */}
             {guest || items.length === 0 ? null : (
               <MediaSelectButton
@@ -899,9 +899,6 @@ function MediaPanel() {
         }
       />
 
-      <div className="@container/media-head px-3">
-        <div className="hidden pt-3 @max-[16.5rem]/media-head:grid">{picker}</div>
-      </div>
       <ScrollArea className="min-h-0 flex-1">
         <div className="p-3">
         {editorUploads.length || waitingUploads.length ? (
@@ -928,7 +925,7 @@ function MediaPanel() {
               Nothing in “{activeCollection.name}” yet
             </div>
             <div style={{ fontSize: 11, color: "var(--mut)", marginTop: 2 }}>
-              Pick All files in the dropdown, press Select, tick some files
+              Pick All files in the filter, press Select, tick some files
               and add them here.
             </div>
           </div>

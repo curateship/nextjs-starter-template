@@ -91,7 +91,7 @@ so the sliders hide when one is picked.
   quality, the speed, the steadiness and the expressiveness together in
   `video_settings.voice_defaults`. A voice saved before 12 Oct 2026 has no
   steadiness or expressiveness and reads with 0.5 and 0.
-- **Another language** reads with the saved steadiness and
+- **Languages** reads with the saved steadiness and
   expressiveness, through `rememberedVoiceSettings`. With nothing saved they
   send no settings, and ElevenLabs uses the voice's own.
 

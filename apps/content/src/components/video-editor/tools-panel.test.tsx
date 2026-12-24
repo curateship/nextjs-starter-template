@@ -164,6 +164,7 @@ const showing = (selector: string) => [...document.querySelectorAll<HTMLElement>
 const tileNamed = (words: string) => showing("button").find((one) => one.querySelector(".font-medium")?.textContent === words)
 const buttonNamed = (words: string) =>
   showing("button").find((button) => button.textContent?.replace(/\s+/g, " ").replace(/\s?·/, " ·").trim() === words) as HTMLButtonElement | undefined
+const iconNamed = (name: string) => showing(`button[aria-label="${name}"]`)[0] as HTMLButtonElement | undefined
 const wordButton = (text: string) => showing("p button").find((button) => button.textContent === text) as HTMLButtonElement
 
 async function open(words: string) {
@@ -192,7 +193,7 @@ describe("the Tools list", () => {
       "Subtitles",
       "Captions",
       "Transcript",
-      "Another language",
+      "Languages",
       "Tighten",
       "Trim clips",
       "Clip preview",
@@ -202,12 +203,12 @@ describe("the Tools list", () => {
     expect(document.body.textContent).toContain("Cut the dead air from one clip.")
   })
 
-  it("opens Captions, Tighten, Another language, Subtitles and Ads inside the panel, never a window", async () => {
+  it("opens Captions, Tighten, Languages, Subtitles and Ads inside the panel, never a window", async () => {
     await mount()
     for (const [tile, id] of [
       ["Captions", "captions-tool"],
       ["Tighten", "tighten-tool"],
-      ["Another language", "translate-tool"],
+      ["Languages", "translate-tool"],
       ["Subtitles", "subtitles-tool"],
       ["Ads", "ads-tool"],
     ]) {
@@ -367,20 +368,26 @@ describe("the Description tab", () => {
     await act(async () => type(box, "Intro\n1:44 The trick, fast."))
     await act(async () => box.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
     expect(descriptions.saved).toEqual(["Intro\n1:44 The trick, fast."])
-    expect(buttonNamed("Copy")).toBeTruthy()
+    // The icons sit in the heading, not in the box (Misc 10).
+    expect(iconNamed("Copy")!.closest("[data-side-panel-body]")).toBeNull()
     // Copy says Copied once the words are on the clipboard (Polish/10 Part 6).
     const writeText = vi.fn(async () => undefined)
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true })
-    await act(async () => buttonNamed("Copy")!.click())
+    await act(async () => iconNamed("Copy")!.click())
     expect(writeText).toHaveBeenCalledWith("Intro\n1:44 The trick, fast.")
-    expect(buttonNamed("Copied")).toBeTruthy()
+    expect(iconNamed("Copied")).toBeTruthy()
+    // The clock puts the playhead's time where the cursor is.
+    box.setSelectionRange(0, 0)
+    await act(async () => iconNamed("Insert 1:44")!.click())
+    expect(box.value).toBe("1:44Intro\n1:44 The trick, fast.")
   })
 
   it("has no Copy while the description is empty", async () => {
     descriptions.words = ""
     await mount({ first: "description", videoId: "video-empty" })
     expect(document.getElementById("video-description-words")).toBeTruthy()
-    expect(buttonNamed("Copy")).toBeUndefined()
+    expect(iconNamed("Copy")).toBeUndefined()
+    expect(iconNamed("Insert 0:00")).toBeTruthy()
   })
 
   it("has Write with AI in the heading once a template needs it, and keeps what was typed while it wrote", async () => {
@@ -390,15 +397,15 @@ describe("the Description tab", () => {
     await mount({ first: "description", videoId: "video-template" })
     // No template picked yet, so there is nothing for the AI to write.
     expect(buttonNamed("Write with AI")).toBeUndefined()
-    const trigger = showing('[aria-label="Template"]')[0]!
-    expect(trigger.textContent).toBe("No template")
+    const trigger = iconNamed("Template: No template")!
     await act(async () => trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
-    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent === "Template 1")!
+    const option = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((one) => one.textContent === "Template 1")!
     await act(async () => option.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
     // Words already typed are asked about first.
     await act(async () => [...document.querySelectorAll<HTMLElement>("button")].find((one) => one.textContent === "Replace")!.click())
     await settle()
 
+    expect(iconNamed("Template: Template 1")).toBeTruthy()
     const write = buttonNamed("Write with AI")!
     expect(write.closest("[data-side-panel-body]")).toBeNull()
     let land: (written: { name: string; text: string }[]) => void = () => undefined

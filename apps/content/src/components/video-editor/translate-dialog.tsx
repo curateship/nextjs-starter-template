@@ -145,7 +145,7 @@ const isTranslateLanguages = (value: unknown): value is TranslateLanguage[] =>
   value.every((each) => (TRANSLATE_LANGUAGES as readonly unknown[]).includes(each))
 
 /**
- * Where Another language is drawn: Tools → Another language in the panel
+ * Where Languages is drawn: Tools → Languages in the panel
  * (Tyler, 8 Dec 2026: "Captions, tightens and another language opens in the
  * panel instead of modal"; tools-panel.md), or its window on a screen too
  * narrow for the editor's left panel, where `?panel=translate` still opens it.
@@ -163,7 +163,7 @@ type Frame =
       onRunning: (word: string | null) => void
     }
 
-/** Another language as a window, for a screen too narrow for the editor's left panel. */
+/** Languages as a window, for a screen too narrow for the editor's left panel. */
 export function TranslateDialog({
   open,
   onOpenChange,
@@ -177,7 +177,7 @@ export function TranslateDialog({
 }
 
 /**
- * Tools → Another language. The Tools panel draws it from its first opening
+ * Tools → Languages. The Tools panel draws it from its first opening
  * until it is done or cancelled, so the arrow back keeps a translation that
  * was paid for, and a run carries on behind the list.
  */
@@ -685,7 +685,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
     const failed = finished.filter((outcome) => "problem" in outcome)
     if (failed.length) {
       showErrorToast(
-        `${listLanguages(failed.map((outcome) => outcome.language))} could not be made. The reasons are ${inPanel ? "in Another language" : "in the window"}.`
+        `${listLanguages(failed.map((outcome) => outcome.language))} could not be made. The reasons are ${inPanel ? "in Languages" : "in the window"}.`
       )
     } else {
       dismissErrorToast()
@@ -929,7 +929,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                               voices === null
                                 ? "The voices are still on their way."
                                 : inPanel
-                                  ? "The voices could not be loaded. Cancel and open Another language again to try again."
+                                  ? "The voices could not be loaded. Cancel and open Languages again to try again."
                                   : "The voices could not be loaded. Close this window and open it again to try again."
                             }
                           >
@@ -1077,14 +1077,8 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
     return (
       <>
         <ToolPanelFrame
-          // "Another language" needs 121px beside the arrow and the narrowest panel has 112px, so it reads
-          // "Translate" until the panel is dragged wider (the `tool` box is each tool's place in Tools).
-          title={
-            <>
-              <span className="@[12rem]/tool:hidden">Translate</span>
-              <span className="hidden @[12rem]/tool:inline">Another language</span>
-            </>
-          }
+          // "Another language" until 24 Dec 2026 (Tyler: "Rename this to just "Languages"").
+          title="Languages"
           back={frame.back}
           longName
           mainAction={
@@ -1109,7 +1103,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Another language</DialogTitle>
+            <DialogTitle>Languages</DialogTitle>
             <DialogDescription>
               The talking in this video, translated. Read it and correct it
               here before anything is made from it.

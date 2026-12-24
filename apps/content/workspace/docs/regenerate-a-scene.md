@@ -53,7 +53,7 @@ copies it onto the clip it lays down. These tools write one:
 - Make it move, on every piece it lands.
 - Read a script with AI, from the Voices panel's +.
 - Hook, when the new opening line is spoken.
-- Another language, when the translation is read aloud.
+- Languages, when the translation is read aloud.
 - Brief to video, on every scene's picture and voice line
   (`brief-to-video.md`).
 
@@ -74,8 +74,8 @@ Each kind has its own fields, and the price is on the button in dollars.
   on the quality the clip was made at. "Make it again · $0.41" for a 4 second
   clip at Normal.
 - **A voice line:** What it says, the Voice, and the Quality where there is a
-  choice. An OpenAI voice has no models to choose between, and Another
-  language always reads with ElevenLabs' multilingual model, so neither shows
+  choice. An OpenAI voice has no models to choose between, and the
+  Languages tool always reads with ElevenLabs' multilingual model, so neither shows
   Quality. A short line costs a fraction of a cent, so the button reads "Make
   it again · under $0.01" rather than "$0.00".
 
@@ -127,7 +127,7 @@ ones were, in the same yellow and the same place on the frame.
 A caption laid with a voice line names that line (`spokenBy`), so the line
 knows which words are its own.
 
-- **From Voice and Another language:** the old captions are taken off and the
+- **From Voice and Languages:** the old captions are taken off and the
   new reading's go on, timed to the new sound and in the old ones' look. They
   go on the lane the old ones were on when they fit, or on a lane of their own
   just above. A line whose captions were all deleted gets none.

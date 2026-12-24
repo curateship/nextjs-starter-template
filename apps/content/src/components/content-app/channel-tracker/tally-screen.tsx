@@ -16,7 +16,6 @@ import {
   ListFilterIcon,
   ListVideoIcon,
   Loader2Icon,
-  PlayIcon,
   RadioIcon,
   SaveIcon,
   SmartphoneIcon,
@@ -50,6 +49,7 @@ import {
   VideosPane,
   type MonthMeasure,
 } from "@/components/content-app/channel-tracker/tally-panes"
+import { VideoPlayer } from "@/components/content-app/channel-tracker/video-player"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { MenuAction } from "@/components/shared/folding-menu"
@@ -532,7 +532,7 @@ function OpenTally({
           run again, there is a gap here"). */}
       {running || (tally.reading && tally.runs.length) ? (
         <span role="status" className="sr-only">
-          {tally.reading ? "Reading the channel again without a YouTube key" : "Reading the channel again"}
+          Reading the channel again
         </span>
       ) : null}
       {/* The first read of a new channel: the middle holds a bar that fills as the worker finishes each step,
@@ -567,6 +567,7 @@ function OpenTally({
         ) : null}
         <VideosPane
           videos={listed}
+          sample={tally.isSample}
           efforts={effortSide ? efforts : null}
           kind={kind}
           layout={layout}
@@ -894,34 +895,6 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
         </>
         )
       }
-    />
-  )
-}
-
-/**
- * The video itself, playing in YouTube's own embed as Research's videos do (Misc 3, 29 Nov 2026:
- * "embedde youtube video here"): free, and the nocookie address, so watching asks YouTube for nothing.
- * Upright for a Short, wide for the rest. The sample's videos are made up, so it says there is nothing to play.
- */
-function VideoPlayer({ video, sample }: { video: TallyVideo; sample: boolean }) {
-  const shape = video.kind === "short" ? "aspect-[9/16] max-h-[60vh]" : "aspect-video"
-  if (sample) {
-    return (
-      <div className={cn("flex w-full flex-col items-center justify-center gap-2 rounded-xl bg-neutral-900 p-6 text-center", shape)}>
-        <span aria-hidden className="grid size-10 place-items-center rounded-full bg-white/10 text-white">
-          <PlayIcon className="size-4 fill-current" />
-        </span>
-        <p className="text-xs text-white/70">A sample has nothing to play.</p>
-      </div>
-    )
-  }
-  return (
-    <iframe
-      src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}`}
-      title={video.title}
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
-      allowFullScreen
-      className={cn("w-full rounded-xl border-0 bg-black", shape)}
     />
   )
 }

@@ -234,7 +234,7 @@ upload of its own.
 Tyler: "Translated to Spanish" (Part 12,
 [another-language.md](another-language.md)).
 
-- **The same run translates them.** Translate in Tools → Another language
+- **The same run translates them.** Translate in Tools → Languages
   translates the subtitles with the captions, and they wait under their own
   heading in each language's tab to be read and corrected.
 - **The copy gets them** at the same times as the original's. A copy made

@@ -277,7 +277,7 @@ const TOOLS: Record<ToolId, { label: string; description: string; Icon: LucideIc
   subtitles: { label: "Subtitles", description: "Lines for YouTube's CC button.", Icon: SubtitlesIcon },
   captions: { label: "Captions", description: "Write the talking over the picture.", Icon: CaptionsIcon },
   transcript: { label: "Transcript", description: "Cut by crossing out words.", Icon: TypeIcon },
-  translate: { label: "Another language", description: "Translate speech and subtitles.", Icon: LanguagesIcon },
+  translate: { label: "Languages", description: "Translate speech and subtitles.", Icon: LanguagesIcon },
   // One clip, not the whole video: the picked clip, or the longest with sound (Polish/08 Part 12).
   tighten: { label: "Tighten", description: "Cut the dead air from one clip.", Icon: ScissorsIcon },
   // The Review list (review-list.md): Tyler, 8 Dec 2026, "A tile in Tools".

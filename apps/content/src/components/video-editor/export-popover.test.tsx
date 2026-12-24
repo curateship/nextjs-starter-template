@@ -28,7 +28,10 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let root: Root | null = null
 let host: HTMLDivElement | null = null
 
-beforeEach(() => startExport.mockClear())
+beforeEach(() => {
+  startExport.mockClear()
+  localStorage.clear()
+})
 
 afterEach(() => {
   act(() => root?.unmount())
@@ -195,6 +198,31 @@ describe("the 4K row", () => {
     const rows = [...document.body.querySelectorAll('[role="radio"]')].map((item) => item.textContent ?? "")
     expect(rows[0]).toMatch(/^4K/)
     expect(rows[1]).toMatch(/^Best/)
+  })
+
+  it("starts on 4K, and a pick of Best for the video stays", async () => {
+    open([], 10_000, { offer4k: true })
+    expect(radio("4K").getAttribute("aria-checked")).toBe("true")
+    click(radio("Best"))
+    act(() => root!.unmount())
+    host!.remove()
+    open([], 10_000, { offer4k: true })
+    expect(radio("Best").getAttribute("aria-checked")).toBe("true")
+  })
+
+  it("starts on Best when no clip was filmed in 4K", async () => {
+    open([])
+    expect(radio("Best").getAttribute("aria-checked")).toBe("true")
+    await act(async () => exportButton().click())
+    expect(startExport).toHaveBeenLastCalledWith("video", ["9:16"], "high", 30, true, "Video", true)
+  })
+
+  it("opens on 4K once the footage has been read", () => {
+    open([])
+    act(() => root!.unmount())
+    host!.remove()
+    open([], 10_000, { offer4k: true })
+    expect(radio("4K").getAttribute("aria-checked")).toBe("true")
   })
 
   it("sends a 4K export when picked, with no time estimate, which has not been timed", async () => {

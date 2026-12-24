@@ -5,7 +5,7 @@ sections. Every tool opens in the panel itself, with an arrow in the heading
 back to the list. None opens a window, and every tool is drawn the same way
 (see "One look" below).
 
-- **Subtitles and words:** Subtitles, Captions, Transcript, Another language.
+- **Subtitles and words:** Subtitles, Captions, Transcript, Languages.
 - **Cut and trim:** Tighten, Trim clips.
 - **For YouTube:** Clip preview, Description, Ads.
 
@@ -38,7 +38,7 @@ So they are two more tools in the list. The task is
   [word-by-word-captions.md](word-by-word-captions.md)) and **Tighten** came
   from the Transcript panel's "Whole video" card. Tighten works on one clip:
   the picked one, or the longest clip with sound.
-- **Another language** ([another-language.md](another-language.md)) was one
+- **Languages** ([another-language.md](another-language.md)) was one
   of the AI tools panel's two tiles. The other, Teaser, was removed on 8 Dec
   2026 (Tyler: "We need to remove this ai teasser feature").
 - **Clip preview** ([clip-preview.md](clip-preview.md)) puts the moments you
@@ -81,20 +81,20 @@ So they are two more tools in the list. The task is
   are counted from what the editor already holds, and only while the list
   shows.
 - **A tool that is running shows on its tile.** While Captions, Tighten or
-  Another language waits on the AI and the list shows, the tile reads
+  Languages waits on the AI and the list shows, the tile reads
   "Listening… 0:12" and counts up, as the tool itself does.
 - **A run carries on behind the list.** Once Tools has opened it stays drawn,
-  hidden, while another left-menu panel shows. Captions, Tighten and Another
-  language stay drawn from the moment they open until they finish or are
+  hidden, while another left-menu panel shows. Captions, Tighten and Languages
+  stay drawn from the moment they open until they finish or are
   cancelled, so going back to the list, or to Media, loses nothing a run has
   paid for, and its answer lands. Transcript and Description stay drawn too.
   Subtitles, Ads, Trim clips and Clip preview are drawn only while they show.
 - **The arrow back keeps what a tool holds,** a translation paid for
   included. A tool starts afresh once its work has landed. There is no Cancel:
-  the window that Another language still opens on a phone keeps its own, and
+  the window that Languages still opens on a phone keeps its own, and
   asks first once a translation is in.
 - **What the AI can use is read once** for the panel, not once per tool.
-- **A read-only editor** stops Captions, Tighten and Another language before
+- **A read-only editor** stops Captions, Tighten and Languages before
   they open. Clip preview refuses each change. Subtitles, Transcript and
   Description open.
 - **A guest sent from Project** sees two tools: Subtitles under "Subtitles and
@@ -105,7 +105,7 @@ So they are two more tools in the list. The task is
   are no longer panels of their own: `?panel=subtitles` and the right panel's
   Add subtitles open Tools on Subtitles, as `?panel=description` opens it on
   Description.
-- **On a phone** the editor draws no left panel, so Another language from the
+- **On a phone** the editor draws no left panel, so Languages from the
   right panel still opens its window there.
 
 ## One look
@@ -123,35 +123,40 @@ etcc..)".
 
 - **The heading is the arrow back and the tool's name,** with Subtitles' line
   count and Trim clips' count beside it. No tool has a ⋮ there.
-  Subtitles alone has icons there, Add line,
-  Upload a file, Download and Select, each named on hover (Tyler, 17 Dec
-  2026: "move all the buttons as icons here"), so at the panel's narrowest
-  its name gives way to them ([subtitles.md](subtitles.md)). Every other
-  tool's name always shows; Another language reads "Translate" until the
-  panel is dragged wider.
-- **Captions, Tighten, Ads, Another language and Description have their main
+  Two tools have icons there, each named on hover, and at the panel's
+  narrowest their names give way to them. Subtitles has Add line, Upload a
+  file, Download and Select (Tyler, 17 Dec 2026: "move all the buttons as
+  icons here"; [subtitles.md](subtitles.md)). Description has its template,
+  Insert and Copy (Tyler, 24 Dec 2026: "Move all these here";
+  [youtube-description.md](youtube-description.md)). Every other tool's name
+  always shows.
+- **Languages was "Another language"** until 24 Dec 2026 (Tyler: "Rename this
+  to just "Languages""), and read "Translate" at the panel's narrowest. A
+  draft's ⋮ still says Another language, because that menu already has a
+  Languages tab, which lists the copies.
+- **Captions, Tighten, Ads, Languages and Description have their main
   button in the heading, with its words,** as in Tyler's pictures of 20 Dec
   2026 ("revamp the caption tool ui", "revamp ads tool", "revamp tighten
   tool", "revamp discription tool ui"): Write captions with its price, Tighten
   it, Add an ad, and Write with AI
-  ([youtube-description.md](youtube-description.md)). Write with AI goes up at
-  320px with its price on the line under the heading, as Another language's
-  button does. With its words no button fits beside the
+  ([youtube-description.md](youtube-description.md)). Write with AI
+  stays on a row of its own under the heading, whose right end holds
+  Description's icons. With its words no button fits beside the
   name at the panel's narrowest, so until the panel is dragged wider the
   button has a row of its own under the heading. Captions' button goes up as
   soon as its words fit, and its price has a line of its own until there is
   room for both (Tyler, 20 Dec 2026: "the write caption button goes here"), so
   the price always shows.
-- **Another language's button is its next step** (Tyler, 20 Dec 2026: "move
+- **Languages' button is its next step** (Tyler, 20 Dec 2026: "move
   the translate button here"): Translate, or Translate all 3 with several
   ticked, then Read it aloud or Make all 3, then Done. One more language
-  ticked after that makes it Translate rest. Its name is the longest, so the
-  button joins it at 320px instead of 288px, and the line under the heading
+  ticked after that makes it Translate rest. Its button's words are the longest, so the
+  button joins the name at 320px instead of 288px, and the line under the heading
   stays at every width: the price, the languages still to translate, and while
   it runs what it is doing, with the button counting the time.
 - **Every other button sits at the foot of the card it belongs to, with its
   words.** No footer and no icon-only buttons:
-  - Another language's Add as captions under the translated lines, and Try
+  - Languages' Add as captions under the translated lines, and Try
     again under Made.
   - Clip preview's Play under Clips.
   - Ads' Place ads beside Where, under the ad it places.
@@ -162,7 +167,7 @@ etcc..)".
   tile does. Other buttons are outlined.
 - **Every group is a grey card that folds** (`ToolCard`, the shared
   `InspectorCard`), and it remembers being shut. Clip preview, Captions,
-  Tighten, Ads and Another language are the exceptions: their cards are white
+  Tighten, Ads and Languages are the exceptions: their cards are white
   with an outline (`OutlinedCard`) and don't fold, from Tyler's own pictures
   of the first four
   ([clip-preview.md](clip-preview.md), [caption-look.md](caption-look.md),
@@ -175,7 +180,7 @@ etcc..)".
   note and its contents sit straight on the panel, with no grey box, heading
   or fold arrow: `ToolCard`'s `solo`. The outline in Description is its typing
   box, as Tyler drew it. Subtitles, Transcript, Description, Trim
-  clips and Templates always have one section. Another language has one
+  clips and Templates always have one section. Languages has one
   until a second shows: the Into list alone before anything is picked, and
   Made alone after Make all. Clip preview always has three, so it keeps
   its cards.
@@ -192,7 +197,7 @@ etcc..)".
 - **Clip preview's clip rows keep their picture** at the panel's narrowest,
   smaller, with the row drawn tighter around it.
 
-## Captions, Tighten and Another language
+## Captions, Tighten and Languages
 
 - **Captions draws a sample line on the video,** "Your captions look like
   this", at the place, size and look picked in the tool, and changes
@@ -209,13 +214,13 @@ etcc..)".
   box still picks it.
 - **Tighten's choices share the card's width evenly,** and wrap onto a second
   row in a narrow panel rather than running past its edge.
-- **The tabs' raised pill lands in place** when Tighten or Another language
+- **The tabs' raised pill lands in place** when Tighten or Languages
   comes back from the list. Kept drawn while hidden, the pill measured its tab
   as 0 by 0 and grew back from the corner over 300ms (Tyler: "the tab has a
   weird reload animation"), so their rows of tabs are drawn afresh each time
   the tool shows (`use-times-shown.ts`). The choices are held by the tool, so
   nothing picked is lost. The pill's hook is a shell file.
-- **Another language has a Find a language box,** and the ticked languages
+- **Languages has a Find a language box,** and the ticked languages
   sit at the top of the list. Typing "por" shows Portuguese.
 
 ## The Transcript

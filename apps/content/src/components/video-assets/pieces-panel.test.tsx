@@ -142,6 +142,15 @@ describe("the Videos and Carousels tab", () => {
     expect(document.body.textContent).toContain("Delete this video?")
   })
 
+  it("puts a heading with how many over the pinned rows and over each status (Misc 10)", async () => {
+    const items: PieceItem[] = [{ ...pieces[1], id: "p", name: "Pinned cut", pinned: true }, ...pieces]
+    await mount(adapter("project-6", async () => ({ items, total: 209, page: 1, total_pages: 2, group_counts: { pinned: 1, draft: 200, exported: 8 } })))
+    const groups = [...document.querySelectorAll("section")]
+    // The whole list's counts, not the rows loaded so far.
+    expect(groups.map((group) => group.querySelector("h3")?.textContent)).toEqual(["Pinned1", "Draft200", "Exported8"])
+    expect(groups.map((group) => group.querySelectorAll("li").length)).toEqual([1, 1, 1])
+  })
+
   it("never shows one project's list in another project", async () => {
     await mount(adapter("project-2", loaded))
     await mount(adapter("project-3", never))

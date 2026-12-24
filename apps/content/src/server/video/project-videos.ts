@@ -18,6 +18,7 @@ import {
   VIDEO_NAME_MAX,
   VIDEO_NAME_REQUIRED_MESSAGE,
   VIDEO_NOT_FOUND_MESSAGE,
+  type PieceGroupCounts,
   type VideoSort,
   type VideoStatus,
 } from "@/lib/video/project-videos"
@@ -44,7 +45,7 @@ import { removeExportFiles } from "@/server/video/export-files"
 import { promoArchiveDrafts, promoArchiveItems } from "@/server/archive/schema"
 import { promoProjects } from "@/server/social/schema"
 import { introOutroParts } from "@/server/video/intro-outro"
-import { statusRank, videoStatuses, videoStatusSql } from "@/server/content-app/draft-status"
+import { pieceGroupCounts, pieceGroupSql, statusRank, videoStatuses, videoStatusSql } from "@/server/content-app/draft-status"
 import { videoPlaybackUrl } from "@/server/video/media-urls"
 import {
   keepVersionBeforeRestore,
@@ -427,6 +428,8 @@ export type VideoListResponse = {
   page: number
   page_size: number
   total_pages: number
+  /** How many are in each group, when the list is asked for in the tab's order. */
+  group_counts?: PieceGroupCounts
 }
 
 /**
@@ -472,7 +475,7 @@ export async function listProjectVideos({
   if (status) filters.push(sql`(${videoStatusSql()}) = ${status}`)
   if (forGuest) filters.push(isNull(videoProjectVideos.markedArchivedAt))
   const where = and(...filters)
-  const [rows, [totals]] = await Promise.all([
+  const [rows, [totals], groups] = await Promise.all([
     database
       .select(videoListColumns)
       .from(videoProjectVideos)
@@ -481,6 +484,14 @@ export async function listProjectVideos({
       .limit(safePageSize)
       .offset((safePage - 1) * safePageSize),
     database.select({ total: sql<number>`count(*)::int` }).from(videoProjectVideos).where(where),
+    // How many are under each of the tab's headings, on every page of the list (Misc 10).
+    draftsFirst
+      ? database
+          .select({ group: pieceGroupSql(videoProjectVideos.pinnedAt, videoStatusSql()), total: sql<number>`count(*)::int` })
+          .from(videoProjectVideos)
+          .where(where)
+          .groupBy(sql`1`)
+      : null,
   ])
   const total = totals?.total ?? 0
   return {
@@ -489,6 +500,7 @@ export async function listProjectVideos({
     page: safePage,
     page_size: safePageSize,
     total_pages: Math.max(1, Math.ceil(total / safePageSize)),
+    ...(groups ? { group_counts: pieceGroupCounts(groups) } : {}),
   }
 }
 

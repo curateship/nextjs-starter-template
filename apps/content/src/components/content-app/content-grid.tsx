@@ -2,11 +2,11 @@ import * as React from "react"
 import { FolderIcon } from "lucide-react"
 
 import { CARD_NAME, SHAPED_CARD } from "@/components/content-app/content-layout"
+import { StatusHeading } from "@/components/video-assets/status-heading"
 import { CARD_COLUMNS, shapeRatio } from "@/lib/content-app/card-shape"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 import { CONTENT_STATUS_LABELS, type ContentStatus } from "@/lib/video/project-videos"
-import { STATUS_DOT_COLOURS } from "@/lib/video/status-chip-colours"
 
 /**
  * Content's grid, on a project's Content and in the Editors lists
@@ -24,10 +24,7 @@ export function CardGroup({ status, name, children }: { status?: ContentStatus; 
   return (
     <section aria-label={status ? CONTENT_STATUS_LABELS[status] : name} className="grid grid-cols-[minmax(0,1fr)] gap-3">
       {status ? (
-        <h3 className="flex items-center gap-2 px-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", STATUS_DOT_COLOURS[status])} />
-          {CONTENT_STATUS_LABELS[status]}
-        </h3>
+        <StatusHeading group={status} />
       ) : name ? (
         <h3 className="flex items-center gap-2 px-1.5 text-sm font-semibold text-muted-foreground">
           <FolderIcon aria-hidden className="size-4 shrink-0" />

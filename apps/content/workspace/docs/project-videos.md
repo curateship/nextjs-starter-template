@@ -86,7 +86,12 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   line once one is set. Pinned videos stay on top whatever the sort. Under
   them, drafts come first, then exported videos, then posted, then Archived ones, each group
   in the picked sort (Tyler, 17 Dec 2026: "sort by exported in the bottom and
-  draft at top"). The tab asks for it with `draftsFirst` (`orderFor` in
+  draft at top"). Each group has a heading, a line and how many are in it:
+  Pinned, Draft, Exported, Posted, Archived (Tyler, 24 Dec 2026: "Add label
+  divider with amount here"). The number is the whole project's
+  (`group_counts`), not only the rows loaded so far, and a pinned video
+  counts under Pinned alone. The Carousels list has the same headings. The
+  tab asks for it with `draftsFirst` (`orderFor` in
   `src/server/video/project-videos.ts`); everything else that reads a
   project's videos, such as the Editors block on Content, keeps last changed
   first.
@@ -168,7 +173,7 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   plus the look, extras and first frames.
 - **Delete:** says how many videos go, then everything else as before.
 
-## Another language and kept work
+## Languages and kept work
 
 - **A language copy** is a new video in the same project, named "My Short
   (Spanish)", and remembers the video it came from.

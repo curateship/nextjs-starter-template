@@ -55,7 +55,7 @@ export type RenderProgress = {
   of_ms: number
 }
 
-/** What the Export window starts on, and what a language copy is made at. */
+/** What the Export window starts on when no clip was filmed in 4K (it starts on 4K otherwise), and what a language copy is made at. */
 export const DEFAULT_RENDER_QUALITY: RenderQuality = "high"
 
 /**

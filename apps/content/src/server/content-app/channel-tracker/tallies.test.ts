@@ -21,8 +21,10 @@ import {
   setTallyNotes,
   startQuickReads,
   startTally,
+  wantedNewVideosTick,
   weeklyTallyTick,
 } from "@/server/content-app/channel-tracker/tallies"
+import { getNewVideosOfProject } from "@/server/content-app/channel-tracker/new-videos"
 import { promoProjects } from "@/server/social/schema"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
 import { recordYoutubeUnits, youtubeUnitsUsedToday } from "@/server/viral/youtube-units"
@@ -295,6 +297,25 @@ describe("YT Channel Tracker's tallies", () => {
     const [row] = await db.select().from(contentChannelTallies).where(eq(contentChannelTallies.id, id))
     expect(row.runningSince).toBeNull()
     expect(row.lastRunAt?.getTime()).toBe(later.getTime())
+  })
+
+  it("reads a channel asked for with the rest of its project once, for its new videos alone (Misc 10)", async () => {
+    const user = await insertUser(db, { role: "admin" })
+    const { id } = await startTally(user.id, { text: "@deskstretch", projectId: null }, db, fakeYoutube(channelOf()).fetchFn)
+    await saveTally(user.id, id, db)
+    await getNewVideosOfProject(user.id, null, db)
+    expect((await loadTally(user.id, id, db)).reading).toBe(true)
+
+    const old = channelOf()
+    const youtube = fakeYoutube({ ...old, uploads: [vid(900), ...old.uploads] })
+    await wantedNewVideosTick(new Date(), db, youtube.fetchFn)
+    const tally = await loadTally(user.id, id, db)
+    expect(tally.reading).toBe(false)
+    expect(tally.videos).toHaveLength(121)
+    // Nothing is waiting any more, so the next pass reads nothing.
+    const calls = youtube.calls.length
+    await wantedNewVideosTick(new Date(), db, youtube.fetchFn)
+    expect(youtube.calls).toHaveLength(calls)
   })
 
   it("reads a tally never read yet, as a followed creator becomes (Part 30), before the ones a week old", async () => {

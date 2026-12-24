@@ -32,8 +32,8 @@ const TOOL_LABELS: Record<string, string> = {
   hook_variants: "Hook",
   voiceover: "Voice",
   voiceover_recording: "Recording captions",
-  translation: "Another language",
-  translation_voice: "Another language voice",
+  translation: "Languages",
+  translation_voice: "Languages voice",
   script_check: "Script check",
   brief_script: "Brief script",
   // B-roll was removed on 5 Nov 2026. Its labels stay so older spend reads

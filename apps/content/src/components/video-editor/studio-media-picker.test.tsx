@@ -4,6 +4,7 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { MediaPicker } from "@/components/video-editor/studio-media-picker"
 import { describeMediaPick } from "@/lib/video/media-pick"
 import type { MediaCollectionSummary } from "@/lib/api/video/media"
@@ -19,7 +20,7 @@ afterEach(() => {
 
 const rainWalk = { id: "c1", name: "Rain walk", item_count: 3 } as MediaCollectionSummary
 
-describe("what the Media dropdown's button reads", () => {
+describe("what the Media filter says it shows", () => {
   it("names the Show row unless it is All files, then the types", () => {
     expect(describeMediaPick({ types: [], collection: "all" }, [rainWalk])).toBe("All media")
     expect(describeMediaPick({ types: [], collection: "video" }, [rainWalk])).toBe("This video")
@@ -35,7 +36,7 @@ async function open(value: MediaFilterValue, guest = false, search = "") {
   root = createRoot(host)
   await act(async () =>
     root?.render(
-      <MediaPicker
+      <TooltipProvider><MediaPicker
         value={value}
         onChange={calls.change}
         search={search}
@@ -48,7 +49,7 @@ async function open(value: MediaFilterValue, guest = false, search = "") {
         onNew={calls.add}
         order="newest"
         onOrderChange={calls.order}
-      />
+      /></TooltipProvider>
     )
   )
   const trigger = document.querySelector<HTMLButtonElement>('button[aria-label^="Showing"]')!
@@ -82,9 +83,12 @@ describe("the Media panel's one dropdown (5 Dec 2026)", () => {
     expect(calls.add).toHaveBeenCalledTimes(1)
   })
 
-  it("searches from the top of the menu, and says on its button what is searched for", async () => {
+  it("searches from the top of the menu, and says on its icon what is searched for", async () => {
     const calls = await open({ types: [], collection: "video" }, false, "rain")
-    expect(document.querySelector('button[aria-label^="Showing"]')?.textContent).toBe("This video · “rain”")
+    const trigger = document.querySelector('button[aria-label^="Showing"]')
+    expect(trigger?.getAttribute("aria-label")).toBe("Showing This video · “rain”")
+    // A dot says something is picked; This video with nothing typed has none.
+    expect(trigger?.querySelector("span")).toBeTruthy()
     const box = document.querySelector<HTMLInputElement>('input[aria-label="Search media"]')!
     expect(box.value).toBe("rain")
     await act(async () => {
@@ -114,6 +118,7 @@ describe("the Media panel's one dropdown (5 Dec 2026)", () => {
 
   it("gives a guest This video and All files, and no Add collection", async () => {
     await open({ types: [], collection: "video" }, true)
+    expect(document.querySelector('button[aria-label="Showing This video"] span')).toBeNull()
     expect(buttons().filter((b) => b.getAttribute("role") === null).map((b) => b.textContent)).toEqual([
       "This video2",
       "All files8",

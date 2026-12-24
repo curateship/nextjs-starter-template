@@ -38,7 +38,7 @@ nothing said so (Tyler, picking "AI buttons always show their price").
 - **Transcript (Tools panel):** "Write it down · about 2¢" the first time,
   "Show the words · no charge" once the recording is kept, and "Transcribe
   again · about 2¢" in its ⋮, which always pays.
-- **Another language, "Translate":** writing down the talking, unless it is
+- **Languages, "Translate":** writing down the talking, unless it is
   kept or already in the window, plus translating it, plus translating the
   video's subtitles when it has any ([subtitles.md](subtitles.md)). "Read it
   aloud" carries the voice's price, worked out from the real translation. In
@@ -102,7 +102,7 @@ Run on this Mac on 19 Oct 2026, with the OpenAI key.
 | Captions on that file | no charge | nothing |
 | Captions, a 25-minute file, Whisper | about 15¢ | 15¢, 25.2 minutes |
 | Hook, GPT-5 mini | about 0.3¢ | 186 tokens in, 863 out, about 0.18¢ |
-| Another language, eight short lines, GPT-5 mini | about 0.7¢ | 210 tokens in, 615 out, about 0.13¢ |
+| Languages, eight short lines, GPT-5 mini | about 0.7¢ | 210 tokens in, 615 out, about 0.13¢ |
 
 - **GPT-5 mini's thinking figures were set from those two runs:** 900 tokens
   for a hook and 800 for a translation. The Hook button then said about 0.2¢

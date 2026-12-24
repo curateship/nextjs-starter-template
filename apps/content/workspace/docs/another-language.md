@@ -1,7 +1,8 @@
-# Another language
+# Languages
 
-The Tools panel's "Another language" tile translates what is said in the
-open video. Since 8 Dec 2026 it opens in the panel, not a window (Tyler:
+The Tools panel's "Languages" tile translates what is said in the
+open video. It was called "Another language" until 24 Dec 2026 (Tyler: "Rename
+this to just "Languages""). Since 8 Dec 2026 it opens in the panel, not a window (Tyler:
 "Captions, tightens and another language opens in the panel instead of
 modal"), with a Find a language box over the list, the ticked languages at its
 top, and the button for its next step in the panel's heading. A run keeps going if you go

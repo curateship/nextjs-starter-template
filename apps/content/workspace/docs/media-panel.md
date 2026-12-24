@@ -12,24 +12,23 @@ shows this video's files alone, in the same tiles
 ## The header
 
 The header holds everything: the film icon, "Media" with how many files the
-project has, the dropdown of which files show, Select, the list or grid icon
-and + (Tyler's picture of 20 Dec 2026, "revamp the media header"). Until then
-the dropdown and Select had a line of their own under it, and search, Grid and
-List were buttons in it.
+project has, the filter icon, Select, the list or grid icon and + (Tyler's
+picture of 20 Dec 2026, "revamp the media header"). The filter was a grey
+dropdown that read "This video" until 24 Dec 2026 (Tyler: "Replace this
+dropdown with a filter icon instead").
 
 - **In a narrower panel** the film icon steps aside first. At the narrowest the
-  dropdown goes on a line of its own under the header, so "Media" and the
-  buttons stay whole.
+  four icons are a size smaller, so "Media" stays beside them.
 
 ## Searching
 
-The search box is at the top of the dropdown. The words stay until they are
-cleared, and the dropdown's button shows them, "This video · “rain”", so a
-short list says why it is short.
+The search box is at the top of the filter's menu. The words stay until they
+are cleared. The icon has its dot meanwhile and its tooltip names them,
+"Showing This video · “rain”", so a short list says why it is short.
 
 ## Which files show
 
-One grey dropdown in the header holds every choice
+One filter icon in the header holds every choice
 (Tyler, 5 Dec 2026: "it should all be in a multi-select "All media"
 dropdown. I can select by collection in the bottom of the dropdown and at
 the footer of the dropdown add a "Add collection""). The code is
@@ -39,14 +38,12 @@ a footer under the files; before that, a funnel in the header opened one
 menu with saved views and Clear filters, which the carousel editor's Image
 panel still has ([carousel-pictures.md](carousel-pictures.md)).
 
-- **Its button says what shows:** "All media", "This video", "Videos",
-  "Rain walk · Videos, Sounds". "This video" was "This video only", cut to
-  "This vid…", until 19 Dec 2026. Long words shorten with "…". It is always
+- **Its tooltip says what shows:** "Showing This video", "Showing All media",
+  "Showing Rain walk · Videos, Sounds". A dot on the icon says it shows
+  anything but This video, which is what a video opens on. It is always
   there, so a pick with no files can be changed back.
-- **The Show row comes first on the button, then the types**, so a narrow
-  panel cuts the types and keeps where the files come from. Until 20 Dec 2026
-  the types came first and the button read "Videos · …" (Tyler: "doesnt say
-  anything useful").
+- **The Show row comes first in those words, then the types** (Tyler,
+  20 Dec 2026, of "Videos · …": "doesnt say anything useful").
 - **Select** is the icon after it once there are files to tick, named in its
   tooltip, as the Videos tab's select is. While selecting, the same icon is
   Select all, "Select the 30 shown" or Clear all.

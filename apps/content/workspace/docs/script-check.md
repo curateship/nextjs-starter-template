@@ -112,7 +112,7 @@ check" (`script_check`) on `/admin/ai`.
   `scriptCheckCostCents` in `src/lib/video/script-check.ts`: the instructions
   (about 2,400 characters) plus the script, at four characters a token, plus
   the tokens each writer answers with.
-- **The other AI windows price the same way.** Captions, Another language
+- **The other AI windows price the same way.** Captions, Languages
   and the Transcript put their figure on the button, worked out
   in `src/lib/video/ai-estimates.ts` and worded by the same `formatCheckCost`
   ([price-before-you-press.md](price-before-you-press.md)).

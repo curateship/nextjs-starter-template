@@ -82,6 +82,10 @@ export const EFFORT_GAP_LABELS: Record<EffortGap | "all", string> = { all: "Ever
 /** The saved list's project dropdown: one project's tallies, or the ones in none. */
 export const NO_PROJECT = "none"
 
+/** A YT project's two tabs: its channels, the first, with no value in the address, and their newest videos together (`?feed=new`). */
+export type ProjectFeed = "channels" | "new"
+export const PROJECT_FEED_LABELS: Record<ProjectFeed, string> = { channels: "Channels", new: "New videos" }
+
 export type ToolSearch = Omit<IgSearch, "open" | "q" | "project"> & {
   tool: ToolKey
   /** The tally open in the middle. */
@@ -107,6 +111,8 @@ export type ToolSearch = Omit<IgSearch, "open" | "q" | "project"> & {
   open?: string
   /** The saved list's project dropdown: one project's id, or `none`. */
   project?: string
+  /** A project's New videos tab, none being Channels. */
+  feed?: "new"
   /** The tallies compared side by side, ids joined by commas (Part 24). */
   compare?: string
   /** On Runs, the older run compared with the newest. */
@@ -144,6 +150,7 @@ export function readToolSearch(search: Record<string, unknown>): ToolSearch | nu
   }
   const project = search.project === NO_PROJECT ? NO_PROJECT : id(search.project)
   if (project) out.project = project
+  if (project && search.feed === "new") out.feed = "new"
   const pane = readOneOf(search.pane, TALLY_PANES)
   if (pane) out.pane = pane
   const kind = readOneOf(search.kind, LIST_KINDS)

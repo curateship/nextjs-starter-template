@@ -63,6 +63,11 @@ export const contentChannelTallies = pgTable(
     readInput: varchar("read_input", { length: 300 }),
     /** The waiting read gets new videos only, stopping at the first the tally has (Run again → Get new videos, `drizzle/0284`). */
     readNewOnly: boolean("read_new_only").notNull().default(false),
+    /**
+     * When its new videos were asked for with the rest of its project's (`drizzle/0321`, `new-videos.ts`); empty
+     * once read, or once it waits for a read without a key.
+     */
+    newVideosWantedAt: timestamp("new_videos_wanted_at", { withTimezone: true }),
     /** How far the read without a key under way has got, out of 100 (`drizzle/0267`); 0 when none is. */
     readProgress: integer("read_progress").notNull().default(0),
     /** Why the last read without a key failed, said on the tally. */
@@ -85,10 +90,34 @@ export const contentChannelTallies = pgTable(
   (table) => [
     index("content_channel_tallies_owner_idx").on(table.ownerId),
     index("content_channel_tallies_read_wanted_idx").on(table.readWantedAt).where(sql`${table.readWantedAt} IS NOT NULL`),
+    index("content_channel_tallies_new_videos_wanted_idx").on(table.newVideosWantedAt).where(sql`${table.newVideosWantedAt} IS NOT NULL`),
   ]
 )
 
 export type ContentChannelTallyRow = typeof contentChannelTallies.$inferSelect
+
+/** The time each day a project's channels get their new videos (`drizzle/0321`, `channel-tracker/new-videos.ts`), a row per project that has one. */
+export const contentChannelDailyReads = pgTable(
+  "content_channel_daily_reads",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    ownerId: varchar("owner_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    /** Empty for the channels filed under no project. */
+    projectId: varchar("project_id", { length: 36 }).references(() => promoProjects.id, { onDelete: "cascade" }),
+    /** Minutes past midnight on `timeZone`'s clock. */
+    minuteOfDay: integer("minute_of_day").notNull(),
+    timeZone: varchar("time_zone", { length: 64 }).notNull(),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("content_channel_daily_reads_project_idx").on(table.ownerId, sql`COALESCE(${table.projectId}, '')`),
+    index("content_channel_daily_reads_next_idx").on(table.nextRunAt),
+    check("content_channel_daily_reads_minute_check", sql`${table.minuteOfDay} BETWEEN 0 AND 1439`),
+  ]
+)
 
 /** What each run of a tally counted; every run is kept. */
 export const contentChannelTallyRuns = pgTable(
