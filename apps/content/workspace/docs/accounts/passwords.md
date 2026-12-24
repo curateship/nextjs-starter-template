@@ -139,25 +139,6 @@ Change any of these if he says otherwise.
 - **A password is not trimmed.** A space at either end is kept, because a
   network would count it.
 
-## What is not built
-
-Claude built the parts that keep and show a record, and left out every part
-where Content's disguised browser types into, signs in to, or works past a
-network's own sign-in and security pages.
-
-- **Left out:** Part 8, Change account password. Part 9, Sign back in for me.
-  Part 11, Captcha bell. Part 13, Type into frames. Part 7's Type the password
-  button.
-- **Why:** these accounts include bought and throwaway ones, run in browsers
-  built so a network cannot link them
-  ([Important and throwaway accounts](important-and-throwaway.md),
-  [the browser's isolated sessions](../browser/isolated-sessions.md)). A robot
-  that signs them in, changes their passwords and reports captchas to be
-  cleared is help at getting past the networks' own checks. Claude does not
-  build that.
-- **Nothing under `docker/browser/` changed,** and no browser job was added.
-  The limit line in `mailbox-inbox.md` about a box inside a frame is as it
-  was, because nobody has yet seen which of the doc and the code is right.
 
 ## Going live
 
