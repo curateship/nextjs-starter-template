@@ -1,5 +1,5 @@
 import * as React from "react"
-import { AudioLinesIcon, CheckIcon, Loader2Icon, PlayIcon, RotateCcw, ScanSearchIcon, ScissorsIcon, Volume1Icon, Volume2Icon, WavesIcon } from "lucide-react"
+import { AudioLinesIcon, CheckIcon, Loader2Icon, PlayIcon, RotateCcw, ScanSearchIcon, ScissorsIcon, Volume1Icon, Volume2Icon, WavesIcon, WindIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -7,15 +7,26 @@ import { Hint } from "@/components/video-assets/hint"
 import { ToolCard, ToolPanelFrame } from "@/components/video-editor/tool-panel-frame"
 import { useEditorRuntime, useEditorSelector, type EditorClip, type EditorTrack } from "@/components/video-editor/editor-store"
 import { clipSteadyKey, retrySteadyCopy, useSteadyCopies } from "@/components/video-editor/steady-copy-store"
-import { startWalkScans, useReviewRows, type FileScan } from "@/components/video-editor/use-review-rows"
-import { useWalkEditSettings } from "@/components/video-editor/use-walk-edit-settings"
+import { fileIsScanning, startWalkScans, useReviewRows, type FileScan } from "@/components/video-editor/use-review-rows"
+import { saveFinderLevel, useWalkEditSettings } from "@/components/video-editor/use-walk-edit-settings"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { COVER_NO_ROOM, layCover, nextCover } from "@/lib/video/cover-music"
-import { countKinds, LOWERED_VOLUME, REVIEW_KIND_LABELS, rowsToCheck, toCheckWords, type ReviewKind, type ReviewRow } from "@/lib/video/review-list"
+import {
+  countKinds,
+  LOWERED_VOLUME,
+  REVIEW_KIND_LABELS,
+  rowsToCheck,
+  toCheckWords,
+  WINDY_FIX_STRENGTH,
+  type ReviewKind,
+  type ReviewRow,
+} from "@/lib/video/review-list"
+import { CHOICES_COUNTED, levelOffer } from "@/lib/video/review-marks"
 import { asSentence } from "@/lib/video/as-sentence"
 import { sourceMsAt } from "@/lib/video/clip-playback"
 import { formatClock } from "@/lib/video/timeline-utils"
+import type { FinderId } from "@/lib/video/walk-edit-settings"
 import type { SteadyCopyState } from "@/lib/api/video/steady-copies"
 
 /** The dot beside each kind. Music, Loud and Shaky are Tyler's picture of 19 Dec 2026. */
@@ -28,6 +39,7 @@ const KIND_DOTS: Record<ReviewKind, string> = {
   shaky: "bg-violet-600",
   blurry: "bg-teal-500",
   music: "bg-blue-600",
+  windy: "bg-cyan-500",
   marked: "bg-foreground",
 }
 
@@ -43,6 +55,8 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
   const markOpen = useEditorSelector((state) => state.markStartMs !== null)
   const { rows, files } = useReviewRows()
   const settings = useWalkEditSettings()
+  const choices = useEditorSelector((state) => state.reviewChoices)
+  const offer = levelOffer(choices, settings)
   const toCheck = rowsToCheck(rows).length
   const kinds = countKinds(rows)
   const [picked, setPicked] = React.useState<ReviewKind | null>(null)
@@ -65,13 +79,28 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
       type: "REVIEW_CUT",
       stretches: [{ startMs: row.startMs, endMs: row.endMs }],
       markIds: row.markId ? [row.markId] : [],
+      kind: foundKind(row),
     })
   }
   function keep(row: ReviewRow) {
     if (store.refuseIfLocked()) return
-    dispatch({ type: "REVIEW_KEEP", keys: row.markId ? [] : [row.key], markIds: row.markId ? [row.markId] : [] })
+    // One he fixed first was worth finding, so its Keep says nothing against the finder.
+    const fixed = row.lowered || row.covered || row.steadied
+    dispatch({ type: "REVIEW_KEEP", keys: row.markId ? [] : [row.key], markIds: row.markId ? [row.markId] : [], kind: fixed ? undefined : foundKind(row) })
   }
-  function change(row: ReviewRow, patch: { volume?: number; steady?: boolean }) {
+  async function listFewer({ kind, level }: NonNullable<typeof offer>) {
+    if (store.refuseIfLocked()) return
+    try {
+      await saveFinderLevel(kind, level)
+      dispatch({ type: "REVIEW_CHOICES_CLEAR", kind })
+    } catch (error) {
+      showErrorToast(error instanceof Error ? error.message : "The level could not be changed.")
+    }
+  }
+  function notNow(kind: FinderId) {
+    if (!store.refuseIfLocked()) dispatch({ type: "REVIEW_CHOICES_CLEAR", kind })
+  }
+  function change(row: ReviewRow, patch: { volume?: number; steady?: boolean; wind?: typeof WINDY_FIX_STRENGTH }) {
     if (!row.clipId || store.refuseIfLocked()) return
     dispatch({ type: "REVIEW_PATCH", clipId: row.clipId, startMs: row.startMs, endMs: row.endMs, patch })
   }
@@ -111,6 +140,23 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
             ) : null}
             <ScanStatus files={files} />
             <SteadyStatus clips={steadied} states={steadyStates} listed={new Set(rows.flatMap((row) => (row.steadied && row.clipId ? [row.clipId] : [])))} />
+            {offer ? (
+              <div className="grid gap-2" role="status">
+                <p className="text-sm">
+                  You kept {offer.keeps} of the last {CHOICES_COUNTED} {REVIEW_KIND_LABELS[offer.kind]} finds.{" "}
+                  <span className="text-muted-foreground">This changes {REVIEW_KIND_LABELS[offer.kind]} for every video.</span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => void listFewer(offer)}>
+                    {/* From Finds more, one level nearer is Medium, not the worst alone. */}
+                    {offer.level === "low" ? "List only the worst" : "List fewer"}
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => notNow(offer.kind)}>
+                    Not now
+                  </Button>
+                </div>
+              </div>
+            ) : null}
             {rows.length ? (
               <>
                 <div role="group" aria-label="Which kinds" className="flex flex-wrap gap-2">
@@ -139,6 +185,8 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
                       // A cover plays at its footage's level, so lowered music goes back to full volume first.
                       onCover={row.kind === "music" && row.clipId && !row.lowered ? () => cover(row) : undefined}
                       onSteady={row.kind === "shaky" && row.clipId ? () => change(row, { steady: row.steadied ? undefined : true }) : undefined}
+                      // Lower wind noise at Medium on this stretch alone (Tyler, 23 Dec 2026: "Lower wind, Medium").
+                      onWind={row.kind === "windy" && row.clipId ? () => change(row, { wind: row.lowered ? undefined : WINDY_FIX_STRENGTH }) : undefined}
                     />
                   ))}
                 </ul>
@@ -152,6 +200,11 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
   )
 }
 
+/** The finder that found a row; none for a stretch marked by hand. */
+function foundKind(row: ReviewRow): FinderId | undefined {
+  return row.kind === "marked" ? undefined : row.kind
+}
+
 function emptyWords(files: FileScan[]) {
   if (!files.length) return "Nothing to trim: there is no footage on the timeline."
   if (files.some((file) => file.state?.status === "ready")) return "Nothing found. Every stretch was cut, kept, or looked fine."
@@ -161,12 +214,12 @@ function emptyWords(files: FileScan[]) {
 /** Which footage files are scanned, being scanned, not scanned, or failed, with Scan and Try again. */
 function ScanStatus({ files }: { files: FileScan[] }) {
   const unscanned = files.filter((file) => file.state?.status === "none")
-  const scanning = files.filter((file) => file.state?.status === "scanning")
+  const scanning = files.filter(fileIsScanning)
   const failed = files.filter((file) => file.state?.status === "failed")
   // Scanned before the Music finder, with sound to listen to (Features/08 Part 5): only a new scan finds music.
   const musicOn = useWalkEditSettings().finders.music.on
   const beforeMusic = musicOn
-    ? files.filter((file) => file.state?.status === "ready" && file.state.metrics.loud.length > 0 && !file.state.metrics.tone)
+    ? files.filter((file) => file.state?.status === "ready" && !file.state.again && file.state.metrics.loud.length > 0 && !file.state.metrics.tone)
     : []
   const start = (mediaIds: string[], retry: boolean, music = false) =>
     startWalkScans(mediaIds, retry, music).catch((error: unknown) =>
@@ -303,6 +356,7 @@ function ReviewRowItem({
   onLower,
   onCover,
   onSteady,
+  onWind,
 }: {
   row: ReviewRow
   /** Where the row's steadied copy stands, with Steady on. */
@@ -314,6 +368,7 @@ function ReviewRowItem({
   onLower?: () => void
   onCover?: () => void
   onSteady?: () => void
+  onWind?: () => void
 }) {
   const label = REVIEW_KIND_LABELS[row.kind]
   const seconds = Math.max(1, Math.round((row.endMs - row.startMs) / 1000))
@@ -334,7 +389,7 @@ function ReviewRowItem({
             <span aria-hidden className={cn("size-2 shrink-0 rounded-full", KIND_DOTS[row.kind])} />
             {label}
             {row.covered ? <Badge variant="outline">Covered</Badge> : null}
-            {row.lowered ? <Badge variant="outline">Lowered</Badge> : null}
+            {row.lowered ? <Badge variant="outline">{row.kind === "windy" ? "Wind lowered" : "Lowered"}</Badge> : null}
             {steady ? (
               <Badge variant="outline" role="status" className="px-1.5 @[19rem]/review:px-2">
                 {/* No room for the spinner beside the word in a narrow panel. */}
@@ -363,6 +418,9 @@ function ReviewRowItem({
         ) : null}
         {onSteady ? (
           <RowAction name={row.steadied ? "Turn Steady off" : "Steady"} where={where} icon={row.steadied ? <RotateCcw /> : <WavesIcon />} onClick={onSteady} />
+        ) : null}
+        {onWind ? (
+          <RowAction name={row.lowered ? "Wind back" : "Lower wind"} where={where} icon={row.lowered ? <RotateCcw /> : <WindIcon />} onClick={onWind} />
         ) : null}
         <RowAction name="Keep" where={where} icon={<CheckIcon />} onClick={onKeep} />
       </div>

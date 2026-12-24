@@ -21,6 +21,8 @@ const SCAN_POLL_MS = 5_000
 const NOT_SCANNED_POLL_MS = 20_000
 const scans = new Map<string, WalkScanState>()
 const asking = new Set<string>()
+/** Files already asked to be scanned again for the Windy finder, so one that comes back without its numbers is not asked for ever. */
+const askedForWind = new Set<string>()
 const listeners = new Set<() => void>()
 let version = 0
 let pollTimer: number | null = null
@@ -53,18 +55,43 @@ async function ask(mediaIds: string[]) {
   schedulePoll()
 }
 
-function waiting(status: WalkScanState["status"]) {
-  return [...scans].filter(([, state]) => state.status === status).map(([id]) => id)
+/** Being scanned: for the first time, or again with the last scan's numbers still listed. */
+function isScanning(state: WalkScanState | undefined) {
+  return state?.status === "scanning" || (state?.status === "ready" && !!state.again)
+}
+
+function waiting(match: (state: WalkScanState) => boolean) {
+  return [...scans].filter(([, state]) => match(state)).map(([id]) => id)
 }
 
 function schedulePoll() {
   if (pollTimer !== null || listeners.size === 0) return
-  const delay = waiting("scanning").length ? SCAN_POLL_MS : waiting("none").length ? NOT_SCANNED_POLL_MS : null
+  const scanning = waiting(isScanning)
+  const unscanned = waiting((state) => state.status === "none")
+  const delay = scanning.length ? SCAN_POLL_MS : unscanned.length ? NOT_SCANNED_POLL_MS : null
   if (delay === null) return
   pollTimer = window.setTimeout(() => {
     pollTimer = null
-    void ask([...waiting("scanning"), ...waiting("none")])
+    void ask([...scanning, ...unscanned])
   }, delay)
+}
+
+/**
+ * Files with sound scanned before the Windy finder (Features/15 Part 1) are
+ * scanned again by themselves, once each. Their last scan stays listed until
+ * the new one lands, and Windy lists nothing for them until then.
+ */
+function scanAgainForWind(mediaIds: string[]) {
+  const wanted = mediaIds.filter((id) => {
+    const state = scans.get(id)
+    return state?.status === "ready" && !state.again && state.metrics.loud.length > 0 && !state.metrics.low && !askedForWind.has(id)
+  })
+  if (!wanted.length) return
+  for (const id of wanted) askedForWind.add(id)
+  void requestWalkScans(wanted, { wind: true })
+    .then(() => ask(wanted))
+    // Not asked: the next open of Trim clips asks again.
+    .catch(() => wanted.forEach((id) => askedForWind.delete(id)))
 }
 
 /**
@@ -73,10 +100,13 @@ function schedulePoll() {
  */
 export async function startWalkScans(mediaIds: string[], retry = false, music = false) {
   const before = new Map(mediaIds.map((id) => [id, scans.get(id)]))
-  for (const id of mediaIds) scans.set(id, { status: "scanning" })
+  for (const [id, state] of before) {
+    // A file scanned once keeps its rows while it is scanned again.
+    scans.set(id, state?.status === "ready" ? { ...state, again: true } : { status: "scanning" })
+  }
   changed()
   try {
-    await requestWalkScans(mediaIds, retry, music)
+    await requestWalkScans(mediaIds, { retry, music })
   } catch (error) {
     for (const [id, state] of before) {
       if (state) scans.set(id, state)
@@ -90,6 +120,11 @@ export async function startWalkScans(mediaIds: string[], retry = false, music = 
 }
 
 export type FileScan = { mediaId: string; name: string; state: WalkScanState | undefined }
+
+/** Whether a file's scan is under way, for the list's "Scanning" line. */
+export function fileIsScanning(file: FileScan) {
+  return isScanning(file.state)
+}
 
 /** Every footage file on the timeline, with where its scan stands, and the rows. */
 export function useReviewRows(): { rows: ReviewRow[]; files: FileScan[] } {
@@ -117,6 +152,13 @@ export function useReviewRows(): { rows: ReviewRow[]; files: FileScan[] } {
     // Only a new file on the timeline asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+
+  const windOn = settings.finders.windy.on
+  React.useEffect(() => {
+    if (windOn) scanAgainForWind([...footage.keys()])
+    // A new file, or a scan that just landed, is looked at again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, seen, windOn])
 
   return React.useMemo(() => {
     void seen

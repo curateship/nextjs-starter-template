@@ -54,6 +54,21 @@ function pictureLayer(extra: Partial<ThumbnailPicture>): ThumbnailPicture {
 }
 
 describe("words in a box that hugs them", () => {
+  it("fits an emoji in the box and draws it in its colours", async () => {
+    const roomy = { ...newTextLayer("wide", []), text: "RAIN 🔥" }
+    const hugged = fittedWords(roomy, "wide")
+    expect(hugged.width).toBeGreaterThan(fittedWords({ ...roomy, text: "RAIN" }, "wide").width)
+    const image = await draw({ shape: "wide", backgroundColor: "#000000", layers: [hugged] })
+    let orange = 0
+    for (let x = 0; x < image.info.width; x += 2) {
+      for (let y = 0; y < image.info.height; y += 2) {
+        const { r, g, b } = pixel(image, x, y)
+        if (r > 220 && g > 80 && g < 180 && b < 80) orange += 1
+      }
+    }
+    expect(orange).toBeGreaterThan(100)
+  })
+
   it.each(TEXT_FONTS.map((font) => font.id))("draws the same as in a roomy box, nothing wrapped or cut off: %s", async (fontId) => {
     // The tail of a "g" and the dots of an "Ü" reach past a line's own height in the tall faces.
     const roomy = { ...newTextLayer("wide", []), fontId, text: "BIG Ügly jogs", x: 0.05, y: 0.3 }

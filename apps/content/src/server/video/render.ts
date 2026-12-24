@@ -111,6 +111,7 @@ import {
   isBlurClip,
 } from "@/lib/video/blur"
 import { soundRecipe, soundRecipeFilter } from "@/lib/video/voice-clean"
+import { hasEmoji, splitEmoji } from "@/lib/video/emoji-words"
 import { requireTextFont } from "@/lib/video/text-fonts"
 import {
   TEXT_LINE_HEIGHT,
@@ -155,6 +156,7 @@ import {
   requireStockSoundFile,
   STOCK_SOUND_MISSING_MESSAGE,
 } from "@/server/video/stock-sound-files"
+import { emojiSvgPart } from "@/server/video/emoji-drawings"
 import {
   FONT_MISSING_MESSAGE,
   requireTextFontFiles,
@@ -1868,28 +1870,57 @@ function textSvgPart(
   // word times are matched to them.
   const litColor = captionWordHighlight(clip)?.color ?? ""
   const litFill = litWord >= 0 && HEX_COLOR.test(litColor) ? litColor : null
-  let wordIndex = 0
-  const drawLine = (line: string) => {
-    if (!litFill) return escapeXml(line) || " "
-    return (
-      line
-        .split(/(\s+)/)
-        .map((part) => {
-          if (!part || /^\s+$/.test(part)) return escapeXml(part)
-          const lit = wordIndex === litWord
-          wordIndex += 1
-          return lit
-            ? `<tspan fill="${litFill}">${escapeXml(part)}</tspan>`
-            : escapeXml(part)
-        })
-        .join("") || " "
-    )
+  let wordIndex = -1
+  // Letters and emoji with no space between them are one word.
+  let inWord = false
+  const enterWord = () => {
+    if (!inWord) wordIndex += 1
+    inWord = true
+  }
+  const drawWords = (words: string) => {
+    if (!litFill) return escapeXml(words)
+    return words
+      .split(/(\s+)/)
+      .map((part) => {
+        if (!part) return ""
+        if (/^\s+$/.test(part)) {
+          inWord = false
+          return escapeXml(part)
+        }
+        enterWord()
+        return wordIndex === litWord
+          ? `<tspan fill="${litFill}">${escapeXml(part)}</tspan>`
+          : escapeXml(part)
+      })
+      .join("")
   }
 
   let maxLineWidth = 0
+  const emoji: string[] = []
   const spans = lines.map((line, index) => {
-    maxLineWidth = Math.max(maxLineWidth, measure(line))
-    return `<tspan x="${centerX.toFixed(1)}" y="${(firstBaseline + index * lineHeight).toFixed(1)}">${drawLine(line)}</tspan>`
+    const lineWidth = measure(line)
+    maxLineWidth = Math.max(maxLineWidth, lineWidth)
+    const baseline = firstBaseline + index * lineHeight
+    inWord = false
+    if (!hasEmoji(line)) {
+      return `<tspan x="${centerX.toFixed(1)}" y="${baseline.toFixed(1)}">${drawWords(line) || " "}</tspan>`
+    }
+    // A line with an emoji is placed piece by piece from its left edge, each emoji a picture in its square.
+    let x = centerX - lineWidth / 2
+    return splitEmoji(line)
+      .map((part) => {
+        const left = x
+        x += measure(part.text)
+        if (part.emoji) {
+          enterWord()
+          emoji.push(emojiSvgPart(part.text, left, baseline, fontSize))
+          return ""
+        }
+        // A piece is drawn without the spaces at its ends, which only move where it starts.
+        const space = part.text.slice(0, part.text.length - part.text.trimStart().length)
+        return `<tspan text-anchor="start" x="${(left + measure(space)).toFixed(1)}" y="${baseline.toFixed(1)}">${drawWords(part.text).trim()}</tspan>`
+      })
+      .join("")
   })
 
   const highlight = boxed ? clip.highlightColor! : null
@@ -1923,8 +1954,13 @@ function textSvgPart(
     : ""
   const closeGroup = entering ? "</g>" : ""
 
+  const words = (filter: string) =>
+    `<text${filter} text-anchor="middle" font-family="${font.svgFamily}" font-weight="${font.weight}" font-size="${fontSize}" fill="${color}"${outline}>${spans.join("")}</text>`
+  // Emoji share the words' shadow and take no outline, as on the page.
+  const drawn = emoji.length ? `<g${textFilter}>${words("")}${emoji.join("")}</g>` : words(textFilter)
+
   return `${openGroup}${highlightRect}
-  <text${textFilter} text-anchor="middle" font-family="${font.svgFamily}" font-weight="${font.weight}" font-size="${fontSize}" fill="${color}"${outline}>${spans.join("")}</text>${closeGroup}`
+  ${drawn}${closeGroup}`
 }
 
 /**

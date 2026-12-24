@@ -68,6 +68,20 @@ Anton. Geist Mono is drawn at Medium (500), the weight the design used.
   0.60 → 0.68 for small letters and capitals alike, because every letter in it
   is the same width.
 
+## The emoji sets and their licences
+
+None of the faces has colour emoji. An emoji inside words is a small picture
+from one of two open sets ([stickers.md](stickers.md), "Emoji inside words").
+
+| Set | What it draws | Licence |
+| --- | --- | --- |
+| Noto Emoji, by Google (`@iconify-json/noto` 1.2.10) | Every emoji but flags of places | Apache License 2.0 |
+| flag-icons, by Panayiotis Lipiridis (`@iconify-json/flag` 1.2.18) | Country flags, and England, Scotland and Wales | MIT |
+
+Both licences allow using, changing and selling work made with the pictures.
+The sets stay on the server. A page is only handed the pictures its words use,
+a few KB each; the heaviest flag is about 250 KB.
+
 ## Where to pick one
 
 - A text clip in the video editor: the Font dropdown in the clip's "The words"

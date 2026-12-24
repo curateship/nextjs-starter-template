@@ -4,7 +4,7 @@ import { LEFT_OF_CUT } from "./clip-fades"
 import type { ProjectTimeline } from "./timeline-schema"
 import { MIN_CLIP_MS } from "./timeline-utils"
 import type { ReviewMark } from "./review-marks"
-import type { FinderId, WalkEditSettings } from "./walk-edit-settings"
+import { FINDER_LEVELS, type FinderId, type WalkEditSettings } from "./walk-edit-settings"
 import { findStretches } from "./walk-finders"
 import type { WalkScanMetrics } from "./walk-scan"
 
@@ -31,7 +31,7 @@ export type ReviewRow = {
   markId?: string
   /** Music with street sound over it already (cover-music.ts). */
   covered?: boolean
-  /** A loud burst or music Lower has turned down. */
+  /** A loud burst or music Lower has turned down, or a windy stretch with Lower wind noise on. */
   lowered?: boolean
   /** Shake on footage with Steady on. Its copy may still be being made. */
   steadied?: boolean
@@ -50,6 +50,7 @@ export const REVIEW_KIND_LABELS: Record<ReviewKind, string> = {
   shaky: "Shaky",
   blurry: "Blurry",
   music: "Music",
+  windy: "Windy",
   marked: "Marked",
 }
 
@@ -67,7 +68,7 @@ export function rowsToCheck(rows: ReviewRow[]) {
 }
 
 /** The order the list's kind buttons stand in, so a cut never moves them about. */
-const KIND_ORDER: ReviewKind[] = ["music", "loud", "shaky", "still", "fumble", "dark", "bright", "blurry", "marked"]
+const KIND_ORDER: ReviewKind[] = ["music", "loud", "windy", "shaky", "still", "fumble", "dark", "bright", "blurry", "marked"]
 
 /** The kinds these rows hold, with how many of each. */
 export function countKinds(rows: ReviewRow[]): [ReviewKind, number][] {
@@ -79,8 +80,57 @@ export function findKey(mediaId: string, kind: FinderId, fromMs: number) {
   return `${mediaId}:${kind}:${Math.round(fromMs)}`
 }
 
+/** The finds of one scan by the settings they were worked out with: the list asks again on every edit of the lanes. */
+const foundBefore = new WeakMap<WalkScanMetrics, Map<string, ReturnType<typeof findStretches>>>()
+
+function findsWith(scan: WalkScanMetrics, settings: WalkEditSettings) {
+  const bySettings = foundBefore.get(scan) ?? new Map<string, ReturnType<typeof findStretches>>()
+  foundBefore.set(scan, bySettings)
+  const key = JSON.stringify([settings.finders, settings.stillSeconds, settings.musicSeconds])
+  let finds = bySettings.get(key)
+  if (!finds) bySettings.set(key, (finds = findStretches(scan, settings)))
+  return finds
+}
+
+/**
+ * The finds not kept yet. A find's key holds where it starts, and a stricter
+ * level starts the same shake a little later, so a kept find is looked up at
+ * every level of its finder: one mostly inside a kept stretch is kept too.
+ */
+function findsNotKept(mediaId: string, scan: WalkScanMetrics, settings: WalkEditSettings, kept: ReadonlySet<string>) {
+  const keptRanges = new Map<FinderId, { fromMs: number; toMs: number }[]>()
+  const rangesOf = (kind: FinderId) => {
+    let ranges = keptRanges.get(kind)
+    if (!ranges) {
+      const anyKept = [...kept].some((key) => key.startsWith(`${mediaId}:${kind}:`))
+      ranges = !anyKept
+        ? []
+        : FINDER_LEVELS.flatMap((level) =>
+            findsWith(scan, { ...settings, finders: { ...settings.finders, [kind]: { ...settings.finders[kind], level } } })
+          ).filter((find) => find.kind === kind && kept.has(findKey(mediaId, kind, find.fromMs)))
+      keptRanges.set(kind, ranges)
+    }
+    return ranges
+  }
+  return findsWith(scan, settings).filter(
+    (find) =>
+      !kept.has(findKey(mediaId, find.kind, find.fromMs)) &&
+      !rangesOf(find.kind).some((range) => Math.min(range.toMs, find.toMs) - Math.max(range.fromMs, find.fromMs) > (find.toMs - find.fromMs) / 2)
+  )
+}
+
 /** The shortest piece of a find worth a row: a sliver left by a cut is not. */
 const SHORTEST_ROW_MS = 300
+
+/** The strength Lower wind sets on a windy stretch (Tyler, 23 Dec 2026: "Lower wind, Medium"). */
+export const WINDY_FIX_STRENGTH = "medium"
+
+/**
+ * How far a clip may reach past a windy find, in milliseconds of the file,
+ * and still be the piece Lower wind split off for it: a scan step, since a
+ * sliver too short to be a clip stays joined to the piece.
+ */
+const WIND_PIECE_SLACK_MS = 500
 
 /**
  * Every row for these lanes: the finds of each scanned file, placed where the
@@ -108,12 +158,15 @@ export function reviewRows({
       if (!clip.mediaId || !isFootageClip(clip, track)) continue
       const scan = scans.get(clip.mediaId)
       if (!scan) continue
-      if (!findsOf.has(clip.mediaId)) findsOf.set(clip.mediaId, findStretches(scan, settings))
+      if (!findsOf.has(clip.mediaId)) findsOf.set(clip.mediaId, findsNotKept(clip.mediaId, scan, settings, keptSet))
       const fileFrom = clip.trimStartMs
       const fileTo = sourceEndMs(clip)
       for (const find of findsOf.get(clip.mediaId)!) {
         const key = findKey(clip.mediaId, find.kind, find.fromMs)
-        if (keptSet.has(key)) continue
+        // Wind lowered on the piece split off for this stretch keeps its row. A clip whose wind was lowered as a
+        // whole, in its Sound card, has dealt with its wind already and lists none.
+        const windLowered = find.kind === "windy" && !!clip.wind
+        if (windLowered && (find.fromMs > fileFrom + WIND_PIECE_SLACK_MS || find.toMs < fileTo - WIND_PIECE_SLACK_MS)) continue
         const from = Math.max(find.fromMs, fileFrom)
         const to = Math.min(find.toMs, fileTo)
         if (to - from <= 0) continue
@@ -122,7 +175,7 @@ export function reviewRows({
         if (endMs - startMs < SHORTEST_ROW_MS) continue
         const covered = find.kind === "music" && covers.some((cover) => cover.startMs < endMs && cover.startMs + cover.durationMs > startMs)
         // Silent footage is muted or covered, not lowered.
-        const lowered = (find.kind === "loud" || find.kind === "music") && !!clip.volume && clip.volume <= LOWERED_VOLUME
+        const lowered = windLowered || ((find.kind === "loud" || find.kind === "music") && !!clip.volume && clip.volume <= LOWERED_VOLUME)
         const steadied = find.kind === "shaky" && !!clip.steady
         rows.push({
           key,
@@ -145,7 +198,8 @@ export function reviewRows({
 
 /**
  * One clip's stretch of the timeline split off and changed, as Lower (a loud
- * burst, quieter) and Steady (shake, its steadied copy) do: the clip is cut
+ * burst, quieter), Lower wind (a windy stretch, its rumble taken down) and
+ * Steady (shake, its steadied copy) do: the clip is cut
  * where the stretch starts and ends, and only the middle piece takes the
  * change. The same lanes come back when the clip is not there or the stretch
  * misses it.

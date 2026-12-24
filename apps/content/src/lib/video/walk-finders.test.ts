@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest"
 import { DEFAULT_WALK_EDIT_SETTINGS } from "@/lib/video/walk-edit-settings"
 import { findStretches } from "@/lib/video/walk-finders"
 import { createToneMeter } from "@/lib/video/music-tone"
-import { createFrameMeter, createSoundMeter, SCAN_FPS, SCAN_HEIGHT, SCAN_SOUND_RATE, SCAN_STEP_MS, SCAN_WIDTH, type WalkScanMetrics } from "@/lib/video/walk-scan"
+import { createFrameMeter, createLowMeter, createSoundMeter, SCAN_FPS, SCAN_HEIGHT, SCAN_SOUND_RATE, SCAN_STEP_MS, SCAN_WIDTH, type WalkScanMetrics } from "@/lib/video/walk-scan"
 
 const kinds = (scan: WalkScanMetrics, settings = DEFAULT_WALK_EDIT_SETTINGS) =>
   findStretches(scan, settings).map((find) => [find.kind, find.fromMs, find.toMs])
@@ -23,6 +23,71 @@ const scanOf = (parts: Partial<WalkScanMetrics> & { length: number }): WalkScanM
   jolt: parts.jolt ?? flat(parts.length, 5),
   loud: parts.loud ?? flat(parts.length, -30),
   tone: parts.tone ?? flat(parts.length, 8),
+  ...(parts.low ? { low: parts.low } : {}),
+})
+
+/** 16-bit sound from a sample maker, as ffmpeg hands it over, read into a scan's loudness and low share. */
+function heard(seconds: number, sample: (time: number) => number) {
+  const bytes = new Uint8Array(seconds * SCAN_SOUND_RATE * 2)
+  const view = new DataView(bytes.buffer)
+  for (let index = 0; index < seconds * SCAN_SOUND_RATE; index++) {
+    view.setInt16(index * 2, Math.max(-32768, Math.min(32767, Math.round(sample(index / SCAN_SOUND_RATE) * 32767))), true)
+  }
+  const loud = createSoundMeter()
+  const low = createLowMeter()
+  // In odd-sized pieces, as a pipe gives them.
+  for (let at = 0; at < bytes.length; at += 1_001) {
+    loud.push(bytes.subarray(at, at + 1_001))
+    low.push(bytes.subarray(at, at + 1_001))
+  }
+  return { loud: loud.finish(), low: low.finish() }
+}
+
+const voice = (time: number) => 0.05 * Math.sin(2 * Math.PI * 300 * time)
+const rumble = (time: number) => 0.4 * (Math.sin(2 * Math.PI * 40 * time) + 0.6 * Math.sin(2 * Math.PI * 85 * time))
+const onlyWindy = (scan: WalkScanMetrics, settings = DEFAULT_WALK_EDIT_SETTINGS) => kinds(scan, settings).filter(([kind]) => kind === "windy")
+
+describe("the Windy finder", () => {
+  it("finds rumble under a tone, where it is, and not the tone alone", () => {
+    const sound = heard(60, (time) => voice(time) + (time >= 20 && time < 29 ? rumble(time) : 0))
+    expect(sound.low).toHaveLength(sound.loud.length)
+    // The tone by itself has next to nothing under 150 cycles; the gust is nearly all of the sound.
+    expect(sound.low[10]).toBeLessThan(5)
+    expect(sound.low[45]).toBeGreaterThan(90)
+    const found = onlyWindy(scanOf({ length: 120, ...sound }))
+    expect(found).toHaveLength(1)
+    expect(Math.abs(Number(found[0][1]) - 20_000)).toBeLessThanOrEqual(500)
+    expect(Math.abs(Number(found[0][2]) - 29_000)).toBeLessThanOrEqual(500)
+    expect(onlyWindy(scanOf({ length: 120, ...heard(60, voice) }))).toEqual([])
+  })
+
+  it("lists a gust that is also a loud burst once, as Windy", () => {
+    const sound = heard(60, (time) => voice(time) + (time >= 20 && time < 29 ? rumble(time) : 0))
+    const all = kinds(scanOf({ length: 120, ...sound }))
+    expect(all.map(([kind]) => kind)).toEqual(["windy"])
+    // With Windy switched off the burst is a Loud row, as before.
+    const off = { ...DEFAULT_WALK_EDIT_SETTINGS, finders: { ...DEFAULT_WALK_EDIT_SETTINGS.finders, windy: { on: false, level: "medium" as const } } }
+    expect(kinds(scanOf({ length: 120, ...sound }), off).map(([kind]) => kind)).toEqual(["loud"])
+  })
+
+  it("lists none on a walk that is windy from end to end", () => {
+    expect(onlyWindy(scanOf({ length: 120, ...heard(60, (time) => voice(time) + rumble(time)) }))).toEqual([])
+  })
+
+  it("lists none for a file with no sound, or one scanned before the finder, and breaks nothing", () => {
+    expect(kinds(scanOf({ length: 120, loud: [], tone: [], low: [] }))).toEqual([])
+    const before = scanOf({ length: 120, ...heard(60, (time) => voice(time) + (time >= 20 && time < 29 ? rumble(time) : 0)) })
+    delete before.low
+    expect(kinds(before).map(([kind]) => kind)).toEqual(["loud"])
+  })
+
+  it("finds more at Finds more than at Only the worst", () => {
+    // A breeze: the rumble is 8 dB over the walk's usual, which only Finds more lists.
+    const sound = heard(60, (time) => voice(time) + 0.07 * rumble(time) * (time >= 20 && time < 29 ? 2.5 : 1))
+    const at = (level: "low" | "medium" | "high") =>
+      onlyWindy(scanOf({ length: 120, ...sound }), { ...DEFAULT_WALK_EDIT_SETTINGS, finders: { ...DEFAULT_WALK_EDIT_SETTINGS.finders, windy: { on: true, level } } }).length
+    expect([at("low"), at("medium"), at("high")]).toEqual([0, 0, 1])
+  })
 })
 
 describe("the walk finders", () => {
@@ -112,11 +177,13 @@ describe.skipIf(!hasFfmpeg)("scanning a real file", () => {
       for (let at = 0; at < picture.stdout.length; at += 7_001) frames.push(picture.stdout.subarray(at, at + 7_001))
       const soundMeter = createSoundMeter()
       const toneMeter = createToneMeter()
+      const lowMeter = createLowMeter()
       for (let at = 0; at < sound.stdout.length; at += 3_333) {
         soundMeter.push(sound.stdout.subarray(at, at + 3_333))
         toneMeter.push(sound.stdout.subarray(at, at + 3_333))
+        lowMeter.push(sound.stdout.subarray(at, at + 3_333))
       }
-      const scan: WalkScanMetrics = { stepMs: SCAN_STEP_MS, ...frames.finish(), loud: soundMeter.finish(), tone: toneMeter.finish() }
+      const scan: WalkScanMetrics = { stepMs: SCAN_STEP_MS, ...frames.finish(), loud: soundMeter.finish(), tone: toneMeter.finish(), low: lowMeter.finish() }
       // The worker's own reader gives the same numbers from the same file.
       const { scanFile } = await import("@/server/video/walk-scan")
       expect(await scanFile(file, true)).toEqual(scan)

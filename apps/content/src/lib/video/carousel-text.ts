@@ -3,6 +3,7 @@ import type {
   CarouselTextMarkStyle,
   CarouselWordsItem,
 } from "@/lib/video/carousel-schema"
+import { splitEmoji, widthWithEmoji } from "@/lib/video/emoji-words"
 
 /**
  * How carousel words are laid out: where lines break, which words are bold
@@ -109,15 +110,16 @@ export type MeasureWords = (words: string) => number
 
 /** A guess at width from the face's average letter: letters × size × ratio. */
 export function byLetterCount(fontSize: number, letterWidth: number): MeasureWords {
-  return (words) => words.length * fontSize * letterWidth
+  return (words) => widthWithEmoji(words, fontSize, (letters) => letters.length * fontSize * letterWidth)
 }
 
 /**
  * The lines the export draws, as runs. Spaces between words collapse to one
  * and each paragraph starts a new line. A line takes words while `measure`
  * says they still fit `width`, and a word wider than a line is cut where it
- * stops fitting. A space between two words keeps a highlight only when both
- * sides have it.
+ * stops fitting. A line may also break on either side of an emoji, as the
+ * browser breaks beside a picture, and an emoji is never cut. A space between
+ * two words keeps a highlight only when both sides have it.
  */
 export function wrapCarouselRuns(
   text: string,
@@ -129,10 +131,15 @@ export function wrapCarouselRuns(
   const lines: TextRun[][] = []
   let offset = 0
   for (const paragraph of text.split("\n")) {
-    const words = [...paragraph.matchAll(/\S+/g)].map((match) => ({
-      text: match[0],
-      start: offset + (match.index ?? 0),
-    }))
+    const words = [...paragraph.matchAll(/\S+/g)].flatMap((match) => {
+      let start = offset + match.index
+      return splitEmoji(match[0]).map((part, index) => {
+        // `joined`: no space before it, because an emoji touches the word.
+        const word = { ...part, start, joined: index > 0 }
+        start += part.text.length
+        return word
+      })
+    })
     offset += paragraph.length + 1
     if (!words.length) {
       lines.push([])
@@ -141,8 +148,8 @@ export function wrapCarouselRuns(
     // Long words are cut into pieces that each fill a line, at least one
     // letter each.
     const pieces = words.flatMap((word) => {
-      if (fits(word.text)) return [{ ...word, whole: true }]
-      const cut: { text: string; start: number; whole: boolean }[] = []
+      if (word.emoji || fits(word.text)) return [{ ...word, whole: true }]
+      const cut: (typeof word & { whole: boolean })[] = []
       let from = 0
       while (from < word.text.length) {
         let to = from + 1
@@ -150,6 +157,7 @@ export function wrapCarouselRuns(
           to += 1
         }
         cut.push({
+          ...word,
           text: word.text.slice(from, to),
           start: word.start + from,
           whole: false,
@@ -170,8 +178,8 @@ export function wrapCarouselRuns(
         flush()
         continue
       }
-      const joined = [...line, piece].map((word) => word.text).join(" ")
-      if (line.length && !fits(joined)) flush()
+      const withPiece = [...line, piece].map((word, index) => (index && !word.joined ? ` ${word.text}` : word.text)).join("")
+      if (line.length && !fits(withPiece)) flush()
       line.push(piece)
     }
     if (line.length) flush()
@@ -180,12 +188,12 @@ export function wrapCarouselRuns(
 }
 
 function lineRuns(
-  words: { text: string; start: number }[],
+  words: { text: string; start: number; joined: boolean }[],
   marks: readonly CarouselTextMark[]
 ) {
   const runs: TextRun[] = []
   words.forEach((word, index) => {
-    if (index > 0) {
+    if (index > 0 && !word.joined) {
       const before = styleAt(marks, word.start - 1)
       const after = styleAt(marks, word.start)
       pushRun(runs, {

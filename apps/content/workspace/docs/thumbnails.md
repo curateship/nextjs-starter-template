@@ -303,9 +303,9 @@ snapping and tilting are under [The board's tools](#the-boards-tools).
   words such as "fire", "money" or "shock" (`emoji-list.ts`). An emoji
   pasted into the search box is added as it is. An emoji is drawn
   by the browser's own emoji font onto a 512-pixel square and kept in the
-  library as a picture. The download's drawing has no colour emoji font
-  ([stickers.md](stickers.md) says why), so a picture is the only way an emoji
-  comes out the way it looks on the board.
+  library as a picture, so it can be moved and sized like any other. An emoji
+  typed inside a words layer is drawn from an open set instead, the same on the
+  board and in the download ([stickers.md](stickers.md), "Emoji inside words").
 - **Shapes:** Arrow, Circle, Box, Underline, Red cross and Tick. Arrows and
   circles are drawn with the same sums as the editor's shapes
   ([shapes.md](shapes.md)). Box, Underline, Red cross and Tick are lines

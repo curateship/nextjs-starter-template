@@ -37,6 +37,21 @@ carousel has none (Tyler, 4 Nov 2026: "Video only").
 - **Link in bio.** A white pill with a link symbol and editable words, at most
   24 letters, and an arrow pointing down or up.
 
+## Turn on CC
+
+The fourth tile under Social lays a text, not a sticker: "Turn on CC
+(subtitles) for the stories along the way". Subtitles only show for viewers
+who switch CC on, and this tells them to (`src/lib/video/turn-on-cc.ts`).
+
+- **Where it lands:** at the playhead (Tyler, 23 Dec 2026: "At the playhead"),
+  on the highest lane with room for it over the footage, or a new lane on top.
+- **How it looks:** white Inter 48 with a black outline, top middle, 5 seconds,
+  as the walking-tour skill lays it. After that it is an ordinary text clip.
+- **One a video:** a second click adds nothing and picks the one there. A text
+  clip whose words hold "Turn on CC" counts, whatever it is called.
+- **The Export window** says when a wide video with subtitles has none
+  ([review-list.md](review-list.md)).
+
 ## Name and picture
 
 A new sticker starts with your profile's name and picture (Tyler, 4 Nov 2026:
@@ -77,6 +92,10 @@ arrival, where it shows it arrived too: Pop starts a sticker 35% bigger, and
 a new sticker lands with the playhead on its first frame, so letting go of it
 used to make it jump bigger (Tyler, 20 Dec 2026: "keep expanding if I
 unselect it"). The arrival plays when the video plays (`socialPreviewMs`).
+
+**Emoji in a social sticker's words do not export yet.** They come out as a
+white "NO GLYPH" box, because the fix for a text clip's words
+([stickers.md](stickers.md), "Emoji inside words") does not reach these.
 
 ## Where it lives
 

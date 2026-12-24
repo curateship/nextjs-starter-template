@@ -61,6 +61,7 @@ import type { ToolsView } from "@/components/video-editor/studio-tools-panel"
 import { CaptionSampleContext, useCaptionSampleValue } from "@/components/video-editor/caption-sample"
 import { ExportPopover } from "@/components/video-editor/export-popover"
 import { ExportChecks } from "@/components/video-editor/export-checks"
+import { TURN_ON_CC_START_MS } from "@/lib/video/turn-on-cc"
 import { WordsToAvoidUnder } from "@/components/video-editor/words-to-avoid-note"
 import { useProjectExports } from "@/components/video-editor/use-project-exports"
 import { useMainThumbnailPicture } from "@/components/video-editor/use-main-thumbnail-picture"
@@ -850,6 +851,11 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
                   if (left) showErrorToast(left)
                 }}
                 onSeek={(ms) => clock.seek(ms)}
+                onAddTurnOnCc={() => {
+                  if (store.refuseIfLocked()) return
+                  dispatch({ type: "ADD_TURN_ON_CC", atMs: TURN_ON_CC_START_MS })
+                  clock.seek(TURN_ON_CC_START_MS)
+                }}
                 onOpenReview={() => {
                   setExportOpen(false)
                   onOpenReview()

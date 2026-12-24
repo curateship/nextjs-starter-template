@@ -52,10 +52,12 @@ list and places a sticker as a layer (see
 
 ## What lands on the frame
 
-- **An emoji** becomes an ordinary text clip, exactly as the built-in ones
-  always have: size 90, white, in the middle of the frame, three seconds long.
-  An emoji you added arrives the same size as a built-in one. It can be
-  dragged, resized and recoloured like any text.
+- **An emoji** becomes a picture clip in the middle of the frame, three seconds
+  long, as big as emoji stickers have always arrived. The browser draws it on a
+  512-pixel square and keeps it in your library (`src/lib/video/emoji-picture.ts`),
+  so the export shows the emoji the editor shows. The same emoji uses the
+  picture kept the first time. Its first use takes a moment, with a spinner on
+  the tile. In the carousel editor an emoji is still a text layer.
 - **A picture** becomes an ordinary picture clip, three seconds long, at 30% of
   the frame's size, in the middle. On a tall 9:16 project a square logo arrives
   324 pixels across out of 1080. It can be dragged on the preview, and resized
@@ -66,6 +68,49 @@ list and places a sticker as a layer (see
   such lane, a new one is added at the top. The Elements panel's Big Title, Bold
   Caption and Subtitle land the same way. Before this, all of them could land
   on a new lane at the bottom, underneath the footage, and be hidden behind it.
+
+## Emoji inside words
+
+An emoji typed inside a text clip's words, a carousel's or a thumbnail's is
+drawn as a small picture, in the editor and in the export alike. Before
+23 Dec 2026 the export drew each one as a white "NO GLYPH" box.
+
+- **Two open sets:** Google's Noto Emoji for everything but flags, and
+  flag-icons for country flags, which Noto's set leaves out (Tyler, 23 Dec
+  2026: "Download it" and "Add it"). Their licences are in
+  [text-fonts.md](text-fonts.md). They are the packages `@iconify-json/noto` and
+  `@iconify-json/flag`, 30 MB on the server together.
+- **They don't look like a Mac's emoji.** Every viewer sees the same picture,
+  the one in the export. A family is a grey and black drawing in Noto's
+  set, not coloured faces. An emoji sticker keeps the Mac's look, because it is a
+  picture the browser drew.
+- **Why pictures and not a font:** the export's drawing tool (resvg) can't draw
+  a colour emoji font. Tried with the Mac's own on 23 Dec 2026, it drew boxes
+  and blanks.
+- **Size:** an emoji's square is 1.2 times the letters' size and reaches a
+  quarter of that size under the line they stand on. It never makes a line
+  taller. The export measures the same square, so a line breaks at the
+  same word in both.
+- **Looks:** an emoji has the words' shadow, and no outline and no colour of
+  its own from the words. Letter spacing isn't added after it.
+- **Where a line may break:** a video keeps an emoji on the line of the word it
+  touches. A carousel and a thumbnail may break on either side of it, and never
+  inside one.
+- **What stays a letter:** ♥ ❤ ☀ ⚠, the arrows Inter has, ™, © and ® typed
+  without their colour marker are drawn by the face, in the words' colour, as
+  they always were. A sign no face has, such as ✔ or ☎, becomes a picture.
+- **While the pictures load** the browser's own emoji stands in the same
+  square, so nothing moves when they land. The Words box you type in always
+  shows the Mac's emoji.
+- **Two flags have no picture:** Sark, and Ceuta and Melilla, leave a gap, in
+  the preview as in the export.
+- **An emoji sticker put on a video before 23 Dec 2026** is a text clip of one
+  emoji, so it exports this way too. Nothing was converted.
+- **Subtitles are left alone.** YouTube draws them.
+- **The code:** which characters are emoji and the size of their square,
+  `src/lib/video/emoji-words.ts`; the pictures,
+  `src/server/video/emoji-drawings.ts`; the page's side,
+  `src/components/video-editor/emoji-words.tsx`.
 
 ## When a picture sticker's file is deleted
 
@@ -81,12 +126,10 @@ list and places a sticker as a layer (see
 
 ## Known limits
 
-- **Emoji do not export yet.** The export draws text with one font, Inter
-  (`src/server/assets/Inter-SemiBold.ttf`), and Inter has no emoji. Every
-  emoji sticker, built-in ones included, comes out of an export as a white
-  "NO GLYPH" box. The preview looks right because the browser uses the
-  computer's own emoji. Fixing it means adding an emoji font to the export
-  server, which has not been decided.
+- **An emoji in a social sticker's words does not export.** A comment reply, a
+  Subscribe button's name and a link tag are drawn on their own
+  ([social-stickers.md](social-stickers.md)), so a 🔥 in one shows in the
+  editor and comes out as a white "NO GLYPH" box.
 - **The play button covers the middle of the preview.** While paused, a 60px
   play button sits over the centre of the frame, which is exactly where a new
   sticker lands. The sticker is there, blurred underneath the button. Grab it

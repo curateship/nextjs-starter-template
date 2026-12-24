@@ -201,7 +201,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   playhead, zoom, scroll, clips picked and Media pick you left it at, kept in
   the browser and on the server, and what it does not survive.
 - [stickers.md](stickers.md) — the Elements panel's stickers: each person's own
-  emoji and pictures, where the list is stored, where a sticker lands, and
+  emoji and pictures, where the list is stored, where a sticker lands, how an
+  emoji inside words is drawn in the editor and the export, and
   what happens to a project whose picture sticker's file is deleted.
 - [text-fonts.md](text-fonts.md) — the eight faces video text, captions,
   carousel slides and thumbnail words can be drawn in, their licences, how the preview and the export stay

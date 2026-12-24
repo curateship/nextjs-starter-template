@@ -8,8 +8,8 @@ import { z } from "zod"
  * included, so removing one of the eight sticks the same way removing an added
  * one does.
  *
- * An emoji sticker lands as an ordinary text clip. A picture sticker lands as
- * an ordinary picture clip at `STICKER_PICTURE_SCALE` of the frame (see
+ * An emoji sticker lands as a picture clip of the emoji (emoji-picture.ts), a
+ * picture sticker as one at `STICKER_PICTURE_SCALE` of the frame (see
  * clip-size.ts), so both can be moved, resized and deleted like anything else.
  */
 
@@ -36,8 +36,8 @@ export const BUILT_IN_STICKERS: StickerEntry[] = [
 /** Far more than fits on screen without scrolling, and a ceiling on the row. */
 export const MAX_STICKERS = 60
 
-// The size every emoji sticker has always arrived at, and where: the middle of
-// the frame. A text clip's size is in the 1080-tall design space.
+// The size every emoji sticker has always arrived at, as a text clip's size in
+// the 1080-tall design space. Its picture is drawn to match.
 export const EMOJI_STICKER_FONT_SIZE = 90
 
 export const STICKER_NOT_EMOJI_MESSAGE = "Type one emoji to add it as a sticker."

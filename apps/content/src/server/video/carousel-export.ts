@@ -24,11 +24,13 @@ import {
   wrapCarouselRuns,
   type TextRun,
 } from "@/lib/video/carousel-text"
+import { splitEmoji } from "@/lib/video/emoji-words"
 import { requireTextFont } from "@/lib/video/text-fonts"
 import { db, type CustomShellDb } from "@/server/db"
 import { IMAGE_TYPES } from "@/server/media/library"
 import { getFromR2 } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
+import { emojiSvgPart } from "@/server/video/emoji-drawings"
 import { requireTextFontFiles } from "@/server/video/text-font-files"
 import {
   escapeXml,
@@ -248,6 +250,7 @@ function wordsLayer(
   const boxes: string[] = []
   const outlined: string[] = []
   const filled: string[] = []
+  const emoji: string[] = []
   lines.forEach((runs, lineIndex) => {
     const words = runs.map((run) => run.text).join("")
     const lineWidth = measureAdvance(words, font, fontSize, spacing)
@@ -263,14 +266,18 @@ function wordsLayer(
     const spans: { run: TextRun; x: number }[] = []
     for (const run of runs) {
       const x = left + measureAdvance(before, font, fontSize, spacing)
-      before += run.text
+      for (const part of splitEmoji(run.text)) {
+        const at = left + measureAdvance(before, font, fontSize, spacing)
+        before += part.text
+        if (part.emoji) emoji.push(emojiSvgPart(part.text, at, baseline, fontSize))
+        else spans.push({ run: { ...run, text: part.text }, x: at })
+      }
       if (run.highlight) {
         const end = left + measureAdvance(before, font, fontSize, spacing)
         boxes.push(
           `<rect x="${x - spread}" y="${baseline - font.ascent * fontSize - spread}" width="${end - x + spread * 2}" height="${(font.ascent + font.descent) * fontSize + spread * 2}" fill="${highlight ?? DEFAULT_HIGHLIGHT_COLOR}"/>`
         )
       }
-      spans.push({ run, x })
     }
     for (const { run, x } of spans) {
       const words = escapeXml(run.text)
@@ -297,8 +304,8 @@ function wordsLayer(
   const outlineText = outline
     ? `<text ${textAttributes} fill="${item.outlineColor}" stroke="${item.outlineColor}" stroke-linejoin="round">${outlined.join("")}</text>`
     : ""
-  const letters = `${outlineText}<text ${textAttributes} fill="${item.color}">${filled.join("")}</text>`
-  // Bottom first: the layer's box, the highlights, the outline, the letters.
+  const letters = `${outlineText}<text ${textAttributes} fill="${item.color}">${filled.join("")}</text>${emoji.join("")}`
+  // Bottom first: the layer's box, the highlights, the outline, the letters and emoji.
   if (!cutWords) return `${background}${boxes.join("")}${letters}`
   // Words past the layer are cut, as on the canvas, but an outline or a bold
   // line round letters at its edge reaches past it by half its width, and the

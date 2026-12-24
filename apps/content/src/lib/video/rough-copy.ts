@@ -6,6 +6,14 @@
  */
 export const ROUGH_COPY_MARK = "/rough-"
 
+/** Where every smooth copy is stored, the rough ones among them. */
+const COPY_FOLDER = "/video/proxies/"
+
+/** Whether a clip plays its file's smooth copy, rather than the original or a rough copy. */
+export function isSmoothCopyUrl(url: string | null | undefined): boolean {
+  return Boolean(url && url.includes(COPY_FOLDER) && !isRoughCopyUrl(url))
+}
+
 export function isRoughCopyUrl(url: string | null | undefined): boolean {
   return Boolean(url && url.includes(ROUGH_COPY_MARK))
 }

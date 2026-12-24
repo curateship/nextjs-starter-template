@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { createInitialEditorState, editorReducer, type EditorClip } from "@/components/video-editor/editor-store"
-import { countKinds, findKey, patchClipStretch, reviewRows } from "@/lib/video/review-list"
+import { countKinds, findKey, patchClipStretch, reviewRows, rowsToCheck } from "@/lib/video/review-list"
 import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 import { DEFAULT_WALK_EDIT_SETTINGS } from "@/lib/video/walk-edit-settings"
 import type { WalkScanMetrics } from "@/lib/video/walk-scan"
@@ -72,6 +72,60 @@ describe("the Review list", () => {
     expect(state.reviewKept).toEqual([])
     state = editorReducer(state, { type: "UNDO" })
     expect(state.tracks[0].clips).toHaveLength(1)
+  })
+
+  it("lowers the wind on a windy stretch alone, keeps its row as Wind lowered, and takes it back", () => {
+    // 120 seconds of file, a gust from 20 to 30 seconds: rumble 20 dB up and nearly all of the sound.
+    const windy = scan()
+    windy.bright = windy.bright.map(() => 120)
+    windy.low = windy.loud.map((_, step) => (step >= 40 && step < 60 ? 95 : 20))
+    windy.loud = windy.loud.map((_, step) => (step >= 40 && step < 60 ? -15 : -30))
+    const scanned = new Map([["walk", windy]])
+    const rowsOf = (tracks: Track[]) => reviewRows({ tracks, scans: scanned, settings: DEFAULT_WALK_EDIT_SETTINGS, marks: [], kept: [] })
+    const tracks = footage([video("a", 0, 60_000, 0)])
+    expect(rowsOf(tracks).map((row) => [row.kind, row.startMs, row.endMs, row.lowered])).toEqual([["windy", 20_000, 30_000, undefined]])
+    expect(rowsToCheck(rowsOf(tracks))).toHaveLength(1)
+
+    let state = createInitialEditorState({ aspect: "16:9", tracks })
+    state = editorReducer(state, { type: "REVIEW_PATCH", clipId: "a", startMs: 20_000, endMs: 30_000, patch: { wind: "medium" } })
+    expect(state.tracks[0].clips.map((clip) => [clip.startMs, clip.durationMs, clip.wind])).toEqual([
+      [0, 20_000, undefined],
+      [20_000, 10_000, "medium"],
+      [30_000, 30_000, undefined],
+    ])
+    // The row stays, marked, and is no longer one to check. Only Cut and Keep take it away.
+    const fixed = rowsOf(state.tracks)
+    expect(fixed.map((row) => [row.kind, row.startMs, row.endMs, row.lowered])).toEqual([["windy", 20_000, 30_000, true]])
+    expect(rowsToCheck(fixed)).toEqual([])
+
+    // Wind back: the piece plays as recorded again.
+    const back = editorReducer(state, { type: "REVIEW_PATCH", clipId: fixed[0].clipId!, startMs: 20_000, endMs: 30_000, patch: { wind: undefined } })
+    expect(back.tracks[0].clips.map((clip) => clip.wind)).toEqual([undefined, undefined, undefined])
+    expect(rowsOf(back.tracks).map((row) => row.lowered)).toEqual([undefined])
+
+    // One Undo step.
+    state = editorReducer(state, { type: "UNDO" })
+    expect(state.tracks[0].clips).toHaveLength(1)
+
+    // A clip whose wind was lowered as a whole, in its Sound card, lists no Windy row.
+    expect(rowsOf(footage([{ ...video("a", 0, 60_000, 0), wind: "strong" }]))).toEqual([])
+  })
+
+  it("keeps a kept shake off the list when the level is made stricter, though it then starts later", () => {
+    // Shake that builds: over Medium's line from 20 to 30 seconds, over Only the worst's from 23 to 29.
+    const shaky = scan()
+    shaky.bright = shaky.bright.map(() => 120)
+    shaky.jolt = shaky.jolt.map((_, step) => (step >= 46 && step < 58 ? 60 : step >= 40 && step < 60 ? 18 : 5))
+    const scanned = new Map([["walk", shaky]])
+    const tracks = footage([video("a", 0, 60_000, 0)])
+    const at = (level: "low" | "medium", kept: string[]) =>
+      reviewRows({ tracks, scans: scanned, settings: { ...DEFAULT_WALK_EDIT_SETTINGS, finders: { ...DEFAULT_WALK_EDIT_SETTINGS.finders, shaky: { on: true, level } } }, marks: [], kept })
+    const [medium] = at("medium", [])
+    const [worst] = at("low", [])
+    expect(medium.kind).toBe("shaky")
+    expect(worst.startMs).toBeGreaterThan(medium.startMs)
+    expect(at("low", [medium.key])).toEqual([])
+    expect(at("medium", [medium.key])).toEqual([])
   })
 
   it("cuts every ticked stretch at once and closes the gaps, as one Undo step", () => {

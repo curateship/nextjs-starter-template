@@ -21,6 +21,7 @@ The finders' finds, from a free check of the picture and the sound with no AI
 | Shaky | The camera jolts, not the steady bounce of walking. |
 | Blurry | Far softer than usual and not a fumble or dark: rain on the lens, lost focus. |
 | Music | Music in the footage's own sound: a shop's speaker, a busker. Music can get a video claimed on YouTube. As long as the Shortest music setting or longer. |
+| Windy | Wind rumbling in the microphone, well above the walk's usual rumble. |
 | Marked | A stretch marked with I and O. |
 
 Every finder judges against the walk's own usual, its middle value, so a night
@@ -65,6 +66,10 @@ identical "Cut" buttons.
   The row stays, marked Covered, until Keep, and its button is then **Try
   another cover**, which picks a different stretch
   ([cover-music.md](cover-music.md)).
+- **Lower wind** (Windy only) splits the stretch off and sets Lower wind noise
+  to Medium on that piece alone (Tyler, 23 Dec 2026: "Lower wind, Medium";
+  [lower-wind-noise.md](lower-wind-noise.md)). The row then says Wind lowered
+  and the button is **Wind back**, which plays the piece as recorded.
 - **Steady** (Shaky only) splits the stretch off and turns Steady on for that
   piece ([steady-shaky-footage.md](steady-shaky-footage.md)). The row says
   Steadying, with "Plays as shot until ready", then Steadied once the copy is
@@ -128,6 +133,40 @@ setting shows at once with no new scan.
 - **A Scan press that never reached the server** puts each file back as it
   was, so Scan or Try again shows beside the error rather than "Scanning".
 
+- **Scanned again:** the last scan's rows stay listed while a file is scanned
+  again, and stay if the new scan fails.
+
+## How Windy hears wind
+
+- **What it measures:** how much of each half second's sound sits under 150
+  cycles a second, where wind rumbles (`low` in `src/lib/video/walk-scan.ts`).
+- **What is listed:** a second or more where that rumble is well above the
+  walk's usual and is most of the sound. A walk that is windy from end to end
+  lists none.
+- **A gust is one row.** A loud burst that is also windy is listed as Windy
+  only. With Windy switched off it is a Loud row.
+- **A clip whose wind is already lowered** in its Sound card lists none.
+- **Files scanned before 23 Dec 2026** have no such number. Opening the video
+  scans them again with no click, and Windy lists nothing for them until then.
+- **Only tried on made-up sound.** Traffic rumble may read as wind on a real
+  street, so the level may need moving.
+
+## The offer of a stricter level
+
+When 8 of the last 10 finds of one kind on a video were kept (Tyler, 23 Dec
+2026: "Kept 8 of 10"), a line over the list says "You kept 8 of the last 10
+Shaky finds. This changes Shaky for every video."
+
+- **List only the worst** moves that finder one level stricter in Walk editing.
+  From "Finds more" the next level is Medium, so the button says **List fewer**.
+- **Not now** puts it off until ten more finds of that kind are decided.
+- **What counts:** each Cut and Keep on a found row (`review.choices` in the
+  timeline). Marked rows don't count. Nor does a Keep on a row fixed first
+  with Lower, Lower wind, Cover or Steady, because that find was worth listing.
+- **It never offers the other way,** to find more.
+- **A find kept before the change stays off the list,** though a stricter
+  level starts the same stretch a little later.
+
 ## How Music hears music
 
 Music is the one finder that listens for something other than loudness
@@ -175,7 +214,7 @@ The stretches not cut or kept yet are counted in one wording everywhere:
 "19 to check" on the Trim clips tile, in the panel's heading, and in the
 Export window's "Before you export" (Tyler, 9 Dec 2026, picked from "to
 check", "to decide" and "not checked"; `toCheckWords` in
-`src/lib/video/review-list.ts`). A row covered, lowered or steadied is not counted.
+`src/lib/video/review-list.ts`). A row covered, lowered (wind included) or steadied is not counted.
 - **One scan per file,** so a second clip of the same file costs nothing.
 
 ## Settings
@@ -194,6 +233,11 @@ heading, so a warning is never out of sight behind the Export button (Tyler,
 still starts in the name box. It says "5 to check" while
 the list has rows not cut or kept, with **Open Trim clips**, which opens Tools on
 the list. The export can still go ahead.
+
+It also says "No Turn on CC text. Viewers only see your subtitles with CC on."
+on a wide video that has subtitles and no such text (Tyler, 23 Dec 2026: "Wide
+videos only"). **Add it** lays the text at 1.5 seconds and picks it
+([social-stickers.md](social-stickers.md)).
 
 ## Known limits
 

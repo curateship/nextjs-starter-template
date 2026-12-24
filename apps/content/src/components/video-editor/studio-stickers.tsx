@@ -42,8 +42,8 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 import { STICKER_PICTURE_SCALE } from "@/lib/video/clip-size"
+import { emojiPictureScale, keepEmojiPicture } from "@/lib/video/emoji-picture"
 import {
-  EMOJI_STICKER_FONT_SIZE,
   readEmoji,
   STICKER_NOT_EMOJI_MESSAGE,
 } from "@/lib/video/stickers"
@@ -59,45 +59,39 @@ import { GREY_TILE_BUTTON } from "@/components/video-editor/grey-tile"
  * The stickers in the Elements panel (Text in the carousel editor): the person's own list, one press from the
  * frame, with a field to add an emoji and a picker for a picture.
  *
- * An emoji lands exactly as the built-in ones always have, as a text clip in
- * the middle of the frame. A picture lands as a picture clip at 30% of the
- * frame, which the preview lets you drag and the inspector lets you resize.
+ * An emoji lands in the middle of the frame as a picture clip drawn by the
+ * browser (emoji-picture.ts), so the export shows it too. A picture lands at
+ * 30% of the frame. The preview lets you drag both, and the inspector resize them.
  * The list rules are in src/lib/video/stickers.ts.
  */
 export function StickerShelf(adding: StickerAddingProps) {
-  const { dispatch, clock } = useEditorRuntime()
+  const { store, dispatch, clock } = useEditorRuntime()
 
-  function place(sticker: Sticker) {
-    dispatch({
-      type: "ADD_OVERLAY",
-      clip:
-        sticker.kind === "emoji"
-          ? {
-              id: editorId(),
-              kind: "text",
-              name: "Text",
-              text: sticker.emoji,
-              fontId: "inter",
-              fontSize: EMOJI_STICKER_FONT_SIZE,
-              color: "#ffffff",
-              y: 0.5,
-              trimStartMs: 0,
-              startMs: 0,
-              durationMs: DEFAULT_TEXT_DURATION_MS,
-            }
-          : {
-              id: editorId(),
-              kind: "image",
-              name: sticker.name,
-              mediaId: sticker.mediaId,
-              url: sticker.url,
-              scale: STICKER_PICTURE_SCALE,
-              trimStartMs: 0,
-              startMs: 0,
-              durationMs: DEFAULT_TEXT_DURATION_MS,
-            },
-      atMs: clock.getTime(),
-    })
+  async function place(sticker: Sticker) {
+    if (store.refuseIfLocked()) return
+    // Where the playhead is at the click, not once a first use of the emoji has been kept.
+    const atMs = clock.getTime()
+    const [across, down] = store.getSnapshot().state.aspect.split(":").map(Number)
+    try {
+      const picture = sticker.kind === "emoji" ? await keepEmojiPicture(sticker.emoji) : sticker
+      dispatch({
+        type: "ADD_OVERLAY",
+        clip: {
+          id: editorId(),
+          kind: "image",
+          name: sticker.kind === "emoji" ? sticker.emoji : sticker.name,
+          mediaId: picture.mediaId,
+          url: picture.url,
+          scale: sticker.kind === "emoji" ? emojiPictureScale(across / down) : STICKER_PICTURE_SCALE,
+          trimStartMs: 0,
+          startMs: 0,
+          durationMs: DEFAULT_TEXT_DURATION_MS,
+        },
+        atMs,
+      })
+    } catch (error) {
+      showErrorToast(error instanceof Error ? error.message : "The sticker could not be added.")
+    }
   }
 
   return <StickerList grey onPlace={place} {...adding} />
@@ -153,12 +147,23 @@ export function StickerList({
 }: StickerAddingProps & {
   /** Grey tiles straight on the panel, four a row, as the Elements panel's others; else white ones on a grey card. */
   grey?: boolean
-  onPlace: (sticker: Sticker) => void
+  /** What a press does. One that takes a moment shows a spinner on its tile. */
+  onPlace: (sticker: Sticker) => void | Promise<void>
 }) {
   const [stickers, setStickers] = React.useState<Sticker[] | null>(null)
   const [loadFailed, setLoadFailed] = React.useState(false)
   const [refresh, setRefresh] = React.useState(0)
   const [removing, setRemoving] = React.useState<string | null>(null)
+  const [placing, setPlacing] = React.useState<string | null>(null)
+
+  async function place(sticker: Sticker) {
+    setPlacing(stickerKey(sticker))
+    try {
+      await onPlace(sticker)
+    } finally {
+      setPlacing(null)
+    }
+  }
 
   React.useEffect(() => {
     let active = true
@@ -226,9 +231,14 @@ export function StickerList({
                 )}
                 style={grey ? undefined : { background: "var(--background)" }}
                 aria-label={`Add ${label}`}
-                onClick={() => onPlace(sticker)}
+                aria-busy={placing === key}
+                onClick={() => {
+                  if (!placing) void place(sticker)
+                }}
               >
-                {sticker.kind === "emoji" ? (
+                {placing === key ? (
+                  <Loader2Icon className="size-4 motion-safe:animate-spin" aria-hidden />
+                ) : sticker.kind === "emoji" ? (
                   sticker.emoji
                 ) : (
                   <img

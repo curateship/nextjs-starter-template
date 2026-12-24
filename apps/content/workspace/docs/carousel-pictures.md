@@ -133,6 +133,7 @@ The code is `searchPexelsPhotos` and `downloadPexelsPhoto` in
 
 The Text panel's stickers are your own list, the same one the video editor
 uses (see [stickers.md](stickers.md)). An emoji lands as a text layer, as the
-fixed eight always did. A picture sticker lands as a picture a third of the
+fixed eight always did, and is drawn as a picture from an open set on the canvas
+and in the export (stickers.md, "Emoji inside words"). A picture sticker lands as a picture a third of the
 slide wide, in the middle. Adding or removing a sticker in either editor
 changes the list in both.

@@ -50,8 +50,10 @@ import type { ProgressBar } from "@/lib/video/progress-bar"
 import type { RenderFrameRate } from "@/lib/video/render"
 import type { Subtitle } from "@/lib/video/subtitles"
 import { subtitlesFollowEdit } from "@/lib/video/subtitle-follow"
-import { markBetween, savedReview, type ReviewMark } from "@/lib/video/review-marks"
+import type { FinderId } from "@/lib/video/walk-edit-settings"
+import { markBetween, savedReview, withChoice, withoutChoices, type ReviewChoices, type ReviewMark } from "@/lib/video/review-marks"
 import { layCover, withoutCover, type CoveredStretch, type CoverPiece } from "@/lib/video/cover-music"
+import { findTurnOnCc, newTurnOnCcClip } from "@/lib/video/turn-on-cc"
 import { patchClipStretch } from "@/lib/video/review-list"
 import {
   MAX_TIMELINE_TRACKS,
@@ -108,6 +110,7 @@ export type EditorState = {
   // follows the clips under it as a subtitle does.
   marks: ReviewMark[]
   reviewKept: string[]
+  reviewChoices: ReviewChoices
   // Where I was pressed, while its O is still to come. Not saved and not
   // undone: it is a mark being made.
   markStartMs: number | null
@@ -128,6 +131,7 @@ export type EditorHistoryEntry = {
   subtitles: Subtitle[]
   marks: ReviewMark[]
   reviewKept: string[]
+  reviewChoices: ReviewChoices
 }
 
 export type EditorAction =
@@ -313,11 +317,15 @@ export type EditorAction =
   | { type: "MARK_CANCEL" }
   // The Review list: stretches of the timeline cut and their gaps closed, and
   // finds kept or marks taken away. Each press is one Undo step.
-  | { type: "REVIEW_CUT"; stretches: { startMs: number; endMs: number }[]; markIds?: string[] }
-  | { type: "REVIEW_KEEP"; keys: string[]; markIds: string[] }
+  | { type: "REVIEW_CUT"; stretches: { startMs: number; endMs: number }[]; markIds?: string[]; kind?: FinderId }
+  /** The "Turn on CC" text at this moment, or the one already on the video picked (turn-on-cc.ts). */
+  | { type: "ADD_TURN_ON_CC"; atMs: number }
+  | { type: "REVIEW_KEEP"; keys: string[]; markIds: string[]; kind?: FinderId }
+  /** The offer of a stricter level was taken or put off, so that kind's count starts again. */
+  | { type: "REVIEW_CHOICES_CLEAR"; kind: FinderId }
   // Lower (a loud burst) and Steady (shake), on or off: the find's stretch
   // split off its clip and changed. The find stays listed until Keep or Cut.
-  | { type: "REVIEW_PATCH"; clipId: string; startMs: number; endMs: number; patch: { volume?: number; steady?: boolean } }
+  | { type: "REVIEW_PATCH"; clipId: string; startMs: number; endMs: number; patch: { volume?: number; steady?: boolean; wind?: "medium" } }
   // Cover (a Music row): the stretch silenced, and street sound laid over it
   // in place of any cover it already had (cover-music.ts).
   | ({ type: "REVIEW_COVER"; pieces: CoverPiece[] } & CoveredStretch)
@@ -384,6 +392,7 @@ export function createInitialEditorState(
     subtitlesBefore: null,
     marks: timeline?.review?.marks ?? [],
     reviewKept: timeline?.review?.kept ?? [],
+    reviewChoices: timeline?.review?.choices ?? {},
     markStartMs: null,
     copiedLook: null,
     cutMode: false,
@@ -642,6 +651,7 @@ function historyEntry(state: EditorState): EditorHistoryEntry {
     subtitles: state.subtitlesBefore ?? state.subtitles,
     marks: state.marks,
     reviewKept: state.reviewKept,
+    reviewChoices: state.reviewChoices,
   }
 }
 
@@ -1128,6 +1138,13 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
 
     case "ADD_OVERLAY":
       return placeOverlay(state, action.clip, action.atMs)
+
+    case "ADD_TURN_ON_CC": {
+      // One a video: a second click picks the text already there, and is not an edit.
+      const there = findTurnOnCc(state.tracks)
+      if (there) return state.selectedClipId === there.id ? state : { ...state, selectedClipId: there.id, selectedClipIds: [there.id] }
+      return placeOverlay(state, newTurnOnCcClip(editorId()), action.atMs)
+    }
 
     case "ADD_OVERLAY_WITH_SOUND": {
       const placed = placeOverlay(state, action.clip, action.atMs)
@@ -1831,6 +1848,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       return {
         ...pushUndo(state, tracks),
         marks: gone.size ? state.marks.filter((mark) => !gone.has(mark.id)) : state.marks,
+        reviewChoices: withChoice(state.reviewChoices, action.kind, "c"),
         selectedClipId: null,
         selectedClipIds: [],
       }
@@ -1862,7 +1880,14 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         ...pushUndo(state, state.tracks),
         marks: state.marks.filter((mark) => !gone.has(mark.id)),
         reviewKept: [...state.reviewKept, ...keys],
+        reviewChoices: withChoice(state.reviewChoices, keys.length ? action.kind : undefined, "k"),
       }
+    }
+
+    case "REVIEW_CHOICES_CLEAR": {
+      // Not an edit. The steps Undo goes back to forget them too, or an Undo would bring the offer back.
+      const forget = <T extends { reviewChoices: ReviewChoices }>(entry: T): T => ({ ...entry, reviewChoices: withoutChoices(entry.reviewChoices, action.kind) })
+      return { ...forget(state), past: state.past.map(forget), future: state.future.map(forget) }
     }
 
     case "FIX_SPOKEN_WORDS": {
@@ -1935,6 +1960,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         subtitles: action.timeline.subtitles ?? [],
         marks: action.timeline.review?.marks ?? [],
         reviewKept: action.timeline.review?.kept ?? [],
+        reviewChoices: action.timeline.review?.choices ?? {},
         aspect: action.timeline.aspect,
         progressBar: action.timeline.progressBar ?? null,
         frameRate: action.timeline.frameRate ?? null,
@@ -1951,6 +1977,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         subtitles: previous.subtitles,
         marks: previous.marks,
         reviewKept: previous.reviewKept,
+        reviewChoices: previous.reviewChoices,
         past: state.past.slice(0, -1),
       }
     }
@@ -1964,6 +1991,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         subtitles: previous.subtitles,
         marks: previous.marks,
         reviewKept: previous.reviewKept,
+        reviewChoices: previous.reviewChoices,
         subtitlesBefore: null,
         past: state.past.slice(0, -1),
         future: [historyEntry(state), ...state.future],
@@ -1980,6 +2008,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         subtitles: next.subtitles,
         marks: next.marks,
         reviewKept: next.reviewKept,
+        reviewChoices: next.reviewChoices,
         subtitlesBefore: null,
         past: [...state.past, historyEntry(state)],
         future: state.future.slice(1),
@@ -2136,8 +2165,8 @@ type EditorContextValue = {
 
 /** The timeline as the editor holds it now, as it is saved. */
 export function timelineOf(store: EditorStore): ProjectTimeline {
-  const { tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept } = store.getSnapshot().state
-  const review = savedReview(marks, reviewKept)
+  const { tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept, reviewChoices } = store.getSnapshot().state
+  const review = savedReview(marks, reviewKept, reviewChoices)
   return {
     tracks,
     aspect,

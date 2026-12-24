@@ -28,7 +28,7 @@ export const NOTHING_ELSE_QUIET = "This is the only quiet stretch in this walk t
 export const FOOTAGE_MUTED = "This footage is muted, so there is no music to cover."
 export const COVER_NO_ROOM = `This video already has ${MAX_TIMELINE_TRACKS} tracks, the most it can hold. Delete an empty one, then press Cover again.`
 
-/** Kept clear either side of music and loud bursts, where either may still be heard. */
+/** Kept clear either side of music, loud bursts and wind, where either may still be heard. */
 const CLEAR_MS = 1_000
 /** How much of the walk either side of the music says how loud the street is there. */
 const STREET_MS = 10_000
@@ -59,7 +59,7 @@ function distance(range: Range, music: Range) {
 /**
  * Every way to cover `music`, a stretch of the file, with `spanMs` of its
  * quiet parts, closest first. Each is one stretch, or several joined when none
- * is long enough. Anything the Music and Loud finders see is left out, even
+ * is long enough. Anything the Music, Loud and Windy finders see is left out, even
  * with those finders switched off in Settings.
  */
 export function coverChoices(scan: WalkScanMetrics, settings: WalkEditSettings, music: Range, spanMs: number, overlapMs = FADE_MS): CoverPiece[][] {
@@ -67,8 +67,8 @@ export function coverChoices(scan: WalkScanMetrics, settings: WalkEditSettings, 
   const heard = findStretches(scan, {
     ...settings,
     musicSeconds: MIN_MUSIC_SECONDS,
-    finders: { ...settings.finders, music: { ...settings.finders.music, on: true }, loud: { ...settings.finders.loud, on: true } },
-  }).filter((find) => find.kind === "music" || find.kind === "loud")
+    finders: { ...settings.finders, music: { ...settings.finders.music, on: true }, loud: { ...settings.finders.loud, on: true }, windy: { ...settings.finders.windy, on: true } },
+  }).filter((find) => find.kind === "music" || find.kind === "loud" || find.kind === "windy")
   const unfit = [...heard, music]
   const quiet = loud.map((_, step) => !unfit.some((range) => step * stepMs < range.toMs + CLEAR_MS && (step + 1) * stepMs > range.fromMs - CLEAR_MS))
 

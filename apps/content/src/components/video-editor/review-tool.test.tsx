@@ -17,6 +17,8 @@ import { PlaybackClock } from "@/lib/video/playback-clock"
 const server = vi.hoisted(() => ({
   scans: {} as Record<string, unknown>,
   requestFails: false,
+  windAsked: [] as string[],
+  saved: null as unknown,
   steady: { status: "preparing" } as unknown,
 }))
 vi.mock("@/lib/api/video/walk-edit", () => ({
@@ -24,8 +26,12 @@ vi.mock("@/lib/api/video/walk-edit", () => ({
     const { DEFAULT_WALK_EDIT_SETTINGS } = await import("@/lib/video/walk-edit-settings")
     return DEFAULT_WALK_EDIT_SETTINGS
   },
+  saveWalkEditSettingsNow: async (settings: unknown) => {
+    server.saved = settings
+  },
   readWalkScans: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, server.scans[id] ?? { status: "none" }])),
-  requestWalkScans: async () => {
+  requestWalkScans: async (ids: string[], { wind = false } = {}) => {
+    if (wind) server.windAsked.push(...ids)
     if (server.requestFails) throw new Error("The scan could not be started.")
   },
 }))
@@ -53,8 +59,7 @@ const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve
 
 let files = 0
 /** Each test gets its own file, because the scans are kept for the whole page. */
-async function mount({ steady = false } = {}) {
-  const mediaId = `media-${++files}`
+async function mount({ steady = false, choices = {} as Record<string, string>, mediaId = `media-${++files}` } = {}) {
   const walk = {
     id: "walk",
     kind: "video",
@@ -68,7 +73,7 @@ async function mount({ steady = false } = {}) {
     ...(steady ? { steady: true } : {}),
   } as EditorClip
   const state = createInitialEditorState({ aspect: "16:9", tracks: [{ id: "lane", muted: false, clips: [walk] }] })
-  const store = createEditorStore({ ...state, marks: [{ id: "mark-1", startMs: 41_000, endMs: 47_000 }] }, "Walk")
+  const store = createEditorStore({ ...state, marks: [{ id: "mark-1", startMs: 41_000, endMs: 47_000 }], reviewChoices: choices }, "Walk")
   const clock = new PlaybackClock()
   clock.setDuration(60_000)
   const runtime = {
@@ -187,6 +192,56 @@ describe("Trim clips", () => {
     } finally {
       server.requestFails = false
     }
+  })
+
+  it("scans a file from before the Windy finder again by itself, once, and on the next open when that fails", async () => {
+    const flat = (value: number) => Array.from({ length: 120 }, () => value)
+    server.scans[`media-${files + 1}`] = {
+      status: "ready",
+      metrics: { stepMs: 500, bright: flat(120), sharp: flat(200), spread: flat(50), change: flat(80), jolt: flat(5), loud: flat(-30), tone: flat(0) },
+    }
+    server.requestFails = true
+    const { mediaId } = await mount()
+    await settle()
+    server.requestFails = false
+    const asked = () => server.windAsked.filter((id) => id === mediaId).length
+    expect(asked()).toBe(1)
+    for (const asks of [2, 2]) {
+      act(() => root!.unmount())
+      await mount({ mediaId })
+      await settle()
+      expect(asked()).toBe(asks)
+    }
+  })
+
+  it("lowers the wind on a Windy row, marks it, and takes it back", async () => {
+    const flat = (value: number) => Array.from({ length: 120 }, () => value)
+    const gust = (inside: number, outside: number) => flat(0).map((_, step) => (step >= 40 && step < 58 ? inside : outside))
+    server.scans[`media-${files + 1}`] = {
+      status: "ready",
+      metrics: { stepMs: 500, bright: flat(120), sharp: flat(200), spread: flat(50), change: flat(80), jolt: flat(5), loud: gust(-14, -30), low: gust(95, 20) },
+    }
+    await mount()
+    expect(document.body.textContent).toContain("2 to check")
+    await act(async () => button("Lower wind 0:20 to 0:29")!.click())
+    expect(document.body.textContent).toContain("Wind lowered")
+    expect(document.body.textContent).toContain("1 to check")
+    await act(async () => button("Wind back 0:20 to 0:29")!.click())
+    expect(document.body.textContent).not.toContain("Wind lowered")
+  })
+
+  it("offers a stricter level after 8 Keeps of 10, saves it for every video, and Not now puts it off", async () => {
+    await mount({ choices: { shaky: "kkkkkkkkcc" } })
+    expect(document.body.textContent).toContain("You kept 8 of the last 10 Shaky finds. This changes Shaky for every video.")
+    await act(async () => button("Not now")!.click())
+    expect(document.body.textContent).not.toContain("You kept")
+    expect(server.saved).toBeNull()
+    act(() => root?.unmount())
+    await mount({ choices: { shaky: "kkkkkkkkcc" } })
+    await act(async () => button("List only the worst")!.click())
+    await settle()
+    expect(server.saved).toMatchObject({ finders: { shaky: { on: true, level: "low" }, loud: { on: true, level: "medium" } } })
+    expect(document.body.textContent).not.toContain("You kept")
   })
 
   it("says why a file could not be scanned in a sentence of its own", async () => {

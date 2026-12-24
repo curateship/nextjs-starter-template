@@ -29,7 +29,11 @@ const SHORTEST_S: Record<Exclude<FinderId, "still" | "music">, number> = {
   bright: 2,
   shaky: 1.5,
   blurry: 2,
+  windy: 1,
 }
+
+/** Wind is listed only where the rumble under 150 cycles is at least this share of the sound, out of 100. */
+const WINDY_SHARE = 60
 
 function middle(values: number[]) {
   if (!values.length) return 0
@@ -118,11 +122,25 @@ export function findStretches(scan: WalkScanMetrics, settings: WalkEditSettings)
     )
     found.push(...runs(blurry, stepMs, SHORTEST_S.blurry, "blurry"))
   }
+  // A scan made before the Windy finder has no `low`, and lists none until it is made again.
+  const windy: WalkFind[] = []
+  const low = scan.low
+  if (on("windy") && low?.length && scan.loud.length) {
+    // How loud the rumble under 150 cycles is by itself: the loudness, less the rest of the sound's share.
+    const rumble = low.map((share, index) => (scan.loud[index] ?? -100) + 10 * Math.log10(Math.max(share, 1) / 100))
+    // Well above this walk's usual rumble, so a walk that is breezy all along is not all Windy.
+    const line = middle(rumble) + [15, 10, 6][level("windy")]
+    const share = smooth(low, 1)
+    windy.push(...runs(smooth(rumble, 1).map((value, index) => value > line && share[index] >= WINDY_SHARE), stepMs, SHORTEST_S.windy, "windy"))
+    found.push(...windy)
+  }
   if (on("loud") && scan.loud.length) {
     // Louder than the minute around it, so a busy street does not count.
     const around = rollingMiddle(scan.loud, Math.round(30_000 / stepMs))
     const over = [18, 14, 10][level("loud")]
-    found.push(...runs(scan.loud.map((value, index) => value > around[index] + over), stepMs, SHORTEST_S.loud, "loud"))
+    const loud = runs(scan.loud.map((value, index) => value > around[index] + over), stepMs, SHORTEST_S.loud, "loud")
+    // A gust is one row: where a loud burst is also windy it is listed as Windy only.
+    found.push(...loud.filter((burst) => !windy.some((gust) => gust.fromMs < burst.toMs && burst.fromMs < gust.toMs)))
   }
   if (on("music") && scan.tone?.length) {
     // Held notes for a second either side, well above this walk's usual and above a floor of its own, so a

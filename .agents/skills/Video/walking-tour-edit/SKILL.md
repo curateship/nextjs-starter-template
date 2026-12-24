@@ -221,8 +221,7 @@ Subtitles only show for viewers who turn on CC, so a text clip on the
 picture tells them to, right after the preview.
 
 - **Words:** "Turn on CC (subtitles) for the stories along the way", the
-  description's CC line without its 📍. No emoji: the fonts on the picture
-  may not draw them.
+  description's CC line without its 📍.
 - **When:** from 0:01.5 to 0:06.5 of the walk (`startMs` 1500,
   `durationMs` 5000). The skill lays no preview, but when Tyler lays one
   with Clip preview, every clip on every lane moves later by the preview's
@@ -240,6 +239,8 @@ picture tells them to, right after the preview.
   color: "#ffffff", strokeColor: "#000000", strokeWidth: 4, x: 0.5, y: 0.12 }`.
 - **Once:** if the timeline already has a text clip with these words, leave
   it as it is.
+- **By hand:** the editor has the same text as a tile, Elements → Social →
+  "Turn on CC" (`apps/content/workspace/docs/social-stickers.md`).
 
 ### 7. YouTube description
 

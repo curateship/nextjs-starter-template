@@ -1,5 +1,6 @@
 import { createRequire } from "node:module"
 
+import { widthWithEmoji } from "@/lib/video/emoji-words"
 import type { TextFont } from "@/lib/video/text-fonts"
 import { requireTextFontFiles } from "@/server/video/text-font-files"
 
@@ -30,8 +31,20 @@ const advances = new Map<string, number>()
  * breaks them, to centre a line and to put a box under exactly its words.
  * resvg measures what it would draw, so a bar after the words marks where they
  * end, spaces included. The carousel export and the video export both use it.
+ * An emoji takes its own square and no letter spacing, as on the page.
  */
 export function measureAdvance(
+  text: string,
+  font: TextFont,
+  fontSize: number,
+  letterSpacing: number
+) {
+  return widthWithEmoji(text, fontSize, (letters) =>
+    measureLetters(letters, font, fontSize, letterSpacing)
+  )
+}
+
+function measureLetters(
   text: string,
   font: TextFont,
   fontSize: number,

@@ -164,6 +164,18 @@ describe("words looks in the export", () => {
     expect(pixel(0.1 * 1080 - 30, middle)).toEqual([0x11, 0x22, 0x33])
   })
 
+  it("draws an emoji once, in its colours, however many passes the letters take", async () => {
+    const item = { ...textItem, text: "a 🔥 b", outlineColor: "#000000", outlineWidth: 3 }
+    expect(carouselSlideSvg(only(item), "4:5", ONLY_SLIDE).match(/<image /g)).toHaveLength(1)
+
+    const png = renderCarouselSlidePng(only(item), "4:5", ONLY_SLIDE)
+    const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true })
+    // Centred words of about the same letters: the flame is in the middle of the slide.
+    const at = (Math.round(135 + 64 * 0.7) * info.width + 540) * info.channels
+    expect(data[at]).toBeGreaterThan(200)
+    expect(data[at + 2]).toBeLessThan(130)
+  })
+
   it("draws an outline as its own pass under the letters", () => {
     const svg = carouselSlideSvg(
       only({ ...textItem, outlineColor: "#000000", outlineWidth: 3 }),
