@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 
-import { measureOf, MEASURE_WORD, postUrl, TOP_TO_VAULT, type IgFormat, type IgFormats, type IgPost } from "@/lib/content-app/ig-tracker/ig-tally"
+import { TRACKER_WORDS, measureOf, MEASURE_WORD, postUrl, TOP_TO_VAULT, type IgFormat, type IgFormats, type IgPost } from "@/lib/content-app/ig-tracker/ig-tally"
 import { SEGMENT_ROLES, type SegmentRole } from "@/lib/viral/viral-breakdown"
 import { viralSays, type ViralVideo } from "@/lib/viral/viral"
 import { roundedCents, writerDollars, type Writer } from "@/lib/viral/writers"
@@ -164,11 +164,11 @@ export async function findIgFormats(ownerId: string, tallyId: string): Promise<I
 export async function saveIgFormat(ownerId: string, tallyId: string, index: number) {
   const { tally } = await ownedIgPosts(ownerId, tallyId)
   const format = tally.formats?.formats[index]
-  if (!format) throw viralSays("That format is not on this tally any more. Press Find formats again.")
+  if (!format) throw viralSays("That format is not on this tally any more. Click Find formats again.")
   return saveFormat(ownerId, {
     name: format.name,
     parts: format.parts.map((part) => ({ role: (SEGMENT_ROLES as readonly string[]).includes(part.role) ? (part.role as SegmentRole) : "other", seconds: part.seconds, summary: part.summary })),
-    sourceTitle: `@${tally.handle} on Instagram`,
+    sourceTitle: `@${tally.handle} on ${TRACKER_WORDS[tally.network].app}`,
   })
 }
 
@@ -184,7 +184,7 @@ export async function saveIgTopToVault(
   input: { tallyId: string; codes: string[]; projectId: string }
 ): Promise<{ saved: number; already: number; failed: { code: string; reason: string }[] }> {
   const { tally, posts } = await ownedIgPosts(ownerId, input.tallyId)
-  if (tally.isSample) throw viralSays("A sample's posts are made up, so there is nothing on Instagram to save. Tally a real account first.")
+  if (tally.isSample) throw viralSays(`A sample's posts are made up, so there is nothing on ${TRACKER_WORDS[tally.network].app} to save. Tally a real account first.`)
   const project = await requireOwnedViralProject(ownerId, input.projectId)
   const picked = input.codes.slice(0, TOP_TO_VAULT).flatMap((code) => posts.filter((post) => post.code === code))
   if (!picked.length) throw viralSays("None of those posts is in this tally any more.")

@@ -98,7 +98,7 @@ async function mount({ steady = false, choices = {} as Record<string, string>, m
     )
   )
   await settle()
-  return { mediaId }
+  return { mediaId, clock, store }
 }
 
 const button = (name: string) =>
@@ -107,6 +107,34 @@ const button = (name: string) =>
   ) as HTMLButtonElement | undefined
 
 describe("Trim clips", () => {
+  it("puts the playhead on the join after a Cut", async () => {
+    const { clock } = await mount()
+    await act(async () => clock.seek(44_000))
+    await act(async () => button("Cut 0:41 to 0:47")!.click())
+    expect(clock.getTime()).toBe(41_000)
+  })
+
+  it("keeps the playhead on its moment when the Cut is before it, and where it was when after", async () => {
+    const later = await mount()
+    await act(async () => later.clock.seek(50_000))
+    await act(async () => button("Cut 0:41 to 0:47")!.click())
+    expect(later.clock.getTime()).toBe(44_000)
+    act(() => root?.unmount())
+    document.body.innerHTML = ""
+    const earlier = await mount()
+    await act(async () => earlier.clock.seek(10_000))
+    await act(async () => button("Cut 0:41 to 0:47")!.click())
+    expect(earlier.clock.getTime()).toBe(10_000)
+  })
+
+  it("moves nothing when the window is locked", async () => {
+    const { clock, store } = await mount()
+    await act(async () => store.setLock("read-only"))
+    await act(async () => clock.seek(44_000))
+    await act(async () => button("Cut 0:41 to 0:47")!.click())
+    expect(clock.getTime()).toBe(44_000)
+  })
+
   it("counts the stretches as 'to check', and names each button with the stretch's times", async () => {
     await mount()
     expect(document.body.textContent).toContain("1 to check")

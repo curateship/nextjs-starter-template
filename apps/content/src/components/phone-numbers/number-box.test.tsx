@@ -130,7 +130,7 @@ describe("Get a number box", () => {
   it("offers Try again under a read that failed, and a click brings the price and the buy button back", async () => {
     api.quoteNumber.mockRejectedValue(new Error("fetch failed"))
     await render()
-    expect(text()).toContain("That did not work. Try again in a moment.")
+    expect(text()).toContain("Something went wrong with the numbers. Check your connection and try again.")
     expect(button("Get a number")).toBeUndefined()
     // The dropdowns stay: a failed read is not a no to this app or kind.
     expect(dropdowns()).toHaveLength(2)

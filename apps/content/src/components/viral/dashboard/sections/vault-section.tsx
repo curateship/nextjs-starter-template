@@ -3,6 +3,7 @@ import { PlusIcon, Trash2Icon, VaultIcon } from "lucide-react"
 
 import { CrmRowMenu } from "@/components/crm/crm-row"
 import { ListHeader } from "@/components/content-app/list-header"
+import { NoMatches } from "@/components/content-app/no-matches"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -14,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import type { ViralLoaded } from "@/components/viral/dashboard/load-section"
-import { NoMatches, useOpenFirstRow, type SectionProps } from "@/components/viral/dashboard/section-parts"
+import { useOpenFirstRow, type SectionProps } from "@/components/viral/dashboard/section-parts"
 import { NewIdeaDialog } from "@/components/viral/new-idea-dialog"
 import { VaultBoard } from "@/components/viral/vault-board"
 import { VaultFilterRows, vaultSearchPatch } from "@/components/viral/vault-filter-rows"
@@ -25,10 +26,11 @@ import type { SavedView } from "@/lib/api/saved-views"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import { changeVaultItemsFn, type VaultItem } from "@/lib/api/viral/viral-vault"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import { SAVED_VIEW_ERRORS, savedViewScreen, type SavedViewValues } from "@/lib/saved-views"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import type { VaultStatus } from "@/lib/viral/vault"
+import { vaultDeleteWords, type VaultStatus } from "@/lib/viral/vault"
 import { describeVaultView, VAULT_SAVED_VIEW_KIND, vaultViewFilters } from "@/lib/viral/vault-saved-views"
 import { filterVaultItems } from "@/lib/viral/vault-view"
 
@@ -52,6 +54,8 @@ export function VaultSection({ data, search, frame, onChanged, tabs }: SectionPr
   const [ticked, setTicked] = React.useState<Set<string>>(new Set())
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [deleting, setDeleting] = React.useState<VaultItem | null>(null)
+  // Held while the window fades, so it never asks about "".
+  const closingDelete = useLastValue(deleting)
   const [run, busy] = useAsyncAction(getViralErrorMessage)
   const { projects, tags, views } = data
 
@@ -277,7 +281,7 @@ export function VaultSection({ data, search, frame, onChanged, tabs }: SectionPr
           onRightClick={(item, x, y) => setRightClick({ id: item.id, x, y })}
           empty={
             !total ? (
-              "Save a video or a post to the vault from a project's right panel, or press New idea to type your own."
+              "Save a video or a post to the vault from a project's right panel, or click New idea to type your own."
             ) : project && !items.some((item) => item.projectId === project.id) ? (
               "Nothing in this project's vault yet."
             ) : (
@@ -328,7 +332,7 @@ export function VaultSection({ data, search, frame, onChanged, tabs }: SectionPr
         <EmptyRecord
           title="Idea"
           icon={<VaultIcon aria-hidden />}
-          line="Save a video or a post to the vault, or press New idea, and it opens here."
+          line="Save a video or a post to the vault, or click New idea, and it opens here."
           hideLabel="Hide the idea"
         />
       ),
@@ -352,7 +356,7 @@ export function VaultSection({ data, search, frame, onChanged, tabs }: SectionPr
             if (!open) setDeleting(null)
           }}
           title="Delete this idea from the vault?"
-          description={`"${deleting?.title ?? ""}" leaves the vault with its notes and its tags.`}
+          description={closingDelete ? vaultDeleteWords(closingDelete) : ""}
           confirmLabel="Delete idea"
           loading={busy}
           onConfirm={() =>

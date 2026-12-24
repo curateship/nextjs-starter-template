@@ -9,7 +9,7 @@ import { settleFailedYoutubeJob } from "@/server/social/youtube/settle"
 import { ringBell } from "@/server/social/notices"
 import { promoAccounts, promoJobs } from "@/server/social/schema"
 
-import { recordBan } from "./record"
+import { banHref, recordBan } from "./record"
 
 /**
  * A Reddit or Medium account whose own browser page says it is suspended or
@@ -38,7 +38,7 @@ export async function stopForBanPage(
     return false
   }
   const { stopped, dropped } = stop
-  await recordBan(account.userId, { accountId: stopped.id, kind: banKindFromWords(banned, stopped.platform), words: banned }, db, now)
+  const banId = await recordBan(account.userId, { accountId: stopped.id, kind: banKindFromWords(banned, stopped.platform), words: banned }, db, now)
   const name = appName(stopped.platform)
   await ringBell(
     account.userId,
@@ -49,9 +49,9 @@ export async function stopForBanPage(
       detail: [
         `${name} showed: "${banned}".`,
         `Content stopped the account${dropped ? ` and dropped its ${dropped} waiting ${dropped === 1 ? "job" : "jobs"}` : ""}.`,
-        "Appeal it in the browser window first if you want to, then let it run again or press Clean up from the ban in the Anti Detect dashboard's Bans.",
+        "Appeal it in the browser window first if you want to, then let it run again or click Clean up from the ban in the Anti Detect dashboard's Bans.",
       ].join(" "),
-      href: "/admin/anti-detect?section=bans",
+      href: banHref(banId),
     },
     db,
     now

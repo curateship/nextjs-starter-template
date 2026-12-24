@@ -187,7 +187,7 @@ describe("what a refusal says", () => {
     )
     expect(companyMessage("wan", 200, "UNKNOWN")).toMatch(/no longer has this job/)
     expect(companyMessage("wan", 500, "Something odd")).toBe(
-      "Wan could not make the video. Press Try again."
+      "Wan could not make the video. Click Try again."
     )
   })
 

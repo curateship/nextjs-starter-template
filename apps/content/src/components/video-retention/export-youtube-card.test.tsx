@@ -154,7 +154,7 @@ describe("the Posted on YouTube card", () => {
             { ratio: 1, watch: 0.4, relative: 0.5 },
           ],
           views: 1240,
-          average_view_seconds: 18,
+          average_view_seconds: 312,
           read_at: "2026-10-22T10:00:00Z",
           from_post: false,
         },
@@ -168,7 +168,7 @@ describe("the Posted on YouTube card", () => {
     )
     expect(submitted).toBe(0)
     expect(host!.textContent).toContain("Scene three needs a cut")
-    expect(host!.textContent).toContain("1,240 views")
+    expect(host!.textContent).toContain("1,240 views, and a view lasts 5 min 12 s on average. Read Oct 22, 2026.")
     expect(host!.querySelector('[data-testid="chart"]')?.textContent).toBe(
       "2 points"
     )
@@ -195,8 +195,8 @@ describe("the Posted on YouTube card", () => {
     )
     const text = host!.textContent ?? ""
     expect(text).toContain("YouTube's figures arrive a day or two late")
-    expect(text).toContain("runs 34 s and this export 30 s")
-    expect(text).toContain("the project's scenes as they are now")
+    expect(text).toContain("runs 34s and this export 30s")
+    expect(text).toContain("the video's scenes as they are now")
     expect(text).toContain("YouTube has no curve for this video yet")
   })
 })

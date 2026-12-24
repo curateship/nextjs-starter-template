@@ -165,9 +165,11 @@ import {
   TEXT_STROKE_WIDTH_MAX,
 } from "@/lib/video/text-lines"
 import { cn } from "@/lib/utils"
+import { formatClipLength } from "@/lib/video/timeline-utils"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { MakeItMoveCard } from "@/components/video-editor/moving-stills"
 import { RemakeCard } from "@/components/video-editor/remake-clips"
+import { useClipPatch } from "@/components/video-editor/use-edit-run"
 import { ZoomInspectorCard } from "@/components/video-editor/zoom-inspector-card"
 import { AiBudgetCard } from "@/components/video-editor/ai-budget-indicator"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
@@ -251,7 +253,7 @@ export function StudioInspector({
                   ? "Timer"
                   : CLIP_KIND_LABEL[clip.kind]
           }
-          meta={clip.name}
+          meta={clipWords(clip)}
           action={
             <div className="flex items-center gap-1">
               {foldAll}
@@ -291,7 +293,7 @@ export function StudioInspector({
               (Polish/14 Part 35). Moving, copying and deleting still take the whole group. */}
           {clip && pickedCount > 1 ? (
             <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
-              Changes go to <span className="font-medium text-foreground">{clip.name}</span> only. {pickedCount} clips
+              Changes go to <span className="font-medium text-foreground">{clipWords(clip)}</span> only. {pickedCount} clips
               picked.
             </p>
           ) : null}
@@ -488,11 +490,7 @@ function ProgressBarCard() {
  * box round it drags the whole shape, and the two dots drag its ends.
  */
 function ShapeInspector({ clip }: { clip: EditorClip }) {
-  const { dispatch } = useEditorRuntime()
-
-  function patch(next: Partial<EditorClip>, transient = false) {
-    dispatch({ type: "UPDATE_CLIP", clipId: clip.id, patch: next, transient })
-  }
+  const { patch, patchDrag } = useClipPatch(clip.id)
 
   return (
     <>
@@ -518,15 +516,17 @@ function ShapeInspector({ clip }: { clip: EditorClip }) {
         <ColorField
           label="Colour"
           value={clip.color ?? DEFAULT_SHAPE_COLOR}
-          onChange={(color) => patch({ color }, true)}
+          onChange={(color) => patch({ color }, "color")}
         />
-        <SliderField
+        <FractionSliderField
           id="shape-line-width"
           label="Line thickness"
           value={shapeLineWidth(clip)}
           min={MIN_SHAPE_LINE_WIDTH}
           max={MAX_SHAPE_LINE_WIDTH}
-          onChange={(lineWidth) => patch({ lineWidth }, true)}
+          step={1}
+          format={formatPx}
+          onChange={(lineWidth, firstOfDrag) => patchDrag({ lineWidth }, firstOfDrag)}
         />
         <SwitchField
           id="shape-draw-on"
@@ -549,11 +549,7 @@ function ShapeInspector({ clip }: { clip: EditorClip }) {
  * preview like a circle.
  */
 function TimerInspector({ clip }: { clip: EditorClip }) {
-  const { dispatch } = useEditorRuntime()
-
-  function patch(next: Partial<EditorClip>, transient = false) {
-    dispatch({ type: "UPDATE_CLIP", clipId: clip.id, patch: next, transient })
-  }
+  const { patch, patchDrag } = useClipPatch(clip.id)
 
   return (
     <>
@@ -570,7 +566,7 @@ function TimerInspector({ clip }: { clip: EditorClip }) {
             maxLength={TIMER_LABEL_MAX}
             value={clip.timerAbove ?? ""}
             placeholder="FOCUS"
-            onChange={(event) => patch({ timerAbove: event.target.value || undefined })}
+            onChange={(event) => patch({ timerAbove: event.target.value || undefined }, "above")}
           />
         </div>
         <div className="grid gap-2.5">
@@ -581,7 +577,7 @@ function TimerInspector({ clip }: { clip: EditorClip }) {
             maxLength={TIMER_LABEL_MAX}
             value={clip.timerBelow ?? ""}
             placeholder="Round 1/6"
-            onChange={(event) => patch({ timerBelow: event.target.value || undefined })}
+            onChange={(event) => patch({ timerBelow: event.target.value || undefined }, "below")}
           />
         </div>
         <SwitchField
@@ -619,16 +615,18 @@ function TimerInspector({ clip }: { clip: EditorClip }) {
         <ColorField
           label="Colour"
           value={clip.color ?? DEFAULT_TIMER_COLOR}
-          onChange={(color) => patch({ color }, true)}
+          onChange={(color) => patch({ color }, "color")}
         />
         {clip.timerRing !== false ? (
-          <SliderField
+          <FractionSliderField
             id="timer-line-width"
             label="Ring thickness"
             value={clip.lineWidth ?? DEFAULT_TIMER_LINE_WIDTH}
             min={MIN_SHAPE_LINE_WIDTH}
             max={MAX_SHAPE_LINE_WIDTH}
-            onChange={(lineWidth) => patch({ lineWidth }, true)}
+            step={1}
+            format={formatPx}
+            onChange={(lineWidth, firstOfDrag) => patchDrag({ lineWidth }, firstOfDrag)}
           />
         ) : null}
       </InspectorCard>
@@ -644,11 +642,7 @@ function TimerInspector({ clip }: { clip: EditorClip }) {
  * the box drags it whole, and the two dots drag its corners.
  */
 function BlurInspector({ clip }: { clip: EditorClip }) {
-  const { dispatch } = useEditorRuntime()
-
-  function patch(next: Partial<EditorClip>, transient = false) {
-    dispatch({ type: "UPDATE_CLIP", clipId: clip.id, patch: next, transient })
-  }
+  const { patch, patchDrag } = useClipPatch(clip.id)
 
   return (
     <>
@@ -669,13 +663,15 @@ function BlurInspector({ clip }: { clip: EditorClip }) {
             ))}
           </TabsList>
         </Tabs>
-        <SliderField
+        <FractionSliderField
           id="blur-strength"
           label="Strength"
           value={blurStrength(clip)}
           min={MIN_BLUR_STRENGTH}
           max={MAX_BLUR_STRENGTH}
-          onChange={(blurStrength) => patch({ blurStrength }, true)}
+          step={1}
+          format={formatPx}
+          onChange={(blurStrength, firstOfDrag) => patchDrag({ blurStrength }, firstOfDrag)}
         />
       </InspectorCard>
 
@@ -688,16 +684,7 @@ function BlurInspector({ clip }: { clip: EditorClip }) {
 }
 
 function TextInspector({ clip }: { clip: EditorClip }) {
-  const { dispatch } = useEditorRuntime()
-
-  function patch(next: Partial<EditorClip>) {
-    dispatch({
-      type: "UPDATE_CLIP",
-      clipId: clip.id,
-      patch: next,
-      transient: true,
-    })
-  }
+  const { patch, patchDrag } = useClipPatch(clip.id)
 
   const boxed = !!clip.highlightColor
   const outlined = !!clip.strokeColor && !!clip.strokeWidth
@@ -715,7 +702,7 @@ function TextInspector({ clip }: { clip: EditorClip }) {
             id="clip-text"
             rows={1}
             value={clip.text ?? ""}
-            onChange={(event) => patch({ text: event.target.value })}
+            onChange={(event) => patch({ text: event.target.value }, "text")}
           />
           <WordsToAvoidNote text={clip.text ?? ""} />
         </div>
@@ -743,18 +730,20 @@ function TextInspector({ clip }: { clip: EditorClip }) {
             </SelectContent>
           </Select>
         </div>
-        <SliderField
+        <FractionSliderField
           id="clip-font-size"
           label="Size"
           value={clip.fontSize ?? 78}
           min={40}
           max={140}
-          onChange={(fontSize) => patch({ fontSize })}
+          step={1}
+          format={formatPx}
+          onChange={(fontSize, firstOfDrag) => patchDrag({ fontSize }, firstOfDrag)}
         />
         <ColorField
           label="Colour"
           value={clip.color ?? "#ffffff"}
-          onChange={(color) => patch({ color })}
+          onChange={(color) => patch({ color }, "color")}
         />
         <SwitchField
           id="clip-outline"
@@ -777,15 +766,17 @@ function TextInspector({ clip }: { clip: EditorClip }) {
             <ColorField
               label="Outline colour"
               value={clip.strokeColor ?? DEFAULT_TEXT_STROKE_COLOR}
-              onChange={(strokeColor) => patch({ strokeColor })}
+              onChange={(strokeColor) => patch({ strokeColor }, "strokeColor")}
             />
-            <SliderField
+            <FractionSliderField
               id="clip-outline-width"
               label="Outline thickness"
               value={clip.strokeWidth ?? DEFAULT_TEXT_STROKE_WIDTH}
               min={1}
               max={TEXT_STROKE_WIDTH_MAX}
-              onChange={(strokeWidth) => patch({ strokeWidth })}
+              step={1}
+              format={formatPx}
+              onChange={(strokeWidth, firstOfDrag) => patchDrag({ strokeWidth }, firstOfDrag)}
             />
           </>
         ) : null}
@@ -834,7 +825,7 @@ function TextInspector({ clip }: { clip: EditorClip }) {
           <ColorField
             label="Box colour"
             value={clip.highlightColor ?? "#111827"}
-            onChange={(highlightColor) => patch({ highlightColor })}
+            onChange={(highlightColor) => patch({ highlightColor }, "highlightColor")}
           />
         ) : null}
       </InspectorCard>
@@ -848,15 +839,8 @@ function TextInspector({ clip }: { clip: EditorClip }) {
  * knows when its words are said, so only those show this card.
  */
 function WordByWord({ clip }: { clip: EditorClip }) {
-  const { dispatch } = useEditorRuntime()
+  const { patch } = useClipPatch(clip.id)
   const lit = !!clip.activeWordColor
-
-  // The switch is one press, so it is one step of undo. The colour arrives
-  // in a stream while the picker is dragged, so it is not, the same as every
-  // other colour in this panel.
-  function patch(next: Partial<EditorClip>, transient: boolean) {
-    dispatch({ type: "UPDATE_CLIP", clipId: clip.id, patch: next, transient })
-  }
 
   return (
     <InspectorCard
@@ -874,21 +858,27 @@ function WordByWord({ clip }: { clip: EditorClip }) {
         description="The word being said turns a colour of its own."
         checked={lit}
         onChange={(on) =>
-          patch(
-            { activeWordColor: on ? DEFAULT_CAPTION_WORD_COLOR : undefined },
-            false
-          )
+          patch({ activeWordColor: on ? DEFAULT_CAPTION_WORD_COLOR : undefined })
         }
       />
       {lit ? (
         <ColorField
           label="Spoken word colour"
           value={clip.activeWordColor ?? DEFAULT_CAPTION_WORD_COLOR}
-          onChange={(activeWordColor) => patch({ activeWordColor }, true)}
+          onChange={(activeWordColor) => patch({ activeWordColor }, "word-colour")}
         />
       ) : null}
     </InspectorCard>
   )
+}
+
+/** A text clip is called by its words, as on the timeline. */
+function clipWords(clip: EditorClip) {
+  return clip.kind === "text" ? clip.text || clip.name : clip.name
+}
+
+function formatPx(value: number) {
+  return `${value} px`
 }
 
 function formatVolume(value: number) {
@@ -1226,6 +1216,8 @@ function MediaInspector({ clip }: { clip: EditorClip }) {
 
       <ColourSection clip={clip} />
 
+      {/* A picture has no sound of its own, so it has no card for it. */}
+      {clip.kind === "image" ? null : (
       <InspectorCard icon={<Volume2Icon />} title="Sound">
         <SwitchField
           id="clip-muted"
@@ -1251,6 +1243,7 @@ function MediaInspector({ clip }: { clip: EditorClip }) {
           />
         ) : null}
       </InspectorCard>
+      )}
 
       <FadesSection clip={clip} />
 
@@ -1336,14 +1329,15 @@ function TransitionSection({ clip }: { clip: EditorClip }) {
         </div>
       </div>
       {active ? (
-        <SliderField
+        <FractionSliderField
           id="clip-transition-ms"
           label="How long"
-          unit="ms"
-          value={durationMs}
-          min={MIN_TRANSITION_MS}
-          max={maxMs}
-          onChange={(ms) =>
+          value={durationMs / 1000}
+          min={MIN_TRANSITION_MS / 1000}
+          max={maxMs / 1000}
+          step={0.1}
+          format={(seconds) => `${seconds.toFixed(1)}s`}
+          onChange={(seconds, firstOfDrag) =>
             dispatch({
               type: "UPDATE_CLIP",
               clipId: clip.id,
@@ -1351,13 +1345,13 @@ function TransitionSection({ clip }: { clip: EditorClip }) {
                 transition: {
                   kind: active.kind,
                   durationMs: clampTransitionMs(
-                    ms,
+                    Math.round(seconds * 1000),
                     prevClip.durationMs,
                     clip.durationMs
                   ),
                 },
               },
-              transient: true,
+              transient: !firstOfDrag,
             })
           }
         />
@@ -1502,11 +1496,10 @@ function ShortenedFades({
   what: string
 }) {
   if (!(inMs > 0 && outMs > 0) || inMs + outMs <= clip.durationMs) return null
-  const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`
   return (
     <FadeNote>
-      This clip runs {seconds(clip.durationMs)}, so the two {what} play as{" "}
-      {seconds(fades.inMs)} and {seconds(fades.outMs)}.
+      This clip runs {formatClipLength(clip.durationMs)}, so the two {what} play as{" "}
+      {formatClipLength(fades.inMs)} and {formatClipLength(fades.outMs)}.
     </FadeNote>
   )
 }

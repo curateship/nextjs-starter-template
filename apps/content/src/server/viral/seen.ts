@@ -19,7 +19,7 @@ export async function markVideoSeen(
   video: { platform: string; platformVideoId: string },
   database: CustomShellDb = db
 ) {
-  if (!isCreatorPlatform(video.platform)) throw viralSays("That video's social isn't one Viral reads.")
+  if (!isCreatorPlatform(video.platform)) throw viralSays("Content doesn't read videos from that site.")
   await database
     .insert(viralSeenVideos)
     .values({ userId, platform: video.platform, platformVideoId: video.platformVideoId, seenAt: now() })

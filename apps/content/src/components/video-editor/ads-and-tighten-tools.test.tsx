@@ -117,7 +117,7 @@ describe("Tools → Ads", () => {
     expect(document.body.textContent).toContain("None placed yet.")
     await press("Place ads")
     expect(adsOf(tracks())).toHaveLength(2)
-    expect(document.body.textContent).toContain("2 ads placed · 16 s of ads · 12:00 video")
+    expect(document.body.textContent).toContain("2 ads placed · 16s of ads · 12:00 video")
     await press("Take every ad off")
     expect(adsOf(tracks())).toHaveLength(0)
     for (let i = 0; i < 4; i++) await press("One ad fewer")
@@ -166,6 +166,15 @@ describe("Tools → Tighten", () => {
     await press("Tighten it")
     expect(tracks()[0].clips).toHaveLength(2)
     expect(onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it("stays and says so when Just do it finds nothing", async () => {
+    server.findJumpCuts.mockResolvedValue({ suggestions: [] })
+    const onDone = vi.fn()
+    await mount(tool(onDone))
+    await press("Tighten it")
+    expect(onDone).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain("Nothing to cut")
   })
 
   it("turns the step into Make cuts once there are cuts to pick over", async () => {

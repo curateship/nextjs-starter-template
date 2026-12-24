@@ -563,7 +563,7 @@ export function AutomationsTab({
               </Button>
             </span>
           ) : (
-            "No automations yet. Press New automation to make the first one."
+            "No automations yet. Click New automation to make the first one."
           )
         }
       >

@@ -489,11 +489,11 @@ export async function runMediumChange(
     const row = await ownedResponse(userId, responseId, db)
     if (kind === "medium_delete") {
       const { done } = await mediumDelete(target, { storyId: row.responseId })
-      if (!done) throw new Error("Delete was pressed but the response still shows on Medium. Look at it there.")
+      if (!done) throw new Error("Delete was clicked but the response still shows on Medium. Look at it there.")
       await db.update(promoMediumResponses).set({ deletedAt: now, stillVisible: false }).where(eq(promoMediumResponses.id, row.id))
     } else {
       const { done } = await mediumEdit(target, { storyId: row.responseId, text })
-      if (!done) throw new Error("Save was pressed but Medium still shows the old words. Look at it there.")
+      if (!done) throw new Error("Save was clicked but Medium still shows the old words. Look at it there.")
       await db
         .update(promoMediumResponses)
         .set({ text, editedAt: now, originalText: row.originalText ?? row.text })
@@ -510,11 +510,11 @@ export async function runMediumChange(
   if (!article || !article.storyId) throw new Error("That article is not one Content published.")
   if (kind === "medium_delete") {
     const { done } = await mediumDelete(target, { storyId: article.storyId })
-    if (!done) throw new Error("Delete was pressed but the article still shows on Medium. Look at it there.")
+    if (!done) throw new Error("Delete was clicked but the article still shows on Medium. Look at it there.")
     await db.update(promoMediumArticles).set({ deletedAt: now, stillVisible: false, updatedAt: now }).where(eq(promoMediumArticles.id, article.id))
   } else {
     const { done } = await mediumEdit(target, { storyId: article.storyId, text, title: title || article.title })
-    if (!done) throw new Error("Save was pressed but Medium still shows the old words. Look at it there.")
+    if (!done) throw new Error("Save was clicked but Medium still shows the old words. Look at it there.")
     await db
       .update(promoMediumArticles)
       .set({ body: text, ...(title ? { title } : {}), editedAt: now, updatedAt: now })

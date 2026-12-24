@@ -264,7 +264,11 @@ export function EditorProvider({
       retryTimerRef.current = null
     }
     const snapshot = pendingRef.current
-    if (!snapshot || store.getSnapshot().lock) return
+    if (!snapshot || store.getSnapshot().lock) {
+      // A save already on its way is waited for, so whoever asked reads the video with it in.
+      await saveQueueRef.current.catch(() => undefined)
+      return
+    }
     pendingRef.current = null
     store.setSaveStatus("saving")
     try {

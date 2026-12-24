@@ -8,8 +8,11 @@ import {
   deleteSignOutWords,
   countryJumpWarning,
   namesList,
+  proxyDeleteWords,
   proxyKindWords,
   proxyTestWords,
+  proxyUsersCount,
+  proxyUsersText,
   signedInWords,
 } from "./wording"
 
@@ -146,5 +149,24 @@ describe("a proxy's kind in a sentence (Polish/13 Part 18)", () => {
     expect(aOrAn(proxyKindWords("residential"))).toBe("a residential")
     expect(aOrAn("US")).toBe("a US")
     expect(aOrAn("FR")).toBe("an FR")
+  })
+})
+
+describe("who uses a proxy", () => {
+  const named = (...names: string[]) => names.map((name) => ({ name }))
+
+  it("names one, counts more, and tells phones from profiles", () => {
+    expect(proxyUsersText({ usedBy: [], usedByPhones: named("Pixel 7") })).toBe("Pixel 7")
+    expect(proxyUsersText({ usedBy: named("Main", "Warm"), usedByPhones: named("Pixel 7") })).toBe("2 profiles and 1 phone")
+    expect(proxyUsersCount({ usedBy: named("Main"), usedByPhones: [] })).toBe("1 profile")
+    expect(proxyUsersCount({ usedBy: [], usedByPhones: [] })).toBe("")
+  })
+
+  it("says in the Delete window that a phone's jobs are refused, and says nothing changes only when nobody uses it", () => {
+    expect(proxyDeleteWords([], ["Pixel 7"], false)).toBe(
+      "The phone Pixel 7 goes out through it, and its jobs are refused until it is given another proxy."
+    )
+    expect(proxyDeleteWords(["Main"], ["Pixel 7", "Pixel 8"], true)).toContain("The phones Pixel 7 and Pixel 8 go out through them")
+    expect(proxyDeleteWords([], [], false)).toBe("No browser profile or phone uses it, so nothing else changes.")
   })
 })

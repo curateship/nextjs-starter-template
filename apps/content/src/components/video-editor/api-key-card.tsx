@@ -220,7 +220,7 @@ export function ApiKeyCard({
                 htmlFor={`${storageId}-input`}
                 hint={
                   reveal
-                    ? "Pasting a key saves it by itself. It is scrambled before it is stored, and shown again only when the eye is pressed."
+                    ? "Pasting a key saves it by itself. It is scrambled before it is stored, and shown again only when the eye is clicked."
                     : "Pasting a key saves it by itself. It is scrambled before it is stored, and only its last four characters are ever shown again."
                 }
               >

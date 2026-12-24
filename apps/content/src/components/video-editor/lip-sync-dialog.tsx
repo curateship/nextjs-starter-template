@@ -174,7 +174,9 @@ export function LipSyncDialog({ clip, onClose }: { clip: EditorClip; onClose: ()
               {!loaded ? (
                 <LoadingRow label="Checking for an earlier try" />
               ) : working ? (
-                <LoadingRow label="Sync Labs is matching the lips. This takes a minute or more; you can close this and come back." />
+                <p role="status" className="text-sm text-muted-foreground">
+                  Sync Labs is matching the lips. This takes a minute or more. You can close this and come back.
+                </p>
               ) : voices.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{LIP_SYNC_NO_VOICE_MESSAGE}</p>
               ) : (

@@ -38,7 +38,7 @@ const BOARD_EXTRA_KINDS = ["clothing", "hair", "prop"] as const
 export const BOARD_TILES = 4
 export const BOARD_FULL_MESSAGE = `A board holds ${BOARD_TILES} pictures. Take one off first.`
 export const EXTRA_NOT_FOUND_MESSAGE = "That extra is no longer there."
-export const EXTRA_PICTURE_MISSING_MESSAGE = "Pick a picture, or press Draw with AI."
+export const EXTRA_PICTURE_MISSING_MESSAGE = "Pick a picture, or click Draw with AI."
 
 /** How many board tiles the extras picked take: every kind but the backdrop. */
 export function boardExtraCount(picks: ExtraPicks) {

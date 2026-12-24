@@ -56,7 +56,7 @@ import {
   VAULT_STATUSES,
   VAULT_TAG_MAX,
   VAULT_TAGS_PER_ITEM_MAX,
-  vaultSourceLabel,
+  vaultDeleteWords, vaultSourceLabel,
   vaultStatusLabels,
   type VaultStatus,
 } from "@/lib/viral/vault"
@@ -151,12 +151,7 @@ export function VaultItemPanel({
           return label ? [{ label, value }] : []
         })
       : []
-  const deleteWords =
-    item.kind === "own"
-      ? `"${item.title}" leaves the vault with its notes, its script and its tags.`
-      : item.kind === "post"
-        ? `"${item.title}" leaves the vault with its notes and its tags. The post stays on ${platform}.`
-        : `"${item.title}" leaves the vault with its kept copy, its notes and its tags. The original stays on ${platform}.`
+  const deleteWords = vaultDeleteWords(item)
 
   const actions: MenuAction[] = [
     ...(sourceUrl
@@ -305,7 +300,7 @@ export function VaultItemPanel({
             <PanelCard icon={<ChartColumnIcon />} storageId="viral-vault-no-analysis" title="Analysis">
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <ArchiveIcon className="size-4 shrink-0" />
-                Saved before any analysis. Open it in its project and press Analyse with AI, then save it again.
+                Saved before any analysis. Open it in its project and click Analyse with AI, then save it again.
               </p>
             </PanelCard>
           )}

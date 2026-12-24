@@ -5,6 +5,8 @@ import { useRememberedChoice } from "@/lib/remembered-choice"
 
 const DIRECTIONS: readonly TableSortDirection[] = ["asc", "desc"]
 
+const startsAscending = (): TableSortDirection => "asc"
+
 /**
  * A table's heading sort, kept in this browser so the list opens sorted as it
  * was left (Tyler, 29 Nov 2026: "the sorting does not save"). It works as the
@@ -15,7 +17,7 @@ export function useRememberedTableSort<Column extends string>(
   storageKey: string,
   columns: readonly Column[],
   start: { sort: Column; direction: TableSortDirection },
-  directionFor: (column: Column) => TableSortDirection
+  directionFor: (column: Column) => TableSortDirection = startsAscending
 ) {
   const [sort, setSort] = useRememberedChoice<Column>(`${storageKey}-sort`, start.sort, columns)
   const [direction, setDirection] = useRememberedChoice<TableSortDirection>(`${storageKey}-direction`, start.direction, DIRECTIONS)

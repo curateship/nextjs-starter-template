@@ -34,7 +34,7 @@ export const STEADY_TOO_MANY_MESSAGE =
 // on, with room to spare, but never an endless queue for the worker.
 const MAX_WAITING_PARTS = 20
 export const STEADY_FAILED_MESSAGE =
-  "A clip with Steady on has no steadied copy, because making it failed. Press Try again on that clip, or turn Steady off."
+  "A clip with Steady on has no steadied copy, because making it failed. Click Try again on that clip, or turn Steady off."
 
 type SteadyRow = typeof videoMediaSteadyCopies.$inferSelect
 

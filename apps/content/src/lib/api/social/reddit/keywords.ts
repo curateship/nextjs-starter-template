@@ -64,7 +64,7 @@ export const getRedditErrorMessage = passReaderWritten(createErrorMessage(
     "key saved": "Add an AI provider key in Settings before asking for ideas.",
     AI_LIMIT_REACHED: "This month's AI allowance is used up.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with Reddit. Check your connection and try again."
 ))
 
 /** Words, or none with one subreddit for a watch. `addKeyword` holds that rule. */

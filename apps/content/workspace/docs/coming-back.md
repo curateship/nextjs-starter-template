@@ -80,6 +80,10 @@ in `workspace/tasks/Polish/09-reopen-where-you-were-and-60-picks.md`.
 
 ## Picks and half-typed words
 
+- **A table's sort** stays as you left it, by heading and direction, on every
+  table with sortable headings (`useRememberedTableSort`). Where one table
+  serves several networks or tabs, each keeps its own.
+
 Everything below is kept in this browser, per person, through
 `src/lib/content-app/kept-in-browser.ts` (`useKept`). A value that no longer
 reads, such as a voice deleted since, falls back to the usual start.
@@ -96,8 +100,10 @@ reads, such as a voice deleted since, falls back to the usual start.
   back with Try again win over kept ones.
 - **New post and New YouTube video:** the half-written post, per project and
   network, with what kind of post it is and every box of a Threads thread; on
-  Reddit every box of the form; the YouTube title, description, tags and what
-  it is about, per project.
+  Reddit every box of the form. The YouTube title, description, tags and what
+  it is about are kept per project and video, so a different video starts with
+  empty boxes. Words kept before 24 Dec 2026 name no video and are not brought
+  back. An empty title starts as the video's name, cut at 100 characters.
 - **Carousel export:** the tab, and the video's seconds, change between slides
   and music, per carousel. A track deleted since falls back to No music.
 - **Search boxes:** Reddit finds, Reddit posts, Comments, Commenting keywords

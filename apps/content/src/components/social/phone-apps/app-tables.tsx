@@ -14,8 +14,8 @@ import {
   type AppPostRow,
   type InboxRow,
 } from "@/lib/api/social/phone-apps"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { useSelection } from "@/lib/hooks/use-selection"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { accountNameWords, handleWords, NETWORK_NAMES, type PhoneAppNetwork } from "@/lib/social/networks"
 import { countWords, INBOX_STATUS_WORDS, POST_STATUS_WORDS } from "@/lib/social/phone-apps"
 import { postedDateText } from "@/lib/social/wording"
@@ -23,6 +23,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 import { Hint } from "../hint"
+import { FailedReason } from "../titled-cell"
 
 /**
  * Every list in Content is the same table, `CrmTable` (Tyler, 1 Dec 2026: "why not make all the tables share
@@ -44,6 +45,7 @@ function useMassSelect(clear: () => void) {
 }
 
 type PostColumn = "post" | "account" | "status" | "views" | "likes" | "comments" | "posted"
+const POST_SORTS: readonly PostColumn[] = ["post", "account", "status", "views", "likes", "comments", "posted"]
 
 const POST_COLUMNS: TableHeaderColumn<PostColumn>[] = [
   { key: "post", label: "Post", column: "main", className: "min-w-40" },
@@ -102,7 +104,7 @@ export function AppPostsTable({
   rows: AppPostRow[]
   onRefresh: () => Promise<void>
 }) {
-  const { sort, direction, toggleSort } = useTableSort<PostColumn>("posted", "desc")
+  const { sort, direction, toggleSort } = useRememberedTableSort<PostColumn>(`content-app-posts-${network}`, POST_SORTS, { sort: "posted", direction: "desc" })
   const selection = useSelection()
   const mass = useMassSelect(selection.clear)
   const [busy, setBusy] = React.useState(false)
@@ -162,7 +164,7 @@ export function AppPostsTable({
         direction={direction}
         onSort={toggleSort}
         select={mass.on ? { noun: "posts", checked: selection.selectAllState(visibleIds), onToggle: () => selection.toggleVisible(visibleIds) } : null}
-        empty={rows.length ? null : `Nothing posted on ${NETWORK_NAMES[network]} from this project yet. Press New post to post one.`}
+        empty={rows.length ? null : `Nothing posted on ${NETWORK_NAMES[network]} from this project yet. Click New post to post one.`}
       >
         {sorted.map((row) => {
           const name = accountNameWords(network, row.account.handle)
@@ -209,10 +211,11 @@ export function AppPostsTable({
                 <span className="block truncate">{name}</span>
               </TableCell>
               <TableCell column="meta">
-                {row.status === "failed" && row.lastError ? (
-                  <Hint label={row.lastError}>
+                {row.status === "failed" ? (
+                  <span className="block max-w-56 min-w-24">
                     <span className="text-destructive">{POST_STATUS_WORDS[row.status]}</span>
-                  </Hint>
+                    {row.lastError ? <FailedReason>{row.lastError}</FailedReason> : null}
+                  </span>
                 ) : (
                   <span className={cn(row.status === "waiting" ? "text-muted-foreground" : "")}>{POST_STATUS_WORDS[row.status]}</span>
                 )}
@@ -241,6 +244,7 @@ export function AppPostsTable({
 }
 
 type CommentColumn = "comment" | "account" | "status" | "when"
+const COMMENT_SORTS: readonly CommentColumn[] = ["comment", "account", "status", "when"]
 
 const COMMENT_COLUMNS: TableHeaderColumn<CommentColumn>[] = [
   { key: "comment", label: "Comment", column: "main", className: "min-w-40" },
@@ -291,7 +295,7 @@ export function AppCommentsTable({
   /** What the empty list says, when the network hears of comments another way. */
   emptyText?: string
 }) {
-  const { sort, direction, toggleSort } = useTableSort<CommentColumn>("when", "desc")
+  const { sort, direction, toggleSort } = useRememberedTableSort<CommentColumn>(`content-app-comments-${network}`, COMMENT_SORTS, { sort: "when", direction: "desc" })
   const selection = useSelection()
   const mass = useMassSelect(selection.clear)
   const [busy, setBusy] = React.useState(false)

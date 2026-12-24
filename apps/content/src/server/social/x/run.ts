@@ -188,7 +188,7 @@ export async function saveXSignIn(
         `Content stopped the account${dropped.length ? ` and dropped its ${dropped.length} waiting ${dropped.length === 1 ? "job" : "jobs"}` : ""}.`,
         "Sort it out in the browser window in the Anti Detect dashboard's Profiles, then let it run again from the Accounts dashboard.",
       ].join(" "),
-      href: "/admin/projects?section=accounts&platform=x",
+      href: `/admin/projects?section=accounts&platform=x&open=${encodeURIComponent(accountId)}`,
     },
     db,
     now

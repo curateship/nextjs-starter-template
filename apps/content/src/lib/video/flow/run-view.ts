@@ -33,3 +33,8 @@ export function runProjectWords(run: Pick<FlowRunListItem, "saved" | "projectNam
   if (run.saved) return run.projectName ?? "Its project was deleted"
   return run.startedProjectName ?? "No project"
 }
+
+/** A saved run's own line: the project it is in, or that the project was deleted since. */
+export function runSavedWords(run: Pick<FlowRunListItem, "projectName">) {
+  return run.projectName ? `Saved in ${run.projectName}` : "Saved. Its project was deleted"
+}

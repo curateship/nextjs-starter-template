@@ -138,7 +138,7 @@ export async function writingAccount(
   }
   if (!account.handle) {
     throw new Refusal(
-      "Content has not seen this account signed in to Medium. Sign it in, then press Check who is signed in on the Accounts dashboard."
+      "Content has not seen this account signed in to Medium. Sign it in, then click Check who is signed in on the Accounts dashboard."
     )
   }
   return account

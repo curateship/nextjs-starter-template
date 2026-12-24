@@ -15,6 +15,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell } from "@/components/ui/table"
 import { deleteFlowRuns, getFlowErrorMessage, type FlowRunListItem } from "@/lib/api/video/flow"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { formatInboxTime } from "@/lib/crm/inbox-time"
 import { daysBetween, formatClockTime } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
@@ -34,6 +35,8 @@ import { useFlowGo, useFlowPlace } from "./flow-place"
 import { RunPanel } from "./run-panel"
 
 type RunSort = "flow" | "project" | "status" | "started"
+const SORTS: readonly RunSort[] = ["flow", "project", "status", "started"]
+const startsOn = (column: RunSort) => (column === "started" ? "desc" : "asc")
 
 /**
  * When a run started, with its time, so two runs of one flow on one day can be told apart (Tyler, 19 Dec 2026,
@@ -95,16 +98,7 @@ export function RunsTab({
   const setOpen = useOpenRecord()
   const q = search.q ?? ""
   const project = filterProjects ? search.project : undefined
-  const [sort, setSort] = React.useState<RunSort>("started")
-  const [direction, setDirection] = React.useState<"asc" | "desc">("desc")
-  const toggleSort = (column: RunSort) => {
-    if (column === sort) {
-      setDirection((current) => (current === "asc" ? "desc" : "asc"))
-      return
-    }
-    setSort(column)
-    setDirection(column === "started" ? "desc" : "asc")
-  }
+  const { sort, direction, toggleSort } = useRememberedTableSort<RunSort>("content-flow-runs", SORTS, { sort: "started", direction: "desc" }, startsOn)
   const shown = React.useMemo(() => {
     const query = q.trim().toLowerCase()
     const sign = direction === "asc" ? 1 : -1

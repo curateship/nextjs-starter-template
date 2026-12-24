@@ -18,8 +18,11 @@ import {
   pickTemplate,
   useTemplatePick,
   useTemplates,
+  useTemplatesError,
+  askForTemplates,
   useWriter,
 } from "@/components/video-templates/template-store"
+import { ErrorRow } from "@/components/ui/error-row"
 import { VideoTemplateFields } from "@/components/video-templates/templates-panel"
 import {
   getTemplateErrorMessage,
@@ -56,6 +59,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 export function TemplateHeaderMenu() {
   const { videoId } = useEditorRuntime()
   const templates = useTemplates()
+  const templatesError = useTemplatesError()
   const picked = useTemplatePick(videoId)
   const template = templates?.find((one) => one.id === picked) ?? null
   const writer = useWriter()
@@ -121,6 +125,8 @@ export function TemplateHeaderMenu() {
             onCard={setCard}
             onEditTemplate={() => setEditing(true)}
           />
+        ) : templatesError ? (
+          <ErrorRow message={templatesError} onRetry={askForTemplates} />
         ) : null}
       </FoldingMenu>
 

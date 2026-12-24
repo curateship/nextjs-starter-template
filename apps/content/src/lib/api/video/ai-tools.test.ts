@@ -30,12 +30,12 @@ describe("what a failed tool tells you", () => {
 
   it("still gives a reason for something it has never seen", () => {
     expect(getAiToolErrorMessage(new Error("Stored file has no content"))).toBe(
-      "That did not work. Stored file has no content."
+      "Something went wrong with the AI. Stored file has no content."
     )
   })
 
   it("keeps machine noise out of it, but still says something", () => {
-    const quiet = "That did not work. Try again in a moment."
+    const quiet = "Something went wrong with the AI. Check your connection and try again."
     expect(getAiToolErrorMessage(new Error("ECONNRESET"))).toBe(quiet)
     expect(
       getAiToolErrorMessage(new Error("fetch failed https://example.com/a/b"))

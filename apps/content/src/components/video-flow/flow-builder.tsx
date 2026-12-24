@@ -23,7 +23,7 @@ import { useListSearchNavigate } from "@/lib/nav/list-search"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import type { FlowSearch } from "@/lib/video/flow/flow-search"
-import { createFlowNode, FLOW_KIND_INFO, FLOW_KINDS, flowKindOf, type FlowKind } from "@/lib/video/flow/node-kinds"
+import { createFlowNode, FLOW_KIND_INFO, FLOW_KINDS, flowKindOf, readFlowNodeSettings, type FlowKind } from "@/lib/video/flow/node-kinds"
 import { readableOnOpen } from "@/lib/video/flow/open-view"
 import { validateFlow } from "@/lib/video/flow/validate"
 
@@ -169,6 +169,14 @@ export function FlowBuilder({
     })
     if (selectedNodeId === nodeId) pickNode(null)
   }
+  // The canvas has no Undo, so a node with a prompt or lines asks first; an empty one goes at once.
+  const [deletingNode, setDeletingNode] = React.useState<string | null>(null)
+  const askToDeleteNode = (nodeId: string) => {
+    const node = latest.current.nodes.find((one) => one.id === nodeId)
+    const joined = latest.current.edges.some((edge) => edge.from === nodeId || edge.to === nodeId)
+    if (joined || (node && readFlowNodeSettings(node.settings).prompt.trim())) setDeletingNode(nodeId)
+    else deleteNode(nodeId)
+  }
 
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [runAction, actionBusy] = useAsyncAction(getFlowErrorMessage)
@@ -299,7 +307,7 @@ export function FlowBuilder({
         onGraphChange={change}
         onSelectNode={pickNode}
         onSelectEdge={setSelectedEdgeId}
-        onDeleteNode={deleteNode}
+        onDeleteNode={askToDeleteNode}
         onSizeChange={(size) => {
           canvasSize.current = size
         }}
@@ -387,7 +395,7 @@ export function FlowBuilder({
               errors={errors}
               prices={prices}
               onChange={updateNode}
-              onDelete={() => deleteNode(selectedNode.id)}
+              onDelete={() => askToDeleteNode(selectedNode.id)}
             />
           ),
         }
@@ -397,6 +405,20 @@ export function FlowBuilder({
           content: <FlowSettingsPanel flow={flow} errors={errors} />,
         },
     windows: (
+      <>
+      <ConfirmDialog
+        open={deletingNode !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletingNode(null)
+        }}
+        title="Delete this node?"
+        description="Its prompt, its settings and every line to it go. The canvas has no Undo."
+        confirmLabel="Delete node"
+        onConfirm={() => {
+          if (deletingNode) deleteNode(deletingNode)
+          setDeletingNode(null)
+        }}
+      />
       <ConfirmDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
@@ -406,6 +428,7 @@ export function FlowBuilder({
         loading={actionBusy}
         onConfirm={removeFlow}
       />
+      </>
     ),
   })
 }

@@ -224,6 +224,13 @@ on screen again, so the list never shrinks back while it is scrolled. Select
 all ticks only the files loaded so far, so with more to come it reads
 "Select the 30 shown".
 
+## Adding while something uploads
+
+The + stays on during an upload, so more files can be added; each upload has
+its own row with its progress. A search or type that matches nothing says
+"No file matches", and the "Drop or import media" box shows only when the list
+is empty with neither.
+
 ## The order
 
 The Order rows in the dropdown over the files pick **Newest first**, by when

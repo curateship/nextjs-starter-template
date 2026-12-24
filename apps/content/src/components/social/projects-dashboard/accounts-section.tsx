@@ -35,6 +35,7 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { TableCell } from "@/components/ui/table"
 import { EmptyLine, EmptyLineButton } from "@/components/content-app/empty-line"
 import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-double-click"
+import { NoMatches } from "@/components/content-app/no-matches"
 import { commentingAddress } from "@/lib/content-app/commenting-search"
 import {
   checkRedditAccounts,
@@ -584,18 +585,35 @@ export function AccountsSection({
           empty={
             rows.length > 0
               ? null
-              : q || filterCount
-                ? "No accounts match that."
+              : q || filterCount > (retiredTab ? 1 : 0)
+                ? (
+                    <NoMatches
+                      words={q}
+                      noun="accounts"
+                      onClear={() =>
+                        setListSearch({
+                          q: undefined,
+                          show: retiredTab ? search.show : undefined,
+                          status: undefined,
+                          importance: undefined,
+                          tag: undefined,
+                          reason: undefined,
+                          missing: undefined,
+                          open: undefined,
+                        })
+                      }
+                    />
+                  )
                 : retiredTab
                   ? `No retired ${search.platform ? `${NETWORK_NAMES[search.platform]} ` : ""}accounts.`
                   : (
                       <EmptyLine
                         line={
                           search.platform
-                            ? `No ${NETWORK_NAMES[search.platform]} accounts${projectId ? " in this project" : ""} yet. Press New account to make one.`
+                            ? `No ${NETWORK_NAMES[search.platform]} accounts${projectId ? " in this project" : ""} yet. Click New account to make one.`
                             : projectId
                               ? "No accounts in this project yet. Put one in from its ⋮, or make one with New account."
-                              : "No accounts yet. Press New account, pick the network and where it runs, then sign in there."
+                              : "No accounts yet. Click New account, pick the network and where it runs, then sign in there."
                         }
                         action={<EmptyLineButton label="New account" onClick={() => setAdding(true)} />}
                       />

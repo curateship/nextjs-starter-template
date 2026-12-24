@@ -63,13 +63,15 @@ import {
 } from "@/lib/api/archive/items"
 import { writeArchiveCaptions } from "@/lib/api/archive/posting"
 import { ARCHIVE_KIND_LABELS, BIN_DAYS, CAPTION_NETWORKS, fileSizeText, type ArchiveItemKind, type CaptionNetwork } from "@/lib/archive/items"
+import { BIN_LABEL } from "@/lib/content-app/deleting"
 import { formatDate } from "@/lib/format/format-time"
 import { networkNames } from "@/lib/content-app/draft-details"
 import { archiveItemStatus, CONTENT_STATUS_LABELS } from "@/lib/video/project-videos"
 import { NETWORK_NAMES, type Network } from "@/lib/social/networks"
-import { CAPTION_MAX, captionProblem } from "@/lib/social/phone-apps"
+import { CAPTION_MAX, captionProblem, POST_STATUS_WORDS } from "@/lib/social/phone-apps"
 import { DESCRIPTION_MAX } from "@/lib/social/youtube/options"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { formatClock } from "@/lib/video/timeline-utils"
 
 /** Words typed in the ⋮ save themselves this long after the last letter. */
 const SAVE_DELAY_MS = 700
@@ -284,7 +286,7 @@ function factRows(item: Item): [string, string][] {
     item.kind === "carousel"
       ? `${item.slideFiles.length} ${plural(item.slideFiles.length, "slide")}`
       : item.durationMs
-        ? `${Math.floor(item.durationMs / 60_000)}:${String(Math.round(item.durationMs / 1000) % 60).padStart(2, "0")}`
+        ? formatClock(item.durationMs)
         : ""
   const rows: [string, string][] = [
     ["Shape", item.aspect ?? ""],
@@ -477,7 +479,7 @@ function CaptionsFields({ item, onSaved }: { item: Item; onSaved: (captions: Ite
               id={`archive-caption-${network}`}
               value={words}
               aria-invalid={problem ? true : undefined}
-              placeholder={youtube ? "Press Write captions, or type the YouTube description." : `Press Write captions, or type the ${NETWORK_NAMES[network]} caption.`}
+              placeholder={youtube ? "Click Write captions, or type the YouTube description." : `Click Write captions, or type the ${NETWORK_NAMES[network]} caption.`}
               onChange={(event) => change(network, event.target.value)}
             />
             {problem ? <p className="text-sm text-destructive">{problem}</p> : null}
@@ -555,6 +557,12 @@ function StatusLines({ item, canManage, onDrafts }: { item: Item; canManage: boo
   )
 }
 
+/** Where a post that is not up has got to, in the tables' words. X's and LinkedIn's have a draft too. */
+function postStandingWords(status: string): string {
+  if (status === "draft") return "Draft"
+  return (POST_STATUS_WORDS as Record<string, string>)[status] ?? status
+}
+
 /** Each post it went out as: the network, the account, when, its views and Open. An Archived video's panel lists them too. */
 export function PostList({ posts }: { posts: Item["posts"] }) {
   return (
@@ -563,7 +571,7 @@ export function PostList({ posts }: { posts: Item["posts"] }) {
         <li key={index} className="flex flex-wrap items-center gap-x-1.5">
           <span className="font-medium">{NETWORK_NAMES[post.network as Network] ?? post.network}</span>
           {post.handle ? <span className="text-muted-foreground">as {post.handle}</span> : null}
-          <span className="text-muted-foreground">· {post.postedAt ? formatDate(post.postedAt) : post.status}</span>
+          <span className="text-muted-foreground">· {post.postedAt ? formatDate(post.postedAt) : postStandingWords(post.status)}</span>
           {post.views !== null ? <span className="text-muted-foreground">· {post.views.toLocaleString()} views</span> : null}
           {post.url ? (
             <a href={post.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline-offset-2 hover:underline">
@@ -803,7 +811,7 @@ function ItemMenu({
                 })
               }
             >
-              {item.pinned ? "Take the pin off" : "Pin to the top"}
+              {item.pinned ? "Unpin" : "Pin to the top"}
             </MenuAction>
             <MenuAction
               icon={busy ? <Loader2Icon className="size-4 animate-spin" /> : <Trash2Icon className="size-4" />}
@@ -822,7 +830,7 @@ function ItemMenu({
                 })
               }
             >
-              Delete
+              {BIN_LABEL}
             </MenuAction>
           </>
         )}

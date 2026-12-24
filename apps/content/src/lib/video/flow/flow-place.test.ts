@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { flowProjectTarget, flowRowTarget, flowSearchOfProject } from "./flow-place"
 import { flowStepAwaitsPaidWork } from "./run-shape"
-import { runProjectWords } from "./run-view"
+import { runProjectWords, runSavedWords } from "./run-view"
 
 /** Where a Flow address leads since Flow moved into projects (Tyler, 28 Nov 2026: "I want to merge flow to projects"). */
 describe("where a Flow address leads", () => {
@@ -42,4 +42,9 @@ describe("a step waiting on work already paid for", () => {
     expect(flowStepAwaitsPaidWork({ phase: "making", files: { C1: { status: "making", shotId: "shot-2" } } })).toBe(true)
     expect(flowStepAwaitsPaidWork({ phase: "making", files: { M1: { status: "made", mediaId: "m1" } } })).toBe(false)
   })
+})
+
+it("never names a deleted project null (Polish/20 Part 47)", () => {
+  expect(runSavedWords({ projectName: "Launch" })).toBe("Saved in Launch")
+  expect(runSavedWords({ projectName: null })).toBe("Saved. Its project was deleted")
 })

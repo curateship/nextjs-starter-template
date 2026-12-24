@@ -134,9 +134,9 @@ export function EmailRecord({
   }
 
   const warnings: string[] = []
-  if (email.disabledAt) warnings.push(`Marked disabled ${formatTimeAgo(email.disabledAt)}. It takes no new account, and every account on it waits for Let it run again.`)
+  if (email.disabledAt) warnings.push(`Marked disabled ${formatTimeAgo(email.disabledAt).toLowerCase()}. It takes no new account, and every account on it waits for Let it run again.`)
   if (email.mail.warnedAt) {
-    warnings.push(`At risk: ${email.webInbox === "outlook" ? "Microsoft" : "Google"} sent a warning about this mailbox (${formatTimeAgo(email.mail.warnedAt)}). Nothing was stopped.`)
+    warnings.push(`At risk: ${email.webInbox === "outlook" ? "Microsoft" : "Google"} sent a warning about this mailbox (${formatTimeAgo(email.mail.warnedAt).toLowerCase()}). Nothing was stopped.`)
   }
   if (email.young) warnings.push("Young: under 7 days old. New emails are watched more closely.")
   for (const link of email.linked.filter((one) => one.banned)) warnings.push(`Linked to a banned email, ${link.address}, through its ${link.through}.`)
@@ -335,7 +335,7 @@ export function EmailRecord({
             <EmailMailCards email={email} onShowInbox={onShowInbox} onOpenMailbox={onOpenMailbox} onChanged={onChanged} />
             <PanelCard icon={<BanIcon />} storageId="promo-email-watch" title="What to watch" meta={warnings.length + (banned ? 1 : 0) || undefined}>
               <DetailRows>
-                <DetailRow label="Banned on" value={banned ? <span className="text-destructive">{banned}</span> : "Nothing"} />
+                <DetailRow label="Banned on" value={banned ? <span className="text-destructive">{banned}</span> : "None"} />
                 {email.recorded ? <DetailRow label="Recorded, not counted" value={`${email.recorded} ${email.recorded === 1 ? "ban" : "bans"}`} /> : null}
                 <DetailRow label="Added" value={formatTimeAgo(email.createdAt)} />
                 {/* Only an email made here has these two; one typed in shows nothing rather than a blank. */}

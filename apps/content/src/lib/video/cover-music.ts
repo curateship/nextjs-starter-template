@@ -26,7 +26,7 @@ export type CoverPiece = { fromMs: number; toMs: number; changeDb: number }
 export const NOTHING_QUIET = "No quiet stretch in this walk to cover it with."
 export const NOTHING_ELSE_QUIET = "This is the only quiet stretch in this walk to cover it with."
 export const FOOTAGE_MUTED = "This footage is muted, so there is no music to cover."
-export const COVER_NO_ROOM = `This video already has ${MAX_TIMELINE_TRACKS} tracks, the most it can hold. Delete an empty one, then press Cover again.`
+export const COVER_NO_ROOM = `This video already has ${MAX_TIMELINE_TRACKS} tracks, the most it can hold. Delete an empty one, then click Cover again.`
 
 /** Kept clear either side of music, loud bursts and wind, where either may still be heard. */
 const CLEAR_MS = 1_000

@@ -4,7 +4,6 @@ import { Loader2Icon, PauseIcon, PlayIcon, RotateCwIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
-  Dialog,
   DialogBody,
   DialogContent,
   DialogDescription,
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { FormDialog } from "@/components/ui/form-dialog"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useEditorRuntime } from "@/components/video-editor/editor-store"
@@ -111,7 +111,9 @@ export function FixWordsDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}>
+    // Words typed, or a take already paid for, are asked about before they go.
+    <FormDialog open={open} dirty={!!text.trim() || made !== null} busy={busy} onClose={() => onOpenChange(false)}>
+      {(requestClose) => (
       <DialogContent variant="admin">
         <DialogHeader>
           <DialogTitle>Fix the words</DialogTitle>
@@ -176,7 +178,7 @@ export function FixWordsDialog({
           </Card>
         </DialogBody>
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
             Cancel
           </Button>
           {made ? (
@@ -197,6 +199,7 @@ export function FixWordsDialog({
           )}
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+      )}
+    </FormDialog>
   )
 }

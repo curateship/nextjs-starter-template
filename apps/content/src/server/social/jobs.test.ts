@@ -12,6 +12,7 @@ import {
 import {
   claimNextJob,
   dropWaitingOpen,
+  failedByProfile,
   failExpiredClaims,
   failJob,
   finishJob,
@@ -70,6 +71,15 @@ describe("the browser work queue", () => {
     expect(first).not.toBeNull()
     // The second worker finds nothing rather than the same job.
     expect(second).toBeNull()
+  })
+
+  it("says why a profile's newest site check failed, until the next one works (Polish/20 Part 38)", async () => {
+    const make = (minutesAgo: number, status: "failed" | "done", lastError: string) =>
+      db.insert(promoJobs).values({ id: uuid(), userId, kind: "site_check", payload: { profileId: readerId }, status, lastError, createdAt: new Date(Date.now() - minutesAgo * 60_000) })
+    await make(30, "failed", "The proxy did not answer.")
+    expect(await failedByProfile(userId, "site_check", db)).toEqual(new Map([[readerId, "The proxy did not answer."]]))
+    await make(5, "done", "")
+    expect((await failedByProfile(userId, "site_check", db)).size).toBe(0)
   })
 
   describe("one lane per profile", () => {

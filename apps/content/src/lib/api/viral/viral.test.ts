@@ -37,7 +37,7 @@ describe("what a failed search tells you", () => {
 
   it("still gives a reason for machine noise", () => {
     expect(getViralErrorMessage(new Error("ECONNRESET"))).toBe(
-      "That did not work. Try again in a moment."
+      "Something went wrong with the research or its settings. Check your connection and try again."
     )
   })
 })

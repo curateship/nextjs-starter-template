@@ -68,7 +68,7 @@ async function settleEndedReads(at: Date, database: CustomShellDb) {
         readKind: null,
         ...(row.status === "done"
           ? {}
-          : { readError: row.error.slice(0, 1_000) || "The read stopped before it finished. Press Run again.", readErrorAt: at, readWaitUntil: new Date(at.getTime() + FAILED_WAIT_MS) }),
+          : { readError: row.error.slice(0, 1_000) || "The read stopped before it finished. Click Run again.", readErrorAt: at, readWaitUntil: new Date(at.getTime() + FAILED_WAIT_MS) }),
         updatedAt: at,
       })
       .where(and(eq(contentIgTallies.id, row.id), eq(contentIgTallies.readJobId, row.jobId ?? "")))

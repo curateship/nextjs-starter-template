@@ -22,14 +22,28 @@ still answer Control too; Tyler left them as they are (12 Dec 2026).
   drawn over them would (timeline-box-select.md).
 - **Cmd+C** copies the picked clips and **Cmd+V** pastes them at the playhead
   (copy-clips-between-projects.md).
-- **Delete** or **Backspace** deletes the picked clips.
+- **Delete** or **Backspace** deletes the picked clips. A click on a subtitle
+  block lets go of them first (subtitles.md).
 - **Escape** lets go of the picked clips and puts the cut tool away.
   Pressed in the middle of a drag, it puts the clip back where it was and
   keeps no undo step instead. That holds for moving or trimming a clip on
-  the timeline, and on the picture for moving a picture or words, sliding a
-  filled clip's crop, moving a shape and resizing from a corner.
+  the timeline, for a fade's handle and a subtitle block, and on the picture
+  for moving a picture or words, sliding a filled clip's crop, moving a shape
+  and resizing from a corner. The Thumbnail editor does the same with a move,
+  a resize, a tilt and an arrow's end (thumbnails.md).
 - **I** and **O** mark a stretch for the Review list (review-list.md).
 - **P** adds the clip being previewed (clip-preview.md).
+
+### What one Undo takes back
+
+- **A click is one step:** each click on a text clip's Outline, Highlight box,
+  Font or Entrance.
+- **A run is one step:** typing in one box, or dragging one slider or colour.
+  A pause of 0.6 seconds (`ONE_STEP_WITHIN_MS` in `src/lib/video/one-step.ts`),
+  another box, another clip or an Undo starts the next one. The carousel and
+  Thumbnail editors count the same way.
+- **Your pick stays:** after Undo or Redo a picked clip is still picked, unless
+  that step took the clip away.
 
 ### Whose key it is
 

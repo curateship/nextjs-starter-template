@@ -340,11 +340,17 @@ async function ringForNetworkFailure(
 ): Promise<void> {
   const words = NETWORK_WRITE_WORDS[job.kind]
   const [row] = await db
-    .select({ projectId: promoAccounts.projectId })
+    .select({ projectId: promoAccounts.projectId, accountId: promoAccounts.id, payload: promoJobs.payload })
     .from(promoJobs)
     .innerJoin(promoAccounts, eq(promoAccounts.id, sql`${promoJobs.payload}->>'accountId'`))
     .where(and(eq(promoJobs.id, job.id), eq(promoJobs.userId, job.userId)))
     .limit(1)
+  // The code's box is in the account's settings on Accounts, not in LinkedIn's lists.
+  if (job.kind === "linkedin_code" && row) {
+    const href = `/admin/projects?section=accounts&platform=linkedin&open=${encodeURIComponent(row.accountId)}`
+    await ringBell(job.userId, { kind: "failed", targetId: job.id, message: `${NOTICE_HEADINGS.failed} ${words.what}`, detail: reason, href }, db)
+    return
+  }
   // YouTube has no commenting: a failed upload opens its Posts.
   if (words.network === "youtube") {
     const href = row?.projectId ? `/admin/projects/${encodeURIComponent(row.projectId)}?network=youtube` : "/admin/projects"
@@ -352,7 +358,10 @@ async function ringForNetworkFailure(
     return
   }
   const network = words.network
-  const view = new URLSearchParams(words.view.replace(/^&/, ""))
+  // A change or a delete is of an answer or of a post of your own, and only the job's payload says which.
+  const ownPost = text(row?.payload.postRowId) ? "&tab=posts" : text(row?.payload.articleId) ? "&tab=articles" : ""
+  const where = /_(edit|delete)$/.test(job.kind) && ownPost ? ownPost : words.view
+  const view = new URLSearchParams(where.replace(/^&/, ""))
   const tab = view.get("tab") ?? ""
   const onCommenting = !tab || COMMENT_TABS[network].includes(tab)
   const href = onCommenting
@@ -362,7 +371,7 @@ async function ringForNetworkFailure(
         list: view.get("list") === "failed" ? "failed" : undefined,
       })
     : row?.projectId
-      ? `/admin/projects/${encodeURIComponent(row.projectId)}?network=${network}${words.view}`
+      ? `/admin/projects/${encodeURIComponent(row.projectId)}?network=${network}${where}`
       : "/admin/projects"
   await ringBell(job.userId, { kind: "failed", targetId: job.id, message: `${NOTICE_HEADINGS.failed} ${words.what}`, detail: reason, href }, db)
 }

@@ -661,7 +661,7 @@ async function noticeSmoothCopy(job: ClaimedJob, outcome: "ready" | "failed") {
       detail:
         outcome === "ready"
           ? "Its smooth copy is made, so it scrubs without waiting in the editor."
-          : "Making the copy the editor plays failed three times. In the editor's Media panel, press Try again on this file.",
+          : "Making the copy the editor plays failed three times. In the editor's Media panel, click Try again on this file.",
       createdAt: now(),
     })
     await publishNotificationCreated(job.userId)

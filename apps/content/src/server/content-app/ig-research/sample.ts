@@ -158,7 +158,7 @@ export async function createSampleResearch(userId: string, contentProjectId: str
       projectId,
       topic: SAMPLE_TOPIC,
       pieces: SAMPLE_PIECES,
-      notes: sampleNotes("A sample analysis. Press Analyse with AI on your own research project's reels to write real ones."),
+      notes: sampleNotes("A sample analysis. Click Analyse with AI on your own research project's reels to write real ones."),
       createdAt: at,
       updatedAt: at,
     })

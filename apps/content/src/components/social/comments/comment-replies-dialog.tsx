@@ -146,7 +146,7 @@ export function CommentRepliesDialog({
     const text = (texts[reply.id] ?? "").trim()
     if (!text) {
       setInvalid(reply.id)
-      showErrorToast(`Write the answer to u/${reply.author} first${guest ? "" : ", or press Write with AI"}.`)
+      showErrorToast(`Write the answer to u/${reply.author} first${guest ? "" : ", or click Write with AI"}.`)
       return
     }
     setBusy({ replyId: reply.id, what: "send" })
@@ -223,7 +223,7 @@ export function CommentRepliesDialog({
                         {checking
                           ? "Reading the replies…"
                           : data.checkedAt
-                            ? `Replies read ${formatTimeAgo(data.checkedAt)}`
+                            ? `Replies read ${formatTimeAgo(data.checkedAt).toLowerCase()}`
                             : "Replies not read yet"}
                       </span>
                       <Button
@@ -246,7 +246,7 @@ export function CommentRepliesDialog({
 
                 {data.replies === null ? (
                   <p className="text-sm text-muted-foreground">
-                    The replies' words have not been read yet. Press Read again, and they show
+                    The replies' words have not been read yet. Click Read again, and they show
                     here once the reader browser has been to Reddit.
                   </p>
                 ) : data.replies.length === 0 ? (
@@ -357,7 +357,7 @@ function ReplyCard({
         {reply.answer ? (
           <div className="grid gap-1 rounded-lg bg-muted/50 p-3">
             <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span>Your answer, sent {formatTimeAgo(reply.answer.postedAt)}</span>
+              <span>Your answer, sent {formatTimeAgo(reply.answer.postedAt).toLowerCase()}</span>
               <button
                 type="button"
                 className="underline underline-offset-2 hover:text-foreground"
@@ -483,7 +483,7 @@ function Composer({
           reply.drafts.length
             ? "Pick a draft above, or write it yourself."
             : onDraft
-              ? "Write it yourself, or press Write with AI."
+              ? "Write it yourself, or click Write with AI."
               : "Write your answer."
         }
         onChange={(event) => {

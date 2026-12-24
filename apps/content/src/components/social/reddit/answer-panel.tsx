@@ -21,7 +21,7 @@ import { DisabledReason } from "@/components/ui/disabled-reason"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
-import { isString, keptKey, useKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
+import { isString, keptKey, readKept, useKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 import {
   DRAFT_REWRITES,
   MAX_COMMENT_CHARS,
@@ -185,8 +185,11 @@ export function AnswerPanel({
   }) => Promise<{ undoUntil: Date | null } | null>
   /** Takes back a comment inside its ten seconds. True when it was taken back. */
   onUndo: (findId: string) => Promise<boolean>
-  /** Cancels this post's comment while it waits for the account's morning. */
-  onCancelWaiting: (findId: string) => Promise<void>
+  /**
+   * Cancels this post's comment while it waits for the account's morning. Answers with its words, or null when it
+   * could not be cancelled.
+   */
+  onCancelWaiting: (findId: string) => Promise<{ text: string; draftId: string | null } | null>
   onSkip: (findId: string) => Promise<void>
   /**
    * Closes the post and goes back to the list, leaving the keyword and the
@@ -241,6 +244,12 @@ export function AnswerPanel({
     setBeforeRewrite(null)
     setPastOpen(false)
   }
+
+  /** The post on screen now, for an answer that comes back after another was opened. */
+  const shownFindId = React.useRef(find?.id ?? null)
+  React.useEffect(() => {
+    shownFindId.current = find?.id ?? null
+  }, [find?.id])
 
   // The countdown on Undo, ticking only while one is showing. The state is
   // set from the timer's own callback, never in the effect's body.
@@ -609,7 +618,12 @@ export function AnswerPanel({
                 onClick={async () => {
                   setCancelling(true)
                   try {
-                    await onCancelWaiting(find.id)
+                    const back = await onCancelWaiting(find.id)
+                    // The words go back in this post's box, unless something was typed there since.
+                    if (back && keptAs && !(readKept(keptAs, isString) ?? "").trim()) {
+                      setText(back.text)
+                      if (shownFindId.current === find.id) setFromDraft(back.draftId)
+                    }
                   } finally {
                     setCancelling(false)
                   }
@@ -750,7 +764,7 @@ export function AnswerPanel({
                     }
                     const words = text.trim()
                     if (!words) {
-                      showErrorToast("Write the comment first, or press Write with AI.")
+                      showErrorToast("Write the comment first, or click Write with AI.")
                       return
                     }
                     setPosting(true)

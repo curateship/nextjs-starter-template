@@ -79,6 +79,7 @@ import { saveVideos } from "@/lib/api/viral/viral-videos"
 import { findSameIdeaFn, loadSameIdeaFn, markViralVideoSeenFn, type SameIdeaView } from "@/lib/api/viral/viral-finding"
 import { IG_TAB_LABELS, IG_TABS, type IgReading, type IgSearch, type IgTab } from "@/lib/content-app/ig-research"
 import { plural } from "@/lib/format/plural"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { SAVED_VIEW_ERRORS, savedViewScreen, type SavedViewValues } from "@/lib/saved-views"
@@ -186,6 +187,7 @@ export function ResearchScreen({
   const [filterOpen, setFilterOpen] = React.useState(false)
   const [savingView, setSavingView] = React.useState(false)
   const [removing, setRemoving] = React.useState<ViralKeyword | null>(null)
+  const closingRemove = useLastValue(removing)
   const [deletingVideos, setDeletingVideos] = React.useState<ViralVideo[]>([])
   const [deletingProject, setDeletingProject] = React.useState(false)
   const [pasting, setPasting] = React.useState(false)
@@ -858,8 +860,10 @@ export function ResearchScreen({
             ) : undefined
           }
         />
-        {!sameIdea || sameIdea.state === "searching" ? (
-          <LoadingRow label={sameIdea ? "Asking the AI for a search line" : "Opening the search"} />
+        {!sameIdea ? (
+          <LoadingRow label="Opening the search" />
+        ) : sameIdea.state === "searching" ? (
+          quiet("Asking the AI for a search line…")
         ) : sameIdea.state === "failed" ? (
           <div className="p-3">
             <ErrorRow message={sameIdea.error} onRetry={sameOriginal ? () => void runSameIdea(sameOriginal) : undefined} />
@@ -867,7 +871,7 @@ export function ResearchScreen({
         ) : !view ? (
           quiet("Not searched yet. Search asks the writer picked on Settings → AI writer for one search line, about 1 cent, then reads it on a reading account.")
         ) : view.reading ? (
-          <LoadingRow label={`Waiting for a reading account to search Instagram for "${view.searchLine}"`} />
+          quiet(`Waiting for a reading account to search Instagram for "${view.searchLine}"…`)
         ) : (
           <>
             <p className="border-b px-3 py-2 text-sm text-muted-foreground">
@@ -901,7 +905,7 @@ export function ResearchScreen({
           openId={openKeyword?.keyword.id ?? null}
           onPick={(row) => setSearch({ open: row.keyword.id })}
           onEnter={(row) => setSearch({ ig: undefined, open: undefined, q: undefined, keyword: row.keyword.keyword })}
-          empty={text.trim() ? `No keyword matches "${text.trim()}".` : "No keywords yet. Press Add for keywords, #hashtags or @creators."}
+          empty={text.trim() ? `No keyword matches "${text.trim()}".` : "No keywords yet. Click Add for keywords, #hashtags or @creators."}
         />
       </>
     )
@@ -1052,10 +1056,10 @@ export function ResearchScreen({
               onOpenChange={(open) => {
                 if (!open) setRemoving(null)
               }}
-              title={`Remove "${removing?.keyword ?? ""}"?`}
+              title={`Remove "${closingRemove?.keyword ?? ""}"?`}
               description={
-                removing?.result_count
-                  ? `The ${countVideos(removing.result_count)} it found leave the list, unless another keyword also found them. Ideas in a Vault stay.`
+                closingRemove?.result_count
+                  ? `The ${countVideos(closingRemove.result_count)} it found leave the list, unless another keyword also found them. Ideas in a Vault stay.`
                   : "It has found nothing yet, so nothing else changes."
               }
               confirmLabel="Remove keyword"

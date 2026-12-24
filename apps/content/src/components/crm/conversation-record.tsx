@@ -39,7 +39,7 @@ export async function blockAndCloseThread(threadId: string, address: string, onD
   try {
     await setConversationStatus(threadId, "closed")
   } catch {
-    showErrorToast(`Mail from ${address} is blocked, but this conversation did not close. Press Close to shut it.`)
+    showErrorToast(`Mail from ${address} is blocked, but this conversation did not close. Click Close to shut it.`)
     onDone()
     return
   }

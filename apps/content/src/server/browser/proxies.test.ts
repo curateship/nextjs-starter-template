@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import type { ProxyTestResult } from "@/lib/social/options"
 import { uuid } from "@/server/auth/security"
+import { promoPhones } from "@/server/phones/schema"
 import { customShellNotifications } from "@/server/schema"
 import {
   createTestDatabase,
@@ -370,6 +371,13 @@ describe("the Proxies dashboard's records", () => {
 
       const [profile] = await db.select().from(promoProfiles)
       expect(profile.proxyId).toBeNull()
+    })
+
+    it("names the phones going out through a proxy, apart from its profiles", async () => {
+      const id = await createProxy(userId, line("gate.example.test"), db)
+      await db.insert(promoPhones).values({ id: "ph1", userId, name: "Pixel 7", connection: "wifi", proxyId: id })
+
+      expect((await listProxies(userId, db))[0]).toMatchObject({ usedBy: [], usedByPhones: [{ id: "ph1", name: "Pixel 7" }] })
     })
 
     it("never deletes another person's proxy", async () => {

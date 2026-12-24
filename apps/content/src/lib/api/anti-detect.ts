@@ -33,7 +33,7 @@ export const getAntiDetectErrorMessage = createErrorMessage(
     [ANTI_DETECT_PAGE_ERRORS.tooLong]: ANTI_DETECT_PAGE_ERRORS.tooLong,
     [ANTI_DETECT_PAGE_ERRORS.locked]: ANTI_DETECT_PAGE_ERRORS.locked,
   },
-  "That did not work. Please try again."
+  "Something went wrong with Anti Detect. Check your connection and try again."
 )
 
 const loadPageFn = createServerFn({ method: "GET" })

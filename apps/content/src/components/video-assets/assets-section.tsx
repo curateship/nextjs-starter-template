@@ -6,6 +6,7 @@ import { CrmRowMenu } from "@/components/crm/crm-row"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { CARD_GRID, CARD_NAME } from "@/components/content-app/content-layout"
 import { ListHeader } from "@/components/content-app/list-header"
+import { NoMatches } from "@/components/content-app/no-matches"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
@@ -358,9 +359,13 @@ function AssetsList({
             ))}
           </div>
         ) : (
-          <p className="p-4 text-sm text-muted-foreground">
-            {q ? `No ${label.toLowerCase()} match that search.` : `No ${label.toLowerCase()} yet. Make one with New ${one}.`}
-          </p>
+          <div className="p-4 text-center text-sm text-muted-foreground">
+            {q ? (
+              <NoMatches words={q} noun={label.toLowerCase()} onClear={() => setListSearch({ q: undefined })} />
+            ) : (
+              `No ${label.toLowerCase()} yet. Make one with New ${one}.`
+            )}
+          </div>
         )}
       </ScrollArea>
       {rightClick ? (

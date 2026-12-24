@@ -15,6 +15,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { exportsChanged } from "@/components/video-editor/exports-changed"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { RunningExportCard } from "@/components/video-editor/running-export-card"
 import {
@@ -81,6 +82,7 @@ export function ExportPopover({
   hasIntroOutro = false,
   picture = null,
   checks = null,
+  beforeStart,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -124,6 +126,12 @@ export function ExportPopover({
    * playing (export-checks.tsx). The popover opened from Content has none.
    */
   checks?: React.ReactNode
+  /**
+   * Sends the editor's waiting save first, since the export is drawn from the
+   * saved video. A sentence back says why it could not, and nothing starts.
+   * Opened from Content, with no editor behind it, there is nothing to send.
+   */
+  beforeStart?: () => Promise<string | null>
 }) {
   // The quality and switches picked for this video come back (coming-back.md); a new video starts on 4K, which is Best when no clip was
   // filmed in 4K (Tyler, 24 Dec 2026: "Make the default export to 4k").
@@ -224,6 +232,11 @@ export function ExportPopover({
     }
     setBusy(true)
     try {
+      const refusal = (await beforeStart?.()) ?? null
+      if (refusal) {
+        showErrorToast(refusal)
+        return
+      }
       const started = await startExport(
         videoId,
         shapes,
@@ -235,6 +248,7 @@ export function ExportPopover({
       )
       dismissErrorToast()
       onJobsChange(started)
+      exportsChanged(videoId)
     } catch (error) {
       showErrorToast(getExportErrorMessage(error))
     } finally {
@@ -248,6 +262,7 @@ export function ExportPopover({
     try {
       await stopExport(job.id)
       onJobsChange(jobs.map((one) => (one.id === job.id ? { ...one, status: "cancelled" } : one)))
+      exportsChanged(videoId)
     } catch (error) {
       showErrorToast(getExportErrorMessage(error))
     } finally {
@@ -259,6 +274,7 @@ export function ExportPopover({
     setBusy(true)
     try {
       onJobsChange(await cancelExports(videoId))
+      exportsChanged(videoId)
     } catch (error) {
       showErrorToast(getExportErrorMessage(error))
     } finally {

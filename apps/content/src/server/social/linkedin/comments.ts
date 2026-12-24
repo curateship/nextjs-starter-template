@@ -658,11 +658,11 @@ export async function runLinkedinChange(
     const row = await ownedLinkedinComment(userId, commentRowId, db)
     if (kind === "linkedin_delete") {
       const { done } = await linkedinDelete(target, { postId: row.targetId, commentId: row.commentId })
-      if (!done) throw new Error("Delete was pressed but the comment still shows on LinkedIn. Look at it there.")
+      if (!done) throw new Error("Delete was clicked but the comment still shows on LinkedIn. Look at it there.")
       await db.update(promoLinkedinComments).set({ deletedAt: now, stillVisible: false }).where(eq(promoLinkedinComments.id, row.id))
     } else {
       const { done } = await linkedinEdit(target, { postId: row.targetId, commentId: row.commentId, text })
-      if (!done) throw new Error("Save was pressed but LinkedIn still shows the old words. Look at it there.")
+      if (!done) throw new Error("Save was clicked but LinkedIn still shows the old words. Look at it there.")
       await db
         .update(promoLinkedinComments)
         .set({ text, editedAt: now, originalText: row.originalText ?? row.text })
@@ -679,11 +679,11 @@ export async function runLinkedinChange(
   if (!post) throw new Error("That post is not one Content posted.")
   if (kind === "linkedin_delete") {
     const { done } = await linkedinDelete(target, { postId: post.postId, commentId: "" })
-    if (!done) throw new Error("Delete was pressed but the post still shows on LinkedIn. Look at it there.")
+    if (!done) throw new Error("Delete was clicked but the post still shows on LinkedIn. Look at it there.")
     await db.update(promoLinkedinPosts).set({ deletedAt: now, stillVisible: false, updatedAt: now }).where(eq(promoLinkedinPosts.id, post.id))
   } else {
     const { done } = await linkedinEdit(target, { postId: post.postId, commentId: "", text })
-    if (!done) throw new Error("Save was pressed but LinkedIn still shows the old words. Look at it there.")
+    if (!done) throw new Error("Save was clicked but LinkedIn still shows the old words. Look at it there.")
     await db.update(promoLinkedinPosts).set({ text, editedAt: now, updatedAt: now }).where(eq(promoLinkedinPosts.id, post.id))
   }
 }

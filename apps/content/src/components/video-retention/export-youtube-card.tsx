@@ -18,6 +18,7 @@ import {
   removeExportYoutubeLink,
   type ExportRetention,
 } from "@/lib/api/video/youtube-retention"
+import { formatDate } from "@/lib/format/format-time"
 import {
   channelChangedMessage,
   DAILY_FOR_DAYS,
@@ -28,6 +29,7 @@ import {
   YOUTUBE_LINK_MAX,
 } from "@/lib/video/retention"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { watchedLength } from "@/lib/video/retention"
 
 /**
  * "Posted on YouTube" in the Export window (`workspace/docs/retention-curve.md`):
@@ -236,12 +238,12 @@ function PostedFigures({
   }
   if (lengthsDiffer) {
     notes.push(
-      `The video on YouTube runs ${posted.length_seconds} s and this export ${exportSeconds} s, so the scene columns may sit a little off.`
+      `The video on YouTube runs ${watchedLength(posted.length_seconds)} and this export ${watchedLength(exportSeconds)}, so the scene columns may sit a little off.`
     )
   }
   if (retention.scenes_from_project_now && retention.scenes.length) {
     notes.push(
-      "This export was made before exports kept their scenes, so the columns are the project's scenes as they are now."
+      "This export was made before exports kept their scenes, so the columns are the video's scenes as they are now."
     )
   }
 
@@ -260,7 +262,7 @@ function PostedFigures({
           </a>
           <p className="text-sm text-muted-foreground">
             {posted.read_at
-              ? `${(posted.views ?? 0).toLocaleString()} views, and a view lasts ${posted.average_view_seconds ?? 0} s on average. Read ${new Date(posted.read_at).toLocaleString()}.`
+              ? `${(posted.views ?? 0).toLocaleString()} views, and a view lasts ${watchedLength(posted.average_view_seconds ?? 0)} on average. Read ${formatDate(posted.read_at)}.`
               : "YouTube's figures have not been read yet."}
           </p>
         </div>

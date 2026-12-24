@@ -22,7 +22,7 @@ import { banKindFromWords, isBanKind, SLOW_RESTART_MS } from "@/lib/bans/options
 import { recordAccountEvent } from "@/server/bans/history"
 import { NOTICE_HEADINGS, type PromoNoticeKind } from "@/lib/social/notice-words"
 import { answeredLine, askAboutScreen } from "@/server/bans/phrases"
-import { recordBan } from "@/server/bans/record"
+import { banHref, recordBan } from "@/server/bans/record"
 import { promoBans } from "@/server/bans/schema"
 import { noticeId, ringBell, type PromoNotice } from "@/server/social/notices"
 import { settleFailedLinkedinJob } from "@/server/social/linkedin/settle"
@@ -246,7 +246,7 @@ const WDA_WARN_MS = 24 * 60 * 60_000
 
 /** What to do on the rack Mac, in the notice. */
 const WDA_RESIGN_WORDS =
-  "On the rack Mac, run `bash ~/Library/Application Support/PromoRack/wda.sh` and follow its prompts. The rack's page in Content shows when the signature runs out."
+  "On the rack Mac, run `bash ~/Library/Application Support/PromoRack/wda.sh` and follow its prompts. The Anti Detect dashboard's Phones show when the signature runs out."
 
 /**
  * WebDriverAgent, the tool the rack taps iPhones through, is signed with a
@@ -336,7 +336,7 @@ async function sweepOffline(sweep: Sweep, phone: PhoneRow, rackConnected: boolea
         `${reason}.`,
         phone.adbState === "unauthorized" ? "" : "Its jobs fail until it is back.",
         phone.usbPort ? `It was on USB port ${phone.usbPort}.` : "",
-        phone.shelfSlot ? "" : "Type its shelf slot on its rack's page so the notice can say where it is.",
+        phone.shelfSlot ? "" : "Type its shelf slot on the Anti Detect dashboard's Phones so the notice can say where it is.",
       ]
         .filter(Boolean)
         .join(" "),
@@ -583,7 +583,7 @@ export async function stopForBanScreen(
           detail: [
             `${appName} showed: "${words}".`,
             `Content stopped the account${droppedWords} to be safe.`,
-            "Press It's a ban or Not a ban in Waiting on you, on the Anti Detect dashboard's Overview. Not a ban lets it run again, and that screen never stops it again.",
+            "Click It's a ban or Not a ban in Waiting on you, on the Anti Detect dashboard's Overview. Not a ban lets it run again, and that screen never stops it again.",
           ].join(" "),
           href: "/admin/anti-detect?section=overview",
         },
@@ -594,7 +594,7 @@ export async function stopForBanScreen(
     }
     // A line a person taught Promo comes back as "learned", and reads its kind off its own words.
     const kind = isBanKind(ban.kind) ? ban.kind : banKindFromWords(ban.line || words, app)
-    await recordBan(userId, { accountId: account.id, kind, words, actionId }, db, now)
+    const banId = await recordBan(userId, { accountId: account.id, kind, words, actionId }, db, now)
     await ringBell(
       userId,
       {
@@ -604,9 +604,9 @@ export async function stopForBanScreen(
         detail: [
           `${appName} showed it ${BAN_KIND_WORDS[kind] ?? "stopped"}: "${words}".`,
           `Content stopped the account${droppedWords}.`,
-          "The picture is in the Anti Detect dashboard's Bans. Appeal it in the app first if you want to, then let it run again or press Clean up there.",
+          "The picture is in the Anti Detect dashboard's Bans. Appeal it in the app first if you want to, then let it run again or click Clean up there.",
         ].join(" "),
-        href: "/admin/anti-detect?section=bans",
+        href: banHref(banId),
       },
       db,
       now

@@ -55,7 +55,7 @@ has no name for is shown by its id rather than left out.
 
 With nothing made by AI, the card says "Nothing here was made by AI." and has
 no Copy button. An export made before 20 Oct 2026 says "This export was made
-before the list existed. Export the project again to get one."
+before the list existed. Export the video again to get one."
 
 ## Where it comes from
 

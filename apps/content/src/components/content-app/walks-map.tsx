@@ -6,8 +6,11 @@ import { cn } from "@/lib/utils"
 import type { ProjectRoute } from "@/lib/api/video/route"
 import { loadGoogleMaps, type GoogleMap, type GoogleMapsApi } from "@/lib/video/google-maps"
 
-/** One colour per walk, in turn, so neighbouring walks tell apart. */
-const WALK_COLOURS = ["#ef4444", "#2563eb", "#16a34a", "#d97706", "#9333ea", "#0891b2", "#db2777", "#4b5563"]
+/** One colour per walk, in turn, so neighbouring walks tell apart: two share one only past sixteen. */
+const WALK_COLOURS = [
+  "#ef4444", "#2563eb", "#16a34a", "#d97706", "#9333ea", "#0891b2", "#db2777", "#4b5563",
+  "#84cc16", "#1e3a8a", "#f9a8d4", "#7c2d12", "#2dd4bf", "#facc15", "#c084fc", "#7dd3fc",
+]
 
 /**
  * Every walk of a project on one Google map (`workspace/docs/route-map.md`),

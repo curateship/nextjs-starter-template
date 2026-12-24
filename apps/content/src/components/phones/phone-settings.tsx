@@ -1,13 +1,15 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
 
 import { BrakeSettingsCard } from "@/components/bans/brake-settings-card"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { CardGroup } from "@/components/ui/card"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
 import {
   getPhoneSettingsErrorMessage,
   loadPhoneSettings,
@@ -42,12 +44,18 @@ function PhoneSettingsPanel() {
   const [testPhoneIphoneId, setTestPhoneIphoneId] = React.useState<string | null>(null)
   const [phones, setPhones] = React.useState<PhoneSettingsPage["phones"]>([])
   const [loading, setLoading] = React.useState(true)
+  // No form until the read works: its first numbers are made up, and a change saves them all.
+  const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [reads, setReads] = React.useState(0)
   const setSaveStatus = useReportedSaveStatus()
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Leaving the tab sends a save still waiting.
+  const { later: saveLater, cancel: cancelWaiting } = useSaveAfterTyping(SAVE_DELAY_MS)
 
   React.useEffect(() => {
+    let live = true
     loadPhoneSettings().then(
       (next) => {
+        if (!live) return
         setValues({
           maxWorking: next.maxWorking,
           screenshotDays: next.screenshotDays,
@@ -60,19 +68,18 @@ function PhoneSettingsPanel() {
         setLoading(false)
       },
       (error: unknown) => {
-        showErrorToast(getPhoneSettingsErrorMessage(error))
-        setLoading(false)
+        if (live) setLoadError(getPhoneSettingsErrorMessage(error))
       }
     )
-  }, [])
-
-  // A save still waiting when the tab closes is dropped with it.
-  React.useEffect(() => () => clearTimeout(timer.current), [])
+    return () => {
+      live = false
+    }
+  }, [reads])
 
   // The values ride in as an argument, so the timer saves exactly what was
   // typed when it was set, not whatever the state holds by then.
   async function save(next: PhoneSettings) {
-    clearTimeout(timer.current)
+    cancelWaiting()
     setSaveStatus("saving")
     dismissErrorToast()
     try {
@@ -110,16 +117,21 @@ function PhoneSettingsPanel() {
 
   function change(next: PhoneSettings) {
     setValues(next)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => void save(next), SAVE_DELAY_MS)
+    cancelWaiting()
+    saveLater(() => void save(next))
   }
 
   if (loading) {
-    return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" />
-        Reading the phone settings
-      </p>
+    return loadError ? (
+      <ErrorRow
+        message={loadError}
+        onRetry={() => {
+          setLoadError(null)
+          setReads((count) => count + 1)
+        }}
+      />
+    ) : (
+      <LoadingRow label="Reading the phone settings" />
     )
   }
 
@@ -173,7 +185,7 @@ function PhoneSettingsPanel() {
       <CollapsibleSettingsCard
         storageId="promo-phones-shelf"
         title="The shelf"
-        description="How the phones sit on the shelf, for the shelf map on each rack's page."
+        description="How the phones sit on the shelf, for the shelf map on the Anti Detect dashboard's Phones."
         contentClassName="grid gap-4"
       >
         <div className="grid gap-4 sm:grid-cols-2">

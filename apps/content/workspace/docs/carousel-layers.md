@@ -16,8 +16,13 @@ picked slide, the top one first. A layer can be picked, hidden or locked there.
   on the canvas. A press goes through it to the layer underneath, so a locked
   background photo never moves by mistake. Pick it from this list to change it
   in the inspector.
+- **One name each:** a picture's settings are headed Picture and a clip's
+  Video, and the panel that darkens part of a photo is Shadow.
 - **Undo:** hiding, showing, locking and unlocking are each one undo step.
 - **Pasted layers** arrive unlocked.
+- **Forward and Backward** trade places with the layer above or below, so every
+  click shows. Several picked layers move together and keep their own order. A
+  click with nowhere to go keeps no undo step.
 - **Saved as** `hidden: true` and `locked: true` on the layer. Missing means
   shown and unlocked.
 

@@ -62,7 +62,10 @@ unless this page says otherwise.
 
 - **Videos only.** Every TikTok post is a video, kept as a reel and called a
   video on screen. There is no Reels / Carousels / Photos picker, no Carousels
-  or Photos column, and no Paid and collabs card.
+  or Photos column, and no Paid and collabs card. Runs says "3 more videos"
+  and "views on videos", Compare says "Videos a week", and a format saved from
+  a TikTok account reads "@handle on TikTok" (`TRACKER_WORDS`). Formats saved
+  before 24 Dec 2026 keep "on Instagram".
 - **Followers.** No read without a phone sees an account's followers, so
   Followers shows "-" until a phone has read them, and the tally's account
   card says why. A later yt-dlp read keeps the last followers a phone read.

@@ -246,7 +246,7 @@ async function downloadCapped(
   if (!response.ok || !response.body) {
     throw new Error(`Pexels file download failed (HTTP ${response.status})`)
   }
-  const limit = `Pexels file is over the library's ${Math.round(maxBytes / 1024 / 1024)}MB limit`
+  const limit = `Pexels file is over the library's ${Math.round(maxBytes / 1024 / 1024)} MB limit`
   const declared = Number(response.headers.get("Content-Length"))
   if (Number.isFinite(declared) && declared > maxBytes) throw new Error(limit)
   const chunks: Uint8Array[] = []

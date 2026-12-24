@@ -418,25 +418,28 @@ const collectionPicturesFn = createServerFn({ method: "GET" })
       collectionId: z.string().min(1).max(36),
       search: z.string().trim().max(120).default(""),
       fileTypes: carouselMediaTypes,
+      page: z.number().int().min(1).max(1_000).default(1),
     })
   )
   .handler(async ({ data, context }) => {
     const page = await listVideoMedia({
+      page: data.page,
       userId: context.user.id,
       fileTypes: data.fileTypes?.length ? data.fileTypes : ["image", "video"],
       pageSize: 30,
       search: data.search,
       collectionId: data.collectionId,
     })
-    return page.media
+    return { media: page.media, total: page.total }
   })
 
 export function listCollectionPictures(
   collectionId: string,
   search = "",
-  fileTypes?: ("image" | "video")[]
+  fileTypes?: ("image" | "video")[],
+  page = 1
 ) {
-  return collectionPicturesFn({ data: { collectionId, search, fileTypes } })
+  return collectionPicturesFn({ data: { collectionId, search, fileTypes, page } })
 }
 
 // What each row of the Image panel's Collection list would show with the

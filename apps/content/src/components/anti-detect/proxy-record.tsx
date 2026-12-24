@@ -14,11 +14,12 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { getProxyErrorMessage, saveProxy, type ProxyView } from "@/lib/api/browser/proxies"
 import { appName } from "@/lib/bans/options"
-import { addressWords, PROXY_KIND_LABELS, renewalText } from "@/lib/browser/wording"
+import { addressWords, PROXY_KIND_LABELS, proxyUsersCount, renewalText } from "@/lib/browser/wording"
 import { PROXY_KINDS, PROXY_PROTOCOLS, type ProxyKind, type ProxyProtocol } from "@/lib/social/options"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { MenuAction } from "@/components/shared/folding-menu"
 import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/record-menu"
+import { plural } from "@/lib/format/plural"
 
 type ProxyFields = Parameters<typeof saveProxy>[1]
 
@@ -41,7 +42,7 @@ const money = (dollars: number) => `$${dollars.toFixed(2)}`
  * - **Body:** grey `PanelCard`s of facts: Proxy check, with its grade, its
  *   outside address and every check as a tick or a cross with its reason,
  *   then Used by, What it costs.
- * - **Footer:** how many profiles use it, and Full check.
+ * - **Footer:** how many profiles and phones use it, and Full check.
  */
 export function ProxyRecord({
   proxy,
@@ -216,7 +217,7 @@ export function ProxyRecord({
                       id="proxy-sticky"
                       label="Sticky for"
                       value={proxy.stickyMinutes === null ? "" : String(proxy.stickyMinutes)}
-                      shown={proxy.stickyMinutes === null ? "" : `${proxy.stickyMinutes} minutes`}
+                      shown={proxy.stickyMinutes === null ? "" : `${proxy.stickyMinutes} ${plural(proxy.stickyMinutes, "minute")}`}
                       inputMode="numeric"
                       placeholder="Minutes"
                       onSave={(text) => {
@@ -277,17 +278,28 @@ export function ProxyRecord({
             </ProxyQualityLines>
             {proxy.fullCheckedAt ? null : <DetailNote>Run a Full check to grade it.</DetailNote>}
           </PanelCard>
-          <PanelCard icon={<MonitorIcon />} storageId="promo-proxy-used-by" title="Used by" meta={proxy.usedBy.length}>
-            {proxy.usedBy.length ? (
+          <PanelCard
+            icon={<MonitorIcon />}
+            storageId="promo-proxy-used-by"
+            title="Used by"
+            meta={proxy.usedBy.length + proxy.usedByPhones.length}
+          >
+            {proxy.usedBy.length || proxy.usedByPhones.length ? (
               <ul className="grid gap-2">
                 {proxy.usedBy.map((user) => (
                   <li key={user.id} className="truncate text-sm font-medium">
                     {user.name}
                   </li>
                 ))}
+                {proxy.usedByPhones.map((phone) => (
+                  <li key={phone.id} className="flex min-w-0 items-center gap-2 text-sm">
+                    <span className="truncate font-medium">{phone.name}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">Phone</span>
+                  </li>
+                ))}
               </ul>
             ) : (
-              <DetailNote>No browser profile uses it yet.</DetailNote>
+              <DetailNote>No browser profile or phone uses it yet.</DetailNote>
             )}
           </PanelCard>
           <PanelCard
@@ -308,7 +320,7 @@ export function ProxyRecord({
         <>
           <FooterState>
             <span className="text-muted-foreground">
-              {proxy.usedBy.length ? `${proxy.usedBy.length} ${proxy.usedBy.length === 1 ? "profile" : "profiles"}` : "Not in use"}
+              {proxyUsersCount(proxy) || "Not in use"}
             </span>
           </FooterState>
           <Button type="button" disabled={testing} onClick={onTest}>

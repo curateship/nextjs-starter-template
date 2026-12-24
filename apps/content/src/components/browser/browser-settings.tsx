@@ -1,10 +1,12 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
 
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { CardGroup } from "@/components/ui/card"
+import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
+import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
 import { BROWSER_MEMORY_GB, IDLE_MINUTES_RANGE, MAX_OPEN_RANGE } from "@/lib/browser/limits"
 import {
   getBrowserSettingsErrorMessage,
@@ -36,8 +38,12 @@ function BrowserSettingsPanel() {
   const [maxOpen, setMaxOpen] = React.useState(3)
   const [idleMinutes, setIdleMinutes] = React.useState(60)
   const [loading, setLoading] = React.useState(true)
+  // No form until the read works: its first numbers are made up, and a change saves both.
+  const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [reads, setReads] = React.useState(0)
   const setSaveStatus = useReportedSaveStatus()
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Leaving the tab sends a save still waiting.
+  const { later: saveLater, cancel: cancelWaiting } = useSaveAfterTyping(SAVE_DELAY_MS)
 
   const fill = React.useCallback((next: BrowserSettings) => {
     setMaxOpen(next.maxOpen)
@@ -45,25 +51,26 @@ function BrowserSettingsPanel() {
   }, [])
 
   React.useEffect(() => {
+    let live = true
     loadBrowserSettings().then(
       (next) => {
+        if (!live) return
         fill(next)
         setLoading(false)
       },
       (error: unknown) => {
-        showErrorToast(getBrowserSettingsErrorMessage(error))
-        setLoading(false)
+        if (live) setLoadError(getBrowserSettingsErrorMessage(error))
       }
     )
-  }, [fill])
-
-  // A save still waiting when the tab closes is dropped with it.
-  React.useEffect(() => () => clearTimeout(timer.current), [])
+    return () => {
+      live = false
+    }
+  }, [fill, reads])
 
   // The values ride in as arguments, so the timer saves exactly what was
   // typed when it was set, not whatever the state holds by then.
   async function save(next: { maxOpen: number; idleMinutes: number }) {
-    clearTimeout(timer.current)
+    cancelWaiting()
     setSaveStatus("saving")
     dismissErrorToast()
     try {
@@ -82,16 +89,21 @@ function BrowserSettingsPanel() {
   function change(next: { maxOpen: number; idleMinutes: number }) {
     setMaxOpen(next.maxOpen)
     setIdleMinutes(next.idleMinutes)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => void save(next), SAVE_DELAY_MS)
+    cancelWaiting()
+    saveLater(() => void save(next))
   }
 
   if (loading) {
-    return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" />
-        Reading the browser settings
-      </p>
+    return loadError ? (
+      <ErrorRow
+        message={loadError}
+        onRetry={() => {
+          setLoadError(null)
+          setReads((count) => count + 1)
+        }}
+      />
+    ) : (
+      <LoadingRow label="Reading the browser settings" />
     )
   }
 
@@ -146,9 +158,9 @@ function BrowserSettingsPanel() {
   )
 }
 
-/** "4.5GB", "3GB": one decimal only when there is one. */
+/** "4.5 GB", "3 GB": one decimal only when there is one. */
 function formatGigabytes(value: number): string {
-  return `${Number.isInteger(value) ? value : value.toFixed(1)}GB`
+  return `${Number.isInteger(value) ? value : value.toFixed(1)} GB`
 }
 
 export default BrowserSettingsPanel

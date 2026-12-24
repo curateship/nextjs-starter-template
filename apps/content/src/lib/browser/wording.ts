@@ -100,6 +100,39 @@ export function namesList(names: readonly string[], limit = 3): string {
   return `${names.slice(0, limit).join(", ")} and ${names.length - limit} more`
 }
 
+/** Who uses a proxy, by name when it is one and counted when more: "2 profiles and 1 phone", or "" with nobody. */
+export function proxyUsersText(proxy: { usedBy: ReadonlyArray<{ name: string }>; usedByPhones: ReadonlyArray<{ name: string }> }): string {
+  const all = [...proxy.usedBy, ...proxy.usedByPhones]
+  if (all.length === 1) return all[0]!.name
+  return proxyUsersCount(proxy)
+}
+
+/** The same, always counted, for a proxy's footer: "1 profile and 1 phone", or "" with nobody. */
+export function proxyUsersCount(proxy: { usedBy: readonly unknown[]; usedByPhones: readonly unknown[] }): string {
+  const profiles = proxy.usedBy.length
+  const phones = proxy.usedByPhones.length
+  return [
+    profiles ? `${profiles} ${profiles === 1 ? "profile" : "profiles"}` : "",
+    phones ? `${phones} ${phones === 1 ? "phone" : "phones"}` : "",
+  ]
+    .filter(Boolean)
+    .join(" and ")
+}
+
+/** What a proxy's Delete window says happens to the profiles and phones on it. */
+export function proxyDeleteWords(profiles: readonly string[], phones: readonly string[], several: boolean): string {
+  const it = several ? "them" : "it"
+  const parts = [
+    profiles.length
+      ? `${namesList(profiles)} ${profiles.length === 1 ? "uses" : "use"} ${it}, and will go out from this computer's own address until given another proxy. An open browser keeps the old proxy until it is closed.`
+      : "",
+    phones.length
+      ? `The ${phones.length === 1 ? "phone" : "phones"} ${namesList(phones)} ${phones.length === 1 ? "goes" : "go"} out through ${it}, and ${phones.length === 1 ? "its" : "their"} jobs are refused until ${phones.length === 1 ? "it is" : "they are"} given another proxy.`
+      : "",
+  ].filter(Boolean)
+  return parts.length ? parts.join(" ") : `No browser profile or phone uses ${it}, so nothing else changes.`
+}
+
 /** A network's own name as the network writes it ("LinkedIn", "YouTube"); anything else, such as Emails' `app`, capitalised. */
 function networkName(platform: string): string {
   return isNetwork(platform) ? NETWORK_NAMES[platform] : platform.charAt(0).toUpperCase() + platform.slice(1)

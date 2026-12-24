@@ -14,6 +14,7 @@ import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { OUTLINED_TOOLBAR } from "@/components/content-app/list-header"
+import { NoMatches } from "@/components/content-app/no-matches"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
 import { SavedViewsControls, SaveViewDialog, type SavedViewsScreen } from "@/components/shared/saved-views"
 import { SearchToggle } from "@/components/shared/search-toggle"
@@ -521,6 +522,8 @@ export function RackPhonesPanel({
           selected={selected}
           onSelected={setSelected}
           onOpen={(phoneId) => onOpen(phoneId)}
+          words={search.q ?? ""}
+          onClear={() => onSearch(Object.fromEntries(RACK_FILTER_KEYS.filter((key) => key !== "group").map((key) => [key, undefined])))}
         />
       )}
 
@@ -553,6 +556,8 @@ function PhoneRows({
   selected,
   onSelected,
   onOpen,
+  words,
+  onClear,
 }: {
   groups: Array<{ group: string; phones: PhoneRecord[] }>
   page: PhonesPage
@@ -561,6 +566,9 @@ function PhoneRows({
   selected: Set<string>
   onSelected: (next: Set<string>) => void
   onOpen: (phoneId: string) => void
+  /** What was searched, for the line when nothing matches. */
+  words: string
+  onClear: () => void
 }) {
   // Every heading sorts, inside each folder or label group, in the order the rack has them until one is pressed
   // (Tyler, 1 Dec 2026: "Every table header should be sortable").
@@ -582,7 +590,12 @@ function PhoneRows({
       }))
     : groups
   const shown = sorted.flatMap((group) => group.phones)
-  if (!shown.length) return <p className="p-4 text-sm text-muted-foreground">No phones match that.</p>
+  if (!shown.length)
+    return (
+      <div className="p-4 text-center text-sm text-muted-foreground">
+        <NoMatches words={words} noun="phones" onClear={onClear} />
+      </div>
+    )
   const label = (id: string | null) => page.labels.find((one) => one.id === id)
   const folderName = (id: string | null) => page.folders.find((folder) => folder.id === id)?.name
   const allTicked = shown.every((phone) => selected.has(phone.id))

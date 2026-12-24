@@ -2,7 +2,6 @@ import * as React from "react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { TabbedMenu, type MySettingsTab } from "@/components/shared/notes/tabbed-menu"
-import { Button } from "@/components/ui/button"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import type { ViralDashboardSearch } from "@/lib/viral/dashboard-search"
 import { MenuAction } from "@/components/shared/folding-menu"
@@ -25,18 +24,6 @@ export type SectionProps<Data> = {
   onChanged: () => Promise<unknown>
   /** The start of the header: Viral's Vault, Hooks and Formats tabs, where the list's own name was. */
   tabs: React.ReactNode
-}
-
-/** A list with nothing to show for its words or filters: what was asked, and Clear filters. */
-export function NoMatches({ words, noun, onClear }: { words: string; noun: string; onClear: () => void }) {
-  return (
-    <span className="grid justify-items-center gap-2">
-      {words.trim() ? `No ${noun} match "${words.trim()}".` : `No ${noun} match those filters.`}
-      <Button type="button" variant="outline" size="sm" onClick={onClear}>
-        Clear filters
-      </Button>
-    </span>
-  )
 }
 
 export type MenuAction = {

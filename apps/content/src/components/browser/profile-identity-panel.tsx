@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Hint } from "@/components/social/hint"
+import { InlineError } from "@/components/ui/inline-error"
 import {
   askForNewIdentity,
   getProfileErrorMessage,
@@ -186,6 +187,8 @@ function SiteCheckCard({ profile, onChanged }: { profile: ProfileRow; onChanged:
         ) : (
           <p className="text-muted-foreground">Not checked yet.</p>
         )}
+
+        {profile.siteCheckError && !checking ? <InlineError>{profile.siteCheckError}</InlineError> : null}
 
         <div>
           <Button type="button" variant="outline" size="sm" className="bg-background" disabled={checking} onClick={() => void run()}>

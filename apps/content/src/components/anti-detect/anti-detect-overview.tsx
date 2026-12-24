@@ -326,7 +326,8 @@ function RacksWidget({ data, reach, go }: { data: AntiDetectData; reach: Project
   )
 }
 
-const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}`
+/** "$12.50", and "$120" for whole dollars. */
+const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`
 
 /**
  * Bans in 30 days: how many each app banned in the last 30 days, each

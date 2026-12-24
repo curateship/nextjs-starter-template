@@ -510,7 +510,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                 ? `No ${one} matches. Clear the filter to see them all.`
                 : filters.archived
                   ? `No hidden ${many} in this project.`
-                  : `No ${many} in this project yet. Press + to make one.`}
+                  : `No ${many} in this project yet. Click + to make one.`}
             </p>
           ) : (
             <>

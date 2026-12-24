@@ -905,7 +905,7 @@ describe("racks", () => {
       expect(text()).toContain("Every rack is paused.")
       await click("More for phones")
       await click("Resume every rack")
-      expect(text()).toContain("Resume the rack?")
+      expect(text()).toContain("Resume every rack?")
       await act(async () => {
         ;(document.querySelector('[role="checkbox"][id="drop-j1"]') as HTMLButtonElement).click()
       })

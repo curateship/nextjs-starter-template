@@ -232,7 +232,9 @@ the original worked, or a saved post's words, or your own idea's words
     panel a project's vault opens. Its ⋮ holds Status as a row. The first
     idea shown opens on arrival and after picking a project, and the
     dashboard goes back to where it was.
-  - **Right-click** an idea for Select and Delete from the vault.
+  - **Right-click** an idea for Select and Delete from the vault, which asks
+    with the same words as the right panel's Delete and says what goes with it
+    (`vaultDeleteWords`).
   - **Empty.** With no ideas anywhere, the middle says "Save a video or a
     post to the vault from a project's right panel, or press New idea to type
     your own." A search or filter that leaves nothing says so with Clear

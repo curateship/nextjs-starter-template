@@ -53,7 +53,8 @@ vi.mock("@/lib/api/video/carousels", () => ({
   makeVideoFromCarousel: vi.fn(),
   suggestFirstSlide: vi.fn(async () => ["One", "Two", "Three"]),
   writeCaption: vi.fn(async () => "A caption"),
-  listCollectionPictures: vi.fn(async () => []),
+  listCollectionPictures: vi.fn(async () => ({ media: [], total: 0 })),
+  loadCarouselMediaCounts: vi.fn(async () => ({})),
   searchStockPhotos: vi.fn(async () => []),
   keepStockPhoto: vi.fn(),
   listCarouselVersions: vi.fn(async () => []),
@@ -72,8 +73,17 @@ vi.mock("@/lib/api/media/media", () => ({
 }))
 vi.mock("@/lib/api/video/media", () => ({
   attachEditorMedia: vi.fn(async () => undefined),
-  listVideoMedia: vi.fn(async () => ({ media: [] })),
+  listVideoMedia: vi.fn(async () => ({ media: [], total: 0 })),
   listMediaCollections: vi.fn(async () => []),
+}))
+// Its Delete is one button here, as the right-click menu and its confirm window are the shell's.
+vi.mock("@/components/shared/editor-media-context-menu", () => ({
+  EditorMediaContextMenu: (props: { mediaId: string; onDeleted: (id: string) => void; children: React.ReactNode }) => (
+    <div>
+      {props.children}
+      <button type="button" aria-label={`Delete ${props.mediaId}`} onClick={() => props.onDeleted(props.mediaId)} />
+    </div>
+  ),
 }))
 vi.mock("@/lib/api/video/music", () => ({
   loadMusicShelf: vi.fn(async () => []),
@@ -96,6 +106,7 @@ import { CarouselBuilderPage } from "@/components/carousel-studio/carousel-studi
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { CAROUSEL_CONFLICT_MESSAGE } from "@/lib/video/carousel-schema"
+import { listVideoMedia } from "@/lib/api/video/media"
 import type { CarouselDetail } from "@/lib/api/video/carousels"
 import type { CarouselProjectItem } from "@/lib/api/video/carousel-projects"
 
@@ -361,6 +372,53 @@ describe("the carousel editor", () => {
     await key("ArrowRight", { shiftKey: true })
     // 110 pixels of 1080 is 10.2 out of 100, so the box reads 20.
     expect(x()?.value).toBe("20")
+  })
+
+  it("skips no picture when one is deleted before the next 30 load (Polish/20 Part 43)", async () => {
+    let shelf = Array.from({ length: 35 }, (_, index) => ({
+      id: `pic-${index + 1}`,
+      original_name: `pic-${index + 1}.png`,
+      file_type: "image",
+      url: `/pic-${index + 1}.png`,
+    }))
+    vi.mocked(listVideoMedia).mockImplementation((async ({ page = 1 }: { page?: number }) => ({
+      media: shelf.slice((page - 1) * 30, page * 30),
+      total: shelf.length,
+    })) as unknown as typeof listVideoMedia)
+    // The foot of the list comes into view when the test says so.
+    const watching = new Set<() => void>()
+    class FakeObserver {
+      private readonly see: () => void
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        this.see = () => callback([{ isIntersecting: true }])
+      }
+      observe() {
+        watching.add(this.see)
+      }
+      disconnect() {
+        watching.delete(this.see)
+      }
+    }
+    vi.stubGlobal("IntersectionObserver", FakeObserver)
+    const shown = () => document.querySelectorAll('[aria-label^="Add pic-"]').length
+    try {
+      await render()
+      await click(buttonNamed("Image"))
+      expect(shown()).toBe(30)
+      shelf = shelf.filter((item) => item.id !== "pic-3")
+      await click(byLabel("Delete pic-3"))
+      expect(shown()).toBe(29)
+      for (let turn = 0; turn < 5 && watching.size; turn += 1) {
+        await act(async () => [...watching].forEach((see) => see()))
+      }
+      expect(shown()).toBe(34)
+      expect(byLabel("Add pic-31.png, or right-click to delete")).toBeTruthy()
+      // Everything is on the shelf, so nothing is left waiting to ask again.
+      expect(watching.size).toBe(0)
+    } finally {
+      vi.unstubAllGlobals()
+      vi.mocked(listVideoMedia).mockImplementation((async () => ({ media: [], total: 0 })) as unknown as typeof listVideoMedia)
+    }
   })
 
   it("lets go of the snap the moment Alt goes down mid-drag, with the pointer still", async () => {

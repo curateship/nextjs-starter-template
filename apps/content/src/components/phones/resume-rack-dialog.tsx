@@ -27,8 +27,8 @@ import { JOB_KIND_WORDS } from "@/lib/social/job-words"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
- * The question asked before the rack starts again: the phone jobs that piled
- * up while it was paused, oldest first, each with a tick to drop it. A
+ * The question asked before the racks start again: the phone jobs that piled
+ * up while they were paused, oldest first, each with a tick to drop it. A
  * comment pressed a day ago may no longer be wanted, so nothing is dropped
  * unless it is ticked.
  */
@@ -97,9 +97,9 @@ export function ResumeRackDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : close())}>
       <DialogContent variant="admin">
         <DialogHeader>
-          <DialogTitle>Resume the rack?</DialogTitle>
+          <DialogTitle>Resume every rack?</DialogTitle>
           <DialogDescription>
-            These phone jobs waited while the rack was paused. Tick any that are no longer
+            These phone jobs waited while the racks were paused. Tick any that are no longer
             wanted to drop them. The rest start in order.
           </DialogDescription>
         </DialogHeader>
@@ -129,7 +129,7 @@ export function ResumeRackDialog({
                           Drop: {JOB_KIND_WORDS[job.kind] ?? job.kind}
                           {job.phoneName ? ` on ${job.phoneName}` : ""}
                         </span>
-                        <span className="text-xs text-muted-foreground">Waiting since {formatTimeAgo(job.createdAt)}</span>
+                        <span className="text-xs text-muted-foreground">Waiting since {formatTimeAgo(job.createdAt).toLowerCase()}</span>
                       </Label>
                     </div>
                   ))}
@@ -144,7 +144,7 @@ export function ResumeRackDialog({
           </Button>
           <Button type="button" disabled={busy} onClick={() => void resume()}>
             {busy ? <Loader2Icon className="animate-spin" /> : <PlayIcon />}
-            {drop.size ? `Drop ${drop.size} and resume` : "Resume the rack"}
+            {drop.size ? `Drop ${drop.size} and resume` : "Resume every rack"}
           </Button>
         </DialogFooter>
       </DialogContent>

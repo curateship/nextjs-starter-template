@@ -187,7 +187,8 @@ video" and "Channel pictures in row"
   Median views alone (Tyler, 2 Dec 2026, of each side's videos and views,
   the subscribers and the line saying what a median is: "dont need this").
   Then its channels, best Avg views first, each with its Avg views under the
-  name ("Sample", "Not read yet") and what it earned, every side added up,
+  name ("Sample", "Not read yet", or "No videos counted", which is "No reels
+  counted" on Instagram) and what it earned, every side added up,
   in green at the right of that line, the same small size (Tyler, 2 Dec
   2026: "put the total money made in green here", then "font for money made
   is too big"). Beside the name it cut "Wanna Walk" to "Wa..." in the
@@ -572,7 +573,8 @@ never runs again.
   it is over the last 90 days; Shorts' share of
   every 100 views and how the split was made; the money; the top 5 long
   videos and Shorts; the average views in each length band of long videos;
-  the best weekday for each side (in UTC, needing 10 videos and 2 on a day);
+  the best weekday for each side (in UTC, needing 10 videos and 2 on a day, and
+  "Too few videos to say" until then);
   and the title words that win. Each heading fits the narrowest panel: Best
   length ("Long videos, by their average views"), Best day to post ("Days in
   UTC") and Words that win ("In the titles of the best Shorts") say what they
@@ -587,11 +589,14 @@ never runs again.
   youtube video here"; the nocookie address, as Research's videos use). The
   sample's videos are made up, so it says "A sample has nothing to play".
   Then its numbers, its money ("Unpaid views", the views that came before
-  the channel passed YouTube's bar, then Paid views and the Estimate), Save
+  the channel passed YouTube's bar, then Paid views and the Estimate, or with no
+  CPM typed a line saying where to type one), Save
   to Vault and Open on YouTube, and an
   arrow at the top, "Back to the channel", to the summary. Save to Vault
   saves into the tally's project's Vault, or asks which project when it is
   filed under none.
+- **While a channel is being read** the list reads itself again every 10
+  seconds, as the Instagram list does.
 - **A tally not read yet** (a followed creator turned into one, below) says
   "Not read yet" in the list, on every tab and on the right until Run again
   or the weekly run reads it, never "No long videos in this time". The

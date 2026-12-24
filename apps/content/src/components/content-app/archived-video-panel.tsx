@@ -24,6 +24,7 @@ import { binThings, getArchiveErrorMessage } from "@/lib/api/archive/items"
 import { getDraftDetailsErrorMessage, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
 import { moveProjectVideos, renameProjectVideo } from "@/lib/api/video/project-videos"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
+import { BIN_LABEL } from "@/lib/content-app/deleting"
 import { newestReadyExport, type VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { useLoad } from "@/lib/hooks/use-load"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -215,7 +216,7 @@ function ArchivedVideoMenu({
           </MenuAction>
         ) : null}
         <MenuAction icon={busy ? spinner : <Trash2Icon className="size-4" />} destructive disabled={busy || archive.busy} onClick={() => void remove()}>
-          Delete
+          {BIN_LABEL}
         </MenuAction>
       </RecordMenuActions>
     </RecordMenuBody>

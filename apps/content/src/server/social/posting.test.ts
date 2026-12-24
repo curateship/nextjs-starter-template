@@ -138,7 +138,8 @@ describe("pressing Post", () => {
     await set(hours(false))
     await postAs(0)
 
-    await cancelWaitingComment(userId, findIds[0], db)
+    // Its words come back, so the box can have them again.
+    expect(await cancelWaitingComment(userId, findIds[0], db)).toEqual({ text: "Hi.", draftId: null })
     expect(await db.select().from(promoJobs)).toHaveLength(0)
 
     await set(hours(true))

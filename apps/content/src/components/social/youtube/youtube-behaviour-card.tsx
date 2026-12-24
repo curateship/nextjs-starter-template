@@ -5,6 +5,7 @@ import { useReportedSaveStatus } from "@/components/settings/use-reported-save-s
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
+import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
 import { getYoutubeErrorMessage, loadYoutubeSettings, saveYoutubeBehaviour, type YoutubeSettings } from "@/lib/api/social/youtube"
 import { UPLOADS_PER_DAY } from "@/lib/social/youtube/options"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -35,7 +36,8 @@ export function YoutubeBehaviourCard() {
     setReads((count) => count + 1)
   }
   const setSaveStatus = useReportedSaveStatus()
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Leaving the tab sends a save still waiting.
+  const { later: saveLater, cancel: cancelWaiting } = useSaveAfterTyping(SAVE_DELAY_MS)
   const latestSave = React.useRef(0)
 
   // Read on every open, quietly when something is already held.
@@ -56,11 +58,8 @@ export function YoutubeBehaviourCard() {
     }
   }, [reads])
 
-  // A save still waiting when the tab closes is dropped with it.
-  React.useEffect(() => () => clearTimeout(timer.current), [])
-
   async function save(next: YoutubeSettings) {
-    clearTimeout(timer.current)
+    cancelWaiting()
     const turn = ++latestSave.current
     setSaveStatus("saving")
     dismissErrorToast()
@@ -84,9 +83,9 @@ export function YoutubeBehaviourCard() {
     const next = { uploadsPerDay }
     memory.held = next
     setSettings(next)
-    clearTimeout(timer.current)
+    cancelWaiting()
     if (uploadsPerDay < UPLOADS_PER_DAY.min || uploadsPerDay > UPLOADS_PER_DAY.max) return
-    timer.current = setTimeout(() => void save(next), SAVE_DELAY_MS)
+    saveLater(() => void save(next))
   }
 
   return (
@@ -100,7 +99,7 @@ export function YoutubeBehaviourCard() {
           <NumberField
             id="promo-youtube-uploadsPerDay"
             label="Uploads a day, for each channel"
-            hint="Most videos and Shorts one channel uploads in any 24 hours. Uploads on their way count too. Past it, Post is refused and says when the next one is allowed. At half pace after a ban nearby, half this number."
+            hint="Most videos and Shorts one channel uploads in any 24 hours. Uploads on their way count too. Past it, Upload is refused and says when the next one is allowed. At half pace after a ban nearby, half this number."
             value={settings.uploadsPerDay}
             min={UPLOADS_PER_DAY.min}
             max={UPLOADS_PER_DAY.max}

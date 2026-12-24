@@ -17,7 +17,7 @@ export function NotSavedButton({ onRetry }: { onRetry: () => void }) {
         variant="outline"
         size="icon"
         className="text-destructive"
-        aria-label={`${LABEL}. Press to try now`}
+        aria-label={`${LABEL}. Click to try now`}
         onClick={onRetry}
       >
         <CloudOffIcon />

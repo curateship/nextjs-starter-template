@@ -205,7 +205,7 @@ export async function downloadViralVideo(
       // yt-dlp writes nothing when the file is over the cap, so this is what
       // "too big" looks like from here.
       throw new Error(
-        `The video could not be downloaded. It may be larger than ${Math.round(maxBytes / (1024 * 1024))}MB.`
+        `The video could not be downloaded. It may be larger than ${Math.round(maxBytes / (1024 * 1024))} MB.`
       )
     }
 
@@ -219,7 +219,7 @@ export async function downloadViralVideo(
     if (!bytes.byteLength) throw new Error("The video came back empty.")
     if (bytes.byteLength > maxBytes) {
       throw new Error(
-        `The video is larger than ${Math.round(maxBytes / (1024 * 1024))}MB.`
+        `The video is larger than ${Math.round(maxBytes / (1024 * 1024))} MB.`
       )
     }
 

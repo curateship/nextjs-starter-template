@@ -101,6 +101,12 @@ function NumberSettingsPanel() {
     }
   }
 
+  /** A key saved or removed changes what the Balances card can read, so it reads again behind the save. */
+  function balancesAgain<Answer>(answer: Answer): Answer {
+    void readBalances()
+    return answer
+  }
+
   return (
     <CardGroup>
       <ApiKeyCard
@@ -111,8 +117,8 @@ function NumberSettingsPanel() {
         notSet="United States numbers need one."
         removeWarning="Content stops buying and reading United States numbers until a key is pasted again. Numbers already bought keep working on TextVerified."
         load={() => loadNumberKey("textverified")}
-        save={(key) => saveNumberKey("textverified", key)}
-        remove={() => removeNumberKey("textverified")}
+        save={(key) => saveNumberKey("textverified", key).then(balancesAgain)}
+        remove={() => removeNumberKey("textverified").then(balancesAgain)}
         test={(key) => testNumberKey("textverified", key)}
         reveal={() => revealNumberKey("textverified")}
         errorMessage={getNumbersErrorMessage}
@@ -143,8 +149,8 @@ function NumberSettingsPanel() {
         notSet="Numbers outside the United States need one."
         removeWarning="Content stops buying and reading numbers outside the United States until a key is pasted again. Numbers already bought keep working on SMSPool."
         load={() => loadNumberKey("smspool")}
-        save={(key) => saveNumberKey("smspool", key)}
-        remove={() => removeNumberKey("smspool")}
+        save={(key) => saveNumberKey("smspool", key).then(balancesAgain)}
+        remove={() => removeNumberKey("smspool").then(balancesAgain)}
         test={(key) => testNumberKey("smspool", key)}
         reveal={() => revealNumberKey("smspool")}
         errorMessage={getNumbersErrorMessage}
@@ -183,7 +189,7 @@ function NumberSettingsPanel() {
                       ? "No key yet"
                       : one.balanceCents === null
                         ? "Not read yet"
-                        : `${dollars(one.balanceCents)}${one.balanceReadAt ? `, read ${formatTimeAgo(new Date(one.balanceReadAt))}` : ""}`}
+                        : `${dollars(one.balanceCents)}${one.balanceReadAt ? `, read ${formatTimeAgo(new Date(one.balanceReadAt)).toLowerCase()}` : ""}`}
                   </span>
                 </span>
                 <a href={NUMBER_TOP_UP_URLS[one.service]} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2">

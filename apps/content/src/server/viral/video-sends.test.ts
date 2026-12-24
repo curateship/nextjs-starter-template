@@ -242,7 +242,7 @@ describe("Video's news", () => {
     const { id } = await vaultItem()
     const video = fakeVideo(() => Response.json({ videoId: "x".repeat(80), editUrl: "http://video.test/e", status: "done" }))
     await expect(sendToVideo(user.id, { itemId: id, videoProjectId: "p1", mode: null }, video.fetchFn)).rejects.toThrow(
-      "doesn't know"
+      "could not be read"
     )
     const [send] = await database.select().from(viralSends)
     expect(send.status).toBe("failed")

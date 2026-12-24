@@ -105,7 +105,7 @@ export function TopCommentsCard({ postKey, load, read }: { postKey: string; load
           </Button>
         </div>
       ) : result.answer.state === "reading" ? (
-        <LoadingRow label="Waiting for a reading account to read them" />
+        <p role="status" className="text-sm text-muted-foreground">Waiting for a reading account to read them…</p>
       ) : result.answer.state === "disabled" ? (
         <p className="text-sm text-muted-foreground">Comments are switched off on this post.</p>
       ) : result.answer.comments.length === 0 ? (

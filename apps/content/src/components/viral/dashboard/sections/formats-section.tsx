@@ -2,12 +2,13 @@ import * as React from "react"
 import { LayoutTemplateIcon } from "lucide-react"
 
 import { ListHeader } from "@/components/content-app/list-header"
+import { NoMatches } from "@/components/content-app/no-matches"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { TableCell } from "@/components/ui/table"
 import type { ViralLoaded } from "@/components/viral/dashboard/load-section"
-import { NoMatches, useOpenFirstRow, type SectionProps } from "@/components/viral/dashboard/section-parts"
+import { useOpenFirstRow, type SectionProps } from "@/components/viral/dashboard/section-parts"
 import { LibraryFormatPanel } from "@/components/viral/library-format-panel"
 import type { ViralFormat } from "@/lib/api/viral/viral-library"
 import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
@@ -101,7 +102,7 @@ export function FormatsSection({ data, search, frame, tabs }: SectionProps<Data>
         actions={false}
         empty={
           shown.length ? null : !formats.length ? (
-            "Press Save format under an analysis's script, and the format lands here."
+            "Click Save format under an analysis's script, and the format lands here."
           ) : (
             <NoMatches words={search.q ?? ""} noun="formats" onClear={() => setSearch({ q: undefined })} />
           )
@@ -155,7 +156,7 @@ export function FormatsSection({ data, search, frame, tabs }: SectionProps<Data>
         <EmptyRecord
           title="Format"
           icon={<LayoutTemplateIcon aria-hidden />}
-          line="Press Save format under an analysis's script, and it opens here."
+          line="Click Save format under an analysis's script, and it opens here."
           hideLabel="Hide the format"
         />
       ),

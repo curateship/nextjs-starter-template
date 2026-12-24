@@ -257,10 +257,10 @@ export function companyMessage(company: KeyedCompany, status: number, code: stri
     return `${name} refused the key in Settings → AI video. Check the key, and that its region is the site it was made on.`
   }
   if (/Unpurchased|ModelNotOpen|AccessDenied/i.test(code)) {
-    return `${name}'s model is not switched on for this account. Switch it on at the company's site, then press Try again.`
+    return `${name}'s model is not switched on for this account. Switch it on at the company's site, then click Try again.`
   }
   if (/Arrearage|Balance|Quota|Overdue/i.test(code)) {
-    return `The ${name} account is out of credit. Top it up, then press Try again.`
+    return `The ${name} account is out of credit. Top it up, then click Try again.`
   }
   if (/Sensitive|Inspection|Risk|Policy|Moderation|DataInspection/i.test(code)) {
     return `${name} refused the picture or the words as against its rules. Change the direction or the frame, then make it again.`
@@ -269,9 +269,9 @@ export function companyMessage(company: KeyedCompany, status: number, code: stri
     return `${name} refused the request as it was put together. Try a different length or size.`
   }
   if (code === "UNKNOWN" || /expired/i.test(code)) {
-    return `${name} no longer has this job. Press Try again to make it again.`
+    return `${name} no longer has this job. Click Try again to make it again.`
   }
-  return `${name} could not make the video. Press Try again.`
+  return `${name} could not make the video. Click Try again.`
 }
 
 /**

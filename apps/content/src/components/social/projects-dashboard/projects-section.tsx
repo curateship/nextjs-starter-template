@@ -63,6 +63,7 @@ import { RecordMenuActions, RecordMenuBody } from "@/components/content-app/reco
 import { RecordPictureEditor, RecordPictureTile } from "@/components/content-app/record-picture"
 import { RecordCard, RecordCardGrid } from "@/components/content-app/record-cards"
 import { ContentLayoutSwitch, useContentLayout } from "@/components/content-app/content-layout"
+import { NoMatches } from "@/components/content-app/no-matches"
 import { plural } from "@/lib/format/plural"
 import { refreshProjectPictures } from "@/lib/content-app/project-pictures"
 
@@ -189,7 +190,7 @@ export function ProjectsSectionList({
     if (tickId) selection.setSelected(new Set([tickId]))
   }
 
-  const emptyLine = q ? "No projects match that search." : "No projects yet. A project is one thing you promote. Make one with New project."
+  const emptyLine = q ? <NoMatches words={q} noun="projects" onClear={() => setListSearch({ q: undefined })} /> : "No projects yet. A project is one thing you promote. Make one with New project."
 
   const goToProject = (id: string) => void navigate({ to: "/admin/projects/$projectId", params: { projectId: id } })
 

@@ -24,7 +24,7 @@ const describeKeyError = createErrorMessage(
       "The server has no encryption key set, so secrets cannot be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
     SECRET_UNREADABLE: "The saved key can no longer be read. Paste it again.",
   },
-  "That did not work. Try again in a moment."
+  "Something went wrong with the proxy settings. Check your connection and try again."
 )
 
 export function getIpqsKeyErrorMessage(error: unknown) {

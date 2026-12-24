@@ -1,4 +1,5 @@
 import { outlierTimesBy } from "@/lib/content-app/outliers"
+import { plural } from "@/lib/format/plural"
 import { typical } from "@/lib/viral/viral"
 import { captionTitle, soundsOf, type SoundRow } from "@/lib/viral/instagram"
 import { formatShortDay } from "@/lib/viral/viral-view"
@@ -335,10 +336,21 @@ const MILESTONES = [1_000, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_
 type FollowerForecast =
   | { state: "too-few" }
   | { state: "not-growing"; perDay: number }
+  | { state: "barely"; perDay: number }
   | { state: "growing"; perDay: number; target: number; on: string }
 
 /** How many of the newest runs the forecast's pace is taken from. */
 const FORECAST_RUNS = 4
+/** A round number further off than five years gets no date. */
+const FORECAST_DAYS_MAX = 5 * 365
+
+/** "57 followers a day", or by the week when it gains less than one a day. */
+export function followerPaceText(perDay: number): string {
+  const count = (value: number) => `${value.toLocaleString("en-US")} ${plural(value, "follower")}`
+  if (perDay >= 1) return `${count(Math.round(perDay))} a day`
+  const perWeek = Math.round(perDay * 7)
+  return perWeek ? `${count(perWeek)} a week` : "under 1 follower a week"
+}
 
 /**
  * "At this pace, 100k followers by March" (Part 19): the pace of the last
@@ -355,7 +367,9 @@ export function followerForecast(runs: readonly Pick<IgRun, "ranAt" | "followers
   const perDay = (last.followers - first.followers) / days
   if (perDay <= 0) return { state: "not-growing", perDay }
   const target = MILESTONES.find((milestone) => milestone > last.followers) ?? Math.ceil((last.followers * 2) / 1_000_000) * 1_000_000
-  const on = new Date(Date.parse(last.ranAt) + ((target - last.followers) / perDay) * DAY_MS)
+  const daysLeft = (target - last.followers) / perDay
+  if (daysLeft > FORECAST_DAYS_MAX) return { state: "barely", perDay }
+  const on = new Date(Date.parse(last.ranAt) + daysLeft * DAY_MS)
   return { state: "growing", perDay, target, on: on.toISOString() }
 }
 
@@ -573,14 +587,15 @@ export function profileChanges(older: IgProfile, newer: IgProfile): string[] {
 }
 
 /** What changed between an older run and a newer one: posts, plays, followers and the profile. */
-export function runChanges(older: IgRun, newer: IgRun, formatCount: (value: number) => string): string[] {
+export function runChanges(older: IgRun, newer: IgRun, formatCount: (value: number) => string, network: TrackerNetwork = "instagram"): string[] {
+  const words = TRACKER_WORDS[network]
   const lines: string[] = []
   for (const kind of POST_KINDS) {
     const posts = newer.totals[kind].posts - older.totals[kind].posts
-    if (posts) lines.push(`${Math.abs(posts).toLocaleString("en-US")} ${posts > 0 ? "more" : "fewer"} ${Math.abs(posts) === 1 ? POST_KIND_ONE[kind] : POST_KIND_LABELS[kind].toLowerCase()}`)
+    if (posts) lines.push(`${Math.abs(posts).toLocaleString("en-US")} ${posts > 0 ? "more" : "fewer"} ${Math.abs(posts) === 1 ? (kind === "reel" ? words.one : POST_KIND_ONE[kind]) : words.kinds[kind].toLowerCase()}`)
   }
   const plays = newer.totals.reel.plays - older.totals.reel.plays
-  if (plays) lines.push(`${formatCount(Math.abs(plays))} ${plays > 0 ? "more" : "fewer"} views on reels`)
+  if (plays) lines.push(`${formatCount(Math.abs(plays))} ${plays > 0 ? "more" : "fewer"} views on ${words.kinds.reel.toLowerCase()}`)
   if (older.followers !== null && newer.followers !== null && older.followers !== newer.followers) {
     const change = newer.followers - older.followers
     lines.push(`${formatCount(Math.abs(change))} ${change > 0 ? "more" : "fewer"} followers`)

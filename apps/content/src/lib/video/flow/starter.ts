@@ -98,7 +98,7 @@ export function pomodoroFlowGraph(): AutomationGraph {
       "A wide 16:9 photograph, photoreal: a calm, cosy place to study, the scene this video's prompt describes. Calm and quiet. No people, no words, no logos. Keep the middle of the frame calm and darkish so a white timer reads well over it. Put in a few small things that could move gently in a loop, such as rain, snow, steam, a flame, leaves or distant lights.",
     heading: "The scene",
     line: "This video's scene, painted by AI",
-    explanation: "The Prompt card on the right holds an idea for this video's scene, different from your earlier videos. Change any of it, or press New idea, then paint it.",
+    explanation: "The Prompt card on the right holds an idea for this video's scene, different from your earlier videos. Change any of it, or click New idea, then paint it.",
     button: "Paint the scene",
   })
   // Tyler, 25 Nov 2026: "After scene picture should be "Generate video"".
@@ -117,7 +117,7 @@ export function pomodoroFlowGraph(): AutomationGraph {
     heading: "The moving scene",
     line: "This video's scene, moving on a loop",
     explanation:
-      "The Prompt card says what moves in this video's scene. Pick a picture of your own in Your scene to make that move instead. Press the button to see the price; nothing is paid for until you press OK.",
+      "The Prompt card says what moves in this video's scene. Pick a picture of your own in Your scene to make that move instead. Click the button to see the price; nothing is paid for until you click OK.",
     tip: "Making a clip takes a few minutes. This page looks again by itself, and the bell rings if you leave.",
     button: "Make the clip",
   })
@@ -131,7 +131,7 @@ export function pomodoroFlowGraph(): AutomationGraph {
     prompt: "Warm lofi hip hop for studying: soft dusty drums, mellow electric piano, vinyl crackle, slow and calm. Instrumental, no vocals.",
     heading: "The music",
     line: "Six lofi tracks, one for each focus round",
-    explanation: "The Prompt card holds this video's mood, suggested from its scene. Press the button to see the price; listen to the tracks once they are made.",
+    explanation: "The Prompt card holds this video's mood, suggested from its scene. Click the button to see the price; listen to the tracks once they are made.",
     button: "Make the music",
   })
   const ambience = createFlowNode("ai-sound", { id: "ambience", x: 1020, y: 0 })
@@ -144,7 +144,7 @@ export function pomodoroFlowGraph(): AutomationGraph {
     prompt: "A steady, gentle background sound that fits this video's scene, such as rain, a crackling fire or wind. No sudden noises, no music, no voices. It loops.",
     heading: "The ambience",
     line: "The sound of the scene, under the whole video",
-    explanation: "The Prompt card holds what this video's scene sounds like. Press the button to see the price; listen to it once it is made.",
+    explanation: "The Prompt card holds what this video's scene sounds like. Click the button to see the price; listen to it once it is made.",
     button: "Make the ambience",
   })
   const study = createFlowNode("ai-video", { id: "study", x: 1360, y: 0 })
@@ -167,7 +167,7 @@ export function pomodoroFlowGraph(): AutomationGraph {
     ].join("\n"),
     heading: "The study video",
     line: "Three hours: the clip on a loop, the timer, the music, the ambience and chimes",
-    explanation: "This step puts together what the steps before it made. Press the button and the AI shows its plan; nothing new is made or paid for here.",
+    explanation: "This step puts together what the steps before it made. Click the button and the AI shows its plan; nothing new is made or paid for here.",
     button: "Put it together",
   })
   const thumbnail = createFlowNode("ai-thumbnail", { id: "thumbnail", x: 1700, y: 0 })

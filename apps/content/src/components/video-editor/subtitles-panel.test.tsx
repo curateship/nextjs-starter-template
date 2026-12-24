@@ -111,6 +111,38 @@ function type(box: HTMLTextAreaElement, text: string) {
 }
 
 describe("the Subtitles panel", () => {
+  it("goes into the line straight after on Enter, and adds a line only in a real gap", async () => {
+    const { store } = await mount([
+      { id: "a", startMs: 0, endMs: 2_000, text: "One" },
+      { id: "b", startMs: 2_050, endMs: 4_000, text: "Two" },
+      { id: "c", startMs: 9_000, endMs: 10_000, text: "Three" },
+    ])
+    const enter = (label: string) =>
+      act(async () => {
+        const box = byLabel(label)!
+        box.focus()
+        box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+      })
+    await enter("Words of the subtitle at 0:00.0")
+    expect(store.getSnapshot().state.subtitles).toHaveLength(3)
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Words of the subtitle at 0:02.1")
+    await enter("Words of the subtitle at 0:02.1")
+    expect(store.getSnapshot().state.subtitles.map((line) => line.startMs)).toEqual([0, 2_050, 4_000, 9_000])
+  })
+
+  it("deletes only the lines the filter shows", async () => {
+    const { store } = await mount([
+      { id: "a", startMs: 0, endMs: 2_000, text: "Fine" },
+      { id: "b", startMs: 3_000, endMs: 5_000, text: "" },
+    ])
+    await act(async () => buttonNamed("Select lines").click())
+    await act(async () => buttonNamed("Select all").click())
+    expect(document.body.textContent).toContain("Delete 2 lines")
+    await act(async () => buttonNamed("Needs fixing 1").click())
+    await act(async () => buttonNamed("Delete 1 line").click())
+    expect(store.getSnapshot().state.subtitles.map((line) => line.id)).toEqual(["a"])
+  })
+
   it("says what subtitles are when there are none, and adds a 2 second line at the playhead with the cursor in it", async () => {
     const { store, clock } = await mount()
     expect(document.body.textContent).toContain("No subtitles yet")

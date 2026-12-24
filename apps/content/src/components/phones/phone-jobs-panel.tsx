@@ -15,8 +15,9 @@ import {
   type JobList,
   type JobRow,
 } from "@/lib/api/social/jobs"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { formatTimeAgo } from "@/lib/format/format-time"
-import { sortRows, useTableSort } from "@/lib/hooks/use-table-sort"
+import { sortRows } from "@/lib/hooks/use-table-sort"
 import { jobStatusText } from "@/lib/social/job-words"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -26,6 +27,7 @@ const PHONE_JOBS_REFRESH_MS = 10_000
 
 
 type JobColumn = "job" | "account" | "status" | "when"
+const JOB_COLUMNS: readonly JobColumn[] = ["job", "account", "status", "when"]
 /**
  * The Jobs section in a phone's ⋮ (part 58 of the phone farm), or the Jobs
  * tab of a rack's middle panel for every phone on it (Racks dashboard, part 104): the jobs
@@ -46,7 +48,7 @@ export function PhoneJobsPanel({
   const [attempt, setAttempt] = React.useState(0)
   const [busy, setBusy] = React.useState(false)
   // Every heading sorts, newest first to begin with (Tyler, 1 Dec 2026: "Every table header should be sortable").
-  const { sort, direction, toggleSort } = useTableSort<JobColumn>("when", "desc", (column) => (column === "when" ? "desc" : "asc"))
+  const { sort, direction, toggleSort } = useRememberedTableSort<JobColumn>("content-phone-jobs", JOB_COLUMNS, { sort: "when", direction: "desc" }, (column) => (column === "when" ? "desc" : "asc"))
 
   const read = React.useCallback(
     () =>
@@ -165,7 +167,7 @@ export function PhoneJobsPanel({
             const statusLine = (
               <span className={cn("flex min-w-0 items-center gap-1.5", failedLook ? "text-destructive" : "text-muted-foreground")}>
                 {job.status === "running" ? <Loader2Icon className="size-3 shrink-0 animate-spin" aria-hidden="true" /> : null}
-                <span className="truncate">{status}</span>
+                <span className="line-clamp-2 min-w-0 break-words whitespace-normal">{status}</span>
               </span>
             )
             return (

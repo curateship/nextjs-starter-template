@@ -6,6 +6,7 @@ import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu } from "@/components/crm/crm-row"
 import { ListHeader } from "@/components/content-app/list-header"
+import { NoMatches } from "@/components/content-app/no-matches"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -248,7 +249,7 @@ export function MessagesSection({
           rows.length > 0
             ? null
             : q || platform
-              ? "No conversations match that."
+              ? <NoMatches words={q} noun="conversations" onClear={() => setListSearch({ q: undefined, platform: undefined })} />
               : "No messages waiting. A conversation shows here once an account's phone or browser reads one."
         }
       >

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Slider } from "@/components/ui/slider"
+import { useProjectGuest } from "@/components/video-editor/project-guest"
 import {
   ShapesLayer,
   ThumbnailLayerView,
@@ -79,7 +80,7 @@ export function ThumbnailBoard() {
           {video
             ? `No thumbnail for ${video.name} yet. The + at the top of the Thumbnail panel makes one from the frame on the play bar.`
             : list.length
-              ? "Pick a version on the left, or press the + at the top of the Thumbnail panel to make one."
+              ? "Pick a version on the left, or click the + at the top of the Thumbnail panel to make one."
               : "No thumbnail yet. The + at the top of the Thumbnail panel makes one."}
         </p>
       </BoardMessage>
@@ -194,7 +195,7 @@ function typingElsewhere(target: EventTarget | null) {
 }
 
 function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWidth: number; maxHeight: number }) {
-  const { change, beginStep, endStep, undo, redo, selectedLayerIds, selectLayer, toggleLayer, setSelectedLayers, beforeAfter, setBeforeAfter, run } =
+  const { change, beginStep, endStep, cancelStep, undo, redo, selectedLayerIds, selectLayer, toggleLayer, setSelectedLayers, beforeAfter, setBeforeAfter, run } =
     useThumbnails()
   const deleteLayers = useDeletePicked()
   const boardRef = React.useRef<HTMLDivElement>(null)
@@ -342,6 +343,14 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
   // duplicate them.
   React.useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      // Escape during a drag puts the board back and keeps the layer picked.
+      if (event.key === "Escape" && dragRef.current) {
+        event.preventDefault()
+        dragRef.current = null
+        setGuides(NO_GUIDES)
+        cancelStep()
+        return
+      }
       // A control that already used the key (a slider's arrow) keeps it to itself, as in the carousel.
       if (event.defaultPrevented || typingElsewhere(event.target)) return
       const command = event.metaKey || event.ctrlKey
@@ -403,7 +412,7 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [change, deleteLayers, design.layers, frame, redo, selectLayer, selectedLayerIds, setSelectedLayers, undo])
+  }, [cancelStep, change, deleteLayers, design.layers, frame, redo, selectLayer, selectedLayerIds, setSelectedLayers, undo])
 
   // A press anywhere outside the board lets go of every picked layer (Tyler,
   // 26 Nov 2026: "clicking outside the canvas unselect everything"). The
@@ -429,9 +438,14 @@ function Board({ design, maxWidth, maxHeight }: { design: ThumbnailDesign; maxWi
 
   // Pictures dropped on the board go to the library and onto the board.
   // Every drop is caught first, so a video or a PDF dropped here never opens in the tab (Part 13).
+  const guest = useProjectGuest() !== null
   async function drop(event: React.DragEvent) {
     event.preventDefault()
     const dropped = [...event.dataTransfer.files]
+    if (guest && dropped.length) {
+      showErrorToast("Uploads need the owner's own sign-in.")
+      return
+    }
     const files = dropped.filter((file) => file.type.startsWith("image/"))
     if (!files.length) {
       if (dropped.length) showErrorToast("Only pictures go on a thumbnail.")
@@ -752,7 +766,7 @@ function BoardTools({
     <div className="flex items-center gap-1" data-thumbnail-keep-pick>
       {/* Yellow keeps its place while nobody is typing, so the buttons beside it never shift (Part 15). */}
       {onYellow ? (
-        <Hint label="Pick words in the box, then press to make them yellow, or plain again">
+        <Hint label="Pick words in the box, then click to make them yellow, or plain again">
           <Button
             type="button"
             size="sm"

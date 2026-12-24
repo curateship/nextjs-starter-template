@@ -393,7 +393,7 @@ export function offlineReason(
     return phone.kind === "iphone" ? "Tap Trust this computer on its screen" : "Allow USB debugging on its screen"
   }
   if (phone.adbState === "too_old") return `Its iOS is too old for the rack; ${OLDEST_IOS} or newer`
-  if (phone.adbState === "no_driver") return "WebDriverAgent is not running on the rack; see the rack's page"
+  if (phone.adbState === "no_driver") return "WebDriverAgent is not running on the rack; see the Anti Detect dashboard's Phones"
   if (phone.adbState === "restarting") return "Restarting"
   if (phone.adbState === "gone") return "Not plugged in"
   return "Not seen for a minute"
@@ -701,7 +701,7 @@ export async function phoneForJob(
   if (phoneStatus(phone, rackLive, false, now) === "offline" || !phone.rackId) {
     const slot = slotWords(phone.shelfSlot)
     throw new Refusal(
-      `${phone.name}${slot ? ` in ${slot}` : ""} is offline: ${offlineReason(phone, rackLive)}. Nothing was sent. Check it on its rack's page.`
+      `${phone.name}${slot ? ` in ${slot}` : ""} is offline: ${offlineReason(phone, rackLive)}. Nothing was sent. Check it on the Anti Detect dashboard's Phones.`
     )
   }
   return {

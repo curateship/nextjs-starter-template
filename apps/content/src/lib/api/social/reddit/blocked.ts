@@ -24,7 +24,7 @@ export const getBlockedErrorMessage = createErrorMessage(
     "Type a subreddit": "Type a subreddit name first.",
     "is not blocked": "That subreddit is not blocked any more. Reload the page.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with the blocked subreddits. Check your connection and try again."
 )
 
 const nameInput = z.object({ subreddit: z.string().trim().min(1).max(200) })

@@ -75,7 +75,7 @@ export const getProjectErrorMessage = passReaderWritten(createErrorMessage(
     "Keep it under": "The description is too long. Keep it under 4,000 letters.",
     "changed somewhere else": PROJECT_DESCRIPTION_MOVED,
   },
-  "That did not work. Please try again."
+  "Something went wrong with the project. Check your connection and try again."
 ))
 
 /**

@@ -88,7 +88,7 @@ export function PhonePanel({
       <EmptyRecord
         title="Phone"
         icon={<SmartphoneIcon aria-hidden />}
-        line="A phone opens here once there is one. Plug one into a rack with USB debugging allowed, or press New phone."
+        line="A phone opens here once there is one. Plug one into a rack with USB debugging allowed, or click New phone."
         hideLabel="Hide the phone"
       />
     )

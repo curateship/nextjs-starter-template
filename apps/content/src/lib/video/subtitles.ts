@@ -62,6 +62,17 @@ export function addSubtitle(lines: Subtitle[], atMs: number, id: string): { line
   return { lines: sortSubtitles([...lines, line]), line }
 }
 
+/**
+ * The line that starts right where this one ends, with no room between them
+ * for a new line, or null when there is a real gap or nothing after it.
+ */
+export function lineStraightAfter(lines: Subtitle[], id: string): Subtitle | null {
+  const sorted = sortSubtitles(lines)
+  const index = sorted.findIndex((line) => line.id === id)
+  const next = index === -1 ? undefined : sorted[index + 1]
+  return next && next.startMs - sorted[index].endMs < MIN_SUBTITLE_MS ? next : null
+}
+
 export function changeSubtitle(
   lines: Subtitle[],
   id: string,

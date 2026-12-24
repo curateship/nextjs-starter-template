@@ -28,6 +28,7 @@ import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import {
   addSubtitle,
   changeSubtitle,
+  lineStraightAfter,
   readSubtitleTime,
   removeSubtitles,
   subtitleAt,
@@ -102,8 +103,14 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
   const showProblems = onlyProblems && problems.size > 0
   const hourLong = lines.some((line) => line.endMs >= HOUR_MS)
   const shown = showProblems ? lines.filter((line) => problems.has(line.id)) : lines
-  const tickedNow = lines.filter((line) => ticked.has(line.id))
+  const tickedNow = shown.filter((line) => ticked.has(line.id))
   const allShownTicked = shown.length > 0 && shown.every((line) => ticked.has(line.id))
+
+  /** Delete only ever takes lines on screen, so a filter drops the ticks on the lines it hides. */
+  function showOnlyProblems(only: boolean) {
+    setOnlyProblems(only)
+    if (only) setTicked((current) => new Set([...current].filter((id) => problems.has(id))))
+  }
 
   function set(next: Subtitle[], transient = false) {
     dispatch({ type: "SET_SUBTITLES", subtitles: next, transient })
@@ -115,6 +122,16 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
     if (typeof added === "string") return showErrorToast(added)
     set(added.lines)
     ui?.focusWords(added.line.id)
+  }
+
+  /** Enter in a line's words: into the line straight after it, or a new one in the gap. */
+  function nextAfter(id: string) {
+    const current = store.getSnapshot().state.subtitles
+    const line = current.find((one) => one.id === id)
+    if (!line) return
+    const next = lineStraightAfter(current, id)
+    if (next) ui?.focusWords(next.id)
+    else addAt(line.endMs)
   }
 
   const upload = useSubtitleUpload({
@@ -219,7 +236,7 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
                   size="sm"
                   className="text-destructive"
                   onClick={() => {
-                    set(removeSubtitles(store.getSnapshot().state.subtitles, ticked))
+                    set(removeSubtitles(store.getSnapshot().state.subtitles, tickedNow.map((line) => line.id)))
                     setTicked(new Set())
                   }}
                 >
@@ -231,11 +248,11 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
           ) : null}
           {lines.length ? (
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Which lines">
-              <FilterPill pressed={!showProblems} onClick={() => setOnlyProblems(false)}>
+              <FilterPill pressed={!showProblems} onClick={() => showOnlyProblems(false)}>
                 All <span className="tabular-nums">{lines.length}</span>
               </FilterPill>
               {problems.size ? (
-                <FilterPill pressed={showProblems} onClick={() => setOnlyProblems(true)}>
+                <FilterPill pressed={showProblems} onClick={() => showOnlyProblems(true)}>
                   <span aria-hidden className="size-1.5 rounded-full bg-destructive" />
                   Needs fixing <span className="tabular-nums">{problems.size}</span>
                 </FilterPill>
@@ -282,7 +299,7 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
                   }
                   onCommit={() => set(store.getSnapshot().state.subtitles)}
                   onDelete={() => set(removeSubtitles(store.getSnapshot().state.subtitles, [line.id]))}
-                  onNext={() => addAt(line.endMs)}
+                  onNext={() => nextAfter(line.id)}
                 />
               ))}
             </ul>

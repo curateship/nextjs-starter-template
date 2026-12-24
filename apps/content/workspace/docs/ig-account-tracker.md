@@ -143,7 +143,8 @@ The rest of this section is that list. It lives in `ig-tally-list.tsx` in
   rather than saying "Rating -".
 - **The list's right panel** says follower growth as the tally does,
   "Follower growth +1,500 since Nov 24" (`followerGrowthText`).
-- **Last run** reads "Reading now", "Waiting to be read", or the date.
+- **Last run** reads "Reading now", "Waiting to be read", or the date, on the
+  list, on the open tally and in Compare.
 - **Live updates:** while any row is reading or waiting its turn, the list
   reads itself again every 10 seconds.
 - **Tally an account** is the one primary button. Its box takes an @handle, a
@@ -373,7 +374,9 @@ saved account ahead of it.
   gap in the time picked. The list has Last posted.
 - **Follower forecast (Part 19):** the pace of the last four runs carried on
   to the next round number, such as "100k by March". It needs two runs a day
-  or more apart, and says "Not growing" when the pace is flat or falling.
+  or more apart, and says "Not growing" when the pace is flat or falling. When
+  the next round number is more than five years off it says "Barely growing"
+  with no date, and a pace under one follower a day is said by the week.
 - **Followers this week (Part 20):** a list column, "-" until there are two
   runs.
 - **Bio and link changes (Part 21):** Runs lists what changed in the name,

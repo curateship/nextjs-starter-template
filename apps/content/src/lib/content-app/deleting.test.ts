@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { describeDelete } from "@/components/content-app/draft-actions"
+import { describeDelete } from "./deleting"
 
 const none = { videos: 0, videoExports: 0, carousels: 0, carouselExports: 0, thumbnails: 0 }
 
@@ -19,7 +19,7 @@ describe("what deleting ticked drafts says (Misc 4)", () => {
 
   it("says as before for videos and carousels", () => {
     expect(describeDelete({ ...none, videos: 2, carousels: 1, carouselExports: 3 })).toBe(
-      "This deletes 2 videos and 1 carousel and their history. The carousels' 3 kept exports stay. Your media library stays."
+      "This deletes 2 videos and 1 carousel and their history. The carousel's 3 kept exports stay. Your media library stays."
     )
   })
 })

@@ -62,7 +62,7 @@ const WRITTEN_FOR_THE_READER = [
   "is the reader browser, which stays signed in to nobody. Pick another profile",
   "first. The email is made through it",
   "Fix or replace it on the Anti Detect dashboard's Proxies",
-  "Press Replace it in its ⋮ on the Anti Detect dashboard's Proxies",
+  "Click Replace it in its ⋮ on the Anti Detect dashboard's Proxies",
   "is still in the middle of",
   "That is finished or was dropped already",
   "Click Read the address first",

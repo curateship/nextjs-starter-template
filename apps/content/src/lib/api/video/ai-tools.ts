@@ -158,8 +158,8 @@ export function getAiToolErrorMessage(error: unknown) {
   const authProblem = describeAuthError(message)
   if (authProblem) return authProblem
   return readableProblem(message)
-    ? `That did not work. ${asSentence(message)}`
-    : "That did not work. Try again in a moment."
+    ? `Something went wrong with the AI. ${asSentence(message)}`
+    : "Something went wrong with the AI. Check your connection and try again."
 }
 
 /** A sentence somebody could act on, rather than a stack trace or a path. */

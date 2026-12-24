@@ -151,7 +151,7 @@ export function LinkedinFindPanel({
   function send() {
     const words = text.trim()
     if (!words) {
-      showErrorToast("Write the comment first, or press Write with AI.")
+      showErrorToast("Write the comment first, or click Write with AI.")
       return
     }
     if (!account) {
@@ -577,7 +577,7 @@ export function LinkedinFindPanel({
           </p>
         ) : null}
         {account && !account.handle ? (
-          <p className="text-xs text-muted-foreground">This account is not signed in to LinkedIn yet. Sign it in, then press Check now on the Accounts dashboard.</p>
+          <p className="text-xs text-muted-foreground">This account is not signed in to LinkedIn yet. Sign it in, then click Check now on the Accounts dashboard.</p>
         ) : refusal ? (
           <p className="text-xs text-muted-foreground">{refusal}</p>
         ) : account && !account.posting.working && account.posting.nextWorkAt ? (

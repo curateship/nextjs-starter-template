@@ -189,7 +189,7 @@ export async function writeFromFormat(
   )
   if (missing.length) {
     throw viralSays(
-      `The script came back missing ${missing.map((role) => `"${segmentRoleLabels[role]}"`).join(" and ")}, so it isn't in this format. Press Write again.`
+      `The script came back missing ${missing.map((role) => `"${segmentRoleLabels[role]}"`).join(" and ")}, so it isn't in this format. Click Write again.`
     )
   }
   const script = answer.script.map((part) => ({ ...part, seconds: Math.round(part.seconds) }))

@@ -24,7 +24,7 @@ export function getProjectGuestErrorMessage(error: unknown) {
   if (message === PROJECT_NOT_FOUND_MESSAGE || message.includes(GUEST_ENDED) || message.includes("AUTH_REQUIRED")) {
     return "Your time in this video has ended. Open the task in Project again."
   }
-  return describeAuthError(message) ?? "That didn't work. Try again."
+  return describeAuthError(message) ?? "Something went wrong with the project. Check your connection and try again."
 }
 
 const loadGuestFn = createServerFn({ method: "GET" })

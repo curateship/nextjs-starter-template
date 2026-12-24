@@ -21,6 +21,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 
 let templates: TemplateItem[] | null = null
 let listAsked = false
+let listError: string | null = null
 const picks = new Map<string, string | null>()
 const pickAsked = new Set<string>()
 const listeners = new Set<() => void>()
@@ -52,20 +53,31 @@ export function setTemplates(update: (current: TemplateItem[]) => TemplateItem[]
 /** The templates, null until the first answer. The first caller asks the server. */
 export function useTemplates() {
   const list = React.useSyncExternalStore(subscribe, () => templates, () => null)
-  React.useEffect(() => {
-    if (listAsked) return
-    listAsked = true
-    listTemplates()
-      .then((loaded) => {
-        templates = loaded.templates
-        changed()
-      })
-      .catch((error: unknown) => {
-        listAsked = false
-        showErrorToast(getTemplateErrorMessage(error))
-      })
-  }, [])
+  React.useEffect(() => askForTemplates(), [])
   return list
+}
+
+/** Reads the list once, or again after it failed: the panel's and the header dropdown's Try again. */
+export function askForTemplates() {
+  if (listAsked) return
+  listAsked = true
+  listError = null
+  changed()
+  listTemplates()
+    .then((loaded) => {
+      templates = loaded.templates
+      changed()
+    })
+    .catch((error: unknown) => {
+      listAsked = false
+      listError = getTemplateErrorMessage(error)
+      changed()
+    })
+}
+
+/** Why the list could not be read, or null. */
+export function useTemplatesError() {
+  return React.useSyncExternalStore(subscribe, () => listError, () => null)
 }
 
 /** Puts a template the server handed back in place, or adds it when it is new. */
@@ -103,9 +115,9 @@ export function useTemplatePick(videoId: string) {
   return picked
 }
 
-/** The writer the AI presses use, for their prices. Null with no key for any writer. */
+/** The writer the AI presses use, for their prices. Null with no key for any writer, undefined until the check answers. */
 export function useWriter() {
-  const [writer, setWriter] = React.useState<WriterId | null>(null)
+  const [writer, setWriter] = React.useState<WriterId | null | undefined>(undefined)
   React.useEffect(() => {
     let active = true
     loadAiToolsAvailability()

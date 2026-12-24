@@ -22,6 +22,7 @@ import type { FlowSearch } from "@/lib/video/flow/flow-search"
 import { ContentLayoutSwitch, useContentLayout } from "@/components/content-app/content-layout"
 import { RecordCard, RecordCardGrid } from "@/components/content-app/record-cards"
 import { RecordPictureTile } from "@/components/content-app/record-picture"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { plural } from "@/lib/format/plural"
 
 import { NewFlowDropdown, RunFlowButton } from "./flow-dropdowns"
@@ -29,6 +30,8 @@ import { FlowPanel } from "./flow-panel"
 import { useFlowGo, useFlowPlace } from "./flow-place"
 
 type FlowSort = "name" | "nodes" | "runs" | "updated"
+const SORTS: readonly FlowSort[] = ["name", "nodes", "runs", "updated"]
+const startsOn = (column: FlowSort) => (column === "name" ? "asc" : "desc")
 
 /** Where this browser keeps the Flows table's Grid or List. */
 const FLOWS_LAYOUT_KEY = "content-flows-layout"
@@ -58,16 +61,7 @@ export function FlowsTab({
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
   const q = search.q ?? ""
-  const [sort, setSort] = React.useState<FlowSort>("updated")
-  const [direction, setDirection] = React.useState<"asc" | "desc">("desc")
-  const toggleSort = (column: FlowSort) => {
-    if (column === sort) {
-      setDirection((current) => (current === "asc" ? "desc" : "asc"))
-      return
-    }
-    setSort(column)
-    setDirection(column === "name" ? "asc" : "desc")
-  }
+  const { sort, direction, toggleSort } = useRememberedTableSort<FlowSort>("content-flows", SORTS, { sort: "updated", direction: "desc" }, startsOn)
 
   const shown = React.useMemo(() => {
     const query = q.trim().toLowerCase()

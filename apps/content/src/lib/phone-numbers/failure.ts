@@ -80,7 +80,7 @@ export function numbersFailure(error: unknown): NumbersFailure {
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : ""
   if (SERVICE_FALTERED.some((words) => message.includes(words))) return { kind: "failed", message }
   const said = READER_WRITTEN.some((words) => message.includes(words)) ? message : explain(error)
-  return said ? { kind: "refused", message: said } : { kind: "failed", message: "That did not work. Try again in a moment." }
+  return said ? { kind: "refused", message: said } : { kind: "failed", message: "Something went wrong with the numbers. Check your connection and try again." }
 }
 
 export function getNumbersErrorMessage(error: unknown): string {

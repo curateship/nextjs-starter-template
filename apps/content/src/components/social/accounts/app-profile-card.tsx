@@ -157,7 +157,7 @@ export function AppProfileCard({ accountId, network }: { accountId: string; netw
 function LastChange({ last, opensAt, signedIn }: { last: ProfileEditView | null; opensAt: Date | null; signedIn: boolean }) {
   const lines: Array<{ text: string; tone: "muted" | "error" }> = []
   if (!signedIn) {
-    lines.push({ text: "The phone has not read the app signed in yet, so the profile cannot be changed. Sign in, then press Check now.", tone: "muted" })
+    lines.push({ text: "The phone has not read the app signed in yet, so the profile cannot be changed. Sign in, then click Check now.", tone: "muted" })
   } else if (opensAt) {
     lines.push({ text: `It may be changed from ${formatDateTime(opensAt)}, a day after it signed in on its phone.`, tone: "muted" })
   }

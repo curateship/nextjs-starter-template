@@ -131,7 +131,7 @@ export function StepPreview({
           <li className="grid gap-2 border-b py-3 last:border-b-0">
             <span className="font-medium">This video</span>
             {ideas.writing(step) ? (
-              <LoadingRow label="Writing an idea" />
+              <p role="status" className="text-muted-foreground">Writing an idea…</p>
             ) : words ? (
               <p className="text-base leading-relaxed whitespace-pre-wrap">{words}</p>
             ) : (

@@ -43,7 +43,7 @@ export const getPhoneHealthErrorMessage = passReaderWritten(createErrorMessage(
     "has not checked in": "The rack has not checked in for a minute. Check the computer the phones are plugged into.",
     "not on a connected rack": "The test phone is not on a connected rack.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with the phone or its checks. Check your connection and try again."
 ))
 
 const historyFn = createServerFn({ method: "GET" })

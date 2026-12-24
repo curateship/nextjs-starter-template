@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
  * Jobs window on a press.
  */
 export function StalledJobs({ queued, onOpen }: { queued: number; onOpen: (() => void) | null }) {
-  const words = `The browser program is not running, so ${queued} ${queued === 1 ? "job is" : "jobs are"} waiting and nothing is searched.${onOpen ? " Press to see the jobs." : ""}`
+  const words = `The browser program is not running, so ${queued} ${queued === 1 ? "job is" : "jobs are"} waiting and nothing is searched.${onOpen ? " Click to see the jobs." : ""}`
   return (
     <Tooltip>
       <TooltipTrigger asChild>

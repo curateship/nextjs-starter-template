@@ -81,6 +81,8 @@ export type ThumbnailsValue = {
   beginStep: () => void
   /** A drag ends; `moved` false records nothing. */
   endStep: (moved: boolean) => void
+  /** Puts the board back as it was at `beginStep`, keeping no step. */
+  cancelStep: () => void
   /** Undo and redo for the open thumbnail, up to 50 steps, emptied when another opens (Part 4). */
   undo: () => void
   redo: () => void

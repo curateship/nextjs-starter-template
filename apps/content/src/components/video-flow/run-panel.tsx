@@ -118,12 +118,15 @@ function RunNameField({ run }: { run: Pick<FlowRunListItem, "id" | "flowName"> }
   const [name, setName] = React.useState(run.flowName)
   const timer = React.useRef(0)
   const pending = React.useRef<string | null>(null)
+  /** The last name sent from here, which the run may not carry yet. */
+  const sentName = React.useRef<string | null>(null)
 
   const flush = React.useCallback(() => {
     window.clearTimeout(timer.current)
     const next = pending.current
     pending.current = null
     if (next === null || !next.trim()) return
+    sentName.current = next
     renameFlowRun(run.id, next)
       .then(() => refresh())
       .catch((error: unknown) => showErrorToast(getFlowErrorMessage(error)))
@@ -146,8 +149,12 @@ function RunNameField({ run }: { run: Pick<FlowRunListItem, "id" | "flowName"> }
           window.clearTimeout(timer.current)
           timer.current = window.setTimeout(flush, SAVE_AFTER_MS)
         }}
-        onBlur={flush}
+        onBlur={() => {
+          flush()
+          if (!name.trim()) setName(sentName.current ?? run.flowName)
+        }}
       />
+      {name.trim() ? null : <p className="text-xs text-destructive">A run needs a name.</p>}
     </div>
   )
 }

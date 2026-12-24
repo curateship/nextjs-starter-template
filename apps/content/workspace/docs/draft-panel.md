@@ -320,9 +320,13 @@ delete").
   editor in the editor.
 - **Archived** (an Exported or Posted video), which deletes all its video files
   after a day and keeps its words ([archived-videos.md](archived-videos.md)).
-- **Delete** in red, which asks first and says how many exports go with it.
-  Deleting in the editor goes back to the project's Content, or to the
-  editor's next video for one with no project.
+- **Delete** in red, for a Draft, which asks first and says how many exports go with it, when it has any.
+- **Move to the Bin** in red, in Delete's place for a finished video or
+  carousel: it goes to the project's Bin for 30 days without asking, as its
+  row's menu does ([archive.md](archive.md)). In No project, which has no Bin,
+  it stays Delete, which asks and is for good.
+- **Where you land:** either one, clicked in the editor, goes back to the
+  project's Content, or to the editor's next video for one with no project.
 
 **Languages** (video only; Tyler, 3 Dec 2026: "move the langages card as a
 tab here"): the video this is a copy of, or its copies, each a link. Off the

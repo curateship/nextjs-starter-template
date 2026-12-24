@@ -18,7 +18,6 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { AnalysisCards } from "@/components/viral/analysis-cards"
 import { MakeCarouselButton } from "@/components/content-app/make-carousel-button"
@@ -283,7 +282,7 @@ export function AnalyseSection({
           (Tyler, 1 Dec 2026: "Make sure everything else needs to be in cards too"). */}
       {waiting || list?.error || (open && analyses.length > 1) ? (
         <PanelCard icon={<ChartColumnIcon />} storageId="viral-analysis-run" title="Analysis">
-          {waiting ? <LoadingRow label={`Writing it for ${list?.pendingTopic}`} /> : null}
+          {waiting ? <p role="status" className="text-sm text-muted-foreground">Writing it for {list?.pendingTopic}…</p> : null}
           {list?.error ? <ErrorRow message={list.error} onRetry={() => void analyse()} /> : null}
           {open && analyses.length > 1 ? (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-2">

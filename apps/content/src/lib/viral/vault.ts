@@ -109,6 +109,15 @@ export function vaultSourceLabel(item: Pick<VaultItem, "platform">): string {
   return isTextSocial(item.platform) ? TEXT_SOCIAL_NAMES[item.platform] : creatorPlatformLabels[item.platform]
 }
 
+/** What a Delete window says goes with an idea, by what kind it is, and where the original stays. */
+export function vaultDeleteWords(item: Pick<VaultItem, "kind" | "title" | "platform">): string {
+  if (item.kind === "own") return `"${item.title}" leaves the vault with its notes, its script and its tags.`
+  const where = vaultSourceLabel(item)
+  return item.kind === "post"
+    ? `"${item.title}" leaves the vault with its notes and its tags. The post stays on ${where}.`
+    : `"${item.title}" leaves the vault with its kept copy, its notes and its tags. The original stays on ${where}.`
+}
+
 /** A stored platform as an idea's: null for your own idea, a known video platform or network as it is, anything else as YouTube. */
 export function readVaultPlatform(value: string | null): VaultItem["platform"] {
   if (!value) return null

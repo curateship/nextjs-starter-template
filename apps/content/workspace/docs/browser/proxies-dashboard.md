@@ -31,8 +31,9 @@ quality](proxy-quality.md).
 - **Endpoint.** Host and port.
 - **Test.** The last test as a badge: country and speed when it worked, "Failed"
   with the reason when it did not, "Untested" when nobody has tested it.
-- **Used by.** The browser profiles pointing at it. Anti-detect has no such
-  column.
+- **Used by.** The browser profiles and the phones pointing at it. Its panel
+  names both, and so does the Delete window, since a phone left with no proxy
+  shows the house's own address. Anti-detect has no such column.
 - **Outside address.** What the record of its outside address says: "Same
   address for 12 days", or "Address changed 14 times today". This is how a
   rotating proxy sold as a fixed one gets spotted.
@@ -83,6 +84,10 @@ its network. They are named after their host. The seller, the cost each and
 the renewal day typed above the list go on every line, a line already saved
 is skipped and listed as "already saved", and **Test them first** saves only
 the lines that answer ([A proxy's quality](proxy-quality.md)).
+
+A line is named by its own number in the paste, also after **Test them first**,
+where only the lines that passed are sent on to be saved. **Add them** on an
+empty box says "There are no proxies in that paste." and stays open.
 
 Unlike anti-detect's paste, one bad line does not throw the rest away. The good
 lines are saved, each bad line is listed with its line number and what was

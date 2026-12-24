@@ -15,7 +15,7 @@ import { queueDueHealthChecks } from "@/server/social/health"
 import { queueJob } from "@/server/social/jobs"
 import { runOneJob } from "@/server/social/runner"
 import { addAccountToProject, createProject } from "@/server/social/projects"
-import { promoAccounts, promoAppPosts, promoBehaviourSettings, promoInbox, promoJobs } from "@/server/social/schema"
+import { promoAccounts, promoAppPosts, promoBehaviourSettings, promoInbox, promoJobs, promoNotices } from "@/server/social/schema"
 import { createTestDatabase, insertUser, insertWorkspace, type TestDatabase } from "@/server/test-support"
 
 import { buildCaptionPrompt } from "./captions"
@@ -228,6 +228,7 @@ describe("Instagram and TikTok on phones", () => {
       const bells = async () =>
         (await db.select().from(customShellNotifications)).filter((row) => row.message?.startsWith("Shadowbanned:"))
       expect((await bells()).map((row) => row.message)).toEqual(["Shadowbanned: @quiet.maple on Instagram"])
+      expect((await db.select().from(promoNotices)).map((row) => row.href)).toContain(`/admin/projects?section=accounts&platform=instagram&open=${accountId}`)
 
       // Shadowbanned is At risk, with the sign under it (Bans task, part 21), and the account goes at half pace (part 20).
       const [listed] = await listRedditAccounts(userId, { retired: false }, db)
@@ -773,6 +774,7 @@ describe("Instagram and TikTok on phones", () => {
       expect((await db.select().from(customShellNotifications)).map((row) => row.message)).toContain(
         "New message for @quiet.maple on Instagram"
       )
+      expect((await db.select().from(promoNotices)).map((row) => row.href)).toContain(`/admin/projects?section=messages&open=${item.id}`)
 
       // The same lines read again add nothing.
       await queueJob(userId, "inbox_read", { accountId, inboxKind: "message", via: "inbox" }, db)

@@ -28,7 +28,7 @@ const fallback = createErrorMessage(
     "There is no reader browser": NO_READER_MESSAGE,
     "now holds an account": "The reader browser now holds an account, so nothing is read in it. Pick another reader in Settings → Behaviour.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with the posts to help with. Check your connection and try again."
 )
 
 const pageFn = createServerFn({ method: "GET" })

@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { FormDialog } from "@/components/ui/form-dialog"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -66,6 +67,7 @@ export function AdReadDialog({
   const [about, setAbout, forgetAbout] = useKept(keptKey("ad-read-about", owner, videoId), "", isString)
   const [seconds, setSeconds] = useKept<AdReadSeconds>(keptKey("ad-read-seconds", owner), 30, isAdReadSeconds)
   const [voices, setVoices] = React.useState<ClonedVoice[] | null>(null)
+  const [voicesError, setVoicesError] = React.useState<string | null>(null)
   const [voiceId, setVoiceId] = useKept(keptKey("ad-read-voice", owner), "", isString)
   const [making, setMaking] = React.useState(false)
   const [aboutMissing, setAboutMissing] = React.useState(false)
@@ -77,7 +79,7 @@ export function AdReadDialog({
   }
 
   React.useEffect(() => {
-    if (!open || voices) return
+    if (!open || voices || voicesError) return
     let active = true
     loadClonedVoices()
       .then((loaded) => {
@@ -87,13 +89,13 @@ export function AdReadDialog({
           loaded.some((voice) => voice.voiceId === current) ? current : loaded[0]?.voiceId || ""
         )
       })
-      .catch(() => {
-        if (active) setVoices([])
+      .catch((error) => {
+        if (active) setVoicesError(getAdsErrorMessage(error, "Your voices could not be read. Try again."))
       })
     return () => {
       active = false
     }
-  }, [open, voices, setVoiceId])
+  }, [open, voices, voicesError, setVoiceId])
 
   const voice = voices?.find((one) => one.voiceId === voiceId) ?? null
   const words = adReadWords(seconds)
@@ -105,6 +107,10 @@ export function AdReadDialog({
     if (!about.trim()) {
       setAboutMissing(true)
       showErrorToast("Say what the sponsor sells first.")
+      return
+    }
+    if (voicesError) {
+      showErrorToast(voicesError)
       return
     }
     if (!voice) {
@@ -203,7 +209,9 @@ export function AdReadDialog({
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor="ad-read-voice">Your voice</Label>
-                    {voices && !voices.length ? (
+                    {voicesError ? (
+                      <ErrorRow message={voicesError} onRetry={() => setVoicesError(null)} className="py-2" />
+                    ) : voices && !voices.length ? (
                       <p className="text-sm text-muted-foreground">
                         You have no voice of your own yet. Make one in Sounds, Voices, with the +.
                       </p>

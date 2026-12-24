@@ -487,7 +487,7 @@ export function MediumStoryPanel({
                 onClick={() => {
                   const words = text.trim()
                   if (!words) {
-                    showErrorToast("Write the response first, or press Write with AI.")
+                    showErrorToast("Write the response first, or click Write with AI.")
                     return
                   }
                   if (!account) return

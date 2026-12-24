@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
 import {
   changeLinkedinSearcher,
   getLinkedinErrorMessage,
@@ -74,7 +75,7 @@ const NUMBERS: Array<{ key: LinkedinBehaviourNumber; label: string; hint: string
   {
     key: "connectsPerWeek",
     label: "Connection requests a week, for each LinkedIn account",
-    hint: "Most connection requests each LinkedIn account sends in any 7 days. Each one is sent only when you press Send. LinkedIn restricts accounts that send too many.",
+    hint: "Most connection requests each LinkedIn account sends in any 7 days. Each one is sent only when you click Send. LinkedIn restricts accounts that send too many.",
   },
 ]
 
@@ -111,7 +112,8 @@ export function LinkedinBehaviourCard({
   const [busy, setBusy] = React.useState(false)
   const [removing, setRemoving] = React.useState<LinkedinSearcherView | null>(null)
   const setSaveStatus = useReportedSaveStatus()
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Leaving the tab sends a save still waiting.
+  const { later: saveLater, cancel: cancelWaiting } = useSaveAfterTyping(SAVE_DELAY_MS)
   const latestSave = React.useRef(0)
 
   const read = React.useCallback(async () => {
@@ -137,11 +139,8 @@ export function LinkedinBehaviourCard({
     }
   }, [reads])
 
-  // A save still waiting when the tab closes is dropped with it.
-  React.useEffect(() => () => clearTimeout(timer.current), [])
-
   async function save(next: LinkedinSettings) {
-    clearTimeout(timer.current)
+    cancelWaiting()
     const turn = ++latestSave.current
     setSaveStatus("saving")
     dismissErrorToast()
@@ -165,8 +164,8 @@ export function LinkedinBehaviourCard({
     const next = { ...view, settings: { ...view.settings, ...patch } }
     rememberEdit(next)
     setView(next)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => void save(next.settings), SAVE_DELAY_MS)
+    cancelWaiting()
+    saveLater(() => void save(next.settings))
   }
 
   async function searcherChange(change: Parameters<typeof changeLinkedinSearcher>[0]) {
@@ -286,7 +285,7 @@ export function LinkedinBehaviourCard({
             <p className="text-sm font-medium">Workday hours</p>
             <p className="text-sm text-muted-foreground">
               {WORKDAY_WORDS}. LinkedIn accounts comment, post, connect and read their own pages only then, in place of the waking hours above. Anything
-              pressed outside them waits for the next workday morning.
+              clicked outside them waits for the next workday morning.
             </p>
           </div>
         </>

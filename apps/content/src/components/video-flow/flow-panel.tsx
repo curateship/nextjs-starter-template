@@ -91,7 +91,7 @@ export function FlowPanel({
                     <PickRow label="Runs" value={String(flow.runCount)} disabled>
                       {null}
                     </PickRow>
-                    <PickRow label="Last run" value={flow.lastRunAt ? formatInboxTime(flow.lastRunAt) : "Never"} disabled>
+                    <PickRow label="Last run" value={flow.lastRunAt ? formatInboxTime(flow.lastRunAt) : "Never run"} disabled>
                       {null}
                     </PickRow>
                   </PickGroup>
@@ -197,13 +197,16 @@ export function FlowDetailsFields({ flow }: { flow: Pick<FlowListItem, "id" | "n
   const [description, setDescription] = React.useState(flow.description)
   const timer = React.useRef(0)
   const pending = React.useRef<{ name?: string; description?: string }>({})
+  /** The last name sent from here, which the flow may not carry yet. */
+  const sentName = React.useRef<string | null>(null)
 
   const flush = React.useCallback(() => {
     window.clearTimeout(timer.current)
     const change = pending.current
     pending.current = {}
-    if (change.name === undefined && change.description === undefined) return
     if (change.name !== undefined && !change.name.trim()) delete change.name
+    if (change.name === undefined && change.description === undefined) return
+    if (change.name !== undefined) sentName.current = change.name
     updateFlowDetails(flow.id, change)
       .then(() => refresh())
       .catch((error: unknown) => showErrorToast(getFlowErrorMessage(error)))
@@ -229,8 +232,12 @@ export function FlowDetailsFields({ flow }: { flow: Pick<FlowListItem, "id" | "n
             setName(event.target.value)
             queue({ name: event.target.value })
           }}
-          onBlur={flush}
+          onBlur={() => {
+            flush()
+            if (!name.trim()) setName(sentName.current ?? flow.name)
+          }}
         />
+        {name.trim() ? null : <p className="text-xs text-destructive">A flow needs a name.</p>}
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor={`flow-description-${flow.id}`} hint="What the flow is for. Only you read it; the AI is never sent it.">

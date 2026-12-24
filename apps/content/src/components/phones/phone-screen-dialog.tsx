@@ -235,15 +235,18 @@ export function PhoneScreen({
     }
   }
 
-  async function send(input: ScreenInput) {
+  /** Sends a tap, a key or typing. True only when it went, so the typing box knows whether to empty. */
+  async function send(input: ScreenInput): Promise<boolean> {
     if (!control) {
       showErrorToast("Control is off. Switch it on under the screen first.")
-      return
+      return false
     }
     try {
       await sendToScreen(phoneId, input)
+      return true
     } catch (error) {
       showErrorToast(getScreenErrorMessage(error))
+      return false
     }
   }
 
@@ -282,7 +285,7 @@ export function PhoneScreen({
         {control
           ? "Taps and typing reach the phone, and its jobs wait."
           : "Looking only. Nothing reaches the phone."}
-        {frame ? ` Picture from ${formatTimeAgo(frame.at)}.` : ""}
+        {frame ? ` Picture from ${formatTimeAgo(frame.at).toLowerCase()}.` : ""}
       </p>
     </>
   )
@@ -312,7 +315,10 @@ export function PhoneScreen({
             showErrorToast("Type something first.")
             return
           }
-          void send({ kind: "text", text: typing }).then(() => setTyping(""))
+          // Emptied only once the words went, and never over anything typed while they were going.
+          void send({ kind: "text", text: typing }).then((went) => {
+            if (went) setTyping((current) => (current === typing ? "" : current))
+          })
         }}
       >
         <Label htmlFor={`phone-screen-typing-${phoneId}`} className="sr-only">
@@ -421,7 +427,7 @@ export function PhoneScreen({
                       {control
                         ? "Taps and typing reach the phone, and its jobs wait."
                         : "Looking only. Nothing reaches the phone."}
-                      {frame ? ` Picture from ${formatTimeAgo(frame.at)}.` : ""}
+                      {frame ? ` Picture from ${formatTimeAgo(frame.at).toLowerCase()}.` : ""}
                     </p>
                   }
                 >

@@ -80,7 +80,7 @@ export const getPhoneErrorMessage = passReaderWritten(createErrorMessage(
     "needs a name": "Give it a name first.",
     ENCRYPTION_NOT_CONFIGURED: "This server has no encryption key set, so a rack's key cannot be kept.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with the phone or its rack. Check your connection and try again."
 ))
 
 /**

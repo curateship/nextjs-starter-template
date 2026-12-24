@@ -36,3 +36,15 @@ slides, shape and caption.
 
 The code is `src/server/video/carousel-versions.ts`, and the table is
 `video_carousel_versions` (`drizzle/0139`).
+
+## Undo while editing
+
+- **50 steps** are kept while the carousel is open.
+- **A run is one step:** typing in the caption or in a text layer, and dragging
+  one slider or colour, is taken back by one Undo. A pause of 0.6 seconds,
+  another box or layer, or an Undo starts the next step
+  ([editor-keys.md](editor-keys.md)).
+- **Words the AI writes** are a step of their own.
+
+The rule is `builderReducer` in
+`src/components/carousel-studio/carousel-studio.tsx`.

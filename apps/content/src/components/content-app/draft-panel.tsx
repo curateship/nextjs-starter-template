@@ -25,6 +25,7 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { getDraftDetailsErrorMessage, loadCarouselDraftDetails, loadVideoDraftDetails } from "@/lib/api/content-app/draft-details"
 import { getCarouselErrorMessage, openCarousel } from "@/lib/api/video/carousels"
+import { goesToBin } from "@/lib/content-app/deleting"
 import { shapeRatio } from "@/lib/content-app/card-shape"
 import { archiveCopyArriving, standingWords, type VideoDraftDetails } from "@/lib/content-app/draft-details"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -51,6 +52,7 @@ export function DraftPanel({
   onShowDraft,
   onChanged,
   onDeleted,
+  bin = true,
   collapse = false,
 }: {
   projectId: string
@@ -62,6 +64,8 @@ export function DraftPanel({
   /** Reads the list again after a change made here, such as a new name. */
   onChanged: () => void
   onDeleted: () => void
+  /** False in No project, which has no Bin to put a finished one back from, so its Delete asks and is for good. */
+  bin?: boolean
   /** The hide button at the header's edge, on the Projects dashboard, whose right panel shuts from it. */
   collapse?: boolean
 }) {
@@ -72,9 +76,9 @@ export function DraftPanel({
         {draft.kind === "video" && draft.status === "archived" ? (
           <ArchivedVideoPanel key={draft.id} projectId={projectId} draft={draft} onChanged={onChanged} onLeft={onDeleted} />
         ) : draft.kind === "video" ? (
-          <VideoPanel key={draft.id} projectId={projectId} draft={draft} onOpen={onOpen} onShowDraft={onShowDraft} onChanged={onChanged} onDeleted={onDeleted} />
+          <VideoPanel key={draft.id} projectId={projectId} draft={draft} onOpen={onOpen} onShowDraft={onShowDraft} onChanged={onChanged} onDeleted={onDeleted} toBin={bin && goesToBin(draft)} />
         ) : draft.kind === "carousel" ? (
-          <CarouselPanel key={draft.id} projectId={projectId} draft={draft} onOpen={onOpen} onShowDraft={onShowDraft} onChanged={onChanged} onDeleted={onDeleted} />
+          <CarouselPanel key={draft.id} projectId={projectId} draft={draft} onOpen={onOpen} onShowDraft={onShowDraft} onChanged={onChanged} onDeleted={onDeleted} toBin={bin && goesToBin(draft)} />
         ) : (
           <ThumbnailPanel draft={draft} onOpen={onOpen} />
         )}
@@ -287,6 +291,7 @@ type PanelProps<Kind extends ContentDraft["kind"]> = {
   onShowDraft: (draftId: string) => void
   onChanged: () => void
   onDeleted: () => void
+  toBin: boolean
 }
 
 /** The draft's still picture at the panel's full width, in its own shape (Tyler, 2 Dec 2026: "this shoould be the width of the panel"). */
@@ -336,7 +341,7 @@ function ThumbnailMenu({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDeleted }: PanelProps<"video">) {
+function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDeleted, toBin }: PanelProps<"video">) {
   const navigate = useNavigate()
   const { anotherLanguage } = useDraftPlace()
   const exports = useProjectExports(draft.id)
@@ -368,6 +373,7 @@ function VideoPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDelete
                 onShowDraft(copyId)
               }}
               onDeleted={onDeleted}
+              toBin={toBin}
               onOpenEditor={onOpen}
               onExport={onExport}
               exporting={exports.running}
@@ -442,7 +448,7 @@ function VideoMenu({
 }
 
 /** A carousel: its slides, then This carousel, Exports and Where it went out (Part 23). */
-function CarouselPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDeleted }: PanelProps<"carousel">) {
+function CarouselPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDeleted, toBin }: PanelProps<"carousel">) {
   const { details, shown } = useCarouselDetails(draft)
   return (
     <DraftPanelFrame
@@ -458,6 +464,7 @@ function CarouselPanel({ projectId, draft, onOpen, onShowDraft, onChanged, onDel
             onShowDraft(copyId)
           }}
           onDeleted={onDeleted}
+          toBin={toBin}
           onOpenEditor={onOpen}
         />
       }

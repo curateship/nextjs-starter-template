@@ -223,7 +223,7 @@ describe("the rack", () => {
       const [notice] = await db.select().from(customShellNotifications)
       expect(notice.message).toBe("Phone offline: Phone C3")
       expect(notice.detail).toBe(
-        "Allow USB debugging on its screen. It was on USB port usb:2-1. Type its shelf slot on its rack's page so the notice can say where it is."
+        "Allow USB debugging on its screen. It was on USB port usb:2-1. Type its shelf slot on the Anti Detect dashboard's Phones so the notice can say where it is."
       )
       await checkIn(rack, { version: RACK_VERSION, platform: "", phones: [{ ...device("C3", "usb:2-1", "unauthorized"), model: "", android: "" }], rolledBack: null }, db, later(15))
       await checkIn(rack, { version: RACK_VERSION, platform: "", phones: [device("C3", "usb:2-1")], rolledBack: null }, db, later(30))

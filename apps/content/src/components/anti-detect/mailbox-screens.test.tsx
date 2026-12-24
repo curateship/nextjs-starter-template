@@ -94,7 +94,7 @@ const page = (...emails: EmailView[]): EmailsPage => ({ folders: [], labels: [],
 
 function profile(id: string, name: string): ProfileRow {
   return {
-    id, name, notes: "", tags: [], folderId: null, labelId: null, proxy: null, accounts: [], browser: "open", closing: false, checking: false, siteChecking: false,
+    id, name, notes: "", tags: [], folderId: null, labelId: null, proxy: null, accounts: [], browser: "open", closing: false, checking: false, siteChecking: false, siteCheckError: "",
     backingUp: false, waitingForProgram: false, onOldProxy: false, lastRanAt: null, lastCountry: "", lastCity: "", identity: null, siteCheck: null, siteCheckedAt: null,
   } as unknown as ProfileRow
 }

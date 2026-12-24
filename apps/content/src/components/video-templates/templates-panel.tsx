@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Link } from "@tanstack/react-router"
 import {
   GalleryHorizontalIcon,
   LayoutTemplateIcon,
@@ -12,6 +13,7 @@ import {
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { ToolCard } from "@/components/video-editor/tool-panel-frame"
 import { Button } from "@/components/ui/button"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NumberField } from "@/components/ui/number-field"
@@ -31,9 +33,12 @@ import {
   pickTemplate,
   useTemplatePick,
   useTemplates,
+  useTemplatesError,
+  askForTemplates,
   useWriter,
 } from "@/components/video-templates/template-store"
 import { listVideos } from "@/lib/api/video/project-videos"
+import { getProjectErrorMessage } from "@/lib/api/video/projects"
 import {
   carouselFromScript,
   createTemplate,
@@ -91,6 +96,7 @@ export function TemplatesPanel() {
   const { videoId } = useEditorRuntime()
   // Shared with the inspector's Template card (template-store.ts).
   const templates = useTemplates()
+  const templatesError = useTemplatesError()
   const picked = useTemplatePick(videoId)
   const writer = useWriter()
   const pickedId = picked ?? null
@@ -127,6 +133,10 @@ export function TemplatesPanel() {
               onDuplicated={keepTemplate}
               onDeleted={dropTemplate}
             />
+          ) : templatesError ? (
+            <div className="p-3">
+              <ErrorRow message={templatesError} onRetry={askForTemplates} />
+            </div>
           ) : null}
         </div>
       </ScrollArea>
@@ -155,7 +165,7 @@ export function VideoTemplateFields({
   card: VideoTemplateCard
   pickedId: string | null
   templates: TemplateItem[]
-  writer: WriterId | null
+  writer: WriterId | null | undefined
   onPick: (templateId: string | null) => void
   onCard: (card: VideoTemplateCard) => void
   /** The cog beside the picker: opens the picked template's settings. */
@@ -198,7 +208,7 @@ export function VideoTemplateFields({
   const speed = fields?.voice?.settings.speed ?? 1
   const seconds = Math.round(readingSeconds(words, speed))
   const ownBreaks = readScriptBlocks(script).length > 1
-  const scriptCents = fields ? templateScriptCostCents(writer, fields, script) : 0
+  const scriptCents = fields ? templateScriptCostCents(writer ?? null, fields, script) : 0
   const latest = briefs?.briefs?.[0] ?? null
   const open = briefs?.briefs?.find((brief) => brief.id === storyboard) ?? null
 
@@ -299,7 +309,7 @@ export function VideoTemplateFields({
             <p className="min-w-0 flex-1 text-xs text-muted-foreground [overflow-wrap:anywhere]" role="status">
               {progress ??
                 (latest.status === "draft"
-                  ? `"${latest.title}" is written. Check the scenes, then press Make it.`
+                  ? `"${latest.title}" is written. Check the scenes, then click Make it.`
                   : latest.status === "stopped"
                     ? `"${latest.title}" stopped at a scene that failed.`
                     : `"${latest.title}" is made.`)}
@@ -320,7 +330,7 @@ export function VideoTemplateFields({
             {busy ? "Writing the scenes…" : withEstimate("Generate video", template && writer ? scriptCents : null)}
           </span>
         </Button>
-        {template && !writer ? (
+        {template && writer === null ? (
           <p className="text-xs text-muted-foreground">Generating needs a Gemini, OpenAI or Anthropic key in Settings → AI.</p>
         ) : null}
       </div>
@@ -338,23 +348,25 @@ export function VideoTemplateFields({
 }
 
 /** The same script as a carousel (part 37), in this video's own project (Tyler, 27 Nov 2026: "Merge Carousels into projects"). */
-function CarouselFromScript({ script, writer }: { script: string; writer: WriterId | null }) {
+function CarouselFromScript({ script, writer }: { script: string; writer: WriterId | null | undefined }) {
   const { videoId } = useEditorRuntime()
   const [open, setOpen] = React.useState(false)
   const [slides, setSlides] = React.useState<number>(CAROUSEL_SLIDE_COUNT.start)
   const [format, setFormat] = React.useState<CarouselFormat>("4:5")
   const [busy, setBusy] = React.useState(false)
+  const [made, setMade] = React.useState<{ id: string; projectId: string } | null>(null)
   const cents = writer ? writerCostCents(writer, 1_500 + spokenScript(script).length, 1_500) : null
 
   async function make() {
     setBusy(true)
     try {
-      await carouselFromScript({
+      const carousel = await carouselFromScript({
         videoId,
         script: spokenScript(script),
         slideCount: slides,
         format,
       })
+      setMade({ id: carousel.id, projectId: carousel.carousel_project_id })
       setOpen(false)
     } catch (error) {
       showErrorToast(getTemplateErrorMessage(error))
@@ -364,6 +376,7 @@ function CarouselFromScript({ script, writer }: { script: string; writer: Writer
   }
 
   return (
+    <>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button type="button" variant="ghost" size="sm" className="max-w-full min-w-0 justify-self-start">
@@ -405,6 +418,15 @@ function CarouselFromScript({ script, writer }: { script: string; writer: Writer
         </div>
       </PopoverContent>
     </Popover>
+    {made ? (
+      <p role="status" className="text-xs text-muted-foreground">
+        Made.{" "}
+        <Link to="/admin/video-carousels/$projectId" params={{ projectId: made.projectId }} search={{ carousel: made.id }} className="underline">
+          Open the carousel
+        </Link>
+      </p>
+    ) : null}
+    </>
   )
 }
 
@@ -421,7 +443,7 @@ function TemplateList({
 }: {
   templates: TemplateItem[]
   pickedId: string | null
-  writer: WriterId | null
+  writer: WriterId | null | undefined
   onPick: (templateId: string) => void
   onSaved: (template: TemplateItem) => void
   onDuplicated: (template: TemplateItem) => void
@@ -507,7 +529,7 @@ function TemplateList({
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {templates.length ? "No template has that tag." : "No templates yet. Press + to make one."}
+            {templates.length ? "No template has that tag." : "No templates yet. Click + to make one."}
           </p>
         )}
       </div>
@@ -524,7 +546,7 @@ function NewTemplateMenu({
   onMade,
 }: {
   templates: TemplateItem[]
-  writer: WriterId | null
+  writer: WriterId | null | undefined
   onMade: (template: TemplateItem) => void
 }) {
   const [open, setOpen] = React.useState(false)
@@ -562,7 +584,7 @@ function NewTemplateForm({
   onMade,
 }: {
   templates: TemplateItem[]
-  writer: WriterId | null
+  writer: WriterId | null | undefined
   onMade: (template: TemplateItem) => void
 }) {
   const { projectId } = useEditorRuntime()
@@ -572,6 +594,8 @@ function NewTemplateForm({
   const [videoId, setVideoId] = React.useState("")
   const [savedVideoId, setSavedVideoId] = React.useState("")
   const [videos, setVideos] = React.useState<{ id: string; name: string }[] | null>(null)
+  const [videosError, setVideosError] = React.useState<string | null>(null)
+  const [videosTry, setVideosTry] = React.useState(0)
   const [busy, setBusy] = React.useState(false)
   const [nameInvalid, setNameInvalid] = React.useState(false)
   const nameRef = React.useRef<HTMLInputElement>(null)
@@ -587,13 +611,13 @@ function NewTemplateForm({
       .then((loaded) => {
         if (active) setVideos(loaded.videos.map((video) => ({ id: video.id, name: video.name })))
       })
-      .catch(() => {
-        if (active) setVideos([])
+      .catch((error: unknown) => {
+        if (active) setVideosError(getProjectErrorMessage(error))
       })
     return () => {
       active = false
     }
-  }, [start, projectId])
+  }, [start, projectId, videosTry])
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -666,12 +690,20 @@ function NewTemplateForm({
           <LengthCounter length={describe.length} max={TEMPLATE_DESCRIBE_MAX} />
         </div>
       ) : null}
-      {start === "video" ? (
+      {start === "video" && videosError ? (
+        <ErrorRow
+          message={videosError}
+          onRetry={() => {
+            setVideosError(null)
+            setVideosTry((count) => count + 1)
+          }}
+        />
+      ) : start === "video" ? (
         <div className="grid gap-2">
           <Label htmlFor="new-template-video">Video</Label>
           <Select value={videoId} onValueChange={setVideoId}>
             <SelectTrigger id="new-template-video" className={NARROW_FIELD}>
-              <SelectValue placeholder={videos === null ? "Fetching…" : "Pick one"} />
+              <SelectValue placeholder={videos === null ? "Fetching…" : videos.length ? "Pick one" : "No videos in this project yet"} />
             </SelectTrigger>
             <SelectContent>
               {videos?.map((video) => (
@@ -700,7 +732,7 @@ function NewTemplateForm({
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">
-            A video, Viral original or link added to a template, once it says Ready.
+            A video, original or link added to a template, once it says Ready.
           </p>
         </div>
       ) : null}
@@ -708,7 +740,7 @@ function NewTemplateForm({
         {busy ? <Loader2Icon className="animate-spin" /> : start === "blank" ? null : <SparklesIcon />}
         {withEstimate("Create template", cents)}
       </Button>
-      {start !== "blank" && !writer ? (
+      {start !== "blank" && writer === null ? (
         <p className="text-xs text-muted-foreground">Writing it needs a Gemini, OpenAI or Anthropic key in Settings → AI.</p>
       ) : null}
     </form>

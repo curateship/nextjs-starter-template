@@ -75,7 +75,7 @@ const lookup = createErrorMessage(
     AI_LIMIT_REACHED: "This month's AI allowance is used up.",
     "project does not exist": "That project is not there any more. Reload the page.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with the YouTube upload or template. Check your connection and try again."
 )
 
 export function getYoutubeErrorMessage(error: unknown): string {

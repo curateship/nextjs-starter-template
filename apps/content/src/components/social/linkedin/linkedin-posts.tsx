@@ -245,7 +245,7 @@ export function LinkedinPostsList({
         ) : (
           // The header's New post is "+" alone in a narrow header, so the line carries its own.
           <div className="grid justify-items-start gap-3 px-4 pt-3">
-            <p className="text-sm text-muted-foreground">No posts of your own yet. Press New post to write one.</p>
+            <p className="text-sm text-muted-foreground">No posts of your own yet. Click New post to write one.</p>
             <NewPostButton projectId={projectId} accounts={accounts} sources={data?.sources ?? []} onCreated={created} />
           </div>
         )}
@@ -949,7 +949,7 @@ function PostComposer({
               </div>
             ) : null}
             <div className="grid gap-2">
-              <FieldLabel htmlFor="linkedin-post-at" hint={`Leave it empty to post when you press Post. ${WORKDAY_WORDS}; a time outside that is refused, because it would never post then.`}>
+              <FieldLabel htmlFor="linkedin-post-at" hint={`Leave it empty to post when you click Post. ${WORKDAY_WORDS}; a time outside that is refused, because it would never post then.`}>
                 Post at
               </FieldLabel>
               <div className="flex flex-wrap items-center gap-2">
@@ -964,7 +964,7 @@ function PostComposer({
                   onChange={(event) => change({ scheduledFor: event.target.value }, true)}
                 />
                 {fields.scheduledFor && !locked ? (
-                  <Hint label="Post when Post is pressed instead">
+                  <Hint label="Post when Post is clicked instead">
                     <Button type="button" size="icon" variant="ghost" aria-label="Clear the time" onClick={() => change({ scheduledFor: "" }, true)}>
                       <XIcon />
                     </Button>
@@ -1003,7 +1003,7 @@ function PostComposer({
               </div>
               {kind === "newsletter" ? (
                 <div className="grid gap-2">
-                  <FieldLabel htmlFor="linkedin-newsletter-outline" hint="Write with AI writes the outline first. Change it, then press Write the issue for the issue written from it.">
+                  <FieldLabel htmlFor="linkedin-newsletter-outline" hint="Write with AI writes the outline first. Change it, then click Write the issue for the issue written from it.">
                     Outline
                   </FieldLabel>
                   <Textarea id="linkedin-newsletter-outline" value={outline} placeholder="The AI writes it, or type your own" onChange={(event) => setOutline(event.target.value)} />

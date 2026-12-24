@@ -211,15 +211,16 @@ export async function queueComment(
 }
 
 /**
- * Cancels a comment still waiting for the account's waking hours. One that
+ * Cancels a comment still waiting for the account's waking hours, and answers
+ * with its words, so the box they left at Post can have them back. One that
  * has started cannot be cancelled: it may already be on Reddit.
  */
 export async function cancelWaitingComment(
   userId: string,
   findId: string,
   db: CustomShellDb = defaultDb
-): Promise<void> {
-  const removed = await db
+): Promise<{ text: string; draftId: string | null }> {
+  const [removed] = await db
     .delete(promoJobs)
     .where(
       and(
@@ -229,8 +230,10 @@ export async function cancelWaitingComment(
         sql`${promoJobs.payload}->>'findId' = ${findId}`
       )
     )
-    .returning({ id: promoJobs.id })
-  if (!removed.length) {
+    .returning({ payload: promoJobs.payload })
+  if (!removed) {
     throw new Error("That comment is no longer waiting. It may have started going to Reddit.")
   }
+  const { text, draftId } = removed.payload
+  return { text: typeof text === "string" ? text : "", draftId: draftId ? String(draftId) : null }
 }

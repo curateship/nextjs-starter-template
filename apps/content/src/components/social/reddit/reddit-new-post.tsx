@@ -405,7 +405,7 @@ export function RedditNewPostForm({
       {/* Post stays at the popover's foot while the form scrolls (Tyler, 2 Dec 2026). */}
       <NewPostFooter>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground">Nothing is sent until you press Post</span>
+          <span className="text-xs text-muted-foreground">Nothing is sent until you click Post</span>
           {postButton}
         </div>
       </NewPostFooter>

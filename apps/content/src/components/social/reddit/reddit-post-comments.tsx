@@ -116,7 +116,7 @@ export function RedditPostCommentsDialog({
                     {post.checking
                       ? "Reading the post now."
                       : post.checkedAt
-                        ? `${post.upvotes ?? 0} ${plural(post.upvotes ?? 0, "upvote")} and ${post.commentCount ?? 0} ${plural(post.commentCount ?? 0, "comment")}, read ${formatTimeAgo(post.checkedAt)}.`
+                        ? `${post.upvotes ?? 0} ${plural(post.upvotes ?? 0, "upvote")} and ${post.commentCount ?? 0} ${plural(post.commentCount ?? 0, "comment")}, read ${formatTimeAgo(post.checkedAt).toLowerCase()}.`
                         : "Not read yet. Check reads the upvotes and the comments under it."}
                     {post.checkError ? <span className="block text-amber-700 dark:text-amber-400">{post.checkError}</span> : null}
                   </span>
@@ -215,7 +215,7 @@ function CommentCard({
         {answer && "url" in answer ? (
           <div className="grid gap-1 rounded-lg bg-muted/50 p-3">
             <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span>Your answer, sent {formatTimeAgo(answer.postedAt)}</span>
+              <span>Your answer, sent {formatTimeAgo(answer.postedAt).toLowerCase()}</span>
               <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => openOnReddit(answer.url)}>
                 Open on Reddit
               </button>

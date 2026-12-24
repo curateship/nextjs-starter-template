@@ -2,7 +2,6 @@ import * as React from "react"
 import {
   ArrowLeftIcon,
   FolderInputIcon,
-  Loader2Icon,
   PlayIcon,
   ChartLineIcon,
   ImageIcon,
@@ -338,10 +337,7 @@ function PostIdeas({ tally, post, project, footer }: { tally: IgTallyView; post:
   if (!video) {
     return (
       <PanelCard icon={<LightbulbIcon />} storageId="ig-tally-post-ideas" title="Ideas">
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" />
-          Opening it for {project.name}
-        </p>
+        <LoadingRow label={`Opening it for ${project.name}`} />
       </PanelCard>
     )
   }

@@ -251,7 +251,7 @@ function waitingWords(browser: ProfileBrowser | null, closing: boolean): string 
   if (closing) return "Stopping the browser. It gets ten seconds to save its cookies first."
   if (!browser) return "Looking at the browser."
   if (browser.waitingFor === "container") {
-    return "Starting the browser. The container comes up, then its screen, then Firefox. That takes 30 to 90 seconds."
+    return "Starting the browser. That takes 30 to 90 seconds."
   }
   if (browser.waitingFor === "image") {
     return "The server is building the browser after an update. That takes about ten minutes, once, and the browser opens by itself when it is done."

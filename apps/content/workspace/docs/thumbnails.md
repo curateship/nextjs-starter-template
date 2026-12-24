@@ -215,6 +215,8 @@ snapping and tilting are under [The board's tools](#the-boards-tools).
 
 - **Moving and resizing:** drag a layer on the board, and drag its corner dot
   to resize it.
+  Escape during a drag, a tilt or an arrow's end puts the board back as it was
+  when the drag began, keeps no undo step and leaves the layer picked.
 - **The words' frame** (Tyler, 19 Dec 2026: "Shouldnt it be around the same
   size as the text?"): the blue outline round a words layer hugs its words.
   It is fitted again whenever the words, font, size or spacing change, by
@@ -497,6 +499,9 @@ once. Pressing one again takes it off.
 
 ## Ideas from the video
 
+The card says what it reads: "a frame every 5 seconds", or past 5 minutes "60
+frames spread over the video".
+
 - **Three ideas** reads the video's script (its voice lines and its words on
   screen), its saved transcripts and one frame every 5 seconds. A video longer
   than 5 minutes sends 60 frames spread evenly.
@@ -650,7 +655,8 @@ as their video editor is.
   project's video.
 - **Two things a guest can't do**, because the calls behind them are the
   owner's own: upload a picture or an emoji (uploads go to the owner's
-  library), and pick an actor. No paper plane either. Every other AI button
+  library), and pick an actor. Neither is offered, and a dropped picture says
+  "Uploads need the owner's own sign-in." No paper plane either. Every other AI button
   outside this editor stays off for guests
   ([video-project-guests.md](video-project-guests.md)).
 

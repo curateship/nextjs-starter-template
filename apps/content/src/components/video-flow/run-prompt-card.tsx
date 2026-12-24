@@ -5,7 +5,6 @@ import { SettingsWords } from "@/components/content-app/settings-words"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { LoadingRow } from "@/components/ui/loading-row"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { PromptIdeas } from "@/components/video-flow/use-prompt-ideas"
@@ -51,7 +50,7 @@ export function RunPromptCard({
           This video's prompt
         </label>
         {writing ? (
-          <LoadingRow label="Writing an idea" />
+          <p role="status" className="text-sm text-muted-foreground">Writing an idea…</p>
         ) : (
           <Textarea
             id={id}

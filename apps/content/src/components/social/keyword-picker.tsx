@@ -285,8 +285,8 @@ function KeywordRow({
         <Hint
           label={
             item.enabled
-              ? "Searches by itself every few hours. Press to stop that."
-              : "Only searches when you press it. Press to search by itself every few hours."
+              ? "Searches by itself every few hours. Click to stop that."
+              : "Only searches when you click it. Click to search by itself every few hours."
           }
         >
           <button

@@ -261,7 +261,7 @@ export function SoundsPanel() {
         <div className="@container/sound-list p-3.75">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
           <p className="text-xs text-muted-foreground">
-            Press + to add a sound at the playhead, or drag it onto the timeline.
+            Click + to add a sound at the playhead, or drag it onto the timeline.
           </p>
 
           <PanelGroup title="Your sounds" count={own?.length}>
@@ -331,7 +331,7 @@ export function SoundsPanel() {
 // Most sound effects are under a second, which a clock shows as "0:00".
 function formatSoundLength(ms: number) {
   if (!ms) return "-"
-  return ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : formatClock(ms)
+  return ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : formatClock(ms)
 }
 
 /**

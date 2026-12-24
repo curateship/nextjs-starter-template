@@ -928,9 +928,7 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                             reason={
                               voices === null
                                 ? "The voices are still on their way."
-                                : inPanel
-                                  ? "The voices could not be loaded. Cancel and open Languages again to try again."
-                                  : "The voices could not be loaded. Close this window and open it again to try again."
+                                : "The voices could not be loaded. Click Try again."
                             }
                           >
                             <Select
@@ -962,6 +960,12 @@ function AnotherLanguage({ frame, available }: { frame: Frame; available: AiTool
                               </SelectContent>
                             </Select>
                           </DisabledReason>
+                          {/* Read again here: a page reload would lose the translation already paid for. */}
+                          {voices && !voices.length ? (
+                            <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setVoices(null)}>
+                              Try again
+                            </Button>
+                          ) : null}
                         </div>
                       ) : (
                         <p className="text-sm text-muted-foreground">
@@ -1266,7 +1270,7 @@ function MadeCard({
 }) {
   return (
     <ToolCard solo={solo} icon={<FilmIcon />} id="tools-translate-made" title="Made" description={<>
-          Each copy is a new video in this project, in the Videos tab. Press
+          Each copy is a new video in this project, in the Videos tab. Click
           its name to open it on its Exports, where its export is made.
         </>}>
         {outcomes.map((outcome) =>

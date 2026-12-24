@@ -19,7 +19,7 @@ import {
   sourceSpanMs,
 } from "@/lib/video/clip-playback"
 import { asSentence } from "@/lib/video/as-sentence"
-import { MIN_CLIP_MS } from "@/lib/video/timeline-utils"
+import { formatClipLength, MIN_CLIP_MS } from "@/lib/video/timeline-utils"
 
 /**
  * The ⋮ in a clip's inspector header, last after the collapse-all button
@@ -173,8 +173,8 @@ function PlaybackGroup({ clip }: { clip: EditorClip }) {
         />
         <ReadOnlyRows
           rows={[
-            ["Footage used", `${(sourceSpanMs(clip) / 1000).toFixed(1)}s`],
-            ["Room on the timeline", `${(clip.durationMs / 1000).toFixed(1)}s`],
+            ["Footage used", formatClipLength(sourceSpanMs(clip))],
+            ["Room on the timeline", formatClipLength(clip.durationMs)],
           ]}
         />
         <p className="text-sm text-muted-foreground">Playing it faster leaves it less room on the timeline.</p>

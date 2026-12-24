@@ -15,7 +15,7 @@ import { setDbForTests } from "@/server/db"
 import { customShellAiUsageEvents, customShellNotifications } from "@/server/schema"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
 
-import { promoAccounts, promoInbox, promoJobs } from "../schema"
+import { promoAccounts, promoInbox, promoJobs, promoNotices } from "../schema"
 import {
   promoLinkedinComments,
   promoLinkedinConnects,
@@ -779,6 +779,7 @@ describe("LinkedIn", () => {
       expect(job.status).toBe("failed")
       const messages = (await db.select().from(customShellNotifications)).map((notice) => notice.message)
       expect(messages.filter((message) => message?.includes("in/sam-lee"))).toHaveLength(1)
+      expect((await db.select().from(promoNotices)).map((row) => row.href)).toContain(`/admin/projects?section=accounts&platform=linkedin&open=${accountId}`)
     })
 
     it("asks for the emailed code without stopping the account, types a pasted one and wipes it from its job", async () => {

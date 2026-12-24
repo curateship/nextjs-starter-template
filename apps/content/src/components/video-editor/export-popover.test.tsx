@@ -19,6 +19,7 @@ vi.mock("@/lib/toast/error-toast", () => ({
   dismissErrorToast: vi.fn(),
 }))
 
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { ExportPopover } from "@/components/video-editor/export-popover"
 import type { RenderJobSummary } from "@/lib/api/video/exports"
 import type { AspectRatio } from "@/lib/video/timeline-schema"
@@ -144,6 +145,32 @@ describe("the frame rate", () => {
     host!.remove()
     open([], 10 * 60_000, { frameRate: 60 })
     expect(document.body.textContent).not.toContain("Making it takes")
+  })
+})
+
+describe("the last edit", () => {
+  it("is saved before the export starts", async () => {
+    const order: string[] = []
+    startExport.mockImplementationOnce(async () => {
+      order.push("export")
+      return []
+    })
+    open([], 10_000, {
+      beforeStart: async () => {
+        await Promise.resolve()
+        order.push("save")
+        return null
+      },
+    })
+    await act(async () => exportButton().click())
+    expect(order).toEqual(["save", "export"])
+  })
+
+  it("stops the export and says so when it cannot be saved", async () => {
+    open([], 10_000, { beforeStart: async () => "Not saved." })
+    await act(async () => exportButton().click())
+    expect(startExport).not.toHaveBeenCalled()
+    expect(showErrorToast).toHaveBeenCalledWith("Not saved.")
   })
 })
 

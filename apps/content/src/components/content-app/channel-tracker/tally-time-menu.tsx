@@ -78,7 +78,7 @@ export function TallyTimeMenu({
         onFocusOutside={(event) => event.preventDefault()}
       >
         <p className="px-1 pb-1 text-xs text-muted-foreground">
-          {start ? "Now press the last day." : "Press the first day, then the last."}
+          {start ? "Now click the last day." : "Click the first day, then the last."}
         </p>
         <Calendar
           mode="range"

@@ -878,7 +878,7 @@ describe("shots asked for on Veo", () => {
     const [failed] = await pieces()
     expect(failed.status).toBe("error")
     expect(failed.errorMessage).toBe(
-      "Google switched Veo off before this piece arrived. Press Try again to make it with Omni Flash."
+      "Google switched Veo off before this piece arrived. Click Try again to make it with Omni Flash."
     )
     const { generations } = await listGenerations(user.id, failed.projectId!)
     expect(generations[0].model_name).toBe("Veo 3.1")

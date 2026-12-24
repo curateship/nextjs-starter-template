@@ -91,7 +91,7 @@ export async function writeOwnIdeaScript(ownerId: string, itemId: string): Promi
     schema: scriptSchema,
     label: "The script",
   })
-  requireHook(answer.script, "Press Write a script again.")
+  requireHook(answer.script, "Click Write a script again.")
   const [row] = await db
     .update(viralVaultItems)
     .set({

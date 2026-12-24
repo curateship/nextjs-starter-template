@@ -23,7 +23,7 @@ export type XAccount = XModuleView["accounts"][number]
 
 /** What is stopping the account, or what it is when nothing is: paid, its reach, followers, where it runs. */
 function accountLine(account: XAccount): string {
-  if (!account.handle) return "Sign it in to X in its own browser, then press Check now on the Accounts dashboard"
+  if (!account.handle) return "Sign it in to X in its own browser, then click Check now on the Accounts dashboard"
   if (account.blocked) return account.blockedReason || "Blocked by X. Open its browser profile to see why."
   const refusal = xPostingRefusal(account.posting, new Date(), account.posting.timeZone)
   if (refusal) {

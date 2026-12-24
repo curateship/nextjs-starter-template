@@ -93,7 +93,7 @@ export async function refuseBrokenAction(
   const testPhone = `${PHONE_KIND_WORDS[kind]} test phone`
   if (!check && NEEDS_A_PASS.has(action)) {
     throw new Refusal(
-      `The daily self-test has not walked ${actionWords(action)} on the ${testPhone} yet, and it never goes out from a phone before it has. Pick a self-test ${PHONE_KIND_WORDS[kind]} in Settings → Phones and press Run it now in the Self-test window in the Anti Detect dashboard's Racks. Nothing was sent.`
+      `The daily self-test has not walked ${actionWords(action)} on the ${testPhone} yet, and it never goes out from a phone before it has. Pick a self-test ${PHONE_KIND_WORDS[kind]} in Settings → Phones and click Run it now in the Self-test window in the Anti Detect dashboard's Racks. Nothing was sent.`
     )
   }
   if (!check || check.passed) return

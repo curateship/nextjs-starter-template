@@ -182,7 +182,7 @@ describe("jobs on phones", () => {
     const result = await runOneJob("phone-lane", db, "phone")
     expect(result).toMatchObject({
       ok: false,
-      error: "Phone A1 in slot 4 is offline: Not plugged in. Nothing was sent. Check it on its rack's page.",
+      error: "Phone A1 in slot 4 is offline: Not plugged in. Nothing was sent. Check it on the Anti Detect dashboard's Phones.",
     })
     const [job] = await db.select().from(promoJobs).where(eq(promoJobs.id, jobId))
     expect(job.status).toBe("failed")

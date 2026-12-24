@@ -70,7 +70,10 @@ import {
 } from "@/lib/api/video/thumbnails"
 import { MediaPicker } from "@/components/media/media-picker"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { Hint } from "@/components/video-assets/hint"
+import { useProjectGuest } from "@/components/video-editor/project-guest"
 import {
   PICTURE_EDIT_LABELS,
   PICTURE_EDIT_WORDS_MAX,
@@ -337,6 +340,8 @@ function SavedStylesCard({ layers }: { layers: ThumbnailText[] }) {
   const { projectId, change, run, busy } = useThumbnails()
   const [styles, setShownStyles] = React.useState<TextStyleRow[] | null>(() => keptStyles.get(projectId) ?? null)
   const [name, setName] = React.useState("")
+  const [stylesError, setStylesError] = React.useState<string | null>(null)
+  const [stylesTry, setStylesTry] = React.useState(0)
   const [deleting, setDeleting] = React.useState<TextStyleRow | null>(null)
   const ids = new Set(layers.map((each) => each.id))
 
@@ -360,13 +365,12 @@ function SavedStylesCard({ layers }: { layers: ThumbnailText[] }) {
       })
       .catch((error) => {
         if (!live) return
-        setShownStyles([])
-        showErrorToast(error instanceof Error ? error.message : "The saved styles could not be read.")
+        setStylesError(error instanceof Error ? error.message : "The saved styles could not be read.")
       })
     return () => {
       live = false
     }
-  }, [projectId])
+  }, [projectId, stylesTry])
 
   function apply(style: TextStyleRow) {
     change((current) => ({
@@ -376,9 +380,17 @@ function SavedStylesCard({ layers }: { layers: ThumbnailText[] }) {
   }
 
   return (
-    <ThumbnailCard icon={<PaletteIcon />} title="Saved styles" description="Looks saved by anyone on the site. Press one to put it on these words.">
-      {styles === null ? (
-        <p className="text-sm text-muted-foreground">Reading the saved styles…</p>
+    <ThumbnailCard icon={<PaletteIcon />} title="Saved styles" description="Looks saved by anyone on the site. Click one to put it on these words.">
+      {styles === null && stylesError ? (
+        <ErrorRow
+          message={stylesError}
+          onRetry={() => {
+            setStylesError(null)
+            setStylesTry((count) => count + 1)
+          }}
+        />
+      ) : styles === null ? (
+        <LoadingRow label="Reading the saved styles" />
       ) : styles.length ? (
         <div className="flex flex-wrap gap-1">
           {styles.map((style) => (
@@ -529,6 +541,8 @@ function PictureCards({
 }) {
   const { open, projectId, run, busy, tries, model, addVersion, setBeforeAfter, selectLayer } = useThumbnails()
   // Replace (Swap a picture, keep its look): the Media window, then for a cut-out whether to cut the new one out too.
+  // Another picture is an upload or the owner's library, which a guest has neither of.
+  const guest = useProjectGuest() !== null
   const [replacing, setReplacing] = React.useState(false)
   const [askCut, setAskCut] = React.useState(false)
   // The edit picked last comes back (coming-back.md).
@@ -564,10 +578,12 @@ function PictureCards({
             </TabsList>
           </Tabs>
           {/* Another picture in its place, keeping where it is, its size, fit, outline, glow and colour. */}
+          {guest ? null : (
           <Button type="button" variant="outline" disabled={busy !== null} onClick={() => setReplacing(true)}>
             <RefreshCwIcon />
             Replace
           </Button>
+          )}
           {/* Mirrors it left to right; the outline and glow follow it (Flip a picture). */}
           <Button type="button" variant={layer.flipped ? "secondary" : "outline"} aria-pressed={!!layer.flipped} onClick={() => patch({ flipped: layer.flipped ? undefined : true })}>
             <FlipHorizontal2Icon />
@@ -657,6 +673,11 @@ function PictureCards({
             maxLength={PICTURE_EDIT_WORDS_MAX}
             placeholder={improve === "background" ? "a bright red wall" : "make the sky orange"}
             onChange={(event) => setWords(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing || busy !== null) return
+              event.preventDefault()
+              press(improve, words)
+            }}
           />
         ) : null}
         <Button type="button" disabled={busy !== null} onClick={() => press(improve, words)}>
@@ -681,6 +702,11 @@ function PictureCards({
             maxLength={PICTURE_EDIT_WORDS_MAX}
             placeholder="What should go? the cup"
             onChange={(event) => setObjectWords(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing || busy !== null) return
+              event.preventDefault()
+              press("object", objectWords)
+            }}
           />
           <Button type="button" variant="outline" disabled={busy !== null} onClick={() => press("object", objectWords)}>
             <EraserIcon />

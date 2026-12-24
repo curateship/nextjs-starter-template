@@ -75,12 +75,16 @@ export function ProxyImportDialog({
     }
   }
 
-  /** Saves these lines, then leaves the box holding the ones that failed, with the testing's failures first. */
-  async function save(toSave: string, failed: ImportProblem[], failedText: string[], given: PasteExtras) {
+  /**
+   * Saves these lines, then leaves the box holding the ones that failed, with the testing's failures first.
+   * `numbers` is each line's own number in the paste, when only some of its lines are being saved.
+   */
+  async function save(toSave: string, failed: ImportProblem[], failedText: string[], given: PasteExtras, numbers?: number[]) {
     const result = toSave.trim() ? await pasteProxies(toSave, given) : { added: 0, problems: [], skipped: [] }
     const lines = toSave.split(/\r?\n/)
-    const problems = [...failed, ...result.problems]
-    setReport({ ...result, problems })
+    const inPaste = (problem: ImportProblem) => ({ ...problem, line: numbers?.[problem.line - 1] ?? problem.line })
+    const problems = [...failed, ...result.problems.map(inPaste)].sort((a, b) => a.line - b.line)
+    setReport({ ...result, problems, skipped: result.skipped.map(inPaste) })
     setText([...failedText, ...result.problems.map((problem) => lines[problem.line - 1] ?? "")].join("\n"))
     if (result.added) await onImported()
     if (!problems.length && !result.skipped.length) onClose()
@@ -89,6 +93,7 @@ export function ProxyImportDialog({
   async function run() {
     const given = extras()
     if (typeof given === "string") return showErrorToast(given)
+    if (!text.trim()) return showErrorToast("There are no proxies in that paste.")
     setBusy(true)
     try {
       await save(text, [], [], given)
@@ -110,21 +115,24 @@ export function ProxyImportDialog({
     setBusy(true)
     try {
       const passed: string[] = []
+      const passedLines: number[] = []
       const failed: ImportProblem[] = []
       const failedText: string[] = []
       for (let start = 0; start < filled.length; start += TEST_BATCH) {
         setProgress(`Testing ${Math.min(start + TEST_BATCH, filled.length)} of ${filled.length}`)
         const answers = await testPasted(filled.slice(start, start + TEST_BATCH))
         for (const answer of answers) {
-          if (answer.ok && answer.text) passed.push(answer.text)
-          else {
+          if (answer.ok && answer.text) {
+            passed.push(answer.text)
+            passedLines.push(answer.line)
+          } else {
             failed.push({ line: answer.line, reason: answer.reason ?? "it did not answer" })
             failedText.push(filled.find((line) => line.line === answer.line)?.text ?? "")
           }
         }
       }
       setProgress(null)
-      await save(passed.join("\n"), failed, failedText, given)
+      await save(passed.join("\n"), failed, failedText, given, passedLines)
     } catch (error) {
       showErrorToast(getProxyErrorMessage(error))
     } finally {

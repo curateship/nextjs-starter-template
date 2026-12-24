@@ -647,6 +647,14 @@ place (Polish task, part 4; Tyler, 27 Nov 2026):
   16 Dec 2026 (Tyler: "Remove it"; [send-to-promo.md](send-to-promo.md)).
 - **Send to Video is Make a draft, and Open in Video is Open draft** ("Make a
   draft / Open draft") ([send-to-video.md](send-to-video.md)).
+- **Posts written for a video:** Write a post, "It's a draft in the project's
+  Promote", and Save to a project.
+- **A button is clicked.** A sentence that names a button says Click, and a key
+  is pressed ("Press Enter"). On a phone's own screen it is tapped.
+- **A failure names its thing:** "Something went wrong with the proxy. Check
+  your connection and try again.", never "That did not work."
+- **Delete says where it goes:** a finished video's or carousel's row reads Move
+  to the Bin, and a draft's reads Delete, since a draft goes for good.
 - **A finished card's panel** says "Caption from the editor", "from <video> in the editor"
   and Open in the editor.
 - **Messages that named Promo as the app doing the work name Content**: "Content

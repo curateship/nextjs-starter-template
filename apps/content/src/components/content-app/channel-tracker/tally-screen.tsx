@@ -38,7 +38,7 @@ import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
 import { HeaderChoice, ListHeader } from "@/components/content-app/list-header"
 import { PickProjectDialog } from "@/components/content-app/pick-project-dialog"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
-import { ChannelAvatar, Figures, postedWords, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
+import { ChannelAvatar, Figures, NO_CPM_LINE, postedWords, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
 import {
   MONTH_MEASURE_LABELS,
   MONTH_MEASURES,
@@ -140,6 +140,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
 import { ProjectChoice } from "@/components/content-app/record-picture"
+import { plural } from "@/lib/format/plural"
 
 /** Each choice's icon, for the dropdowns that show the icon alone on a phone. */
 const KIND_ICONS: Record<VideoKind, LucideIcon> = { long: FilmIcon, short: SmartphoneIcon, stream: RadioIcon }
@@ -883,7 +884,7 @@ export function ChannelRecord({ tally, summary }: { tally: TallyView; summary?: 
         firstRead(tally) ? undefined : (
         <>
           <FooterState>
-            <span className="text-muted-foreground">{tally.isSample ? "Made-up numbers" : `${tally.videos.length.toLocaleString("en-US")} videos counted`}</span>
+            <span className="text-muted-foreground">{tally.isSample ? "Made-up numbers" : `${tally.videos.length.toLocaleString("en-US")} ${plural(tally.videos.length, "video")} counted`}</span>
           </FooterState>
           {tally.isSample || !tally.channelId ? null : (
             <Button type="button" variant="outline" asChild>
@@ -984,8 +985,9 @@ function VideoRecord({
                 <DetailRows>
                   <DetailRow label="Unpaid views" value={money ? formatCount(money.unpaidViews) : "-"} />
                   <DetailRow label="Paid views" value={money ? formatCount(video.views - money.unpaidViews) : "-"} />
-                  <DetailRow label="Estimate" value={videoMoneyText(money ?? undefined)?.text ?? "-"} />
+                  {videoMoneyText(money ?? undefined) ? <DetailRow label="Estimate" value={videoMoneyText(money ?? undefined)?.text} /> : null}
                 </DetailRows>
+                {money && money.dollars === null ? <DetailNote>{NO_CPM_LINE}</DetailNote> : null}
                 {money && !money.monetized ? (
                   <DetailNote>Not monetized: every view of it came before the channel passed YouTube&apos;s bar, so it earned nothing.</DetailNote>
                 ) : null}
@@ -1029,7 +1031,7 @@ function VideoRecord({
  */
 function VideoEffortCard({ video, effort, sample }: { video: TallyVideo; effort: EffortScore | null; sample: boolean }) {
   const counts: Record<(typeof EFFORT_CHECKS)[number], string> = {
-    subtitles: video.subtitleLines === null ? "" : `${video.subtitleLines.toLocaleString("en-US")} lines`,
+    subtitles: video.subtitleLines === null ? "" : `${video.subtitleLines.toLocaleString("en-US")} ${plural(video.subtitleLines, "line")}`,
     timestamps: video.timestamps === null ? "" : video.timestamps.toLocaleString("en-US"),
     length: lengthWords(video.durationSeconds),
   }

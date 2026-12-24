@@ -139,7 +139,7 @@ function dollarsToCents(value: string) {
 type EditorProps = {
   template: TemplateItem
   /** The writer the AI presses use, for their prices. Null with no key for any writer. */
-  writer: WriterId | null
+  writer: WriterId | null | undefined
   onSaved: (template: TemplateItem) => void
   onDuplicated: (template: TemplateItem) => void
   onDeleted: (templateId: string) => void
@@ -748,7 +748,7 @@ export function TemplateEditor({
                   : null
               }
             />
-            <p className="text-muted-foreground">Pressing Make it stops and says why before a video would cost more than this.</p>
+            <p className="text-muted-foreground">Clicking Make it stops and says why before a video would cost more than this.</p>
           </div>
         </Row>
 
@@ -875,7 +875,7 @@ function MusicEditor({
               if (event.target.value.trim()) onChange({ kind: "ai", mood: event.target.value.trim() }, false)
             }}
           />
-          <p className="text-muted-foreground">Made as long as the video when Make it is pressed, at 30¢ a minute.</p>
+          <p className="text-muted-foreground">Made as long as the video when Make it is clicked, at 30¢ a minute.</p>
         </div>
       ) : null}
       {fields.music.kind !== "none" ? (
@@ -1043,12 +1043,12 @@ function TryTemplate({
   templateId: string
   videoId: string
   fields: TemplateFields
-  writer: WriterId | null
+  writer: WriterId | null | undefined
 }) {
   const [script, setScript] = React.useState("")
   const [busy, setBusy] = React.useState(false)
   const [result, setResult] = React.useState<Awaited<ReturnType<typeof tryTemplate>> | null>(null)
-  const cents = templateScriptCostCents(writer, fields, script || "A short sample.")
+  const cents = templateScriptCostCents(writer ?? null, fields, script || "A short sample.")
 
   async function run() {
     if (!script.trim()) {

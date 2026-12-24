@@ -45,7 +45,11 @@ export function ClipFadeHandles({
     // A press that never travels 4px is a click: it picks the clip and
     // saves nothing, like a click on the clip's body.
     moved: boolean
+    /** Stops listening for Escape, which puts the fade back mid-drag. */
+    stopEscape: () => void
   } | null>(null)
+  // A clip that goes away mid-drag takes its Escape listener with it.
+  React.useEffect(() => () => drag.current?.stopEscape(), [])
   const [draft, setDraft] = React.useState<{
     end: End
     ms: number | undefined
@@ -72,12 +76,22 @@ export function ClipFadeHandles({
       // The handle's press is the handle's, never the clip's move.
       event.stopPropagation()
       dispatch({ type: "SELECT_CLIP", clipId: clip.id })
+      // Escape mid-drag puts the fade back and saves nothing. Caught before
+      // the editor's own Escape, which would let go of the clip too.
+      const onEscape = (keyEvent: KeyboardEvent) => {
+        if (keyEvent.key !== "Escape") return
+        keyEvent.preventDefault()
+        keyEvent.stopPropagation()
+        cancel()
+      }
+      window.addEventListener("keydown", onEscape, true)
       drag.current = {
         end,
         pointerId: event.pointerId,
         startX: event.clientX,
         originMs: end === "in" ? shown.inMs : shown.outMs,
         moved: false,
+        stopEscape: () => window.removeEventListener("keydown", onEscape, true),
       }
       event.currentTarget.setPointerCapture(event.pointerId)
     }
@@ -108,6 +122,7 @@ export function ClipFadeHandles({
     const active = drag.current
     if (!active || active.pointerId !== event.pointerId) return
     event.stopPropagation()
+    active.stopEscape()
     drag.current = null
     setDraft(null)
     if (!active.moved) return
@@ -120,6 +135,7 @@ export function ClipFadeHandles({
     dispatch({ type: "UPDATE_CLIP", clipId: clip.id, patch })
   }
   function cancel() {
+    drag.current?.stopEscape()
     drag.current = null
     setDraft(null)
   }

@@ -16,10 +16,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { TableCell } from "@/components/ui/table"
-import { sortRows, useTableSort } from "@/lib/hooks/use-table-sort"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
+import { sortRows } from "@/lib/hooks/use-table-sort"
 import { useWideScreen } from "@/lib/layout/wide-screen"
 
 type KeywordColumn = "keyword" | "where"
+const KEYWORD_COLUMNS: readonly KeywordColumn[] = ["keyword", "where"]
 
 /**
  * A commenting block's Keywords row (Part 24, `workspace/docs/commenting.md`),
@@ -108,7 +110,7 @@ export function CommentingKeywordsList({
   const words = search.trim().toLowerCase()
   // Both headings sort, A to Z first and again to turn round (Tyler, 1 Dec 2026: "Every table header should be
   // sortable"). They showed "Keyword" as the sort and sorted nothing.
-  const { sort, direction, toggleSort } = useTableSort<KeywordColumn>("keyword", "asc")
+  const { sort, direction, toggleSort } = useRememberedTableSort<KeywordColumn>("content-commenting-keywords", KEYWORD_COLUMNS, { sort: "keyword", direction: "asc" })
   const shown = sortRows(
     words ? keywords.filter((row) => `${row.title} ${row.projectName} ${row.where ?? ""}`.toLowerCase().includes(words)) : keywords,
     { sort, direction },
@@ -161,7 +163,7 @@ export function CommentingKeywordsList({
               ? null
               : keywords.length
                 ? "No keyword matches that."
-                : `No ${network} keywords yet. Press New keyword to add one, and its posts show under To look at.`
+                : `No ${network} keywords yet. Click New keyword to add one, and its posts show under To look at.`
           }
         >
           {shown.map((row) => (
@@ -251,7 +253,7 @@ function KeywordPanel({
       <label className="flex items-center justify-between gap-3">
         <span className="min-w-0">
           Timed searches
-          <span className="block text-xs text-muted-foreground">Off, it searches only when you press {keyword.runWords}.</span>
+          <span className="block text-xs text-muted-foreground">Off, it searches only when you click {keyword.runWords}.</span>
         </span>
         <Switch checked={keyword.enabled} disabled={busy !== null} onCheckedChange={(enabled) => void act("switch", () => actions.onSwitch(keyword.id, enabled))()} />
       </label>

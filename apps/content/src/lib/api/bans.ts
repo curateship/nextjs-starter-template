@@ -31,7 +31,7 @@ export const getBansErrorMessage = passReaderWritten(
       "not there any more": "That is not there any more. Refresh the list.",
       "won or lost": "An appeal is won or lost.",
     },
-    "That did not work. Please try again."
+    "Something went wrong with the ban. Check your connection and try again."
   )
 )
 

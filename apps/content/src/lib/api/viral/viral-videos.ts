@@ -50,7 +50,7 @@ const describeSavedVideoError = createErrorMessage(
     AI_LIMIT_REACHED:
       "Your AI allowance is used up, so nothing new can be broken down until next month.",
   },
-  "That did not work. Try again in a moment."
+  "Something went wrong with the saved videos. Check your connection and try again."
 )
 
 /** A Viral project's own refusals (its spend limit, a gone project) pass through. */

@@ -101,7 +101,7 @@ export async function queueProfileEdit(
   const fields = cleanProfileEdit(network, input)
   if (!account.signedInAt) {
     throw new Error(
-      `${NETWORK_NAMES[network]} has not been read signed in on the phone yet, so the first day cannot be counted. Press Check now on the Accounts dashboard once it is signed in.`
+      `${NETWORK_NAMES[network]} has not been read signed in on the phone yet, so the first day cannot be counted. Click Check now on the Accounts dashboard once it is signed in.`
     )
   }
   const opens = profileEditOpensAt(account.signedInAt, now)

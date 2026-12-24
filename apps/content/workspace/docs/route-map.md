@@ -36,7 +36,9 @@ with at least one 📍 line, and never for a guest, because the key is the
 owner's.
 
 - **City:** typed once, so "Union Station" is looked up in Toronto. Saved when
-  the box is left.
+  the box is left. Find places with no city turns the box red and says "Type
+  the city first.", even when the 📍 lines name the city, because a bare place
+  can be found in another country.
 - **The map:** Google's map with the places in time order joined by a red
   line, each pin numbered as the list is. It shows once one place is on it.
   Until Google's map has loaded the box stays empty, with "Loading the map"
@@ -88,8 +90,8 @@ laid, and is not moved by later cuts.
 
 On a project's Content list, a **Map** icon joins Grid and List once one of
 its videos has a route with two places on the map (Tyler: "Map in Grid/List",
-Part 26). It shows every such walk as its line in its own colour, with the
-names under the map. Pressing a line or a name shows that video on the right,
+Part 26). It shows every such walk as its line in its own colour, sixteen
+of them before two walks share one, with the names under the map. Pressing a line or a name shows that video on the right,
 as pressing its card does, and its line grows thicker. Grid or List puts the
 list back. This browser remembers the Map pick. Only the owner sees it.
 

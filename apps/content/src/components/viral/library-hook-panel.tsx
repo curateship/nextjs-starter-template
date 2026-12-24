@@ -180,7 +180,7 @@ export function LibraryHookPanel({
               <dl className="grid gap-2 text-sm">
                 <Detail label="Views" value={formatCount(hook.views)} />
                 <Detail label="Winner" value={hook.winner ? "Yes" : "No"} />
-                <Detail label="Analysed in" value={hook.projects.map((project) => project.name).join(", ") || "-"} />
+                <Detail label="Analysed in" value={hook.projects.map((project) => project.name).join(", ") || "None"} />
               </dl>
             </PanelCard>
           ) : null}

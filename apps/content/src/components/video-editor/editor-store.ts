@@ -1107,6 +1107,15 @@ function rippleMove(tracks: EditorTrack[], clip: EditorClip, trackId: string, wa
   })
 }
 
+/** The picked clips that are still on the timeline, the last picked kept while it is one of them. */
+function picksStillOn(state: EditorState, tracks: EditorTrack[]) {
+  const onTimeline = new Set(tracks.flatMap((track) => track.clips.map((clip) => clip.id)))
+  const selectedClipIds = state.selectedClipIds.filter((id) => onTimeline.has(id))
+  const selectedClipId =
+    state.selectedClipId && onTimeline.has(state.selectedClipId) ? state.selectedClipId : (selectedClipIds.at(-1) ?? null)
+  return { selectedClipId, selectedClipIds }
+}
+
 export function editorReducer(
   state: EditorState,
   action: EditorAction
@@ -1685,9 +1694,6 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
     case "DELETE_TRACK": {
       const track = state.tracks.find((lane) => lane.id === action.trackId)
       if (!track) return state
-      const deletedSelection = track.clips.some(
-        (clip) => clip.id === state.selectedClipId
-      )
       // An Ads lane's pause ads close their gaps on the way out.
       const cleared = track.ads
         ? track.clips.reduce(
@@ -1700,7 +1706,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       const tracks = remaining.length ? remaining : [newTrack()]
       return {
         ...pushUndo(state, tracks),
-        selectedClipId: deletedSelection ? null : state.selectedClipId,
+        ...picksStillOn(state, tracks),
       }
     }
 
@@ -1995,7 +2001,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         subtitlesBefore: null,
         past: state.past.slice(0, -1),
         future: [historyEntry(state), ...state.future],
-        selectedClipId: null,
+        ...picksStillOn(state, previous.tracks),
       }
     }
 
@@ -2012,7 +2018,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         subtitlesBefore: null,
         past: [...state.past, historyEntry(state)],
         future: state.future.slice(1),
-        selectedClipId: null,
+        ...picksStillOn(state, next.tracks),
       }
     }
   }

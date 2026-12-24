@@ -21,6 +21,12 @@ Pexels. A cropped picture can be moved inside its box.
 - **Room:** a drop that would pass 50 layers on the slide is refused with the
   usual message.
 - **While uploading** the slide says "Uploading…".
+- **The + says what it takes:** "Upload a picture or clip".
+- **An upload that fails** says why in the red toast, and the pictures already
+  in the panel stay on screen.
+- **More files than fit:** the panel lists 30 at a time and loads the next 30
+  as its foot comes into view, saying "30 of 84", as the video editor's Media
+  does ([media-panel.md](media-panel.md)).
 
 ## Moving a cropped picture
 

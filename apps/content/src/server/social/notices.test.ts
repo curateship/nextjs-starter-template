@@ -217,4 +217,21 @@ describe("Promo's bell notices", () => {
     expect(await dismissFailures(userId, [jobId], db)).toEqual({ completed: [jobId], skipped: [] })
     expect(await listFailures(userId, db)).toEqual([])
   })
+
+  it("opens a failed change on Posts or Articles when it was a post of your own, and a code on its account", async () => {
+    const [account] = await db.select({ projectId: promoAccounts.projectId }).from(promoAccounts).where(eq(promoAccounts.id, accountId))
+    const opens = async (kind: string, payload: Record<string, unknown>) => {
+      const id = uuid()
+      await db.insert(promoJobs).values({ id, userId, kind: kind as never, status: "failed", payload: { accountId, ...payload } })
+      await ringForFailure({ id, userId, kind }, "No answer.", db)
+      const [link] = await db.select().from(promoNotices).where(eq(promoNotices.id, noticeId("failed", id)))
+      return link.href
+    }
+    const page = `/admin/projects/${account.projectId}`
+    expect(await opens("x_delete", { postRowId: "p1" })).toBe(`${page}?network=x&tab=posts`)
+    expect(await opens("linkedin_edit", { postRowId: "p1" })).toBe(`${page}?network=linkedin&tab=posts`)
+    expect(await opens("medium_delete", { articleId: "a1" })).toBe(`${page}?network=medium&tab=articles`)
+    expect(await opens("x_delete", { replyId: "r1" })).toContain("commenting=x")
+    expect(await opens("linkedin_code", {})).toBe(`/admin/projects?section=accounts&platform=linkedin&open=${accountId}`)
+  })
 })

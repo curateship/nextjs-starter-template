@@ -160,7 +160,7 @@ export async function xWritingAccount(userId: string, accountId: string, db: Cus
     throw new Refusal("This X account has no browser profile or phone. Pick where it runs on the Accounts dashboard.")
   }
   if (!account.handle) {
-    throw new Refusal("Content has not seen this account signed in to X. Sign it in, then press Check now on the Accounts dashboard.")
+    throw new Refusal("Content has not seen this account signed in to X. Sign it in, then click Check now on the Accounts dashboard.")
   }
   if (account.banScreenAt) {
     throw new Refusal(`This account hit a lock screen and was stopped: "${account.blockedReason}". Let it run again from the Accounts dashboard once it is sorted.`)

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
 import { changeXSearcher, getXErrorMessage, loadXBehaviour, saveXBehaviour, type SearcherView, type XSettings } from "@/lib/api/social/x"
 import { X_BEHAVIOUR_RANGES, type XBehaviourNumber } from "@/lib/social/x/options"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -105,7 +106,8 @@ export function XBehaviourCard({
   const [busy, setBusy] = React.useState(false)
   const [removing, setRemoving] = React.useState<SearcherView | null>(null)
   const setSaveStatus = useReportedSaveStatus()
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Leaving the tab sends a save still waiting.
+  const { later: saveLater, cancel: cancelWaiting } = useSaveAfterTyping(SAVE_DELAY_MS)
   const latestSave = React.useRef(0)
 
   const read = React.useCallback(async () => {
@@ -131,11 +133,8 @@ export function XBehaviourCard({
     }
   }, [reads])
 
-  // A save still waiting when the tab closes is dropped with it.
-  React.useEffect(() => () => clearTimeout(timer.current), [])
-
   async function save(next: XSettings) {
-    clearTimeout(timer.current)
+    cancelWaiting()
     const turn = ++latestSave.current
     setSaveStatus("saving")
     dismissErrorToast()
@@ -159,8 +158,8 @@ export function XBehaviourCard({
     const next = { ...view, settings: { ...view.settings, ...patch } }
     rememberEdit(next)
     setView(next)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => void save(next.settings), SAVE_DELAY_MS)
+    cancelWaiting()
+    saveLater(() => void save(next.settings))
   }
 
   async function searcherChange(change: Parameters<typeof changeXSearcher>[0]) {

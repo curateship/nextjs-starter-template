@@ -142,7 +142,7 @@ export async function linkedinWritingAccount(userId: string, accountId: string, 
     throw new Refusal("This LinkedIn account has no browser profile or phone. Pick where it runs on the Accounts dashboard.")
   }
   if (!account.handle) {
-    throw new Refusal("Content has not seen this account signed in to LinkedIn. Sign it in, then press Check now on the Accounts dashboard.")
+    throw new Refusal("Content has not seen this account signed in to LinkedIn. Sign it in, then click Check now on the Accounts dashboard.")
   }
   if (account.banScreenAt) {
     throw new Refusal(`LinkedIn stopped this account: "${account.blockedReason}". Let it run again from the Accounts dashboard once it is sorted.`)
@@ -183,7 +183,7 @@ export async function refuseLinkedinPage(
     .from(promoLinkedinPages)
     .where(and(eq(promoLinkedinPages.userId, userId), eq(promoLinkedinPages.accountId, account.id), eq(promoLinkedinPages.pageId, pageId)))
     .limit(1)
-  if (!page) throw new Refusal("This account does not run that company page, as far as its last look saw. Press Check now on the Accounts dashboard.")
+  if (!page) throw new Refusal("This account does not run that company page, as far as its last look saw. Click Check now on the Accounts dashboard.")
   return page.name
 }
 

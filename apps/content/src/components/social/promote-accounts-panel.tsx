@@ -49,7 +49,7 @@ export function PromoteAccountsPanel({
             {accounts.map((account) => (
               <PanelCard key={account.id} storageId={`promote-account-${account.id}`} icon={<UsersIcon />} title={account.name}>
                 <DetailRows>
-                  <DetailRow label="Runs on" value={account.where ?? "Nothing yet"} />
+                  <DetailRow label="Runs on" value={account.where ?? "None"} />
                   <DetailRow
                     label="Signed in"
                     value={

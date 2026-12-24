@@ -160,7 +160,7 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
       "Another language",
       "Trim to what's used",
       "Archived",
-      "Delete",
+      "Move to the Bin",
     ])
     await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Make a thumbnail")) as HTMLElement).click())
     expect(calls.makeThumbnail).toHaveBeenCalledWith(expect.objectContaining({ id: "v1" }))
@@ -210,11 +210,11 @@ describe("a draft's right-click on a project's Content (Misc 4)", () => {
   it("offers an Archived video only what needs no files: Undo inside its day, then nothing in its place", async () => {
     await mount([ARCHIVED, { ...ARCHIVED, id: "v10", name: "Gone walk", archivedFiles: { goAt: null, unfinished: false } }, { ...ARCHIVED, id: "v11", name: "Stuck walk", archivedFiles: { goAt: null, unfinished: true } }])
     await rightClick(card("Gone walk"))
-    expect(menu()).toEqual(["Mass select", "Rename", "Make a thumbnail", "Delete"])
+    expect(menu()).toEqual(["Mass select", "Rename", "Make a thumbnail", "Move to the Bin"])
     await rightClick(card("Stuck walk"))
-    expect(menu()).toEqual(["Mass select", "Rename", "Make a thumbnail", "Delete the rest of its files", "Delete"])
+    expect(menu()).toEqual(["Mass select", "Rename", "Make a thumbnail", "Delete the rest of its files", "Move to the Bin"])
     await rightClick(card("Old bridge"))
-    expect(menu()).toEqual(["Mass select", "Rename", "Make a thumbnail", "Undo Archived", "Delete"])
+    expect(menu()).toEqual(["Mass select", "Rename", "Make a thumbnail", "Undo Archived", "Move to the Bin"])
     await pressItem("Undo Archived")
     expect(calls.undoArchivedVideo).toHaveBeenCalledWith("v9")
   })

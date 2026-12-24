@@ -426,7 +426,7 @@ export function BriefStoryboard({
             <DialogTitle>{brief.title}</DialogTitle>
             <DialogDescription>
               {editable
-                ? "Nothing has been made or charged for the scenes yet. Change anything, then press Make it."
+                ? "Nothing has been made or charged for the scenes yet. Change anything, then click Make it."
                 : done
                   ? "Every scene is on the timeline. Change a scene's words below and only that scene is read again."
                   : brief.status === "stopped"

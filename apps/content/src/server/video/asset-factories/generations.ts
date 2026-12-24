@@ -1430,7 +1430,7 @@ async function startKeyedJob(job: ClaimedGeneration, company: KeyedCompany) {
 
 async function readBytes(response: Response, limit = MAX_VIDEO_BYTES, company = "Google") {
   const declared = Number(response.headers.get("content-length") ?? 0)
-  if (declared > limit) throw new Error(`${company} returned a video larger than 100MB`)
+  if (declared > limit) throw new Error(`${company} returned a video larger than 100 MB`)
   const reader = response.body?.getReader()
   if (!reader) throw new Error(`${company} returned an empty video`)
   const chunks: Uint8Array[] = []
@@ -1441,7 +1441,7 @@ async function readBytes(response: Response, limit = MAX_VIDEO_BYTES, company = 
     size += value.byteLength
     if (size > limit) {
       await reader.cancel()
-      throw new Error(`${company} returned a video larger than 100MB`)
+      throw new Error(`${company} returned a video larger than 100 MB`)
     }
     chunks.push(value)
   }
@@ -1485,7 +1485,7 @@ async function videoBytes(interaction: OmniInteraction, apiKey: string) {
   if (part.data) {
     const video = new Uint8Array(Buffer.from(part.data, "base64"))
     if (video.byteLength > MAX_VIDEO_BYTES) {
-      throw new Error("Google returned a video larger than 100MB")
+      throw new Error("Google returned a video larger than 100 MB")
     }
     if (!video.byteLength) throw new Error("Google returned an empty video")
     return video
@@ -1578,7 +1578,7 @@ async function checkGooglePiece(job: ClaimedGeneration & { operationName: string
   // for it goes dark on 22 Oct 2026, so the piece is made again instead.
   if (job.operationName.startsWith("models/")) {
     throw new Error(
-      "Google switched Veo off before this piece arrived. Press Try again to make it with Omni Flash."
+      "Google switched Veo off before this piece arrived. Click Try again to make it with Omni Flash."
     )
   }
   const apiKey = await getAiKey("gemini")
@@ -1674,7 +1674,7 @@ async function checkKeyedPiece(
   const download = await fetch(answer.videoUrl, {
     signal: AbortSignal.timeout(VIDEO_DOWNLOAD_TIMEOUT_MS),
   })
-  if (!download.ok) throw new Error(`${name} could not hand over the video. Press Try again.`)
+  if (!download.ok) throw new Error(`${name} could not hand over the video. Click Try again.`)
   const video = await readBytes(download, MAX_VIDEO_BYTES, name)
   const size = sizeFor(company, job.resolution)
   const cents =

@@ -20,6 +20,7 @@ import {
   type HookTypeSettings,
 } from "@/lib/api/viral/viral-hook-types"
 import { plural } from "@/lib/format/plural"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cleanHookTypeName, FIXED_HOOK_TYPES, HOOK_TYPE_NAME_MAX, type OwnHookType } from "@/lib/viral/hook-types"
 import { writerPriceWords } from "@/lib/viral/writers"
@@ -41,6 +42,7 @@ function HookTypesSettingsPanel() {
   const [name, setName] = React.useState("")
   const [adding, setAdding] = React.useState(false)
   const [deleting, setDeleting] = React.useState<OwnHookType | null>(null)
+  const closingDelete = useLastValue(deleting)
   const [busyDelete, setBusyDelete] = React.useState(false)
   const [labelling, setLabelling] = React.useState(false)
   const setSaveStatus = useReportedSaveStatus()
@@ -206,7 +208,7 @@ function HookTypesSettingsPanel() {
           <div className="grid gap-3">
             <p className="text-sm text-muted-foreground">
               {settings.unlabelled} {plural(settings.unlabelled, "hook has", "hooks have")} no type.{" "}
-              {settings.nextPress < settings.unlabelled ? `One press labels the next ${settings.nextPress}, ` : "Labelling them costs "}
+              {settings.nextPress < settings.unlabelled ? `One click labels the next ${settings.nextPress}, ` : "Labelling them costs "}
               {priceLine}.
             </p>
             <div>
@@ -226,7 +228,7 @@ function HookTypesSettingsPanel() {
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title={`Delete "${deleting?.name ?? ""}"?`}
+        title={`Delete "${closingDelete?.name ?? ""}"?`}
         description="The hooks of this type go back to no type. Saved views that filter by it open without it."
         confirmLabel="Delete type"
         loading={busyDelete}

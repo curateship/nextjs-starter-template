@@ -742,7 +742,7 @@ export function AutomationEditor({
           loadingMore={loadingMoreRuns}
           onOpen={onOpenRun}
           onLoadMore={() => void loadMoreRuns()}
-          empty="This flow has not run yet. Press Run to try it."
+          empty="This flow has not run yet. Click Run to try it."
         />
       ) : null}
     </div>

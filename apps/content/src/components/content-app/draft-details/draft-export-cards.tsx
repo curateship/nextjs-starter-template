@@ -30,6 +30,7 @@ import { formatDate } from "@/lib/format/format-time"
 import { useLoad } from "@/lib/hooks/use-load"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { aiPartLines, aiPartsParagraph, NOTHING_MADE_BY_AI } from "@/lib/video/ai-parts"
+import { watchedLength } from "@/lib/video/retention"
 
 /**
  * The cards about a draft's exports (`workspace/docs/draft-panel.md`, Parts
@@ -286,7 +287,7 @@ export function RetentionCard({ exportId }: { exportId: string }) {
       </a>
       <CardNote>
         {posted.read_at
-          ? `${(posted.views ?? 0).toLocaleString()} views. A view lasts ${posted.average_view_seconds ?? 0} seconds on average.`
+          ? `${(posted.views ?? 0).toLocaleString()} views. A view lasts ${watchedLength(posted.average_view_seconds ?? 0)} on average.`
           : "YouTube's figures have not been read yet."}
       </CardNote>
       {posted.points?.length ? (

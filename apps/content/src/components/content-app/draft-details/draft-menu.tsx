@@ -13,6 +13,7 @@ import { ShareLinkRows } from "@/components/content-app/share-link-rows"
 import { useShareLink } from "@/components/content-app/use-share-link"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { WordsToAvoidNote } from "@/components/video-editor/words-to-avoid-note"
+import { binThings, getArchiveErrorMessage } from "@/lib/api/archive/items"
 import { deleteCarousels, duplicateCarousel, getCarouselErrorMessage, loadCarouselDeleteSummary, renameCarousel } from "@/lib/api/video/carousels"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
 import {
@@ -22,8 +23,8 @@ import {
   moveProjectVideos,
   renameProjectVideo,
 } from "@/lib/api/video/project-videos"
+import { BIN_LABEL, describeDelete } from "@/lib/content-app/deleting"
 import type { DraftExports } from "@/lib/content-app/draft-details"
-import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 type Kind = "video" | "carousel"
@@ -33,8 +34,8 @@ const ACTIONS = {
     rename: renameProjectVideo,
     duplicate: async (id: string) => (await duplicateProjectVideo(id)).id,
     summary: async (id: string) => {
-      const summary = await loadVideoDeleteSummary([id])
-      return `This deletes the video with ${summary.exports} ${plural(summary.exports, "export")} and its history. First frames, AI shots and your media library stay.`
+      const { videos, exports } = await loadVideoDeleteSummary([id])
+      return describeDelete({ videos, videoExports: exports })
     },
     remove: (id: string) => deleteProjectVideos([id]),
     errorMessage: getProjectErrorMessage,
@@ -43,8 +44,8 @@ const ACTIONS = {
     rename: renameCarousel,
     duplicate: async (id: string) => (await duplicateCarousel(id)).id,
     summary: async (id: string) => {
-      const summary = await loadCarouselDeleteSummary([id])
-      return `This deletes the carousel. Its ${summary.exports} kept ${plural(summary.exports, "export")} stay in Exports.`
+      const { carousels, exports } = await loadCarouselDeleteSummary([id])
+      return describeDelete({ carousels, carouselExports: exports })
     },
     remove: (id: string) => deleteCarousels([id]),
     errorMessage: getCarouselErrorMessage,
@@ -62,7 +63,8 @@ const ACTIONS = {
  *   box and saves on leaving the field ("ui toggle suppopsed to look like
  *   this"), and Move to for a video on Content (`move-to-row.tsx`); the ways to work on it, each only where the place offers it ("these 4
  *   things belong in the 3 dot dropdown"); Duplicate; and Delete in red,
- *   which asks first and says what goes. No lines between them.
+ *   which asks first and says what goes, or Move to the Bin for a finished
+ *   one, which doesn't ask, as its row's menu does. No lines between them.
  * - **The share link** (a video with a finished export), after Another
  *   language (`share-link-rows.tsx`).
  * - **Trim to what's used** (video), which cuts its files down to the parts
@@ -81,6 +83,7 @@ export function DraftMenu({
   onRenamed,
   onDuplicated,
   onDeleted,
+  toBin = false,
   saveFirst,
   onOpenEditor,
   onExport,
@@ -99,7 +102,10 @@ export function DraftMenu({
   onRenamed: (name: string) => void
   /** The copy just made, to show it. */
   onDuplicated: (copyId: string) => void
+  /** It has gone, for good or to the Bin. */
   onDeleted: () => void
+  /** A finished one in a project, which goes to the project's Bin for 30 days without asking. */
+  toBin?: boolean
   /** In the editor: sends the last edit, so a copy has it and nothing is saved into a deleted video. */
   saveFirst?: () => Promise<void>
   /** Off the editor: opens the draft in it. */
@@ -256,14 +262,21 @@ export function DraftMenu({
           destructive
           disabled={busy}
           onClick={() =>
-            void act(async () => {
-              const said = await actions.summary(id)
-              setOpen(false)
-              setDeleting(said)
-            })
+            toBin
+              ? void act(async () => {
+                  await saveFirst?.()
+                  await binThings([{ kind, id }])
+                  setOpen(false)
+                  onDeleted()
+                }, getArchiveErrorMessage)
+              : void act(async () => {
+                  const said = await actions.summary(id)
+                  setOpen(false)
+                  setDeleting(said)
+                })
           }
         >
-          Delete
+          {toBin ? BIN_LABEL : "Delete"}
         </MenuAction>
       </RecordMenuActions>
     </RecordMenuBody>

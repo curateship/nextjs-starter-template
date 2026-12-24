@@ -1,7 +1,7 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
 
 import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { getScreenErrorMessage, loadWall, type WallView } from "@/lib/api/phones/screen"
 import { formatTimeAgo } from "@/lib/format/format-time"
 import { PHONE_STATUS_WORDS } from "@/lib/phones/options"
@@ -72,10 +72,7 @@ function WallTiles({
   }
   if (!state.view) {
     return (
-      <p className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-        Reading the phones
-      </p>
+      <LoadingRow label="Reading the phones" />
     )
   }
   if (!state.view.phones.length) {

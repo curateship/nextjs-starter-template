@@ -288,7 +288,7 @@ function Researches({
               ? null
               : q || projectFilter
                 ? "No research project matches that."
-                : "No research projects yet. Press New project, name it and type its keywords, hashtags or @creators."
+                : "No research projects yet. Click New project, name it and type its keywords, hashtags or @creators."
           }
         >
           {rows.map((row) => (

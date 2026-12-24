@@ -251,7 +251,7 @@ racks".
   open (it was a lone underlined tab, "Phones 0", polish batch 13), and the
   tabs Phones, Shelf, Wall, Jobs and Log while one rack is picked; Mass select,
   search, Filter, saved views, **New phone**, and a ⋮ with New rack, Pause or
-  Resume every rack, and Self-test and app updates. The buttons sit at the
+  Resume every rack (its window is titled the same, since it covers them all), and Self-test and app updates. The buttons sit at the
   header's right end, as on Profiles, Proxies, Bans and Emails; beside the
   plain "Phones" heading they sat right after it until polish batch 17.
 - **The rack** comes from the Racks block on the left page (`?rack=<id>`, or

@@ -69,7 +69,7 @@ export function ExportAiPartsCard({
       <CardContent className="grid gap-4">
         {!parts ? (
           <p className="text-sm text-muted-foreground">
-            This export was made before the list existed. Export the project
+            This export was made before the list existed. Export the video
             again to get one.
           </p>
         ) : !parts.length ? (

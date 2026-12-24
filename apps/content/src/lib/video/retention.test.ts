@@ -5,6 +5,7 @@ import {
   figuresMayLag,
   readYoutubeVideoId,
   stillWatchingOutOf100,
+  watchedLength,
   YOUTUBE_LINK_INVALID_MESSAGE,
 } from "@/lib/video/retention"
 
@@ -48,4 +49,8 @@ describe("the figures in words", () => {
     expect(figuresMayLag(posted, new Date("2026-10-22T11:00:00Z"))).toBe(true)
     expect(figuresMayLag(posted, new Date("2026-10-22T13:00:00Z"))).toBe(false)
   })
+})
+
+it("says how long a view lasts in words (Polish/20 Part 6)", () => {
+  expect([0, 18.4, 60, 312, 3_900, 7_200].map(watchedLength)).toEqual(["0s", "18s", "1 min", "5 min 12 s", "1 h 5 min", "2 h"])
 })

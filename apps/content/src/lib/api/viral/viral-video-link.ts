@@ -28,7 +28,7 @@ const projectsFn = createServerFn({ method: "GET" })
       ])
       return { projects, lastProjectId: projects.some((one) => one.id === lastProjectId) ? lastProjectId : null }
     } catch (error) {
-      throw viralSays(error instanceof Error ? error.message.replace(/^VIRAL_SAYS: /, "") : "Video couldn't be reached.")
+      throw viralSays(error instanceof Error ? error.message.replace(/^VIRAL_SAYS: /, "") : "The editor couldn't be reached.")
     }
   })
 

@@ -66,7 +66,7 @@ A new account never inherits an old one's phone.
 
 - **When an account leaves a phone,** moved to another phone or to a browser
   profile, the phone needs wiping. Its history says so and its row on the
-  rack's page says "Needs wiping before another account".
+  Anti Detect dashboard's Phones says "Needs wiping before another account".
 - **No account is set onto it** until it is wiped and set up again. The
   account pickers list it as "needs wiping" or "wiped, set it up again", and
   picking it is refused with what to do.

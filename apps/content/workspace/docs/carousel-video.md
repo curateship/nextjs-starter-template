@@ -38,6 +38,8 @@ for the clip's own length, up to a minute.
   [carousel-video-slides.md](carousel-video-slides.md)), padded the same way.
 - **The export** is queued at high quality, 30 frames a second, and shows on
   the new video's Exports panel in the editor when it is ready.
+- **What the Export window says after:** it stays open with "Made as a draft.
+  Open it", which opens the new video in the editor, and Cancel becomes Close.
 - **A failure part way** removes the video draft and the slide pictures
   already kept, so no half-made draft is left and nothing is in the library
   with no project using it.

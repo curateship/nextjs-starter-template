@@ -343,8 +343,8 @@ function PlayerBody({
                 <OutlierBadge outlier={video.outlier} />
               </dd>
             </div>
-            <Detail label="Engagement" value={engagement === null ? "-" : `${engagement.toFixed(1)} per 100`} />
-            <Detail label="Per follower" value={perFollower === null ? "-" : `${perFollower >= 10 ? Math.round(perFollower) : perFollower.toFixed(1)}x`} />
+            <Detail label="Engagement" value={engagement === null ? "None" : `${engagement.toFixed(1)} per 100`} />
+            <Detail label="Per follower" value={perFollower === null ? "None" : `${perFollower >= 10 ? Math.round(perFollower) : perFollower.toFixed(1)}x`} />
           </dl>
 
           <ViralScoreBlock score={video.score} postedAt={video.postedAt} />
@@ -353,13 +353,13 @@ function PlayerBody({
           <PanelCard icon={<InfoIcon />} storageId="viral-video-details" title="Details">
             <dl className="grid gap-2 text-sm">
               {video.kind === "carousel" ? (
-                <Detail label="Slides" value={video.slides.length ? String(video.slides.length) : "-"} />
+                <Detail label="Slides" value={video.slides.length ? String(video.slides.length) : "None"} />
               ) : (
-                <Detail label="Length" value={formatDuration(video.durationSeconds) || "-"} />
+                <Detail label="Length" value={formatDuration(video.durationSeconds) || "None"} />
               )}
               <Detail label="Views a day" value={formatCount(video.score.viewsPerDay)} />
               {video.sound ? <Detail label="Sound" value={soundWords(video.sound)} /> : null}
-              <Detail label="Fits the topic" value={video.topicMatch === null ? "-" : `${video.topicMatch} of 100`} />
+              <Detail label="Fits the topic" value={video.topicMatch === null ? "None" : `${video.topicMatch} of 100`} />
               {video.keywords.length ? (
                 <Detail label="Found by" value={video.keywords.map((keyword) => `“${keyword}”`).join(", ")} />
               ) : null}

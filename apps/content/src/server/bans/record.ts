@@ -26,6 +26,11 @@ import { promoAccounts } from "@/server/social/schema"
 import { recordAccountEvent } from "./history"
 import { promoAppBrakes, promoBans } from "./schema"
 
+/** Where a ban's notice opens: that ban on the right, or the list when `recordBan` wrote no new one. */
+export function banHref(banId: string | null): string {
+  return `/admin/anti-detect?section=bans${banId ? `&open=${encodeURIComponent(banId)}` : ""}`
+}
+
 /**
  * Writes the ban record every other part reads (Bans task, part 1).
  *
@@ -272,7 +277,7 @@ async function brakeIfCrackdown(userId: string, app: string, db: CustomShellDb, 
       kind: "app_brake",
       targetId: app,
       message: `Two ${name} bans in a day. Every ${name} account is paused.`,
-      detail: `Every ${name} account is paused, on phones and in browsers. Their waiting jobs wait and are not failed, and the other apps keep running. Press Release ${name} in Waiting on you, on the Anti Detect dashboard's Overview, or in Settings → Phones once you have looked.`,
+      detail: `Every ${name} account is paused, on phones and in browsers. Their waiting jobs wait and are not failed, and the other apps keep running. Click Release ${name} in Waiting on you, on the Anti Detect dashboard's Overview, or in Settings → Phones once you have looked.`,
       href: "/admin/anti-detect?section=overview",
     },
     db,

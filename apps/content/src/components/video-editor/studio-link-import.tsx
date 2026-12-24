@@ -155,7 +155,7 @@ export function LinkImportDialog({
           <DialogHeader>
             <DialogTitle>Import from a link</DialogTitle>
             <DialogDescription>
-              TikTok, Instagram and YouTube videos up to 100MB. They download in
+              TikTok, Instagram and YouTube videos up to 100 MB. They download in
               the background and land in this project's media.
             </DialogDescription>
           </DialogHeader>

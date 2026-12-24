@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Link } from "@tanstack/react-router"
 import {
   DownloadIcon,
   FileTextIcon,
@@ -121,6 +122,7 @@ export function CarouselExportDialog({
   busy,
   writingCaption,
   error,
+  madeVideo,
   onUpdateCaption,
   onWriteCaption,
   onExport,
@@ -135,6 +137,8 @@ export function CarouselExportDialog({
   busy: boolean
   writingCaption: boolean
   error: string | null
+  /** The video Make the video just made, a draft in the project. */
+  madeVideo: { projectId: string; videoId: string } | null
   onUpdateCaption: (caption: string) => void
   onWriteCaption: () => void
   onExport: (kind: CarouselExportKind, video: CarouselVideoOptions, slideshow: CarouselSlideshow) => void
@@ -190,7 +194,7 @@ export function CarouselExportDialog({
     try {
       track = needsMusic ? await pickedTrack() : undefined
     } catch {
-      showErrorToast("Your music shelf could not be loaded. Try again, or pick No music.")
+      showErrorToast("Your music shelf could not be loaded. Try again, or pick No sound.")
       return
     }
     if (kind !== "video") {
@@ -382,6 +386,14 @@ export function CarouselExportDialog({
               {error}
             </p>
           ) : null}
+          {madeVideo ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Made as a draft.{" "}
+              <Link to="/admin/video-editor/$projectId" params={{ projectId: madeVideo.projectId }} search={{ video: madeVideo.videoId }} className="underline">
+                Open it
+              </Link>
+            </p>
+          ) : null}
         </DialogBody>
         <DialogFooter>
           <Button
@@ -390,7 +402,7 @@ export function CarouselExportDialog({
             disabled={working}
             onClick={() => onOpenChange(false)}
           >
-            Cancel
+            {madeVideo ? "Close" : "Cancel"}
           </Button>
           <Button type="button" disabled={working} onClick={() => void handleExport()}>
             {working ? <Loader2Icon className="size-4 animate-spin" /> : <Icon className="size-4" />}

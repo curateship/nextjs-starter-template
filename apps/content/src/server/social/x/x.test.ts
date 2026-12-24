@@ -308,6 +308,15 @@ describe("X", () => {
       expect(calls.xSearch).not.toHaveBeenCalled()
       const notices = await db.select().from(customShellNotifications)
       expect(notices.some((notice) => notice.message?.startsWith("X search account stopped:"))).toBe(true)
+      expect((await db.select().from(promoNotices))[0].href).toBe("/admin/settings/behaviour")
+    })
+
+    it("opens the browser profile from the notice when the search account is signed out", async () => {
+      const id = await keyword()
+      vi.mocked(calls.xQuickState).mockResolvedValue({ checked: true, handle: null, blocked: false, reason: "", banScreen: null, joinedSeconds: null, followers: null })
+      await queueJob(userId, "x_search", { keywordId: id }, db)
+      expect(await runOneJob("worker", db)).toMatchObject({ ok: false })
+      expect((await db.select().from(promoNotices))[0].href).toBe(`/admin/anti-detect?section=profiles&open=${searcherProfileId}`)
     })
   })
 
@@ -617,6 +626,7 @@ describe("X", () => {
       expect(after.banScreenAt).not.toBeNull()
       expect(after.blockedReason).toBe("Your account has been locked.")
       expect(await db.select().from(promoJobs).where(eq(promoJobs.kind, "x_warm_up"))).toHaveLength(0)
+      expect((await db.select().from(promoNotices))[0].href).toBe(`/admin/projects?section=accounts&platform=x&open=${accountId}`)
     })
 
     it("types the authenticator code worked out at that moment", async () => {
@@ -648,6 +658,7 @@ describe("X", () => {
       expect(account).toMatchObject({ xReach: "hidden", followers: 120 })
       const notices = await db.select().from(customShellNotifications)
       expect(notices.map((n) => n.message)).toEqual(["X may be hiding @sam"])
+      expect((await db.select().from(promoNotices))[0].href).toBe(`/admin/projects?section=accounts&platform=x&open=${accountId}`)
     })
   })
 

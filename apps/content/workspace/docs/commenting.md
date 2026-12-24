@@ -428,7 +428,8 @@ dropdown above the box picks who comments.
   young accounts, and waking hours on its own clock. The comment row stores
   that account, so the Sent tab and the Projects dashboard's Accounts
   count it against the right one. A comment waiting for that account's morning
-  shows under the post with Cancel comment, as before.
+  shows under the post with Cancel comment. Cancelling a comment that
+  was still waiting puts its words back in the box.
 - **The server checks the account too.** It must be the person's own, not
   retired, and in the post's project. An account from another project is
   refused with "That account is not in this post's project"

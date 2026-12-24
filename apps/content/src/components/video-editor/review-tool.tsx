@@ -75,12 +75,17 @@ export function ReviewTool({ back }: { back: { label: string; onClick: () => voi
 
   function cut(row: ReviewRow) {
     if (store.refuseIfLocked()) return
+    const before = store.getSnapshot().state.tracks
+    const atMs = clock.getTime()
     dispatch({
       type: "REVIEW_CUT",
       stretches: [{ startMs: row.startMs, endMs: row.endMs }],
       markIds: row.markId ? [row.markId] : [],
       kind: foundKind(row),
     })
+    // The playhead goes to the join, or stays on the moment it was on when that moved up.
+    if (store.getSnapshot().state.tracks === before || atMs <= row.startMs) return
+    clock.seek(atMs < row.endMs ? row.startMs : atMs - (row.endMs - row.startMs))
   }
   function keep(row: ReviewRow) {
     if (store.refuseIfLocked()) return
@@ -402,7 +407,7 @@ function ReviewRowItem({
           <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground tabular-nums">
             <span className="whitespace-nowrap">{`${from}–${to}`}</span>
             <span className="hidden @[19rem]/review:inline">·</span>
-            <span className="whitespace-nowrap">{seconds} s</span>
+            <span className="whitespace-nowrap">{seconds}s</span>
           </span>
           {steady === "preparing" ? <span className="text-xs text-muted-foreground">Plays as shot until ready</span> : null}
         </span>

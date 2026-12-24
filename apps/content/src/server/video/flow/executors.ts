@@ -476,7 +476,7 @@ async function aiEditor(context: FlowStepContext): Promise<FlowStepResult> {
       }
       const picture = pictures[names.pictures.indexOf(action.file)]
       // The plan names a picture no longer in the step's boxes: Make it again plans afresh.
-      if (!picture) throw new Error(`${action.file} isn't connected to this step any more. Press Make it again.`)
+      if (!picture) throw new Error(`${action.file} isn't connected to this step any more. Click Make it again.`)
       const started = await createPictureShot(context.userId, {
         mediaId: picture.id,
         prompt: action.prompt,
@@ -628,7 +628,7 @@ async function pictureToChange(context: FlowStepContext) {
     .from(customShellMedia)
     .where(and(eq(customShellMedia.id, change.mediaId), eq(customShellMedia.userId, context.userId)))
     .limit(1)
-  if (!row) throw new Error("The picture to change is no longer in your Media. Press Make it again for a new one.")
+  if (!row) throw new Error("The picture to change is no longer in your Media. Click Make it again for a new one.")
   return { words: change.words, picture: row }
 }
 
@@ -724,7 +724,7 @@ async function priceFirst(context: FlowStepContext, cents: number, what: string)
   return {
     confirm: {
       output: {
-        text: `${what}\n\nIt costs ${formatAiEstimate(cents)}. Nothing is paid for until you press OK.`,
+        text: `${what}\n\nIt costs ${formatAiEstimate(cents)}. Nothing is paid for until you click OK.`,
         summary: `To make, ${formatAiEstimate(cents)}`,
       },
       estimateCents: cents,

@@ -132,6 +132,15 @@ dashboard of its own at `/admin/video-flow`, a link of the left menu.
   such as the place the dashboard remembered from before it was deleted,
   opens the Flows or Runs table and drops it from the address, rather than
   failing with "Flow not found".
+- **Deleting a node** asks "Delete this node?" when it holds a prompt or lines
+  to other nodes. An empty one goes at once, and Undo brings either back.
+- **A name can't be empty:** the box turns red with "A flow needs a name" or "A
+  run needs a name", and the old name comes back when you leave it.
+- **Never run** is what a flow with no run says, in the list, its panel and its
+  page.
+- **Stopping a run** keeps what it made in Media, and the run can't be saved to
+  a project after.
+- **Change it** empties its box only once the words were sent.
 - **Runs, middle:** the shell's table of every run, newest first, with its
   project, how many steps are done, what it has cost, its state, and when it
   started with the time, "Nov 28, 4:08 PM", so two runs of one flow on one day

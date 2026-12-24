@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 import type { FlowRunStep } from "@/lib/video/flow/flows"
 import type { FlowSearch } from "@/lib/video/flow/flow-search"
 import { FLOW_RUN_STATUS_LABELS, flowRunIsLive, type FlowStepInput } from "@/lib/video/flow/run-shape"
+import { runSavedWords } from "@/lib/video/flow/run-view"
 
 import { RunStepPanel } from "./run-step-panel"
 import { FlowLink, useFlowPlace } from "./flow-place"
@@ -238,7 +239,7 @@ export function RunStepsPage({
               <span className={cn("text-base leading-snug", saving ? "font-medium text-foreground" : "text-foreground/90")}>
                 {SAVE_TITLE}
               </span>
-              <span className="line-clamp-3 text-sm text-muted-foreground">{saved ? `Saved in ${run.projectName}` : SAVE_LINE}</span>
+              <span className="line-clamp-3 text-sm text-muted-foreground">{saved ? runSavedWords(run) : SAVE_LINE}</span>
             </span>
           </button>
         </li>
@@ -355,7 +356,7 @@ export function RunStepsPage({
         open={stopOpen}
         onOpenChange={setStopOpen}
         title="Stop this run?"
-        description="Nothing more happens in it. A step being made finishes, but nothing after it starts. What it made so far stays in the project."
+        description="Nothing more happens in it. A step being made finishes, but nothing after it starts. What it made so far stays in Media. A stopped run can't be saved to a project."
         confirmLabel="Stop the run"
         loading={stopping}
         onConfirm={() =>

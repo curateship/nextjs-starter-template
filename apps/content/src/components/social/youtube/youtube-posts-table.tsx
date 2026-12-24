@@ -8,8 +8,8 @@ import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import type { TableHeaderColumn } from "@/components/shared/sortable-table-header"
 import { TableCell } from "@/components/ui/table"
 import { callOffYoutubeUploads, getYoutubeErrorMessage, type YoutubePostRow } from "@/lib/api/social/youtube"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { useSelection } from "@/lib/hooks/use-selection"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { countWords } from "@/lib/social/phone-apps"
 import { postedDateText } from "@/lib/social/wording"
 import { YOUTUBE_POST_STATUS_WORDS } from "@/lib/social/youtube/options"
@@ -18,9 +18,11 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 import { Hint } from "../hint"
+import { FailedReason, TitledCell } from "../titled-cell"
 import { channelName } from "@/lib/social/youtube/options"
 
 type PostColumn = "post" | "channel" | "status" | "views" | "likes" | "comments" | "posted"
+const POST_SORTS: readonly PostColumn[] = ["post", "channel", "status", "views", "likes", "comments", "posted"]
 
 const POST_COLUMNS: TableHeaderColumn<PostColumn>[] = [
   { key: "post", label: "Video", column: "main", className: "min-w-40" },
@@ -88,7 +90,7 @@ export function YoutubePostsTable({
   canManage: boolean
   onRefresh: () => Promise<void>
 }) {
-  const { sort, direction, toggleSort } = useTableSort<PostColumn>("posted", "desc")
+  const { sort, direction, toggleSort } = useRememberedTableSort<PostColumn>("content-youtube-posts", POST_SORTS, { sort: "posted", direction: "desc" })
   const selection = useSelection()
   // Tick boxes only while Select is on, from the project's ⋮, as every list in Content has them.
   const [massSelect, setMassSelect] = React.useState(false)
@@ -159,7 +161,7 @@ export function YoutubePostsTable({
         direction={direction}
         onSort={toggleSort}
         select={massSelect ? { noun: "videos", checked: selection.selectAllState(visibleIds), onToggle: () => selection.toggleVisible(visibleIds) } : null}
-        empty={rows.length ? null : <InView>Nothing uploaded to YouTube from this project yet. Press New post to upload one.</InView>}
+        empty={rows.length ? null : <InView>Nothing uploaded to YouTube from this project yet. Click New post to upload one.</InView>}
       >
         {sorted.map((row) => {
           const name = channelName(row.account.handle)
@@ -169,6 +171,11 @@ export function YoutubePostsTable({
             ...(row.postUrl ? [{ label: `Open ${row.title} on YouTube`, icon: <ExternalLinkIcon className="size-4" />, onPress: () => window.open(row.postUrl ?? "", "_blank", "noreferrer") }] : []),
             ...(row.cancellable && canManage && !busy ? [{ label: `Call off ${row.title}: the upload has not started`, icon: <XIcon className="size-4" />, onPress: () => void callOff([row.id]) }] : []),
           ]
+          const lead = row.isShort ? (
+            <SmartphoneIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Short" />
+          ) : (
+            <PlayIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Video" />
+          )
           return (
             <CrmTableRow
               key={row.id}
@@ -182,16 +189,12 @@ export function YoutubePostsTable({
                 if (row.postUrl) window.open(row.postUrl, "_blank", "noreferrer")
               }}
             >
-              <MainCell
-                name={row.title}
-                lead={
-                  row.isShort ? (
-                    <SmartphoneIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Short" />
-                  ) : (
-                    <PlayIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Video" />
-                  )
-                }
-              >
+              {row.status === "failed" && row.lastError ? (
+                <TitledCell name={row.title} lead={lead}>
+                  <FailedReason>{row.lastError}</FailedReason>
+                </TitledCell>
+              ) : (
+              <MainCell name={row.title} lead={lead}>
                 {row.thumbnailNote ? (
                   <Hint label={`Thumbnail not set: ${row.thumbnailNote}`}>
                     <span className="hidden shrink-0 text-xs text-amber-600 @2xl:inline dark:text-amber-400">Thumbnail not set</span>
@@ -202,17 +205,12 @@ export function YoutubePostsTable({
                 {row.relatedVideoNote ? <NotSetNote what="Related video" note={row.relatedVideoNote} /> : null}
                 {row.endScreenNote ? <NotSetNote what="End screen" note={row.endScreenNote} /> : null}
               </MainCell>
+              )}
               <TableCell column="meta" className="hidden max-w-32 @4xl:table-cell">
                 <span className="block truncate">{name}</span>
               </TableCell>
               <TableCell column="meta">
-                {row.status === "failed" && row.lastError ? (
-                  <Hint label={row.lastError}>
-                    <span className="text-destructive">{YOUTUBE_POST_STATUS_WORDS[row.status]}</span>
-                  </Hint>
-                ) : (
-                  <span className={cn(row.status === "waiting" ? "text-muted-foreground" : "")}>{YOUTUBE_POST_STATUS_WORDS[row.status]}</span>
-                )}
+                <span className={cn(row.status === "waiting" && "text-muted-foreground", row.status === "failed" && "text-destructive")}>{YOUTUBE_POST_STATUS_WORDS[row.status]}</span>
               </TableCell>
               <TableCell column="mutedMeta" className="hidden text-right tabular-nums @sm:table-cell">
                 <Hint label={numbersWhen}>

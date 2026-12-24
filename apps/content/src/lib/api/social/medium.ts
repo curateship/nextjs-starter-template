@@ -120,7 +120,7 @@ export function getMediumErrorMessage(error: unknown): string {
   if (message.includes("AI_LIMIT_REACHED")) return "This month's AI allowance is used up."
   const auth = describeAuthError(message)
   if (auth) return auth
-  if (!message || NOT_FOR_READERS.some((words) => message.includes(words))) return "That did not work. Please try again."
+  if (!message || NOT_FOR_READERS.some((words) => message.includes(words))) return "Something went wrong with Medium. Check your connection and try again."
   return message
 }
 

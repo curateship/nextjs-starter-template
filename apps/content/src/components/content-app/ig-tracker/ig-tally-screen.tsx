@@ -107,6 +107,7 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { formatCount } from "@/lib/viral/creators"
 import { ProjectChoice } from "@/components/content-app/record-picture"
+import { plural } from "@/lib/format/plural"
 
 const ORDER_ICONS: Record<PostOrder, LucideIcon> = {
   plays: EyeIcon,
@@ -735,7 +736,7 @@ function AccountRecord({ tally, summary }: { tally: IgTallyView; summary: React.
                       }
                     />
                   ) : null}
-                  <DetailRow label="Last run" value={last ? formatDateTime(last.ranAt) : tally.reading ? "Reading now" : "Not read yet"} />
+                  <DetailRow label="Last run" value={last ? formatDateTime(last.ranAt) : tally.reading ? "Reading now" : "Waiting to be read"} />
                   <DetailRow label="Project" value={tally.projectName ?? "None"} />
                   <DetailRow label="Saved" value={tally.saved ? (tally.dailyCheck ? "Yes, checked every day" : "Yes, runs again every week") : "Not yet"} />
                 </DetailRows>
@@ -755,7 +756,7 @@ function AccountRecord({ tally, summary }: { tally: IgTallyView; summary: React.
           <>
             <FooterState>
               <span className="text-muted-foreground">
-                {tally.isSample ? "Made-up numbers" : `${tally.posts.length.toLocaleString("en-US")} ${tally.network === "tiktok" ? "videos" : "posts"} counted`}
+                {tally.isSample ? "Made-up numbers" : `${tally.posts.length.toLocaleString("en-US")} ${plural(tally.posts.length, tally.network === "tiktok" ? "video" : "post")} counted`}
               </span>
             </FooterState>
             {tally.isSample ? null : (

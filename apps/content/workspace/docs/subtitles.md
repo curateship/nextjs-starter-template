@@ -83,7 +83,8 @@ The list, drawn the way Tyler drew it on 5 Dec 2026 ("revamp ui"):
   until Select is pressed (Tyler, 5 Dec 2026: "remove the select checkbox on
   hover over. there should be a select button, pressiing that enables the
   checkbox for all captions"). While Select is on, **Select all** ticks every
-  line shown (only the "Needs fixing" ones while that filter is on) and turns
+  line shown (only the "Needs fixing" ones while that filter is on; changing
+  the filter unticks the lines it hides) and turns
   into **Clear all**. A delete is one Undo step however many lines go.
 
 ## Typing a subtitle by hand
@@ -92,8 +93,9 @@ The list, drawn the way Tyler drew it on 5 Dec 2026 ("revamp ui"):
   words (Part 3). It runs 2 seconds, or less when the next line starts
   sooner. With the playhead inside a line, the new one starts where that one
   ends.
-- **Enter** in a line's words types the next line, starting where this one
-  ends. Shift and Enter breaks the words onto a second line.
+- **Enter** in a line's words goes to the next line. When a line already
+  starts right after this one the cursor moves into it, and otherwise a new
+  one is made, starting where this one ends. Shift and Enter breaks the words onto a second line.
 - **No room:** a line that would start less than a tenth of a second before
   the next is refused, and says so.
 
@@ -115,8 +117,10 @@ or while Tools → Subtitles is open.
 - **The words drag the line too,** since a 2 second line is a sliver at most
   zooms (Tyler: "i cant drag the text box?"). Over the block itself the block
   wins, so its edges still change the start and end.
-- **One Undo** puts a drag back.
-- **A click** picks its row in Tools → Subtitles and opens the panel. **A double
+- **One Undo** puts a drag back. **Escape** during the drag puts it back too,
+  and keeps no step.
+- **A click** picks its row in Tools → Subtitles, opens the panel, and lets go
+  of any picked clip, so Delete afterwards never deletes a clip. **A double
   click** puts the cursor in its words.
 - No clip tool touches the lane.
 

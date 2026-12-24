@@ -118,7 +118,7 @@ export async function runXFollow(
   if (row.status !== "waiting") return
   try {
     const { done } = await xFollow(target, { handle: row.handle })
-    if (!done) throw new Error(`Follow was pressed, but X does not show @${row.handle} as followed.`)
+    if (!done) throw new Error(`Follow was clicked, but X does not show @${row.handle} as followed.`)
   } catch (error) {
     await db.update(promoXFollows).set({ status: "failed" }).where(eq(promoXFollows.id, row.id))
     throw error

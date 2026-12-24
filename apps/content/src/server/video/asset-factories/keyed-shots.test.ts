@@ -268,7 +268,7 @@ describe("Wan shots", () => {
     const [failed] = await database.select().from(videoAiGenerations)
     expect(failed).toMatchObject({
       status: "error",
-      errorMessage: "Wan no longer has this job. Press Try again to make it again.",
+      errorMessage: "Wan no longer has this job. Click Try again to make it again.",
     })
     const usage = await database.select().from(customShellAiUsageEvents)
     expect(usage).toEqual([

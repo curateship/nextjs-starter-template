@@ -248,7 +248,7 @@ export function IgBehaviourCard({
           <NumberField
             id="content-instagram-posts-per-day"
             label="Posts each reading account may see a day"
-            hint="Most posts each reading account is shown in a day, counting every post a search, a hashtag, a creator or a post's comments put in front of it. At the number it reads nothing more until midnight UTC. The daily re-check always leaves 60 for searches you press."
+            hint="Most posts each reading account is shown in a day, counting every post a search, a hashtag, a creator or a post's comments put in front of it. At the number it reads nothing more until midnight UTC. The daily re-check always leaves 60 for searches you click."
             value={view.postsPerDay}
             min={IG_POSTS_PER_DAY.min}
             max={IG_POSTS_PER_DAY.max}

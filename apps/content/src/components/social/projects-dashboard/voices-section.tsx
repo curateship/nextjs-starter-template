@@ -6,6 +6,7 @@ import { MessageSquareQuoteIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmRowMenu } from "@/components/crm/crm-row"
 import { ListHeader } from "@/components/content-app/list-header"
+import { NoMatches } from "@/components/content-app/no-matches"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
@@ -242,7 +243,7 @@ export function VoicesSection({
           rows.length > 0
             ? null
             : q
-              ? "No voices match that search."
+              ? <NoMatches words={q} noun="voices" onClear={() => setListSearch({ q: undefined })} />
               : "No voices yet. A voice is how the AI sounds when it drafts. Make one with New voice."
         }
       >

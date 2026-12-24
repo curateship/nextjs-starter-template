@@ -34,15 +34,25 @@ function draftOf(rules: AdRules): Draft {
   }
 }
 
-function rulesOf(draft: Draft): AdRules | null {
+/** The rules as typed, or which boxes are wrong and what to say about each. */
+function rulesOf(draft: Draft): { rules: AdRules } | { wrong: Set<keyof AdRules>; message: string } {
   const parsed = adRulesSchema.safeParse({
     noAdsUnderMinutes: Number(draft.noAdsUnderMinutes),
     oneAdUpToMinutes: Number(draft.oneAdUpToMinutes),
     oneEveryMinutes: Number(draft.oneEveryMinutes),
     limitPercent: Number(draft.limitPercent),
   })
-  if (!parsed.success) return null
-  return parsed.data.oneAdUpToMinutes < parsed.data.noAdsUnderMinutes ? null : parsed.data
+  const wrong = new Set(parsed.success ? [] : parsed.error.issues.map((issue) => issue.path[0] as keyof AdRules))
+  if (!parsed.success) {
+    return { wrong, message: FIELDS.filter(({ key }) => wrong.has(key)).map(({ problem }) => problem).join(" ") }
+  }
+  if (parsed.data.oneAdUpToMinutes < parsed.data.noAdsUnderMinutes) {
+    return {
+      wrong: new Set(["noAdsUnderMinutes", "oneAdUpToMinutes"]),
+      message: "One ad up to can't be fewer minutes than No ads under.",
+    }
+  }
+  return { rules: parsed.data }
 }
 
 function problemMessage(error: unknown) {
@@ -50,26 +60,30 @@ function problemMessage(error: unknown) {
   return describeAuthError(message) ?? "The ad rules could not be saved."
 }
 
-const FIELDS: { key: keyof AdRules; label: string; hint: string }[] = [
+const FIELDS: { key: keyof AdRules; label: string; hint: string; problem: string }[] = [
   {
     key: "noAdsUnderMinutes",
     label: "No ads under, in minutes",
     hint: "A video shorter than this gets no ads from Place ads.",
+    problem: "No ads under is 0 to 60 minutes.",
   },
   {
     key: "oneAdUpToMinutes",
     label: "One ad up to, in minutes",
     hint: "A video up to this long gets one ad.",
+    problem: "One ad up to is 0 to 240 minutes.",
   },
   {
     key: "oneEveryMinutes",
     label: "Then one ad every, in minutes",
     hint: "A longer video gets one ad for every this many minutes. 12 minutes at 4 is 3 ads.",
+    problem: "Then one ad every is 1 to 60 minutes.",
   },
   {
     key: "limitPercent",
     label: "Warn when ads fill more than this many seconds in every 100",
     hint: "Tools, Ads warns when ads take more than this many seconds of every 100. At 15, 2 minutes of ads in a 12 minute video warns.",
+    problem: "The limit is 1 to 100.",
   },
 ]
 
@@ -82,7 +96,7 @@ export default function AdSettings() {
   const [draft, setDraft] = React.useState<Draft | null>(() => (held ? draftOf(held) : null))
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [reloads, setReloads] = React.useState(0)
-  const [invalid, setInvalid] = React.useState(false)
+  const [wrong, setWrong] = React.useState<ReadonlySet<keyof AdRules>>(new Set())
   const setSaveStatus = useReportedSaveStatus()
   const typing = useSaveAfterTyping(SAVE_AFTER_MS)
 
@@ -103,17 +117,14 @@ export default function AdSettings() {
   }, [reloads])
 
   async function save(value: Draft, sayProblem: boolean) {
-    const rules = rulesOf(value)
-    if (!rules) {
-      setInvalid(true)
-      if (sayProblem) {
-        showErrorToast(
-          "Each number is from 0 up, one ad every at least 1 minute, the limit 1 to 100, and one ad up to at least no ads under."
-        )
-      }
+    const read = rulesOf(value)
+    if ("wrong" in read) {
+      setWrong(read.wrong)
+      if (sayProblem) showErrorToast(read.message)
       return
     }
-    setInvalid(false)
+    const { rules } = read
+    setWrong(new Set())
     if (!held || JSON.stringify(held) === JSON.stringify(rules)) return
     const before = held
     hold(rules)
@@ -157,7 +168,7 @@ export default function AdSettings() {
                   id={`ad-rule-${field.key}`}
                   inputMode="decimal"
                   value={draft[field.key]}
-                  aria-invalid={invalid || undefined}
+                  aria-invalid={wrong.has(field.key) || undefined}
                   onChange={(event) => {
                     const next = { ...draft, [field.key]: event.target.value }
                     setDraft(next)

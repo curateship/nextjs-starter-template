@@ -195,7 +195,7 @@ describe("Analyse with AI", () => {
     goodAnswers(["hook"])
     await database.update(viralVideos).set({ status: "ready", breakdown: BREAKDOWN }).where(eq(viralVideos.id, id))
     await writePendingAnalysis(id)
-    expect((await listAnalyses(user.id, id)).error).toContain("Press Analyse again")
+    expect((await listAnalyses(user.id, id)).error).toContain("Click Analyse again")
   })
 
   it("refuses without a topic, and saves notes on an analysis", async () => {

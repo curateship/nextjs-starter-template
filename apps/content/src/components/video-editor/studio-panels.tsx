@@ -441,7 +441,8 @@ function MediaPanel() {
     store,
     (snapshot) => snapshot.mediaShelfVersion
   )
-  const [uploading, setUploading] = React.useState(false)
+  // How many picks or drops are still going up; the + stays on meanwhile, so another can start.
+  const [uploads, setUploads] = React.useState(0)
   const [creatingCollection, setCreatingCollection] = React.useState(false)
   const [fromPhone, setFromPhone] = React.useState(false)
   const [importingLinks, setImportingLinks] = React.useState(false)
@@ -705,7 +706,7 @@ function MediaPanel() {
 
   async function handleUpload(files: File[]) {
     if (!files.length) return
-    setUploading(true)
+    setUploads((count) => count + 1)
     try {
       if (guest) {
         for (const file of files) await uploadProjectMedia(projectId, videoId, file)
@@ -733,7 +734,7 @@ function MediaPanel() {
     } catch (error) {
       showErrorToast(getVideoMediaErrorMessage(error))
     } finally {
-      setUploading(false)
+      setUploads((count) => count - 1)
     }
   }
 
@@ -840,27 +841,25 @@ function MediaPanel() {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    disabled={uploading}
                     aria-label="Upload media"
                     onClick={() => fileRef.current?.click()}
                   >
-                    {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
+                    {uploads ? <Loader2 className="animate-spin" /> : <Upload />}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Upload media</TooltipContent>
               </Tooltip>
             ) : (
             <DropdownMenu>
-              <Hint label="Add" disabled={uploading}>
+              <Hint label="Add">
                 <DropdownMenuTrigger asChild>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
-                    disabled={uploading}
                     aria-label="Add media or collection"
                   >
-                    {uploading ? <Loader2 className="animate-spin" /> : <Plus />}
+                    <Plus />
                   </Button>
                 </DropdownMenuTrigger>
               </Hint>
@@ -911,7 +910,11 @@ function MediaPanel() {
             ))}
           </div>
         ) : null}
-        {listed && items.length === 0 && activeCollection ? (
+        {listed && items.length === 0 && shownImports.length === 0 && (search.trim() || types.length) ? (
+          <p role="status" className="px-1 py-6 text-center text-sm text-muted-foreground">
+            No file matches.
+          </p>
+        ) : listed && items.length === 0 && activeCollection ? (
           <div
             style={{
               border: "1.5px dashed var(--line2)",
@@ -925,7 +928,7 @@ function MediaPanel() {
               Nothing in “{activeCollection.name}” yet
             </div>
             <div style={{ fontSize: 11, color: "var(--mut)", marginTop: 2 }}>
-              Pick All files in the filter, press Select, tick some files
+              Pick All files in the filter, click Select, tick some files
               and add them here.
             </div>
           </div>
@@ -956,7 +959,7 @@ function MediaPanel() {
             <div style={{ fontSize: 12.5, fontWeight: 600 }}>
               {/* A guest's file goes up outside the upload list, so this is
                   all it shows; everybody else's has its own row above. */}
-              {uploading && guest ? "Uploading…" : "Drop or import media"}
+              {uploads && guest ? "Uploading…" : "Drop or import media"}
             </div>
             <div style={{ fontSize: 11, color: "var(--mut)", marginTop: 2 }}>
               MP4 · MOV · PNG · JPG · MP3 · WAV

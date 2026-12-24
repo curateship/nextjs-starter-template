@@ -789,6 +789,11 @@ async function runXRead(job: QueuedJob, db: CustomShellDb): Promise<void> {
   if (after) throw new Refusal(`The X search account in ${searcher.profileName} was stopped for today after this read. ${after}`)
 }
 
+/** A browser profile open on Anti Detect's Profiles, for a notice about signing it in again. */
+function profileHref(profileId: string): string {
+  return `/admin/anti-detect?section=profiles&open=${encodeURIComponent(profileId)}`
+}
+
 /**
  * Stops a search account X would not let read for the rest of the day, rings
  * the bell once, and returns why, or "" when it may read. A look that cannot
@@ -814,13 +819,15 @@ async function lookAtSearcher(userId: string, searcher: PickedSearcher, target: 
           ? `It is signed in as @${state.handle}, one of your accounts that posts. A search account only ever reads, so sign it in to a throwaway.`
           : ""
   if (!reason) return ""
+  // Signed out or locked is put right in its browser window, so the notice opens that profile.
+  const inItsBrowser = Boolean(state.banScreen) || (!state.blocked && !state.handle)
   await stopSearcher(searcher.id, reason, db)
   await ringBell(userId, {
     kind: "x_searcher",
     targetId: `${searcher.id}:${utcDay()}`,
     message: `${NOTICE_HEADINGS.x_searcher} ${searcher.profileName}`,
     detail: `${reason} It reads nothing more today; the other search accounts carry on.`,
-    href: "/admin/settings/behaviour",
+    href: inItsBrowser ? profileHref(searcher.profileId) : "/admin/settings/behaviour",
   }, db)
   return reason
 }
@@ -918,6 +925,8 @@ async function lookAtLinkedinSearcher(userId: string, searcher: PickedLinkedinSe
             ? `It is signed in as in/${state.slug}, one of your accounts that comments. A search account only ever reads, so sign it in to a spare account.`
             : ""
   if (!reason) return ""
+  // Signed out, locked or asking for a code is put right in its browser window, so the notice opens that profile.
+  const inItsBrowser = Boolean(state.banScreen || state.codeAsked) || (!state.blocked && !state.slug)
   await stopLinkedinSearcher(searcher.id, reason, db)
   await ringBell(
     userId,
@@ -926,7 +935,7 @@ async function lookAtLinkedinSearcher(userId: string, searcher: PickedLinkedinSe
       targetId: `${searcher.id}:${utcDay()}`,
       message: `${NOTICE_HEADINGS.linkedin_searcher} ${searcher.profileName}`,
       detail: `${reason} It reads nothing more today; the other search accounts carry on.`,
-      href: "/admin/settings/behaviour",
+      href: inItsBrowser ? profileHref(searcher.profileId) : "/admin/settings/behaviour",
     },
     db
   )

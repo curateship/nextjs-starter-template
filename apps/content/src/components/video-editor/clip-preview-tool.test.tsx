@@ -98,7 +98,7 @@ const pieces = (store: Awaited<ReturnType<typeof mount>>["store"]) => previewOf(
 describe("the Clip preview tool", () => {
   it("adds the seconds at the playhead to the front, and the playhead stays on the same moment", async () => {
     const { store, clock } = await mount()
-    expect(document.body.textContent).toContain("Move the playhead to a moment and press Add clip or P.")
+    expect(document.body.textContent).toContain("Move the playhead to a moment and click Add clip or press P.")
     await act(async () => clock.seek(10_000))
     await click(button("Add clip"))
     expect(pieces(store).map((part) => [part.clip.startMs, part.clip.durationMs, part.clip.trimStartMs])).toEqual([[0, 3_000, 10_000]])

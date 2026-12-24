@@ -389,7 +389,7 @@ export function isFreeTierRefusal(message: string) {
 }
 
 export const FREE_KEY_MESSAGE =
-  "Google refused because the Gemini key in Settings is a free key, and Google makes no AI videos on a free key. Add a key from a paid Google account, then press Try again."
+  "Google refused because the Gemini key in Settings is a free key, and Google makes no AI videos on a free key. Add a key from a paid Google account, then click Try again."
 
 export function providerMessage(body: string): string {
   try {

@@ -37,6 +37,7 @@ import { readBrowserProgram, type BrowserProgramState } from "@/server/social/br
 import {
   dropWaitingOpen,
   lastBackupJob,
+  failedByProfile,
   lastFailedProfileJob,
   pendingProfileJobs,
   queueJob,
@@ -67,7 +68,7 @@ export const getProfileErrorMessage = passReaderWritten(createErrorMessage(
     "needs a name": "Give it a name first.",
     "needs a word": "A tag needs a word in it.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with the browser profile. Check your connection and try again."
 ))
 
 /** A profile row on the dashboard: the record and the accounts signed in inside it. */
@@ -77,6 +78,8 @@ export type ProfileRow = ProfileRecord & {
   closing: boolean
   checking: boolean
   siteChecking: boolean
+  /** Why the newest site check failed, or "" when it did not. */
+  siteCheckError: string
   /** A backup or a restore is waiting or running. */
   backingUp: boolean
   /**
@@ -110,12 +113,13 @@ const listFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .handler(async ({ context }): Promise<ProfilesPage> => {
     const userId = context.user.id
-    const [profiles, groups, proxies, pending, program] = await Promise.all([
+    const [profiles, groups, proxies, pending, program, siteCheckErrors] = await Promise.all([
       listProfiles(userId),
       listFoldersAndLabels(userId),
       listProxies(userId),
       pendingProfileJobs(userId),
       readBrowserProgram(),
+      failedByProfile(userId, "site_check"),
     ])
     const accounts = await accountsByProfile(userId, profiles.map((profile) => profile.id))
     const waiting = (kind: string, id: string) =>
@@ -131,6 +135,7 @@ const listFn = createServerFn({ method: "GET" })
         closing: waiting("close", profile.id),
         checking: waiting("check", profile.id),
         siteChecking: waiting("site_check", profile.id),
+        siteCheckError: siteCheckErrors.get(profile.id) ?? "",
         backingUp: waiting("backup", profile.id) || waiting("restore", profile.id),
         accounts: accounts.get(profile.id) ?? [],
       })),

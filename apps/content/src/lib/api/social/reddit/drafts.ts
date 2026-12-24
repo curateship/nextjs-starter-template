@@ -180,12 +180,12 @@ export function rewriteWords(data: { findId: string; accountId: string | null; t
   return rewriteFn({ data })
 }
 
-/** Cancels a comment still waiting for the account's waking hours. */
+/** Cancels a comment still waiting for the account's waking hours, and answers with its words. */
 const cancelFn = createServerFn({ method: "POST" })
   .middleware([editorPost])
   .inputValidator(z.object({ findId: z.string().min(1) }))
-  .handler(async ({ context, data }): Promise<void> => {
-    await cancelWaitingComment((await actorForFind(context.caller, data.findId)).userId, data.findId)
+  .handler(async ({ context, data }): Promise<{ text: string; draftId: string | null }> => {
+    return cancelWaitingComment((await actorForFind(context.caller, data.findId)).userId, data.findId)
   })
 
 export function cancelComment(findId: string) {

@@ -81,6 +81,8 @@ const TRACKERS: Record<
     one: string
     many: string
     title: string
+    /** What it counts, for a channel or account with none of them. */
+    counts: string
     icon: LucideIcon
     storageKey: string
     mediansRead: string
@@ -94,6 +96,7 @@ const TRACKERS: Record<
     one: "channel",
     many: "channels",
     title: "Channels",
+    counts: "videos",
     icon: TvMinimalPlayIcon,
     storageKey: "content-yt-tracker-projects",
     mediansRead: "content-channel-tally-medians",
@@ -106,6 +109,7 @@ const TRACKERS: Record<
     one: "account",
     many: "accounts",
     title: "Accounts",
+    counts: "reels",
     icon: UserRoundSearchIcon,
     storageKey: "content-ig-tracker-projects",
     mediansRead: "content-ig-tally-medians",
@@ -119,6 +123,7 @@ const TRACKERS: Record<
     one: "account",
     many: "accounts",
     title: "Accounts",
+    counts: "videos",
     icon: UserRoundSearchIcon,
     storageKey: "content-tiktok-tracker-projects",
     mediansRead: "content-tiktok-tally-medians",
@@ -394,9 +399,10 @@ function ChannelStack({ channels }: { channels: ProjectChannel[] }) {
 }
 
 /** A channel's figure on the project's panel: its views a video, or why it has none. */
-function channelValue(channel: ProjectChannel) {
+function channelValue(channel: ProjectChannel, tool: TrackerKey) {
   if (channel.isSample) return "Sample"
   if (!channel.read) return "Not read yet"
+  if (channel.viewsPerVideo === null || channel.viewsPerVideo === undefined) return `No ${TRACKERS[tool].counts} counted`
   return `${viewsText(channel.viewsPerVideo)} avg views`
 }
 
@@ -453,7 +459,7 @@ function ProjectSummary({ tool, row, median, onOpen }: { tool: TrackerKey; row: 
                       {/* The money at the right of the second line, so the name keeps the whole width: beside the
                           name it cut "Wanna Walk" to "Wa…" in the narrowest panel at 1280. */}
                       <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-                        <span className="text-xs text-muted-foreground tabular-nums">{channelValue(channel)}</span>
+                        <span className="text-xs text-muted-foreground tabular-nums">{channelValue(channel, tool)}</span>
                         <ChannelEarned channel={channel} />
                       </span>
                     </span>

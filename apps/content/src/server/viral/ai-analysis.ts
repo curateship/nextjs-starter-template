@@ -187,7 +187,7 @@ export async function writeAnalysis(
   const missing = missingScriptParts(roles, script.script)
   if (missing.length) {
     throw viralSays(
-      `The script came back missing ${missing.map((role) => `"${segmentRoleLabels[role]}"`).join(" and ")}, so it isn't the same shape as the original. Press Analyse again.`
+      `The script came back missing ${missing.map((role) => `"${segmentRoleLabels[role]}"`).join(" and ")}, so it isn't the same shape as the original. Click Analyse again.`
     )
   }
 

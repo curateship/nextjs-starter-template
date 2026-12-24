@@ -137,7 +137,7 @@ describe("saying why gaps stayed", () => {
     const closed = closeGaps(tracks, newId)
     expect(findGaps(closed).length).toBeGreaterThan(0)
     expect(gapsLeftMessage(closed)).toBe(
-      "1 gap stayed, because the ads on the Ads track never move with an edit. Move or delete the ads after it, then press Close gaps again."
+      "1 gap stayed, because the ads on the Ads track never move with an edit. Move or delete the ads after it, then click Close gaps again."
     )
   })
 })

@@ -383,7 +383,7 @@ function EditorProjects({ search, frame }: { search: EditorSearch; frame: CrmFra
           onSort={toggleSort}
           actions={false}
           select={null}
-          empty={rows.length > 0 ? null : q ? "No projects match that." : `No ${items.many} yet. Press ${`New ${items.one}`} to make one.`}
+          empty={rows.length > 0 ? null : q ? "No projects match that." : `No ${items.many} yet. Click ${`New ${items.one}`} to make one.`}
         >
           {rows.map((row) => (
             <CrmTableRow
@@ -839,7 +839,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
             </div>
           ) : (
             <p className="p-4 text-sm text-muted-foreground">
-              {narrowed ? `No ${words.many} match that.` : `No ${words.many} here yet. Press New ${words.one} to make one.`}
+              {narrowed ? `No ${words.many} match that.` : `No ${words.many} here yet. Click New ${words.one} to make one.`}
             </p>
           )}
         </ScrollArea>
@@ -871,7 +871,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
                 }
               : null
           }
-          empty={rows.length > 0 ? null : narrowed ? `No ${words.many} match that.` : `No ${words.many} here yet. Press New ${words.one} to make one.`}
+          empty={rows.length > 0 ? null : narrowed ? `No ${words.many} match that.` : `No ${words.many} here yet. Click New ${words.one} to make one.`}
         >
           {rows.map((row) => (
             <CrmTableRow
@@ -938,6 +938,7 @@ function EditorItems({ search, frame }: { search: EditorSearch & { project: stri
           onShowDraft={pick}
           onChanged={reread}
           onDeleted={reread}
+          bin={project !== NO_PROJECT}
           collapse
         />
       ) : read.data && !read.data.items.length ? (

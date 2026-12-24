@@ -42,7 +42,7 @@ export const getEmailsErrorMessage = passReaderWritten(
       "Give the": "Give it a name first.",
       ENCRYPTION_NOT_CONFIGURED: "This server has no encryption key set, so a password or a secret cannot be kept.",
     },
-    "That did not work. Please try again."
+    "Something went wrong with the email. Check your connection and try again."
   )
 )
 

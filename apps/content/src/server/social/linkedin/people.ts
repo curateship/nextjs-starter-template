@@ -177,7 +177,7 @@ export async function queueLinkedinConnect(
         .limit(1)
       if (!earlier || earlier.status !== "failed") throw new Refusal(`This account asked ${person.name || person.slug} before.`)
       if (linkedinMayHaveLanded(earlier.lastError)) {
-        throw new Refusal(`The last request to ${person.name || person.slug} failed after Connect was pressed, so it may already be on LinkedIn. Look at their page first.`)
+        throw new Refusal(`The last request to ${person.name || person.slug} failed after Connect was clicked, so it may already be on LinkedIn. Look at their page first.`)
       }
       await tx
         .update(promoLinkedinConnects)
@@ -202,7 +202,7 @@ export async function runLinkedinConnect(userId: string, connectId: string, targ
   if (row.status !== "waiting") return
   try {
     const answer = await linkedinConnect(target, { slug: row.slug, note: row.note })
-    if (!answer.done && !answer.already) throw new Error(`Connect was pressed, but LinkedIn does not show ${row.name || row.slug} as asked. It may already be on LinkedIn; look at their page before asking again.`)
+    if (!answer.done && !answer.already) throw new Error(`Connect was clicked, but LinkedIn does not show ${row.name || row.slug} as asked. It may already be on LinkedIn; look at their page before asking again.`)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     await db.update(promoLinkedinConnects).set({ status: "failed", lastError: message.slice(0, 2_000) }).where(eq(promoLinkedinConnects.id, row.id))
@@ -471,7 +471,7 @@ export async function runLinkedinAccept(userId: string, inviteId: string, target
   if (row.status !== "accepting") return
   try {
     const { done } = await linkedinAccept(target, { slug: row.slug })
-    if (!done) throw new Error(`Accept was pressed, but LinkedIn does not show ${row.name || row.slug} as connected. It may already be on LinkedIn; look at the invitations before accepting again.`)
+    if (!done) throw new Error(`Accept was clicked, but LinkedIn does not show ${row.name || row.slug} as connected. It may already be on LinkedIn; look at the invitations before accepting again.`)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     await db.update(promoLinkedinInvites).set({ status: "failed", lastError: message.slice(0, 2_000) }).where(eq(promoLinkedinInvites.id, row.id))

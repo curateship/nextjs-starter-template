@@ -20,6 +20,7 @@ import {
   saveYoutubeClientSecret,
   type YoutubeConnectionStatus,
 } from "@/lib/api/video/youtube-retention"
+import { formatDate } from "@/lib/format/format-time"
 import { YOUTUBE_CLIENT_MISSING_MESSAGE } from "@/lib/video/retention"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
@@ -228,9 +229,7 @@ export function YoutubeChannelCard() {
           <div className="grid gap-4">
             <p className="text-sm text-muted-foreground" role="status">
               {status.channel
-                ? `Connected to ${status.channel.title} since ${new Date(
-                    status.channel.connectedAt
-                  ).toLocaleDateString()}.`
+                ? `Connected to ${status.channel.title} since ${formatDate(status.channel.connectedAt)}.`
                 : status.clientUnreadable
                   ? "A Google client is saved, but its secret can no longer be read because the server's encryption key changed. Paste the secret again."
                   : "No channel connected yet."}

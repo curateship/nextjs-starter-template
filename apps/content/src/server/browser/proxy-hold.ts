@@ -146,7 +146,7 @@ export async function replaceProxy(
     proxy: name,
     moved,
     gap: left
-      ? `No Good ${kind} proxy nobody uses was left for ${left} ${left === 1 ? "profile" : "profiles"}. Add ${aOrAn(wanted)} proxy, then press Replace it again.`
+      ? `No Good ${kind} proxy nobody uses was left for ${left} ${left === 1 ? "profile" : "profiles"}. Add ${aOrAn(wanted)} proxy, then click Replace it again.`
       : null,
   }
 }

@@ -248,12 +248,12 @@ function HelpWindow({ accountId, onClose }: { accountId: string; onClose: () => 
               }
             }}
             onCancelWaiting={async (findId) => {
-              try {
-                await cancelComment(findId)
-              } catch (failure) {
+              const back = await cancelComment(findId).catch((failure: unknown) => {
                 showErrorToast(getPostErrorMessage(failure))
-              }
+                return null
+              })
               await refresh()
+              return back
             }}
             onSkip={async (findId) => {
               try {
@@ -335,7 +335,7 @@ function HelpWindow({ accountId, onClose }: { accountId: string; onClose: () => 
                 <p className="text-sm text-muted-foreground">
                   {page.reading
                     ? "Reading the newest posts. Each subreddit takes the reader browser a minute."
-                    : "No posts waiting. Press Read new posts."}
+                    : "No posts waiting. Click Read new posts."}
                 </p>
               ) : (
                 <div className="grid gap-2">

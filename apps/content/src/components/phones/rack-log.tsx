@@ -98,9 +98,9 @@ export function RackLogPanel({ rack }: { rack: Pick<RackView, "id" | "live"> }) 
       : waiting
         ? "The rack has not answered yet."
         : gaveUp
-          ? "The rack has not answered in 30 seconds. Press Refresh to ask again."
+          ? "The rack has not answered in 30 seconds. Click Refresh to ask again."
           : log
-            ? `The rack's last ${log.lines.length} ${log.lines.length === 1 ? "line" : "lines"}, sent ${formatTimeAgo(log.at)}.`
+            ? `The rack's last ${log.lines.length} ${log.lines.length === 1 ? "line" : "lines"}, sent ${formatTimeAgo(log.at).toLowerCase()}.`
             : "No lines yet."
 
   return (

@@ -83,7 +83,7 @@ export function NumberRecord({ number, actions }: { number: NumberView; actions:
           <PanelCard icon={<ReceiptIcon />} storageId="promo-number-facts" title="The number">
             <DetailRows>
               <DetailRow label="State" value={NUMBER_STATUS_LABELS[number.status]} />
-              <DetailRow label="Bought for" value={number.apps.map((app) => NUMBER_APP_LABELS[app]).join(", ") || "Nothing yet"} />
+              <DetailRow label="Bought for" value={number.apps.map((app) => NUMBER_APP_LABELS[app]).join(", ") || "None"} />
               <DetailRow label={number.kind === "rented" ? "Paid so far" : "Cost"} value={dollars(number.costCents)} />
               {number.kind === "rented" && number.endsAt ? (
                 <DetailRow label={number.status === "active" ? "Renews" : "Ends"} value={formatDate(number.endsAt)} />
@@ -93,7 +93,7 @@ export function NumberRecord({ number, actions }: { number: NumberView; actions:
                 value={
                   number.lastCode ? (
                     <span className="flex items-center gap-1">
-                      {`${number.lastCode}${number.lastCodeAt ? `, ${formatTimeAgo(new Date(number.lastCodeAt))}` : ""}`}
+                      {`${number.lastCode}${number.lastCodeAt ? `, ${formatTimeAgo(new Date(number.lastCodeAt)).toLowerCase()}` : ""}`}
                       <CopyIconButton text={number.lastCode} label="Copy the code" failed="This browser would not copy. Select the code and copy it by hand." />
                     </span>
                   ) : (
@@ -112,7 +112,7 @@ export function NumberRecord({ number, actions }: { number: NumberView; actions:
           </PanelCard>
           <PanelCard icon={<BanIcon />} storageId="promo-number-watch" title="What to watch">
             <DetailRows>
-              <DetailRow label="Banned on" value={banned ? <span className="text-destructive">{banned}</span> : "Nothing"} />
+              <DetailRow label="Banned on" value={banned ? <span className="text-destructive">{banned}</span> : "None"} />
             </DetailRows>
             {banned ? (
               <DetailNote>

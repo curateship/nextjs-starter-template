@@ -1,11 +1,12 @@
 import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import { CheckIcon, ClockIcon, CopyIcon, LayoutTemplateIcon, Loader2Icon, SparklesIcon } from "lucide-react"
+import { CheckIcon, ClockIcon, CopyIcon, LayoutTemplateIcon, SparklesIcon } from "lucide-react"
 
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { ToolBody, ToolPanelFrame, ToolRunButton } from "@/components/video-editor/tool-panel-frame"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
@@ -166,7 +167,7 @@ function FirstRead({ videoId, back }: { videoId: string; back: Back }) {
         {read.error ? (
           <ErrorRow message={read.error} onRetry={read.retry} />
         ) : (
-          <Loader2Icon className="mx-auto size-4 animate-spin text-muted-foreground" aria-label="Reading the description" />
+          <LoadingRow label="Reading the description" />
         )}
       </ToolBody>
     </ToolPanelFrame>

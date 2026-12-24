@@ -415,7 +415,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
 
   function writeWithAi() {
     if (!words.trim()) {
-      showErrorToast("Type a few words about the product first, then press Write with AI.")
+      showErrorToast("Type a few words about the product first, then click Write with AI.")
       return
     }
     void run("write", async () => {
@@ -537,7 +537,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
             <LengthCounter length={words.length} max={Math.max(TEXT_AD_MAX, AD_ABOUT_MAX)} />
             <p className="text-xs text-muted-foreground">
               Along the bottom for 8 seconds. Or type a few words about the product and
-              press Write with AI.
+              click Write with AI.
             </p>
           </div>
           <div className="grid gap-2">
@@ -776,7 +776,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
 
 /** "8 s" under a minute, "1:30" from a minute up. */
 function adTime(ms: number) {
-  return ms < 59_500 ? `${Math.round(ms / 1000)} s` : formatClock(ms)
+  return ms < 59_500 ? `${Math.round(ms / 1000)}s` : formatClock(ms)
 }
 
 function adKind(ad: ShelfAd) {

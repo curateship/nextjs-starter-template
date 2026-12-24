@@ -55,6 +55,8 @@ export function RouteTab({ videoId, subtitles, onVideo }: { videoId: string; sub
   const stops = React.useMemo(() => routeStops(subtitles), [subtitles])
   const [route, setRoute] = React.useState<RouteRecord | null>(null)
   const [city, setCity] = React.useState("")
+  const [cityMissing, setCityMissing] = React.useState(false)
+  const cityRef = React.useRef<HTMLInputElement>(null)
   const loaded = useLoad(() => loadRoute(videoId), getRouteErrorMessage, {
     keys: [videoId],
     onLoad: (data) => {
@@ -114,6 +116,12 @@ export function RouteTab({ videoId, subtitles, onVideo }: { videoId: string; sub
   }
 
   async function find() {
+    // A bare name can be found in another country, and a found place is never looked up again.
+    if (!city.trim()) {
+      setCityMissing(true)
+      cityRef.current?.focus()
+      return
+    }
     setRunning("find")
     try {
       const found = await findRoutePlaces(videoId, city, toFind.slice(0, MAX_NAMES_PER_FIND).map((stop) => stop.name))
@@ -162,14 +170,20 @@ export function RouteTab({ videoId, subtitles, onVideo }: { videoId: string; sub
         <Label htmlFor={`route-city-${videoId}`}>City</Label>
         <Input
           id={`route-city-${videoId}`}
+          ref={cityRef}
           value={city}
           placeholder="Toronto"
           maxLength={120}
-          onChange={(event) => setCity(event.target.value)}
+          aria-invalid={cityMissing || undefined}
+          onChange={(event) => {
+            setCity(event.target.value)
+            setCityMissing(false)
+          }}
           onBlur={() => {
             if (city.trim() !== route.city) void save({ ...route, city: city.trim() })
           }}
         />
+        {cityMissing ? <p className="text-xs text-destructive">Type the city first.</p> : null}
       </div>
 
       {mapsKey && (points.length || moving) ? (
@@ -177,7 +191,7 @@ export function RouteTab({ videoId, subtitles, onVideo }: { videoId: string; sub
       ) : null}
       {movingName ? (
         <div className="flex flex-wrap items-center justify-between gap-2" role="status">
-          <CardNote>Press the map where {movingName} is.</CardNote>
+          <CardNote>Click the map where {movingName} is.</CardNote>
           <Button type="button" variant="ghost" size="sm" onClick={() => setMoving(null)}>
             Stop
           </Button>

@@ -85,7 +85,7 @@ function ageLine(row: RedditAccountRow) {
     case "x":
       return row.x.joinedAt ? `${accountAgeText(new Date(row.x.joinedAt))} on X` : "Not read yet"
     case "linkedin":
-      return row.signedInAt ? `First seen signed in ${formatTimeAgo(row.signedInAt)}` : "Not seen signed in yet"
+      return row.signedInAt ? `First seen signed in ${formatTimeAgo(row.signedInAt).toLowerCase()}` : "Not seen signed in yet"
     case "youtube":
       return row.postCount === null ? "Videos not read yet" : `${countWords(row.postCount)} videos`
     default:
@@ -308,7 +308,7 @@ export function AccountRecord({
     <RecordFrame
       avatar={<UserRoundIcon aria-hidden />}
       title={`${name} · ${platformName(row.platform)}`}
-      line={retired ? `Retired ${formatTimeAgo(row.retiredAt!)} · ${row.retiredReason.words}` : row.project?.name ?? "No project"}
+      line={retired ? `Retired ${formatTimeAgo(row.retiredAt!).toLowerCase()} · ${row.retiredReason.words}` : row.project?.name ?? "No project"}
       hideLabel="Hide the account"
       actions={
         <>

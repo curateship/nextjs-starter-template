@@ -159,7 +159,7 @@ export function PhoneSetupPanel({
             <p className="text-sm text-muted-foreground">
               {icloudWords(icloud, phone.wipedAt)} An iPhone erased while signed in to an Apple ID is
               locked to it, so sign out on its screen first (Settings, your name, Sign Out) through
-              the screen window, then press Check iCloud.
+              the screen window, then click Check iCloud.
             </p>
           ) : null}
           {/* Wipe the phone is at the foot of the ⋮ (Tyler, 12 Nov 2026: "move these 2 function as well");

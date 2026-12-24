@@ -676,7 +676,7 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
   const backTo = useEditorBack()
   const guest = useProjectGuest()
   const videoName = useEditorVideoName()
-  const { setVideoName, videoId, dispatch, clock, store } = useEditorRuntime()
+  const { setVideoName, videoId, dispatch, clock, store, saveNow } = useEditorRuntime()
   const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState(videoName)
   // The route's head names the tab on opening; a rename here renames it too (Polish/14 Part 33).
@@ -836,6 +836,12 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
           onJobsChange={setJobs}
           hasIntroOutro={hasIntroOutro}
           picture={picture}
+          beforeStart={async () => {
+            await saveNow()
+            return store.getSnapshot().saveStatus === "error"
+              ? "Your latest changes are not saved yet, so the export did not start. Try again once they are."
+              : null
+          }}
           checks={
             guest ? null : (
               <ExportChecks
@@ -900,7 +906,7 @@ function UnsavedMarker() {
         variant="outline"
         size="icon"
         className="text-destructive"
-        aria-label={`${label}. Press to try now`}
+        aria-label={`${label}. Click to try now`}
         onClick={() => void saveNow()}
       >
         <CloudOffIcon />

@@ -30,6 +30,7 @@ function proxy(patch: Partial<ProxyView>): ProxyView {
     badSince: null,
     releasedAt: null,
     usedBy: [],
+    usedByPhones: [],
     accounts: [],
     bannedOn: {},
     monthlyCost: null,

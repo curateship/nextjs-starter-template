@@ -12,6 +12,7 @@ import {
   fillDays,
   followerChange,
   followerForecast,
+  followerPaceText,
   followerWarning,
   hourText,
   igKindTotals,
@@ -162,6 +163,13 @@ describe("followers (Parts 10, 19 and 20)", () => {
     expect(followerForecast([run(7, 2_000), run(0, 1_900)]).state).toBe("not-growing")
     expect(followerForecast([run(0, 1_900)]).state).toBe("too-few")
   })
+
+  it("names no date more than five years off, and says a slow pace by the week", () => {
+    expect(followerForecast([run(21, 480_000), run(0, 480_012)]).state).toBe("barely")
+    expect(followerPaceText(57.4)).toBe("57 followers a day")
+    expect(followerPaceText(12 / 21)).toBe("4 followers a week")
+    expect(followerPaceText(1 / 21)).toBe("under 1 follower a week")
+  })
 })
 
 describe("posting gaps (Part 18) and the best time (Part 23)", () => {
@@ -226,6 +234,7 @@ describe("what changed between runs (Parts 10 and 21)", () => {
     const older = run(7, 1_000, { totals: igKindTotals([post("a")]) })
     const newer = run(0, 1_250, { totals: igKindTotals([post("a"), post("b")]), profile: { name: "Desk Fit", bio: "", link: "new.link", category: "" } })
     expect(runChanges(older, newer, String)).toEqual(["1 more reel", "1000 more views on reels", "250 more followers", "Link changed to new.link"])
+    expect(runChanges(older, newer, String, "tiktok").slice(0, 2)).toEqual(["1 more video", "1000 more views on videos"])
   })
 })
 

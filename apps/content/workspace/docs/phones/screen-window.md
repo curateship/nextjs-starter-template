@@ -58,7 +58,8 @@ Tyler's choice, 14 Oct 2026: pictures a few times a second rather than video.
   minutes pass without a tap. Each tap moves that 15 minutes on. The server
   refuses a tap once control has gone, not only the page.
 - **Typing** is plain letters, numbers and punctuation; Android's own typing
-  command cannot send emoji or accented letters.
+  command cannot send emoji or accented letters. The box empties only once the
+  words went to the phone, so a send that failed keeps them.
 
 ## Sign-in codes
 

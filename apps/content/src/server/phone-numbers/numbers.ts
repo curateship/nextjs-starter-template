@@ -61,7 +61,7 @@ const NUMBER_WORDS = {
   noProxy: "Pick a proxy for it first. The number comes from the proxy's country.",
   network: (network: string) => `Numbers are bought for Instagram, Threads, TikTok, YouTube and Reddit accounts. ${appName(network)} is not one of them.`,
   banned: (network: string) => `This number was used by a banned ${appName(network)} account. Get a new number for this ${appName(network)} account.`,
-  priceUp: (cents: number, kind: NumberKind) => `The price went up to ${dollars(cents)}. Press ${kind === "rented" ? "Rent" : "Get a number"} again to pay that.`,
+  priceUp: (cents: number, kind: NumberKind) => `The price went up to ${dollars(cents)}. Click ${kind === "rented" ? "Rent" : "Get a number"} again to pay that.`,
 } as const
 
 /** What the box needs to know about where a number is wanted. */
@@ -227,12 +227,12 @@ export async function buyNumber(
       if (kind === "one_time") {
         const back = await using.cancel(purchase.externalId).catch(() => false)
         throw new Error(
-          `${NUMBER_SERVICE_NAMES[service]} gave ${numberWords(purchase.digits)}, and Content refused it: ${words} ${back ? "Content cancelled it and the money went back to your balance." : `Content could not cancel it, so cancel it on ${NUMBER_SERVICE_NAMES[service]}.`} Press Get a number again.`
+          `${NUMBER_SERVICE_NAMES[service]} gave ${numberWords(purchase.digits)}, and Content refused it: ${words} ${back ? "Content cancelled it and the money went back to your balance." : `Content could not cancel it, so cancel it on ${NUMBER_SERVICE_NAMES[service]}.`} Click Get a number again.`
         )
       }
       await using.stopRenewing(purchase.externalId).catch(() => undefined)
       throw new Error(
-        `${NUMBER_SERVICE_NAMES[service]} gave ${numberWords(purchase.digits)}, and Content refused it: ${words} Content told it not to renew; ask ${NUMBER_SERVICE_NAMES[service]} for a refund of this month. Press Rent again.`
+        `${NUMBER_SERVICE_NAMES[service]} gave ${numberWords(purchase.digits)}, and Content refused it: ${words} Content told it not to renew; ask ${NUMBER_SERVICE_NAMES[service]} for a refund of this month. Click Rent again.`
       )
     }
   }
@@ -346,7 +346,7 @@ export async function refuseNumberForNewAccount(
  */
 export async function cancelNumber(userId: string, numberId: string, db: CustomShellDb = defaultDb, now: Date = new Date(), client?: NumberClient): Promise<boolean> {
   const number = await numberById(userId, numberId, db)
-  if (number.kind !== "one_time") throw new Error("A rented number is not cancelled. Press Stop renewing, and it ends with its month.")
+  if (number.kind !== "one_time") throw new Error("A rented number is not cancelled. Click Stop renewing, and it ends with its month.")
   if (number.status !== "waiting") throw new Error("This number is not waiting for a code any more, so there is nothing to cancel.")
   const back = await (client ?? (await numberClientFor(number.service, db))).cancel(number.externalId)
   await db.update(promoPhoneNumbers).set({ status: "cancelled", updatedAt: now }).where(eq(promoPhoneNumbers.id, number.id))

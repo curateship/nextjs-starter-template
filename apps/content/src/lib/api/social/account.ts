@@ -43,7 +43,7 @@ export const getAccountErrorMessage = passReaderWritten(createErrorMessage(
     "Set up a Reddit account first": "Save the account with a browser profile first, then check it.",
     "is the reader browser": "That profile is the reader browser, which stays signed in to nobody. Pick another, or change the reader in Settings → Behaviour.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with the Reddit account. Check your connection and try again."
 ))
 
 export type AccountSettings = {

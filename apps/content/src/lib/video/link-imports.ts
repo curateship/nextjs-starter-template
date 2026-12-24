@@ -46,7 +46,7 @@ export const LINK_IMPORT_PLATFORM_NAMES: Record<SavedVideoPlatform, string> = {
 export const LINK_IMPORT_BAD_LINK =
   "Only YouTube, TikTok and Instagram video links can be imported."
 export const LINK_IMPORT_ALREADY_HERE = "Already in this project"
-export const LINK_IMPORT_TOO_BIG = "Over 100MB, too big to import."
+export const LINK_IMPORT_TOO_BIG = "Over 100 MB, too big to import."
 export const LINK_IMPORT_TOO_MANY = `Paste at most ${LINK_IMPORT_PER_PASTE} links at a time.`
 export const LINK_IMPORT_NONE = "Paste at least one link."
 /** Thrown by Try again and Remove on an import that is not there to change. */

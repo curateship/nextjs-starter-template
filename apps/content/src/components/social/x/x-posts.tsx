@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { NewPostPopover } from "@/components/social/new-post-popover"
+import { FailedReason } from "@/components/social/titled-cell"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -166,7 +167,7 @@ export function XPostsList({
             ) : (
               // The header's New post is "+" alone in a narrow header, so the line carries its own.
               <div className="grid justify-items-start gap-3 px-4 pt-3">
-                <p className="text-sm text-muted-foreground">No posts of your own yet. Press New post to write one.</p>
+                <p className="text-sm text-muted-foreground">No posts of your own yet. Click New post to write one.</p>
                 <NewPostButton projectId={projectId} accounts={accounts} sources={data?.sources ?? []} onCreated={created} />
               </div>
             )}
@@ -201,14 +202,19 @@ export function XPostsList({
               <p className="text-xs font-medium text-muted-foreground">On the accounts&apos; public X lists</p>
               {list.length ? (
                 list.map((item) => (
-                  <div key={item.id} className="flex min-w-0 items-center gap-2 text-sm">
+                  <div key={item.id} className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
                     <a href={item.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate hover:underline">
                       {item.name ? `${item.name} @${item.handle}` : `@${item.handle}`}
                     </a>
                     {item.status === "failed" ? (
-                      <Hint label={item.lastError || "It did not go on the list."}>
+                      <>
                         <span className="shrink-0 text-xs text-destructive">Did not go on</span>
-                      </Hint>
+                        {item.lastError ? (
+                          <span className="w-full">
+                            <FailedReason>{item.lastError}</FailedReason>
+                          </span>
+                        ) : null}
+                      </>
                     ) : (
                       <span className="shrink-0 text-xs text-muted-foreground">{item.status === "added" ? `On @${item.account.handle}'s list` : "On its way"}</span>
                     )}

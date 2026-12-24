@@ -5,6 +5,7 @@ import { useReportedSaveStatus } from "@/components/settings/use-reported-save-s
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
+import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
 import { TIDY_DAYS_RANGE } from "@/lib/social/options"
 import {
   getTidyErrorMessage,
@@ -28,7 +29,8 @@ export function TidyOldPostsCard() {
   const [days, setDays] = React.useState<number | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const setSaveStatus = useReportedSaveStatus()
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Leaving the tab sends a save still waiting.
+  const { later: saveLater, cancel: cancelWaiting } = useSaveAfterTyping(SAVE_DELAY_MS)
 
   const load = React.useCallback(
     (): Promise<void> =>
@@ -46,13 +48,10 @@ export function TidyOldPostsCard() {
     void load()
   }, [load])
 
-  // A save still waiting when the tab closes is dropped with it.
-  React.useEffect(() => () => clearTimeout(timer.current), [])
-
   // The number rides in as an argument, so the timer saves exactly what was
   // typed when it was set.
   async function save(next: number) {
-    clearTimeout(timer.current)
+    cancelWaiting()
     setSaveStatus("saving")
     dismissErrorToast()
     try {
@@ -95,8 +94,8 @@ export function TidyOldPostsCard() {
             inputClassName="w-full sm:w-32"
             onChange={(value) => {
               setDays(value)
-              clearTimeout(timer.current)
-              timer.current = setTimeout(() => void save(value), SAVE_DELAY_MS)
+              cancelWaiting()
+              saveLater(() => void save(value))
             }}
             onCommit={() => void save(days)}
           />

@@ -8,7 +8,8 @@ import { Hint } from "@/components/social/hint"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -47,14 +48,32 @@ function sectionProblem(section: TemplateSection): string | null {
   return null
 }
 
+/** Whether a template is whole. Only a whole one is saved. */
+function isWhole(row: Pick<YoutubeTemplateRow, "name" | "sections">): boolean {
+  return Boolean(row.name.trim()) && !row.sections.some((section) => sectionProblem(section))
+}
+
+/** What Done says while templates are unfinished: which one, and what it still needs. */
+export function unfinishedWords(unfinished: Array<Pick<YoutubeTemplateRow, "name" | "sections">>): string | null {
+  const [first] = unfinished
+  if (!first) return null
+  if (!first.name.trim()) return "A template has no name, so its changes are not saved. Give it a name first."
+  const at = first.sections.findIndex((section) => sectionProblem(section))
+  const section = first.sections[at]
+  const what = section?.name.trim() ? `its section "${section.name.trim()}" has no words` : `its section ${at + 1} has no name`
+  return `"${first.name.trim()}" is not finished: ${what}. Its changes are not saved.`
+}
+
 /**
  * Templates, from the YouTube module's middle header (YouTube task, part 6).
  * Tyler, 26 Nov 2026: "I want to have discription templates so we can use
  * similiar structure every time for certain video". Each is this project's
  * own, a name and a list of sections in order, each Fixed words or AI writes
  * it. Everything saves itself 700ms after the last letter; a section still
- * missing its name or its words waits, marked, until it has them. Templates
- * and sections reorder by their handles. Deleting a template asks first.
+ * missing its name or its words waits, marked, until it has them, and Done
+ * stays open and names it. The window's × and Escape ask, then leave without
+ * it. Templates and sections reorder by their handles. Deleting a template
+ * asks first.
  *
  * The open window is in the address as `?window=templates`, as Jobs is.
  */
@@ -107,7 +126,7 @@ export function YoutubeTemplatesWindow({
     timers.current.delete(id)
     pending.current.delete(id)
     // Only a whole template goes out: a name, and every section with its name and, for fixed words, its words.
-    if (!next.name.trim() || next.sections.some((section) => sectionProblem(section))) return
+    if (!isWhole(next)) return
     const save = () => {
       dismissErrorToast()
       saveYoutubeTemplate({ id, name: next.name, sections: next.sections }).then(
@@ -126,9 +145,17 @@ export function YoutubeTemplatesWindow({
     )
   }
 
+  const unfinished = rows.filter((row) => !isWhole(row))
+
   function close() {
     flush()
     onClose()
+  }
+
+  function done() {
+    const words = unfinishedWords(unfinished)
+    if (words) showErrorToast(words)
+    else close()
   }
 
   async function add() {
@@ -177,51 +204,55 @@ export function YoutubeTemplatesWindow({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent variant="admin">
-        <DialogHeader>
-          <DialogTitle>Description templates</DialogTitle>
-          <DialogDescription>
-            A layout for the description of a kind of video. Write copies Fixed words as typed and has the AI write the other sections, in this order.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          {rows.length ? (
-            <DndContext id="promo-youtube-templates" sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => void arrange(event)}>
-              <SortableContext items={rows.map((row) => row.id)} strategy={verticalListSortingStrategy}>
-                {rows.map((row) => (
-                  <TemplateCard key={row.id} row={row} onChange={(patch) => change(row.id, patch)} onDelete={() => setDeleting(row)} />
-                ))}
-              </SortableContext>
-            </DndContext>
-          ) : (
-            <Card size="sm">
-              <CardContent>
-                <p className="text-sm text-muted-foreground">This project has no templates yet. Press New template to make one from a starting layout.</p>
-              </CardContent>
-            </Card>
-          )}
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" variant="outline" disabled={adding} onClick={() => void add()}>
-            {adding ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
-            New template
-          </Button>
-          <Button type="button" onClick={close}>
-            Done
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(next) => (next ? null : setDeleting(null))}
-        title={`Delete ${deleting?.name ?? "this template"}?`}
-        description="It can't be brought back. Videos already written with it keep their descriptions."
-        confirmLabel="Delete template"
-        loading={busy}
-        onConfirm={() => void confirmDelete()}
-      />
-    </Dialog>
+    <>
+      <FormDialog open={open} dirty={unfinished.length > 0} onClose={close}>
+        {() => (
+          <DialogContent variant="admin">
+            <DialogHeader>
+              <DialogTitle>Description templates</DialogTitle>
+              <DialogDescription>
+                A layout for the description of a kind of video. Write copies Fixed words as typed and has the AI write the other sections, in this order.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogBody>
+              {rows.length ? (
+                <DndContext id="promo-youtube-templates" sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => void arrange(event)}>
+                  <SortableContext items={rows.map((row) => row.id)} strategy={verticalListSortingStrategy}>
+                    {rows.map((row) => (
+                      <TemplateCard key={row.id} row={row} onChange={(patch) => change(row.id, patch)} onDelete={() => setDeleting(row)} />
+                    ))}
+                  </SortableContext>
+                </DndContext>
+              ) : (
+                <Card size="sm">
+                  <CardContent>
+                    <p className="text-sm text-muted-foreground">This project has no templates yet. Click New template to make one from a starting layout.</p>
+                  </CardContent>
+                </Card>
+              )}
+            </DialogBody>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={adding} onClick={() => void add()}>
+                {adding ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
+                New template
+              </Button>
+              <Button type="button" onClick={done}>
+                Done
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </FormDialog>
+        <ConfirmDialog
+          open={deleting !== null}
+          onOpenChange={(next) => (next ? null : setDeleting(null))}
+          title={`Delete ${deleting?.name ?? "this template"}?`}
+          description="It can't be brought back. Videos already written with it keep their descriptions."
+          confirmLabel="Delete template"
+          loading={busy}
+          onConfirm={() => void confirmDelete()}
+        />
+    </>
   )
 }
 
@@ -302,8 +333,10 @@ function TemplateCard({
               type="button"
               variant="outline"
               size="sm"
-              disabled={row.sections.length >= TEMPLATE_SECTIONS_MAX}
-              onClick={() => onChange({ sections: [...row.sections, { name: `Section ${row.sections.length + 1}`, kind: "ai", text: "" }] })}
+              onClick={() => {
+                if (row.sections.length >= TEMPLATE_SECTIONS_MAX) return showErrorToast(`A template holds ${TEMPLATE_SECTIONS_MAX} sections.`)
+                onChange({ sections: [...row.sections, { name: `Section ${row.sections.length + 1}`, kind: "ai", text: "" }] })
+              }}
             >
               <PlusIcon className="size-4" />
               Add section

@@ -58,7 +58,7 @@ export function GuestProjectError() {
   return (
     <GuestNotice
       title="You are not signed in to this project"
-      text="Your sign-in from Project lasts 12 hours, or it was for another project. Open the task in Project again and press Open in Promo."
+      text="Your sign-in from Project lasts 12 hours, or it was for another project. Open the task in Project again and click Open in Promo."
     />
   )
 }

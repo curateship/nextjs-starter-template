@@ -142,7 +142,7 @@ export async function queueLinkedinCode(userId: string, accountId: string, code:
     .limit(1)
   if (!account || account.platform !== "linkedin") throw new Refusal("Pick a LinkedIn account first.")
   if (!account.profileId) throw new Refusal("This LinkedIn account has no browser profile. On a phone, type the code into the app through the phone's screen window.")
-  if (!account.linkedinCodeAskedAt) throw new Refusal("LinkedIn is not asking this account for a code, as far as its last look saw. Press Check now on the Accounts dashboard first.")
+  if (!account.linkedinCodeAskedAt) throw new Refusal("LinkedIn is not asking this account for a code, as far as its last look saw. Click Check now on the Accounts dashboard first.")
   const [waiting] = await db
     .select({ id: promoJobs.id })
     .from(promoJobs)
@@ -255,9 +255,9 @@ export async function saveLinkedinSignIn(
         `Content stopped the account${dropped.length ? ` and dropped its ${dropped.length} waiting ${dropped.length === 1 ? "job" : "jobs"}` : ""}.`,
         account.profileId
           ? "Sort it out in the browser window in the Anti Detect dashboard's Profiles, then let it run again from the Accounts dashboard."
-          : "Sort it out through the phone's screen on its rack's page, then let it run again from the Accounts dashboard.",
+          : "Sort it out through the phone's screen on the Anti Detect dashboard's Phones, then let it run again from the Accounts dashboard.",
       ].join(" "),
-      href: "/admin/projects?section=accounts&platform=linkedin",
+      href: `/admin/projects?section=accounts&platform=linkedin&open=${encodeURIComponent(account.id)}`,
     },
     db,
     now
@@ -298,9 +298,9 @@ async function ringForCode(account: { id: string; userId: string; handle: string
       targetId: target,
       message: `${NOTICE_HEADINGS.linkedin_code} ${handleWords("linkedin", account.handle) || "a LinkedIn account"}`,
       detail: account.onPhone
-        ? "LinkedIn emailed a code to the account's address. Type it into the LinkedIn app through the phone's screen on its rack's page."
+        ? "LinkedIn emailed a code to the account's address. Type it into the LinkedIn app through the phone's screen on the Anti Detect dashboard's Phones."
         : "LinkedIn emailed a code to the account's address. Paste it into the box in the account's settings on the Accounts dashboard within 15 minutes.",
-      href: "/admin/projects?section=accounts&platform=linkedin",
+      href: `/admin/projects?section=accounts&platform=linkedin&open=${encodeURIComponent(account.id)}`,
     },
     db,
     now

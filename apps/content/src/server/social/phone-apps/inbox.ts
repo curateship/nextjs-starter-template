@@ -277,8 +277,9 @@ export async function storeInboxReading(
       await remember(account.id, fresh, db, now)
       continue
     }
+    const id = uuid()
     await db.insert(promoInbox).values({
-      id: uuid(),
+      id,
       userId,
       accountId: account.id,
       platform: account.platform,
@@ -300,8 +301,8 @@ export async function storeInboxReading(
         message: `${NOTICE_HEADINGS.new_message} ${name} on ${network}`,
         // Who wrote and what is left out: a conversation is kept only while it
         // is open in Promo, and a notice outlives it.
-        detail: `A new message to ${name}. It is on the Messages dashboard with a suggested answer; nothing is sent until you press Send.`,
-        href: "/admin/projects?section=messages",
+        detail: `A new message to ${name}. It is on the Messages dashboard with a suggested answer; nothing is sent until you click Send.`,
+        href: `/admin/projects?section=messages&open=${id}`,
       },
       db,
       now
@@ -336,9 +337,9 @@ export async function storeInboxReading(
         kind: "new_comment",
         targetId: id,
         message: `${NOTICE_HEADINGS.new_comment} ${name} on ${network}`,
-        detail: `${author}: "${text.slice(0, 200)}". Answer it from the project's ${network} Comments tab; nothing is sent until you press Send.`,
+        detail: `${author}: "${text.slice(0, 200)}". Answer it from the project's ${network} Comments tab; nothing is sent until you click Send.`,
         href: account.projectId
-          ? `/admin/projects/${encodeURIComponent(account.projectId)}?network=${encodeURIComponent(account.platform)}&view=comments`
+          ? `/admin/projects/${encodeURIComponent(account.projectId)}?network=${encodeURIComponent(account.platform)}&view=comments&comment=${id}`
           : "/admin/projects",
       },
       db,
@@ -697,7 +698,7 @@ async function sendOnPhone(
             quote: quote?.text ?? "",
             text,
           })
-    if (!answer.sent) throw new Error("The phone pressed Send but could not see the answer go out. Check the app before sending again.")
+    if (!answer.sent) throw new Error("The phone tapped Send but could not see the answer go out. Check the app before sending again.")
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     await db

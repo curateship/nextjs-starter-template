@@ -8,6 +8,10 @@ acts on a bad reading". Tyler picked this the same day.
 
 ## What rings it
 
+Each notice opens the very thing it is about, named in its link by `&open=`,
+`&comment=` or `&conversation=`, and not only the dashboard it is on. A link
+saved in the bell before 24 Dec 2026 still opens the dashboard alone.
+
 - **A new reply** directly under a sent comment, which the last reading did not
   have: "New reply to your comment on "Which tool do you use?"", with who
   wrote it and what they said. Opens the comment's Replies window.
@@ -17,7 +21,7 @@ acts on a bad reading". Tyler picked this the same day.
   in Filter ([Commenting](commenting.md#old-addresses-and-notices)).
 - **Reddit marking an account suspended**, from the daily health reading:
   "Reddit suspended u/name". Rings once, when it stops the account. Opens the
-  Anti Detect dashboard's Bans.
+  ban on the Anti Detect dashboard's Bans.
 - **A comment, an answer or a post of your own that did not go out**: "Did not
   go out: a comment", with Reddit's reason, and "may already be on Reddit" when
   the browser stopped part-way. A comment's or an answer's opens the Failed
@@ -34,7 +38,7 @@ acts on a bad reading". Tyler picked this the same day.
   in:". Each is raised once and taken out of the bell when the problem ends.
   [A phone's health](phones/phone-health.md) has the rules.
 - **A ban screen on a phone**: "Ban screen: u/name on Pixel 8a in slot 4", with
-  the screen's words. Opens the Anti Detect dashboard's Bans, where the picture is.
+  the screen's words. Opens the ban on the Anti Detect dashboard's Bans, where the picture is.
   [Freezes and ban screens](phones/freezes-and-ban-screens.md).
 - **Two bans of one app in a day** (Bans task, part 11): "Two Instagram bans
   in a day. Every Instagram account is paused." Opens the Anti Detect
@@ -59,12 +63,12 @@ acts on a bad reading". Tyler picked this the same day.
   [The self-test and app updates](phones/self-test-and-app-updates.md).
 - **An Instagram or TikTok account shadowbanned**, from the daily reading of
   the app's Account status page: "Shadowbanned: @name on Instagram", once,
-  gone when a reading says it is over. Opens the Projects dashboard's Accounts filtered
-  to that network.
+  gone when a reading says it is over. Opens that account on the Projects
+  dashboard's Accounts.
 - **A message or a comment a phone read**: "New message for @name on
-  Instagram", which opens the Projects dashboard's Messages, and "New comment on a post
-  by @name on TikTok", which opens the project's Comments tab for that
-  network. A YouTube channel's comments ring the same notice, whether its
+  Instagram", which opens that conversation on the Projects dashboard's
+  Messages, and "New comment on a post by @name on TikTok", which opens that
+  comment on the project's Comments tab for that network. A YouTube channel's comments ring the same notice, whether its
   phone or its daily reading in a browser found them. Nothing is sent until a
   person presses Send.
 - **A YouTube upload that did not go out**: "Did not go out: a YouTube
@@ -112,6 +116,15 @@ acts on a bad reading". Tyler picked this the same day.
   comment, or a connection opens its list in LinkedIn's lists from the Commenting block, with its
   project in Filter; a post of your own opens LinkedIn on the project's page; an account's notice
   opens the Projects dashboard's Accounts or Settings → Behaviour.
+- **Signed out or locked:** when a search account on X or LinkedIn is signed
+  out, locked or asked for a code, its notice opens the browser profile it runs
+  in, on the Anti Detect dashboard's Profiles, because that is where a person
+  signs it in again. The other reasons still open Settings → Behaviour.
+- **An emailed code that did not work** on LinkedIn opens that account.
+- **A delete or an edit of your own post or article that failed** opens your
+  Posts or Articles, not the comments you sent.
+- **An Instagram outlier** opens beside the list its post is on: Reels,
+  Carousels or Photos.
 - **A Wi-Fi phone showing the wrong address**: "Wrong address showing: Pixel
   8a in slot 4", with the address apps saw. Every job on it is refused until
   a check finds its proxy's address, and the notice goes then. Opens the phone.

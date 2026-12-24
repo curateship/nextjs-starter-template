@@ -350,10 +350,10 @@ function RecipeSection({
   const sound = previewSound(tracks, recipe)
   const rows: [string, string][] = [
     // The Settings card's names (clip-preview-settings.tsx), so each row can be found there.
-    ["Crossfade", recipe.crossfadeMs ? `${recipe.crossfadeMs / 1000} s` : "None"],
+    ["Crossfade", recipe.crossfadeMs ? `${recipe.crossfadeMs / 1000}s` : "None"],
     ["Sound", PREVIEW_SOUND_LABELS[sound]],
     ["Words over the preview", recipe.text ? `“${recipe.words}”` : "None"],
-    ["Fade into the video", recipe.fadeInMs ? `${recipe.fadeInMs / 1000} s` : "None"],
+    ["Fade into the video", recipe.fadeInMs ? `${recipe.fadeInMs / 1000}s` : "None"],
     ["Slow zoom on each clip", recipe.zoom ? "On" : "Off"],
   ]
   return (
@@ -439,7 +439,7 @@ function PreviewList({
       }
     >
       {preview.pieces.length || preview.stray.length ? null : (
-        <p className={cn("py-3 text-sm text-muted-foreground", OUTLINED_CARD_X)}>Move the playhead to a moment and press Add clip or P.</p>
+        <p className={cn("py-3 text-sm text-muted-foreground", OUTLINED_CARD_X)}>Move the playhead to a moment and click Add clip or press P.</p>
       )}
       {preview.pieces.length ? (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
@@ -464,7 +464,7 @@ function PreviewList({
       {preview.stray.length ? (
         <div className={cn(preview.pieces.length > 0 && "border-t")}>
           <p className={cn("py-3 text-sm text-muted-foreground", OUTLINED_CARD_X)}>
-            Out of place: moved away from the start by hand. Drag it back on the timeline, or press × to take it out.
+            Out of place: moved away from the start by hand. Drag it back on the timeline, or click × to take it out.
           </p>
           <ul className="divide-y border-t">
             {preview.stray.map((part) => (
@@ -532,7 +532,7 @@ function PreviewRow({
             {from === null ? `From ${formatClock(part.clip.trimStartMs)} in its file` : `From ${formatClock(from)}`}
           </span>
           <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-            {(part.clip.durationMs / 1000).toFixed(1)} s
+            {(part.clip.durationMs / 1000).toFixed(1)}s
             {warned ? <TriangleAlertIcon className="size-3.5 text-(--warn)" aria-label="Has a warning below" /> : null}
           </span>
         </span>

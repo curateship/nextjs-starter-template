@@ -573,6 +573,21 @@ export async function lastFailedProfileJob(
   return row.lastError
 }
 
+/**
+ * Why each profile's newest job of this kind failed, by profile, read in one
+ * go for a list. A profile whose newest one worked, or that never had one, is
+ * not in it.
+ */
+export async function failedByProfile(userId: string, kind: JobKind, db: CustomShellDb = defaultDb): Promise<Map<string, string>> {
+  const profileId = sql<string>`${promoJobs.payload}->>'profileId'`
+  const rows = await db
+    .selectDistinctOn([profileId], { profileId, status: promoJobs.status, lastError: promoJobs.lastError })
+    .from(promoJobs)
+    .where(and(eq(promoJobs.userId, userId), eq(promoJobs.kind, kind)))
+    .orderBy(profileId, desc(promoJobs.createdAt))
+  return new Map(rows.filter((row) => row.status === "failed" && row.lastError).map((row) => [row.profileId, row.lastError]))
+}
+
 export type LastBackupJob = {
   kind: "backup" | "restore"
   status: string

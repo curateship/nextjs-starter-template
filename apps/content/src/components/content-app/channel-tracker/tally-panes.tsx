@@ -14,7 +14,7 @@ import {
 import { pinRowButton } from "@/components/content-app/pin-button"
 import { PinnedMark } from "@/components/content-app/pinned-mark"
 import { usePinMenu } from "@/components/content-app/use-pin-menu"
-import { dollarsText, effortPill, postedWords, RatingBadge, SideMoney, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
+import { dollarsText, effortPill, NO_CPM_LINE, postedWords, RatingBadge, SideMoney, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
 import { VideoCard, VideoRowPicture } from "@/components/content-app/channel-tracker/video-card"
 import { useVideoPopup, watchRowButton } from "@/components/content-app/channel-tracker/video-player"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
@@ -29,7 +29,6 @@ import type { TallyRun, TallyView } from "@/lib/api/content-app/channel-tracker"
 import {
   averageViews,
   bestDay,
-  BEST_DAY_MIN_VIDEOS,
   kindTotals,
   lengthBands,
   lengthWords,
@@ -174,7 +173,7 @@ export function ChannelSummary({
       </PanelCard>
       <PanelCard icon={<DollarSignIcon />} storageId="channel-tally-money" title="Earned" meta={total === null ? undefined : dollarsText(total)}>
         {total === null ? (
-          <p className="text-sm text-muted-foreground">Type a CPM for long videos or Shorts in the ⋮, under Money, to see what the channel made.</p>
+          <p className="text-sm text-muted-foreground">{NO_CPM_LINE}</p>
         ) : (
           <div className="grid gap-2">
             <DetailRows>
@@ -223,7 +222,7 @@ export function ChannelSummary({
               <DetailRow
                 key={kind}
                 label={VIDEO_KIND_LABELS[kind]}
-                value={best ? `${best.day}, ${formatCount(best.averageViews)} views` : `Needs ${BEST_DAY_MIN_VIDEOS}+`}
+                value={best ? `${best.day}, ${formatCount(best.averageViews)} views` : "Too few videos to say"}
               />
             )
           })}
@@ -883,7 +882,7 @@ export function RunsPane({ tally, olderId }: { tally: TallyView; olderId: string
             <p className="text-sm text-muted-foreground">{notReadLine(tally)}</p>
           ) : !older ? (
             <p className="text-sm text-muted-foreground">
-              {tally.saved ? "There is one run so far. Saved tallies run again every week, or press Run again." : "There is one run so far. Save the tally and it runs again every week."}
+              {tally.saved ? "There is one run so far. Saved tallies run again every week, or click Run again." : "There is one run so far. Save the tally and it runs again every week."}
             </p>
           ) : lines.length ? (
             <ul className="grid gap-0.5 text-sm">

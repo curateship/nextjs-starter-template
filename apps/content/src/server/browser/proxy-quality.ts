@@ -269,7 +269,7 @@ async function ringQualityDrop(row: ProxyRow, grade: ProxyGrade | null, lines: Q
       kind: "proxy_quality",
       targetId: row.id,
       message: `${NOTICE_HEADINGS.proxy_quality} ${name}`,
-      detail: `${grade === "bad" ? `The proxy ${name} is now graded Bad, so its accounts' jobs wait until you replace it or press Release. ` : ""}${lines.map((line) => `${line.label}: ${line.text}`).join(" ")}`,
+      detail: `${grade === "bad" ? `The proxy ${name} is now graded Bad, so its accounts' jobs wait until you replace it or click Release. ` : ""}${lines.map((line) => `${line.label}: ${line.text}`).join(" ")}`,
       href: `/admin/anti-detect?section=proxies&open=${encodeURIComponent(row.id)}`,
     },
     db,

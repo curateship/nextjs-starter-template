@@ -4,6 +4,7 @@ import {
   loadVideoExports,
   type RenderJobSummary,
 } from "@/lib/api/video/exports"
+import { exportsChanged, useExportsChanged } from "@/components/video-editor/exports-changed"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 /** How often the editor asks how the renders are getting on. */
@@ -35,9 +36,6 @@ export function useProjectExports(videoId: string) {
       .then((loaded) => {
         if (!active) return
         failing.current = false
-        previousStatus.current = new Map(
-          loaded.map((job) => [job.id, job.status])
-        )
         setJobs(loaded)
       })
       .catch(() => {
@@ -52,6 +50,8 @@ export function useProjectExports(videoId: string) {
       active = false
     }
   }, [videoId, loads])
+
+  useExportsChanged(videoId, () => setLoads((count) => count + 1))
 
   const running = jobs.some(isExportActive)
   React.useEffect(() => {
@@ -82,9 +82,11 @@ export function useProjectExports(videoId: string) {
     const previous = previousStatus.current
     previousStatus.current = new Map(jobs.map((job) => [job.id, job.status]))
     const several = jobs.length > 1
+    let finished = false
     for (const job of jobs) {
       const before = previous.get(job.id)
       if (!before || before === job.status) continue
+      if (job.status === "ready") finished = true
       if (job.status === "error") {
         const message = job.error_message ?? "The export could not be made."
         showErrorToast(
@@ -92,7 +94,9 @@ export function useProjectExports(videoId: string) {
         )
       }
     }
-  }, [jobs])
+    // The Subtitles panel's "clips changed since the last export" goes by the newest finished one.
+    if (finished) exportsChanged(videoId)
+  }, [jobs, videoId])
 
   return { jobs, setJobs, running }
 }

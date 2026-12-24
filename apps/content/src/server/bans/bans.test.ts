@@ -49,7 +49,7 @@ import { loadBans, projectBanCounts, sellerLines } from "./dashboard"
 import { accountHistory, phoneTenancies } from "./history"
 import { finishBanLook, queueBanLooks } from "./look"
 import { answerScreen, learnedPhrases, unknownScreens } from "./phrases"
-import { recordBan, releaseBrake } from "./record"
+import { banHref, recordBan, releaseBrake } from "./record"
 import { atRiskSigns, placeBanCheck, slowReason } from "./rules"
 import { promoBans, promoPhoneTenancies } from "./schema"
 import { refuseImportantFirstInSubreddit } from "./throwaway-first"
@@ -647,6 +647,17 @@ describe("bans", () => {
         spy.mockRestore()
       }
       expect((await bansOf(accountId)).map((row) => row.kind)).toEqual(["suspended_reading"])
+    })
+
+    it("opens the new ban from its notice, and the plain list when a ban was open already", async () => {
+      const { stopForBanPage } = await import("./browser")
+      const { promoNotices } = await import("@/server/social/schema")
+      const { A1 } = await plugIn(T0, "A1")
+      const accountId = await account(A1, "reddit", "fresh")
+      await stopForBanPage({ id: accountId, userId }, "This account has been suspended", db, T0)
+      const [ban] = await bansOf(accountId)
+      expect((await db.select().from(promoNotices)).map((row) => row.href)).toContain(`/admin/anti-detect?section=bans&open=${ban.id}`)
+      expect(banHref(null)).toBe("/admin/anti-detect?section=bans")
     })
   })
 

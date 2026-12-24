@@ -838,12 +838,12 @@ export function RedditModule({
         }
       }}
       onCancelWaiting={async (findId: string) => {
-        try {
-          await cancelComment(findId)
-        } catch (error) {
+        const back = await cancelComment(findId).catch((error: unknown) => {
           showErrorToast(getPostErrorMessage(error))
-        }
+          return null
+        })
         await afterQueueing()
+        return back
       }}
       onSkip={async (findId: string) => {
         try {

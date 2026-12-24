@@ -158,7 +158,7 @@ export function ExtraRecord({
                 fit="contain"
                 disabled={drawing}
                 className="max-w-48"
-                hint="Pick one from Media, or press Draw with AI to make one from the description."
+                hint="Pick one from Media, or click Draw with AI to make one from the description."
               />
             </div>
           </PanelCard>

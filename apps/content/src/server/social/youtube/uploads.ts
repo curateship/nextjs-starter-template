@@ -155,8 +155,8 @@ export async function refuseYoutubeChannel(userId: string, account: AccountRow, 
   if (!account.handle) {
     throw new Refusal(
       account.phoneId
-        ? "YouTube has not been read signed in on this channel's phone yet. Sign in through the phone's screen on its rack's page, then press Check now on the Accounts dashboard."
-        : "YouTube has not been read signed in in this channel's browser yet. Sign in in the browser window in the Anti Detect dashboard's Profiles, then press Check now on the Accounts dashboard."
+        ? "YouTube has not been read signed in on this channel's phone yet. Sign in through the phone's screen on the Anti Detect dashboard's Phones, then click Check now on the Accounts dashboard."
+        : "YouTube has not been read signed in in this channel's browser yet. Sign in in the browser window in the Anti Detect dashboard's Profiles, then click Check now on the Accounts dashboard."
     )
   }
   if (!account.phoneId) return

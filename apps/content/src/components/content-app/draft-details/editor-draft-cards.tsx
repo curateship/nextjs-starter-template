@@ -193,6 +193,7 @@ export function EditorDraftMenu({ onAnotherLanguage }: { onAnotherLanguage?: () 
         if (back && !back.noProject) void navigate({ to: "/admin/projects/$projectId", params: { projectId: back.id } })
         else void navigate({ to: "/admin/video-editor/$projectId", params: { projectId }, search: { video: undefined } })
       }}
+      toBin={finished && back !== null && !back.noProject}
       onMakeThumbnail={() =>
         void saveNow().then(() => navigate({ to: "/admin/thumbnails/$projectId", params: { projectId }, search: { video: videoId } }))
       }

@@ -314,7 +314,7 @@ async function ringNewOutliers(tally: ContentIgTallyRow, freshCodes: string[], d
       targetId: `${tally.id}:${best.code}`,
       message: `${NOTICE_HEADINGS[kind]}${tally.handle}${more ? ` and ${more} more` : ""}`,
       detail: `"${postTitle(best.caption, best.kind, tally.network)}" is at ${timesText(times.get(best.code) ?? 0)} for @${tally.handle}. Open it in ${TRACKER_WORDS[tally.network].tool}.`,
-      href: `/admin/projects?tool=${tally.network === "tiktok" ? "tiktok-account" : "ig-account"}&tally=${encodeURIComponent(tally.id)}&open=${encodeURIComponent(best.code)}`,
+      href: `/admin/projects?tool=${tally.network === "tiktok" ? "tiktok-account" : "ig-account"}&tally=${encodeURIComponent(tally.id)}&open=${encodeURIComponent(best.code)}${best.kind === "reel" ? "" : `&form=${best.kind}`}`,
     },
     db,
     at

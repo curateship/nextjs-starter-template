@@ -1,5 +1,5 @@
 import * as React from "react"
-import { FilmIcon, Loader2Icon, MegaphoneIcon, TypeIcon } from "lucide-react"
+import { FilmIcon, MegaphoneIcon, TypeIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -9,6 +9,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { getAdsErrorMessage, loadAdsShelf, type ShelfAd } from "@/lib/api/video/ads"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -59,10 +60,7 @@ export function AdSlideMenu({
       <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel>Goes in as the last slide</DropdownMenuLabel>
         {loading ? (
-          <div className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" />
-            Loading your ads
-          </div>
+          <LoadingRow label="Reading your ads" />
         ) : ads?.length ? (
           ads.map((ad) => (
             <DropdownMenuItem key={ad.id} onSelect={() => onPick(ad)}>

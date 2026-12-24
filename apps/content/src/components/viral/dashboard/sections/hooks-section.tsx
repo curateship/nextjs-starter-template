@@ -3,6 +3,7 @@ import { FilmIcon, QuoteIcon } from "lucide-react"
 
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { ListHeader } from "@/components/content-app/list-header"
+import { NoMatches } from "@/components/content-app/no-matches"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -15,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TableCell } from "@/components/ui/table"
 import { CoverImage } from "@/components/viral/cover-image"
 import type { ViralLoaded } from "@/components/viral/dashboard/load-section"
-import { NoMatches, useOpenFirstRow, type SectionProps } from "@/components/viral/dashboard/section-parts"
+import { useOpenFirstRow, type SectionProps } from "@/components/viral/dashboard/section-parts"
 import { LibraryHookPanel } from "@/components/viral/library-hook-panel"
 import { NewHookDropdown } from "@/components/viral/library-own-hook"
 import type { SavedView } from "@/lib/api/saved-views"
@@ -240,7 +241,7 @@ export function HooksSection({ data, search, frame, tabs }: SectionProps<Data>) 
         actions={false}
         empty={
           shown.length ? null : !hooks.length ? (
-            "Press Analyse with AI on a project's videos, and their hooks gather here. Press New hook to add one you heard."
+            "Click Analyse with AI on a project's videos, and their hooks gather here. Click New hook to add one you heard."
           ) : (
             <NoMatches words={search.q ?? ""} noun="hooks" onClear={() => setSearch({ q: undefined, tag: undefined, type: undefined })} />
           )
@@ -306,7 +307,7 @@ export function HooksSection({ data, search, frame, tabs }: SectionProps<Data>) 
           }}
         />
       ) : (
-        <EmptyRecord title="Hook" icon={<QuoteIcon aria-hidden />} line="Analyse a video, or press New hook, and it opens here." hideLabel="Hide the hook" />
+        <EmptyRecord title="Hook" icon={<QuoteIcon aria-hidden />} line="Analyse a video, or click New hook, and it opens here." hideLabel="Hide the hook" />
       ),
     },
     windows: <SaveViewDialog open={savingView} here={viewsHere} filters={currentView as SavedViewValues} onClose={() => setSavingView(false)} />,

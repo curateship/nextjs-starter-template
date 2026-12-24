@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/social/hint"
 import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
 import { EmptyLine, EmptyLineButton, InView } from "@/components/content-app/empty-line"
+import { NoMatches } from "@/components/content-app/no-matches"
 
 /** How often the lists are read again while a post's check is on its way. */
 const CHECK_POLL_MS = 2_000
@@ -476,10 +477,10 @@ function RedditPostsMiddle({
           actions
           empty={
             posts.length ? null : needle ? (
-              "No posts match that search."
+              <NoMatches words={q} noun="posts" onClear={() => setQ("")} />
             ) : (
               <InView>
-                <EmptyLine line="No posts of your own yet. Press New post to write one." action={<EmptyLineButton label="New post" onClick={onNewPost} />} />
+                <EmptyLine line="No posts of your own yet. Click New post to write one." action={<EmptyLineButton label="New post" onClick={onNewPost} />} />
               </InView>
             )
           }
@@ -535,7 +536,7 @@ function RedditPostsMiddle({
               ? { noun: "failures", disabled: ids.length === 0, checked: selection.selectAllState(ids), onToggle: () => selection.toggleVisible(ids) }
               : null
           }
-          empty={failures.length ? null : needle ? "No failures match that search." : "Nothing failed. Every post you pressed went out."}
+          empty={failures.length ? null : needle ? <NoMatches words={q} noun="failures" onClear={() => setQ("")} /> : "Nothing failed. Every post you sent went out."}
         >
           {failures.map((row) => (
             <CrmTableRow

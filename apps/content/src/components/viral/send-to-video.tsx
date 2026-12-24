@@ -204,7 +204,9 @@ export function SendToVideoButton({
         ) : picker.state === "loading" ? (
           <LoadingRow label="Reading the projects" />
         ) : picker.state === "failed" ? (
-          <p className="max-w-72 px-2.5 py-2 text-muted-foreground">{picker.error}</p>
+          <div className="max-w-72 p-2">
+            <ErrorRow message={picker.error} onRetry={load} />
+          </div>
         ) : projects.length ? (
           projects.map((project) => (
             <MenuAction

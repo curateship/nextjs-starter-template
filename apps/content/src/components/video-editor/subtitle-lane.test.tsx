@@ -8,7 +8,7 @@ import { createEditorStore, createInitialEditorState, EditorContext } from "@/co
 import { SubtitlesUiContext, useSubtitlesUiValue } from "@/components/video-editor/subtitles-ui"
 import { SubtitleLane } from "@/components/video-editor/timeline-subtitle-lane"
 import { PlaybackClock } from "@/lib/video/playback-clock"
-import { createEmptyTimeline } from "@/lib/video/timeline-schema"
+import { createEmptyTimeline, type ProjectTimeline } from "@/lib/video/timeline-schema"
 import type { Subtitle } from "@/lib/video/subtitles"
 
 /**
@@ -19,6 +19,11 @@ import type { Subtitle } from "@/lib/video/subtitles"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
   window.HTMLElement.prototype.setPointerCapture ??= () => undefined
   window.HTMLElement.prototype.releasePointerCapture ??= () => undefined
 })
@@ -38,8 +43,9 @@ function Ui({ children }: { children: React.ReactNode }) {
   return <SubtitlesUiContext.Provider value={value}>{children}</SubtitlesUiContext.Provider>
 }
 
-async function mount(subtitles: Subtitle[]) {
-  const store = createEditorStore(createInitialEditorState({ ...createEmptyTimeline(), subtitles }), "Test video")
+async function mount(subtitles: Subtitle[], tracks?: ProjectTimeline["tracks"]) {
+  const empty = createEmptyTimeline()
+  const store = createEditorStore(createInitialEditorState({ ...empty, tracks: tracks ?? empty.tracks, subtitles }), "Test video")
   const clock = new PlaybackClock()
   clock.setDuration(60_000)
   const runtime = {
@@ -107,5 +113,44 @@ describe("the subtitle lane's words", () => {
     expect(store.getSnapshot().state.subtitles).toMatchObject([{ id: "a", startMs: 12_000, endMs: 12_500 }])
     await act(async () => store.dispatch({ type: "UNDO" }))
     expect(store.getSnapshot().state.subtitles).toMatchObject([{ id: "a", startMs: 10_000, endMs: 10_500 }])
+  })
+})
+
+describe("a subtitle block and the clip picked before it", () => {
+  const clip = { id: "clip-1", kind: "video" as const, name: "Walk.mp4", mediaId: "m", startMs: 0, durationMs: 30_000, trimStartMs: 0 }
+  const lane = [{ id: "lane", muted: false, clips: [clip] }]
+  const block = () => document.querySelector('[data-subtitle-block="a"]') as HTMLElement
+
+  it("lets go of the clip on a click, so Delete has no clip to delete", async () => {
+    const store = await mount([{ id: "a", startMs: 1_000, endMs: 3_000, text: "Hi" }], lane)
+    await act(async () => store.dispatch({ type: "SELECT_CLIP", clipId: "clip-1" }))
+    await act(async () => {
+      press(block(), "pointerdown", 60)
+      press(block(), "pointerup", 60)
+    })
+    expect(store.getSnapshot().state.selectedClipIds).toEqual([])
+    expect(store.getSnapshot().state.selectedClipId).toBeNull()
+  })
+
+  it("goes back on Escape mid-drag, saves nothing and keeps the clip picked", async () => {
+    const store = await mount([{ id: "a", startMs: 1_000, endMs: 3_000, text: "Hi" }], lane)
+    await act(async () => store.dispatch({ type: "SELECT_CLIP", clipId: "clip-1" }))
+    const reachedEditor: string[] = []
+    const editor = (event: KeyboardEvent) => reachedEditor.push(event.key)
+    window.addEventListener("keydown", editor)
+    await act(async () => {
+      press(block(), "pointerdown", 60)
+      press(block(), "pointermove", 260)
+    })
+    await act(async () => block().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
+    await act(async () => press(block(), "pointerup", 260))
+    expect(store.getSnapshot().state.subtitles).toMatchObject([{ startMs: 1_000, endMs: 3_000 }])
+    expect(store.getSnapshot().state.past).toHaveLength(0)
+    expect(store.getSnapshot().state.selectedClipIds).toEqual(["clip-1"])
+    expect(reachedEditor).toEqual([])
+    // The drag is over, so the next Escape is the editor's again.
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+    expect(reachedEditor).toEqual(["Escape"])
+    window.removeEventListener("keydown", editor)
   })
 })

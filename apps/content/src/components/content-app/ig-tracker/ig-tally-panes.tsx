@@ -50,6 +50,7 @@ import {
   engagementText,
   followerChange,
   followerForecast,
+  followerPaceText,
   followerWarning,
   hourText,
   engagementOf,
@@ -218,12 +219,16 @@ export function AccountSummary({
                 ? `${milestoneText(forecast.target)} by ${new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(forecast.on))}`
                 : forecast.state === "not-growing"
                   ? "Not growing"
+                  : forecast.state === "barely"
+                    ? "Barely growing"
                   : "Needs two runs a day apart"
             }
           />
         </DetailRows>
         {forecast.state === "growing" ? (
-          <DetailNote>At this pace, {Math.round(forecast.perDay).toLocaleString("en-US")} followers a day over the last runs. One viral week throws it off.</DetailNote>
+          <DetailNote>At this pace, {followerPaceText(forecast.perDay)} over the last runs. One viral week throws it off.</DetailNote>
+        ) : forecast.state === "barely" ? (
+          <DetailNote>It gains {followerPaceText(forecast.perDay)} over the last runs, so the next round number is more than five years off.</DetailNote>
         ) : null}
       </PanelCard>
       {/* No note in the heading: it said Last posted again, and was cut by 2px at 1280 (polish batch 10). */}
@@ -807,7 +812,7 @@ export function IgRunsPane({ tally, olderId }: { tally: IgTallyView; olderId: st
   const newestFirst = [...tally.runs].reverse()
   const newest = newestFirst[0]
   const older = newestFirst.find((run) => run.id === olderId && run.id !== newest?.id) ?? newestFirst[1]
-  const lines = newest && older ? runChanges(older, newest, formatCount) : []
+  const lines = newest && older ? runChanges(older, newest, formatCount, tally.network) : []
   const chart = tally.runs.filter((run) => run.followers !== null).map((run) => ({ label: formatShortDay(run.ranAt), followers: run.followers }))
   const config: ChartConfig = { followers: { label: "Followers", color: seriesColour(0) } }
   return (
@@ -819,7 +824,7 @@ export function IgRunsPane({ tally, olderId }: { tally: IgTallyView; olderId: st
             <p className="text-sm text-muted-foreground">{notReadLine(tally)}</p>
           ) : !older ? (
             <p className="text-sm text-muted-foreground">
-              {tally.saved ? "There is one run so far. Saved tallies run again every week, or press Run again." : "There is one run so far. Save the tally and it runs again every week."}
+              {tally.saved ? "There is one run so far. Saved tallies run again every week, or click Run again." : "There is one run so far. Save the tally and it runs again every week."}
             </p>
           ) : lines.length ? (
             <ul className="grid gap-0.5 text-sm">

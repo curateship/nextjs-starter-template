@@ -667,7 +667,7 @@ export function XIncomingAnswer({
               disabled={busy !== null}
               onClick={async () => {
                 if (!text.trim()) {
-                  showErrorToast("Write the answer first, or press Write with AI.")
+                  showErrorToast("Write the answer first, or click Write with AI.")
                   return
                 }
                 setBusy("send")

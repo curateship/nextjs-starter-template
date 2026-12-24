@@ -94,7 +94,8 @@ Timestamps section, since timestamps are typed.
   up to 6,000 characters. It never writes a recording down, so that costs
   nothing.
 - **Nothing to read:** pressed on a video with no subtitles and no recording
-  written down, it says what is missing and spends nothing.
+  written down, it says to write one down in Tools, under Transcript, and
+  spends nothing.
 - **The price** is the saved writer's, for the words sent and about 400 tokens
   a section back ([price-before-you-press.md](price-before-you-press.md)). The
   call goes on the meter as `video_description`, counts on the video's spend

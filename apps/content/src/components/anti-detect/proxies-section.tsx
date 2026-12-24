@@ -40,7 +40,7 @@ import {
 } from "@/lib/api/browser/proxies"
 import { fullCheckFailedWords, fullCheckSummary, GRADE_RANK, GRADE_WORDS, hasSellerNote, sellerNote } from "@/lib/browser/proxy-quality"
 import { appName } from "@/lib/bans/options"
-import { addressWords, namesList, PROXY_KIND_LABELS, renewalText } from "@/lib/browser/wording"
+import { addressWords, PROXY_KIND_LABELS, proxyDeleteWords, proxyUsersText, renewalText } from "@/lib/browser/wording"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useSyncedDraft } from "@/lib/hooks/use-synced-draft"
@@ -73,7 +73,7 @@ function compare(a: ProxyView, b: ProxyView, column: Column): number {
     case "grade":
       return (a.grade ? GRADE_RANK[a.grade] : 1.5) - (b.grade ? GRADE_RANK[b.grade] : 1.5)
     case "usedBy":
-      return a.usedBy.length - b.usedBy.length
+      return a.usedBy.length + a.usedByPhones.length - (b.usedBy.length + b.usedByPhones.length)
     case "address":
       return a.addresses.changesToday - b.addresses.changesToday
     // Soonest renewal first when sorting up, then by cost; unset last.
@@ -180,7 +180,7 @@ export function ProxiesSection({
           !needle ||
           proxy.label.toLowerCase().includes(needle) ||
           proxy.host.toLowerCase().includes(needle) ||
-          proxy.usedBy.some((user) => user.name.toLowerCase().includes(needle))
+          [...proxy.usedBy, ...proxy.usedByPhones].some((user) => user.name.toLowerCase().includes(needle))
       )
       .sort((a, b) => sign * compare(a, b, sort) || (a.label || a.host).localeCompare(b.label || b.host))
   }, [direction, proxies, q, reach, search.country, search.grade, search.proxyKind, search.proxySeller, search.test, sort])
@@ -343,6 +343,7 @@ export function ProxiesSection({
   ]
 
   const losing = Array.from(new Set(deleteTargets.flatMap((proxy) => proxy.usedBy.map((user) => user.name))))
+  const losingPhones = Array.from(new Set(deleteTargets.flatMap((proxy) => proxy.usedByPhones.map((phone) => phone.name))))
   const filterCount = [search.test, search.proxyKind, search.grade, search.proxySeller, search.country].filter(Boolean).length
   const sellers = [...new Set(proxies.map((proxy) => proxy.seller).filter(Boolean))].sort()
   const countries = [...new Set(proxies.map(countryOf).filter(Boolean))].sort()
@@ -585,15 +586,9 @@ export function ProxiesSection({
               </TableCell>
               <TableCell column="meta" className="hidden max-w-48 text-sm md:hidden @2xl:table-cell">
                 <span className="block truncate">
-                  {/* One profile by its name, more as a count, as the Overview says it; the names are in the panel's
+                  {/* One profile or phone by its name, more as a count, as the Overview says it; the names are in the panel's
                       Used by card. "Sample profile 1, Sample profile 2 and 1 more" was cut by 145px (polish batch 13). */}
-                  {proxy.usedBy.length === 1 ? (
-                    proxy.usedBy[0].name
-                  ) : proxy.usedBy.length ? (
-                    `${proxy.usedBy.length} profiles`
-                  ) : (
-                    <span className="text-muted-foreground">None</span>
-                  )}
+                  {proxyUsersText(proxy) || <span className="text-muted-foreground">None</span>}
                 </span>
               </TableCell>
               <TableCell column="meta" className="hidden max-w-56 text-xs text-muted-foreground md:hidden @5xl:table-cell">
@@ -660,11 +655,7 @@ export function ProxiesSection({
             if (!next) setDeleteTargets([])
           }}
           title={deleteTargets.length === 1 ? `Delete ${deleteTargets[0].label || deleteTargets[0].host}?` : `Delete ${deleteTargets.length} proxies?`}
-          description={
-            losing.length
-              ? `${namesList(losing)} ${losing.length === 1 ? "uses" : "use"} ${deleteTargets.length === 1 ? "it" : "them"}, and will go out from this computer's own address until given another proxy. An open browser keeps the old proxy until it is closed.`
-              : "No browser profile uses them, so nothing else changes."
-          }
+          description={proxyDeleteWords(losing, losingPhones, deleteTargets.length > 1)}
           confirmLabel={deleteTargets.length === 1 ? "Delete proxy" : "Delete proxies"}
           loading={deleting}
           onConfirm={() => void remove(deleteTargets)}

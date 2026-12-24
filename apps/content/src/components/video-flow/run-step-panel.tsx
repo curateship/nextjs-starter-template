@@ -34,7 +34,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Hint } from "@/components/video-assets/hint"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { listActors } from "@/lib/api/video/actors"
+import { getActorErrorMessage, listActors } from "@/lib/api/video/actors"
 import { loadVoices } from "@/lib/api/video/ai-tools"
 import {
   approveFlowStep,
@@ -183,7 +183,7 @@ export function RunStepPanel({ run, step, index, count, draftFor, onDraft, ideas
         busy={busy}
         what={kind === "ai-clip" ? "clip" : "picture"}
         priceCents={step.estimateCents}
-        onSend={(words) => doing(() => changeFlowStep(step.id, words))}
+        onSend={(words) => act(async () => onRun(await changeFlowStep(step.id, words), false))}
       />
     ) : null
 
@@ -260,7 +260,7 @@ export function RunStepPanel({ run, step, index, count, draftFor, onDraft, ideas
         >
           <p className="text-sm leading-relaxed whitespace-pre-wrap">{step.output?.text ?? step.output?.summary ?? "Nothing planned."}</p>
           {priced ? null : (
-            <p className="text-xs text-muted-foreground">Nothing is paid for until you press OK. Make it again asks the AI for a new plan.</p>
+            <p className="text-xs text-muted-foreground">Nothing is paid for until you click OK. Make it again asks the AI for a new plan.</p>
           )}
         </PanelCard>
         {promptCard}
@@ -414,20 +414,21 @@ function ChangeBox({
   busy: boolean
   what: "picture" | "clip"
   priceCents: number | null
-  onSend: (words: string) => void
+  /** Answers whether it was sent. */
+  onSend: (words: string) => Promise<boolean>
 }) {
   const label = `Change the ${what}`
   const [words, setWords, forgetWords] = useKept(keptKey("flow-change", useKeptOwner(), stepId), "", isString)
   // The arrow is never greyed while it waits for words: an empty press says what is missing (Polish/14 Part 30).
-  const send = () => {
+  const send = async () => {
     const typed = words.trim()
     if (busy) return
     if (!typed) {
       showErrorToast(`Type what to change in the ${what} first.`)
       return
     }
-    onSend(typed)
-    forgetWords()
+    // A refused send leaves the words where they were typed.
+    if (await onSend(typed)) forgetWords()
   }
   return (
     <div className="grid gap-1.5">
@@ -447,7 +448,7 @@ function ChangeBox({
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault()
-              send()
+              void send()
             }
           }}
         />
@@ -459,7 +460,7 @@ function ChangeBox({
               aria-label={label}
               className="absolute right-2 bottom-2"
               disabled={busy}
-              onClick={send}
+              onClick={() => void send()}
             >
               {busy ? <Loader2Icon className="animate-spin" /> : <ArrowUpIcon />}
             </Button>
@@ -744,6 +745,7 @@ const NONE = "none"
 /** One of your actors, one voice, or both. */
 function PickActorVoiceField({ label, value, onChange }: { label: string; value: FlowStepInput; onChange: (input: FlowStepInput) => void }) {
   const [actors, setActors] = React.useState<{ id: string; name: string }[] | null>(null)
+  const [actorError, setActorError] = React.useState<string | null>(null)
   const [voices, setVoices] = React.useState<{ id: string; name: string }[] | null>(null)
   const [voiceError, setVoiceError] = React.useState<string | null>(null)
   React.useEffect(() => {
@@ -752,8 +754,10 @@ function PickActorVoiceField({ label, value, onChange }: { label: string; value:
       .then((read) => {
         if (live) setActors(read.actors.map((actor) => ({ id: actor.id, name: actor.name })))
       })
-      .catch(() => {
-        if (live) setActors([])
+      .catch((error: unknown) => {
+        if (!live) return
+        setActors([])
+        setActorError(getActorErrorMessage(error))
       })
     loadVoices()
       .then((read) => {
@@ -785,6 +789,7 @@ function PickActorVoiceField({ label, value, onChange }: { label: string; value:
             ))}
           </SelectContent>
         </Select>
+        {actorError ? <p className="text-xs text-destructive">{actorError}</p> : null}
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor={`flow-voice-${label}`}>Voice</FieldLabel>

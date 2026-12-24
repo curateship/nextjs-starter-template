@@ -107,7 +107,7 @@ export function RetentionChart({
             axisLine={false}
             tickLine={false}
             tick={{ fontSize: 10 }}
-            tickFormatter={(seconds: number) => `${Math.round(seconds)} s`}
+            tickFormatter={(seconds: number) => `${Math.round(seconds)}s`}
             dy={6}
           />
           <YAxis

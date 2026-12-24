@@ -29,6 +29,7 @@ import { accountAgeText, whenText } from "@/lib/social/wording"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 import { IgBehaviourCard } from "@/components/content-app/ig-research/ig-behaviour-card"
+import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
 import { LinkedinBehaviourCard } from "./linkedin/linkedin-behaviour-card"
 import { XBehaviourCard } from "./x/x-behaviour-card"
 import { YoutubeBehaviourCard } from "./youtube/youtube-behaviour-card"
@@ -69,7 +70,8 @@ function BehaviourSettingsPanel() {
     setReads((count) => count + 1)
   }
   const setSaveStatus = useReportedSaveStatus()
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Leaving the tab sends a save still waiting.
+  const { later: saveLater, cancel: cancelWaiting } = useSaveAfterTyping(SAVE_DELAY_MS)
   const latestSave = React.useRef(0)
 
   // Read on every open, quietly when something is already held.
@@ -90,15 +92,12 @@ function BehaviourSettingsPanel() {
     }
   }, [reads])
 
-  // A save still waiting when the tab closes is dropped with it.
-  React.useEffect(() => () => clearTimeout(timer.current), [])
-
   // The whole settings ride in as an argument, so a save sends exactly what
   // was on screen when it was asked for. Only the newest save's answer is
   // drawn; a refused one puts back what the server last confirmed, since the
   // held copy already carries the refused edit.
   async function save(next: BehaviourSettings) {
-    clearTimeout(timer.current)
+    cancelWaiting()
     const turn = ++latestSave.current
     setSaveStatus("saving")
     dismissErrorToast()
@@ -124,8 +123,8 @@ function BehaviourSettingsPanel() {
     const next = { ...view, settings: { ...view.settings, ...patch } }
     held = next
     setView(next)
-    clearTimeout(timer.current)
-    if (later) timer.current = setTimeout(() => void save(next.settings), SAVE_DELAY_MS)
+    cancelWaiting()
+    if (later) saveLater(() => void save(next.settings))
     else void save(next.settings)
   }
 
@@ -186,7 +185,7 @@ function BehaviourSettingsPanel() {
         <NumberField
           id="promo-search-every-hours"
           label="Search every keyword every this many hours"
-          hint="In the reader, while it is awake. 0 means keywords only search when you press their button."
+          hint="In the reader, while it is awake. 0 means keywords only search when you click their button."
           value={settings.searchEveryHours}
           min={BEHAVIOUR_RANGES.searchEveryHours.min}
           max={BEHAVIOUR_RANGES.searchEveryHours.max}
@@ -196,7 +195,7 @@ function BehaviourSettingsPanel() {
         />
         <p className="text-sm text-muted-foreground">
           {settings.searchEveryHours === 0
-            ? "Off. A keyword searches only when you press its button."
+            ? "Off. A keyword searches only when you click its button."
             : `Every switched-on keyword searches Reddit again ${settings.searchEveryHours === 1 ? "an hour" : `${settings.searchEveryHours} hours`} after its last search, in the reader, while the reader is awake. A keyword's switch on its card turns this off for that keyword alone. Nothing is ever posted by itself.`}
         </p>
       </CollapsibleSettingsCard>
@@ -222,7 +221,7 @@ function BehaviourSettingsPanel() {
           />
         </div>
         <p className="text-sm text-muted-foreground">
-          A comment pressed outside these hours waits for the account&apos;s morning, and the
+          A comment you post outside these hours waits for the account&apos;s morning, and the
           Projects dashboard says when it goes. A health check may run at any hour, because it
           only reads.
         </p>
@@ -411,7 +410,7 @@ function clockLine(account: BehaviourAccount, settings: BehaviourSettings): stri
 function warmUpLine(account: BehaviourAccount): string {
   const name = accountName(account)
   if (account.ageUnknown) {
-    return `${name}: Content has not read how old it is yet, so its warm-up cannot be counted. Tick it on the Accounts dashboard and press Check now.`
+    return `${name}: Content has not read how old it is yet, so its warm-up cannot be counted. Tick it on the Accounts dashboard and click Check now.`
   }
   const age = account.redditCreatedAt ? `is ${accountAgeText(account.redditCreatedAt)}` : "has no age read"
   if (!account.warmUpEndsAt) return `${name} ${age} and past its warm-up.`

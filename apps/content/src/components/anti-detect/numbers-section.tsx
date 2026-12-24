@@ -29,6 +29,7 @@ import {
   type NumberView,
 } from "@/lib/api/phone-numbers"
 import { bannedOnWords } from "@/lib/bans/options"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { describeBulkResult } from "@/lib/format/bulk-result"
 import { formatDate } from "@/lib/format/format-time"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
@@ -52,6 +53,8 @@ import { cn } from "@/lib/utils"
 const POLL_MS = 5_000
 
 type Column = "number" | "country" | "service" | "kind" | "accounts" | "banned" | "renews"
+const COLUMNS: readonly Column[] = ["number", "country", "service", "kind", "accounts", "banned", "renews"]
+const startsOn = (column: Column) => (column === "renews" || column === "country" || column === "service" || column === "kind" ? "asc" : "desc")
 
 const BAN_FILTER_LABELS: Record<NumberBanFilter, string> = { banned: "Banned on an app", clean: "Clean" }
 
@@ -114,15 +117,7 @@ export function NumbersSection({
   const q = search.q ?? ""
 
   // The newest first, as bought.
-  const [sort, setSort] = React.useState<Column>("number")
-  const [direction, setDirection] = React.useState<"asc" | "desc">("asc")
-  const toggleSort = (column: Column) => {
-    if (column === sort) setDirection(direction === "asc" ? "desc" : "asc")
-    else {
-      setSort(column)
-      setDirection(column === "renews" || column === "country" || column === "service" || column === "kind" ? "asc" : "desc")
-    }
-  }
+  const { sort, direction, toggleSort } = useRememberedTableSort<Column>("content-numbers", COLUMNS, { sort: "number", direction: "asc" }, startsOn)
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()

@@ -41,7 +41,8 @@ downloaded, used in another project, or dropped onto a timeline.
   letters, numbers, spaces, dots, dashes and underscores in a file name.
   Brackets and other marks are dropped the same way, so
   `Word captions test (Claude)` saves as `Word captions test Claude at 5.7s`.
-  The confirmation message shows the name as it was stored.
+  A quiet line under the buttons, "Saved to Media as", gives the name as it
+  was stored.
 - **Never email-protected:** like every picture the app makes itself, a saved
   frame is free to delete until a newsletter carries it
   (`src/server/video/asset-factories/media.ts`).

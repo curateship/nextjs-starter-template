@@ -87,6 +87,8 @@ import { pinRowButton } from "@/components/content-app/pin-button"
 import { PinnedMark } from "@/components/content-app/pinned-mark"
 import { pinnedFirst } from "@/lib/content-app/pinned-first"
 import { byStatus } from "@/lib/content-app/by-status"
+import { BIN_LABEL, goesToBin } from "@/lib/content-app/deleting"
+import { formatClock } from "@/lib/video/timeline-utils"
 import { ProjectMenuButton } from "@/components/content-app/project-top"
 import { ContentKindMenu, StatusMenu } from "@/components/content-app/content-kind-menu"
 import { ProjectHeaderLead } from "@/components/social/projects/project-header-lead"
@@ -327,6 +329,11 @@ export function ArchiveItemsPanel({
   // a Draft is not counted: the window says why it stays as it is.
   const tickedVideos = drafts.filter((draft) => draft.kind === "video" && draft.status !== "archived" && selectedDrafts.has(draftKey(draft)))
   const toArchive = tickedVideos.filter((draft) => draft.status !== "draft").length
+  // A finished one goes to the Bin as a card of its own does; a draft goes for good, so it asks first.
+  const tickedDrafts = drafts.filter((draft) => selectedDrafts.has(draftKey(draft)))
+  const tickedFinished = tickedDrafts.filter(goesToBin)
+  const tickedForGood = tickedDrafts.filter((draft) => !goesToBin(draft))
+  const toBin = selected.size + tickedFinished.length
   function clearTicks() {
     setSelected(new Set())
     setSelectedDrafts(new Set())
@@ -393,6 +400,12 @@ export function ArchiveItemsPanel({
       ? statusGroups.flatMap((group) => group.rows.flatMap((row) => ("item" in row ? [row.item.id] : [])))
       : groups.flatMap((group) => group.items.map((item) => item.id))
   const shownKey = shownIds.join(",")
+  const allTicked = selected.size + selectedDrafts.size === shownIds.length + drafts.length
+  /** Ticks every card the filters show, or clears the ticks when all of them are ticked. */
+  function tickAll() {
+    setSelected(allTicked ? new Set() : new Set(shownIds))
+    setSelectedDrafts(allTicked ? new Set() : new Set(drafts.map(draftKey)))
+  }
   const loaded = items !== null
   // Told only once the list and its drafts have loaded: an empty list while it
   // loads would read as "nothing to open", and the first item would never open
@@ -487,15 +500,27 @@ export function ArchiveItemsPanel({
               onClear={clearTicks}
               main={(menu) => (
                 <>
-                  {selected.size ? (
+                  {/* The List has a tick box in its heading for this; the Grid has no heading. */}
+                  {layout === "grid" && !mapShown && !allTicked ? (
+                    <SelectedMenuRow
+                      onClick={() => {
+                        menu.close()
+                        tickAll()
+                      }}
+                    >
+                      Select all
+                    </SelectedMenuRow>
+                  ) : null}
+                  {toBin ? (
                     <SelectedMenuRow
                       className="text-destructive"
                       onClick={() => {
                         menu.close()
-                        void binSelected()
+                        if (selected.size) void binSelected()
+                        if (tickedFinished.length) draftActions.askToDelete(tickedFinished)
                       }}
                     >
-                      Move {selectedDrafts.size ? `${selected.size} ${plural(selected.size, "item")} ` : ""}to the Bin
+                      Move {tickedForGood.length ? `${toBin} ${plural(toBin, "item")} ` : ""}to the Bin
                     </SelectedMenuRow>
                   ) : null}
                   {toArchive ? (
@@ -512,15 +537,15 @@ export function ArchiveItemsPanel({
                       Archived · {toArchive} {plural(toArchive, "video")}
                     </SelectedMenuRow>
                   ) : null}
-                  {selectedDrafts.size ? (
+                  {tickedForGood.length ? (
                     <SelectedMenuRow
                       className="text-destructive"
                       onClick={() => {
                         menu.close()
-                        draftActions.askToDelete(drafts.filter((draft) => selectedDrafts.has(draftKey(draft))))
+                        draftActions.askToDelete(tickedForGood)
                       }}
                     >
-                      Delete {selectedDrafts.size} {plural(selectedDrafts.size, "video or carousel", "videos and carousels")}
+                      Delete {tickedForGood.length} {plural(tickedForGood.length, "draft")}
                     </SelectedMenuRow>
                   ) : null}
                 </>
@@ -552,7 +577,7 @@ export function ArchiveItemsPanel({
           count={archiveFilterCount(search)}
           open={filterOpen}
           onOpenChange={setFilterOpen}
-          onClear={() => onSearch({ sort: undefined })}
+          onClear={() => onSearch({ sort: undefined, group: undefined })}
           save={null}
         >
           <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
@@ -598,7 +623,7 @@ export function ArchiveItemsPanel({
                     { value: "carousels", label: "Carousels", content: <CarouselLookTab projectId={projectId} /> },
                     { value: "bin", label: binCount ? `Bin · ${binCount}` : "Bin", content: <BinTab
                         projectId={projectId}
-                        onPutBack={() => {
+                        onChanged={() => {
                           setReloads((count) => count + 1)
                           parts.retry()
                         }}
@@ -613,7 +638,7 @@ export function ArchiveItemsPanel({
       <ScrollArea className="min-h-0 flex-1">
         {draftActions.making ? (
           <div className="px-3 pt-3">
-            <LoadingRow label={`Making a video of ${draftActions.making}`} />
+            <p role="status" className="text-sm text-muted-foreground">Making a video of {draftActions.making}…</p>
           </div>
         ) : null}
         {error ? (
@@ -629,16 +654,16 @@ export function ArchiveItemsPanel({
             line={
               search.stage === "draft" && !search.q && draftKinds.length
                 ? search.kind === "carousel"
-                  ? "No carousel drafts yet. Press Add, then Create carousel, to make one."
+                  ? "No carousel drafts yet. Click Add, then Create carousel, to make one."
                   : search.kind === "video"
-                    ? "No video drafts yet. Press Add, then Create video, to make one."
+                    ? "No video drafts yet. Click Add, then Create video, to make one."
                     : search.kind === "short"
-                      ? "No short drafts yet. Press Add, then Create video, and pick 9:16 to make one."
-                    : "No drafts yet. Press Add, then Create video or Create carousel, to make one."
+                      ? "No short drafts yet. Click Add, then Create video, and pick 9:16 to make one."
+                    : "No drafts yet. Click Add, then Create video or Create carousel, to make one."
                 : search.q || search.kind || search.stage
                   ? "Nothing matches that."
                   : canManage
-                    ? `Nothing in ${projectName} yet. Press Add to create a video or a carousel, or to upload a file.`
+                    ? `Nothing in ${projectName} yet. Click Add to create a video or a carousel, or to upload a file.`
                     : `Nothing in ${projectName} yet.`
             }
             onAdd={canManage ? () => setAdding(true) : null}
@@ -667,11 +692,7 @@ export function ArchiveItemsPanel({
             selectedDrafts={selectedDrafts}
             onTick={tick}
             onTickDraft={tickDraft}
-            onTickAll={() => {
-              const all = selected.size + selectedDrafts.size === shownIds.length + drafts.length
-              setSelected(all ? new Set() : new Set(shownIds))
-              setSelectedDrafts(all ? new Set() : new Set(drafts.map(draftKey)))
-            }}
+            onTickAll={tickAll}
             onOpenItem={onOpen}
             pickedDraftId={pickedDraft?.id}
             onPickDraft={(draft) => onPickDraft?.(draft.id)}
@@ -725,7 +746,7 @@ export function ArchiveItemsPanel({
  * for good 30 days after deleting anyway, and each row says how long it has
  * left. Read each time the tab opens.
  */
-function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => void }) {
+function BinTab({ projectId, onChanged }: { projectId: string; /** Something left the Bin, either way. */ onChanged: () => void }) {
   const [rows, setRows] = React.useState<BinRow[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [reloads, setReloads] = React.useState(0)
@@ -807,7 +828,7 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
                   void act(row.key, async () => {
                     if (row.thing) await putBackThing({ kind: row.thing.kind, id: row.thing.id })
                     else await restoreArchiveItem(row.key)
-                    onPutBack()
+                    onChanged()
                   })
                 }
               >
@@ -840,7 +861,7 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
         title="Delete this for good?"
         description={
           forGood?.thing
-            ? "The video, its exports and their files go from storage now, and it can't be put back. Posts already made stay on their networks."
+            ? `The ${forGood.thing.kind}, its exports and their files go from storage now, and it can't be put back. Posts already made stay on their networks.`
             : "Its files go from storage now, and it can't be put back. Posts already made stay on their networks."
         }
         confirmLabel="Delete for good"
@@ -851,6 +872,7 @@ function BinTab({ projectId, onPutBack }: { projectId: string; onPutBack: () => 
           void act(row.key, async () => {
             if (row.thing) await deleteThingForGood({ kind: row.thing.kind, id: row.thing.id })
             else await deleteArchiveItemForGood(row.key)
+            onChanged()
             setForGood(null)
           })
         }}
@@ -936,7 +958,7 @@ function useUploadActions({
         onSelect: () => void pin(item),
       },
       {
-        label: "Delete",
+        label: BIN_LABEL,
         icon: <Trash2Icon className="size-4" />,
         destructive: true,
         onSelect: () =>
@@ -1031,11 +1053,24 @@ const KIND_ICONS: Record<ArchiveItemKind, React.ComponentType<{ className?: stri
 /** "0:42", "12 slides" or the picture's size. */
 function cardMeasure(item: ArchiveCard): string {
   if (item.kind === "carousel") return `${item.slides} ${plural(item.slides, "slide", "slides")}`
-  if (item.kind === "video" && item.durationMs) {
-    const seconds = Math.round(item.durationMs / 1000)
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
-  }
+  if (item.kind === "video" && item.durationMs) return formatClock(item.durationMs)
   return fileSizeText(item.fileSize)
+}
+
+/**
+ * What Length sorts by: seconds for videos and slides for carousels, each kind kept together, then pictures by size
+ * and thumbnails. As text "12:30" came before "9:58" (Polish/20 Part 100).
+ */
+type LengthOrder = [kind: number, amount: number]
+
+function itemLength(item: ArchiveCard): LengthOrder {
+  if (item.kind === "video") return [0, item.durationMs ?? 0]
+  return item.kind === "carousel" ? [1, item.slides] : [2, item.fileSize ?? 0]
+}
+
+function draftLength(draft: ContentDraft): LengthOrder {
+  if (draft.kind === "video") return [0, draft.durationMs]
+  return draft.kind === "carousel" ? [1, draft.slides] : [3, 0]
 }
 
 type TableColumn = "name" | "kind" | "length" | "status" | "changed"
@@ -1089,8 +1124,8 @@ function ContentTable({
   const [sort, setSort] = React.useState<TableColumn>("changed")
   const [direction, setDirection] = React.useState<"asc" | "desc">("desc")
   type Row =
-    | { type: "draft"; id: string; name: string; kind: string; length: string; status: string; changed: string; draft: ContentDraft }
-    | { type: "item"; id: string; name: string; kind: string; length: string; status: string; changed: string; item: ArchiveCard }
+    | { type: "draft"; id: string; name: string; kind: string; length: string; order: LengthOrder; status: string; changed: string; draft: ContentDraft }
+    | { type: "item"; id: string; name: string; kind: string; length: string; order: LengthOrder; status: string; changed: string; item: ArchiveCard }
   const rows: Row[] = [
     ...drafts.map((draft) => ({
       type: "draft" as const,
@@ -1100,6 +1135,7 @@ function ContentTable({
       kind: DRAFT_KIND_LABELS[draft.kind],
       // "0:42" for a video, "7 slides" for a carousel.
       length: draftMeasure(draft),
+      order: draftLength(draft),
       status: CONTENT_STATUS_LABELS[draft.status],
       changed: draft.updatedAt,
       draft,
@@ -1110,6 +1146,7 @@ function ContentTable({
       name: item.title || "Untitled",
       kind: ARCHIVE_KIND_LABELS[item.kind],
       length: cardMeasure(item),
+      order: itemLength(item),
       status: CONTENT_STATUS_LABELS[archiveItemStatus(item)],
       changed: item.createdAt,
       item,
@@ -1117,13 +1154,13 @@ function ContentTable({
   ]
   const sorted = pinnedFirst(
     [...rows].sort((a, b) => {
+      if (sort === "length") return a.order[0] - b.order[0] || (direction === "asc" ? 1 : -1) * (a.order[1] - b.order[1])
       const order = a[sort] < b[sort] ? -1 : a[sort] > b[sort] ? 1 : 0
       return direction === "asc" ? order : -order
     }),
     (row) => row.type === "item" && row.item.pinned
   )
-  // A thumbnail is deleted in the Thumbnail editor, so it has no tick here.
-  const rowCount = items.length + drafts.filter((draft) => draft.kind !== "thumbnail").length
+  const rowCount = rows.length
   const tickedCount = selected.size + selectedDrafts.size
   return (
     // A double click on a draft opens its editor; an Archive item has no dashboard of its own to go into.
@@ -1312,8 +1349,8 @@ function ArchiveCardButton({
  * has the button it names.
  */
 function ContentEmpty({ line, onAdd }: { line: string; onAdd: (() => void) | null }) {
-  // Only a line that says "Press Add" carries it; "Nothing matches that." has nothing to add.
-  const carriesAdd = onAdd !== null && line.includes("Press Add")
+  // Only a line that says "Click Add" carries it; "Nothing matches that." has nothing to add.
+  const carriesAdd = onAdd !== null && line.includes("Click Add")
   return (
     <div className="p-4 text-sm text-muted-foreground">
       {carriesAdd ? <EmptyLine line={line} action={<EmptyLineButton label="Add" onClick={onAdd} />} /> : <p>{line}</p>}

@@ -112,6 +112,9 @@ const sortStartsOn = (column: Column) => (column === "channel" ? "asc" : "desc")
 /** The saved list's read, kept between visits so coming back draws it at once. */
 const LIST_READ = "content-channel-tallies"
 
+/** How often the list asks again while a channel on it is being read. */
+const READING_CHECK_MS = 10_000
+
 /**
  * YT Channel Tracker's saved tallies (Part 3; Tyler, 28 Nov 2026: "results
  * can be saved"). It opens on the Projects table (`TrackerProjects`; Tyler,
@@ -137,6 +140,22 @@ export function TallyList({
 }) {
   const navigate = useNavigate()
   const read = useLoad(loadTallies, getTrackerErrorMessage, { remember: LIST_READ })
+  const setTallies = read.setData
+  // A channel reading: the list and the Projects table follow it as it lands, as the Instagram list does.
+  const reading = Boolean(read.data?.some((row) => row.reading))
+  React.useEffect(() => {
+    if (!reading) return
+    let gone = false
+    const timer = window.setInterval(() => {
+      void loadTallies()
+        .then((next) => (gone ? undefined : setTallies(next)))
+        .catch(() => {})
+    }, READING_CHECK_MS)
+    return () => {
+      gone = true
+      window.clearInterval(timer)
+    }
+  }, [reading, setTallies])
   const goToTally = (id: string) => void navigate({ to: "/admin/projects", search: { tool: search.tool, tally: id } })
   const newTally = <NewTally projects={projects} projectHere={search.project} onMade={goToTally} />
   const heading = search.project ? <ProjectHeading search={search} /> : <TrackerListHeading tool="yt-channel" search={search} projects={projects} />

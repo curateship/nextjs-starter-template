@@ -30,7 +30,7 @@ export const getVoiceErrorMessage = passReaderWritten(createErrorMessage(
     "key saved": "Add an AI provider key in Settings before trying a voice.",
     AI_LIMIT_REACHED: "This month's AI allowance is used up.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with the voice. Check your connection and try again."
 ))
 
 const voiceInput = z.object({

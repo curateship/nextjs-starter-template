@@ -105,7 +105,7 @@ export async function runXListAdd(
   const list = (row.projectName || "Worth following").slice(0, 25)
   try {
     const { done } = await xListAdd(target, { list, handle: row.item.handle })
-    if (!done) throw new Error(`Add was pressed, but the list does not show @${row.item.handle}.`)
+    if (!done) throw new Error(`Add was clicked, but the list does not show @${row.item.handle}.`)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     await db.update(promoXListItems).set({ status: "failed", lastError: message.slice(0, 2_000) }).where(eq(promoXListItems.id, row.item.id))

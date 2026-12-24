@@ -57,7 +57,7 @@ export async function callVideo<Answer>(
     redirect: "error",
     signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
   }).catch(() => {
-    throw new VideoRefusal(0, "Video couldn't be reached. Check its address and that it's running.")
+    throw new VideoRefusal(0, "The editor couldn't be reached. Check its address and that it's running.")
   })
   const reply = (await response.json().catch(() => ({}))) as { error?: unknown }
   if (!response.ok) {

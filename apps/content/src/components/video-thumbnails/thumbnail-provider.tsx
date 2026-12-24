@@ -30,6 +30,7 @@ import { fitWordsBox, refitWords, sizedAlike } from "@/lib/video/thumbnail-words
 import { THUMBNAIL_CONFLICT_MESSAGE, THUMBNAIL_NOT_FOUND_MESSAGE, THUMBNAIL_SIZES, type ThumbnailText } from "@/lib/video/thumbnails"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { useRememberedChoice } from "@/lib/remembered-choice"
+import { ONE_STEP_WITHIN_MS } from "@/lib/video/one-step"
 
 /** Where this browser keeps "How many to make". */
 const TRIES_STORAGE_KEY = "video-thumbnail-tries"
@@ -42,8 +43,6 @@ const TRIES_CHOICES = ["1", "2", "4"] as const
 const SAVE_AFTER_MS = 700
 /** How many undo steps the open thumbnail keeps, as the carousel editor does. */
 const UNDO_LIMIT = 50
-/** Changes closer together than this are one undo step: a slider dragged, words typed. */
-const ONE_STEP_WITHIN_MS = 600
 /** A main thumbnail's library picture is drawn again this long after the last edit. */
 const REDRAW_MAIN_AFTER_MS = 2_000
 
@@ -351,6 +350,13 @@ export function ThumbnailsProvider({
     [open, record]
   )
 
+  /** Escape during a drag: the board goes back to how it was when the drag began, and no step is kept. */
+  const cancelStep = React.useCallback(() => {
+    const before = dragBefore.current
+    dragBefore.current = null
+    if (before && open) show(open.id, before)
+  }, [open, show])
+
   /** Puts back a step, keeping only the picked layers that are still on the board. */
   const step = React.useCallback(
     (back: boolean) => {
@@ -501,6 +507,7 @@ export function ThumbnailsProvider({
       change,
       beginStep,
       endStep,
+      cancelStep,
       undo,
       redo,
       canUndo: steps.past.length > 0,
@@ -544,6 +551,7 @@ export function ThumbnailsProvider({
       change,
       beginStep,
       endStep,
+      cancelStep,
       undo,
       redo,
       steps.past.length,

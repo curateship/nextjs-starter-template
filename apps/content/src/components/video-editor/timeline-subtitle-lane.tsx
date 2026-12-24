@@ -107,6 +107,8 @@ type Drag = {
   moved: boolean
   room: { minMs: number; maxMs: number }
   candidates: number[]
+  /** Stops listening for Escape, which puts the block back mid-drag. */
+  stopEscape: () => void
 }
 
 /** The most a line's words reach past its block, so a short line still reads. */
@@ -132,6 +134,8 @@ function SubtitleBlock({
   const ui = useSubtitlesUi()
   const drag = React.useRef<Drag | null>(null)
   const [preview, setPreview] = React.useState<{ startMs: number; endMs: number } | null>(null)
+  // A block that goes away mid-drag takes its Escape listener with it.
+  React.useEffect(() => () => drag.current?.stopEscape(), [])
   const startMs = preview?.startMs ?? line.startMs
   const endMs = preview?.endMs ?? line.endMs
   const picked = ui?.picked === line.id
@@ -148,6 +152,15 @@ function SubtitleBlock({
     const edges = !wordsOnly && box.width > EDGE_PX * 3
     const mode = edges && x <= EDGE_PX ? "start" : edges && x >= box.width - EDGE_PX ? "end" : "move"
     const { tracks, subtitles } = store.getSnapshot().state
+    // Escape mid-drag puts the block back and saves nothing. Caught before the
+    // editor's own Escape, which would let go of the picked clips too.
+    const onEscape = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key !== "Escape") return
+      keyEvent.preventDefault()
+      keyEvent.stopPropagation()
+      cancel()
+    }
+    window.addEventListener("keydown", onEscape, true)
     drag.current = {
       mode,
       pointerId: event.pointerId,
@@ -160,6 +173,7 @@ function SubtitleBlock({
         ...tracks.flatMap((track) => track.clips.flatMap((clip) => [clip.startMs, clip.startMs + clip.durationMs])),
         ...subtitles.filter((other) => other.id !== line.id).flatMap((other) => [other.startMs, other.endMs]),
       ].sort((a, b) => a - b),
+      stopEscape: () => window.removeEventListener("keydown", onEscape, true),
     }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -206,10 +220,14 @@ function SubtitleBlock({
   function up(event: React.PointerEvent) {
     const active = drag.current
     if (!active || active.pointerId !== event.pointerId) return
+    active.stopEscape()
     drag.current = null
     guide.hide()
     setPreview(null)
     if (!active.moved) {
+      // The clips picked before are let go, or Delete would take them away
+      // while this line looks picked.
+      dispatch({ type: "SELECT_CLIP", clipId: null })
       ui?.pick(line.id)
       ui?.openTab()
       return
@@ -223,6 +241,7 @@ function SubtitleBlock({
   }
 
   function cancel() {
+    drag.current?.stopEscape()
     drag.current = null
     guide.hide()
     setPreview(null)

@@ -102,6 +102,8 @@ export async function findOwnedPlaces(
   names: string[],
   database: CustomShellDb = db
 ): Promise<RouteRecord> {
+  // A bare name can be found in another country, and a found place is never looked up again.
+  if (!city.trim()) throw new Error("Type the city first.")
   const route = await getOwnedRoute(userId, videoId, database)
   const key = await requireKey(database)
   let saved = await saveOwnedRoute(userId, videoId, { ...route, city: city.trim() }, database)

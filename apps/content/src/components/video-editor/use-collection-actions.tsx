@@ -7,6 +7,7 @@ import {
   getVideoMediaErrorMessage,
   type MediaCollectionSummary,
 } from "@/lib/api/video/media"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { plural } from "@/lib/format/plural"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
@@ -26,6 +27,8 @@ export function useCollectionActions({
 }) {
   const [renaming, setRenaming] = React.useState<MediaCollectionSummary | null>(null)
   const [deleting, setDeleting] = React.useState<MediaCollectionSummary | null>(null)
+  // The window keeps the name while it fades out.
+  const named = useLastValue(deleting)
   const [busy, setBusy] = React.useState(false)
 
   async function confirmDelete() {
@@ -59,10 +62,10 @@ export function useCollectionActions({
         onOpenChange={(next) => {
           if (!next) setDeleting(null)
         }}
-        title={`Delete “${deleting?.name ?? ""}”?`}
+        title={`Delete “${named?.name ?? ""}”?`}
         description={
-          deleting?.item_count
-            ? `The ${deleting.item_count} ${plural(deleting.item_count, "file")} in it ${plural(deleting.item_count, "stays", "stay")} in your media library. Only the collection goes.`
+          named?.item_count
+            ? `The ${named.item_count} ${plural(named.item_count, "file")} in it ${plural(named.item_count, "stays", "stay")} in your media library. Only the collection goes.`
             : "It is empty, so nothing else changes."
         }
         confirmLabel="Delete collection"

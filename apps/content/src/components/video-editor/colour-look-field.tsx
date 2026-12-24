@@ -26,6 +26,7 @@ import {
   loadColourLooks,
   saveOwnColourLook,
 } from "@/lib/api/video/colour-looks"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { clipColour, UNTOUCHED_COLOUR } from "@/lib/video/clip-colour"
 import { storedPlaybackValue } from "@/lib/video/clip-playback"
@@ -127,6 +128,8 @@ function SaveLook({
   const [name, setName, forgetName] = useKept(keptKey("colour-look-name", owner), "", isString)
   const [busy, setBusy] = React.useState(false)
   const [deleting, setDeleting] = React.useState<SavedColourLook | null>(null)
+  // The window keeps the name while it fades out.
+  const named = useLastValue(deleting)
 
   async function save() {
     setBusy(true)
@@ -216,7 +219,7 @@ function SaveLook({
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(next) => (next ? undefined : setDeleting(null))}
-        title={`Delete "${deleting?.name ?? ""}"?`}
+        title={`Delete "${named?.name ?? ""}"?`}
         description="Clips that used it keep their colour. Only the saved look goes."
         confirmLabel="Delete"
         onConfirm={() => deleting && void remove(deleting)}

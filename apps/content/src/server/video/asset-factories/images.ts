@@ -53,7 +53,7 @@ function checkedImage(data: string | undefined, mimeType: string, provider: stri
   const bytes = new Uint8Array(Buffer.from(data, "base64"))
   if (!bytes.byteLength) throw new Error(`${provider} returned an empty image`)
   if (bytes.byteLength > MAX_IMAGE_BYTES) {
-    throw new Error(`${provider} returned an image larger than 10MB`)
+    throw new Error(`${provider} returned an image larger than 10 MB`)
   }
   return { bytes, mimeType }
 }

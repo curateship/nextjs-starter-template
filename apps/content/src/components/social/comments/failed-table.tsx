@@ -12,9 +12,9 @@ import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { TableCell } from "@/components/ui/table"
 import { dismissFailed, getCommentsErrorMessage, type FailureRow } from "@/lib/api/social/comments"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { formatTimeAgo } from "@/lib/format/format-time"
 import { useSelection } from "@/lib/hooks/use-selection"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 import { Hint } from "../hint"
@@ -27,6 +27,7 @@ function openOnReddit(url: string) {
 }
 
 type SortColumn = "what" | "account" | "why" | "when"
+const SORTS: readonly SortColumn[] = ["what", "account", "why", "when"]
 
 const COLUMNS: TableHeaderColumn<SortColumn>[] = [
   { key: "what", label: "What", column: "main", className: "min-w-40" },
@@ -95,7 +96,7 @@ export function FailedTable({
   const { rowsPerPage } = usePromoShell()
   const selection = useSelection()
   const [busy, setBusy] = React.useState(false)
-  const { sort, direction, toggleSort } = useTableSort<SortColumn>("when", "desc")
+  const { sort, direction, toggleSort } = useRememberedTableSort<SortColumn>("content-comments-failed", SORTS, { sort: "when", direction: "desc" })
   const sorted = React.useMemo(() => {
     const factor = direction === "asc" ? 1 : -1
     return [...failures].sort((a, b) => factor * compare(a, b, sort))
@@ -141,7 +142,7 @@ export function FailedTable({
           onSort={toggleSort}
           actions={false}
           select={{ noun: "failures", checked: selection.selectAllState(visibleIds), onToggle: () => selection.toggleVisible(visibleIds) }}
-          empty={failures.length ? null : "Nothing failed. Everything you pressed went out."}
+          empty={failures.length ? null : "Nothing failed. Everything you sent went out."}
           after={more.after}
         >
           {visible.map((row) => {
@@ -177,7 +178,7 @@ export function FailedTable({
                 </TableCell>
                 <TableCell column="meta" className="max-w-72">
                   {row.mayHaveLanded ? (
-                    <Hint label="The browser stopped part-way, so it may have gone out. Press the row to open the post and look before trying again.">
+                    <Hint label="The browser stopped part-way, so it may have gone out. Click the row to open the post and look before trying again.">
                       <span className="flex min-w-0 items-center gap-1 text-sm text-amber-600 dark:text-amber-400">
                         <AlertTriangleIcon className="size-3.5 shrink-0" aria-hidden="true" />
                         <span className="truncate">May be on Reddit already</span>
@@ -219,7 +220,7 @@ export function FailedTable({
 function TryAgain({ row, onOpenReplies }: { row: FailureRow; onOpenReplies: (commentId: string) => void }) {
   // Try again opens the project's page, which for a guest sent from Project is their own one.
   const guest = usePromoGuest()
-  const label = "Try again: put the words back where they were written. Nothing is sent until you press Post."
+  const label = "Try again: put the words back where they were written. Nothing is sent until you click Post."
   if (row.kind === "reply" && row.commentId) {
     const commentId = row.commentId
     return (

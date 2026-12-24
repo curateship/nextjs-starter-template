@@ -147,11 +147,11 @@ export async function writePromoPost(ownerId: string, itemId: string, network: P
   })
   const title = network === "reddit" ? written.title.trim() : ""
   const pieces = written.pieces.map((piece) => piece.trim()).filter(Boolean)
-  if (!pieces.length) throw viralSays("The post came back empty. Press Write again.")
+  if (!pieces.length) throw viralSays("The post came back empty. Click Write again.")
   try {
     refuseTooLong(network, title, pieces)
   } catch (error) {
-    throw viralSays(`${error instanceof Error ? error.message.replace(/^VIRAL_SAYS: /, "") : "It doesn't fit."} Press Write again.`)
+    throw viralSays(`${error instanceof Error ? error.message.replace(/^VIRAL_SAYS: /, "") : "It doesn't fit."} Click Write again.`)
   }
   const [row] = await db
     .insert(viralPromoSends)

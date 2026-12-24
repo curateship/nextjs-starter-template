@@ -109,7 +109,7 @@ describe("Write a post for Promo", () => {
   it("refuses words longer than the network takes", async () => {
     const itemId = await vaultItem()
     writer.answer = { title: "", pieces: ["x".repeat(281)] }
-    await expect(writePromoPost(user.id, itemId, "x")).rejects.toThrow("It is 281 characters, and X takes 280. Press Write again.")
+    await expect(writePromoPost(user.id, itemId, "x")).rejects.toThrow("It is 281 characters, and X takes 280. Click Write again.")
     writer.answer = { title: "", pieces: ["one", "two"] }
     await expect(writePromoPost(user.id, itemId, "linkedin")).rejects.toThrow("LinkedIn takes one post.")
   })

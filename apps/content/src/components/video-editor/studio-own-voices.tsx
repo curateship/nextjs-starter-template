@@ -11,6 +11,7 @@ import {
   loadClonedVoices,
   type ClonedVoice,
 } from "@/lib/api/video/cloned-voices"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { VoiceCloneDialog } from "@/components/video-editor/voice-clone-dialog"
 import { Hint } from "@/components/video-assets/hint"
@@ -32,6 +33,8 @@ export function OwnVoices({
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [refresh, setRefresh] = React.useState(0)
   const [deleting, setDeleting] = React.useState<ClonedVoice | null>(null)
+  // The window keeps the name while it fades out.
+  const named = useLastValue(deleting)
   const [busy, setBusy] = React.useState(false)
   const [playingId, setPlayingId] = React.useState<string | null>(null)
 
@@ -91,7 +94,7 @@ export function OwnVoices({
         </ul>
       ) : (
         <p className={EMPTY_NOTE}>
-          None yet. Press + at the top to record yourself for 10 to 60
+          None yet. Click + at the top to record yourself for 10 to 60
           seconds and read scripts in your own voice.
         </p>
       )}
@@ -109,7 +112,7 @@ export function OwnVoices({
           if (!open) setDeleting(null)
         }}
         title="Delete this voice?"
-        description={`This deletes "${deleting?.name ?? ""}" here and at ElevenLabs, so nobody can read with it again. Voiceovers already read in it keep playing, and the recording it was made from stays in your media library.`}
+        description={`This deletes "${named?.name ?? ""}" here and at ElevenLabs, so nobody can read with it again. Voiceovers already read in it keep playing, and the recording it was made from stays in your media library.`}
         confirmLabel="Delete voice"
         loading={busy}
         onConfirm={() => void confirmDelete()}

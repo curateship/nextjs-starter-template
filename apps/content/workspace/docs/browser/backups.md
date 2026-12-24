@@ -90,3 +90,9 @@ profiles dashboard](profiles-dashboard.md).
 `src/server/browser/backups.ts` takes, restores, lists and removes backups.
 `src/components/browser/profile-backups-panel.tsx` is the tab. The table is
 `promo_profile_backups`, made by `drizzle/0196_promo_limits_lanes_backups.sql`.
+
+## After a restore
+
+The Backups tab says "Restored from the backup of 22 Dec" until the next backup
+or restore. A site check that failed says why in red on the profile's card,
+until a check goes through.

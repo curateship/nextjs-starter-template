@@ -1,5 +1,6 @@
 import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner, useKeptPath } from "@/lib/content-app/kept-in-browser"
+import { NoMatches } from "@/components/content-app/no-matches"
 import { useNavigate } from "@tanstack/react-router"
 import {
   AlertTriangleIcon,
@@ -33,10 +34,10 @@ import {
   type CommentRow,
   type FailureRow,
 } from "@/lib/api/social/comments"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { formatTimeAgo } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useSelection } from "@/lib/hooks/use-selection"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { MAX_CHECKS_PER_PRESS } from "@/lib/social/options"
 import {
   commentStateWords,
@@ -62,6 +63,7 @@ export type CommentsTab = "sent" | "failed"
 type CommentsPage = { comments: CommentRow[]; failures: FailureRow[] }
 
 type SortColumn = "post" | "account" | "subreddit" | "sent" | "upvotes" | "replies" | "state" | "example"
+const SORTS: readonly SortColumn[] = ["post", "account", "subreddit", "sent", "upvotes", "replies", "state", "example"]
 
 const COLUMNS: TableHeaderColumn<SortColumn>[] = [
   { key: "post", label: "Post", column: "main", className: "min-w-40" },
@@ -321,7 +323,7 @@ function SentTable({
   const columns = guest ? COLUMNS.filter((column) => column.key !== "example") : COLUMNS
   // Kept per page after a reload too (coming-back.md).
   const [search, setSearch] = useKept(keptKey("comments-search", useKeptOwner(), useKeptPath()), "", isString)
-  const { sort, direction, toggleSort } = useTableSort<SortColumn>("sent", "desc")
+  const { sort, direction, toggleSort } = useRememberedTableSort<SortColumn>("content-comments-sent", SORTS, { sort: "sent", direction: "desc" })
   const selection = useSelection()
   const [queueing, setQueueing] = React.useState<Set<string>>(new Set())
   const [marking, setMarking] = React.useState<string | null>(null)
@@ -498,7 +500,16 @@ function SentTable({
               shown.length
                 ? null
                 : rows.length
-                  ? "No comments match that."
+                  ? (
+                      <NoMatches
+                        words={search}
+                        noun="comments"
+                        onClear={() => {
+                          setSearch("")
+                          onShowAll()
+                        }}
+                      />
+                    )
                   : everyProject
                     ? "Nothing sent from any project yet."
                     : "Nothing sent from this project yet."
@@ -603,7 +614,7 @@ function SentTable({
                     ) : busy ? (
                       <span className="block text-xs text-muted-foreground">Reading now</span>
                     ) : read && !gone ? (
-                      <span className="block text-xs text-muted-foreground">Read {formatTimeAgo(row.checkedAt)}</span>
+                      <span className="block text-xs text-muted-foreground">Read {formatTimeAgo(row.checkedAt).toLowerCase()}</span>
                     ) : null}
                   </TableCell>
                   {guest ? null : (

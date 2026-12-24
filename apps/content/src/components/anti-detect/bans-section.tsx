@@ -27,6 +27,7 @@ import { getRedditAccountsErrorMessage, letRedditAccountRunAgain } from "@/lib/a
 import { appName, BAN_KIND_LABELS, BAN_KINDS } from "@/lib/bans/options"
 import { narrowerThan, useBoxWidth } from "@/lib/content-app/use-box-width"
 import { formatDateTime } from "@/lib/format/format-time"
+import { plural } from "@/lib/format/plural"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { NETWORK_NAMES, NETWORKS } from "@/lib/social/networks"
 import { postedDateText } from "@/lib/social/wording"
@@ -429,7 +430,7 @@ function BanRecord({
                   )
                 }
               />
-              <DetailRow label="Age then" value={row.ageDays === null ? "Not known" : `${row.ageDays} days`} />
+              <DetailRow label="Age then" value={row.ageDays === null ? "Not known" : `${row.ageDays} ${plural(row.ageDays, "day")}`} />
               <DetailRow label="Posts in the week before" value={row.postsWeek.toLocaleString()} />
               <DetailRow label="Seller" value={row.seller || "None"} />
               <DetailRow label="Project" value={row.project?.name ?? "None"} />

@@ -205,7 +205,8 @@ alone.
 Every ten minutes the upkeep reads each service's balance. A balance under $5
 rings the bell once, "Low balance: TextVerified balance is $4.20. Top up.", and rings again
 only after the balance has been back above $5. Settings → Numbers shows each
-balance with when it was read, Read now, and Top up.
+balance with when it was read, Read now, and Top up. Saving or removing a
+key reads the balances again.
 
 ## Numbers in Anti Detect
 

@@ -68,6 +68,9 @@ which browser profile, and where it has got to:
 - **Try 2 of 3 next. Last try: …** after a failed go that will be tried again.
 - **Running for 1m**, **Done**, or the reason a job failed.
 
+**Ticked jobs** answer with one quiet line above the list when some were left
+out, such as "2 were left: already running".
+
 A search for a keyword that has since been removed says "a keyword since
 deleted": the job outlives the keyword. When it runs it fails at once with
 "That keyword is no longer saved.", on the first try rather than three

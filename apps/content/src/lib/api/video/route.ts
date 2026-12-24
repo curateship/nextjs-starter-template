@@ -24,13 +24,13 @@ const describeKeyError = createErrorMessage(
     ENCRYPTION_NOT_CONFIGURED:
       "The server has no encryption key set, so secrets cannot be saved. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY first.",
     SECRET_UNREADABLE: "The saved key can no longer be read. Paste it again.",
-    RATE_LIMITED: "That has been pressed a lot this hour. Try again later.",
+    RATE_LIMITED: "That has been clicked a lot this hour. Try again later.",
   },
-  "That did not work. Try again in a moment."
+  "Something went wrong with the route or the Google Maps key. Check your connection and try again."
 )
 
 /** The server's own sentences, written for the reader, that pass straight through. */
-const READER_SENTENCES = [/^Google Maps /, /^Paste a Google Maps key/, /^The route needs/]
+const READER_SENTENCES = [/^Google Maps /, /^Paste a Google Maps key/, /^The route needs/, /^Type the city first/]
 
 /** Google's own reason when it refuses, as the server worded it; the key's codes in words; otherwise one honest line. */
 export function getRouteErrorMessage(error: unknown) {

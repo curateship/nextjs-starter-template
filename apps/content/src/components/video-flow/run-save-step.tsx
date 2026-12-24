@@ -13,6 +13,7 @@ import { getProjectErrorMessage, listProjects } from "@/lib/api/video/projects"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { flowKindOf } from "@/lib/video/flow/node-kinds"
 import { ProjectChoice } from "@/components/content-app/record-picture"
+import { runSavedWords } from "@/lib/video/flow/run-view"
 
 /** What saving puts into the project, worked out from the run's steps. */
 function whatGetsSaved(run: FlowRunDetail) {
@@ -42,7 +43,7 @@ export function SavePreview({ run }: { run: FlowRunDetail }) {
       <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="flex items-center gap-3 border-b px-6 py-4">
           <PackageIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-base font-medium">{run.saved ? (run.projectName ? `Saved in ${run.projectName}` : "Saved") : "What gets saved"}</span>
+          <span className="min-w-0 flex-1 truncate text-base font-medium">{run.saved ? runSavedWords(run) : "What gets saved"}</span>
         </div>
         <ul className="grid px-6 py-3">
           {rows.map((row) => (

@@ -616,6 +616,42 @@ describe("picking several clips", () => {
   })
 })
 
+describe("what stays picked", () => {
+  const two = createInitialEditorState({
+    aspect: "9:16",
+    tracks: [
+      { id: "top", muted: false, clips: [caption("a", 0), caption("b", 1_000)] },
+      { id: "bottom", muted: false, clips: [caption("c", 0)] },
+    ],
+  })
+
+  it("keeps the picked clip through Undo and Redo", () => {
+    let state = editorReducer(two, { type: "SELECT_CLIP", clipId: "a" })
+    state = editorReducer(state, { type: "UPDATE_CLIP", clipId: "a", patch: { text: "New" } })
+    state = editorReducer(state, { type: "UNDO" })
+    expect([state.selectedClipId, state.selectedClipIds]).toEqual(["a", ["a"]])
+    state = editorReducer(state, { type: "REDO" })
+    expect([state.selectedClipId, state.selectedClipIds]).toEqual(["a", ["a"]])
+  })
+
+  it("lets go of a clip Undo takes off the timeline", () => {
+    let state = editorReducer(two, { type: "DELETE_CLIP", clipId: "a" })
+    state = editorReducer(state, { type: "UNDO" })
+    state = editorReducer(state, { type: "SELECT_CLIPS", clipIds: ["b", "a"] })
+    state = editorReducer(state, { type: "REDO" })
+    expect([state.selectedClipId, state.selectedClipIds]).toEqual(["b", ["b"]])
+  })
+
+  it("counts only clips that exist once a track is deleted", () => {
+    let state = editorReducer(two, { type: "SELECT_CLIPS", clipIds: ["a", "b", "c"] })
+    state = editorReducer(state, { type: "DELETE_TRACK", trackId: "top" })
+    expect([state.selectedClipId, state.selectedClipIds]).toEqual(["c", ["c"]])
+    state = editorReducer(two, { type: "SELECT_CLIPS", clipIds: ["c", "a"] })
+    state = editorReducer(state, { type: "DELETE_TRACK", trackId: "top" })
+    expect([state.selectedClipId, state.selectedClipIds]).toEqual(["c", ["c"]])
+  })
+})
+
 describe("picking clips with a box and moving them together", () => {
   // Two lanes of words, then one locked lane:
   //   top:    a 0-0.8s, b 1-1.8s

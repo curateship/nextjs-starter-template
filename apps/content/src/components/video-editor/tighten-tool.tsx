@@ -134,7 +134,8 @@ export function TightenTool({
         fillerTerms: mode === "filler" ? terms : undefined,
       })
       dismissErrorToast()
-      if (straightAway) {
+      // With nothing to cut, it stays and says so, whichever way was picked.
+      if (straightAway && answer.suggestions.length) {
         cut(target, answer.suggestions)
         return
       }

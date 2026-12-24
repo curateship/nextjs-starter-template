@@ -24,6 +24,7 @@ import { ExportDetailsDialog } from "@/components/video-editor/export-details-di
 import { ExportShareDialog } from "@/components/video-editor/export-share-dialog"
 import { ExportClearOutDialog } from "@/components/video-editor/export-clear-out-dialog"
 import { useMainThumbnailPicture } from "@/components/video-editor/use-main-thumbnail-picture"
+import { exportsChanged, useExportsChanged } from "@/components/video-editor/exports-changed"
 import { isExportActive } from "@/components/video-editor/use-project-exports"
 import { Hint } from "@/components/video-assets/hint"
 import {
@@ -64,6 +65,8 @@ export function ExportsPanel() {
   const [busyId, setBusyId] = React.useState<string | null>(null)
   const [clearingOut, setClearingOut] = React.useState(false)
   const reload = () => setReads((count) => count + 1)
+  // Started or stopped from the header's Export button, too.
+  useExportsChanged(videoId, reload)
 
   React.useEffect(() => {
     let active = true
@@ -94,7 +97,7 @@ export function ExportsPanel() {
     setBusyId(item.id)
     try {
       await retryExport(item.id)
-      reload()
+      exportsChanged(videoId)
     } catch (error) {
       showErrorToast(getExportErrorMessage(error))
     } finally {
@@ -110,7 +113,7 @@ export function ExportsPanel() {
       showErrorToast(getExportErrorMessage(error))
     } finally {
       setBusyId(null)
-      reload()
+      exportsChanged(videoId)
     }
   }
 
@@ -125,7 +128,7 @@ export function ExportsPanel() {
         )
       }
       setDeleting(null)
-      reload()
+      exportsChanged(videoId)
     } catch (error) {
       showErrorToast(getExportErrorMessage(error))
     } finally {
@@ -161,7 +164,7 @@ export function ExportsPanel() {
             />
           ) : list === null ? null : !list?.exports.length ? (
             <p className={EMPTY_NOTE}>
-              Nothing exported from this video yet. Press Export at the top
+              Nothing exported from this video yet. Click Export at the top
               to make the video file.
             </p>
           ) : (
@@ -326,7 +329,7 @@ export function ExportsPanel() {
         <ExportClearOutDialog
           kind="video"
           onClose={() => setClearingOut(false)}
-          onCleared={async () => reload()}
+          onCleared={async () => exportsChanged(videoId)}
         />
       ) : null}
 
@@ -338,8 +341,8 @@ export function ExportsPanel() {
         title="Delete this export?"
         description={
           deleting && sharedIds.has(deleting.id)
-            ? "The file goes for good, and its share link stops working. The project stays as it is."
-            : "The file goes for good. The project stays as it is."
+            ? "The file goes for good, and its share link stops working. The video stays as it is."
+            : "The file goes for good. The video stays as it is."
         }
         confirmLabel="Delete export"
         loading={busyId !== null}

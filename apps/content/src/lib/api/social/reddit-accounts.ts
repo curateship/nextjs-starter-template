@@ -71,12 +71,12 @@ export const getRedditAccountsErrorMessage = passReaderWritten(createErrorMessag
     "Save the password on that email": "A YouTube channel signs in with its Google email. Save the password on that email.",
     "not stopped by a ban screen": "That account is not stopped any more. Reload the page.",
     "is the self-test phone": "That phone is the self-test phone, which carries only its test account. Pick another phone, or change the self-test phone in Settings → Phones.",
-    "is held": "That phone is held. Release it on its rack's page first.",
+    "is held": "That phone is held. Release it on the Anti Detect dashboard's Phones first.",
     "phone is offline": "That phone is offline. Plug it in and answer the question on its screen: Allow USB debugging on an Android, Trust this computer on an iPhone.",
     "has not checked in": "The rack has not checked in for a minute. Check the computer the phones are plugged into.",
     "not on a connected rack": "That phone is not on a connected rack.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with the account. Check your connection and try again."
 ))
 
 export type RedditAccountsPage = {

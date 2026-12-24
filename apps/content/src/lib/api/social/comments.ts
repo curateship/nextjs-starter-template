@@ -58,7 +58,7 @@ export const getCommentsErrorMessage = passReaderWritten(createErrorMessage(
     "now holds an account": "The reader browser now holds an account, so nothing is read in it. Pick another reader in Settings → Behaviour.",
     "guest cannot delete": "Deleting a comment is for the project's owner.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with the comments. Check your connection and try again."
 ))
 
 /** A guest names their project, and lists are cut to it; the owner's span every project. */

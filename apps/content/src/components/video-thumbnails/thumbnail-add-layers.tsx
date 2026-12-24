@@ -10,7 +10,6 @@ import {
   FilmIcon,
   ImageUpIcon,
   ImagesIcon,
-  Loader2Icon,
   PlusIcon,
   SquareIcon,
   TypeIcon,
@@ -48,6 +47,7 @@ import { searchEmoji, withRecentEmoji } from "@/lib/video/emoji-list"
 import { keepEmojiPicture } from "@/lib/video/emoji-picture"
 import { withEstimate, writerCostCents } from "@/lib/video/ai-estimates"
 import { MediaPicker } from "@/components/media/media-picker"
+import { LoadingRow } from "@/components/ui/loading-row"
 import { formatCents } from "@/lib/video/project-spend"
 import { readEmoji } from "@/lib/video/stickers"
 import { ACTOR_EXPRESSIONS } from "@/lib/video/thumbnail-ai"
@@ -173,6 +173,8 @@ export function AddLayerMenu() {
             onWritten={(written) => setTitles({ thumbnailId: open.id, titles: written })}
           />
         </MenuSection>
+        {/* A sticker, an emoji and a picture are uploads, which need the owner's own sign-in. */}
+        {guest ? null : (
         <MenuSection
           label="Sticker"
           value={full ? `Up to ${THUMBNAIL_LAYER_MAX} layers` : ""}
@@ -186,6 +188,7 @@ export function AddLayerMenu() {
             onEmoji={(emoji) => addAndClose(() => addEmoji(emoji))}
           />
         </MenuSection>
+        )}
         {actors?.length && pickedActor ? (
           <MenuSection label="Actor" value={pickedActor.name} open={shown.has("actor")} onToggle={() => toggle("actor")}>
             <ActorField
@@ -222,9 +225,11 @@ export function AddLayerMenu() {
             This frame
           </MenuAction>
         ) : null}
+        {guest ? null : (
         <MenuAction icon={<ImageUpIcon />} disabled={full} onClick={() => addAndClose(() => setPicking(true))}>
           Picture
         </MenuAction>
+        )}
         {guest ? null : (
           <MenuAction icon={<ImagesIcon />} disabled={full} onClick={() => addAndClose(() => setStock(true))}>
             Stock photo
@@ -355,10 +360,7 @@ function StickerField({
   return (
     <div className="grid gap-3">
       {stickers === null ? (
-        <p className="flex items-center gap-2 text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" />
-          Loading the stickers
-        </p>
+        <LoadingRow label="Reading the stickers" />
       ) : pictures.length ? (
         // As many 32px stickers to a row as the menu's width takes.
         <div className="grid grid-cols-[repeat(auto-fill,minmax(2rem,1fr))] gap-1">

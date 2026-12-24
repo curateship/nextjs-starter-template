@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { Textarea } from "@/components/ui/textarea"
+import { LengthCounter } from "@/components/video-assets/length-counter"
 import {
   getExportErrorMessage,
   setExportCover,
@@ -28,7 +29,7 @@ import {
 } from "@/lib/api/video/saved-frames"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { formatClock } from "@/lib/video/timeline-utils"
-import { EXPORT_TITLE_MAX } from "@/lib/video/render"
+import { EXPORT_DESCRIPTION_MAX, EXPORT_TITLE_MAX } from "@/lib/video/render"
 import { ExportAiPartsCard } from "@/components/video-editor/export-ai-parts-card"
 import { ExportDescriptionCard } from "@/components/video-editor/export-description-card"
 import { ExportSubtitlesCard } from "@/components/video-editor/export-subtitles-card"
@@ -70,6 +71,8 @@ export function ExportDetailsDialog({
   const [saving, setSaving] = React.useState(false)
   const [coverBusy, setCoverBusy] = React.useState(false)
   const [frameBusy, setFrameBusy] = React.useState(false)
+  // What Save as a picture just kept, by the name Media shows it under.
+  const [frameName, setFrameName] = React.useState<string | null>(null)
   // Changes with every new cover, so the picture reloads instead of showing
   // the one the browser already has.
   const [coverVersion, setCoverVersion] = React.useState(0)
@@ -82,6 +85,7 @@ export function ExportDetailsDialog({
       setDescription(item?.description ?? "")
       setCoverMs(0)
       setCoverVersion(0)
+      setFrameName(null)
     }
   }
 
@@ -128,8 +132,9 @@ export function ExportDetailsDialog({
   async function handleSaveFrame() {
     if (!item) return
     setFrameBusy(true)
+    setFrameName(null)
     try {
-      await saveExportFrame(item.id, coverMs)
+      setFrameName((await saveExportFrame(item.id, coverMs)).name)
       dismissErrorToast()
     } catch (error) {
       showErrorToast(getSavedFrameErrorMessage(error))
@@ -180,8 +185,10 @@ export function ExportDetailsDialog({
                       id="export-description"
                       rows={1}
                       value={description}
+                      maxLength={EXPORT_DESCRIPTION_MAX}
                       onChange={(event) => setDescription(event.target.value)}
                     />
+                    <LengthCounter length={description.length} max={EXPORT_DESCRIPTION_MAX} />
                   </div>
                 </CardContent>
               </Card>
@@ -264,6 +271,11 @@ export function ExportDetailsDialog({
                           Save as a picture
                         </Button>
                       </div>
+                      {frameName ? (
+                        <p role="status" className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                          Saved to Media as {frameName}.
+                        </p>
+                      ) : null}
                     </>
                   )}
                 </CardContent>

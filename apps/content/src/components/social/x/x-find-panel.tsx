@@ -155,7 +155,7 @@ export function XFindPanel({
   function send() {
     const words = text.trim()
     if (!words) {
-      showErrorToast(`Write the ${what} first, or press Write with AI.`)
+      showErrorToast(`Write the ${what} first, or click Write with AI.`)
       return
     }
     if (!account) {
@@ -563,7 +563,7 @@ export function XFindPanel({
           </p>
         ) : null}
         {account && !account.handle ? (
-          <p className="text-xs text-muted-foreground">This account is not signed in to X yet. Sign it in, then press Check now on the Accounts dashboard.</p>
+          <p className="text-xs text-muted-foreground">This account is not signed in to X yet. Sign it in, then click Check now on the Accounts dashboard.</p>
         ) : refusal ? (
           <p className="text-xs text-muted-foreground">{refusal}</p>
         ) : null}

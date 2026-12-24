@@ -51,7 +51,7 @@ export function SharePage({ link, projects }: { link: string | null; projects: S
   return (
     <Card className="mx-auto w-full max-w-lg">
       <CardHeader>
-        <CardTitle>Save to Viral</CardTitle>
+        <CardTitle>Save to a project</CardTitle>
         <CardDescription>A video shared from your phone goes into the project you pick, as Paste a link adds it.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">

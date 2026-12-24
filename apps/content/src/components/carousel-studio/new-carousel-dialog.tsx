@@ -46,6 +46,7 @@ import {
 } from "@/lib/video/carousel-writing"
 import { plural } from "@/lib/format/plural"
 import { DisabledReason } from "@/components/ui/disabled-reason"
+import { ErrorRow } from "@/components/ui/error-row"
 import { LengthCounter } from "@/components/video-assets/length-counter"
 import { SteadyLabel } from "@/components/video-assets/steady-label"
 import { listVideos } from "@/lib/api/video/project-videos"
@@ -152,6 +153,8 @@ function NewCarouselForm({
   const [start, setStart] = useKept<Start>(keptKey("new-carousel-start", owner), "blank", oneOf(["blank", "template", "ai"]))
   const [name, setName] = React.useState("")
   const [templates, setTemplates] = React.useState<CarouselItem[] | null>(null)
+  const [templatesError, setTemplatesError] = React.useState<string | null>(null)
+  const [templatesTry, setTemplatesTry] = React.useState(0)
   const [templateId, setTemplateId] = React.useState<string | null>(null)
   const [source, setSource] = useKept<CarouselSourceKind>(
     keptKey("new-carousel-source", owner),
@@ -164,6 +167,8 @@ function NewCarouselForm({
   const words = startTopic && !typed ? startTopic.slice(0, 300) : keptWords
   const [link, setLink] = React.useState("")
   const [videos, setVideos] = React.useState<{ id: string; name: string }[] | null>(null)
+  const [videosError, setVideosError] = React.useState<string | null>(null)
+  const [videosTry, setVideosTry] = React.useState(0)
   const [videoId, setVideoId] = React.useState<string | null>(null)
   const [slideCount, setSlideCount] = React.useState<number>(
     CAROUSEL_SLIDE_COUNT.start
@@ -180,13 +185,12 @@ function NewCarouselForm({
       })
       .catch((error) => {
         if (!active) return
-        setTemplates([])
-        showErrorToast(getCarouselErrorMessage(error))
+        setTemplatesError(getCarouselErrorMessage(error))
       })
     return () => {
       active = false
     }
-  }, [carouselProjectId])
+  }, [carouselProjectId, templatesTry])
 
   // The project's own videos, for the Video select: a carousel is written from
   // its own project's script (Tyler, 27 Nov 2026: "Merge Carousels into projects").
@@ -199,15 +203,12 @@ function NewCarouselForm({
         if (active) setVideos(loaded.videos.map((video) => ({ id: video.id, name: video.name })))
       })
       .catch((error) => {
-        if (active) {
-          setVideos([])
-          showErrorToast(getCarouselErrorMessage(error))
-        }
+        if (active) setVideosError(getCarouselErrorMessage(error))
       })
     return () => {
       active = false
     }
-  }, [carouselProjectId, videos, wantVideos])
+  }, [carouselProjectId, videos, videosTry, wantVideos])
 
   function aiSource(): CarouselSource | null {
     if (source === "video") return videoId ? { kind: "video", videoId } : null
@@ -271,13 +272,13 @@ function NewCarouselForm({
                       <TabsTrigger value="blank" className={triggerClass}>Blank</TabsTrigger>
                       {/* There from the start, greyed while the templates load, so
                           the tabs never jump; gone only once there are none. */}
-                      {templates === null ? (
+                      {templates === null && !templatesError ? (
                         <DisabledReason disabled reason="Your templates are still loading.">
                           <TabsTrigger value="template" className={triggerClass} disabled>
                             A template
                           </TabsTrigger>
                         </DisabledReason>
-                      ) : hasTemplates ? (
+                      ) : hasTemplates || templatesError ? (
                         <TabsTrigger value="template" className={triggerClass}>A template</TabsTrigger>
                       ) : null}
                       <TabsTrigger value="ai" className={triggerClass}>Write it with AI</TabsTrigger>
@@ -315,8 +316,16 @@ function NewCarouselForm({
                   ) : null}
 
                   {start === "template" ? (
-                    templates === null ? (
-                      <LoadingRow label="Loading templates" />
+                    templates === null && templatesError ? (
+                      <ErrorRow
+                        message={templatesError}
+                        onRetry={() => {
+                          setTemplatesError(null)
+                          setTemplatesTry((count) => count + 1)
+                        }}
+                      />
+                    ) : templates === null ? (
+                      <LoadingRow label="Reading the templates" />
                     ) : (
                       <div role="radiogroup" aria-label="Template" className="grid gap-2">
                         {templates.map((template, index) => {
@@ -424,7 +433,15 @@ function NewCarouselForm({
                         >
                           Video
                         </FieldLabel>
-                        {videos === null ? (
+                        {videos === null && videosError ? (
+                          <ErrorRow
+                            message={videosError}
+                            onRetry={() => {
+                              setVideosError(null)
+                              setVideosTry((count) => count + 1)
+                            }}
+                          />
+                        ) : videos === null ? (
                           <LoadingRow label="Loading videos" />
                         ) : !videos.length ? (
                           <p className="text-sm text-muted-foreground">No videos in this project yet.</p>

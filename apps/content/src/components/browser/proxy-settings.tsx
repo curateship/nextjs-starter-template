@@ -10,6 +10,7 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { Label } from "@/components/ui/label"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useSaveAfterTyping } from "@/components/video-editor/use-save-after-typing"
 import {
   getIpqsKeyErrorMessage,
   getProxySettingsErrorMessage,
@@ -56,7 +57,8 @@ function ProxySettingsPanel() {
   const [draft, setDraft] = React.useState<Draft | null>(held?.draft ?? null)
   const [used, setUsed] = React.useState(held?.used ?? { used: 0, month: "" })
   const setSaveStatus = useReportedSaveStatus()
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Leaving the tab sends a save still waiting.
+  const { later: saveLater, cancel: cancelWaiting } = useSaveAfterTyping(SAVE_DELAY_MS)
   // A failed read says why in place, with Try again, rather than spinning forever (Polish/13 Part 16).
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [reads, setReads] = React.useState(0)
@@ -81,10 +83,8 @@ function ProxySettingsPanel() {
     }
   }, [reads])
 
-  React.useEffect(() => () => clearTimeout(timer.current), [])
-
   async function save(next: Draft) {
-    clearTimeout(timer.current)
+    cancelWaiting()
     setSaveStatus("saving")
     dismissErrorToast()
     try {
@@ -102,8 +102,8 @@ function ProxySettingsPanel() {
   /** A typed number waits for the typing to stop; a tick or a pick saves at once. */
   function change(next: Draft, wait: boolean) {
     setDraft(next)
-    clearTimeout(timer.current)
-    if (wait) timer.current = setTimeout(() => void save(next), SAVE_DELAY_MS)
+    cancelWaiting()
+    if (wait) saveLater(() => void save(next))
     else void save(next)
   }
 
@@ -145,7 +145,7 @@ function ProxySettingsPanel() {
       <CollapsibleSettingsCard
         storageId="promo-proxy-lookups"
         title="Blacklist lookups this month"
-        description="A proxy is looked up when its outside address changes, when you press Test, and once a week."
+        description="A proxy is looked up when its outside address changes, when you click Test, and once a week."
         contentClassName="grid gap-4"
       >
         <p className="text-sm">

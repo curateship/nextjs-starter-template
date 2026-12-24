@@ -88,7 +88,7 @@ export function ExportClearOutDialog({
   async function handleConfirm() {
     if (!preview) {
       showErrorToast(
-        "The old exports could not be counted, so nothing was deleted. Press Try again."
+        "The old exports could not be counted, so nothing was deleted. Click Try again."
       )
       return
     }

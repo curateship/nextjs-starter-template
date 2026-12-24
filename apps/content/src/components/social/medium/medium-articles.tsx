@@ -239,7 +239,7 @@ export function MediumArticlesList({
             ) : (
               // The header's New post is "+" alone in a narrow header, so the line carries its own.
               <div className="grid justify-items-start gap-3 px-4 pt-3">
-                <p className="text-sm text-muted-foreground">No posts of your own yet. Press New post to write one.</p>
+                <p className="text-sm text-muted-foreground">No posts of your own yet. Click New post to write one.</p>
                 <NewArticleButton projectId={projectId} accounts={accounts} onCreate={start} />
               </div>
             )}

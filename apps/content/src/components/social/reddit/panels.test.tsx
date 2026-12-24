@@ -66,7 +66,7 @@ function answerPanel(
         onRewrite={async () => null}
         onPost={async () => null}
         onUndo={async () => false}
-        onCancelWaiting={nothing}
+        onCancelWaiting={async () => null}
         onSkip={nothing}
         onBack={onBack}
       />

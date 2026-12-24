@@ -192,3 +192,14 @@ export function betterThanOutOf100(point: Pick<RetentionPoint, "relative">) {
 export function figuresMayLag(publishedAt: string, at: Date = new Date()) {
   return at.getTime() - Date.parse(publishedAt) < FIGURES_LAG_HOURS * 3_600_000
 }
+
+/** How long a view or a video lasts, in words: "18s", "5 min 12 s", or "1 h 5 min" past an hour. */
+export function watchedLength(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  if (total < 60) return `${total}s`
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const rest = total % 60
+  const parts = hours ? [`${hours} h`, minutes ? `${minutes} min` : ""] : [`${minutes} min`, rest ? `${rest} s` : ""]
+  return parts.filter(Boolean).join(" ")
+}

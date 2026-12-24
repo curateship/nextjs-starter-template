@@ -55,6 +55,8 @@ identical "Cut" buttons.
 
 - **Cut** takes the stretch out and closes the gap, on every lane but music,
   as a delete does ([close-gaps.md](close-gaps.md)).
+  The playhead goes to the join when it stood inside the stretch, and moves
+  back by the stretch's length when it stood after it.
 - **Keep** leaves it as it now plays, steadied, lowered or covered included, and
   never lists that find again, however the footage is
   cut since. A kept find is kept by its file and moment, in the timeline's

@@ -133,7 +133,7 @@ const VIRAL: Route[] = [
       const read = await readCallBody(request, 20_000)
       if (read.tooLarge) return refuse(413, "This message is too large.")
       const parsed = videoEventShape.safeParse(read.body)
-      if (!parsed.success) return refuse(400, "This message is not in a shape Viral knows.")
+      if (!parsed.success) return refuse(400, "This message is not in a shape Content knows.")
       return Response.json(await applyVideoEvent(ownerId, parsed.data), { headers: NEVER_CACHE })
     },
   },
@@ -163,7 +163,7 @@ const VIRAL: Route[] = [
       const read = await readCallBody(request, 20_000)
       if (read.tooLarge) return refuse(413, "This message is too large.")
       const parsed = promoPostedShape.safeParse(read.body)
-      if (!parsed.success) return refuse(400, "This message is not in a shape Viral knows.")
+      if (!parsed.success) return refuse(400, "This message is not in a shape Content knows.")
       return Response.json(await applyPromoPosted(ownerId, parsed.data), { headers: NEVER_CACHE })
     },
   },

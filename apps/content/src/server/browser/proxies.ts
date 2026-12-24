@@ -12,6 +12,7 @@ import {
 } from "@/lib/social/options"
 import { decryptSecret, encryptSecret } from "@/server/auth/encryption"
 import { uuid } from "@/server/auth/security"
+import { promoPhones } from "@/server/phones/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { refuseProxiesLeavingIsp } from "@/server/social/isp-only"
 
@@ -72,6 +73,8 @@ export type ProxyView = {
   updatedAt: Date
   /** The browser profiles pointing at it, by name. */
   usedBy: Array<{ id: string; name: string }>
+  /** The Wi-Fi phones going out through it. Apart from `usedBy`, because Replace it moves profiles only. */
+  usedByPhones: Array<{ id: string; name: string }>
   /** What the record of its outside address says. */
   addresses: AddressSummary
   /**
@@ -146,6 +149,11 @@ export async function listProxies(
     .from(promoProfiles)
     .where(and(eq(promoProfiles.userId, userId), inArray(promoProfiles.proxyId, ids)))
     .orderBy(asc(promoProfiles.name))
+  const phones = await db
+    .select({ id: promoPhones.id, name: promoPhones.name, proxyId: promoPhones.proxyId })
+    .from(promoPhones)
+    .where(and(eq(promoPhones.userId, userId), inArray(promoPhones.proxyId, ids)))
+    .orderBy(asc(promoPhones.name))
 
   const dayAgo = new Date(Date.now() - 24 * 60 * 60_000)
   const stats = await db
@@ -173,6 +181,9 @@ export async function listProxies(
       bannedOn: bans.get(row.id) ?? {},
       usedBy: users
         .filter((user) => user.proxyId === row.id)
+        .map(({ id, name }) => ({ id, name })),
+      usedByPhones: phones
+        .filter((phone) => phone.proxyId === row.id)
         .map(({ id, name }) => ({ id, name })),
       addresses: {
         total: stat?.total ?? 0,

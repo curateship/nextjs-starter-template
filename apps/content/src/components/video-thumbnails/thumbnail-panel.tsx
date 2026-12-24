@@ -359,6 +359,8 @@ function IdeasCard() {
   const ideas = asked && asked.videoId === videoId ? asked.ideas : null
   if (!videoId || !video) return null
   const frames = Math.min(60, Math.ceil(video.durationMs / 5_000) + 1)
+  // Past 5 minutes the frames are 60 spread evenly (thumbnail-ai.ts, ideaFrameStep).
+  const spread = video.durationMs > 5 * 60_000
   const shape: ThumbnailShape = open?.shape ?? "wide"
   return (
     // The price is said in the card's line, not on the button, which ran past the narrowest panel at 1280
@@ -366,7 +368,7 @@ function IdeasCard() {
     <ThumbnailCard
       icon={<LightbulbIcon />}
       title="Ideas from the video"
-      description={`Reads the script, the transcript and a frame every 5 seconds, for ${formatAiEstimate(ideasCostCents(frames, 8_000))}.`}
+      description={`Reads the script, the transcript and ${spread ? "60 frames spread over the video" : "a frame every 5 seconds"}, for ${formatAiEstimate(ideasCostCents(frames, 8_000))}.`}
     >
       <Button
         type="button"
@@ -438,10 +440,10 @@ function LanguagesCard() {
           variant="outline"
           disabled={busy !== null}
           onClick={() =>
-            void run(`Translating into ${copy.language}…`, async () => {
+            void run(`Translating into ${copy.language ?? "the copy's language"}…`, async () => {
               setMade(null)
               await translateThumbnailTo(main.id, copy.id)
-              if (videoId) setMade({ videoId, language: copy.language ?? "the language" })
+              if (videoId) setMade({ videoId, language: copy.language ?? "other language" })
             })
           }
         >

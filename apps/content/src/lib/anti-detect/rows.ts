@@ -67,7 +67,7 @@ export function rackStateWords(rack: RackView): string {
   if (rack.state === "unpaired") return "Waiting for the rack program"
   if (rack.state === "disconnected") return "Disconnected"
   if (rack.state === "live") return "Checking in"
-  return rack.seenAt ? `Not checking in, last seen ${formatTimeAgo(rack.seenAt)}` : "Not checked in yet"
+  return rack.seenAt ? `Not checking in, last seen ${formatTimeAgo(rack.seenAt).toLowerCase()}` : "Not checked in yet"
 }
 
 /** Who was banned: the handle as its network writes it, or which app's account when none was read. */

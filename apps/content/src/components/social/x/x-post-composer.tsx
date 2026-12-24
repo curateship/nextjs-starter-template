@@ -364,7 +364,7 @@ export function XPostComposer({
               </Select>
             </div>
             <div className="grid gap-2">
-              <FieldLabel htmlFor="x-post-at" hint="Leave it empty to post when you press Post. A time outside the account's waking hours is refused, because it would never post then.">
+              <FieldLabel htmlFor="x-post-at" hint="Leave it empty to post when you click Post. A time outside the account's waking hours is refused, because it would never post then.">
                 Post at
               </FieldLabel>
               <div className="flex flex-wrap items-center gap-2">
@@ -378,7 +378,7 @@ export function XPostComposer({
                   onChange={(event) => change({ scheduledFor: event.target.value }, true)}
                 />
                 {fields.scheduledFor && !locked ? (
-                  <Hint label="Post when Post is pressed instead">
+                  <Hint label="Post when Post is clicked instead">
                     <Button type="button" size="icon" variant="ghost" aria-label="Clear the time" onClick={() => change({ scheduledFor: "" }, true)}>
                       <XIcon />
                     </Button>

@@ -209,7 +209,7 @@ describe("looking after the browsers", () => {
     )
 
     await expect(ensureSession(userId, profileId, db)).rejects.toThrow(
-      "The proxy US 1 is graded Bad. Listed on Spamhaus. Press Replace it"
+      "The proxy US 1 is graded Bad. Listed on Spamhaus. Click Replace it"
     )
     await db.update(promoProxies).set({ releasedAt: new Date() })
     await expect(ensureSession(userId, profileId, db)).resolves.toBeTruthy()

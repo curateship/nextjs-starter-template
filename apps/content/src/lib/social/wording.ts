@@ -80,7 +80,7 @@ export function postingBlockedReason(
   const device = status.profile
     ? { kind: "browser", where: `the profile ${status.profile.name} in the Anti Detect dashboard's Profiles` }
     : status.phone
-      ? { kind: "phone", where: `the screen of ${status.phone.name} on its rack's page` }
+      ? { kind: "phone", where: `the screen of ${status.phone.name} on the Anti Detect dashboard's Phones` }
       : null
   if (!device) return { text: NO_PROFILE_MESSAGE }
   // A phone that cannot take the comment now says why, with where to fix it.
@@ -89,13 +89,13 @@ export function postingBlockedReason(
     const named = `${phone.name}${phone.shelfSlot ? ` in ${slotWords(phone.shelfSlot)}` : ""}`
     if (phone.addressStop) return { text: `${named} was stopped for showing the wrong address: ${phone.addressStop}` }
     if (phone.status === "offline") {
-      return { text: `${named} is offline: ${phone.offlineReason || "not seen by the rack"}. Check it on its rack's page.` }
+      return { text: `${named} is offline: ${phone.offlineReason || "not seen by the rack"}. Check it on the Anti Detect dashboard's Phones.` }
     }
     if (phone.status === "held") {
       return {
         text: phone.inUse
           ? `${named} is held while someone uses its screen window. Close the window, or wait for it to let go, then post.`
-          : `${named} is held. Release it on its rack's page, then post.`,
+          : `${named} is held. Release it on the Anti Detect dashboard's Phones, then post.`,
       }
     }
   }
@@ -137,7 +137,7 @@ export function postingRefusalText(
   }
   if (state.paused === "brake") return brakeWords("reddit")
   if (state.warmUp.ageUnknown) {
-    return "Content has not read how old this account is, so it cannot tell when the warm-up ends. Tick it on the Accounts dashboard, and press Check now, then try again."
+    return "Content has not read how old this account is, so it cannot tell when the warm-up ends. Tick it on the Accounts dashboard, and click Check now, then try again."
   }
   if (state.warmUp.endsAt && state.warmUp.endsAt > now) {
     return `This account is still warming up. Its first comment is allowed ${whenText(state.warmUp.endsAt, now, timeZone)}.`
@@ -312,11 +312,11 @@ export function emptyFindsWords(input: {
   if (input.everything) {
     if (input.tab === "commented") return "You have not replied to any post yet."
     if (input.tab === "skipped") return "You have not skipped any post."
-    return "Nothing is waiting under any keyword. Press the search button beside one to look again."
+    return "Nothing is waiting under any keyword. Click the search button beside one to look again."
   }
   if (input.tab === "commented") return "You have not replied to anything here yet."
   if (input.tab === "skipped") return "You have not skipped anything here."
-  return "Nothing found for this keyword yet. Press the search button beside it."
+  return "Nothing found for this keyword yet. Click the search button beside it."
 }
 
 /**

@@ -15,7 +15,7 @@ describe("a Numbers failure", () => {
 
   it("is failed when nothing said why, with the one general sentence", () => {
     for (const error of [new Error("fetch failed"), new Error(""), "Failed to fetch", null, undefined]) {
-      expect(numbersFailure(error)).toEqual({ kind: "failed", message: "That did not work. Try again in a moment." })
+      expect(numbersFailure(error)).toEqual({ kind: "failed", message: "Something went wrong with the numbers. Check your connection and try again." })
     }
   })
 
@@ -33,7 +33,7 @@ describe("a Numbers failure", () => {
   })
 
   it("says the same words through the lookup every Numbers screen uses", () => {
-    expect(getNumbersErrorMessage(new Error("fetch failed"))).toBe("That did not work. Try again in a moment.")
+    expect(getNumbersErrorMessage(new Error("fetch failed"))).toBe("Something went wrong with the numbers. Check your connection and try again.")
     expect(getNumbersErrorMessage(new Error("ENCRYPTION_NOT_CONFIGURED"))).toContain("no encryption key")
   })
 })

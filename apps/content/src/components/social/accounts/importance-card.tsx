@@ -110,7 +110,7 @@ export function ImportanceCard({
                   <Link to="/admin/anti-detect" search={{ section: "phones", open: move.phone.id }} className="font-medium text-foreground hover:underline">
                     {move.phone.name}
                   </Link>
-                  , sign in to Reddit as {name} by hand, then press Check sign-in.
+                  , sign in to Reddit as {name} by hand, then click Check sign-in.
                 </Note>
                 <Note>{lastReadWords(move.lastRead, account.handle)}</Note>
                 {move.heldBack ? (

@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { ArchivePickButton, type ArchivePick } from "@/components/archive/archive-picker"
 import { Checkbox } from "@/components/ui/checkbox"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { getArchiveErrorMessage, loadArchiveItem } from "@/lib/api/archive/items"
 import { loadArchivePicks, sendAppPosts } from "@/lib/api/archive/posting"
 import { fitWarnings } from "@/lib/archive/fit"
@@ -90,6 +91,9 @@ export function PostComposer({
   const [drafted, setDrafted] = React.useState("")
   const [drafting, setDrafting] = React.useState(false)
   const [posting, setPosting] = React.useState(false)
+  // The thread post its bin was clicked on, asked about first when it has words in it.
+  const [takingOut, setTakingOut] = React.useState<number | null>(null)
+  const takeOut = (index: number) => setPosts((current) => current.filter((_, at) => at !== index))
   /** Instagram only: the feed, or a Story of one picture or video with no caption (part 8 of the 18 Nov 2026 features task). */
   const [placement, setPlacement] = React.useState<"feed" | "story">("feed")
   const story = network === "instagram" && placement === "story"
@@ -347,7 +351,7 @@ export function PostComposer({
                     variant="ghost"
                     size="icon-sm"
                     aria-label={`Take out post ${index + 1}`}
-                    onClick={() => setPosts((current) => current.filter((_, at) => at !== index))}
+                    onClick={() => (post.trim() ? setTakingOut(index) : takeOut(index))}
                   >
                     <Trash2Icon />
                   </Button>
@@ -387,7 +391,7 @@ export function PostComposer({
           value={caption}
           onChange={(event) => setCaption(event.target.value)}
           aria-invalid={problem ? true : undefined}
-          placeholder="Write it, or press Draft caption and edit what comes back"
+          placeholder="Write it, or click Draft caption and edit what comes back"
         />
         <p className={cn("text-xs", problem ? "text-destructive" : "text-muted-foreground")}>
           {problem ??
@@ -420,7 +424,7 @@ export function PostComposer({
               </Label>
             </div>
           ))}
-          <p className="text-xs text-muted-foreground">One press posts from every ticked account straight away, each on its own phone.</p>
+          <p className="text-xs text-muted-foreground">One click posts from every ticked account straight away, each on its own phone.</p>
         </div>
       ) : null}
       {/* The account and Post stay at the popover's foot while the form scrolls (Tyler, 2 Dec 2026: "The upload
@@ -443,6 +447,19 @@ export function PostComposer({
           </Hint>
         </div>
       </NewPostFooter>
+      <ConfirmDialog
+        open={takingOut !== null}
+        onOpenChange={(open) => {
+          if (!open) setTakingOut(null)
+        }}
+        title="Take this post out of the thread?"
+        description="Its words go with it."
+        confirmLabel="Take it out"
+        onConfirm={() => {
+          if (takingOut !== null) takeOut(takingOut)
+          setTakingOut(null)
+        }}
+      />
     </div>
   )
 }

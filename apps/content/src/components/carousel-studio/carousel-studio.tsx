@@ -259,6 +259,7 @@ import {
 } from "@/lib/layout/panel-collapse"
 import { useRememberedPanelLayout } from "@/lib/layout/panel-layout"
 import { plural } from "@/lib/format/plural"
+import { ONE_STEP_WITHIN_MS } from "@/lib/video/one-step"
 import "@/components/video-editor/studio.css"
 import "@/components/video-editor/text-fonts.css"
 
@@ -274,6 +275,8 @@ export type BuilderState = Snapshot & {
   selectedItemIds: string[]
   past: Snapshot[]
   future: Snapshot[]
+  /** The box, slider or colour being changed, and when it last was, while its changes are one Undo step. */
+  run?: { of: string; at: number }
 }
 
 export type BuilderAction =
@@ -283,15 +286,17 @@ export type BuilderAction =
   // `additive` is a Shift-click: it adds the layer, or takes it back out.
   | { type: "SELECT_ITEM"; itemId: string | null; additive?: boolean }
   | { type: "SELECT_ITEMS"; itemIds: string[] }
-  | { type: "UPDATE_CAPTION"; caption: string }
+  // `at` is when it was typed: changes to one box close together are one Undo step. With none it is its own step.
+  | { type: "UPDATE_CAPTION"; caption: string; at?: number }
   | { type: "UPDATE_FORMAT"; format: CarouselFormat }
-  | { type: "UPDATE_SLIDE"; slideId: string; patch: Partial<CarouselSlide> }
+  | { type: "UPDATE_SLIDE"; slideId: string; patch: Partial<CarouselSlide>; at?: number }
   | {
       type: "UPDATE_ITEM"
       slideId: string
       itemId: string
       patch: Partial<CarouselSlideItem>
       transient?: boolean
+      at?: number
     }
   | {
       type: "UPDATE_ITEMS"
@@ -344,6 +349,10 @@ const PICKS_ONLY: ReadonlySet<BuilderAction["type"]> = new Set([
   "SELECT_ITEMS",
 ])
 const UNDO_LIMIT = 50
+/** How many pictures the Image panel reads at a time. */
+const IMAGE_PANEL_PAGE = 30
+/** The highest a layer can sit, as the slide's saved shape allows. */
+const LAYER_HEIGHT_MAX = 999
 const MIN_ITEM_SIZE = 0.06
 const DEFAULT_BACKGROUND = "#f8fafc"
 const DEFAULT_FIRST_SLIDE_BACKGROUND = "#111827"
@@ -440,7 +449,7 @@ const NO_ITEMS: CarouselTextItem[] = []
 // taller than it is wide.
 const STICKER_SHARE = 0.3
 
-// Scrim presets — each adds a gradient-shadow with a fade direction + placement.
+// Shadow presets — each adds a gradient-shadow with a fade direction + placement.
 // `direction` is honoured by gradientShadowBackground (canvas) and the exporter.
 const SHADOW_PRESETS: {
   label: string
@@ -449,7 +458,7 @@ const SHADOW_PRESETS: {
 }[] = [
   { label: "Bottom fade", direction: "up", box: [0, 0.58, 1, 0.42] },
   { label: "Top fade", direction: "down", box: [0, 0, 1, 0.42] },
-  { label: "Full scrim", direction: "solid", box: [0, 0, 1, 1] },
+  { label: "Full shadow", direction: "solid", box: [0, 0, 1, 1] },
   { label: "Vignette", direction: "radial", box: [0, 0, 1, 1] },
   { label: "Left fade", direction: "right", box: [0, 0, 0.5, 1] },
   { label: "Right fade", direction: "left", box: [0.5, 0, 0.5, 1] },
@@ -526,6 +535,8 @@ export function CarouselBuilderPage({
   const [statusError, setStatusError] = React.useState<string | null>(null)
   const [previewOpen, setPreviewOpen] = React.useState(false)
   const [exportOpen, setExportOpen] = React.useState(false)
+  // The video the open Export window just made, for its line saying where it went.
+  const [madeVideo, setMadeVideo] = React.useState<{ projectId: string; videoId: string } | null>(null)
   const [exporting, setExporting] = React.useState(false)
   const [writingCaption, setWritingCaption] = React.useState(false)
   const [translateOpen, setTranslateOpen] = React.useState(false)
@@ -803,13 +814,14 @@ export function CarouselBuilderPage({
   ) {
     setExporting(true)
     setExportError(null)
+    setMadeVideo(null)
     try {
       // The server works from what is saved, so what is on screen is saved
       // first.
       await flushSave()
       if (kind === "video") {
-        await makeVideoFromCarousel(document.id, video)
-        setExportOpen(false)
+        const made = await makeVideoFromCarousel(document.id, video)
+        setMadeVideo({ projectId: made.projectId, videoId: made.videoId })
         return
       }
       const kept = await exportCarousel(document.id, { pdf: kind === "pdf", slideshow })
@@ -1334,6 +1346,7 @@ export function CarouselBuilderPage({
           type: "UPDATE_SLIDE",
           slideId: selectedSlide.id,
           patch,
+          at: Date.now(),
         })
       }
       onUpdateItem={(itemId, patch) =>
@@ -1342,6 +1355,7 @@ export function CarouselBuilderPage({
           slideId: selectedSlide.id,
           itemId,
           patch,
+          at: Date.now(),
         })
       }
       onDeletePicked={() =>
@@ -1456,7 +1470,11 @@ export function CarouselBuilderPage({
       <CarouselExportDialog
         carouselId={document.id}
         open={exportOpen}
-        onOpenChange={setExportOpen}
+        onOpenChange={(next) => {
+          setExportOpen(next)
+          if (!next) setMadeVideo(null)
+        }}
+        madeVideo={madeVideo}
         slideCount={state.slides.length}
         videoSlides={state.slides.filter(slideHasVideo).length}
         caption={state.caption}
@@ -1464,7 +1482,7 @@ export function CarouselBuilderPage({
         writingCaption={writingCaption}
         error={exportError}
         onUpdateCaption={(caption) =>
-          dispatch({ type: "UPDATE_CAPTION", caption })
+          dispatch({ type: "UPDATE_CAPTION", caption, at: Date.now() })
         }
         onWriteCaption={() => void handleWriteCaption()}
         onExport={(kind, video, slideshow) => void handleExport(kind, video, slideshow)}
@@ -2536,6 +2554,7 @@ function ImagePanel({
   // Null until the first list arrives, so nothing says "empty" before it
   // has been read.
   const [items, setItems] = React.useState<MediaItem[] | null>(null)
+  const [total, setTotal] = React.useState(0)
   const [error, setError] = React.useState<string | null>(null)
   const [reloads, setReloads] = React.useState(0)
   const [uploading, setUploading] = React.useState(false)
@@ -2576,15 +2595,16 @@ function ImagePanel({
       showing === "shelf"
         ? listVideoMedia({
             scope: { type: "carousel", id: carouselId },
-            pageSize: 30,
+            pageSize: IMAGE_PANEL_PAGE,
             search: debounced || undefined,
             fileTypes: types.length ? types : ["image", "video"],
-          }).then((data) => data.media)
+          })
         : listCollectionPictures(showing, debounced, types)
     request
-      .then((media) => {
+      .then((page) => {
         if (!active) return
-        setItems(media)
+        setItems(page.media)
+        setTotal(page.total)
         setError(null)
       })
       .catch((caught) => {
@@ -2595,6 +2615,54 @@ function ImagePanel({
       active = false
     }
   }, [carouselId, debounced, mediaVersion, showing, typesKey, kept, reloads])
+
+  // The next 30 load as the foot of the list comes into view, until there are no more, as the video editor's Media
+  // does. A list read again meanwhile starts over, so a page of the old one is dropped.
+  const footRef = React.useRef<HTMLParagraphElement>(null)
+  const more = items !== null && items.length < total
+  // Counted from what is on the shelf, not from pages read: a delete moves every later picture up one, and the page
+  // after the last one read would skip the picture that moved.
+  const nextPage = Math.floor((items?.length ?? 0) / IMAGE_PANEL_PAGE) + 1
+  React.useEffect(() => {
+    const foot = footRef.current
+    if (!foot || !more) return
+    let active = true
+    const types = readMediaTypes(typesKey, CAROUSEL_MEDIA_FILTER.types) as (
+      | "image"
+      | "video"
+    )[]
+    const watcher = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      watcher.disconnect()
+      const request =
+        showing === "shelf"
+          ? listVideoMedia({
+              scope: { type: "carousel", id: carouselId },
+              page: nextPage,
+              pageSize: IMAGE_PANEL_PAGE,
+              search: debounced || undefined,
+              fileTypes: types.length ? types : ["image", "video"],
+            })
+          : listCollectionPictures(showing, debounced, types, nextPage)
+      request
+        .then((page) => {
+          if (!active) return
+          const have = new Set(items?.map((item) => item.id))
+          const fresh = page.media.filter((item) => !have.has(item.id))
+          setItems([...(items ?? []), ...fresh])
+          // A page with nothing new on it is the end, whatever the total said.
+          setTotal(fresh.length ? page.total : (items?.length ?? 0))
+        })
+        .catch((caught) => {
+          if (active) showErrorToast(getMediaErrorMessage(caught))
+        })
+    })
+    watcher.observe(foot)
+    return () => {
+      active = false
+      watcher.disconnect()
+    }
+  }, [carouselId, debounced, items, more, nextPage, showing, typesKey])
 
   // The filter menu's numbers. Read again when the collections are, so a
   // file added to one in the video editor counts once this tab is looked at.
@@ -2655,11 +2723,11 @@ function ImagePanel({
   async function handleUpload(files: FileList | null) {
     if (!files?.length) return
     setUploading(true)
-    setError(null)
     try {
       await onUpload(Array.from(files))
     } catch (caught) {
-      setError(getMediaErrorMessage(caught))
+      // Said in a toast, as a drop on the slide is, so the pictures stay on screen. The list's own error is for its read.
+      showErrorToast(getMediaErrorMessage(caught))
     } finally {
       setUploading(false)
     }
@@ -2763,13 +2831,13 @@ function ImagePanel({
               onCollectionsChanged={reloadCollections}
               onNewCollection={() => setCreatingCollection(true)}
             />
-            <Hint label="Upload image" disabled={uploading}>
+            <Hint label="Upload a picture or clip" disabled={uploading}>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 disabled={uploading}
-                aria-label="Upload image"
+                aria-label="Upload a picture or clip"
                 onClick={() => fileRef.current?.click()}
               >
                 {uploading ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
@@ -2866,12 +2934,14 @@ function ImagePanel({
       <>
       <StudioLabel>
         {showing === "shelf"
-          ? `This carousel · ${items.length}`
-          : `${collections.find((item) => item.id === showing)?.name ?? "Collection"} · ${items.length}`}
+          ? `This carousel · ${more ? `${items.length} of ${total}` : items.length}`
+          : `${collections.find((item) => item.id === showing)?.name ?? "Collection"} · ${more ? `${items.length} of ${total}` : items.length}`}
       </StudioLabel>
-      {/* 2-col masonry so each thumbnail keeps its own aspect ratio (no crop). */}
-      <div style={{ columnCount: 2, columnGap: 10 }}>
-        {items.map((item) => {
+      {/* 2-col masonry so each thumbnail keeps its own aspect ratio (no crop). Each 30 are columns of their own, so
+          the next ones never move the ones above. */}
+      {Array.from({ length: Math.ceil(items.length / IMAGE_PANEL_PAGE) }, (_, chunk) => (
+      <div key={chunk} style={{ columnCount: 2, columnGap: 10 }}>
+        {items.slice(chunk * IMAGE_PANEL_PAGE, (chunk + 1) * IMAGE_PANEL_PAGE).map((item) => {
           const tile = (
             <button
               type="button"
@@ -2926,11 +2996,12 @@ function ImagePanel({
               scope={{ type: "carousel", id: carouselId }}
               mediaId={item.id}
               mediaName={item.original_name}
-              onDeleted={(mediaId) =>
+              onDeleted={(mediaId) => {
                 setItems((current) =>
                   current && current.filter((media) => media.id !== mediaId)
                 )
-              }
+                setTotal((count) => Math.max(0, count - 1))
+              }}
             >
               {tile}
             </EditorMediaContextMenu>
@@ -2939,6 +3010,12 @@ function ImagePanel({
           )
         })}
       </div>
+      ))}
+      {more ? (
+        <p ref={footRef} className="py-3 text-center text-xs text-muted-foreground tabular-nums">
+          {items.length} of {total}
+        </p>
+      ) : null}
       {/* One empty line, and none while the drop box already says it. */}
       {!items.length && (showing !== "shelf" || search || typesKey) ? (
         <div style={{ fontSize: 12, color: "var(--mut)", padding: "8px 2px" }}>
@@ -2968,7 +3045,7 @@ function ShadowPanelBody({
 
   return (
     <div>
-      <StudioLabel>Scrim style</StudioLabel>
+      <StudioLabel>Shadow style</StudioLabel>
       <div
         style={{
           display: "grid",
@@ -3052,7 +3129,7 @@ function ShadowPanelBody({
         step={1}
         value={opacity}
         onChange={(e) => setOpacity(Number(e.target.value))}
-        aria-label="Scrim opacity"
+        aria-label="Shadow opacity"
         style={{ width: "100%", background: fillTrack(opacity, 0, 100) }}
       />
 
@@ -3064,7 +3141,7 @@ function ShadowPanelBody({
           marginTop: 14,
         }}
       >
-        Scrims darken part of a photo so text stays readable. Pick a direction,
+        Shadows darken part of a photo so text stays readable. Pick a direction,
         tint and strength. It drops in as a layer you can resize on the canvas.
       </div>
     </div>
@@ -4323,9 +4400,9 @@ function getInspectorTitle(selectedItem: CarouselSlideItem | null) {
   if (!selectedItem) return "Slide"
   if (selectedItem.type === "text") return "Text"
   if (selectedItem.type === "slide-number") return "Slide number"
-  if (selectedItem.type === "image") return "Image"
+  if (selectedItem.type === "image") return "Picture"
   if (selectedItem.type === "gradient-shadow") return "Shadow"
-  return "Media"
+  return "Video"
 }
 
 function SlideInspector({
@@ -4541,7 +4618,7 @@ function TextInspector({
         </div>
 
         <div className="grid gap-2">
-          <FieldLabel hint="Select words in Content, then press Bold or Highlight. Press it again with the same words selected to take it off.">
+          <FieldLabel hint="Select words in Content, then click Bold or Highlight. Click it again with the same words selected to take it off.">
             Words
           </FieldLabel>
           {/* Side by side where both fit, one above the other in the narrowest panel. */}
@@ -4944,7 +5021,7 @@ function GradientShadowInspector({
             onChange={(direction) => onUpdate({ direction })}
             options={SHADOW_PRESETS.map((preset) => ({
               value: preset.direction,
-              label: preset.label.replace(" fade", "").replace(" scrim", ""),
+              label: preset.label.replace(" fade", "").replace(" shadow", ""),
             }))}
           />
         </div>
@@ -5415,6 +5492,29 @@ export function builderReducer(
   state: BuilderState,
   action: BuilderAction
 ): BuilderState {
+  const next = reduceBuilder(state, action)
+  if (next === state) return state
+  const run = "at" in action && action.at !== undefined ? { of: runOf(action), at: action.at } : null
+  // Anything else, such as Undo or a pick, ends the run.
+  if (!run) return next.run ? { ...next, run: undefined } : next
+  const goesOn = state.run?.of === run.of && run.at - state.run.at < ONE_STEP_WITHIN_MS
+  // The run's first change kept the slide as it was before it, so the ones after it keep nothing.
+  return goesOn ? { ...next, past: state.past, run } : { ...next, run }
+}
+
+type TimedAction = Extract<BuilderAction, { type: "UPDATE_CAPTION" | "UPDATE_SLIDE" | "UPDATE_ITEM" }>
+
+/** What a timed change is to: the caption, or which fields of which slide or layer. */
+function runOf(action: TimedAction) {
+  if (action.type === "UPDATE_CAPTION") return "caption"
+  const fields = Object.keys(action.patch).sort().join()
+  return action.type === "UPDATE_SLIDE" ? `${action.slideId} ${fields}` : `${action.slideId} ${action.itemId} ${fields}`
+}
+
+function reduceBuilder(
+  state: BuilderState,
+  action: BuilderAction
+): BuilderState {
   switch (action.type) {
     case "SELECT_SLIDE": {
       const slide = state.slides.find((item) => item.id === action.slideId)
@@ -5643,14 +5743,14 @@ export function builderReducer(
     case "MOVE_LAYERS": {
       if (!action.itemIds.length) return state
       const moving = new Set(action.itemIds)
-      return withHistory(state, {
-        ...state,
-        slides: state.slides.map((slide) =>
-          slide.id === action.slideId
-            ? moveLayers(slide, moving, action.direction)
-            : slide
-        ),
-      })
+      const slides = state.slides.map((slide) =>
+        slide.id === action.slideId
+          ? moveLayers(slide, moving, action.direction)
+          : slide
+      )
+      // Already at the top or the bottom, so there is nothing to undo either.
+      if (slides.every((slide, index) => slide === state.slides[index])) return state
+      return withHistory(state, { ...state, slides })
     }
     case "RESET_DEFAULTS":
       return withHistory(state, {
@@ -6069,22 +6169,43 @@ function firstItemIds(slide: CarouselSlide) {
   return slide.items[0] ? [slide.items[0].id] : []
 }
 
+/**
+ * Forward and Backward: each picked layer trades places with the one above or
+ * below it, so every click shows. Several picked layers move together and keep
+ * their own order, and stop as a group at the top or the bottom. Hands back
+ * the same slide when nothing can move.
+ */
 function moveLayers(
   slide: CarouselSlide,
   itemIds: ReadonlySet<string>,
   direction: 1 | -1
 ): CarouselSlide {
-  return {
-    ...slide,
-    items: slide.items.map((candidate) =>
-      itemIds.has(candidate.id)
-        ? {
-            ...candidate,
-            zIndex: Math.max(0, Math.min(999, candidate.zIndex + direction)),
-          }
-        : candidate
-    ),
+  const place = new Map(slide.items.map((item, index) => [item.id, index]))
+  const order = [...slide.items].sort((a, b) => a.zIndex - b.zIndex)
+  const heights = order.map((item) => item.zIndex)
+  // From the end they move toward, so a picked layer never trades with another picked one.
+  const last = order.length - 1
+  let moved = false
+  for (let step = 1; step <= last; step += 1) {
+    const at = direction === 1 ? last - step : step
+    const beside = at + direction
+    if (!itemIds.has(order[at].id) || itemIds.has(order[beside].id)) continue
+    ;[order[at], order[beside]] = [order[beside], order[at]]
+    moved = true
   }
+  if (!moved) return slide
+  // The heights stay where they were, with a gap opened only where two layers share one the wrong way round.
+  const zOf = new Map<string, number>()
+  let below = -1
+  order.forEach((item, index) => {
+    const before = order[index - 1]
+    const least = !before ? 0 : place.get(item.id)! > place.get(before.id)! ? below : below + 1
+    below = Math.max(heights[index], least)
+    zOf.set(item.id, below)
+  })
+  // Out of room at the top, so they are counted from the bottom again.
+  if (below > LAYER_HEIGHT_MAX) order.forEach((item, index) => zOf.set(item.id, index))
+  return { ...slide, items: slide.items.map((item) => ({ ...item, zIndex: zOf.get(item.id)! })) }
 }
 
 // One press of an arrow moves the picked layers one pixel at full size, or

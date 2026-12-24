@@ -6,6 +6,7 @@ import { ImageUpload } from "@/components/shared/image-upload"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { PanelCard } from "@/components/shared/panel-card"
 import { ActorSheetCard } from "@/components/video-assets/actor-sheet-card"
+import { LengthCounter } from "@/components/video-assets/length-counter"
 import { ActorVoiceSelect } from "@/components/video-assets/actor-voice-select"
 import { ProjectLookSelect } from "@/components/video-assets/project-look-select"
 import { TagInput } from "@/components/video-assets/tag-input"
@@ -163,6 +164,7 @@ export function ActorRecord({
                 <Input
                   id="actor-name"
                   value={form.name}
+                  maxLength={200}
                   aria-invalid={!form.name.trim() || undefined}
                   onChange={(event) => set("name", event.target.value)}
                   onBlur={flush}
@@ -176,10 +178,12 @@ export function ActorRecord({
                 <Textarea
                   id="actor-description"
                   value={form.prompt}
+                  maxLength={5000}
                   aria-invalid={!form.prompt.trim() || undefined}
                   onChange={(event) => set("prompt", event.target.value)}
                   onBlur={flush}
                 />
+                <LengthCounter length={form.prompt.length} max={5000} />
               </div>
               <ActorVoiceSelect id="actor-voice" value={form.voiceId} onChange={(voiceId) => set("voiceId", voiceId)} disabled={reposing} />
               <ImageUpload

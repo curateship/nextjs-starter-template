@@ -256,7 +256,7 @@ export function textVerifiedClient(creds: ServiceCredentials): NumberClient {
       }
       // A rental takes no price cap of its own, so its price is read again just before.
       const price = await this.quoteCents(app, kind, "US")
-      if (price > maxCents) throw new Error(`The rental's price went up to ${priceWords(price)}. Press Rent again to pay that.`)
+      if (price > maxCents) throw new Error(`The rental's price went up to ${priceWords(price)}. Click Rent again to pay that.`)
       const created = await tvFetch(creds, "/api/pub/v2/reservations/rental", {
         method: "POST",
         body: { serviceName: name, capability: "sms", numberType: "mobile", isRenewable: true, duration: "thirtyDay", allowBackOrderReservations: false },
@@ -388,7 +388,7 @@ export function smsPoolClient(creds: ServiceCredentials): NumberClient {
       }
       const listing = await rentalListing(country)
       const price = await this.quoteCents(app, kind, country)
-      if (price > maxCents) throw new Error(`The rental's price went up to ${priceWords(price)}. Press Rent again to pay that.`)
+      if (price > maxCents) throw new Error(`The rental's price went up to ${priceWords(price)}. Click Rent again to pay that.`)
       const rental = await spPost<{ rental_code: string; phonenumber: string; expiry?: number }>(
         key,
         "/purchase/rental",

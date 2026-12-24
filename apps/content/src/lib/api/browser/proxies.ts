@@ -46,7 +46,7 @@ export const getProxyErrorMessage = createErrorMessage(
     ENCRYPTION_NOT_CONFIGURED:
       "A proxy password cannot be stored until CUSTOM_SHELL_SECRET_ENCRYPTION_KEY is set.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with the proxy. Check your connection and try again."
 )
 
 const proxyInput = z.object({

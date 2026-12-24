@@ -20,12 +20,13 @@ import {
 } from "@/lib/api/social/jobs"
 import { formatDateTime, formatTimeAgo } from "@/lib/format/format-time"
 import { useSelection } from "@/lib/hooks/use-selection"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { jobStatusText, programText } from "@/lib/social/job-words"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { Hint } from "@/components/social/hint"
 import { LINE, TitledCell } from "@/components/social/titled-cell"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
+import { describeBulkResult } from "@/lib/format/bulk-result"
 
 /** How often the dashboard reads the queue again while it is open. */
 const POLL_MS = 5_000
@@ -147,6 +148,7 @@ function ProgramCard({ program, waiting }: { program: JobList["program"]; waitin
 }
 
 type SortColumn = "what" | "status" | "when"
+const SORTS: readonly SortColumn[] = ["what", "status", "when"]
 
 function whenOf(job: JobRow, tab: JobsTab): Date {
   return new Date(tab === "active" ? job.addedAt : (job.finishedAt ?? job.addedAt))
@@ -165,7 +167,7 @@ function compare(a: JobRow, b: JobRow, column: SortColumn, tab: JobsTab): number
 }
 
 const EMPTY_TEXT: Record<JobsTab, string> = {
-  active: "Nothing is running or waiting. Pressing search, Read the replies or Post adds a job here.",
+  active: "Nothing is running or waiting. Clicking search, Read the replies or Post adds a job here.",
   done: "No job has finished in the last day.",
   failed: "No job has failed in the last week.",
 }
@@ -188,9 +190,11 @@ function JobsTable({
   const { rowsPerPage } = usePromoShell()
   const selection = useSelection()
   const [busy, setBusy] = React.useState(false)
+  // What Try again or Cancel left out, until the next one.
+  const [leftOut, setLeftOut] = React.useState<string | null>(null)
   // The queue reads oldest first, the order it runs in; finished jobs newest first.
   const initial: TableSortDirection = tab === "active" ? "asc" : "desc"
-  const { sort, direction, toggleSort } = useTableSort<SortColumn>("when", initial)
+  const { sort, direction, toggleSort } = useRememberedTableSort<SortColumn>(`content-jobs-${tab}`, SORTS, { sort: "when", direction: initial })
 
   const sorted = React.useMemo(() => {
     const factor = direction === "asc" ? 1 : -1
@@ -223,8 +227,22 @@ function JobsTable({
 
   async function act(ids: string[]) {
     setBusy(true)
+    setLeftOut(null)
     try {
-      await (tab === "failed" ? retryFailedJobs(ids) : cancelWaitingJobs(ids))
+      const result = await (tab === "failed" ? retryFailedJobs(ids) : cancelWaitingJobs(ids))
+      setLeftOut(
+        result.skipped.length
+          ? describeBulkResult({
+              done: result.completed.length,
+              kept: result.skipped.length,
+              one: "job",
+              many: "jobs",
+              verb: tab === "failed" ? "tried again" : "cancelled",
+              // One that writes may have gone out before it failed, so it is tried again from its own list.
+              keptReason: tab === "failed" ? "left: already running, or a post or comment to try again from its own list" : "left: already running",
+            })
+          : null
+      )
       selection.clear()
       await onRefresh()
     } catch (failure) {
@@ -258,6 +276,11 @@ function JobsTable({
         {bulk ? <span className="ml-auto">{bulk}</span> : null}
       </div>
       {error ? <ErrorRow message={error} onRetry={() => void onRefresh()} /> : null}
+      {leftOut ? (
+        <p role="status" className="border-b px-4 py-2 text-sm text-muted-foreground">
+          {leftOut}
+        </p>
+      ) : null}
       <CrmTable<SortColumn>
         columns={columns}
         sort={sort}

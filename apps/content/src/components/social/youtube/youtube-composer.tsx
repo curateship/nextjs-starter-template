@@ -1,5 +1,5 @@
 import * as React from "react"
-import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
+import { forgetKept, isString, keptKey, readKept, useKept, useKeptOwner, writeKept } from "@/lib/content-app/kept-in-browser"
 import { Loader2Icon, SendIcon, SparklesIcon, XIcon } from "lucide-react"
 
 import type { ArchivePick } from "@/components/archive/archive-picker"
@@ -46,6 +46,21 @@ import { cn } from "@/lib/utils"
 
 import { channelName } from "@/lib/social/youtube/options"
 
+/** The boxes whose words are kept for the video they are for. */
+const WORD_FIELDS = ["about", "title", "description", "tags"] as const
+type WordField = (typeof WORD_FIELDS)[number]
+
+const NOTHING_FILLED = { about: "", title: "", description: "" }
+
+/** What a picked video puts in the boxes nobody typed in: its name, its caption, and both as what it is about. */
+function filledWords({ item, caption }: ArchivePick) {
+  return {
+    about: [item.title, item.description].filter(Boolean).join(". ").slice(0, ABOUT_MAX),
+    title: item.title.slice(0, TITLE_MAX),
+    description: caption.slice(0, DESCRIPTION_MAX),
+  }
+}
+
 /** "No template" in the Template dropdown, which a Select cannot hold as "". */
 const NO_TEMPLATE = "none"
 /** "None" in Points to, for the same reason. */
@@ -86,14 +101,22 @@ export function YoutubeComposer({
   const [mediaUrl, setMediaUrl] = React.useState("")
   const [pick, setPick] = React.useState<ArchivePick | null>(null)
   const [waitingDraft, setWaitingDraft] = React.useState<{ id: string; title: string } | null>(null)
-  // A half-written video is kept per project until it is posted (coming-back.md).
+  // Half-written words are kept for the video they are for until it is posted (coming-back.md), so another
+  // video starts with its own. Words typed before any video is picked are kept for the project.
   const owner = useKeptOwner()
-  const [about, setAbout] = useKept(keptKey("youtube-about", owner, projectId), "", isString)
+  const wordsKey = (field: WordField, video = pick?.item.id ?? mediaUrl) => keptKey(`youtube-${field}`, owner, projectId, video)
+  // Nothing typed shows what the picked video fills in, which is never kept: a renamed video fills its new name.
+  const filled = pick ? filledWords(pick) : NOTHING_FILLED
+  const [typedAbout, setAbout, forgetAbout] = useKept<string | null>(wordsKey("about"), null, isString)
+  const about = typedAbout ?? filled.about
   const [templateId, setTemplateId] = React.useState<string>(NO_TEMPLATE)
   const [titles, setTitles] = React.useState<string[]>([])
-  const [title, setTitle] = useKept(keptKey("youtube-title", owner, projectId), "", isString)
-  const [description, setDescription] = useKept(keptKey("youtube-description", owner, projectId), "", isString)
-  const [tags, setTags] = useKept(keptKey("youtube-tags", owner, projectId), "", isString)
+  const [typedTitle, setTitle, forgetTitle] = useKept<string | null>(wordsKey("title"), null, isString)
+  const title = typedTitle ?? filled.title
+  const [typedDescription, setDescription, forgetDescription] = useKept<string | null>(wordsKey("description"), null, isString)
+  const description = typedDescription ?? filled.description
+  const [typedTags, setTags, forgetTags] = useKept<string | null>(wordsKey("tags"), null, isString)
+  const tags = typedTags ?? ""
   const [thumbnailUrl, setThumbnailUrl] = React.useState("")
   const [aiMade, setAiMade] = React.useState(false)
   // A long video's end screen, on to begin with (Features/08 Part 7, youtube/end-screen.md).
@@ -169,7 +192,27 @@ export function YoutubeComposer({
   const pickedRef = React.useRef<string | null>(null)
   const autoThumbnailRef = React.useRef<string | null>(null)
 
-  function applyPick(picked: ArchivePick) {
+  /**
+   * Another video in the form. A box left empty for it goes back to being filled in, the AI's three titles were
+   * for the last one, and `carry` moves over words typed before any video was picked.
+   */
+  function startWords(video: string, carry: boolean) {
+    if (video === (pick?.item.id ?? mediaUrl)) return
+    setTitles([])
+    setDrafted({ title: "", description: "" })
+    for (const field of WORD_FIELDS) {
+      const key = wordsKey(field, video)
+      if (readKept(key, isString)?.trim() === "") forgetKept(key)
+      if (!carry || pick || mediaUrl) continue
+      const typed = readKept(wordsKey(field, ""), isString)
+      if (!typed?.trim() || readKept(key, isString)) continue
+      writeKept(key, typed)
+      forgetKept(wordsKey(field, ""))
+    }
+  }
+
+  function applyPick(picked: ArchivePick, carry = true) {
+    startWords(picked.item.id, carry)
     setPick(picked)
     setMediaUrl(picked.mediaUrl)
     // An empty Thumbnail box takes the video's starred wide thumbnail (Main thumbnail fills the YouTube upload).
@@ -196,14 +239,12 @@ export function YoutubeComposer({
         // Not finding it leaves the box empty, as before.
         .catch(() => undefined)
     }
-    if (!about.trim()) setAbout([picked.item.title, picked.item.description].filter(Boolean).join(". ").slice(0, ABOUT_MAX))
-    if (!description.trim() && picked.caption) setDescription(picked.caption.slice(0, DESCRIPTION_MAX))
   }
 
-  async function applyDraft(itemId: string) {
+  async function applyDraft(itemId: string, carry = true) {
     try {
       const item = await loadArchiveItem(itemId)
-      applyPick({ item, mediaUrl: item.fileUrl, mediaUrls: [item.fileUrl], caption: item.captions.youtube ?? item.caption, warnings: fitWarnings("youtube", item) })
+      applyPick({ item, mediaUrl: item.fileUrl, mediaUrls: [item.fileUrl], caption: item.captions.youtube ?? item.caption, warnings: fitWarnings("youtube", item) }, carry)
       setWaitingDraft(null)
     } catch (failure) {
       showErrorToast(getArchiveErrorMessage(failure))
@@ -215,7 +256,8 @@ export function YoutubeComposer({
   React.useEffect(() => {
     if (!startItemId || startedRef.current) return
     startedRef.current = true
-    void applyDraft(startItemId)
+    // Words left from before belong to no video, so they stay out of this one.
+    void applyDraft(startItemId, false)
     // applyDraft is read once, for the item the form started with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startItemId])
@@ -246,7 +288,7 @@ export function YoutubeComposer({
 
   async function post() {
     if (!channel) {
-      showErrorToast("Pick the channel to post as, above Post.")
+      showErrorToast("Pick the channel to upload as, beside Upload.")
       return
     }
     if (!mediaUrl) {
@@ -280,11 +322,11 @@ export function YoutubeComposer({
       })
       setPick(null)
       setMediaUrl("")
-      setAbout("")
       setTitles([])
-      setTitle("")
-      setDescription("")
-      setTags("")
+      forgetAbout()
+      forgetTitle()
+      forgetDescription()
+      forgetTags()
       setThumbnailUrl("")
       setAiMade(false)
       setEndScreen(true)
@@ -395,7 +437,18 @@ export function YoutubeComposer({
             </span>
           </div>
         ) : (
-          <MediaSlot label="Video" pickLabel="Pick video" videos value={mediaUrl} onChange={setMediaUrl} projectId={projectId} onArchivePick={applyPick} />
+          <MediaSlot
+            label="Video"
+            pickLabel="Pick video"
+            videos
+            value={mediaUrl}
+            onChange={(url) => {
+              if (url) startWords(url, true)
+              setMediaUrl(url)
+            }}
+            projectId={projectId}
+            onArchivePick={(picked) => applyPick(picked)}
+          />
         )}
         {short ? null : (
           <MediaSlot
@@ -583,7 +636,7 @@ function channelStop(channel: YoutubeChannel | null): string | null {
           ? `This network is paused on ${name}'s project.`
           : `${name}'s project is paused.`
   }
-  if (!channel.handle) return `${name}: YouTube has not been read signed in yet. Sign it in, then press Check now on the Accounts dashboard.`
+  if (!channel.handle) return `${name}: YouTube has not been read signed in yet. Sign it in, then click Check now on the Accounts dashboard.`
   if (!channel.phone && !channel.profileName) return `${name} runs nowhere. Pick its browser profile or phone on the Accounts dashboard.`
   const phone = channel.phone
   if (phone?.status === "offline") return `${phone.name} is offline: ${phone.offlineReason}.`

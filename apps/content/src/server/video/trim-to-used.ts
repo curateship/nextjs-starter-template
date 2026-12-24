@@ -248,7 +248,7 @@ export async function trimTick(db: CustomShellDb = defaultDb) {
       cut ? `Trimmed to what's used: about ${trimBytesText(freed)} freed` : "Nothing was trimmed",
       cut
         ? ["The cut-away footage is gone; the video plays and exports as before.", ...problems].join(" ")
-        : "Every file was left whole: since the press the video stopped using it, loops it, or it is used somewhere else.",
+        : "Every file was left whole: since the click the video stopped using it, loops it, or it is used somewhere else.",
       db
     )
   } catch (error) {
@@ -327,7 +327,7 @@ async function trimOneFile(userId: string, videoId: string, file: TrimPlanFile, 
     // The kept file is a library file of its own, in the same project's Media panel.
     const nextId = uuid()
     const moved = remapTimeline(video.timeline, media.id, nextId, parts, nextTotalMs)
-    if (!moved) throw new TrimRefusal("The video changed while it was being trimmed. Press Trim to what's used again.")
+    if (!moved) throw new TrimRefusal("The video changed while it was being trimmed. Click Trim to what's used again.")
     const storagePath = `${userId}/${nextId}_${media.filename.replace(/^[0-9a-f-]{36}_/, "")}`.replace(/\.[^./]+$/, ".mp4")
     const size = (await stat(output)).size
     await uploadFileToR2(storagePath, output, "video/mp4")
@@ -353,7 +353,7 @@ async function trimOneFile(userId: string, videoId: string, file: TrimPlanFile, 
       // Somebody saved the video meanwhile: the new file goes, and the original stays.
       await deleteMediaAsAdmin([nextId], db).catch(() => undefined)
       throw error instanceof Error && error.message === PROJECT_CONFLICT_MESSAGE
-        ? new TrimRefusal("The video was saved while it was being trimmed. Press Trim to what's used again.")
+        ? new TrimRefusal("The video was saved while it was being trimmed. Click Trim to what's used again.")
         : error
     }
     // A steadied clip reads a steadied copy of its part, which the kept file does not have yet.

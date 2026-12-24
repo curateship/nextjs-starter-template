@@ -36,6 +36,7 @@ import {
 } from "@/lib/phones/options"
 import { appVersionWords } from "@/lib/phones/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { asSentence } from "@/lib/video/as-sentence"
 
 type Rollout = SelfTestKindPage["rollouts"][number]
 
@@ -252,7 +253,7 @@ function KindSide({
                   <span className={check.passed ? "text-xs text-muted-foreground" : "text-xs text-destructive"}>
                     {check.passed
                       ? `Walked to its last button on ${formatDateTime(check.checkedAt)}.`
-                      : `Stopped at "${check.step || "its first step"}" on ${formatDateTime(check.checkedAt)}. ${check.error} Jobs that need it on an ${kindWord} are refused until it passes.`}
+                      : `Stopped at "${check.step || "its first step"}" on ${formatDateTime(check.checkedAt)}. ${asSentence(check.error)} Jobs that need it on an ${kindWord} are refused until it passes.`}
                   </span>
                 </li>
               ))}

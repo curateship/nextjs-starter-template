@@ -12,8 +12,8 @@ import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { checkComments, getCommentsErrorMessage } from "@/lib/api/social/comments"
 import { getRedditErrorMessage, setFindsStatus } from "@/lib/api/social/reddit/keywords"
 import { getTodayErrorMessage, loadToday, type TodayView } from "@/lib/api/social/today"
+import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
 import { useSelection } from "@/lib/hooks/use-selection"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { postedDateText } from "@/lib/social/wording"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -28,7 +28,9 @@ type Post = TodayView["posts"][number]
 type Reply = TodayView["replies"][number]
 
 type PostColumn = "post" | "subreddit" | "posted" | "replies"
+const POST_SORTS: readonly PostColumn[] = ["post", "subreddit", "posted", "replies"]
 type ReplyColumn = "post" | "account" | "toAnswer"
+const REPLY_SORTS: readonly ReplyColumn[] = ["post", "account", "toAnswer"]
 
 const POST_COLUMNS: TableHeaderColumn<PostColumn>[] = [
   { key: "post", label: "Post", column: "main", className: "min-w-40" },
@@ -171,7 +173,7 @@ function PostsTable({
 }) {
   const everyProject = useEveryProject()
   const projectPrefix = useProjectPrefix()
-  const { sort, direction, toggleSort } = useTableSort<PostColumn>("post", "desc")
+  const { sort, direction, toggleSort } = useRememberedTableSort<PostColumn>("content-today-posts", POST_SORTS, { sort: "post", direction: "desc" })
   const selection = useSelection()
   const [skipping, setSkipping] = React.useState(false)
   const order = React.useMemo(() => new Map(rows.map((row, index) => [row.id, rows.length - index])), [rows])
@@ -270,7 +272,7 @@ function RepliesTable({
   onOpen: (commentId: string) => void
 }) {
   const projectPrefix = useProjectPrefix()
-  const { sort, direction, toggleSort } = useTableSort<ReplyColumn>("toAnswer", "desc")
+  const { sort, direction, toggleSort } = useRememberedTableSort<ReplyColumn>("content-today-replies", REPLY_SORTS, { sort: "toAnswer", direction: "desc" })
   const selection = useSelection()
   const sorted = React.useMemo(() => {
     const factor = direction === "asc" ? 1 : -1

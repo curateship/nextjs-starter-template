@@ -235,7 +235,7 @@ phone that stopped part-way may already have uploaded it.
 - **Thumbnail not set:** YouTube lets only a channel verified with a phone
   number set its own thumbnail. The video still goes up, and its row says
   "Thumbnail not set" with YouTube's words.
-- **Failed:** the row says why, and the bell rings "Did not go out: a YouTube
+- **Failed:** the row says why in red under the title, and the bell rings "Did not go out: a YouTube
   upload", opening the project's YouTube. The number on the YouTube row
   counts failed uploads.
 - **Abandoned:** an upload still running after 75 minutes counts as
@@ -262,6 +262,10 @@ has a name and is **Fixed words** or **AI writes it**.
 - **Saving:** every change saves itself 700ms after the last letter. A
   section with no name, or fixed words with no words, is marked and waits
   until it has them.
+- **Done with one unfinished** stays open and names the template in the red
+  toast. × or Escape still leaves, after "Discard changes?".
+- **12 sections at most.** Add section stays on, and past 12 it says "A template
+  holds 12 sections."
 - **Order:** templates and sections move by their handles.
 - **Delete** asks first, because it cannot be brought back. Videos already
   written with a template keep their descriptions.

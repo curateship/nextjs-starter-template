@@ -43,7 +43,7 @@ export const getProjectsDashboardErrorMessage = createErrorMessage(
     [PROJECTS_PAGE_ERRORS.tooLong]: PROJECTS_PAGE_ERRORS.tooLong,
     [PROJECTS_PAGE_ERRORS.locked]: PROJECTS_PAGE_ERRORS.locked,
   },
-  "That did not work. Please try again."
+  "Something went wrong with the Projects dashboard. Check your connection and try again."
 )
 
 const loadPageFn = createServerFn({ method: "GET" })

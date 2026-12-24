@@ -35,7 +35,7 @@ import { deleteProjectVideos, duplicateProjectVideo, loadVideoDeleteSummary, ren
 import { VIDEO_NAME_MAX } from "@/lib/video/project-videos"
 import { getProjectErrorMessage } from "@/lib/api/video/projects"
 import { duplicateThumbnailDraft, getThumbnailErrorMessage, removeThumbnails, renameThumbnailDraft } from "@/lib/api/video/thumbnails"
-import { plural } from "@/lib/format/plural"
+import { BIN_LABEL, describeDelete, goesToBin, type DeleteSummary } from "@/lib/content-app/deleting"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { binThings, getArchiveErrorMessage } from "@/lib/api/archive/items"
 import { CAROUSEL_NAME_MAX, CAROUSEL_VIDEO_SECONDS } from "@/lib/video/carousel-schema"
@@ -46,9 +46,6 @@ const RENAME_WORDS: Record<ContentDraft["kind"], { noun: string; card: string; e
   carousel: { noun: "carousel", card: "Carousel", editor: "carousel editor", placeholder: "Five ways to improve your hook" },
   thumbnail: { noun: "thumbnail", card: "Thumbnail", editor: "thumbnail editor", placeholder: "Queen Street wide" },
 }
-
-/** What deleting some drafts takes with them, counted before the window asks. */
-type DeleteSummary = { videos: number; videoExports: number; carousels: number; carouselExports: number; thumbnails: number }
 
 /**
  * What Content's drafts can do beyond opening (`workspace/docs/archive.md`,
@@ -67,7 +64,8 @@ type DeleteSummary = { videos: number; videoExports: number; carousels: number; 
  *   its day lasts, and Delete.
  * - **Delete for ticked drafts**, which asks first and says how many videos,
  *   carousels and thumbnails go, and how many kept exports stay. A finished
- *   one goes to the project's Bin instead, without asking.
+ *   one goes to the project's Bin instead, without asking, and its row says
+ *   Move to the Bin.
  * - **Archived for ticked videos**, the same window as a video's own
  *   (archived-videos.md).
  *
@@ -123,7 +121,7 @@ export function useDraftActions({
    * go for good.
    */
   function askToDelete(all: ContentDraft[]) {
-    const finished = bin ? all.filter((draft) => draft.kind !== "thumbnail" && draft.status !== "draft") : []
+    const finished = bin ? all.filter(goesToBin) : []
     if (finished.length) {
       void run(() => binThings(finished.map((draft) => ({ kind: draft.kind as "video" | "carousel", id: draft.id }))), getArchiveErrorMessage)
     }
@@ -193,7 +191,7 @@ export function useDraftActions({
             ? run(() => duplicateProjectVideo(draft.id), getProjectErrorMessage)
             : run(() => duplicateCarousel(draft.id), getCarouselErrorMessage)),
     }
-    const remove: RowMenuItem = { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => askToDelete([draft]) }
+    const remove: RowMenuItem = { label: bin && goesToBin(draft) ? BIN_LABEL : "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => askToDelete([draft]) }
     if (draft.kind === "video" && draft.status === "archived") return [rename, ...thumbnailFor(draft), ...archivedFor(draft), remove]
     return [...open, rename, duplicate, ...extrasFor(draft), remove]
   }
@@ -322,27 +320,4 @@ export function useDraftActions({
 function idsByKind(drafts: ContentDraft[]) {
   const of = (kind: ContentDraft["kind"]) => drafts.filter((draft) => draft.kind === kind).map((draft) => draft.id)
   return { videoIds: of("video"), carouselIds: of("carousel"), thumbnailIds: of("thumbnail") }
-}
-
-/**
- * What the delete window says, as the editors' own delete windows say it: a
- * video's exports go with it, a carousel's kept exports stay, and a
- * thumbnail goes with its picture.
- */
-export function describeDelete({ videos, videoExports, carousels, carouselExports, thumbnails }: DeleteSummary) {
-  const parts = [
-    videos ? `${videos} ${plural(videos, "video")}${videoExports ? ` with ${videoExports} ${plural(videoExports, "export")}` : ""}` : "",
-    carousels ? `${carousels} ${plural(carousels, "carousel")}` : "",
-    thumbnails ? `${thumbnails} ${plural(thumbnails, "thumbnail")}` : "",
-  ].filter(Boolean)
-  const listed = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0]
-  const kept = carouselExports ? ` The carousels' ${carouselExports} kept ${plural(carouselExports, "export")} stay.` : ""
-  // As the Thumbnail editor's own delete window says it.
-  const library = thumbnails
-    ? " A starred thumbnail takes its picture out of the media library too; the rest of your media library stays."
-    : " Your media library stays."
-  // A thumbnail alone has no history; a video or a carousel does.
-  if (!videos && !carousels) return `This deletes ${listed}.${library}`
-  const one = videos + carousels + thumbnails === 1
-  return `This deletes ${listed} and ${one ? "its" : "their"} history.${kept}${library}`
 }

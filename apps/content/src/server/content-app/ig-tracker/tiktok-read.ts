@@ -52,8 +52,8 @@ const STUCK_MS = 15 * 60 * 1000
 const PHONE_POSTS = 24
 
 export const TIKTOK_BLOCKED_NO_PHONE =
-  "TikTok refused to show this account to the server, and you have no TikTok account on a phone to read it instead. Add one on the Accounts dashboard, then press Run again."
-const TIKTOK_OTHER = "TikTok's page for this account could not be read. Press Run again in a few minutes."
+  "TikTok refused to show this account to the server, and you have no TikTok account on a phone to read it instead. Add one on the Accounts dashboard, then click Run again."
+const TIKTOK_OTHER = "TikTok's page for this account could not be read. Click Run again in a few minutes."
 
 type Failure = "blocked" | "missing" | "private" | "no-program" | "other"
 

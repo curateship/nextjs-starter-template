@@ -51,7 +51,7 @@ const describeKnownError = createErrorMessage(
     SECRET_UNREADABLE:
       "The saved key can no longer be read. Paste it again in Settings → YouTube.",
   },
-  "That did not work. Try again in a moment."
+  "Something went wrong with the research or its settings. Check your connection and try again."
 )
 
 /**

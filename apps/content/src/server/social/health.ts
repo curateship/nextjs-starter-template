@@ -5,7 +5,7 @@ import {
   redditStrangerProfile,
   type CommandTarget,
 } from "@/server/browser/command"
-import { recordBan } from "@/server/bans/record"
+import { banHref, recordBan } from "@/server/bans/record"
 import { Refusal } from "@/server/browser/refusal"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { NOTICE_HEADINGS } from "@/lib/social/notice-words"
@@ -186,9 +186,9 @@ export async function recordAccountHealth(
     const onPhone = "phone" in target
     throw new Refusal(
       reading.blocked
-        ? `Reddit put something in front of the ${onPhone ? "phone" : "browser"} (${reading.reason}), so nothing could be read. Clear it ${onPhone ? "through the phone's screen on its rack's page" : "in the Anti Detect dashboard's Profiles"}.`
+        ? `Reddit put something in front of the ${onPhone ? "phone" : "browser"} (${reading.reason}), so nothing could be read. Clear it ${onPhone ? "through the phone's screen on the Anti Detect dashboard's Phones" : "in the Anti Detect dashboard's Profiles"}.`
         : onPhone
-          ? "The Reddit app on the phone is not signed in, so there is no profile to look at. Sign in through the phone's screen on its rack's page."
+          ? "The Reddit app on the phone is not signed in, so there is no profile to look at. Sign in through the phone's screen on the Anti Detect dashboard's Phones."
           : "The browser is not signed in to Reddit, so there is no profile to look at. Sign in in the Anti Detect dashboard's Profiles."
     )
   }
@@ -281,7 +281,7 @@ async function stopForSuspendedReading(userId: string, accountId: string, handle
     .delete(promoJobs)
     .where(and(eq(promoJobs.userId, userId), eq(promoJobs.status, "queued"), sql`${promoJobs.payload}->>'accountId' = ${accountId}`))
     .returning({ id: promoJobs.id })
-  await recordBan(userId, { accountId, kind: "suspended_reading", words: SUSPENDED_READING_WORDS }, db, now)
+  const banId = await recordBan(userId, { accountId, kind: "suspended_reading", words: SUSPENDED_READING_WORDS }, db, now)
   await ringBell(
     userId,
     {
@@ -291,9 +291,9 @@ async function stopForSuspendedReading(userId: string, accountId: string, handle
       detail: [
         "Reddit marks the account suspended. Nothing it posts will be seen.",
         `Content stopped it${dropped.length ? ` and dropped its ${dropped.length} waiting ${dropped.length === 1 ? "job" : "jobs"}` : ""}, and counts it as a ban.`,
-        "Appeal it on Reddit first if you want to, then let it run again or press Clean up from the ban in the Anti Detect dashboard's Bans.",
+        "Appeal it on Reddit first if you want to, then let it run again or click Clean up from the ban in the Anti Detect dashboard's Bans.",
       ].join(" "),
-      href: "/admin/anti-detect?section=bans",
+      href: banHref(banId),
     },
     db,
     now

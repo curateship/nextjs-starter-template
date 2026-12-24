@@ -29,7 +29,7 @@ export function getVoiceCloneErrorMessage(error: unknown) {
   if (isVoiceCloneMessage(message)) return message
   if (message.includes("RATE_LIMITED")) return VOICE_CLONE_TOO_OFTEN_MESSAGE
   if (AI_KEY_MISSING_MESSAGES.has(message)) return message
-  return describeAuthError(message) ?? "That did not work. Try again in a moment."
+  return describeAuthError(message) ?? "Something went wrong with your own voice. Check your connection and try again."
 }
 
 const listFn = createServerFn({ method: "GET" })

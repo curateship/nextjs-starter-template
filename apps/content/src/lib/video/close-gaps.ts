@@ -265,7 +265,7 @@ export function gapsLeftMessage(tracks: Track[]): string | null {
   )
   const it = gaps.length === 1 ? "it" : "them"
   if (holding.some((track) => track.ads)) {
-    return `${count}, because the ads on the Ads track never move with an edit. Move or delete the ads after ${it}, then press Close gaps again.`
+    return `${count}, because the ads on the Ads track never move with an edit. Move or delete the ads after ${it}, then click Close gaps again.`
   }
   return `${count}. Move the clips after ${it} by hand.`
 }

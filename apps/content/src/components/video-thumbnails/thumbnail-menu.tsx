@@ -11,6 +11,7 @@ import { Hint } from "@/components/video-assets/hint"
 import { RecordMenuBody } from "@/components/content-app/record-menu"
 import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
+import { useProjectGuest } from "@/components/video-editor/project-guest"
 import {
   AI_TRIES,
   useThumbnails,
@@ -267,6 +268,7 @@ function TemplatesField() {
 function CopyStyleField() {
   const { projectId, video, run, busy, open, templates, setTemplates } = useThumbnails()
   const [link, setLink] = React.useState("")
+  const guest = useProjectGuest() !== null
   const [picking, setPicking] = React.useState(false)
   // Where the copied style went, said in place once it is made (Polish/13 Part 33).
   const [made, setMade] = React.useState<string | null>(null)
@@ -300,9 +302,11 @@ function CopyStyleField() {
           {withEstimate("Copy the style", copyStyleCostCents())}
         </Button>
       </form>
+      {guest ? null : (
       <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => setPicking(true)}>
         Or copy it from a picture
       </Button>
+      )}
       <p className="text-xs text-muted-foreground">Takes the layout and colours, never the picture itself.</p>
       {made ? (
         <p role="status" className="text-xs text-muted-foreground [overflow-wrap:anywhere]">

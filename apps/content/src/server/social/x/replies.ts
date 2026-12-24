@@ -837,11 +837,11 @@ export async function runXChange(
     const row = await ownedReply(userId, replyId, db)
     if (kind === "x_delete") {
       const { done } = await xDelete(target, { postId: row.postId })
-      if (!done) throw new Error("Delete was pressed but the reply still shows on X. Look at it there.")
+      if (!done) throw new Error("Delete was clicked but the reply still shows on X. Look at it there.")
       await db.update(promoXReplies).set({ deletedAt: now, stillVisible: false }).where(eq(promoXReplies.id, row.id))
     } else {
       const { done, postId } = await xEdit(target, { postId: row.postId, text })
-      if (!done) throw new Error("Save was pressed but X still shows the old words. Look at it there.")
+      if (!done) throw new Error("Save was clicked but X still shows the old words. Look at it there.")
       // X gives an edited post a new id, so later checks and deletes read the new version.
       const edited = postId && /^\d{5,25}$/.test(postId) ? { postId, postUrl: row.postUrl.replace(row.postId, postId) } : {}
       await db
@@ -863,7 +863,7 @@ export async function runXChange(
   for (const piece of [...post.pieces].reverse()) {
     if (!piece.postId) continue
     const { done } = await xDelete(target, { postId: piece.postId })
-    if (!done) throw new Error("Delete was pressed but the post still shows on X. Look at it there.")
+    if (!done) throw new Error("Delete was clicked but the post still shows on X. Look at it there.")
   }
   await db.update(promoXPosts).set({ deletedAt: now, stillVisible: false, updatedAt: now }).where(eq(promoXPosts.id, post.id))
 }

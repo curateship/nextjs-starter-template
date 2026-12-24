@@ -26,7 +26,7 @@ export type LinkedinSpeaker = { accountId: string; asPageId: string }
 
 /** What is stopping the account, or what it is when nothing is: Premium, its comments look, followers, where it runs. */
 function accountLine(account: LinkedinAccount): string {
-  if (!account.handle) return "Sign it in to LinkedIn in its own browser, then press Check now on the Accounts dashboard"
+  if (!account.handle) return "Sign it in to LinkedIn in its own browser, then click Check now on the Accounts dashboard"
   if (account.codeAsked) return "LinkedIn wants the code it emailed. Paste it on the Accounts dashboard"
   if (account.blocked) return account.blockedReason || "Blocked by LinkedIn. Open its browser profile to see why."
   const refusal = linkedinPostingRefusal(account.posting, new Date(), account.posting.timeZone)

@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { SteadyLabel } from "@/components/video-assets/steady-label"
@@ -232,6 +233,8 @@ export function CarouselVersionsDialog({
   onRestored: () => void
 }) {
   const [versions, setVersions] = React.useState<CarouselVersionItem[] | null>(null)
+  const [versionsError, setVersionsError] = React.useState<string | null>(null)
+  const [reads, setReads] = React.useState(0)
   const [pickedId, setPickedId] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
 
@@ -244,13 +247,12 @@ export function CarouselVersionsDialog({
       })
       .catch((error) => {
         if (!active) return
-        setVersions([])
-        showErrorToast(getCarouselErrorMessage(error))
+        setVersionsError(getCarouselErrorMessage(error))
       })
     return () => {
       active = false
     }
-  }, [carouselId, open])
+  }, [carouselId, open, reads])
 
   const picked = versions?.find((version) => version.id === pickedId) ?? versions?.[0]
   const none = versions?.length === 0
@@ -287,8 +289,16 @@ export function CarouselVersionsDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          {versions === null ? (
-            <LoadingRow label="Loading versions" />
+          {versions === null && versionsError ? (
+            <ErrorRow
+              message={versionsError}
+              onRetry={() => {
+                setVersionsError(null)
+                setReads((count) => count + 1)
+              }}
+            />
+          ) : versions === null ? (
+            <LoadingRow label="Reading the versions" />
           ) : none ? (
             <p className="text-sm text-muted-foreground">
               No earlier versions yet. One is kept the next time you come back

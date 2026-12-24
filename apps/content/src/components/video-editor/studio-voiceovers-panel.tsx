@@ -249,7 +249,7 @@ export function VoiceoversPanel() {
             <p className={EMPTY_NOTE}>
               {debounced
                 ? `No voiceover says "${debounced}".`
-                : "No voiceovers yet. Press + to have a script read by AI or to record your own. Each one shows up here, ready to use again."}
+                : "No voiceovers yet. Click + to have a script read by AI or to record your own. Each one shows up here, ready to use again."}
             </p>
           ) : (
             <>

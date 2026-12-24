@@ -1098,7 +1098,7 @@ function newVideosErrorText(error: unknown): string {
   const message = error instanceof Error ? error.message : ""
   if (message.startsWith(VIRAL_SAYS)) return message.slice(VIRAL_SAYS.length)
   if (message.startsWith("YouTube said:")) return message
-  return "This channel's new videos could not be read. Press Run again in a few minutes."
+  return "This channel's new videos could not be read. Click Run again in a few minutes."
 }
 
 /** How many channels one tick reads with the key; the rest wait for the next, 15 seconds later. */
@@ -1247,7 +1247,7 @@ export async function quickRead(tally: ContentChannelTallyRow, database: CustomS
     }
     await writeQuickRun(tally.id, read, at, database, fetchFn)
   } catch (error) {
-    const message = error instanceof KeylessReadError ? error.message : "YouTube's page for this channel could not be read. Press Run again in a few minutes."
+    const message = error instanceof KeylessReadError ? error.message : "YouTube's page for this channel could not be read. Click Run again in a few minutes."
     if (!(error instanceof KeylessReadError)) console.error("A tally's read without a key failed", tally.id, error)
     const at = now()
     await database

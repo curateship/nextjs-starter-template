@@ -19,7 +19,7 @@ export const DESCRIPTION_SAID_CHARS = 6_000
  * handler pulled the database driver into the page ("Buffer is not defined").
  */
 export const NOTHING_SAID_MESSAGE =
-  "There is nothing to write from yet. Add subtitles, or write down a recording in the Transcript tab, then press Write with AI again."
+  "There is nothing to write from yet. Add subtitles, or write down a recording in Tools, under Transcript, then click Write with AI again."
 
 /** "[Hook]": where a template's "AI writes it" section goes until Write with AI fills it. */
 function aiSectionLine(name: string) {

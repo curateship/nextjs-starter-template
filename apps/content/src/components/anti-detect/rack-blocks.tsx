@@ -239,7 +239,7 @@ export function RackProgramPanel({ blocks }: { blocks: RackBlocks }) {
         <p className="text-sm text-muted-foreground">
           {rack.state === "unpaired"
             ? "Waiting for the rack program. Install it on the computer this rack's phones plug into."
-            : `Disconnected ${rack.disconnectedAt ? formatTimeAgo(rack.disconnectedAt) : ""}. Its key no longer works; install it again with a new code to bring it back.`}
+            : `Disconnected ${rack.disconnectedAt ? formatTimeAgo(rack.disconnectedAt).toLowerCase() : ""}. Its key no longer works; install it again with a new code to bring it back.`}
         </p>
         <RackPairing rackId={rack.id} onPaired={() => void blocks.onChanged()} />
       </div>
@@ -249,7 +249,7 @@ export function RackProgramPanel({ blocks }: { blocks: RackBlocks }) {
   return (
     <div className="grid gap-2 p-3 text-sm">
       <Fact label="Checking in" tone={rack.live ? undefined : "text-destructive"}>
-        {rack.live ? "Yes" : rack.seenAt ? `No, last seen ${formatTimeAgo(rack.seenAt)}` : "Not yet"}
+        {rack.live ? "Yes" : rack.seenAt ? `No, last seen ${formatTimeAgo(rack.seenAt).toLowerCase()}` : "Not yet"}
       </Fact>
       <Fact label="Computer">{rack.platform || "Not reported yet"}</Fact>
       <Fact label="Program version">

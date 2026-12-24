@@ -106,15 +106,6 @@ const edits: { name: string; action: BuilderAction }[] = [
     },
   },
   {
-    name: "layer ordering",
-    action: {
-      type: "MOVE_LAYERS",
-      slideId: "slide-1",
-      itemIds: ["text-1"],
-      direction: 1,
-    },
-  },
-  {
     name: "moving several layers in one drag",
     action: {
       type: "UPDATE_ITEMS",
@@ -136,6 +127,73 @@ const edits: { name: string; action: BuilderAction }[] = [
     action: { type: "MOVE_SLIDE", slideId: "slide-2", toIndex: 0 },
   },
 ]
+
+/** Slide 1 with layers a, b and c, at the heights given. */
+function withLayers(heights: [number, number, number]): BuilderState {
+  const state = initial()
+  const items = (["a", "b", "c"] as const).map((id, index) => ({ ...text, id, zIndex: heights[index] }))
+  return { ...state, slides: state.slides.map((slide, index) => (index ? slide : { ...slide, items })) }
+}
+
+/** Slide 1's layers from the bottom up, as the slide draws them. */
+function drawn(state: BuilderState) {
+  return [...state.slides[0].items].sort((a, b) => a.zIndex - b.zIndex).map((item) => item.id).join("")
+}
+
+const move = (itemIds: string[], direction: 1 | -1): BuilderAction => ({ type: "MOVE_LAYERS", slideId: "slide-1", itemIds, direction })
+
+describe("Forward and Backward (Polish/20 Part 42)", () => {
+  it("trades places with the next layer on every click, however far apart or level they are", () => {
+    for (const heights of [[0, 5, 9], [3, 3, 3], [0, 0, 1], [998, 999, 999]] as [number, number, number][]) {
+      const once = builderReducer(withLayers(heights), move(["a"], 1))
+      expect(drawn(once)).toBe("bac")
+      const twice = builderReducer(once, move(["a"], 1))
+      expect(drawn(twice)).toBe("bca")
+      expect(drawn(builderReducer(twice, move(["a"], -1)))).toBe("bac")
+      expect(Math.max(...twice.slides[0].items.map((item) => item.zIndex))).toBeLessThanOrEqual(999)
+    }
+  })
+
+  it("moves several together in their own order, and is one Undo step", () => {
+    const moved = builderReducer(withLayers([0, 1, 2]), move(["a", "b"], 1))
+    expect(drawn(moved)).toBe("cab")
+    expect(drawn(builderReducer(moved, { type: "UNDO" }))).toBe("abc")
+  })
+
+  it("keeps no step when a layer is already at the top or the bottom", () => {
+    const state = withLayers([0, 1, 2])
+    expect(builderReducer(state, move(["c"], 1))).toBe(state)
+    expect(builderReducer(state, move(["a"], -1))).toBe(state)
+    expect(builderReducer(state, move(["b", "c"], 1))).toBe(state)
+  })
+})
+
+describe("one Undo for a run of typing or one drag of a slider (Polish/20 Part 110)", () => {
+  const type = (caption: string, at?: number): BuilderAction => ({ type: "UPDATE_CAPTION", caption, at })
+  const size = (itemId: string, fontSize: number, at: number): BuilderAction => ({ type: "UPDATE_ITEM", slideId: "slide-1", itemId, patch: { fontSize }, at })
+  const run = (state: BuilderState, ...actions: BuilderAction[]) => actions.reduce(builderReducer, state)
+
+  it("takes back the whole run at once, and a pause starts another", () => {
+    const typed = run(initial(), type("H", 1_000), type("He", 1_200), type("Hey", 1_400), type("Hey you", 2_400))
+    expect(typed.past).toHaveLength(2)
+    const once = builderReducer(typed, { type: "UNDO" })
+    expect(once.caption).toBe("Hey")
+    expect(builderReducer(once, { type: "UNDO" }).caption).toBe("Caption")
+  })
+
+  it("starts another step for another box or layer, and after Undo or a pick", () => {
+    expect(run(withLayers([0, 1, 2]), size("a", 50, 1_000), size("a", 51, 1_050), size("b", 60, 1_100)).past).toHaveLength(2)
+    expect(run(initial(), size("text-1", 50, 1_000), type("A", 1_100), size("text-1", 51, 1_200)).past).toHaveLength(3)
+    const undone = run(initial(), type("A", 1_000), { type: "UNDO" }, type("B", 1_100))
+    expect(undone.past).toHaveLength(1)
+    expect(builderReducer(undone, { type: "UNDO" }).caption).toBe("Caption")
+    expect(run(initial(), type("A", 1_000), { type: "SELECT_ITEM", itemId: null }, type("AB", 1_100)).past).toHaveLength(2)
+  })
+
+  it("keeps a change with no time, such as the AI's caption, as a step of its own", () => {
+    expect(run(initial(), type("A", 1_000), type("Written by AI"), type("B", 1_100)).past).toHaveLength(3)
+  })
+})
 
 describe("carousel studio history", () => {
   it.each(edits)("undoes and redoes $name", ({ action }) => {

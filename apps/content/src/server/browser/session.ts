@@ -962,5 +962,5 @@ async function badProxyMessage(proxy: typeof promoProxies.$inferSelect, db: Cust
 /** Why a Bad proxy is refused, here and before an email is made on it (`src/server/account-emails/make.ts`). */
 export function badProxyWords(row: { label: string; host: string; gradeReasons: string[] }): string {
   const why = row.gradeReasons.length ? ` ${row.gradeReasons.join(" ")}` : ""
-  return `The proxy ${row.label || row.host} is graded Bad.${why} Press Replace it in its ⋮ on the Anti Detect dashboard's Proxies.`
+  return `The proxy ${row.label || row.host} is graded Bad.${why} Click Replace it in its ⋮ on the Anti Detect dashboard's Proxies.`
 }

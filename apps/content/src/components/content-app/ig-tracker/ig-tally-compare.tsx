@@ -157,7 +157,7 @@ function CompareTable({ tallies, since, openId, onOpen }: { tallies: IgTallyView
           ))}
         </TableBody>
       </Table>
-      <p className="px-6 py-3 text-xs text-muted-foreground">Reels a week counts the last 90 days, and Followers this week the runs, whatever the time dropdown says.</p>
+      <p className="px-6 py-3 text-xs text-muted-foreground">{one}s a week counts the last 90 days, and Followers this week the runs, whatever the time dropdown says.</p>
     </ScrollArea>
   )
 }
@@ -180,7 +180,7 @@ function CompareAccount({ tally }: { tally: IgTallyView }) {
               label="Engagement"
               value={engagementPer100(accountEngagement(tally.posts, { network: tally.network, followers: tally.followers }), { followers: true, network: tally.network })}
             />
-            <DetailRow label="Last run" value={last ? formatDateTime(last.ranAt) : "Not read yet"} />
+            <DetailRow label="Last run" value={last ? formatDateTime(last.ranAt) : tally.reading ? "Reading now" : "Waiting to be read"} />
             <DetailRow label="Project" value={tally.projectName ?? "None"} />
           </DetailRows>
         </PanelCard>

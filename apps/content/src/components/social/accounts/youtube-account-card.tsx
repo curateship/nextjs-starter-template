@@ -26,8 +26,8 @@ export function YoutubeAccountCard({ account }: { account: RedditAccountRow }) {
         {signedIn ? null : (
           <DetailNote>
             {account.profile
-              ? `Sign in to YouTube in its browser profile, ${account.profile.name}, then press Check now.`
-              : "Pick a browser profile under Runs on in its ⋮, sign in to YouTube there, then press Check now."}
+              ? `Sign in to YouTube in its browser profile, ${account.profile.name}, then click Check now.`
+              : "Pick a browser profile under Runs on in its ⋮, sign in to YouTube there, then click Check now."}
           </DetailNote>
         )}
       </div>

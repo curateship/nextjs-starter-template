@@ -77,7 +77,7 @@ const fallback = createErrorMessage(
     "There is no reader browser": NO_READER_MESSAGE,
     "description first": "Write what the project makes in its description first.",
   },
-  "That did not work. Please try again."
+  "Something went wrong with your Reddit posts. Check your connection and try again."
 )
 
 const postInput = z.object({

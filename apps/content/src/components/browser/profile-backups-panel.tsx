@@ -14,6 +14,7 @@ import {
   type ProfileBackups,
   type ProfileRow,
 } from "@/lib/api/browser/profiles"
+import { formatFileSize } from "@/lib/format/format-bytes"
 import { formatDateTime } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -125,6 +126,7 @@ export function ProfileBackupsPanel({
   if (!state.data) return frame(<LoadingRow label="Reading the backups" />)
 
   const { backups } = state.data
+  const restoredFrom = backups.find((backup) => backup.id === last?.backupId)
   const refusedHere = last?.kind === "restore" && last.status === "failed" && last.lastError?.includes(ALREADY_HERE)
 
   return frame(
@@ -158,6 +160,11 @@ export function ProfileBackupsPanel({
               </div>
             ) : null}
           </div>
+        ) : last?.kind === "restore" && last.status === "done" ? (
+          // The job keeps no finish time, so the line names the backup. It goes with the next backup or restore.
+          <p role="status" className="text-muted-foreground">
+            {restoredFrom ? `Restored from the backup of ${formatDateTime(restoredFrom.createdAt)}.` : "Restored from a backup."}
+          </p>
         ) : null}
 
         <div>
@@ -173,7 +180,7 @@ export function ProfileBackupsPanel({
               <li key={backup.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                 <span className="min-w-0">
                   <span className="font-medium">{formatDateTime(backup.createdAt)}</span>
-                  <span className="text-muted-foreground"> · {megabytes(backup.sizeBytes)}</span>
+                  <span className="text-muted-foreground"> · {formatFileSize(backup.sizeBytes)}</span>
                 </span>
                 <Button
                   type="button"
@@ -194,8 +201,4 @@ export function ProfileBackupsPanel({
     </>,
     backups.length
   )
-}
-
-function megabytes(bytes: number): string {
-  return `${Math.max(1, Math.round(bytes / 1024 ** 2))}MB`
 }

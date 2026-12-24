@@ -189,9 +189,9 @@ function PromoPostDialog({ open, itemId, onClose }: { open: boolean; itemId: str
         {(requestClose) => (
           <DialogContent variant="admin" className="sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle>Write a post for Promo</DialogTitle>
+              <DialogTitle>Write a post</DialogTitle>
               <DialogDescription>
-                The AI turns this idea into a post. It goes to a project's Promote as a draft, and nothing is posted until you press Post there.
+                The AI turns this idea into a post. It goes to a project's Promote as a draft, and nothing is posted until you click Post there.
               </DialogDescription>
             </DialogHeader>
             <DialogBody>
@@ -297,7 +297,7 @@ function PromoPostDialog({ open, itemId, onClose }: { open: boolean; itemId: str
                     {written.status === "failed" && written.error ? <ErrorRow message={`It wasn't added: ${written.error}`} /> : null}
                     {sent ? (
                       <p className="text-sm text-muted-foreground">
-                        It's a draft in Promo. Press Post there when it's ready, and Viral hears when it's up.
+                        It's a draft in the project's Promote. Click Post there when it's ready, and this idea says when it's up.
                       </p>
                     ) : null}
                   </CardContent>
@@ -352,7 +352,7 @@ function PromoPostDialog({ open, itemId, onClose }: { open: boolean; itemId: str
         open={askingFor !== null}
         onOpenChange={(next) => (next ? undefined : setAskingFor(null))}
         title="Discard changes?"
-        description="You changed the written words. Picking another network throws them away. Press Write again for the new one."
+        description="You changed the written words. Picking another network throws them away. Click Write again for the new one."
         confirmLabel="Discard changes"
         cancelLabel="Keep editing"
         onConfirm={() => {
