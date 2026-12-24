@@ -1,19 +1,19 @@
 import * as React from "react"
 import {
+  ArrowDownIcon,
   BadgeCheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClockIcon,
-  FlagIcon,
   HeartIcon,
   ImageIcon,
   Loader2Icon,
   MessageSquareShareIcon,
   RefreshCwIcon,
   ScanSearchIcon,
-  ShieldAlertIcon,
   StarIcon,
   ThumbsDownIcon,
+  Undo2Icon,
   UnlinkIcon,
   UserRoundIcon,
   UserRoundXIcon,
@@ -31,10 +31,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
-import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { MatchDetail, ProfileDetail } from "@/lib/api/dating/dashboard"
 import { formatClockTime } from "@/lib/format/format-time"
@@ -46,7 +44,6 @@ import {
   DATE_OUTCOME_WORDS,
   DATING_APP_WORDS,
   MATCHED_SOURCES,
-  MATCH_FLAG_WORDS,
   MESSAGE_STATUS_WORDS,
   WALK_WORDS,
   type DateOutcome,
@@ -55,16 +52,18 @@ import {
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
-import { DateBriefCard, FactTags, OutcomeButtons } from "./chat-cards"
+import { DateBriefCard, FactTags, OutcomeButtons, type DeletedFact } from "./chat-cards"
 import { KeyMark } from "./key-mark"
 import { LeadAvatar } from "./lead-avatar"
 import { StatusPill } from "./lead-status"
+import { hasNoDraftReason, NoDraftReason, type NoDraftActions } from "./no-draft-reason"
 import { appNames } from "./phone-apps"
 import { DatingPicture } from "./picture"
-import { ReplyBox, type ReplyActions } from "./reply-box"
+import type { OpenPicture } from "./picture-dialog"
+import { ReplyBox, type ReplyActions, type ReplyBoxHandle } from "./reply-box"
 import { SAMPLE_LINE, dateTimeWords, dayWords, nameAndAge, onDayWords, swipeWords, whenWords } from "./words"
 
-export type LeadActions = ReplyActions & {
+export type LeadActions = ReplyActions & NoDraftActions & {
   swipe: (decision: "like" | "pass") => void
   /** Like on a Second Look card, which the AI passed: the phone likes them on Facebook's Second Look. */
   likeFromSecondLook: () => void
@@ -78,6 +77,8 @@ export type LeadActions = ReplyActions & {
   /** In the chat the fact is from, which for a person on two apps may be the one not showing. */
   saveFact: (matchId: string, factId: string | null, text: string) => Promise<boolean>
   deleteFact: (matchId: string, factId: string) => Promise<boolean>
+  /** Undo on a deleted fact. */
+  restoreFact: (matchId: string, factId: string) => Promise<boolean>
   planDate: () => void
   /** How the date went, or a changed answer. */
   outcome: (outcome: DateOutcome) => void
@@ -88,11 +89,7 @@ export type LeadActions = ReplyActions & {
   later: (off: boolean) => void
   /** The AI swiped this card wrong, or Right after all. */
   wrongCall: (wrong: boolean) => void
-  answer: (answer: string) => Promise<boolean>
-  letDraft: () => void
-  openPicture: (picture: { id: string; title: string; description?: string }) => void
-  /** Resolves true when the report was put on the phone's list. */
-  report: () => Promise<boolean>
+  openPicture: (picture: OpenPicture) => void
   /** Same person or Not the same person, on a card met on another app. */
   answerSame: (same: boolean) => void
   /** One person on two apps becomes two leads again. */
@@ -174,6 +171,10 @@ export function LeadPanel({
 }) {
   const [tab, setTab] = React.useState<LeadTab>("chat")
   const cover = useRightCover()
+  const replyBox = React.useRef<ReplyBoxHandle | null>(null)
+  // What was deleted from "What they told you" since this lead was opened, for Undo. Kept here, since the tags go with their tab.
+  const [gone, setGone] = React.useState<{ leadId: string | undefined; facts: DeletedFact[] }>({ leadId: lead?.id, facts: [] })
+  if (gone.leadId !== lead?.id) setGone({ leadId: lead?.id, facts: [] })
   if (!lead) {
     return (
       <EmptyRecord
@@ -187,11 +188,13 @@ export function LeadPanel({
 
   // Chat comes first and opens first (Tyler, 20 Oct 2026: "chat tab first"). It
   // is only there for a lead with a chat; on a card, Profile shows instead.
-  const shownTab: LeadTab = tab === "chat" && !match ? "profile" : tab
+  // Asked of the lead, not the loaded chat, so the tabs never move while it loads.
+  const hasChat = lead.matchId !== null
+  const shownTab: LeadTab = tab === "chat" && !hasChat ? "profile" : tab
   // Inside a sentence, so "yesterday"; a month keeps its capital.
   const line = `${profile ? "read" : "matched"} ${whenWords(profile ? profile.readAt : lead.changedAt).replace("Yesterday", "yesterday")}`
   // Beside a chat, which has its reply box there, the foot is the other tabs' and names its app.
-  const footer = (swipeable || (secondLook && !match)) && !(match && shownTab === "chat")
+  const footer = (swipeable || secondLook) && !(match && shownTab === "chat")
   const chats = lead.halves.filter((half) => half.matchId)
   return (
     <div className="@container/lead relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
@@ -237,7 +240,7 @@ export function LeadPanel({
           value={shownTab}
           onValueChange={(next) => setTab(next === "ai" || next === "chat" ? next : "profile")}
           tabs={[
-            ...(match ? [{ value: "chat", label: "Chat" }] : []),
+            ...(hasChat ? [{ value: "chat", label: "Chat" }] : []),
             { value: "profile", label: "Profile" },
             {
               value: "ai",
@@ -286,24 +289,48 @@ export function LeadPanel({
                       calendarConnected={calendarConnected}
                       busy={busy}
                       onPlan={actions.planDate}
-                      onOpenPhoto={(id) => actions.openPicture({ id, title: match.theirName })}
+                      onOpenPhoto={(id, photos) => actions.openPicture({ id, title: `${match.theirName}'s photos`, set: photos })}
                       onOutcome={actions.outcome}
                       onWriteAgain={actions.writeBriefAgain}
                     />
                   ) : null}
-                  <ProfileBox key={lead.id} lead={lead} profile={profile} match={match} busy={busy} actions={actions} />
+                  <ProfileBox
+                    key={lead.id}
+                    lead={lead}
+                    profile={profile}
+                    match={match}
+                    busy={busy}
+                    actions={actions}
+                    deleted={gone.facts}
+                    onDeleteFact={async (fact) => {
+                      const ok = await actions.deleteFact(fact.matchId, fact.id)
+                      // Another lead may be open by now, whose own list this is not.
+                      if (ok) setGone((now) => (now.leadId === lead.id ? { ...now, facts: [...now.facts, fact] } : now))
+                      return ok
+                    }}
+                    onRestoreFact={async (fact) => {
+                      const ok = await actions.restoreFact(fact.matchId, fact.id)
+                      if (ok) setGone((now) => ({ ...now, facts: now.facts.filter((item) => item.id !== fact.id) }))
+                      return ok
+                    }}
+                  />
                 </>
               ) : shownTab === "ai" ? (
                 <AiAnalyzed profile={profile} match={match} likeAbove={likeAbove} busy={busy} actions={actions} />
               ) : match ? (
-                <Chat match={match} busy={busy} actions={actions} />
+                <Chat key={match.id} match={match} busy={busy} actions={actions} onPutBack={(words) => replyBox.current?.putIn(words)} />
               ) : null}
             </div>
           </ScrollArea>
           {match ? (
             // Hidden rather than gone on the other tabs, so words typed but not sent are still there back on Chat.
             <div className={shownTab === "chat" ? undefined : "hidden"}>
-              <ReplyBox key={match.id} match={match} automate={automate} busy={busy} typeHere={typeHere} actions={actions} />
+              {hasNoDraftReason(match) && !match.unmatchedAt ? (
+                <div className="grid gap-3 border-t p-3">
+                  <NoDraftReason key={match.id} match={match} busy={busy} actions={actions} />
+                </div>
+              ) : null}
+              <ReplyBox ref={replyBox} key={match.id} match={match} automate={automate} busy={busy} typeHere={typeHere} actions={actions} />
             </div>
           ) : null}
           {footer ? (
@@ -313,7 +340,7 @@ export function LeadPanel({
                   {lead.sample
                     ? SAMPLE_LINE
                     : !swipeable
-                      ? `Passed by the AI, score ${profile?.score ?? "-"}`
+                      ? `Passed by the AI${lead.halves.length && profile ? ` on ${DATING_APP_WORDS[profile.app].name}` : ""}, score ${profile?.score ?? "-"}`
                       : lead.halves.length && profile
                         ? `Not swiped on ${DATING_APP_WORDS[profile.app].name}`
                         : LEAD_STATUS_WORDS[lead.status]}
@@ -329,8 +356,8 @@ export function LeadPanel({
                   </Button>
                 </>
               ) : (
-                <Button type="button" size="sm" disabled={busy === `second-look:${lead.id}`} onClick={actions.likeFromSecondLook}>
-                  {busy === `second-look:${lead.id}` ? <Loader2Icon className="animate-spin" /> : <HeartIcon />} Like
+                <Button type="button" size="sm" disabled={busy === `second-look:${profile?.id}`} onClick={actions.likeFromSecondLook}>
+                  {busy === `second-look:${profile?.id}` ? <Loader2Icon className="animate-spin" /> : <HeartIcon />} Like
                 </Button>
               )}
             </div>
@@ -420,7 +447,7 @@ function LeadMenu({
                       <MenuFooterButton icon={<ClockIcon />} onClick={() => run(() => actions.later(!lead.laterUntil))}>
                         {lead.laterUntil ? "Bring back now" : "Later"}
                       </MenuFooterButton>
-                      {lead.laterUntil ? null : <MenuLine>Off your list until 7:00 tomorrow, or until they write.</MenuLine>}
+                      {lead.laterUntil ? null : <MenuLine>Off your list until 7:00 AM tomorrow, or until they write.</MenuLine>}
                     </>
                   ) : null}
                   {profile?.canBeWrongCall ? (
@@ -520,18 +547,24 @@ function ProfileBox({
   match,
   busy,
   actions,
+  deleted,
+  onDeleteFact,
+  onRestoreFact,
 }: {
   lead: LeadListItem
   profile: ProfileDetail | null
   match: MatchDetail | null
   busy: string | null
   actions: LeadActions
+  deleted: DeletedFact[]
+  onDeleteFact: (fact: DeletedFact) => Promise<boolean>
+  onRestoreFact: (fact: DeletedFact) => Promise<boolean>
 }) {
   const [index, setIndex] = React.useState(0)
   const photos = profile?.photoIds.length ? profile.photoIds : match?.profile?.photoIds.length ? match.profile.photoIds : match?.photoId ? [match.photoId] : []
   const count = photos.length
   const shown = Math.min(index, Math.max(count - 1, 0))
-  const open = (photo: number) => actions.openPicture({ id: photos[photo], title: `${lead.name}'s photo ${photo + 1} of ${count}` })
+  const open = (photo: number) => actions.openPicture({ id: photos[photo], title: `${lead.name}'s photos`, set: photos })
   const lines = profile
     ? [
         profile.distance,
@@ -625,7 +658,7 @@ function ProfileBox({
 
       {profile ? <FacebookExtras name={lead.name} profile={profile} onOpenPicture={actions.openPicture} /> : null}
 
-      {match ? <FactTags key={`facts:${match.id}`} match={match} onSave={actions.saveFact} onDelete={actions.deleteFact} /> : null}
+      {match ? <FactTags key={`facts:${match.id}`} match={match} deleted={deleted} onSave={actions.saveFact} onDelete={onDeleteFact} onRestore={onRestoreFact} /> : null}
 
       {profile ? <SwipeLine profile={profile} /> : null}
     </Shrinks>
@@ -722,7 +755,7 @@ function FacebookExtras({
                 type="button"
                 className={cn("block overflow-hidden rounded-md", focusRing)}
                 aria-label={`Open ${name}'s Instagram picture ${index + 1} full size`}
-                onClick={() => onOpenPicture({ id, title: `${name}'s Instagram picture ${index + 1}` })}
+                onClick={() => onOpenPicture({ id, title: `${name}'s Instagram pictures`, set: profile.instagramPhotoIds })}
               >
                 <DatingPicture pictureId={id} alt="" className="aspect-square w-full" />
               </button>
@@ -783,9 +816,6 @@ function AiAnalyzed({
   busy: string | null
   actions: LeadActions
 }) {
-  const [answer, setAnswer] = React.useState("")
-  const [reporting, setReporting] = React.useState(false)
-  const answerId = React.useId()
   const score = profile?.score ?? match?.profile?.score ?? null
   const read = profile?.read ?? match?.profile?.read ?? []
   const flags = profile?.flags ?? match?.profile?.flags ?? []
@@ -843,57 +873,7 @@ function AiAnalyzed({
               {match.trend.trend === "too_early" ? "" : " Times are when Date saw each message."}
             </p>
           </div>
-          {match.flagged === "missing_fact" ? (
-            <form
-              className="grid gap-2"
-              onSubmit={(event) => {
-                event.preventDefault()
-                void actions.answer(answer).then((ok) => ok && setAnswer(""))
-              }}
-            >
-              <Label htmlFor={answerId}>{match.askQuestion || "The AI needs a fact about you."}</Label>
-              <Textarea id={answerId} value={answer} onChange={(event) => setAnswer(event.target.value)} rows={1} />
-              <p className="text-xs text-muted-foreground">Your answer is added to About me in the Dating settings, then the AI drafts again.</p>
-              <Button type="submit" size="sm" className="justify-self-start" disabled={busy === "answer"}>
-                {busy === "answer" ? <Loader2Icon className="animate-spin" /> : null}
-                Answer
-              </Button>
-            </form>
-          ) : match.flagged ? (
-            <div className="grid gap-2">
-              <p className="flex gap-2 text-sm">
-                <FlagIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-                {MATCH_FLAG_WORDS[match.flagged]}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" size="sm" disabled={busy === "let-draft"} onClick={actions.letDraft}>
-                  {busy === "let-draft" ? <Loader2Icon className="animate-spin" /> : null}
-                  Let the AI draft here again
-                </Button>
-                {match.canReport ? (
-                  <Button type="button" variant="outline" size="sm" onClick={() => setReporting(true)}>
-                    <ShieldAlertIcon /> Report and unmatch
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-          {match.reportedAt ? <p className="text-sm text-muted-foreground">Reported to {DATING_APP_WORDS[match.app].name} as a scam {whenWords(match.reportedAt)}.</p> : null}
-          <ConfirmDialog
-            open={reporting}
-            onOpenChange={setReporting}
-            title={`Report ${match.theirName} as a scam?`}
-            description={
-              match.sample
-                ? "This is a sample, so nothing is sent to a phone."
-                : `The phone reports ${match.theirName} to ${DATING_APP_WORDS[match.app].name} as a scam, then unmatches. Neither can be undone.`
-            }
-            confirmLabel="Report and unmatch"
-            loading={busy === "report"}
-            onConfirm={() => {
-              void actions.report().then((ok) => ok && setReporting(false))
-            }}
-          />
+          <NoDraftReason match={match} busy={busy} actions={actions} />
         </>
       ) : null}
     </Shrinks>
@@ -905,17 +885,53 @@ function AiAnalyzed({
  * theirs on the left with the time under it, ours on the right with "You" or
  * "AI" and the time, newest at the bottom.
  */
-function Chat({ match, busy, actions }: { match: MatchDetail; busy: string | null; actions: LeadActions }) {
-  const end = React.useRef<HTMLDivElement | null>(null)
-  const newest = match.messages[match.messages.length - 1]?.id
+function Chat({
+  match,
+  busy,
+  actions,
+  onPutBack,
+}: {
+  match: MatchDetail
+  busy: string | null
+  actions: LeadActions
+  /** The words of a message that did not go, back in the reply box. */
+  onPutBack: (words: string) => void
+}) {
+  const section = React.useRef<HTMLElement | null>(null)
+  const last = match.messages[match.messages.length - 1]
+  const newest = last?.id ?? ""
+  const mine = last?.direction === "out" && last.sentBy === "member"
+  // The newest message when the member scrolled up from the bottom, or null while they are at it.
+  const [leftAt, setLeftAt] = React.useState<string | null>(null)
+  const following = React.useRef(true)
+  const newestRef = React.useRef(newest)
 
-  // The newest message in view whenever one arrives.
+  const toBottom = React.useCallback(() => {
+    const box = scrollerOf(section.current)
+    if (box) box.scrollTop = box.scrollHeight
+  }, [])
+
   React.useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" })
-  }, [newest])
+    const box = scrollerOf(section.current)
+    if (!box) return
+    const onScroll = () => {
+      following.current = box.scrollHeight - box.scrollTop - box.clientHeight < AT_BOTTOM_PX
+      setLeftAt((now) => (following.current ? null : (now ?? newestRef.current)))
+    }
+    box.addEventListener("scroll", onScroll, { passive: true })
+    return () => box.removeEventListener("scroll", onScroll)
+  }, [])
+
+  // The chat opens at its newest message, and follows a new one only from the
+  // bottom, so somebody reading older ones is left where they are. The
+  // member's own Send always goes down.
+  React.useEffect(() => {
+    newestRef.current = newest
+    if (following.current || mine) toBottom()
+  }, [newest, mine, toBottom])
 
   return (
-    <section className="grid gap-3" aria-label="Chat">
+    <section ref={section} className="grid gap-3" aria-label="Chat">
       {match.messages.length ? null : (
         <div className="grid justify-items-start gap-2">
           <p className="text-sm text-muted-foreground">No messages yet.</p>
@@ -939,7 +955,7 @@ function Chat({ match, busy, actions }: { match: MatchDetail; busy: string | nul
           <div className={cn("flex flex-col gap-1", ours ? "items-end" : "items-start")}>
             <div
               className={cn(
-                "max-w-[85%] rounded-xl px-3 py-2 text-sm leading-relaxed whitespace-pre-line",
+                "max-w-[85%] rounded-xl px-3 py-2 text-sm leading-relaxed wrap-anywhere whitespace-pre-line",
                 ours ? "bg-foreground text-background" : "bg-muted",
                 ours && message.status !== "sent" && "opacity-70"
               )}
@@ -966,6 +982,12 @@ function Chat({ match, busy, actions }: { match: MatchDetail; busy: string | nul
                 </span>
               ) : null}
             </div>
+            {/* Never on one that may have gone: sending it again would write to them twice. */}
+            {ours && message.status === "failed" && message.kind === "text" && !match.unmatchedAt ? (
+              <Button type="button" variant="ghost" size="xs" onClick={() => onPutBack(message.text)}>
+                <Undo2Icon /> Put it back in the box
+              </Button>
+            ) : null}
           </div>
           </React.Fragment>
         )
@@ -1001,9 +1023,24 @@ function Chat({ match, busy, actions }: { match: MatchDetail; busy: string | nul
           On the phone: {match.pending.map((kind) => WALK_WORDS[kind].toLowerCase()).join(", then ")}.
         </p>
       ) : null}
-      <div ref={end} />
+      {leftAt !== null && leftAt !== newest ? (
+        // No height of its own, so the chat does not move as it comes and goes.
+        <div className="sticky bottom-2 z-10 -mt-3 flex h-0 items-end justify-center">
+          <Button type="button" variant="outline" size="sm" className="bg-background shadow-sm dark:bg-background" onClick={toBottom}>
+            <ArrowDownIcon /> New message
+          </Button>
+        </div>
+      ) : null}
     </section>
   )
+}
+
+/** This close to the end counts as the bottom of the chat. */
+const AT_BOTTOM_PX = 24
+
+/** The box a part of the panel scrolls in. */
+function scrollerOf(part: HTMLElement | null): HTMLElement | null {
+  return part?.closest<HTMLElement>("[data-slot=scroll-area-viewport]") ?? null
 }
 
 /** "Sat, 18 Oct", the day a message came, in the reader's own time zone, with the year when it is not this one. */

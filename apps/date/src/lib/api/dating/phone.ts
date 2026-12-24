@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { and, asc, desc, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 
-import { APP_BUTTONS, DATING_APPS, noPhoneWords, type AppButton, type DatingApp } from "@/lib/dating/options"
+import { APP_BUTTONS, DATING_APPS, noPhoneWords, type AppButton, type DatingApp, type PhoneActionStatus } from "@/lib/dating/options"
 import { listAccounts, ownApp } from "@/server/dating/accounts"
 import { appButtons, forgetButton, teachButton, type AppButtons } from "@/server/dating/buttons"
 import { memberIsOwner, requestMember } from "@/server/dating/members"
@@ -42,7 +42,7 @@ export type { AppButtons, PhoneActionView, PhoneView, ScreenFrame, StopView }
 export type PhoneWalkView = {
   id: string
   kind: string
-  status: string
+  status: PhoneActionStatus
   error: string
   askedBy: "member" | "ai"
   createdAt: Date

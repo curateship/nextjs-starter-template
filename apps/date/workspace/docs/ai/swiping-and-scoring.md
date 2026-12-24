@@ -45,7 +45,7 @@ One or two windows for each app, the same every day, set under its Rules in the 
 - **It never resumes a stop screen.** A ban and the rest still need Resume. Out of likes is the one exception, below.
 - **An hour's swipes running out** ends the loop as before, and the schedule starts it again once the limit allows, inside the window. A phone that went away gets it started again once it is back.
 - **Anything else that ends it holds until the next window**: Stop clicked inside the window, a failed walk, Tinder having nobody new, the daily limit, the cap.
-- **At a window's end** the schedule stops any loop that started inside it, by the schedule or by hand, saying "Schedule: swiping ends at 22:00 on the phone's clock, and starts again at 12:00." A loop started by hand outside the windows is left alone.
+- **At a window's end** the schedule stops any loop that started inside it, by the schedule or by hand, saying "Schedule: swiping ends at 10:00 PM on the phone's clock, and starts again at 12:00 PM." A loop started by hand outside the windows is left alone.
 - The state is on the app's row, `date_accounts`: who started the loop, the window the schedule last started or Stop held, and when a limit allows it again (`scheduleStep` in `src/server/dating/worker.ts`).
 
 ## Out of likes ends by itself
@@ -62,7 +62,7 @@ When the app says how long until likes are back, Date looks at it again by itsel
 
 ## Likes a day
 
-**Likes a day**, under Limits in each app's Rules, starts empty, which is no limit (Tyler, 24 Dec 2026: "No limit until I set one"). At the number, the AI's swiping ends for the day: "40 likes today, the most you set. Allowed again at 00:00." The schedule may start it again after midnight, inside a window.
+**Likes a day**, under Limits in each app's Rules, starts empty, which is no limit (Tyler, 24 Dec 2026: "No limit until I set one"). At the number, the AI's swiping ends for the day: "40 likes today, the most you set. Allowed again at 12:00 AM." The schedule may start it again after midnight, inside a window.
 
 Every like and Super Like on that app since midnight counts, the member's own too. It only ends the AI's swiping, so the member's own Like on a card still goes through. It is looked at before the next card is read, so no AI call goes to a card that could not be liked today.
 

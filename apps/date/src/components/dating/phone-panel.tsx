@@ -7,6 +7,7 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Switch } from "@/components/ui/switch"
@@ -29,7 +30,7 @@ import {
   type StopView,
 } from "@/lib/api/dating/phone"
 import { datingErrorMessage } from "@/lib/dating/errors"
-import { ACTION_STATUS_WORDS, ACTION_WORDS, DATING_APP_WORDS, FACEBOOK_PACE, stopReasonWords, WALK_WORDS, type DatingApp, type WalkKind } from "@/lib/dating/options"
+import { ACTION_STATUS_WORDS, ACTION_WORDS, DATING_APP_WORDS, FACEBOOK_PACE, PAIR_CODE_MINUTES, stopReasonWords, WALK_WORDS, type DatingApp, type WalkKind } from "@/lib/dating/options"
 import { swipeWindowWords } from "@/lib/dating/settings"
 import { formatDuration } from "@/lib/format/format-time"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -39,6 +40,7 @@ import { MissingButtons } from "./missing-buttons"
 import { DatingPicture } from "./picture"
 import { PictureDialog } from "./picture-dialog"
 import { ScreenWindow } from "./screen-window"
+import { useNow } from "./use-now"
 import { useVisiblePolling } from "./use-visible-polling"
 import { appList, appsOnPhone, appsToAdd, type AppOnDashboard } from "./phone-apps"
 import { comingWords, dollars, lastedWords, lastWeekWords, whenWords } from "./words"
@@ -61,7 +63,7 @@ export type PhoneActs = {
 
 /**
  * The phones, in the Dating dashboard's right panel (`?open=phone`), opened
- * from the Phone block on the left page. It was the Phone screen until
+ * from the left panel's ⋮. It was the Phone screen until
  * Tyler's "We dont need 4 seperate pages. Condense them all into the 3 col
  * dashboard" (20 Oct 2026). In the shell's record frame since task
  * "features/07-three-panel-design".
@@ -83,26 +85,43 @@ export function PhonePanel({ data, onChanged, onAddApp }: { data: DatingDashboar
   const [unpairing, setUnpairing] = React.useState<PhoneView | null>(null)
   const [clearing, setClearing] = React.useState(false)
   const [watching, setWatching] = React.useState<PhoneView | null>(null)
+  const [resetting, setResetting] = React.useState(false)
+  // Why the first read failed. A later one keeps what is shown.
+  const [loadError, setLoadError] = React.useState<string | null>(null)
+  /** None yet, or whether the last read worked or failed. */
+  const reads = React.useRef<"none" | "work" | "fail">("none")
   const [picture, setPicture] = React.useState<{ id: string; title: string } | null>(null)
   const phones = screen?.phones ?? []
   const paired = phones.filter(({ phone }) => phone.paired)
   const phoneless = data.apps.filter((app) => !phones.some(({ phone }) => phone.id === app.phoneId))
   const withPhone = data.apps.filter((app) => !phoneless.includes(app))
 
-  useVisiblePolling(
-    React.useCallback(
-      (live) =>
-        loadPhoneScreen()
-          .then((next) => {
-            if (live()) setScreen(next)
-          })
-          .catch((error: unknown) => {
-            if (live()) showErrorToast(datingErrorMessage(error))
-          }),
-      []
-    ),
-    EVERY_MS
+  const read = React.useCallback(
+    (live: () => boolean) =>
+      loadPhoneScreen().then(
+        (next) => {
+          reads.current = "work"
+          if (!live()) return
+          setScreen(next)
+          setLoadError(null)
+        },
+        (error: unknown) => {
+          if (!live()) return
+          // With nothing to show yet, the panel itself says it. After that it is said once, until a read works again.
+          if (reads.current === "none") setLoadError("The phone's page could not be loaded.")
+          else if (reads.current === "work") {
+            reads.current = "fail"
+            showErrorToast(datingErrorMessage(error))
+          }
+        }
+      ),
+    []
   )
+  useVisiblePolling(read, EVERY_MS)
+  const tryAgain = React.useCallback(() => {
+    setLoadError(null)
+    void read(() => true)
+  }, [read])
 
   async function act(key: string, work: () => Promise<unknown>): Promise<boolean> {
     setBusy(key)
@@ -195,7 +214,9 @@ export function PhonePanel({ data, onChanged, onAddApp }: { data: DatingDashboar
           ) : null
         }
         body={
-          !screen ? (
+          !screen && loadError ? (
+            <ErrorRow message={loadError} onRetry={tryAgain} />
+          ) : !screen ? (
             <LoadingRow label="Opening the phone" />
           ) : (
             <>
@@ -234,7 +255,7 @@ export function PhonePanel({ data, onChanged, onAddApp }: { data: DatingDashboar
                     {screen.hasSamples ? " Reset puts them back as new, so tags and notes you added to a sample are lost." : ""}
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" size="sm" disabled={busy === "samples"} onClick={() => void act("samples", addSampleData)}>
+                    <Button type="button" variant="outline" size="sm" disabled={busy === "samples"} onClick={() => (screen.hasSamples ? setResetting(true) : void act("samples", addSampleData))}>
                       {busy === "samples" ? <Loader2Icon className="animate-spin" /> : null}
                       {screen.hasSamples ? "Reset sample data" : "Add sample data"}
                     </Button>
@@ -273,6 +294,15 @@ export function PhonePanel({ data, onChanged, onAddApp }: { data: DatingDashboar
         confirmLabel="Remove sample data"
         loading={busy === "remove-samples"}
         onConfirm={() => void act("remove-samples", removeSampleData).then((ok) => ok && setClearing(false))}
+      />
+      <ConfirmDialog
+        open={resetting}
+        onOpenChange={setResetting}
+        title="Reset the sample data?"
+        description={`The sample cards and chats go back to new${data.apps.length > 1 ? " on every app" : ""}, so what you changed on them is lost: tags, notes, stars and dates. Nothing a phone read is touched.`}
+        confirmLabel="Reset sample data"
+        loading={busy === "samples"}
+        onConfirm={() => void act("samples", addSampleData).then((ok) => ok && setResetting(false))}
       />
       <PictureDialog picture={picture} onClose={() => setPicture(null)} />
       {watching ? <ScreenWindow phone={watching} onClose={() => setWatching(null)} /> : null}
@@ -318,7 +348,7 @@ function PhoneCard({ data, phone, screen, acts }: { data: DatingDashboard; phone
           Pair it again
         </Button>
       ) : null}
-      {code ? <PairingSteps code={code} /> : null}
+      {code && !usedBy(code, phone) && first ? <PairingSteps code={code} busy={acts.busy === `code:${code.app}`} onNew={() => acts.pair(code.app)} /> : null}
       {facebook ? <BreakLine app={facebook} walks={screen.walks.facebook ?? []} paused={data.everythingPaused || facebook.paused} /> : null}
     </PanelCard>
   )
@@ -411,7 +441,7 @@ function NoPhoneCard({
                 )
               })}
             </span>
-            {acts.code?.app === app ? <PairingSteps code={acts.code} /> : null}
+            {acts.code?.app === app ? <PairingSteps code={acts.code} busy={acts.busy === `code:${app}`} onNew={() => acts.pair(app)} /> : null}
           </li>
         ))}
       </ul>
@@ -496,26 +526,28 @@ function PhoneLog({
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
   return (
     <PanelCard storageId={`date-phone-log-${phone.id}`} title={named ? `What ${phone.name} did` : "What the phone did"} meta={all.length}>
-      <p className="text-xs text-muted-foreground">{appList(apps.map((app) => app.app))} walks newest first, then each plain step. A step that failed keeps a picture of where it stopped.</p>
+      <p className="text-xs text-muted-foreground">
+        {appList(apps.map((app) => app.app))} jobs newest first, then each single step. One that failed always shows, and a failed step keeps a picture of where it stopped.
+      </p>
       {all.length ? (
-        <ul className="grid divide-y rounded-lg border">
-          {all.map((walk) => (
+        <NewestFive items={all} noun="jobs">
+          {(walk) => (
             <li key={walk.id} className="grid gap-0.5 px-3 py-2">
               <span className="font-medium">{WALK_WORDS[walk.kind as WalkKind] ?? walk.kind}</span>
               <span className={cn("text-xs", walk.status === "failed" ? "text-destructive" : "text-muted-foreground")}>
                 {apps.length > 1 ? `${DATING_APP_WORDS[walk.app].name} · ` : ""}
-                {walk.status === "running" ? "on the phone now" : walk.status} · asked by {walk.askedBy === "ai" ? "the AI" : "you"} · {whenWords(walk.createdAt)}
+                {ACTION_STATUS_WORDS[walk.status]} · asked by {walk.askedBy === "ai" ? "the AI" : "you"} · {whenWords(walk.createdAt)}
               </span>
               {walk.error ? <span className="text-xs text-muted-foreground">{walk.error}</span> : null}
             </li>
-          ))}
-        </ul>
+          )}
+        </NewestFive>
       ) : (
-        <p className="text-muted-foreground">No walks yet.</p>
+        <p className="text-muted-foreground">No jobs yet.</p>
       )}
       {actions.length ? (
-        <ul className="grid divide-y rounded-lg border">
-          {actions.map((action) => (
+        <NewestFive items={actions} noun="steps">
+          {(action) => (
             <li key={action.id} className="flex items-start gap-3 px-3 py-2">
               <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="font-medium">{ACTION_WORDS[action.kind]}</span>
@@ -541,10 +573,29 @@ function PhoneLog({
                 </span>
               ) : null}
             </li>
-          ))}
-        </ul>
+          )}
+        </NewestFive>
       ) : null}
     </PanelCard>
+  )
+}
+
+/** What a list of the phone's work shows before Show all. */
+const NEWEST = 5
+
+/** The newest five, and any older one that failed, until Show all. */
+export function NewestFive<T extends { id: string; status: string }>({ items, noun, children }: { items: T[]; noun: string; children: (item: T) => React.ReactNode }) {
+  const [all, setAll] = React.useState(false)
+  const short = items.filter((item, index) => index < NEWEST || item.status === "failed")
+  return (
+    <div className="grid justify-items-start gap-2">
+      <ul className="grid w-full divide-y rounded-lg border">{(all ? items : short).map(children)}</ul>
+      {short.length < items.length ? (
+        <Button type="button" variant="ghost" size="sm" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${items.length} ${noun}`}
+        </Button>
+      ) : null}
+    </div>
   )
 }
 
@@ -581,8 +632,25 @@ function PhoneFacts({ phone, apps }: { phone: PhoneView; apps: AppOnDashboard[] 
   )
 }
 
-/** The pair code and the four steps on the phone, here and in Add an app. */
-export function PairingSteps({ code }: { code: PairCode }) {
+/** Whether a phone paired since this code was made, so there is no code left to type or to call expired. */
+function usedBy(code: PairCode, phone: PhoneView): boolean {
+  return phone.paired && phone.pairedAt !== null && new Date(phone.pairedAt).getTime() > new Date(code.expiresAt).getTime() - PAIR_CODE_MINUTES * 60_000
+}
+
+/** The pair code and the four steps on the phone, here and in Add an app. Once its time is up it says so, with New code in its place. */
+export function PairingSteps({ code, busy, onNew }: { code: PairCode; busy: boolean; onNew: () => void }) {
+  const now = useNow(1_000)
+  if (new Date(code.expiresAt) <= now) {
+    return (
+      <div className="grid justify-items-start gap-2 rounded-lg border p-3" role="status">
+        <p>This code has expired.</p>
+        <Button type="button" size="sm" disabled={busy} onClick={onNew}>
+          {busy ? <Loader2Icon className="animate-spin" /> : <KeyRoundIcon />}
+          New code
+        </Button>
+      </div>
+    )
+  }
   const origin = typeof window === "undefined" ? "" : window.location.origin
   const local = /localhost|127\.0\.0\.1/.test(origin)
   return (

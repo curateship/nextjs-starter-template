@@ -9,8 +9,8 @@ import { userGet, userPost } from "@/server/guards"
 import { createPairingCode } from "@/server/phone/link"
 
 /**
- * The Apps block's server functions: Add an app, Pause and Resume, Pause
- * everything, and Delete. Every one is behind sign-in, and an app named from
+ * The server functions for the apps in the left panel's ⋮: Add an app, Pause
+ * and Resume, Pause everything, and Delete. Every one is behind sign-in, and an app named from
  * the browser is the member's own account for it on this site.
  */
 

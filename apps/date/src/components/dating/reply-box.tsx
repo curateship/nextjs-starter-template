@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
 import { heldDraftWords } from "@/lib/dating/date-talk"
+import { forgetSent, keepUnsent, readUnsent } from "@/lib/dating/unsent-words"
 import { DRAFT_TONE_WORDS, DRAFT_TONES, type DraftTone } from "@/lib/dating/options"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
@@ -18,18 +19,26 @@ import { SAMPLE_LINE, whenWords } from "./words"
 
 export type ReplyActions = {
   send: (text: string) => Promise<boolean>
-  /** Three fresh drafts to pick from. */
-  showThree: () => void
+  /** Three fresh drafts to pick from. Resolves true once they are there, as the next two do. */
+  showThree: () => Promise<boolean>
   /** Shorter, Funnier or Warmer: the draft shown, written again that way. */
-  tone: (tone: DraftTone, shown: string) => void
+  tone: (tone: DraftTone, shown: string) => Promise<boolean>
   /** The AI's draft goes, and no new one is written for the same message. */
-  dismissDraft: () => void
+  dismissDraft: () => Promise<boolean>
+  /** Undo after any of those three: the draft before comes back, and waits for Send. */
+  undoDraft: () => void
   /** The member's words tidied into their voice, or null when it failed (the toast says why). */
   tidy: (text: string) => Promise<string | null>
   setAiDrafts: (on: boolean) => void
   saveNote: (note: string) => Promise<boolean>
   /** The left ⋮ at Rules, where automate is switched. */
   openRules: () => void
+}
+
+/** What the chat above the box can ask of it. */
+export type ReplyBoxHandle = {
+  /** Words into the box, ready to change or send. What it held comes back with Undo. */
+  putIn: (words: string) => void
 }
 
 function draftLabel(match: MatchDetail): string {
@@ -69,12 +78,16 @@ function quietWords(match: MatchDetail): string | null {
  *   Rules in that line opens the left ⋮ where automate is switched.
  * - **Your box**, "Write your own reply", three lines tall to start (Tyler,
  *   20 Oct 2026: "the chat field needs to be 3 row"). It keeps what is typed
- *   while drafts come and go, and empties only on Send or another chat. With
+ *   while drafts come and go, and each chat's own words while others are open
+ *   (`unsent-words.ts`), until they are sent or cleared. With
  *   Draft (three new drafts), Tidy (your words in your voice), Note (the note
  *   to the AI about this chat) and Send from phone, which Cmd+Enter, or
  *   Ctrl+Enter on Windows, clicks too.
- * - **Undo** brings back what the box held before the last Tidy or Use this,
- *   the newest of the two, so words typed are never lost to a click.
+ * - **Undo the draft**, beside Dismiss or where the draft was, brings back the
+ *   one the last Dismiss, Draft or tone took away, until they write again or
+ *   another lead is opened. It then waits for Send, automate or not.
+ * - **Undo** in the box brings back what the box held before the last Tidy or Use this,
+ *   or before an unsent message was put back, the newest of them, so words typed are never lost to a click.
  * - **AI drafts replies here**, the chat's own switch, and how many drafts are
  *   ready.
  */
@@ -84,6 +97,7 @@ export function ReplyBox({
   busy,
   typeHere = false,
   actions,
+  ref,
 }: {
   match: MatchDetail
   automate: boolean
@@ -91,11 +105,17 @@ export function ReplyBox({
   /** The chat opened after a Send in the one before, so the cursor starts in the box. */
   typeHere?: boolean
   actions: ReplyActions
+  ref?: React.Ref<ReplyBoxHandle>
 }) {
   const box = React.useRef<HTMLTextAreaElement | null>(null)
-  const [text, setText] = React.useState("")
-  // The member's own words from before the last Tidy or Use this, for Undo.
+  // A chat only opens in the browser, so its kept words are there on the first draw.
+  const [text, setText] = React.useState(() => readUnsent(match.id))
+  React.useEffect(() => keepUnsent(match.id, text), [match.id, text])
+  // The box's words from before the last Tidy, Use this or message put back, for Undo.
   const [undo, setUndo] = React.useState<{ text: string; label: string } | null>(null)
+  // A draft went by a click here, so Undo is offered. Another lead's box starts without it.
+  const [draftWent, setDraftWent] = React.useState(false)
+  const watchDraft = (work: Promise<boolean>) => void work.then((went) => went && setDraftWent(true))
   const [noteOpen, setNoteOpen] = React.useState(Boolean(match.memberNote))
   const drafts = match.draft ? [match.draft, ...match.draftChoices] : []
   const [shown, setShown] = React.useState(0)
@@ -112,6 +132,30 @@ export function ReplyBox({
   const automated = automate && Boolean(match.draft) && Boolean(match.draftSendAt)
   const quiet = quietWords(match)
   const held = heldWords(match)
+  const canUndoDraft = draftWent && match.canUndoDraft
+
+  const putIn = (words: string) => {
+    // Words already in the box come back with Undo; an empty box has nothing to bring back.
+    setUndo(text.trim() && text !== words ? { text, label: "Undo" } : null)
+    setText(words)
+    // Ready for Cmd+Enter, or for a change first.
+    box.current?.focus()
+  }
+  React.useImperativeHandle(ref, () => ({ putIn }))
+
+  /** With nothing typed, Send and Tidy put the cursor in the box and ask nothing. */
+  const nothingTyped = () => {
+    if (text.trim()) return false
+    box.current?.focus()
+    return true
+  }
+
+  const undoDraft = (
+    <Button type="button" variant="ghost" size="sm" aria-label="Undo the draft" disabled={busy === "undo-draft"} onClick={actions.undoDraft}>
+      {busy === "undo-draft" ? <Loader2Icon className="animate-spin" /> : <Undo2Icon />}
+      Undo
+    </Button>
+  )
 
   if (match.unmatchedAt) {
     return (
@@ -144,7 +188,7 @@ export function ReplyBox({
               </Button>
             ) : null}
           </div>
-          <p className="text-sm leading-relaxed whitespace-pre-line">{drafts[at]}</p>
+          <p className="text-sm leading-relaxed wrap-anywhere whitespace-pre-line">{drafts[at]}</p>
           {automated && match.draftSendAt && at === 0 ? (
             <p className="text-xs text-muted-foreground">
               Sends by itself at {whenWords(match.draftSendAt)}. Dismiss stops it, or switch automate off in{" "}
@@ -155,26 +199,23 @@ export function ReplyBox({
             </p>
           ) : held && at === 0 ? (
             <p className="text-xs text-muted-foreground">{held}</p>
+          ) : automate && match.draftWaits && at === 0 ? (
+            <p className="text-xs text-muted-foreground">You brought this draft back. It waits for your Send.</p>
           ) : null}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => {
-                // Words already in the box come back with Undo; an empty box has nothing to bring back.
-                setUndo(text.trim() && text !== drafts[at] ? { text, label: "Undo" } : null)
-                setText(drafts[at])
-                // Ready for Cmd+Enter, or for a change first.
-                box.current?.focus()
-              }}
+              onClick={() => putIn(drafts[at])}
             >
               Use this
             </Button>
-            <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" disabled={busy === "dismiss"} onClick={actions.dismissDraft}>
+            <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" disabled={busy === "dismiss"} onClick={() => watchDraft(actions.dismissDraft())}>
               {busy === "dismiss" ? <Loader2Icon className="animate-spin" /> : null}
               Dismiss
             </Button>
+            {canUndoDraft ? undoDraft : null}
           </div>
           {quiet ? null : (
             <div className="flex flex-wrap gap-1 border-t pt-2">
@@ -186,7 +227,7 @@ export function ReplyBox({
                   size="xs"
                   // One at a time: two answers would race to be the draft.
                   disabled={Boolean(busy?.startsWith("tone:"))}
-                  onClick={() => actions.tone(tone, drafts[at])}
+                  onClick={() => watchDraft(actions.tone(tone, drafts[at]))}
                 >
                   {busy === `tone:${tone}` ? <Loader2Icon className="animate-spin" /> : null}
                   {DRAFT_TONE_WORDS[tone]}
@@ -199,6 +240,11 @@ export function ReplyBox({
         <p className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
           <Loader2Icon className="size-3.5 animate-spin" /> The AI is writing a draft.
         </p>
+      ) : canUndoDraft ? (
+        <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+          <span className="min-w-0 flex-1">Draft dismissed.</span>
+          {undoDraft}
+        </div>
       ) : null}
 
       {noteOpen ? <ChatNote key={`note:${match.id}`} match={match} onSave={actions.saveNote} /> : null}
@@ -207,9 +253,12 @@ export function ReplyBox({
         className="grid rounded-xl border bg-background focus-within:ring-[3px] focus-within:ring-ring/50"
         onSubmit={(event) => {
           event.preventDefault()
+          if (nothingTyped()) return
           void actions.send(text).then((ok) => {
             if (!ok) return
-            setText("")
+            // Send may have gone on to the next lead, and this box with it, so the kept words go by themselves.
+            forgetSent(match.id, text)
+            setText((now) => (now === text ? "" : now))
             setUndo(null)
           })
         }}
@@ -237,7 +286,7 @@ export function ReplyBox({
           {quiet ? null : (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button type="button" variant="ghost" size="sm" disabled={busy === "three"} onClick={actions.showThree}>
+                <Button type="button" variant="ghost" size="sm" disabled={busy === "three"} onClick={() => watchDraft(actions.showThree())}>
                   {busy === "three" ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
                   Draft
                 </Button>
@@ -266,6 +315,7 @@ export function ReplyBox({
                   size="sm"
                   disabled={busy === "tidy"}
                   onClick={() => {
+                    if (nothingTyped()) return
                     const mine = text
                     void actions.tidy(mine).then((tidied) => {
                       if (tidied === null) return

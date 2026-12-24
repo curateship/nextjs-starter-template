@@ -9,8 +9,11 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { effectWords } from "@/lib/dating/insights"
 import { changeKey, sameWords, type ProfileSuggestion } from "@/lib/dating/own-profile"
+import { focusRing } from "@/lib/layout/focus-ring"
+import { cn } from "@/lib/utils"
 
 import { DatingPicture } from "./picture"
+import type { OpenPicture } from "./picture-dialog"
 import { dayWords, whenWords } from "./words"
 
 type Own = NonNullable<DatingDashboard["own"]>
@@ -34,6 +37,7 @@ export function MyProfilePanel({
   onUndo,
   onStartTest,
   onStopTest,
+  onOpenPicture,
 }: {
   own: DatingDashboard["own"]
   busy: string | null
@@ -43,6 +47,7 @@ export function MyProfilePanel({
   onUndo: () => void
   onStartTest: () => void
   onStopTest: () => Promise<boolean>
+  onOpenPicture: (picture: OpenPicture) => void
 }) {
   const [stopping, setStopping] = React.useState(false)
   const [menuOpen, setMenuOpen] = React.useState(false)
@@ -151,13 +156,13 @@ export function MyProfilePanel({
         }
         body={
           <>
-          <PanelCard storageId="date-me-profile" title="Your Tinder profile" meta={own ? `read ${whenWords(own.readAt)}` : "not read yet"}>
+          <PanelCard storageId="date-me-profile" title="Your Tinder profile">
             <p className="text-muted-foreground">
               {own
                 ? "As the phone last read it. Nothing changes on Tinder until you click Apply on a suggestion."
-                : "Not read yet. Reading it lets the AI suggest a photo order, a bio and new prompt answers. Nothing on the profile is changed."}
+                : "Reading it lets the AI suggest a photo order, a bio and new prompt answers. Nothing on the profile is changed."}
             </p>
-            {own?.photoIds.length ? <PhotoRow ids={own.photoIds} size="large" /> : null}
+            {own?.photoIds.length ? <PhotoRow title="Your Tinder photos" ids={own.photoIds} size="large" onOpen={onOpenPicture} /> : null}
             {own?.bio ? <p className="leading-relaxed whitespace-pre-line">{own.bio}</p> : null}
             {own?.before && !review ? (
               <p className="flex flex-wrap items-center gap-1 text-muted-foreground">
@@ -184,7 +189,10 @@ export function MyProfilePanel({
                   <Suggestion title="Photo order" control={own.photoAfter ? control({ kind: "photos" }, own.photoAfter.join() === own.photoIds.join()) : null}>
                     {own.photoAfter ? (
                       <>
-                        <BeforeAfter before={<PhotoRow ids={own.photoIds} />} after={<PhotoRow ids={own.photoAfter} />} />
+                        <BeforeAfter
+                          before={<PhotoRow title="Your photos, before" ids={own.photoIds} onOpen={onOpenPicture} />}
+                          after={<PhotoRow title="Your photos, after" ids={own.photoAfter} onOpen={onOpenPicture} />}
+                        />
                         <ol className="grid gap-1 text-muted-foreground">
                           {review.photoOrder.map((item, place) => (
                             <li key={`${item.photo}-${place}`}>
@@ -316,11 +324,21 @@ function Words({ text }: { text: string }) {
   return text.trim() ? <p className="leading-relaxed whitespace-pre-line">{text}</p> : <p className="text-muted-foreground">Empty</p>
 }
 
-function PhotoRow({ ids, size = "small" }: { ids: string[]; size?: "small" | "large" }) {
+/** Photos in one order. A click opens one full size, with next and previous through this row's own order. */
+function PhotoRow({ title, ids, size = "small", onOpen }: { title: string; ids: string[]; size?: "small" | "large"; onOpen: (picture: OpenPicture) => void }) {
+  const rounded = size === "large" ? "rounded-md" : "rounded"
   return (
     <div className="flex flex-wrap gap-1.5">
       {ids.map((id, index) => (
-        <DatingPicture key={id} pictureId={id} alt={`Photo ${index + 1}`} className={size === "large" ? "h-24 w-16 rounded-md" : "h-14 w-10 rounded"} />
+        <button
+          key={id}
+          type="button"
+          className={cn("block overflow-hidden", rounded, focusRing)}
+          aria-label={`Open photo ${index + 1} of ${ids.length} full size`}
+          onClick={() => onOpen({ id, title, set: ids })}
+        >
+          <DatingPicture pictureId={id} alt="" className={cn(rounded, size === "large" ? "h-24 w-16" : "h-14 w-10")} />
+        </button>
       ))}
     </div>
   )

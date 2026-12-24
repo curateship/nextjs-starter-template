@@ -75,6 +75,9 @@ function match(over: Partial<MatchDetail> = {}): MatchDetail {
     pending: [],
     reportedAt: null,
     canReport: false,
+    draftWaits: false,
+    canUndoDraft: false,
+    inGoogleCalendar: false,
     ...over,
   }
 }
@@ -82,9 +85,10 @@ function match(over: Partial<MatchDetail> = {}): MatchDetail {
 function replyActions(): ReplyActions {
   return {
     send: vi.fn(async () => true),
-    showThree: vi.fn(),
-    tone: vi.fn(),
-    dismissDraft: vi.fn(),
+    showThree: vi.fn(async () => true),
+    tone: vi.fn(async () => true),
+    dismissDraft: vi.fn(async () => true),
+    undoDraft: vi.fn(),
     tidy: vi.fn(async () => null),
     setAiDrafts: vi.fn(),
     saveNote: vi.fn(async () => true),
@@ -211,6 +215,8 @@ function lead(over: Partial<LeadListItem>): LeadListItem {
     overWhy: null,
     waiting: "draft",
     lastLine: "",
+    lastLineOurs: false,
+    movedToText: false,
     changedAt: ago(1),
     unreadCount: 0,
     trend: "too_early",
@@ -222,6 +228,7 @@ function lead(over: Partial<LeadListItem>): LeadListItem {
     laterUntil: null,
     starred: false,
     canPutOff: true,
+    secondLook: false,
     draft: "",
     ...over,
   }

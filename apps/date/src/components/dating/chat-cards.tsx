@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CalendarPlusIcon, CheckIcon, Loader2Icon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react"
+import { CalendarPlusIcon, CheckIcon, Loader2Icon, PlusIcon, RefreshCwIcon, Undo2Icon, XIcon } from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
 import { Badge } from "@/components/ui/badge"
@@ -21,10 +21,21 @@ function Line({ children }: { children: React.ReactNode }) {
   return <p className="text-sm leading-relaxed text-muted-foreground">{children}</p>
 }
 
+export type DeletedFact = {
+  /** The chat the fact is from. */
+  matchId: string
+  id: string
+  text: string
+  /** Its place among the tags, which its "Deleted" keeps. */
+  place: number
+}
+
 /**
  * What they told you (part 2 of "features/01-chats-and-replies"), as small
  * tags under the profile's lines (task "features/05-dashboard-layout", part
  * 12). Clicking a tag changes it, its × deletes it, and Add a fact adds one.
+ * A deleted one says "Deleted" in its own place, with Undo, until another lead
+ * is opened (`deleted`, kept by the panel, since this goes with its tab).
  * Escape shuts the box with the tag as it was. A tag wraps onto a second
  * line before it is cut, since a click changes it and so cannot be the way
  * to read it. A fact the member wrote or changed is theirs, and the AI never
@@ -33,18 +44,27 @@ function Line({ children }: { children: React.ReactNode }) {
  */
 export function FactTags({
   match,
+  deleted,
   onSave,
   onDelete,
+  onRestore,
 }: {
   match: MatchDetail
+  /** The facts deleted here since the lead was opened. */
+  deleted: DeletedFact[]
   /** Resolves true once saved, in the chat the fact is from. `factId` null adds one. */
   onSave: (matchId: string, factId: string | null, text: string) => Promise<boolean>
-  onDelete: (matchId: string, factId: string) => Promise<boolean>
+  onDelete: (fact: DeletedFact) => Promise<boolean>
+  /** Undo: resolves true once the fact is back. */
+  onRestore: (fact: DeletedFact) => Promise<boolean>
 }) {
   const facts = [
     ...match.facts.map((fact) => ({ ...fact, matchId: match.id, from: null as string | null })),
     ...match.otherFacts.flatMap((chat) => chat.facts.map((fact) => ({ ...fact, matchId: chat.matchId, from: DATING_APP_WORDS[chat.app].name }))),
   ]
+  // One the reload has not caught up with yet is drawn once, as deleted.
+  const tags: Array<(typeof facts)[number] | DeletedFact> = facts.filter((fact) => !deleted.some((gone) => gone.id === fact.id))
+  for (const gone of [...deleted].sort((a, b) => a.place - b.place)) tags.splice(gone.place, 0, gone)
   // The fact being changed, "new" while one is being added, or null.
   const [editing, setEditing] = React.useState<string | null>(null)
   const [text, setText] = React.useState("")
@@ -96,13 +116,30 @@ export function FactTags({
       <p className="text-xs font-medium text-muted-foreground">What they told you</p>
       {editing && editing !== "new" ? form(facts.find((fact) => fact.id === editing)?.matchId ?? match.id, editing) : null}
       <ul className="flex flex-wrap gap-1.5">
-        {facts.map((fact) =>
-          editing === fact.id ? null : (
+        {tags.map((fact, place) =>
+          "place" in fact ? (
+            <li key={fact.id}>
+              <Badge variant="outline" className="h-auto gap-1 py-0 pr-0 font-normal text-muted-foreground">
+                Deleted
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  aria-label={`Undo, and bring back "${fact.text}"`}
+                  disabled={busy === `restore:${fact.id}`}
+                  onClick={() => void run(`restore:${fact.id}`, () => onRestore(fact))}
+                >
+                  {busy === `restore:${fact.id}` ? <Loader2Icon className="animate-spin" /> : <Undo2Icon />}
+                  Undo
+                </Button>
+              </Badge>
+            </li>
+          ) : editing === fact.id ? null : (
             <li key={fact.id} className="max-w-full min-w-0">
-              <Badge variant="secondary" className="h-auto max-w-full items-start gap-0 py-0 pr-0.5 font-normal whitespace-normal">
+              <Badge variant="secondary" className="h-auto max-w-full items-start gap-0 py-0 pr-0 font-normal whitespace-normal">
                 <button
                   type="button"
-                  className="line-clamp-2 min-w-0 py-0.5 text-left break-words"
+                  className="my-auto line-clamp-2 min-w-0 py-0.5 text-left break-words"
                   aria-label={`Change "${fact.text}"${fact.from ? `, from ${fact.from}` : ""}`}
                   onClick={() => {
                     setEditing(fact.id)
@@ -113,10 +150,11 @@ export function FactTags({
                 </button>
                 <button
                   type="button"
-                  className="ml-1 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+                  // 24 by 24 to click, whatever the size of the ×.
+                  className={cn("flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground", focusRing)}
                   aria-label={`Delete "${fact.text}". The AI will not add it back.`}
                   disabled={busy === `delete:${fact.id}`}
-                  onClick={() => void run(`delete:${fact.id}`, () => onDelete(fact.matchId, fact.id))}
+                  onClick={() => void run(`delete:${fact.id}`, () => onDelete({ matchId: fact.matchId, id: fact.id, text: fact.text, place }))}
                 >
                   {busy === `delete:${fact.id}` ? <Loader2Icon className="size-3 animate-spin" /> : <XIcon className="size-3" />}
                 </button>
@@ -141,7 +179,7 @@ export function FactTags({
         )}
       </ul>
       {editing === "new" ? form(match.id, null) : null}
-      {facts.length ? null : (
+      {tags.length ? null : (
         <Line>
           {match.sample ? "A sample chat the AI has not read." : `Nothing yet. The AI notes what ${match.theirName} says about themselves as the chat goes on.`}
         </Line>
@@ -186,7 +224,8 @@ export function DateBriefCard({
   calendarConnected: boolean
   busy: string | null
   onPlan: () => void
-  onOpenPhoto: (id: string) => void
+  /** One of `photos`, the set it is opened from. */
+  onOpenPhoto: (id: string, photos: string[]) => void
   onOutcome: (outcome: DateOutcome) => void
   /** Write it again: the three lines, from the whole chat. */
   onWriteAgain: () => void
@@ -212,7 +251,7 @@ export function DateBriefCard({
         {photos.length ? (
           <div className="flex flex-wrap gap-1.5">
             {photos.slice(0, 6).map((id, index) => (
-              <button key={id} type="button" className="overflow-hidden rounded-md border" aria-label={`Open ${match.theirName}'s photo ${index + 1}`} onClick={() => onOpenPhoto(id)}>
+              <button key={id} type="button" className="overflow-hidden rounded-md border" aria-label={`Open ${match.theirName}'s photo ${index + 1}`} onClick={() => onOpenPhoto(id, photos)}>
                 <DatingPicture pictureId={id} alt="" className="h-16 w-12" />
               </button>
             ))}

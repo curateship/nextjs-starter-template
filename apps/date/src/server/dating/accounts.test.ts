@@ -424,10 +424,10 @@ describe("the member's apps", () => {
       ;[facebook] = await db.update(dateAccounts).set({ phoneId }).where(eq(dateAccounts.id, facebook.id)).returning()
       await saveDatingRules(tinder, { ...DEFAULT_DATING_RULES, scheduleStart: 19, scheduleEnd: 22 }, db, T0)
       await expect(saveDatingRules(facebook, { ...DEFAULT_DATING_RULES, scheduleStart: 21, scheduleEnd: 23 }, db, T0)).rejects.toThrow(
-        "Tinder swipes on this phone from 19:00 to 22:00. Pick hours that don't overlap it."
+        "Tinder swipes on this phone from 7:00 PM to 10:00 PM. Pick hours that don't overlap it."
       )
       // Running past midnight into the other's start overlaps too.
-      await expect(saveDatingRules(facebook, { ...DEFAULT_DATING_RULES, scheduleStart: 23, scheduleEnd: 20 }, db, T0)).rejects.toThrow(/19:00 to 22:00/)
+      await expect(saveDatingRules(facebook, { ...DEFAULT_DATING_RULES, scheduleStart: 23, scheduleEnd: 20 }, db, T0)).rejects.toThrow(/7:00 PM to 10:00 PM/)
       await saveDatingRules(facebook, { ...DEFAULT_DATING_RULES, scheduleStart: 22, scheduleEnd: 23 }, db, T0)
       expect((await readDatingRules(facebook.id, db)).scheduleStart).toBe(22)
       // An app on another phone is never in the way.
@@ -480,7 +480,7 @@ describe("the member's apps", () => {
       expect(still.aiStartedAt).toBeNull()
 
       // Clicked by hand too: nothing reaches the AI or spends while paused.
-      const words = "Tinder is paused. Click Resume on its row in the Apps block first."
+      const words = "Tinder is paused. Click Resume on its row in the Dating settings first."
       const match = await chat(tinder)
       await expect(tidyReply(match, "hey want to get a drink", db, T0, { ask })).resolves.toMatchObject({ words })
       expect(asked).toEqual([])

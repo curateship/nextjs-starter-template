@@ -14,6 +14,7 @@ vi.mock("@/server/media/storage", () => ({
   }),
 }))
 
+import { hourWords } from "@/lib/dating/phone-clock"
 import { swipeWindows, swipeWindowWords } from "@/lib/dating/settings"
 import { datePhones } from "@/server/phone/schema"
 import { fakeCard, FakeTinder } from "@/server/tinder/fixtures/fake-tinder"
@@ -180,7 +181,7 @@ describe("swiping's rules", () => {
       await startLoop(await fresh(), t.db, t.clock)
       for (let passes = 0; passes < 24 && (await fresh()).running; passes += 1) await t.pass()
       expect(await likesToday({ accountId: t.account.id, timeZone: "UTC" }, t.db, t.clock)).toBe(3)
-      expect(await fresh()).toMatchObject({ running: false, stopWhy: "3 likes today, the most you set. Allowed again at 00:00.", resumeAt: new Date("2099-01-02T00:00:00Z") })
+      expect(await fresh()).toMatchObject({ running: false, stopWhy: "3 likes today, the most you set. Allowed again at 12:00 AM.", resumeAt: new Date("2099-01-02T00:00:00Z") })
       // No limit until the member sets one.
       expect((await loadDashboard(t.account, t.db, t.clock)).apps[0].hour.likesToday).toBe(3)
     })
@@ -226,9 +227,14 @@ describe("swiping's rules", () => {
       expect(runs).toEqual(["on 13", "off 14", "on 19", "off 22"])
     })
 
+    it("writes an hour as 7:00 PM, with midnight as 12:00 AM and noon as 12:00 PM", () => {
+      expect([0, 1, 11, 12, 19, 23].map((hour) => hourWords(hour))).toEqual(["12:00 AM", "1:00 AM", "11:00 AM", "12:00 PM", "7:00 PM", "11:00 PM"])
+      expect(hourWords(14, 5)).toBe("2:05 PM")
+    })
+
     it("refuses two windows that share an hour, and says both in words", async () => {
       await expect(t.settings({ scheduleStart: 12, scheduleEnd: 15, scheduleStart2: 14, scheduleEnd2: 20 })).rejects.toThrow(/hour/i)
-      expect(swipeWindowWords(swipeWindows({ scheduleStart: 12, scheduleEnd: 13, scheduleStart2: 19, scheduleEnd2: 22 }))).toBe("12:00 to 13:00 and 19:00 to 22:00")
+      expect(swipeWindowWords(swipeWindows({ scheduleStart: 12, scheduleEnd: 13, scheduleStart2: 19, scheduleEnd2: 22 }))).toBe("12:00 PM to 1:00 PM and 7:00 PM to 10:00 PM")
     })
   })
 

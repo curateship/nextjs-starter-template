@@ -21,7 +21,8 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 import { DatingTitle } from "./apps"
-import { DatingBlocksProvider, datingBlocks, DatingSectionsBlock, type DatingBlocks } from "./dating-blocks"
+import { DATING_BLOCKS, DatingBlocksProvider, DatingSectionsBlock, type DatingBlocks } from "./dating-blocks"
+import { AppsGroup, PhoneAndProfileGroup, type DatingMenuActions } from "./dating-menu"
 import { DatingRulesTab, DatingYouTab, GoogleCalendarGroup, useDatingSettings } from "./dating-settings"
 import { appsToAdd } from "./phone-apps"
 
@@ -34,11 +35,12 @@ import { appsToAdd } from "./phone-apps"
  *   set up under it, then the ⋮.
  * - **The ⋮** took the place of the cog's settings window (Tyler, 18 Nov 2026:
  *   "THe left panel cog needs to be changed to a 3 dot dropdown and the modal
- *   needs to be a dropdown with the new dropdown ui"): General (Cover photo,
- *   Google Calendar, Add an app, Pause everything, Lock blocks), You, Rules
- *   and Widgets. Pausing or deleting one app is on its row in the Apps block.
+ *   needs to be a dropdown with the new dropdown ui"): General (the phones and
+ *   My Tinder profile, each app with its Pause and Delete, Cover photo, Google
+ *   Calendar, Add an app, Pause everything, Lock blocks), You, Rules and
+ *   Widgets.
  * - **Page:** one for every app, written on like any page in the design, with
- *   the basic "/" blocks, Date's own blocks and the fixed Dashboards block.
+ *   the basic "/" blocks, Date's Leads block and the fixed Dashboards block.
  *   It comes with the dashboard, so there is no loading state. A page that
  *   could not be read leaves the Dashboards block, drawn as the real block
  *   is, over the error and its Try again.
@@ -49,6 +51,7 @@ export function DatingPagePanel({
   error,
   onRetry,
   blocks,
+  menuActions,
   onPageChange,
   menu,
   widgetsTab,
@@ -61,6 +64,8 @@ export function DatingPagePanel({
   error: string | null
   onRetry: () => void
   blocks: DatingBlocks
+  /** What the ⋮'s General tab opens and does. */
+  menuActions: DatingMenuActions
   onPageChange: (page: StoredPage) => void
   /** The ⋮'s open state and tab, held by the dashboard so a widget's Manage widgets opens it at Widgets. */
   menu: TabbedMenuState
@@ -72,8 +77,20 @@ export function DatingPagePanel({
   const [saving, setSaving] = React.useState(false)
   const settings = useDatingSettings()
   const apps = data.apps.map((item) => item.app)
-  const pageBlocks = datingBlocks(apps)
-  const { busy, onAddApp, onPause } = blocks
+  const { busy, onAddApp, onPause } = menuActions
+  // Each of these opens something of its own, so the ⋮ closes behind it.
+  const closing =
+    <Args extends unknown[]>(work: (...args: Args) => void) =>
+    (...args: Args) => {
+      menu.onOpenChange(false)
+      work(...args)
+    }
+  const appActions: DatingMenuActions = {
+    ...menuActions,
+    onDeleteApp: closing(menuActions.onDeleteApp),
+    // Pause asks until when in a window of its own; Resume acts at once, and the row shows it.
+    onPause: (what, paused) => (paused ? closing(onPause)(what, paused) : onPause(what, paused)),
+  }
 
   const change = async (values: Partial<StoredPage>, save: () => Promise<unknown>) => {
     if (!page) return
@@ -122,6 +139,8 @@ export function DatingPagePanel({
       content: (
         <div className="grid">
           <div className="grid gap-3 p-3">
+            <PhoneAndProfileGroup data={data} onOpen={closing(menuActions.onOpen)} />
+            <AppsGroup data={data} actions={appActions} />
             {page ? (
               <PickGroup title="Page">
                 <CoverRow
@@ -145,10 +164,7 @@ export function DatingPagePanel({
             {appsToAdd(data).length ? (
               <MenuFooterButton
                 icon={<PlusIcon />}
-                onClick={() => {
-                  menu.onOpenChange(false)
-                  onAddApp()
-                }}
+                onClick={closing(onAddApp)}
               >
                 Add an app
               </MenuFooterButton>
@@ -157,11 +173,7 @@ export function DatingPagePanel({
               <MenuFooterButton
                 icon={busy === "pause:everything" ? <Loader2Icon className="animate-spin" /> : data.everythingPaused ? <PlayIcon /> : <PauseIcon />}
                 disabled={busy === "pause:everything"}
-                onClick={() => {
-                  // Pause asks until when in a window of its own.
-                  if (!data.everythingPaused) menu.onOpenChange(false)
-                  onPause("everything", !data.everythingPaused)
-                }}
+                onClick={() => appActions.onPause("everything", !data.everythingPaused)}
               >
                 {data.everythingPaused ? "Resume everything" : "Pause everything"}
               </MenuFooterButton>
@@ -206,12 +218,11 @@ export function DatingPagePanel({
               <LockedPageContext.Provider value={lockedPage}>
                 <SavingDocument
                   // A lock reads again from the start, so the editor and the
-                  // lock always agree on what the page holds. So does a new
-                  // set of apps, since the editor's blocks cannot change under it.
-                  key={`${page.locked ? "locked" : "open"}:${apps.join()}`}
+                  // lock always agree on what the page holds.
+                  key={page.locked ? "locked" : "open"}
                   value={page.body}
                   locked={page.locked}
-                  appBlocks={pageBlocks}
+                  appBlocks={DATING_BLOCKS}
                   placeholder="Write something, or type / for blocks"
                   onSave={async (body) => {
                     onPageChange({ ...page, body })

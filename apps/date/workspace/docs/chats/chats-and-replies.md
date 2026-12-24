@@ -39,7 +39,7 @@ After new messages from them, one small AI call reads the chat for facts they sa
 
 - **The card shows them** on the right, under What they told you. Each one can be changed or deleted, and **Add a fact** adds the member's own. A long one wraps onto a second line, and Escape shuts a tag's box with the tag as it was.
 - **A fact the member wrote or changed is theirs.** The AI never overwrites it.
-- **A deleted fact stays deleted.** It is kept hidden, so the AI knows not to read it back off the chat.
+- **A deleted fact stays deleted.** It is kept hidden, so the AI knows not to read it back off the chat. "Deleted" with **Undo** stands in its place until you open another lead.
 - **Drafts get the list**, so a reply can use what they said. A chat keeps 40 facts at most.
 
 ## The reply box
@@ -48,10 +48,16 @@ Drawn as Tyler's mock of 20 Oct 2026 has it (`../dating-dashboard.md`, the Chat 
 
 - **Draft** writes three different drafts at once. The first is the draft; Next steps through the other two, and Use this puts one in the box. When the box held the member's own words, **Undo** brings them back. Automate only ever sends the first.
 - **Shorter, Funnier and Warmer**, under the draft, write the one showing again that way, and the new one takes the place of all three. They left with the mock of 20 Oct 2026 and came back on 24 Dec 2026. They are buttons and not a menu, by his rule of 8 Dec 2026 that a few items never hide in a ⋮. On a sample they do nothing.
-- **Dismiss** drops the draft and its choices, and no new one is written for the same message. Under a draft that automate will send by itself, "Rules" in "switch automate off in Rules" opens the left ⋮ at Rules.
+- **Dismiss** drops the draft and its choices, and no new one is written for the same message.
+- **Undo** after Dismiss, Draft, Shorter, Funnier or Warmer brings back what went, all three choices included. It then waits for your Send, with automate on too, because a draft you took away should not go out by itself: "You brought this draft back. It waits for your Send." Undo is there until they write again, you open another lead or a draft goes out. The server keeps the last draft that went (`draft_before`, `drizzle/0170_date_draft_undo.sql`).
+- **Under a draft that automate will send by itself**, "Rules" in "switch automate off in Rules" opens the left ⋮ at Rules.
 - **Send from phone** is also Cmd+Enter in the box, or Ctrl+Enter on Windows. Enter alone still starts a new line. After it, the next lead under Waiting on you opens with the cursor in its box, so three drafts go one after the other: click Use this, then Cmd+Enter, on each. After the last one it goes back to the first still waiting, and with none left the lead stays open.
 - **On a sample** the box says "This is a sample. Nothing reaches a phone." Draft and Tidy do nothing, in place of a red error on each click. Send sends nothing and opens the next waiting lead.
 - **Tidy** puts the member's own rough words in their voice, keeping every fact and what they meant. The tidied words go back in the box to read before Send, and **Undo tidy** puts the member's own words back. Nothing is saved or sent by Tidy.
+- **Words typed and not sent** stay with their chat, in this browser tab, until they are sent or cleared (`src/lib/dating/unsent-words.ts`).
+- **A message that did not go** has **Put it back in the box** under it. What the box held comes back with Undo. A message marked unsure has no such button, because it may have gone.
+- **An empty box**: Send and Tidy put the cursor in it and ask nothing.
+- **Why there is no draft** shows above the box: the AI's question with an answer box, or the flag with **Let the AI draft here again**, and **Report and unmatch** on a Facebook scam. The AI analysis tab shows the same.
 - **"17 of your last 20 drafts sent unchanged"** left the screen with the mock of 20 Oct 2026, which shows "3 drafts ready" in its place; the dashboard still works the number out (`draftsSentUnchanged`). It counts the member's last 20 sends that began as the AI's draft, or one of its three choices, and how many went out word for word. It only shows the number; Tyler chose never to have it say "ready".
 
 ## The member's voice from what they send
@@ -69,7 +75,7 @@ The same switch decides two more things, since 24 Dec 2026:
 
 - **AI drafts here**, on by default. Off, the AI writes nothing in that chat and a waiting draft is cleared with its send time, so automate cannot send it. The chat stays on Tinder.
 - **A note to the AI** about this chat only, such as "slow down" or "she's moving in March". It saves by itself as it is typed. The AI follows it in that chat, and never over the four never-rules or the scam and over rules.
-- **Moved to text**, in the open lead's "…" menu, or for several ticked chats through mass select. The AI stops, the lead becomes Over and leaves the list until Show over, and the chat and its facts stay. Undo puts it back.
+- **Moved to text**, in the open lead's "…" menu, or for several ticked chats through mass select, which first lists who moves, with a button such as **Move 4 to text**. Chats moved already or unmatched are left out. The AI stops, the lead becomes Over and leaves the list until Show over, and the chat and its facts stay. Undo puts it back.
 
 ## Warming up or cooling off
 

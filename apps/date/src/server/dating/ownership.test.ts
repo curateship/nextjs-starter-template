@@ -150,11 +150,13 @@ const NAMED: Record<string, { call: () => Promise<unknown>; words: string }> = {
   tidyMyReply: { call: () => chats.tidyMyReply(ids.match, "hey"), words: "That match is gone." },
   saveMatchFact: { call: () => chats.saveMatchFact(ids.match, null, "Has a dog"), words: "That match is gone." },
   deleteMatchFact: { call: () => chats.deleteMatchFact(ids.match, "f1"), words: "That match is gone." },
+  restoreMatchFact: { call: () => chats.restoreMatchFact(ids.match, "f1"), words: "That match is gone." },
   saveMatchNote: { call: () => chats.saveMatchNote(ids.match, "Note"), words: "That match is gone." },
   setAiDraftsHere: { call: () => chats.setAiDraftsHere(ids.match, false), words: "That match is gone." },
   markMovedToText: { call: () => chats.markMovedToText(ids.match, true), words: "That match is gone." },
   markNotOver: { call: () => chats.markNotOver(ids.match), words: "That match is gone." },
   dismissAiDraft: { call: () => chats.dismissAiDraft(ids.match), words: "That match is gone." },
+  bringDraftBack: { call: () => chats.bringDraftBack(ids.match), words: "That match is gone." },
   saveDateOutcome: { call: () => chats.saveDateOutcome(ids.match, "well"), words: "That match is gone." },
   writeBriefAgain: { call: () => chats.writeBriefAgain(ids.match), words: "That match is gone." },
   dropLearned: { call: () => chats.dropLearned(ids.message), words: "That match is gone." },
@@ -197,7 +199,7 @@ const BY_APP: Record<string, () => Promise<unknown>> = {
 /** What takes no id and no app: it can only ever be about the member signed in. */
 const THEIR_OWN = [
   "loadDatingDashboard", "loadGoogleCalendar", "disconnectGoogleCalendar", "askDate", "loadPhoneScreen", "addSampleData", "removeSampleData",
-  "pauseEverything", "loadDatingSettings", "saveDatingYouNow", "saveSpendCapNow", "loadLearnedMessages", "sayLooked",
+  "pauseEverything", "loadDatingSettings", "saveDatingYouNow", "saveSpendCapNow", "loadLearnedMessages",
 ]
 
 /** What takes a list and skips what is not the member's, rather than refusing, or adds a new app of their own. */

@@ -88,9 +88,6 @@ export type DiscoveryView =
   | { state: "set"; distance: string; ageMin: number; ageMax: number; at: Date | null }
   | { state: "failed"; error: string; at: Date | null }
 
-/** A card the AI passed just under the like line, on Facebook Dating's Second Look (part 14 of "facebook/01"). */
-export type SecondLookItem = { id: string; name: string; age: number | null; photoId: string | null; score: number; swipedAt: Date | null; sample: boolean }
-
 /** Second Look keeps passes this many days. */
 const SECOND_LOOK_DAYS = 14
 
@@ -166,8 +163,6 @@ export type DatingDashboard = {
   openers: OpenerTally[]
   /** The kind of first message the AI leans to now, or null while nothing clearly leads. */
   openerLean: OpenerStyle | null
-  /** Facebook Dating only: passes just under the like line, for the member to like after all. */
-  secondLook: SecondLookItem[]
   /** The apps side by side this month, and whether to move hours (parts 23 and 24 of "facebook/01"). */
   compare: Comparison
   /** Whether a Google Calendar is connected, so a date's button only promises a calendar when there is one. */
@@ -279,7 +274,7 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
   const rulesOf = (accountId: string) => rules.get(accountId) ?? DEFAULT_DATING_RULES
 
   const loaded = await Promise.all(accounts.map((account) => loadApp(account, rulesOf(account.id), phones.find((phone) => phone.id === account.phoneId), db, now)))
-  const { cards, chats } = await joinedRows(
+  const { cards: listed, chats } = await joinedRows(
     pairs,
     loaded.flatMap((app) => app.cards),
     loaded.flatMap((app) => app.chats),
@@ -288,7 +283,7 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
   const facebook = accounts.find((account) => account.app === "facebook")
   const tinder = accounts.find((account) => account.app === "tinder")
 
-  const [newest, answered, trends, drafts, openers, overruled, bandsByApp, chatEnds, passReasons, hours, tally, matchCost, compare, secondLook, [own]] = await Promise.all([
+  const [newest, answered, trends, drafts, openers, overruled, bandsByApp, chatEnds, passReasons, hours, tally, matchCost, compare, nearMisses, [own]] = await Promise.all([
     newestMessages(chats.map((chat) => chat.id), db),
     eveningsAnswered(chats.filter((chat) => chat.eveningsOfferedAt && !chat.dateAt && !chat.dateOutcome).map((chat) => chat.id), db),
     // A chat with fewer messages from them than a trend needs is too early to tell, so its messages are not read.
@@ -304,11 +299,14 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
     dailyTally(ids, phones[0]?.timeZone ?? "", db, now),
     monthMatchCost(spend.dollars, ids, db, now),
     compareApps(accounts, spend.byApp, db, now),
-    facebook ? secondLookList(facebook.id, rulesOf(facebook.id).likeAbove, db, now) : Promise.resolve([]),
+    facebook ? secondLookCards(facebook.id, rulesOf(facebook.id).likeAbove, db, now) : Promise.resolve([]),
     tinder ? db.select().from(dateOwnProfiles).where(eq(dateOwnProfiles.accountId, tinder.id)).limit(1) : Promise.resolve([]),
   ])
+  // A near miss outside the newest cards read above is a lead all the same.
+  const secondLook = new Set(nearMisses.map((card) => card.id))
+  const cards = [...listed, ...nearMisses.filter((card) => !listed.some((row) => row.id === card.id))]
   // Each chat's last line: the newest message kept, or what the chat list showed.
-  const lastLines = new Map(newest.map((message) => [message.matchId, message.text]))
+  const lastLines = new Map(newest.map((message) => [message.matchId, message]))
   const appOf = new Map(accounts.map((account) => [account.id, account.app]))
 
   return {
@@ -343,6 +341,7 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
         sample: row.sample,
         source: row.source,
         yourCall: row.swipe === "none" && (row.seenOnOutcome === "matched" || row.seenOnOutcome === "chatted"),
+        secondLook: secondLook.has(row.id),
         laterUntil: row.laterUntil,
         starred: row.starredAt !== null,
       })),
@@ -352,7 +351,9 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
         profileId: row.profileId,
         theirName: row.theirName,
         photoId: row.photoId,
-        lastLine: lastLines.get(row.id) ?? row.lastPreview,
+        lastLine: lastLines.get(row.id)?.text ?? row.lastPreview,
+        // The chat list never says who wrote its line, so only a kept message can be the member's.
+        lastLineOurs: lastLines.get(row.id)?.direction === "out",
         lastMessageAt: row.lastMessageAt,
         matchedAt: row.matchedAt,
         unreadCount: row.unreadCount,
@@ -383,7 +384,6 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
     openerLean: openerLean(openers),
     own: own ? await ownProfileView(own, db, now) : null,
     tally,
-    secondLook,
     compare,
     calendarConnected: calendar.connected,
   }
@@ -395,7 +395,8 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
  * weeks, never one the member passed or already took back, and never one a
  * rule passes whatever the score (a dealbreaker, People I know, 3 or more
  * mutual friends, passed on another app) or the AI would not read. The
- * list and its Like button both ask this, so they never disagree.
+ * leads under Waiting on you and the Like button both ask this, so they
+ * never disagree.
  */
 export function onSecondLook(accountId: string, likeAbove: number, now: Date) {
   const neverLiked = sql.join(
@@ -415,15 +416,17 @@ export function onSecondLook(accountId: string, likeAbove: number, now: Date) {
   )
 }
 
-/** Second Look's cards, best first. Nothing is liked until the member clicks Like. */
-export async function secondLookList(accountId: string, likeAbove: number, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<SecondLookItem[]> {
-  const rows = await db
+/** At most this many Second Look cards wait on the member at once. */
+const SECOND_LOOK_CARDS = 20
+
+/** Second Look's cards, the best when there are more than wait at once. Nothing is liked until the member clicks Like. */
+export async function secondLookCards(accountId: string, likeAbove: number, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<CardRow[]> {
+  return db
     .select()
     .from(dateProfiles)
     .where(onSecondLook(accountId, likeAbove, now))
     .orderBy(desc(dateProfiles.aiScore), desc(dateProfiles.swipedAt))
-    .limit(20)
-  return rows.map((row) => ({ id: row.id, name: row.name, age: row.age, photoId: row.photoIds[0] ?? null, score: row.aiScore as number, swipedAt: row.swipedAt, sample: row.sample }))
+    .limit(SECOND_LOOK_CARDS)
 }
 
 /**
@@ -728,6 +731,10 @@ export type MatchDetail = {
   draftProposesDate: boolean
   /** The draft names a day or a place, so automate leaves it for the member's Send. */
   draftHeld: boolean
+  /** The member brought this draft back with Undo, so automate leaves it for their Send. */
+  draftWaits: boolean
+  /** The draft before this one, or the one dismissed, can still come back: nothing newer is in the chat. */
+  canUndoDraft: boolean
   flagged: MatchFlag | null
   askQuestion: string
   aiError: string
@@ -755,6 +762,8 @@ export type MatchDetail = {
   theirNumber: string
   dateAt: Date | null
   datePlace: string
+  /** The date has an event in the member's Google Calendar, and clearing the time takes it out. */
+  inGoogleCalendar: boolean
   briefLines: string[]
   briefMadeAt: Date | null
   /** Why the brief could not be written the last time, in words, or empty. */
@@ -787,7 +796,7 @@ async function factsElsewhere(match: ChatRow, db: CustomShellDb): Promise<MatchD
 
 export async function loadMatchDetail(member: DatingMember, matchId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<MatchDetail> {
   const row = await ownMatch(member, matchId, db)
-  const [messages, profile, pending, app, otherFacts] = await Promise.all([
+  const [messages, profile, pending, app, otherFacts, calendar] = await Promise.all([
     db.select().from(dateMessages).where(eq(dateMessages.matchId, row.id)).orderBy(asc(dateMessages.position)),
     row.profileId ? db.select().from(dateProfiles).where(eq(dateProfiles.id, row.profileId)).limit(1) : Promise.resolve([]),
     row.phoneId
@@ -798,6 +807,7 @@ export async function loadMatchDetail(member: DatingMember, matchId: string, db:
       : Promise.resolve([]),
     appOf(row.accountId, db),
     factsElsewhere(row, db),
+    calendarConnection(member, db),
   ])
   const card = profile[0]
   return {
@@ -822,6 +832,8 @@ export async function loadMatchDetail(member: DatingMember, matchId: string, db:
     draftSendAt: row.draftSendAt,
     draftProposesDate: row.draftProposesDate,
     draftHeld: row.draftNamesDay,
+    draftWaits: row.draftWaits,
+    canUndoDraft: row.draftBefore !== null && !row.unmatchedAt && row.draftBefore.newestId === (messages[messages.length - 1]?.id ?? null),
     flagged: row.flaggedReason,
     askQuestion: row.askQuestion,
     aiError: row.aiError,
@@ -846,6 +858,7 @@ export async function loadMatchDetail(member: DatingMember, matchId: string, db:
     theirNumber: row.theirNumber,
     dateAt: row.dateAt,
     datePlace: row.datePlace,
+    inGoogleCalendar: row.googleEventId !== "" && calendar.connected,
     briefLines: row.briefLines,
     briefMadeAt: row.briefMadeAt,
     briefError: row.briefError,

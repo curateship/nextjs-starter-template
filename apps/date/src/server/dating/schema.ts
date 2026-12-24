@@ -106,8 +106,6 @@ export const dateMembers = pgTable(
     pausedAt: timestamp("paused_at", { withTimezone: true }),
     /** The day it ends by itself, as an app's own pause has it (0162). */
     pausedUntil: varchar("paused_until", { length: 10 }).notNull().default(""),
-    /** When the member last had the Dating dashboard in front of them (0165). */
-    lastLookedAt: timestamp("last_looked_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.workspaceId] })]

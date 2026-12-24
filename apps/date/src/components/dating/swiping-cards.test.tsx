@@ -40,7 +40,7 @@ vi.mock("@/lib/api/dating/chats", () => ({
 }))
 
 import { DatesMonth } from "@/components/dating/dates-month"
-import { AppsBlock, DatingBlocksProvider, NeedsYouBlock, PhoneBlock, type DatingBlocks } from "@/components/dating/dating-blocks"
+import { AppsGroup, PhoneAndProfileGroup, type DatingMenuActions } from "@/components/dating/dating-menu"
 import { DatingOverview } from "@/components/dating/dating-overview"
 import { DatingRulesTab, DatingYouTab, useDatingSettings } from "@/components/dating/dating-settings"
 import { AiDetails, SwipingDetails } from "@/components/dating/phone-panel"
@@ -48,6 +48,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { buildLeads, type LeadCard } from "@/lib/dating/leads"
 import type { DatingApp } from "@/lib/dating/options"
+import type { DatingRules } from "@/lib/dating/settings"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -145,7 +146,6 @@ const dashboard: DatingDashboard = {
   tally: [{ day: "2099-01-01", swipes: 47, likes: 20, matches: 3, messages: 4, datesProposed: 0 }],
   drafts: { unchanged: 0, of: 0 },
   openers: [],
-  secondLook: [],
   compare: { rows: [], moveHours: null },
   likeLines: [],
   chatEnds: { total: 0, ends: [], suggestions: [] },
@@ -273,8 +273,8 @@ describe("the Phone view's Swiping and the left panel", () => {
     expect(text()).toContain("Smoker3")
     expect(text()).toContain("Passed this month5")
     await draw({ hours: [{ hour: 21, likes: 50, matches: 6 }, { hour: 22, likes: 4, matches: 1 }] }, "hours")
-    expect(text()).toContain("21:0012 per 100 likes")
-    expect(text()).toContain("22:004 likes, not enough yet")
+    expect(text()).toContain("9:00 PM12 per 100 likes")
+    expect(text()).toContain("10:00 PM4 likes, not enough yet")
   })
 
   it("says the AI's lean, the cap's pace and a like line worth raising, which opens that app's Rules (features/10, parts 6, 30 and 31)", async () => {
@@ -293,106 +293,76 @@ describe("the Phone view's Swiping and the left panel", () => {
     const hours = vi.fn()
     await mount(overview(both, ["compare"], { onChangeRules: hours }))
     expect(text()).toContain("Give Facebook Dating more hours?")
+    // A column for each app, a row for each number (features/11, part 19).
+    const cells = [...host.querySelectorAll("tr")].map((row) => [...row.children].map((cell) => cell.textContent))
+    expect(cells[0]).toEqual(["This month", "Tinder", "Facebook Dating"])
+    expect(cells[2]).toEqual(["Matches out of 100 likes", "9", "9"])
     const button = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === "Change hours") as HTMLButtonElement
     await act(async () => button.click())
     expect(hours).toHaveBeenCalledWith("facebook")
   })
 })
 
-/** The blocks' values, as the dashboard hands them down. */
-function blocksFor(data: DatingDashboard, change: Partial<DatingBlocks> = {}): DatingBlocks {
-  return {
-    data,
-    section: "all",
-    onPickSection: vi.fn(),
-    widgetCount: 5,
-    sectionCounts: { all: 0, matches: 0, dates: 0 },
-    sections: { hidden: [], order: [] },
-    onHiddenSectionsChange: vi.fn(),
-    onSectionOrderChange: vi.fn(),
-    group: undefined,
-    onGroup: vi.fn(),
-    openId: undefined,
-    onOpen: vi.fn(),
-    app: undefined,
-    onPickApp: vi.fn(),
-    onAddApp: vi.fn(),
-    onDeleteApp: vi.fn(),
-    onPause: vi.fn(),
-    busy: null,
-    news: null,
-    onSecondLookLike: vi.fn(),
-    ...change,
-  }
-}
-
-describe("the apps on the Dating dashboard", () => {
-  const blocks = (element: React.ReactElement, data: DatingDashboard, change: Partial<DatingBlocks> = {}) => mount(<DatingBlocksProvider value={blocksFor(data, change)}>{element}</DatingBlocksProvider>)
+describe("the phone, the profile and the apps in the left panel's ⋮ (Misc, 24 Dec 2026)", () => {
+  const actions = (): DatingMenuActions => ({ onOpen: vi.fn(), onAddApp: vi.fn(), onDeleteApp: vi.fn(), onPause: vi.fn(), busy: null })
   const row = (name: string) => [...host.querySelectorAll("button")].find((button) => button.textContent?.trim().startsWith(name)) as HTMLButtonElement
+  /** Opens an app's row and gives back the rows that dropped from it. */
+  const openRow = async (name: string) => {
+    await act(async () => row(name).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  }
 
-  it("lists each app with what waits there, picks the narrowed one, and narrows on a click", async () => {
-    const pick = vi.fn()
-    await blocks(<AppsBlock />, { ...both, apps: [tinder, { ...facebook, paused: true }] }, { app: "tinder", onPickApp: pick })
-    expect(row("Tinder").textContent).toBe("Tinder1")
-    expect(text()).toContain("Paused")
-    expect(row("Tinder").getAttribute("aria-current")).toBe("true")
-    expect(row("Facebook Dating").getAttribute("aria-current")).not.toBe("true")
-    await act(async () => row("Facebook Dating").click())
-    expect(pick).toHaveBeenCalledWith("facebook")
+  it("has a row per paired phone, which opens the Phone panel, and says what it is doing", async () => {
+    const open = vi.fn()
+    await mount(<PhoneAndProfileGroup data={both} onOpen={open} />)
+    expect(row("Pixel 8a").textContent).toBe("Pixel 8aHere, swiping Tinder, 47 of 150")
+    await act(async () => row("Pixel 8a").click())
+    expect(open).toHaveBeenCalledWith("phone")
+    await act(async () => row("My Tinder profile").click())
+    expect(open).toHaveBeenLastCalledWith("me")
   })
 
-  it("offers Add an app only while there is one left to add", async () => {
-    const add = vi.fn()
-    await blocks(<AppsBlock />, dashboard, { onAddApp: add })
-    await act(async () => row("Add an app").click())
-    expect(add).toHaveBeenCalled()
-    await act(async () =>
-      root.render(
-        <TooltipProvider>
-          <DatingBlocksProvider value={blocksFor(both)}>
-            <AppsBlock />
-          </DatingBlocksProvider>
-        </TooltipProvider>
-      )
-    )
-    expect(text()).not.toContain("Add an app")
+  it("still opens the Phone panel with no phone paired, where Pair a phone is", async () => {
+    const open = vi.fn()
+    await mount(<PhoneAndProfileGroup data={{ ...both, phones: [] }} onOpen={open} />)
+    await act(async () => row("Phone").click())
+    expect(text()).toContain("No phone paired")
+    expect(open).toHaveBeenCalledWith("phone")
   })
 
-  it("marks whose app each lead is on in Needs you, and only once there are two apps", async () => {
-    await blocks(<NeedsYouBlock />, both)
-    expect(text()).toContain("Ana")
-    const marks = () => [...host.querySelectorAll(".sr-only")].map((mark) => mark.textContent?.trim()).filter((mark) => mark === "Tinder" || mark === "Facebook Dating")
-    expect(marks().sort()).toEqual(["Facebook Dating", "Facebook Dating", "Tinder"])
-    act(() => root.unmount())
-    host.remove()
-    await blocks(<NeedsYouBlock />, { ...both, apps: [tinder] })
-    expect(text()).toContain("Ana")
-    expect(marks()).toEqual([])
+  it("offers My Tinder profile only once Tinder is set up", async () => {
+    await mount(<PhoneAndProfileGroup data={{ ...both, apps: [facebook] }} onOpen={vi.fn()} />)
+    expect(text()).not.toContain("My Tinder profile")
   })
 
-  it("says what is paused under the phone, with a Resume of its own", async () => {
-    const pause = vi.fn()
-    await blocks(<PhoneBlock />, { ...both, apps: [{ ...tinder, paused: true }, facebook] }, { onPause: pause })
-    expect(text()).toContain("swiping Tinder, 47 of 150")
-    await act(async () => row("Resume").click())
-    expect(pause).toHaveBeenCalledWith("tinder", false)
+  it("pauses or deletes one app from its row", async () => {
+    const acts = actions()
+    await mount(<AppsGroup data={both} actions={acts} />)
+    const [pause] = await openRow("Tinder")
+    expect(pause.textContent).toBe("Pause")
+    await act(async () => pause.click())
+    expect(acts.onPause).toHaveBeenCalledWith("tinder", true)
+    const [, remove] = await openRow("Facebook Dating")
+    expect(remove.textContent).toBe("Delete")
+    await act(async () => remove.click())
+    expect(acts.onDeleteApp).toHaveBeenCalledWith("facebook")
   })
 
-  it("says until when a pause lasts, and what came since the last look, above Needs you (features/10, parts 23 and 26)", async () => {
-    await blocks(<PhoneBlock />, { ...both, apps: [{ ...tinder, paused: true, pausedUntil: "2099-01-05" }, facebook] })
-    expect(text()).toContain("Tinder is paused until Mon 5 Jan.")
-    act(() => root.unmount())
-    host.remove()
-    await blocks(<NeedsYouBlock />, both, { news: { since: new Date(), matches: 2, replies: 1, dates: 0 } })
-    expect(text()).toMatch(/^Since .*: 2 matches, 1 reply\./)
+  it("says until when an app is paused, and resumes it", async () => {
+    const acts = actions()
+    await mount(<AppsGroup data={{ ...both, apps: [{ ...tinder, paused: true, pausedUntil: "2099-01-05" }, facebook] }} actions={acts} />)
+    expect(row("Tinder").textContent).toBe("TinderPaused until Mon 5 Jan")
+    expect(row("Facebook Dating").textContent).toBe("Facebook DatingOn")
+    const [resume] = await openRow("Tinder")
+    expect(resume.textContent).toBe("Resume")
+    await act(async () => resume.click())
+    expect(acts.onPause).toHaveBeenCalledWith("tinder", false)
   })
 
-  it("says everything is paused once, with Resume everything", async () => {
-    const pause = vi.fn()
-    await blocks(<PhoneBlock />, { ...both, everythingPaused: true, apps: [{ ...tinder, paused: true }, facebook] }, { onPause: pause })
-    expect(host.querySelectorAll("button").length).toBe(2)
-    await act(async () => row("Resume everything").click())
-    expect(pause).toHaveBeenCalledWith("everything", false)
+  it("says everything is paused, on each app's row and once under them", async () => {
+    await mount(<AppsGroup data={{ ...both, everythingPaused: true, everythingPausedUntil: "2099-01-05" }} actions={actions()} />)
+    expect(row("Tinder").textContent).toBe("TinderPaused")
+    expect(text()).toContain("Everything is paused until Mon 5 Jan.")
   })
 })
 
@@ -491,7 +461,7 @@ describe("the Dating settings", () => {
   it("takes Likes a day as a number or as no limit (features/10, part 21)", async () => {
     await mount(<RulesTab first="tinder" />)
     expect(text()).toContain("Likes a dayNo limit")
-    expect(text()).toContain("And fromNo second time")
+    expect(text()).toContain("Second swiping hoursNo second time")
     expect(text()).toContain("Suggest a date after4 messages each")
     await opened("Likes a day")
     const box = document.querySelector("#date-likes-day") as HTMLInputElement
@@ -504,6 +474,28 @@ describe("the Dating settings", () => {
     await typeIn(box, "")
     await leave(box)
     expect(saved.at(-1)).toMatchObject(["rules", "tinder", { likesPerDay: null }])
+  })
+
+  it("keeps each swiping window on one row, with Start and End in its box and one click to clear it (features/11, part 26)", async () => {
+    const { loadDatingSettings } = await import("@/lib/api/dating/settings")
+    const read = await loadDatingSettings()
+    const rules = read.rules.tinder as DatingRules
+    const kept = { scheduleStart: rules.scheduleStart, scheduleEnd: rules.scheduleEnd }
+    Object.assign(rules, { scheduleStart: 19, scheduleEnd: 22 })
+    try {
+      await mount(<RulesTab first="tinder" />)
+      expect(text()).toContain("Swiping hours7:00 PM to 10:00 PM")
+      expect(text()).toContain("Second swiping hoursNo second time")
+      await opened("Swiping hours")
+      expect(document.querySelector("#date-hours-1-start")?.textContent).toBe("7:00 PM")
+      expect(document.querySelector("#date-hours-1-end")?.textContent).toBe("10:00 PM")
+      const clear = [...document.querySelectorAll("button")].find((button) => button.textContent === "Clear these hours") as HTMLButtonElement
+      await act(async () => clear.click())
+      expect(saved.at(-1)).toMatchObject(["rules", "tinder", { scheduleStart: null, scheduleEnd: null }])
+      expect(text()).toContain("Swiping hoursNo schedule")
+    } finally {
+      Object.assign(rules, kept)
+    }
   })
 
   it("shows the swipes a day and that there is no schedule on the Rules tab, and each app's own on its own set", async () => {

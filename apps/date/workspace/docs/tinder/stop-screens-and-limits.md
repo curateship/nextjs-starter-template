@@ -69,8 +69,8 @@ Facebook Dating is slower, Tyler's choice of 22 Oct 2026 ("50 a day"), because a
 | Quiet hours, on the phone's own clock | 1am to 7am |
 
 - **Quiet hours stop every walk.** The swipe loop pauses through them.
-- **A walk a limit stops is refused before anything is written**, with which limit and when it is allowed again, such as "Quiet hours on the phone, 1:00 to 7:00. Allowed again at 07:00."
+- **A walk a limit stops is refused before anything is written**, with which limit and when it is allowed again, such as "Quiet hours on the phone, 1:00 AM to 7:00 AM. Allowed again at 7:00 AM."
 - **Samples never count**, in any of them.
 - **A message on its way has its place in the hour.** It is written down before it is sent, and only the messages before it count against it. Until 24 Dec 2026 it counted itself, so the 20th message of an hour was refused with only 19 gone.
 - **The gap only delays a swipe**: it waits its turn on the list.
-- **Hitting the daily or hourly swipe limit ends the swipe loop**, saying so in the Swiping section of the dashboard's phone panel, with when it is allowed again, such as "150 swipes today, the most allowed. Allowed again at 00:00." A Like, a Super Like and a Pass all count. With a swiping schedule, the schedule starts the loop again once an hourly limit allows (`../ai/swiping-and-scoring.md`).
+- **Hitting the daily or hourly swipe limit ends the swipe loop**, saying so in the Swiping section of the dashboard's phone panel, with when it is allowed again, such as "150 swipes today, the most allowed. Allowed again at 12:00 AM." A Like, a Super Like and a Pass all count. With a swiping schedule, the schedule starts the loop again once an hourly limit allows (`../ai/swiping-and-scoring.md`).

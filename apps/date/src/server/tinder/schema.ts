@@ -28,7 +28,7 @@ import { customShellUsers, customShellWorkspaces } from "@/server/schema"
  * app's account (`accountId`, `drizzle/0108_date_profiles.sql`), and goes with it.
  * Facebook Dating's additions (task "facebook/01") are `drizzle/0115` to
  * `drizzle/0122`, and what task "features/10" added `drizzle/0155` to
- * `drizzle/0168`, named beside each field. Stored fields are never renamed.
+ * `drizzle/0168`, named beside each field, as is `drizzle/0170` of "features/11". Stored fields are never renamed.
  */
 
 /** One section of a profile as Tinder lays it out, such as "About me" or "Interests". */
@@ -43,6 +43,19 @@ export type ProfileHandles = { instagram?: string; spotifyArtists?: string[]; an
  * deleted is kept as `deleted`, hidden, so the AI does not add it back.
  */
 export type MatchFact = { id: string; text: string; edited: boolean; deleted?: boolean }
+
+/** The last draft that went, with its other choices, for Undo. `newestId` is the chat's newest message when it went, null in a chat with none. */
+export type DraftBefore = {
+  draft: string
+  choices: string[]
+  kind: DraftKind
+  openerStyle: OpenerStyle | null
+  proposesDate: boolean
+  namesDay: boolean
+  madeAt: string | null
+  forMessageId: string | null
+  newestId: string | null
+}
 
 /** One of the member's Tinder prompts: the question Tinder asks and their answer. */
 export type ProfilePrompt = { question: string; answer: string }
@@ -231,6 +244,10 @@ export const dateMatches = pgTable(
     draftProposesDate: boolean("draft_proposes_date").notNull().default(false),
     /** The draft names a day, so it waits for the member's Send whatever automate says (0156). */
     draftNamesDay: boolean("draft_names_day").notNull().default(false),
+    /** The member brought this draft back with Undo, so it waits for their Send whatever automate says (0170). */
+    draftWaits: boolean("draft_waits").notNull().default(false),
+    /** What Dismiss, Draft or a tone took away last, for Undo (0170). */
+    draftBefore: jsonb("draft_before").$type<DraftBefore>(),
     /** When a message offering the member's free evenings went out. They are offered once for a yes (0156). */
     eveningsOfferedAt: timestamp("evenings_offered_at", { withTimezone: true }),
     /** With the automate switch on: when the AI's draft goes out, 10 to 90 minutes after theirs. */

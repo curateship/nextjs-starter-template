@@ -31,7 +31,7 @@ A card at the top of the dashboard's right panel on a lead with a yes: their lin
 
 ## The day of the date
 
-At 9:00 on the phone's clock on the day of a date with a time, Date does two things, once each (`dayOfDates` in `src/server/dating/dates.ts`). A date before 11:00 gets both at 18:00 the day before.
+At 9:00 AM on the phone's clock on the day of a date with a time, Date does two things, once each (`dayOfDates` in `src/server/dating/dates.ts`). A date before 11:00 AM gets both at 6:00 PM the day before.
 
 - **The brief is written again** from the whole chat, so what they said after the yes is in it. One made since that hour is left as it is.
 - **The AI writes one draft that confirms the date**, with the time and place the member set. It is headed "AI message to confirm the date" and always waits for Send: "This draft confirms your date. It waits for your Send." It takes the place of any draft that was waiting, and answers their newest message in the same words.
@@ -51,11 +51,11 @@ Three hours after a date's time the lead waits on the member. Needs says "How di
 
 ## Add to calendar
 
-A window with the day, the time and the place, typed by the member. Its button has the same words as the one that opened it, or **Save changes** for a date that already has a time. Clear the time takes the place with it. A sample says nothing was saved.
+A window with the day, the time and the place, typed by the member. Its button has the same words as the one that opened it, or **Save changes** for a date that already has a time. **Clear the time** takes the place with it. It asks first, naming the time, the place and, when there is one, the event it deletes from Google Calendar. A day or a time that has passed says "That day has passed. Date will ask how it went." and still saves, so an old date can be written down. A sample says nothing was saved.
 
 ## The month on Dates
 
-The Calendar screen until 20 Oct 2026, when Tyler folded every Dating page into the dashboard. Dates shows a full-width month with each date that has a time written in its day, "7:00 PM Sofia", opening on the month of the next date, or of the latest date when every one has passed (`src/components/dating/dates-month.tsx`). Clicking a date opens that lead. Dates still waiting for a time are the rows under it. Google Calendar's connection is in the General tab of the ⋮ in the left panel's header.
+The Calendar screen until 20 Oct 2026, when Tyler folded every Dating page into the dashboard. Dates shows a full-width month with each date that has a time written in its day, "7:00 PM Sofia", opening on the month of the next date, or of the latest date when every one has passed (`src/components/dating/dates-month.tsx`). Clicking a date opens that lead. One whose time has passed is grey. Dates still waiting for a time are the rows under it. Google Calendar's connection is in the General tab of the ⋮ in the left panel's header.
 
 ## Google Calendar
 

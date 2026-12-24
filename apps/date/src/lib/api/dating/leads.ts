@@ -1,20 +1,19 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { lookedNow, markWrongCall, putLeadOff, starLead, type LeadRecord, type SinceLooked } from "@/server/dating/lead-marks"
+import { markWrongCall, putLeadOff, starLead, type LeadRecord } from "@/server/dating/lead-marks"
 import { requestMember } from "@/server/dating/members"
 import { sendTickedDrafts, type SentDrafts } from "@/server/dating/send"
 import { inWords } from "@/server/dating/words"
 import { userPost } from "@/server/guards"
 
 /**
- * The server functions for what the member marks on a lead, for sending the
- * ticked drafts, and for "Since you last looked" (task "features/10"). Every
- * one is behind sign-in, and each card and chat named from the browser is
- * proved to be the member's.
+ * The server functions for what the member marks on a lead, and for sending
+ * the ticked drafts (task "features/10"). Every one is behind sign-in, and
+ * each card and chat named from the browser is proved to be the member's.
  */
 
-export type { LeadRecord, SentDrafts, SinceLooked }
+export type { LeadRecord, SentDrafts }
 
 const id = z.string().min(1).max(40)
 const records = z.array(z.object({ cardId: id.nullable(), matchId: id.nullable() })).min(1).max(6)
@@ -57,13 +56,4 @@ const draftsFn = createServerFn({ method: "POST" })
 /** Send drafts: the ticked chats' drafts, as the confirm showed them. */
 export function sendDraftsNow(drafts: Array<{ matchId: string; text: string }>) {
   return draftsFn({ data: { drafts } })
-}
-
-const lookedFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
-  .handler(async ({ context }): Promise<{ away: boolean; news: SinceLooked | null }> => inWords(async () => lookedNow(await requestMember(context.user.id))))
-
-/** The dashboard is in front of the member now, and what came since they last had it there. */
-export function sayLooked() {
-  return lookedFn()
 }

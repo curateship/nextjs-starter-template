@@ -12,6 +12,7 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { widgetsShown } from "@/lib/admin-dashboard/overview-widgets"
 import {
+  bringDraftBack,
   clearDeadMatchesNow,
   deleteMatchFact,
   dismissAiDraft,
@@ -19,6 +20,7 @@ import {
   markMovedToText,
   markNotOver,
   redraftWithTone,
+  restoreMatchFact,
   saveDateOutcome,
   saveDatePlan,
   saveMatchFact,
@@ -55,7 +57,7 @@ import {
   type MatchDetail,
   type ProfileDetail,
 } from "@/lib/api/dating/dashboard"
-import { putOffLead, sayLooked, sendDraftsNow, setLeadStar, setWrongCall, type SinceLooked } from "@/lib/api/dating/leads"
+import { putOffLead, sendDraftsNow, setLeadStar, setWrongCall } from "@/lib/api/dating/leads"
 import { applyProfileSuggestion, startFirstPhotoTest, stopFirstPhotoTest, undoProfileApply } from "@/lib/api/dating/own-profile"
 import {
   loadDatingPage,
@@ -94,6 +96,7 @@ import {
   type GoogleReturn,
   type PauseOf,
 } from "@/lib/dating/options"
+import { pageGutter } from "@/lib/layout/shell-gutter"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import type { StoredPage } from "@/lib/notes/page-body"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -101,6 +104,7 @@ import { cn } from "@/lib/utils"
 
 import { AddAppDialog, AppTabs, AppTabsRow } from "./apps"
 import type { DatingBlocks } from "./dating-blocks"
+import type { DatingMenuActions } from "./dating-menu"
 import { DatingOverview } from "./dating-overview"
 import { DatingPagePanel } from "./dating-page-panel"
 import { DatePlanDialog, type DatePlanTarget } from "./date-plan-dialog"
@@ -109,8 +113,9 @@ import { LeadPanel, type LeadActions } from "./lead-panel"
 import { MyProfilePanel } from "./my-profile-panel"
 import { appsToAdd, phoneOf } from "./phone-apps"
 import { PhonePanel } from "./phone-panel"
-import { PictureDialog } from "./picture-dialog"
-import { NoAboutMeDialog, PauseDialog, SendDraftsDialog } from "./swiping-dialogs"
+import { PictureDialog, type OpenPicture } from "./picture-dialog"
+import { StoppedLines } from "./stopped-lines"
+import { MoveToTextDialog, NoAboutMeDialog, PauseDialog, SendDraftsDialog } from "./swiping-dialogs"
 import { useVisiblePolling } from "./use-visible-polling"
 
 export type DatingSearch = LeadView & {
@@ -124,15 +129,13 @@ export type DatingSearch = LeadView & {
   google?: GoogleReturn
 }
 
-/** The right panel's two views that are not a lead, opened from the left page's blocks. */
+/** The right panel's two views that are not a lead, opened from the left panel's ⋮. */
 const PANEL_VIEWS = ["phone", "me"] as const
 
 /** While the phone or the AI is working, the dashboard looks again this often. */
 const BUSY_EVERY_MS = 4_000
 /** Otherwise, this often. */
 const QUIET_EVERY_MS = 15_000
-/** How often the server hears that the dashboard is in front of the member, which is what "Since you last looked" counts from. */
-const LOOKED_EVERY_MS = 5 * 60_000
 /** A lead read as the pointer headed for it is kept this long (part 7). */
 const PREFETCH_FRESH_MS = 30_000
 
@@ -207,18 +210,23 @@ export function DatingWorkspace({
   const [profile, setProfile] = React.useState<Loaded<ProfileDetail> | null>(null)
   const [match, setMatch] = React.useState<Loaded<MatchDetail> | null>(null)
   const [busy, setBusy] = React.useState<string | null>(null)
-  const [picture, setPicture] = React.useState<{ id: string; title: string; description?: string } | null>(null)
+  const [picture, setPicture] = React.useState<OpenPicture | null>(null)
   const [planning, setPlanning] = React.useState<DatePlanTarget | null>(null)
   const [clearing, setClearing] = React.useState<LeadListItem[] | null>(null)
   const [unmatching, setUnmatching] = React.useState<LeadListItem | null>(null)
   const [adding, setAdding] = React.useState(false)
   const [sending, setSending] = React.useState<LeadListItem[] | null>(null)
+  const [moving, setMoving] = React.useState<{ ticked: LeadListItem[]; onMoved: () => void } | null>(null)
   const [pausing, setPausing] = React.useState<PauseOf | null>(null)
   // The app Start swiping was clicked for with an empty About me.
   const [starting, setStarting] = React.useState<DatingApp | null>(null)
   // The lead Send went on to, whose reply box takes the cursor.
   const [sentOnTo, setSentOnTo] = React.useState<string | null>(null)
-  const [news, setNews] = React.useState<SinceLooked | null>(null)
+  // How often what is already open on the right was asked for again, from its row or the ⋮, so a narrow
+  // screen switches to it. Gone once something else opens, or a lead opened quietly on arrival would jump there too.
+  const [askedAgain, setAskedAgain] = React.useState<{ id: string; times: number } | null>(null)
+  if (askedAgain && askedAgain.id !== search.open) setAskedAgain(null)
+  const askAgain = (id: string) => setAskedAgain((now) => ({ id, times: (now?.id === id ? now.times : 0) + 1 }))
   const [deleting, setDeleting] = React.useState<{ app: DatingApp; leads: number; chats: number } | null>(null)
   // The app whose Rules the ⋮ shows: the one asked for last, else the tab's.
   const [rulesPick, setRulesPick] = React.useState<DatingApp | undefined>(undefined)
@@ -355,21 +363,6 @@ export function DatingWorkspace({
     every
   )
 
-  // Looking at the dashboard, on arrival, when its tab shows again and while it
-  // stays in view. After 30 minutes away the answer holds what came since, and
-  // the next visit takes the line away again. Its answer is used even when
-  // this effect has started over, since the server says it only once.
-  useVisiblePolling(
-    React.useCallback(
-      () =>
-        sayLooked().then((looked) => {
-          if (looked.away) setNews(looked.news)
-        }),
-      []
-    ),
-    LOOKED_EVERY_MS
-  )
-
   // Opening a chat reads it: its unread count goes back to none.
   React.useEffect(() => {
     if (!matchValue || seen.current === matchValue.id || matchValue.sample) return
@@ -440,9 +433,9 @@ export function DatingWorkspace({
     })
 
   /**
-   * An app's tab, or its row in the Apps block: narrows the list in place.
+   * An app's tab: narrows the list in place.
    * The open lead stays open while the app has it too; otherwise the first
-   * row opens, as it does for a section. From Overview it goes to Leads.
+   * row opens, as it does for a section.
    */
   const pickApp = (next: DatingApp | undefined) =>
     void navigate({
@@ -450,7 +443,6 @@ export function DatingWorkspace({
         const moved: DatingSearch = { ...previous }
         if (next) moved.app = next
         else delete moved.app
-        if (moved.tab === "overview") delete moved.tab
         const kept = panelView || (lead && shownLeads(data.leads, readLeadView(moved)).some((item) => item.id === lead.id))
         if (!kept) delete moved.open
         return moved
@@ -520,6 +512,10 @@ export function DatingWorkspace({
   const swipeable = Boolean(
     lead && profileValue && halfToSwipe(lead)?.profileId === profileValue.id && profileValue.swipe === "none" && !profileValue.pendingSwipe && !MATCHED_SOURCES.includes(profileValue.source)
   )
+  // The open card can still be liked on Second Look, until that like is on its way.
+  const secondLook = Boolean(
+    lead && profileValue && !profileValue.pendingSwipe && leadHalves(lead).some((half) => half.secondLook && half.profileId === profileValue.id)
+  )
   // L and P are for a card on its own. Beside a chat, a key meant for the
   // chat must not like the same person on the other app.
   const canSwipe = swipeable && !openMatchId && busy !== "swipe"
@@ -528,15 +524,17 @@ export function DatingWorkspace({
   // arrows walk the rows as the list shows them.
   const order = rowIds ?? shown.map((item) => item.id)
   const openId = lead?.id ?? search.open
-  const keys = React.useRef({ order, open: openId, canSwipe, swipe, openLead, overview })
+  const pictureOpen = picture !== null
+  const keys = React.useRef({ order, open: openId, canSwipe, swipe, openLead, overview, pictureOpen })
   React.useEffect(() => {
-    keys.current = { order, open: openId, canSwipe, swipe, openLead, overview }
+    keys.current = { order, open: openId, canSwipe, swipe, openLead, overview, pictureOpen }
   })
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || typing(event.target)) return
-      const { order: list, open, canSwipe: swipeable, swipe: doSwipe, openLead: go, overview: onOverview } = keys.current
-      if (onOverview) return
+      const { order: list, open, canSwipe: swipeable, swipe: doSwipe, openLead: go, overview: onOverview, pictureOpen: onPicture } = keys.current
+      // The left and right keys, and the rest, are the full size photo's while it is open.
+      if (onOverview || onPicture) return
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         if (!list.length) return
         const at = list.indexOf(open ?? "")
@@ -545,6 +543,7 @@ export function DatingWorkspace({
         if (!target || target === open) return
         event.preventDefault()
         go(target, true)
+        showRow(target, list[0] === target)
       } else if ((event.key === "l" || event.key === "p") && swipeable) {
         event.preventDefault()
         doSwipe(event.key === "l" ? "like" : "pass")
@@ -556,7 +555,7 @@ export function DatingWorkspace({
 
   // The left page, and the Dashboards block's hidden rows and order, each change saved in turn.
   // The page comes with the route, so it is drawn on the first paint; it is
-  // read again from here after a read that failed, and once an app is added or deleted.
+  // read again from here after a read that failed.
   const [pageRead, setPageRead] = React.useState<DatingPageRead | null>("value" in initialPage ? initialPage.value : null)
   const [pageError, setPageError] = React.useState<string | null>("error" in initialPage ? initialPage.error : null)
   const readPage = () => {
@@ -605,20 +604,17 @@ export function DatingWorkspace({
       saveSections({ order: sectionOrder as DatingSections["order"] }, async () => ({ order: await saveDatingSectionOrderList(sectionOrder) })),
     group: view.group,
     onGroup: pickGroup,
-    app,
-    // Again lets go of the app, as a Leads block row does.
-    onPickApp: (next) => pickApp(next === app && !overview ? undefined : next),
+  }
+
+  const menuActions: DatingMenuActions = {
+    onOpen: (id) => (panelView === id && !overview ? askAgain(id) : openLead(id)),
     onAddApp: () => setAdding(true),
     onDeleteApp: (which) =>
       void fetchIt("counts", () => loadAppCounts(which)).then((counts) => {
         if (counts) setDeleting({ app: which, ...counts })
       }),
-    news,
     onPause: (what, paused) => (paused ? setPausing(what) : void pause(what, false)),
-    openId: lead?.id ?? search.open,
-    onOpen: (id) => openLead(id),
     busy,
-    onSecondLookLike: (cardId) => void act(`second-look:${cardId}`, () => likeFromSecondLook(cardId)),
   }
 
   const openRules = (which?: DatingApp) => {
@@ -627,6 +623,7 @@ export function DatingWorkspace({
   }
   const rulesOf = (which: DatingApp | undefined) => data.apps.find((item) => item.app === which)?.rules
 
+  const resumeApp = (which: DatingApp) => void act(`resume:${which}`, () => resume(which))
   const startLoop = (which: DatingApp) => void act("loop", () => startSwiping(which))
   // Part 17 of "features/10": nothing swipes with Looking for empty, so the
   // click opens the ⋮ at You, where it is typed. An empty About me only warns.
@@ -643,11 +640,12 @@ export function DatingWorkspace({
    * the last. The next one is worked out before the send takes this lead out
    * of the heading, and left alone when another lead was opened meanwhile. A
    * sample sends nothing and moves on, down the list only, since it goes on
-   * waiting. With none left the lead stays open.
+   * waiting. With none left the lead stays open. A Second Look card has
+   * nobody to write to, so Send goes past it.
    */
   const send = async (text: string): Promise<boolean> => {
     if (!lead || !matchValue) return false
-    const waiting = shown.filter((item) => item.waiting !== null && item.status !== "over")
+    const waiting = shown.filter((item) => item.waiting !== null && item.waiting !== "second-look" && item.status !== "over")
     const at = waiting.findIndex((item) => item.id === lead.id)
     const next = at < 0 ? undefined : (waiting[at + 1] ?? (onSample ? undefined : waiting.find((item) => item.id !== lead.id)))
     const from = lead.id
@@ -671,12 +669,14 @@ export function DatingWorkspace({
     movedToText: (moved) => void act("moved", () => markMovedToText(matchValue?.id ?? "", moved)),
     notOver: () => void act("not-over", () => markNotOver(matchValue?.id ?? "")),
     send,
-    showThree: () => !onSample && void act("three", () => showThreeDrafts(matchValue?.id ?? "")),
-    tone: (tone, draft) => !onSample && void act(`tone:${tone}`, () => redraftWithTone(matchValue?.id ?? "", tone, draft)),
-    dismissDraft: () => void act("dismiss", () => dismissAiDraft(matchValue?.id ?? "")),
+    showThree: async () => !onSample && act("three", () => showThreeDrafts(matchValue?.id ?? "")),
+    tone: async (tone, draft) => !onSample && act(`tone:${tone}`, () => redraftWithTone(matchValue?.id ?? "", tone, draft)),
+    dismissDraft: () => act("dismiss", () => dismissAiDraft(matchValue?.id ?? "")),
+    undoDraft: () => void act("undo-draft", () => bringDraftBack(matchValue?.id ?? "")),
     tidy: async (text) => (onSample ? null : ((await fetchIt("tidy", () => tidyMyReply(matchValue?.id ?? "", text)))?.text ?? null)),
     saveFact: (matchId, factId, text) => act("fact", () => saveMatchFact(matchId, factId, text)),
     deleteFact: (matchId, factId) => act("fact", () => deleteMatchFact(matchId, factId)),
+    restoreFact: (matchId, factId) => act("fact", () => restoreMatchFact(matchId, factId)),
     setAiDrafts: (on) => void act("ai-drafts", () => setAiDraftsHere(matchValue?.id ?? "", on)),
     saveNote: async (note) => {
       try {
@@ -696,6 +696,7 @@ export function DatingWorkspace({
         datePlace: matchValue.datePlace,
         sample: matchValue.sample,
         calendarConnected: data.calendarConnected,
+        inGoogleCalendar: matchValue.inGoogleCalendar,
         usualPlaces: data.usualPlaces,
       }),
     outcome: (outcome) =>
@@ -733,15 +734,18 @@ export function DatingWorkspace({
   let middle: React.ReactNode
   if (overview) {
     middle = widgets.layout ? (
-      <DatingOverview
-        data={data}
-        layout={widgets.layout}
-        busy={busy}
-        onChange={widgets.change}
-        onReadCard={(which) => needsPhone(which, () => void act("read-card", () => readCardInFront(which)))}
-        onReadChats={(which) => needsPhone(which, () => void act("read-matches", () => readMatchesNow(which)))}
-        onChangeRules={openRules}
-      />
+      <>
+        <StoppedLines data={data} apps={data.apps} busy={busy} gap={pageGutter} className="shrink-0 rounded-lg border" onResume={resumeApp} onOpenPicture={setPicture} />
+        <DatingOverview
+          data={data}
+          layout={widgets.layout}
+          busy={busy}
+          onChange={widgets.change}
+          onReadCard={(which) => needsPhone(which, () => void act("read-card", () => readCardInFront(which)))}
+          onReadChats={(which) => needsPhone(which, () => void act("read-matches", () => readMatchesNow(which)))}
+          onChangeRules={openRules}
+        />
+      </>
     ) : widgets.error ? (
       <ErrorRow message={widgets.error} onRetry={widgets.retry} />
     ) : null
@@ -763,17 +767,12 @@ export function DatingWorkspace({
         headingRow={<AppTabsRow data={data} view={view} onPick={pickApp} />}
         headingEnd={<PanelReopenButton side="right" label={rightShowLabel} />}
         onView={setView}
-        onOpen={(id) => openLead(id)}
+        onOpen={(id) => (id === search.open ? askAgain(id) : openLead(id))}
         onRows={reportRows}
         onPrefetch={prefetch}
-        onResume={(which) => void act(`resume:${which}`, () => resume(which))}
+        onResume={resumeApp}
         onOpenPicture={setPicture}
-        onMovedToText={async (ids) => {
-          const result = await fetchIt("mass", () => markManyMovedToText(ids))
-          if (!result) return false
-          await reload().catch(() => {})
-          return true
-        }}
+        onMovedToText={(ticked, onMoved) => setMoving({ ticked, onMoved })}
         onClearDead={(ticked) => setClearing(ticked)}
         onSendDrafts={(ticked) => setSending(ticked)}
         onRowAction={rowAction}
@@ -807,7 +806,7 @@ export function DatingWorkspace({
             section: scope,
           }}
           showMiddleFor={`${scope}|${view.group ?? ""}`}
-          showRightFor={overview ? undefined : search.open}
+          showRightFor={overview ? undefined : askedAgain ? `${askedAgain.id}:${askedAgain.times}` : search.open}
           reopenInHeader={!overview}
           left={{
             label: "Page",
@@ -819,6 +818,7 @@ export function DatingWorkspace({
                 error={pageError}
                 onRetry={readPage}
                 blocks={blocks}
+                menuActions={menuActions}
                 onPageChange={setPage}
                 menu={leftMenu}
                 widgetsTab={
@@ -856,6 +856,7 @@ export function DatingWorkspace({
                       <MyProfilePanel
                         own={data.own}
                         busy={busy}
+                        onOpenPicture={setPicture}
                         onReadAgain={() => void act("read-own", readMyProfile)}
                         onReviewAgain={() => void act("review", reviewMyProfile)}
                         onApply={(what) => void act(`apply:${changeKey(what)}`, () => applyProfileSuggestion(what))}
@@ -877,7 +878,7 @@ export function DatingWorkspace({
                         likeAbove={rulesOf(profileValue?.app)?.likeAbove ?? 0}
                         calendarConnected={data.calendarConnected}
                         swipeable={swipeable}
-                        secondLook={Boolean(openProfileId && data.secondLook.some((card) => card.id === openProfileId))}
+                        secondLook={secondLook}
                         busy={busy}
                         typeHere={lead !== null && lead.id === sentOnTo}
                         actions={actions}
@@ -920,15 +921,24 @@ export function DatingWorkspace({
               })
             }
           />
+          <MoveToTextDialog
+            ticked={moving?.ticked ?? null}
+            busy={busy === "mass"}
+            onClose={() => setMoving(null)}
+            onMove={(matchIds) =>
+              void act("mass", () => markManyMovedToText(matchIds)).then((ok) => {
+                if (!ok) return
+                moving?.onMoved()
+                setMoving(null)
+              })
+            }
+          />
           <AddAppDialog
             open={adding}
             choices={appsToAdd(data)}
             setUp={setUp}
             onClose={() => setAdding(false)}
-            onAdded={() => {
-              void reload().catch(() => {})
-              readPage()
-            }}
+            onAdded={() => void reload().catch(() => {})}
           />
           <ConfirmDialog
             open={deleting !== null}
@@ -944,7 +954,6 @@ export function DatingWorkspace({
                 // Its tab goes from the address too, or adding the app again later would open on it.
                 if (search.app === deleting.app) void navigate({ search: (previous: DatingSearch) => ({ ...previous, app: undefined }), replace: true })
                 setDeleting(null)
-                readPage()
               })
             }}
           />
@@ -1024,6 +1033,26 @@ function recordsOf(lead: LeadListItem) {
 
 function countWords(count: number, one: string): string {
   return `${count} ${count === 1 ? one : `${one}s`}`
+}
+
+/**
+ * Scrolls the list just enough to show a lead's row after an arrow key, clear
+ * of the column headings, which stay at the top. The first row brings its
+ * status heading with it. A click never moves the list.
+ */
+function showRow(leadId: string, first: boolean) {
+  const row = document.querySelector(`[data-lead-id="${CSS.escape(leadId)}"]`)?.closest("tr")
+  const list = row?.closest<HTMLElement>("[data-slot=scroll-area-viewport]")
+  if (!row || !list) return
+  if (first) {
+    list.scrollTop = 0
+    return
+  }
+  const at = row.getBoundingClientRect()
+  const box = list.getBoundingClientRect()
+  const top = box.top + (list.querySelector("thead")?.getBoundingClientRect().height ?? 0)
+  if (at.top < top) list.scrollTop -= top - at.top
+  else if (at.bottom > box.bottom) list.scrollTop += at.bottom - box.bottom
 }
 
 /** A key pressed while typing belongs to the box, not to the list. */

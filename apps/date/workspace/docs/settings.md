@@ -4,9 +4,9 @@ The ⋮ in the Dating dashboard's left header holds these, as tabs of the design
 
 "You once, Rules per app" and "One cap for everything" (Tyler, 23 Dec 2026). What is under You, and the cap, is typed once and used on every app; each app has a set of Rules of its own (`profiles.md`). Until then every setting belonged to one profile.
 
-- **General**: Cover photo (the page's) and **Google Calendar**; then **Add an app**, **Pause everything** or **Resume everything**, and **Lock blocks** at the foot.
+- **General**: **Phone and profile**, which open on the right; **Apps**, each with Pause and Delete (`profiles.md`); Cover photo (the page's) and **Google Calendar**; then **Add an app**, **Pause everything** or **Resume everything**, and **Lock blocks** at the foot.
 - **You**: About you (About me, Example messages, Learn from my last 10 sends, Learned from, Style, Words the AI never uses), Dates (Free evenings, Usual places) and Who you are looking for (Looking for, Dealbreakers, Ages, Furthest away, People I know).
-- **Rules**: AI spend (Monthly cap) at the top, for every app. Then, with two apps, a tab for each, and under it that app's Swiping (Like at, Swipe every day from, Until, And from, Until), Replies (The AI sends replies by itself, Reply after, Reply pace, Suggest a date after, Ask now at) and Limits (Swipes an hour, Swipes a day, Likes a day, Messages an hour, Quiet from, Quiet until). It opens on the app the list is narrowed to, or the one looked at last.
+- **Rules**: AI spend (Monthly cap) at the top, for every app. Then, with two apps, a tab for each, and under it that app's Swiping (Like at, Swiping hours, Second swiping hours), Replies (The AI sends replies by itself, Reply after, Reply pace, Suggest a date after, Ask now at) and Limits (Swipes an hour, Swipes a day, Likes a day, Messages an hour, Quiet from, Quiet until). It opens on the app the list is narrowed to, or the one looked at last.
 - **Widgets**: Overview's rows and spots (`dating-dashboard.md`).
 
 Each field is a row: its name on the left, its value on the right. A short list of choices drops from the row and a pick saves at once. A typed value opens a small box under the row; Escape closes the box and leaves the menu open. A switch is the row's own.
@@ -28,19 +28,19 @@ The rows are `src/components/dating/dating-settings.tsx`. They save by themselve
 | Furthest away, in km, copied into Tinder with the ages | 25 |
 | People I know, one "Sarah, 31" a line | empty |
 | Like when the score is this or more | 70 |
-| Swipe every day from, until | no schedule |
-| And from, until | no second time |
+| Swiping hours | No schedule |
+| Second swiping hours | No second time |
 | The AI sends its replies by itself | off |
 | Soonest and latest reply, in minutes | 10 and 90 |
 | Reply pace | A random wait |
 | Suggest a date after, ask now at, in messages each way | 4 and 6 |
 | Swipes an hour, swipes a day, messages an hour | 60, 150 and 20 (Facebook Dating: 20, 50 and 20) |
 | Likes a day | no limit |
-| Quiet from, quiet until | 1:00 and 7:00 |
+| Quiet from, quiet until | 1:00 AM and 7:00 AM |
 | Monthly AI cap, in dollars | 20 |
 
 - **A youngest age above the oldest**, or a soonest reply later than the latest, is refused with a toast and not saved. So is Suggest a date after above Ask now at, a schedule that starts and ends at the same hour, two windows of one app that share an hour, and a window that shares one with the other app's on the same phone.
-- **The schedule's two hours go together.** Picking one when neither is set fills the other three hours away, or two or one when three would run into the app's other window. No schedule on either clears both.
+- **Each set of swiping hours is one row**, such as "7:00 PM to 10:00 PM". Its box has Start and End, and **Clear these hours** once they are set. Picking one when neither is set fills the other three hours away, or two or one when three would run into the app's other window.
 - **A list with too many lines**, or a line too long, is marked and said in a toast when the box is left, and the last list that read cleanly stays in use.
 - **Learned from** is not a value. It lists the messages the AI learns the voice from now, and shows only while Learn from my last 10 sends is on (`chats/chats-and-replies.md`).
 - **A People I know line that is not a name and an age** is marked and named in a toast when the box is left, and the list is not saved until it reads.

@@ -20,7 +20,7 @@ import { appZone, memberZone } from "./zone"
 
 /**
  * The apps a member set up: at most one account per app (Tyler, 23 Dec 2026:
- * "One account per app"), all of them on one dashboard. The Apps block adds
+ * "One account per app"), all of them on one dashboard. The left panel's ⋮ adds
  * one, pauses it and deletes it. A server function that acts on an app is
  * told which, and finds the member's own account for it here (`ownApp`).
  */
@@ -99,7 +99,7 @@ async function stopForPause(account: DatingAccount, why: string, db: CustomShell
 /** The day a pause ends by itself, checked against the phone's clock. "" is until Resume. */
 function pauseEnd(paused: boolean, until: string, timeZone: string, now: Date): string {
   if (!paused || !until) return ""
-  if (until <= phoneDay(timeZone, now)) throw new Error("A pause ends at 00:00 on the day you pick, so pick tomorrow or later.")
+  if (until <= phoneDay(timeZone, now)) throw new Error("A pause ends at 12:00 AM on the day you pick, so pick tomorrow or later.")
   return until
 }
 

@@ -17,7 +17,7 @@ These outrank the code. In his picks' words:
 - **Likes you**: "Like back over the line". Each one is scored first, and liked back when the score clears the like line.
 - **Mutual friends**: "Pass at 3 or more". 3 or more mutual friends counts like People I know. 1 or 2 show on the card and go into the opener.
 - **Calls**: "Flag, no draft".
-- **Second Look**: "You decide". Cards passed within 5 points of the line show in a list; nothing is liked until Tyler presses Like.
+- **Second Look**: "You decide". Cards passed within 5 points of the line show under Waiting on you; nothing is liked until Tyler presses Like.
 - **Same person on two apps**: "Mark and follow". Passed there means pass here. Matched or chatted there means Tyler decides.
 - **Pause**: "Yes, both ways". Pause turns Facebook Dating's own break on and Resume turns it off, each read back on the phone.
 - **Report**: "Report and unmatch", after a confirm, on a chat flagged as a scam.
@@ -31,7 +31,7 @@ These outrank the code. In his picks' words:
 - **Likes you first.** The loop reads the people who already liked the member, with what they wrote, before the suggested profiles, and likes back the ones over the line. A like back is a match. Their comment is what the first message answers.
 - **A like with a comment.** For a card 10 or more over the line, the AI writes a short comment on one answer or photo, and the phone taps the heart beside that answer, types it and sends the like. If Facebook takes the like without asking for a comment, the comment is forgotten, not shown as sent.
 - **The weekly surprise match.** When Facebook shows it, the walk reads the person from that screen, keeps them as a match so the AI writes the opener, and shuts the screen by "Not now". Nothing on it is pressed that would send anything.
-- **Second Look.** On the dashboard; Like has the phone open Facebook's Second Look and like them there.
+- **Second Look.** Part of Waiting on you since 24 Dec 2026 (`../dating-dashboard.md`); Like has the phone open Facebook's Second Look and like them there.
 - **Chats** are read, sent and unmatched the same way as on Tinder, through Facebook's Matches tab. A chat that says they are no longer available marks them unmatched at once. A photo or voice note shows as one.
 - **Report** on a scam chat reports them to Facebook as a scam, then unmatches, once Facebook confirms the report.
 - **Who is signed in** reads the name in Facebook's menu and stops Facebook Dating when the phone is signed in to someone else's Facebook.

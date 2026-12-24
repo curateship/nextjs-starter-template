@@ -23,7 +23,7 @@ import { dateMatches, dateMessages, dateProfiles, dateWalks } from "@/server/tin
 import { createOutgoingMessage, messageHash, saveChatList } from "@/server/tinder/store"
 
 import { askAboutMatches, draftReply, readChatNotes, tidyReply, type AiAsk } from "./ai"
-import { clearDeadMatches, deadMatches, deleteFact, dismissDraft, saveFact, setAiDrafts, setDatePlan, setManyMovedToText, setMovedToText, setNotOver } from "./chats"
+import { clearDeadMatches, deadMatches, deleteFact, dismissDraft, restoreDraft, restoreFact, saveFact, setAiDrafts, setDatePlan, setManyMovedToText, setMovedToText, setNotOver } from "./chats"
 import { draftsSentUnchanged, loadMatchDetail } from "./dashboard"
 import { syncDateEvent, type Fetcher } from "./google-calendar"
 import { openerTally } from "./openers"
@@ -230,6 +230,19 @@ describe("chats and replies", () => {
       ])
       // The deleted one is still known, so the AI was told not to add it.
       expect(asked.filter((question) => question.label.endsWith("chat for notes"))[1].text).toContain("- Works nights")
+    })
+
+    it("brings a deleted fact back with Undo, and the AI uses it again (features/11, part 16)", async () => {
+      const facts = [{ id: "f1", text: "Works nights", edited: true }]
+      const matchId = await chat([["in", "hey"]], { facts, notesReadThrough: 1 })
+      await deleteFact(account, matchId, "f1", db, clock)
+      expect((await loadMatchDetail(account, matchId, db, clock)).facts).toEqual([])
+      await restoreFact(account, matchId, "f1", db, clock)
+      expect((await matchRow(matchId)).facts).toEqual(facts)
+      answers.push(draft("Awake yet?"))
+      await draftReply(matchId, db, clock, { ask })
+      expect(drafts()[0].text).toContain("- Works nights")
+      await expect(restoreFact(account, matchId, "f2", db, clock)).rejects.toThrow("That fact is gone.")
     })
   })
 
@@ -454,6 +467,54 @@ describe("chats and replies", () => {
       expect((await matchRow(matchId)).draftDismissedFor).toBe("opener")
       await pass()
       expect(drafts()).toHaveLength(0)
+    })
+  })
+
+  describe("Undo after a draft goes (features/11, part 22)", () => {
+    it("brings a dismissed draft back with its choices, and automate never sends it", async () => {
+      await settings({ automate: true, replyDelayMin: 0, replyDelayMax: 0 })
+      const matchId = await chat([["in", "hey"]], { draft: "Hey back", draftChoices: ["Hi", "Hello"], draftProposesDate: true })
+      await dismissDraft(account, matchId, db, clock)
+      expect(await loadMatchDetail(account, matchId, db, clock)).toMatchObject({ draft: "", canUndoDraft: true })
+      await restoreDraft(account, matchId, db, clock)
+      expect(await matchRow(matchId)).toMatchObject({ draft: "Hey back", draftChoices: ["Hi", "Hello"], draftProposesDate: true, draftWaits: true, draftSendAt: null, draftDismissedFor: null })
+      expect(await loadMatchDetail(account, matchId, db, clock)).toMatchObject({ draftWaits: true, canUndoDraft: false })
+
+      // One pass gives a draft its time and the next sends it. Hours apart, the pretend phone's empty chat list would read as an unmatch.
+      await pass()
+      await pass()
+      expect(await db.select().from(dateWalks).where(eq(dateWalks.kind, "send-message"))).toHaveLength(0)
+      expect(await matchRow(matchId)).toMatchObject({ unmatchedAt: null, draft: "Hey back", draftSendAt: null })
+      expect(drafts()).toHaveLength(0)
+
+      // The member's own Send still sends it, and leaves nothing to bring back.
+      await createOutgoingMessage(matchId, "Hey back", "member", { proposesDate: true, draftText: "Hey back" }, db, clock)
+      expect(await matchRow(matchId)).toMatchObject({ draft: "", draftWaits: false, draftBefore: null })
+    })
+
+    it("brings back the drafts a tone or Draft took away, and a draft written after them may send itself again", async () => {
+      await settings({ automate: true, replyDelayMin: 10, replyDelayMax: 10 })
+      const matchId = await chat([["in", "hey"]], { draft: "Hey back", draftChoices: ["Hi", "Hello"] })
+      answers.push(draft("Hey"))
+      await draftReply(matchId, db, clock, { ask }, { notThis: "Hey back", anyTurn: true, tone: "shorter" })
+      expect((await matchRow(matchId)).draft).toBe("Hey")
+      await restoreDraft(account, matchId, db, clock)
+      expect(await matchRow(matchId)).toMatchObject({ draft: "Hey back", draftChoices: ["Hi", "Hello"], draftWaits: true })
+      answers.push(draft("Morning"))
+      await draftReply(matchId, db, clock, { ask }, { anyTurn: true })
+      const row = await matchRow(matchId)
+      expect(row).toMatchObject({ draft: "Morning", draftWaits: false })
+      expect(row.draftSendAt).not.toBeNull()
+    })
+
+    it("refuses once they have written again, and when nothing went", async () => {
+      const matchId = await chat([["in", "hey"]], { draft: "Hey back" })
+      await expect(restoreDraft(account, matchId, db, clock)).rejects.toThrow("can't come back")
+      await dismissDraft(account, matchId, db, clock)
+      await db.insert(dateMessages).values({ id: uuid(), userId, matchId, direction: "in", sentBy: "them", text: "you there?", hash: messageHash("you there?"), status: "sent", position: 2, createdAt: clock })
+      expect((await loadMatchDetail(account, matchId, db, clock)).canUndoDraft).toBe(false)
+      await expect(restoreDraft(account, matchId, db, clock)).rejects.toThrow("can't come back")
+      expect((await matchRow(matchId)).draft).toBe("")
     })
   })
 

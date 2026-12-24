@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { MyProfilePanel } from "@/components/dating/my-profile-panel"
+import type { OpenPicture } from "@/components/dating/picture-dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 
@@ -53,9 +54,11 @@ const own: Own = {
 let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
 const applied: unknown[] = []
+const opened: OpenPicture[] = []
 
 beforeEach(() => {
   applied.length = 0
+  opened.length = 0
   // The photos are fetched by address; the test has none to give.
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })))
 })
@@ -82,6 +85,7 @@ async function mount(value: Own) {
           onUndo={() => applied.push("undo")}
           onStartTest={() => {}}
           onStopTest={async () => true}
+          onOpenPicture={(picture) => opened.push(picture)}
         />
       </TooltipProvider>
     )
@@ -114,6 +118,15 @@ describe("the My profile panel", () => {
     press(block("My simple pleasures"), "Apply")
     press(block("Photo order"), "Apply")
     expect(applied).toEqual([{ kind: "bio" }, { kind: "prompt", question: "My simple pleasures" }, { kind: "photos" }])
+  })
+
+  it("opens a photo full size with the others in the order it was clicked in", async () => {
+    await mount(own)
+    const click = (row: Element, at: number) => act(() => (row.querySelectorAll('button[aria-label^="Open photo"]')[at] as HTMLElement).click())
+    click(host, 0)
+    expect(opened.at(-1)).toMatchObject({ id: own.photoIds[0], set: own.photoIds })
+    click(block("Photo order"), own.photoIds.length)
+    expect(opened.at(-1)).toMatchObject({ id: own.photoAfter?.[0], set: own.photoAfter })
   })
 
   it("says to keep a prompt the AI would not change, with no Apply", async () => {

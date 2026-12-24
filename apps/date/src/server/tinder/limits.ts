@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, gte, inArray, isNotNull, sql } from "drizzle-orm"
 
 import { FACEBOOK_PACE, type DatingApp, type WalkKind } from "@/lib/dating/options"
+import { hourWords } from "@/lib/dating/phone-clock"
 import { inHourWindow, type DatingSettings } from "@/lib/dating/settings"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { sha256Hex } from "@/server/phone/signing"
@@ -58,12 +59,13 @@ export function phoneHour(timeZone: string, now: Date): number {
   }
 }
 
-/** "14:32" on the phone's own clock. */
+/** "2:32 PM" on the phone's own clock. */
 export function phoneClock(timeZone: string, at: Date): string {
   try {
-    return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timeZone || "UTC" }).format(at)
+    const [hour, minutes] = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timeZone || "UTC" }).format(at).split(":")
+    return hourWords(Number(hour), Number(minutes))
   } catch {
-    return at.toISOString().slice(11, 16)
+    return hourWords(at.getUTCHours(), at.getUTCMinutes())
   }
 }
 
@@ -229,7 +231,7 @@ export async function walkRefusal(
     const until = quietEndsAt(settings, timeZone, now)
     return {
       limit: "quiet",
-      words: `Quiet hours on the phone, ${settings.quietStart}:00 to ${settings.quietEnd}:00. Allowed again at ${phoneClock(timeZone, until)}.`,
+      words: `Quiet hours on the phone, ${hourWords(settings.quietStart)} to ${hourWords(settings.quietEnd)}. Allowed again at ${phoneClock(timeZone, until)}.`,
       until,
     }
   }

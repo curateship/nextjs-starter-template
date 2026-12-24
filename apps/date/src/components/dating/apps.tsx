@@ -12,6 +12,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { addDatingApp } from "@/lib/api/dating/apps"
+import { makePairCode } from "@/lib/api/dating/phone"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { datingErrorMessage } from "@/lib/dating/errors"
 import { leadAppCounts, type LeadView } from "@/lib/dating/leads"
@@ -25,8 +26,8 @@ import { PairingSteps } from "./phone-panel"
 /**
  * The member's apps on the Dating dashboard (Tyler, 23 Dec 2026, who picked
  * one dashboard for every app): the left panel's title, the middle header's
- * tabs, an app's small mark, the menu a button drops when it has to be told
- * which app, and Add an app.
+ * tabs, the menu a button drops when it has to be told which app, and Add an
+ * app.
  */
 
 /** The left panel header's title: Dating, and the apps set up under it (Tyler, 23 Dec 2026: "\"Dating\" and the apps"). */
@@ -35,16 +36,6 @@ export function DatingTitle({ data }: { data: DatingDashboard }) {
     <span className="grid min-w-0 px-1 leading-tight">
       <span className="truncate text-[0.891rem] font-medium">Dating</span>
       <span className="truncate text-xs text-muted-foreground">{appNames(data.apps.map((item) => item.app)) || "No app yet"}</span>
-    </span>
-  )
-}
-
-/** An app's letter, small and grey, where its name has no room. No box around it: at the left panel's narrowest that cut "Your call" short. */
-export function AppMark({ app }: { app: DatingApp }) {
-  return (
-    <span className="shrink-0 text-center text-[0.625rem] leading-none font-medium text-muted-foreground">
-      <span aria-hidden>{DATING_APP_WORDS[app].letter}</span>
-      <span className="sr-only">{DATING_APP_WORDS[app].name}</span>
     </span>
   )
 }
@@ -183,11 +174,12 @@ export function AddAppDialog({
     }
   }
 
-  async function add() {
+  /** Shows the code this makes: the new app's first one, or another once that has expired. */
+  async function show(make: () => Promise<NonNullable<typeof made>>) {
     setBusy(true)
     dismissErrorToast()
     try {
-      setMade({ app, ...(await addDatingApp(app)) })
+      setMade(await make())
       onAdded()
     } catch (error) {
       showErrorToast(datingErrorMessage(error))
@@ -213,7 +205,7 @@ export function AddAppDialog({
           <DialogBody>
             {made ? (
               <div className="text-sm">
-                <PairingSteps code={made} />
+                <PairingSteps code={made} busy={busy} onNew={() => void show(async () => ({ app: made.app, ...(await makePairCode(made.app)) }))} />
               </div>
             ) : (
               <Card size="sm">
@@ -248,7 +240,7 @@ export function AddAppDialog({
                 <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
                   Cancel
                 </Button>
-                <Button type="button" disabled={busy} onClick={() => void add()}>
+                <Button type="button" disabled={busy} onClick={() => void show(async () => ({ app, ...(await addDatingApp(app)) }))}>
                   {busy ? <Loader2Icon className="animate-spin" /> : null}
                   Add app
                 </Button>

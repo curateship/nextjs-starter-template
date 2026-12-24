@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { describeLeadView } from "./lead-views"
-import { buildLeads, findLead, halfToSwipe, leadAppCounts, leadCard, leadGroupCounts, leadHalves, readLeadView, shownLeads, type LeadCard, type LeadChat } from "./leads"
+import { buildLeads, chatsToMove, findLead, halfToSwipe, leadAppCounts, leadCard, leadGroupCounts, leadHalves, overMatches, readLeadView, shownLeads, type LeadCard, type LeadChat, type LeadListItem } from "./leads"
 
 const day = (n: number) => new Date(Date.UTC(2099, 0, n, 12))
 
@@ -100,18 +100,30 @@ describe("buildLeads", () => {
     const waiting = Object.fromEntries(leads.map((lead) => [lead.name, lead.waiting]))
     expect(waiting).toEqual({ draft: "draft", automated: null, "taken-over": null, question: "question", flag: "flag", over: null })
   })
+
+  it("has a Second Look card wait on the member, until Later puts it off, and it can still be liked then", () => {
+    const now = day(3)
+    const near = { app: "facebook", swipe: "pass", swipedBy: "ai", secondLook: true } as const
+    const leads = buildLeads([card("Lena", near), card("Later", { ...near, laterUntil: day(4) }), card("Elle", { ...near, secondLook: false })], [], [], now)
+    const by = Object.fromEntries(leads.map((lead) => [lead.name, lead]))
+    expect(by.Lena).toMatchObject({ status: "passed", waiting: "second-look", canPutOff: true, secondLook: true })
+    expect(by.Later).toMatchObject({ waiting: null, canPutOff: false, secondLook: true, laterUntil: day(4) })
+    expect(by.Elle).toMatchObject({ waiting: null, secondLook: false })
+    expect(leadGroupCounts(leads)).toMatchObject({ waiting: 1, passed: 3 })
+    expect(shownLeads(leads, { group: "waiting" }).map((lead) => lead.name)).toEqual(["Lena"])
+  })
 })
 
 describe("one person on two apps", () => {
   const cards = [card("t-ruth", { name: "Ruth", swipe: "like", score: 70, readAt: day(1) }), card("f-ruth", { app: "facebook", name: "Ruth", score: 82, readAt: day(5) }), card("t-zoe", { name: "Zoe" }), card("f-mila", { app: "facebook", name: "Mila" })]
-  const chats = [chat("m-ruth", { profileId: "t-ruth", theirName: "Ruth", lastMessageAt: day(3), lastLine: "Both", messagesFromThem: 2, draft: "Hi" })]
+  const chats = [chat("m-ruth", { profileId: "t-ruth", theirName: "Ruth", lastMessageAt: day(3), lastLine: "Both", lastLineOurs: true, messagesFromThem: 2, draft: "Hi" })]
   const joined = buildLeads(cards, chats, [["f-ruth", "t-ruth"]])
   const ruth = joined.find((lead) => lead.name === "Ruth")!
 
   it("stays two rows until the member says they are the same, and is then one", () => {
     expect(buildLeads(cards, chats).map((lead) => lead.name).sort()).toEqual(["Mila", "Ruth", "Ruth", "Zoe"])
     expect(joined.map((lead) => lead.name).sort()).toEqual(["Mila", "Ruth", "Zoe"])
-    expect(ruth).toMatchObject({ apps: ["tinder", "facebook"], matchId: "m-ruth", lastLine: "Both", status: "chatting", waiting: "draft" })
+    expect(ruth).toMatchObject({ apps: ["tinder", "facebook"], matchId: "m-ruth", lastLine: "Both", lastLineOurs: true, status: "chatting", waiting: "draft" })
     expect(leadHalves(ruth).map((half) => half.app).sort()).toEqual(["facebook", "tinder"])
   })
 
@@ -126,6 +138,19 @@ describe("one person on two apps", () => {
     expect(leadCard(ruth)).toBe("f-ruth")
     const swiped = buildLeads(cards.map((item) => ({ ...item, swipe: "like" as const })), chats, [["f-ruth", "t-ruth"]]).find((lead) => lead.name === "Ruth")!
     expect(halfToSwipe(swiped)).toBeUndefined()
+    // A lead that waits because of Second Look opens that card, where its Like is, whichever app's card is newer.
+    const near = card("f-ruth", { app: "facebook", swipe: "pass", swipedBy: "ai", secondLook: true })
+    for (const tinder of [card("t-ruth", { swipe: "like", readAt: day(9) }), card("t-ruth", { readAt: day(9) })]) {
+      const lead = buildLeads([tinder, near], [], [["f-ruth", "t-ruth"]])[0]
+      expect(lead).toMatchObject({ waiting: "second-look", secondLook: true })
+      expect(leadCard(lead)).toBe("f-ruth")
+    }
+    // With a chat on the other app the chat says what they need, over or a date, and never Second Look.
+    for (const [patch, status] of [[{ ended: true }, "over"], [{ dateAccepted: true, dateAt: day(9) }, "date"]] as const) {
+      const leads = buildLeads([card("t-ruth", { swipe: "like" }), near], [chat("m", { profileId: "t-ruth", ...patch })], [["f-ruth", "t-ruth"]], day(3))
+      expect(leads).toMatchObject([{ status, waiting: null, canPutOff: false, secondLook: true }])
+      expect(leadGroupCounts(leads).waiting).toBe(0)
+    }
     // Facebook's weekly match is a match already, never swiped.
     expect(halfToSwipe(buildLeads([card("w", { app: "facebook", source: "weekly" })], [])[0])).toBeUndefined()
   })
@@ -179,6 +204,23 @@ describe("shownLeads", () => {
 
   it("counts each group for the left panel", () => {
     expect(leadGroupCounts(leads)).toMatchObject({ waiting: 1, new: 2, liked: 1, matched: 1, date: 1, over: 1 })
+  })
+})
+
+describe("what the list leaves out", () => {
+  const over = { id: "x", name: "Olga", app: "tinder", apps: ["tinder"], status: "over", matchId: "m1", overWhy: "ended", lastLine: "", halves: [] } as unknown as LeadListItem
+
+  it("counts the leads a search finds only under Over, and none once Over is shown (features/11, part 5)", () => {
+    expect(overMatches([over], { q: "olga" })).toBe(1)
+    expect(overMatches([over], { q: "olga", over: true })).toBe(0)
+    expect(overMatches([over], {})).toBe(0)
+  })
+
+  it("leaves a chat moved to text already, or unmatched, out of Moved to text (part 14)", () => {
+    // Not Over yet: the date is still asked about.
+    const moved = { ...over, id: "y", status: "date", overWhy: null, movedToText: true } as LeadListItem
+    const unmatched = { ...over, id: "z", overWhy: "unmatched-them" } as LeadListItem
+    expect(chatsToMove([over, moved, unmatched])).toEqual([{ id: "x", name: "Olga", matchIds: ["m1"] }])
   })
 })
 

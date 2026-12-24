@@ -367,7 +367,7 @@ describe("the AI and the swipe loop", () => {
       await Promise.all(work)
       const [stopped] = await db.select().from(dateAccounts)
       expect(stopped.running).toBe(false)
-      expect(stopped.stopWhy).toBe("The phone went away since 12:00: it stopped checking in.")
+      expect(stopped.stopWhy).toBe("The phone went away since 12:00 PM: it stopped checking in.")
     })
 
     it("Stop ends it at once, and calls off what the loop queued", async () => {

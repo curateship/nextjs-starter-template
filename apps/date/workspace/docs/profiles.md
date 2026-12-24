@@ -13,7 +13,7 @@ They outrank the code. He said: "a big problem with this app is that there's not
 - **"One row after you confirm"**: the same person on two apps becomes one lead only when he says so.
 - **"A small menu to pick"**: a button that works one app, such as **Start swiping**, asks which when there are two.
 - **"One cap for everything"**: one monthly AI cap over every app.
-- **"It becomes an Apps block"**: the Profiles block's place on the left page.
+- **"It becomes an Apps block"**: the Profiles block's place on the left page. It ended on 24 Dec 2026: "Remove the apps block and its codes". Its Pause and Delete moved to the left ⋮, which he picked.
 - **"All apps together"**: Overview counts every app.
 - **"A fresh page"**: one left page, started again.
 - **""Dating" and the apps"**: what the left header says.
@@ -23,16 +23,16 @@ What still stands from 20 and 22 Oct 2026: only its owner sees and runs any of i
 
 Hinge is not built (`../tasks/features/04-phone-tinder-and-hinge.md`), so it is not offered.
 
-## The Apps block
+## The apps in the ⋮
 
-On the left page, a row for each app, in the order Tinder, Facebook Dating.
+The General tab of the left panel's ⋮ has a row for each app under **Apps**, in the order Tinder, Facebook Dating.
 
-- **A row** shows the app's name, **Paused** while it is, and how many leads wait on you there.
-- **Clicking a row** narrows the list to that app, the same as its tab in the middle header. Clicking it again goes back to all. From Overview it opens Leads narrowed.
-- **The row's ⋮** has **Pause** or **Resume**, and **Delete** in red.
-- **Add an app** is under the rows, and in the ⋮ of the left header, while there is an app not set up yet.
+- **A row** says "On", "Paused", or "Paused until Mon 5 Jan".
+- **Clicking a row** drops **Pause** or **Resume**, and **Delete** in red.
+- **Add an app** is near the foot of the same tab, while there is an app not set up yet.
+- **The app's tab** in the middle header is what narrows the list to it (`dating-dashboard.md`).
 
-A member with no app yet sees **Add an app** in the list, in the block and in the Phone panel.
+A member with no app yet sees **Add an app** in the list, in the ⋮ and in the Phone panel.
 
 ## Add an app
 
@@ -45,12 +45,12 @@ A window asks which app, offering only the ones not set up. **Add app** sets it 
 
 ## Pause
 
-- **Pause asks until when**, on an app's row and for everything: **Until I resume**, or a day picked on a calendar. At 00:00 on that day on the phone's clock the pause ends by itself, the way Resume ends it, so Facebook Dating's break goes off with it and nothing starts swiping. The Phone block says "Tinder is paused until Mon 5 Jan." (`drizzle/0162_date_pause_until.sql`, `endDuePauses` in `src/server/dating/accounts.ts`).
+- **Pause asks until when**, on an app's row and for everything: **Until I resume**, or a day picked on a calendar. At 12:00 AM on that day on the phone's clock the pause ends by itself, the way Resume ends it, so Facebook Dating's break goes off with it and nothing starts swiping. The app's row in the ⋮ says "Paused until Mon 5 Jan" (`drizzle/0162_date_pause_until.sql`, `endDuePauses` in `src/server/dating/accounts.ts`).
 - **Pause on an app's row** stops that app's loop and calls off its walks waiting on the phone. The background pass skips it: no swipes, no automatic sends, no AI calls. The other app carries on.
 - **Pause everything**, in the left header's ⋮, stops them all. It is a switch of its own beside each app's, so **Resume everything** leaves an app that was paused by itself still paused, and Resume on one app does not get round Pause everything.
-- **The Phone block** says what is paused, "Tinder is paused." or "Everything is paused.", each with its own **Resume**.
+- **While everything is paused** each app's row says "Paused", and a line under them says "Everything is paused.", with the day it ends when there is one. **Resume everything** is in the same tab.
 - **On Facebook Dating a pause also turns on Dating's own break**, so nobody sees you there while Date isn't answering, and Resume turns it off (Tyler, 22 Oct 2026: "Yes, both ways"). The phone reads the switch back, and the Phone panel says what it read.
-- **A walk or an AI call asked for while paused is refused**, clicked by hand too: "Tinder is paused. Click Resume on its row in the Apps block first." or "Everything is paused. Click Resume everything in the Dating settings first." Ask Date is about every app, so only Pause everything stops it.
+- **A walk or an AI call asked for while paused is refused**, clicked by hand too: "Tinder is paused. Click Resume on its row in the Dating settings first." or "Everything is paused. Click Resume everything in the Dating settings first." Ask Date is about every app, so only Pause everything stops it.
 - **Resume starts nothing.** Start swiping does, or the app's swiping schedule.
 
 ## Delete
@@ -68,7 +68,7 @@ Date notices when a card's name and first photo match somebody on your other app
 
 ## Two apps on one phone
 
-The phone runs one app at a time, so saving swiping hours that share an hour with either window of the other app on that phone is refused: "Tinder swipes on this phone from 19:00 to 22:00. Pick hours that don't overlap it." **Use Pixel 8a** refuses the same way. **Start swiping** is refused while the other app swipes: "Facebook Dating is swiping on Pixel 8a now. Stop it first; the phone runs one app at a time."
+The phone runs one app at a time, so saving swiping hours that share an hour with either window of the other app on that phone is refused: "Tinder swipes on this phone from 7:00 PM to 10:00 PM. Pick hours that don't overlap it." **Use Pixel 8a** refuses the same way. **Start swiping** is refused while the other app swipes: "Facebook Dating is swiping on Pixel 8a now. Stop it first; the phone runs one app at a time."
 
 Each app has its own loop: running or not, the schedule's day, when a limit allows it again, its distance and ages owed, and a stop screen. A stop screen on Facebook leaves Tinder running, and Resume clears only its own app. The limits count each app's own swipes, likes and messages. While one app swipes, the other's chats wait to be read until it ends.
 
@@ -80,4 +80,4 @@ Each app has its own loop: running or not, the schedule's day, when a limit allo
 - **`date_same_people`** is what the member answered about two cards, the same or not. `seen_on_profile_id` on a card is the card it was noticed against (`drizzle/0154_date_same_people.sql`).
 - **The move** kept each member's oldest account per app and deleted any newer one with everything in it. You and the cap came from the oldest account overall. This month's AI spend was marked with its site and app first, so a deleted account's spend still counts against the cap. A saved view gained its app as its tab. Left pages written per profile were dropped.
 - **Nothing is "open" on the server.** Every server function works out the member from the sign-in and their site, then proves the app, card, chat or phone it was given is theirs (`src/server/dating/members.ts`, `accounts.ts`, `owned.ts`). Somebody else's is refused in the same words as one that was deleted. `src/server/dating/ownership.test.ts` calls every one of them as another member and as the same member on another site, and fails when a new one is not on its list.
-- **The code** is `src/server/dating/accounts.ts` and `same-people.ts`, `src/lib/api/dating/apps.ts`, and `src/components/dating/apps.tsx`, with the Apps block in `dating-blocks.tsx`.
+- **The code** is `src/server/dating/accounts.ts` and `same-people.ts`, `src/lib/api/dating/apps.ts`, and `src/components/dating/apps.tsx`, with the ⋮'s rows in `dating-menu.tsx`.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { comingWords, dateDayWords, dateTimeWords, dayWords, lastWeekWords, newsWords, onDayWords, whenWords } from "@/components/dating/words"
+import { comingWords, dateDayWords, dateTimeWords, dayWords, lastWeekWords, onDayWords, whenWords } from "@/components/dating/words"
 
 /**
  * How the Dating dashboard says a day and a time (task
@@ -45,12 +45,6 @@ describe("a time in the week around now (features/10)", () => {
     expect(lastWeekWords(new Date(2099, 5, 15, 9, 0), now)).toBe("9:00 AM")
     expect(lastWeekWords(new Date(2099, 5, 14, 23, 0), now)).toBe("Sun 11:00 PM")
     expect(lastWeekWords(new Date(2099, 5, 3, 9, 0), now)).toBe("3 Jun 9:00 AM")
-  })
-
-  it("counts only what came since the last look", () => {
-    const since = new Date(2099, 5, 14, 23, 0)
-    expect(newsWords({ since, matches: 2, replies: 1, dates: 0 }, now)).toBe("Since Sun 11:00 PM: 2 matches, 1 reply.")
-    expect(newsWords({ since, matches: 0, replies: 0, dates: 2 }, now)).toBe("Since Sun 11:00 PM: 2 yeses to a date.")
   })
 })
 

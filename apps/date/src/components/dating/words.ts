@@ -75,6 +75,12 @@ export function dateTimeWords(value: Moment, now: Date = new Date()): string {
   return `${weekday} ${dayWords(at, now)}, ${formatClockTime(at)}`
 }
 
+/** What the date window says of a day or time already gone, or null while it is ahead. It still saves: an old date may be written down. */
+export function passedDateWords(at: Date | null, now: Date): string | null {
+  if (!at || at >= now) return null
+  return `${at.toDateString() === now.toDateString() ? "That time" : "That day"} has passed. Date will ask how it went.`
+}
+
 /** A date this near says its weekday; a later one its day and month. */
 const WEEK_MS = 7 * 86_400_000
 
@@ -112,20 +118,6 @@ export function lastWeekWords(value: Moment, now: Date = new Date()): string {
 export function lastedWords(from: Moment, to: Moment | null, now: Date = new Date()): string {
   const took = formatDuration(asDate(to ?? now).getTime() - asDate(from).getTime())
   return to ? `for ${took}` : `${took} so far`
-}
-
-/**
- * What came while the member was away, such as "Since Tue 9:40 PM: 2 matches,
- * 3 replies, 1 yes to a date." (part 26 of "features/10"). A count of nothing
- * is left out.
- */
-export function newsWords(news: { since: Moment; matches: number; replies: number; dates: number }, now: Date = new Date()): string {
-  const parts = [
-    news.matches ? `${news.matches} ${news.matches === 1 ? "match" : "matches"}` : "",
-    news.replies ? `${news.replies} ${news.replies === 1 ? "reply" : "replies"}` : "",
-    news.dates ? `${news.dates} ${news.dates === 1 ? "yes" : "yeses"} to a date` : "",
-  ].filter(Boolean)
-  return `Since ${lastWeekWords(news.since, now)}: ${parts.join(", ")}.`
 }
 
 /** The button that sets a date's time: it only names the calendar once Google Calendar is connected. */

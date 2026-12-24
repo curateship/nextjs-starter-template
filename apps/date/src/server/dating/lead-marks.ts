@@ -1,19 +1,17 @@
-import { and, count, countDistinct, eq, gt } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 
 import { dayAfter, phoneDay, phoneMoment } from "@/lib/dating/phone-clock"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import { dateMatches, dateMessages, dateProfiles } from "@/server/tinder/schema"
+import { dateMatches, dateProfiles } from "@/server/tinder/schema"
 
 import { judgedByAi } from "./ai"
-import { memberIs, memberIsOwner, type DatingMember } from "./members"
+import type { DatingMember } from "./members"
 import { ownCard, ownMatch } from "./owned"
-import { dateMembers } from "./schema"
 import { memberZone } from "./zone"
 
 /**
- * What the member marks on a lead, and what happened since they last looked
- * (task "features/10", Parts 19, 24, 25 and 26). A lead is a card, a chat or
- * both, on one app or two, so a mark is written on every record of it that
+ * What the member marks on a lead (task "features/10", Parts 19, 24 and 25).
+ * A lead is a card, a chat or both, on one app or two, so a mark is written on every record of it that
  * the browser named, each proved to be the member's.
  */
 
@@ -75,37 +73,4 @@ export async function markWrongCall(member: DatingMember, cardId: string, wrong:
   const card = await ownCard(member, cardId, db)
   if (card.sample || !canBeWrongCall(card)) throw new Error(`The AI's score did not decide ${card.name}'s card, so there is nothing to learn from it.`)
   await db.update(dateProfiles).set({ wrongCallAt: wrong ? now : null, updatedAt: now }).where(eq(dateProfiles.id, card.id))
-}
-
-/** Away this long, and coming back is a new visit. */
-const AWAY_MS = 30 * 60_000
-
-export type SinceLooked = { since: Date; matches: number; replies: number; dates: number }
-
-/**
- * The member has the dashboard in front of them now. When they were away for
- * 30 minutes or more it answers with what came since: new matches, chats they
- * were written to in, and yeses to a date. `away` false means this is still
- * the same visit, so the line there is stays.
- */
-export async function lookedNow(member: DatingMember, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<{ away: boolean; news: SinceLooked | null }> {
-  const [row] = await db.select({ at: dateMembers.lastLookedAt }).from(dateMembers).where(memberIs(member)).limit(1)
-  await db
-    .insert(dateMembers)
-    .values({ userId: member.userId, workspaceId: member.workspaceId, lastLookedAt: now, updatedAt: now })
-    .onConflictDoUpdate({ target: [dateMembers.userId, dateMembers.workspaceId], set: { lastLookedAt: now } })
-  const since = row?.at ?? null
-  if (!since || now.getTime() - since.getTime() < AWAY_MS) return { away: false, news: null }
-  const mine = memberIsOwner(dateMatches, member)
-  const [[matches], [replies], [dates]] = await Promise.all([
-    db.select({ count: count() }).from(dateMatches).where(and(mine, gt(dateMatches.matchedAt, since))),
-    db
-      .select({ count: countDistinct(dateMessages.matchId) })
-      .from(dateMessages)
-      .innerJoin(dateMatches, eq(dateMatches.id, dateMessages.matchId))
-      .where(and(mine, eq(dateMessages.direction, "in"), gt(dateMessages.createdAt, since))),
-    db.select({ count: count() }).from(dateMatches).where(and(mine, gt(dateMatches.dateAcceptedAt, since))),
-  ])
-  const news = { since, matches: matches.count, replies: replies.count, dates: dates.count }
-  return { away: true, news: news.matches + news.replies + news.dates ? news : null }
 }

@@ -9,6 +9,8 @@ import { formatClockTime, formatMonthAndYear } from "@/lib/format/format-time"
 import { useRememberedPanelLayout } from "@/lib/layout/panel-layout"
 import { cn } from "@/lib/utils"
 
+import { useNow } from "./use-now"
+
 const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const LONG_DAY = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })
 
@@ -41,11 +43,13 @@ function monthGrid(month: string) {
  * date picker): one square per day, each date with a time written in its
  * day as "7:00 PM Sofia", opening on the month of the next one, or of the
  * latest one when none is ahead, so a list of past dates never sits under an
- * empty month. Clicking a date opens that lead. Dates still waiting for a time are the rows below.
+ * empty month. A date whose time has passed is grey, as of now rather than of
+ * when the page was opened. Clicking a date opens that lead. Dates still waiting for a time are the rows below.
  * Drawn like Project's month grid, weeks starting on Monday.
  */
 export function DatesMonth({ leads, onOpen }: { leads: LeadListItem[]; onOpen: (id: string) => void }) {
-  const [today] = React.useState(() => dayKey(new Date()))
+  const now = useNow(30_000)
+  const today = dayKey(now)
   const byDay = React.useMemo(() => {
     const days = new Map<string, LeadListItem[]>()
     const timed = leads
@@ -126,7 +130,10 @@ export function DatesMonth({ leads, onOpen }: { leads: LeadListItem[]; onOpen: (
                       <button
                         type="button"
                         onClick={() => onOpen(lead.id)}
-                        className="flex w-full min-w-0 cursor-pointer gap-1 rounded bg-primary px-1 py-0.5 text-left text-xs leading-snug text-primary-foreground hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className={cn(
+                          "flex w-full min-w-0 cursor-pointer gap-1 rounded px-1 py-0.5 text-left text-xs leading-snug focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          new Date(lead.dateAt as Date) < now ? "bg-muted text-foreground hover:bg-accent" : "bg-primary text-primary-foreground hover:bg-primary/85"
+                        )}
                       >
                         {/* A phone's square fits the name alone; wider ones take two lines before "…". */}
                         <span className="min-w-0 truncate sm:hidden">{lead.name}</span>
