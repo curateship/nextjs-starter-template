@@ -1230,8 +1230,8 @@ function TextPanel({
     })
   }
 
-  // A social sticker lands at the playhead with the person's own name and
-  // picture. The Subscribe button brings its click with it, on a lane of its
+  // A social sticker lands at the playhead, a comment reply with the person's
+  // own name and picture. The Subscribe button brings its click with it, on a lane of its
   // own at the moment the cursor presses, and one Undo takes both away.
   function addSocial(kind: SocialKind) {
     const [across, down] = aspect.split(":").map(Number)

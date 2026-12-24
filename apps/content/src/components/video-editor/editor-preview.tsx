@@ -116,6 +116,7 @@ import { useCleanSounds } from "@/components/video-editor/sound-tool-store"
 import { clipSteadyKey, useSteadyCopies } from "@/components/video-editor/steady-copy-store"
 import { clipOnSteadyCopy, type SteadyCopyRange } from "@/lib/video/steady-span"
 import { rollInRate } from "@/lib/video/roll-in"
+import { ShortSounds } from "@/components/video-editor/short-sounds"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
 import { isRoughCopyUrl, isSmoothCopyUrl } from "@/lib/video/rough-copy"
 import { useSmoothSwap } from "@/components/video-editor/use-smooth-swap"
@@ -576,6 +577,9 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
   const stageRef = React.useRef<HTMLDivElement>(null)
   const videoRefs = React.useRef(new Map<string, HTMLVideoElement>())
   const audioRefs = React.useRef(new Map<string, HTMLAudioElement>())
+  // Clicks and other short sounds, played from memory so none holds the playhead.
+  const [shortSounds] = React.useState(() => new ShortSounds())
+  React.useEffect(() => () => shortSounds.dispose(), [shortSounds])
   const imageRefs = React.useRef(new Map<string, HTMLImageElement>())
   const textRefs = React.useRef(new Map<string, HTMLDivElement>())
   // A shape's SVG, or a blur's softened box (blur.ts).
@@ -908,6 +912,8 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
    * carrying audio — an unmuted audio clip first, otherwise the topmost video
    * — so a file that stalls holds the playhead instead of the playhead running
    * away and having to seek back, which is what makes a picture stutter.
+   * A short sound played from memory (short-sounds.ts) starts at once and
+   * never leads.
    */
   React.useEffect(() => {
     clock.setTimeSource(() => {
@@ -920,6 +926,7 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
         // A looped sound wraps back to its start, so it would send the
         // playhead backwards; the playhead keeps wall time over it.
         if (clipLoops(clip)) continue
+        if (shortSounds.plays(clip)) continue
         hasAudioSource = true
         const element = audioRefs.current.get(clip.id)
         if (!element) continue
@@ -963,7 +970,7 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
       )
     })
     return () => clock.setTimeSource(null)
-  }, [clock, playbackFrames])
+  }, [clock, playbackFrames, shortSounds])
 
   // "Buffering" on the picture while the video under the playhead is still
   // loading the spot it has to show (Tyler, 8 Dec 2026: "If the video is stuck
@@ -1413,18 +1420,34 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
         if (rollsIn && element.paused) void element.play().catch(() => undefined)
       }
 
-      for (const { clip, track } of frame.audios.values()) {
-        const element = audioRefs.current.get(clip.id)
-        if (!element) continue
-        const muted = track.muted || !!clip.muted
-        if (element.muted !== muted) element.muted = muted
-        const volume = Math.max(
+      const soundVolume = ({ clip, track }: MediaEntry) =>
+        Math.max(
           SILENT_VOLUME,
           previewLevelGain(clip) *
             clipVolume(clip) *
-            soundFadeGain(clip, timeMs - clip.startMs) *
+            soundFadeGain(clip, Math.max(0, timeMs - clip.startMs)) *
             (track.duck ? sampleEnvelope(duckEnvelope, timeMs) : 1)
         )
+      const shorts: { clip: EditorClip; volume: number }[] = []
+      for (const entry of frame.preparedAudios.values()) {
+        const { clip, track } = entry
+        shortSounds.prepare(clip)
+        if (!shortSounds.plays(clip)) continue
+        shorts.push({ clip, volume: track.muted || clip.muted ? 0 : soundVolume(entry) })
+      }
+      shortSounds.sync(shorts, timeMs, playing)
+
+      for (const entry of frame.audios.values()) {
+        const { clip, track } = entry
+        const element = audioRefs.current.get(clip.id)
+        if (!element) continue
+        if (shortSounds.plays(clip)) {
+          if (!element.paused) element.pause()
+          continue
+        }
+        const muted = track.muted || !!clip.muted
+        if (element.muted !== muted) element.muted = muted
+        const volume = soundVolume(entry)
         if (element.volume !== volume) element.volume = volume
         const rate = clipSpeed(clip)
         if (element.playbackRate !== rate) element.playbackRate = rate
@@ -1535,7 +1558,7 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
       }
       unsubscribe()
     }
-  }, [clock, playbackFrames, dips, duckEnvelope, shareOf, projectDurationMs, shapeFrame])
+  }, [clock, playbackFrames, dips, duckEnvelope, shareOf, projectDurationMs, shapeFrame, shortSounds])
 
   // Each file's own shape, learned as it loads: a picture's natural size, a
   // video's frame size. Kept twice, for the render and for the frame loop.

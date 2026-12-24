@@ -123,7 +123,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   on the picture while the video under the playhead loads, and why the
   editor's player keeps moving through a cut or a crossfade: each upcoming
   video starts a second early, hidden and silent, and catches up by speed,
-  never by a jump; no volume is ever 0; a crossfade plays the footage just
+  never by a jump; no volume is ever 0; a click or other short sound never
+  holds the video; a crossfade plays the footage just
   before the clip coming in (the export too), and pieces of one file take
   turns between two players.
 - [clip-fades.md](clip-fades.md) — the four fade sliders for sound and
@@ -140,7 +141,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   paused.
 - [social-stickers.md](social-stickers.md) — the Elements panel's comment
   reply, Subscribe button and Link in bio: the looks, the Subscribe film and
-  choosing its click sound, the name and picture, and how the preview and the
+  choosing its click sound, a comment's name and picture, and how the preview and the
   export draw the same thing.
 - [blur.md](blur.md) — a blur over one spot: adding it from Shapes or a
   clip's right-click, box or oval, strength, what it blurs, and following a

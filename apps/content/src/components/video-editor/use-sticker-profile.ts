@@ -3,7 +3,7 @@ import { useMatch } from "@tanstack/react-router"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 
 /**
- * The name and round picture a new social sticker starts with: the signed-in
+ * The name and round picture a new comment reply starts with: the signed-in
  * person's own, from their profile. A guest sent from Project has a name and
  * no picture. Each sticker can change both afterwards.
  */

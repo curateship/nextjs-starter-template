@@ -17,8 +17,8 @@ import { emojiImage, hasEmoji, splitEmoji, widthWithEmoji } from "@/lib/video/em
  * Each one is a shape clip (`shape: "comment"` and so on), so it is placed,
  * moved, resized, faded and timed exactly like a circle: its box is the two
  * points `x`/`y` and `toX`/`toY`, and the sticker is drawn as big as fits in
- * that box, in the middle of it. Its words are `text`, the name on it is
- * `socialName` and the round picture is `pictureUrl`.
+ * that box, in the middle of it. Its words are `text`, and a comment's name is
+ * `socialName` and its round picture `pictureUrl`.
  *
  * Both ends draw from here. The preview puts this markup in the SVG over the
  * stage, and the export draws the same markup to a picture, one per frame
@@ -56,7 +56,9 @@ export const LINK_TEXT_MAX = 24
 /**
  * The Subscribe button's little film, in milliseconds into the clip: the
  * cursor arrives, presses, the button changes, and the cursor fades away.
- * The click sound laid with it lands on `SUBSCRIBE_PRESS_MS`.
+ * The click sound laid with it lands on `SUBSCRIBE_PRESS_MS`. On YouTube's
+ * button the cursor then goes on to the bell and presses that too, and the
+ * bell fills in and rings, so it leaves later.
  */
 const SUBSCRIBE_CURSOR_IN_MS = 400
 const SUBSCRIBE_CURSOR_AT_BUTTON_MS = 1000
@@ -64,6 +66,13 @@ export const SUBSCRIBE_PRESS_MS = 1100
 const SUBSCRIBE_PRESS_END_MS = 1250
 const SUBSCRIBE_CURSOR_OUT_START_MS = 1600
 const SUBSCRIBE_CURSOR_OUT_END_MS = 1900
+const BELL_CURSOR_LEAVES_MS = 1600
+const BELL_CURSOR_AT_BELL_MS = 2100
+export const BELL_PRESS_MS = 2200
+const BELL_PRESS_END_MS = 2350
+const BELL_RING_END_MS = 3000
+const BELL_CURSOR_OUT_START_MS = 2700
+const BELL_CURSOR_OUT_END_MS = 3000
 
 type Frame = { width: number; height: number }
 
@@ -331,30 +340,48 @@ function drawComment(pen: SocialPen, clip: SocialClip, id: string, picture: stri
   return { width: COMMENT_WIDTH, height: cardHeight + tail, body: parts.join("") }
 }
 
-const SUBSCRIBE_WIDTH = 760
-const SUBSCRIBE_HEIGHT = 140
-const BUTTON = { x: SUBSCRIBE_WIDTH - 20 - 270, y: 28, width: 270, height: 84 }
+/**
+ * The Subscribe sticker is the button alone: no name, no picture and no bar
+ * behind it (Tyler, 24 Dec 2026: "remove the channel avatar and name"). One
+ * laid before then may still hold a name and picture, which are not drawn.
+ */
+const BUTTON = { x: 0, y: 0, width: 270, height: 84 }
+
+/** The middle of the bell beside "Subscribed", on YouTube's button. */
+const BELL = { x: BUTTON.x + 44, y: BUTTON.y + 42 }
+/** Where the cursor presses it: low on its right, so the bell shows past the pointer. */
+const BELL_PRESS_AT = { x: BELL.x + 8, y: BELL.y + 14 }
+
+/** When the cursor has gone: after the bell on YouTube, after the button elsewhere. */
+function cursorOutMs(platform: SocialPlatform) {
+  return platform === "youtube"
+    ? { start: BELL_CURSOR_OUT_START_MS, end: BELL_CURSOR_OUT_END_MS }
+    : { start: SUBSCRIBE_CURSOR_OUT_START_MS, end: SUBSCRIBE_CURSOR_OUT_END_MS }
+}
 
 /** Where the cursor's tip is at this moment, and how big and solid it is. */
-export function subscribeCursor(atMs: number) {
+export function subscribeCursor(atMs: number, platform: SocialPlatform) {
   if (atMs < SUBSCRIBE_CURSOR_IN_MS) return null
   const target = { x: BUTTON.x + BUTTON.width * 0.55, y: BUTTON.y + BUTTON.height * 0.62 }
-  const start = { x: SUBSCRIBE_WIDTH - 30, y: SUBSCRIBE_HEIGHT + 150 }
+  const start = { x: BUTTON.width - 10, y: BUTTON.height + 178 }
   const travel = clamp01(
     (atMs - SUBSCRIBE_CURSOR_IN_MS) / (SUBSCRIBE_CURSOR_AT_BUTTON_MS - SUBSCRIBE_CURSOR_IN_MS)
   )
   const eased = 1 - (1 - travel) ** 3
-  const pressing = atMs >= SUBSCRIBE_PRESS_MS && atMs < SUBSCRIBE_PRESS_END_MS
-  const opacity =
-    1 -
-    clamp01(
-      (atMs - SUBSCRIBE_CURSOR_OUT_START_MS) /
-        (SUBSCRIBE_CURSOR_OUT_END_MS - SUBSCRIBE_CURSOR_OUT_START_MS)
-    )
+  const toBell =
+    platform === "youtube"
+      ? clamp01((atMs - BELL_CURSOR_LEAVES_MS) / (BELL_CURSOR_AT_BELL_MS - BELL_CURSOR_LEAVES_MS))
+      : 0
+  const easedToBell = 1 - (1 - toBell) ** 3
+  const pressing =
+    (atMs >= SUBSCRIBE_PRESS_MS && atMs < SUBSCRIBE_PRESS_END_MS) ||
+    (platform === "youtube" && atMs >= BELL_PRESS_MS && atMs < BELL_PRESS_END_MS)
+  const out = cursorOutMs(platform)
+  const opacity = 1 - clamp01((atMs - out.start) / (out.end - out.start))
   if (opacity <= 0) return null
   return {
-    x: start.x + (target.x - start.x) * eased,
-    y: start.y + (target.y - start.y) * eased,
+    x: start.x + (target.x - start.x) * eased + (BELL_PRESS_AT.x - target.x) * easedToBell,
+    y: start.y + (target.y - start.y) * eased + (BELL_PRESS_AT.y - target.y) * easedToBell,
     scale: pressing ? 0.85 : 1,
     opacity,
   }
@@ -370,50 +397,40 @@ const BUTTON_LOOK: Record<
   instagram: { before: ["#0095f6", "Follow", "#ffffff"], after: ["#efefef", "Following", "#000000"] },
 }
 
-function drawSubscribe(pen: SocialPen, clip: SocialClip, id: string, picture: string | null, atMs: number): Drawn {
+function drawSubscribe(pen: SocialPen, clip: SocialClip, atMs: number): Drawn {
   const platform = socialPlatform(clip)
-  const name = nameOf(clip)
   const pressed = atMs >= SUBSCRIBE_PRESS_MS
   const [fill, words, wordFill] = BUTTON_LOOK[platform][pressed ? "after" : "before"]
-  const avatarR = 50
-  const nameLines = wrapSocialText(name, 34, BUTTON.x - 150 - 16, 1)
   const parts = [
-    `<rect x="0" y="0" width="${SUBSCRIBE_WIDTH}" height="${SUBSCRIBE_HEIGHT}" rx="${SUBSCRIBE_HEIGHT / 2}" fill="#000000" fill-opacity="0.6"/>`,
-    avatar(pen, id, 20 + avatarR, SUBSCRIBE_HEIGHT / 2, avatarR, name, picture),
-    textEl(pen, 150, SUBSCRIBE_HEIGHT / 2 + 12, 34, "#ffffff", nameLines[0] ?? ""),
     `<rect x="${BUTTON.x}" y="${BUTTON.y}" width="${BUTTON.width}" height="${BUTTON.height}" rx="${BUTTON.height / 2}" fill="${fill}"/>`,
   ]
   const centreX = BUTTON.x + BUTTON.width / 2
   if (platform === "youtube" && pressed) {
-    // The bell beside "Subscribed".
-    const bx = BUTTON.x + 36
-    const by = BUTTON.y + 26
+    // The bell beside "Subscribed". Pressed, it fills in, swings to a stop
+    // about its top and has a ring mark on each side.
+    const bx = BELL.x - 14
+    const by = BELL.y - 16
+    const rung = atMs >= BELL_PRESS_MS
+    const ringing = clamp01((atMs - BELL_PRESS_MS) / (BELL_RING_END_MS - BELL_PRESS_MS))
+    const swing = rung ? Math.sin(ringing * Math.PI * 6) * 18 * (1 - ringing) : 0
     parts.push(
-      `<path d="M${bx} ${by + 26}h28l-4-6v-10a10 10 0 0 0-20 0v10z M${bx + 10} ${by + 30}a4 4 0 0 0 8 0" fill="none" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>`,
-      textEl(pen, centreX + 18, BUTTON.y + BUTTON.height / 2 + 11, 30, wordFill, words, "middle")
+      `<g transform="rotate(${fmt(swing)} ${BELL.x} ${by})"><path d="M${bx} ${by + 26}h28l-4-6v-10a10 10 0 0 0-20 0v10z M${bx + 10} ${by + 30}a4 4 0 0 0 8 0" fill="${rung ? "#ffffff" : "none"}" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/></g>`,
+      rung
+        ? `<path d="M${bx - 1} ${by + 1}q-5 6-5 13M${bx + 29} ${by + 1}q5 6 5 13" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>`
+        : "",
+      textEl(pen, centreX + 26, BUTTON.y + BUTTON.height / 2 + 11, 30, wordFill, words, "middle")
     )
   } else {
     parts.push(textEl(pen, centreX, BUTTON.y + BUTTON.height / 2 + 11, 32, wordFill, words, "middle"))
   }
-  if (platform === "tiktok") {
-    // TikTok's small + under the picture, a tick once followed.
-    const cx = 20 + avatarR
-    const cy = SUBSCRIBE_HEIGHT / 2 + avatarR - 4
-    parts.push(
-      `<circle cx="${cx}" cy="${cy}" r="14" fill="${pressed ? "#ffffff" : "#fe2c55"}"/>`,
-      pressed
-        ? `<path d="M${cx - 6} ${cy}l4 4l8-8" fill="none" stroke="#fe2c55" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
-        : `<path d="M${cx - 6} ${cy}h12M${cx} ${cy - 6}v12" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>`
-    )
-  }
-  const cursor = subscribeCursor(atMs)
+  const cursor = subscribeCursor(atMs, platform)
   if (cursor) {
     // A white arrow pointer with a dark edge, its tip at the point.
     parts.push(
       `<g opacity="${fmt(cursor.opacity)}" transform="translate(${fmt(cursor.x)} ${fmt(cursor.y)}) scale(${fmt(cursor.scale * 1.6)})"><path d="M0 0L0 34L9 26L15 40L21 37L15 24L27 24Z" fill="#ffffff" stroke="#111111" stroke-width="2.5" stroke-linejoin="round"/></g>`
     )
   }
-  return { width: SUBSCRIBE_WIDTH, height: SUBSCRIBE_HEIGHT, body: parts.join("") }
+  return { width: BUTTON.width, height: BUTTON.height, body: parts.join("") }
 }
 
 const LINK_WIDTH = 520
@@ -447,7 +464,7 @@ function draw(pen: SocialPen, clip: SocialClip, id: string, picture: string | nu
     case "comment":
       return drawComment(pen, clip, id, picture)
     case "subscribe":
-      return drawSubscribe(pen, clip, id, picture, atMs)
+      return drawSubscribe(pen, clip, atMs)
     default:
       return drawLinkInBio(pen, clip)
   }
@@ -486,7 +503,7 @@ export function socialMovingMs(clip: SocialClip) {
   const entrance = isAnimatedCaption(resolveCaptionAnimation(clip.animation))
     ? CAPTION_ANIM_ENTRANCE_MS
     : 0
-  const moving = clip.shape === "subscribe" ? SUBSCRIBE_CURSOR_OUT_END_MS : entrance
+  const moving = clip.shape === "subscribe" ? cursorOutMs(socialPlatform(clip)).end : entrance
   return Math.min(moving, clip.durationMs)
 }
 
@@ -575,8 +592,9 @@ export function socialExportWindows(clip: SocialClip, fps: number) {
 // --- A new sticker -----------------------------------------------------------
 
 /**
- * A new sticker's fields: its words, look, name and picture, and a box the
- * shape of the sticker, 80% of the frame's width at most, centred across.
+ * A new sticker's fields: its words, look, a comment's name and picture, and a
+ * box the shape of the sticker, 80% of the frame's shorter side at most (45%
+ * for the Subscribe button), centred across.
  * Not in the middle, where the paused preview's Play button would take the
  * press meant for it.
  */
@@ -588,13 +606,14 @@ export function newSocialSticker(
   const fields = {
     shape: kind,
     text: kind === "subscribe" ? undefined : defaultSocialText(kind),
-    socialName: kind === "link-in-bio" ? undefined : firstCharacters(profile.name, SOCIAL_NAME_MAX),
-    pictureUrl: kind === "link-in-bio" ? undefined : (profile.pictureUrl ?? undefined),
+    socialName: kind !== "comment" ? undefined : firstCharacters(profile.name, SOCIAL_NAME_MAX),
+    pictureUrl: kind !== "comment" ? undefined : (profile.pictureUrl ?? undefined),
     socialPlatform: kind === "comment" || kind === "subscribe" ? ("tiktok" as const) : undefined,
     animation: "pop" as const,
   }
   const size = socialNaturalSize({ id: "new", kind: "shape", durationMs: 1, ...fields })
-  const widthShare = Math.min(0.8, (Math.min(frame.width, frame.height) * 0.8) / frame.width)
+  const share = kind === "subscribe" ? 0.45 : 0.8
+  const widthShare = (Math.min(frame.width, frame.height) * share) / frame.width
   const heightShare = (widthShare * frame.width * (size.height / size.width)) / frame.height
   const top = kind === "subscribe" || kind === "link-in-bio" ? 0.62 : 0.14
   const y = Math.min(top, 1 - heightShare)

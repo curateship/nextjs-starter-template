@@ -44,7 +44,7 @@ import {
 
 /**
  * The settings of a social sticker (social-stickers.md): its look, its words,
- * the name and picture on it, and how it arrives. Fades and timing are the
+ * a comment's name and picture, and how it arrives. Fades and timing are the
  * shape's own cards, drawn after these by the inspector.
  */
 export function SocialStickerCards({ clip }: { clip: EditorClip }) {
@@ -67,7 +67,6 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
   }
 
   const hasPlatform = kind === "comment" || kind === "subscribe"
-  const hasPerson = kind !== "link-in-bio"
 
   return (
     <>
@@ -150,7 +149,7 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
         ) : null}
       </InspectorCard>
 
-      {hasPerson ? (
+      {kind === "comment" ? (
         <InspectorCard
           icon={<UserRoundIcon />}
           title="Who it's from"

@@ -12,6 +12,10 @@ Friday | 4:37 PM | 🌧️ Rain" line sat above the CC line. Tyler, 18 Dec
 2026: "Remove any mentions of when (date) the video was filmed from
 captions to discriptions".
 
+The weekday came out on 24 Dec 2026, when Tyler asked for no time or day: the
+first paragraph said "On a wet Friday evening". The hook is a question here,
+and is a statement when the title is one.
+
 That video had a highlights preview, so its list opens with "00:00
 Highlights" and the walk at 00:15. The skill no longer lays a preview: start
 the list at "00:00" with the walk's first stop, and the Clip preview tool
@@ -20,7 +24,7 @@ adds the Highlights line when Tyler lays one.
 ```
 What does Toronto's fanciest shopping street look like on a rainy evening?
 
-On a wet Friday evening, I walked from Bloor and Yonge along the Mink Mile, through the quiet side streets behind it, into Yorkville's park and lanes, through Eataly, and back down Yonge Street. 31 minutes, starting in grey daylight and ending after dark.
+With the rain coming down, I walked from Bloor and Yonge along the Mink Mile, through the quiet side streets behind it, into Yorkville's park and lanes, through Eataly, and back down Yonge Street. 31 minutes, starting in grey daylight and ending after dark.
 
 Holiday lights in the trees, umbrellas on every corner, the billion-year-old Yorkville Rock shining in the rain, and Bloor Street's shop windows lit up for the season. All in 4K, with real city sounds.
 

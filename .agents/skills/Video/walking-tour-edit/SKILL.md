@@ -45,6 +45,13 @@ assumed. Don't ask for it first.
   as "Friday rush hour", because Tyler asked for those on 17 Dec 2026. The
   date he gives you is still how you work out the light, rush hour and the
   season. Season words such as holiday lights and snow are fine.
+- **No time or day in the title or the description,** and mix the hooks.
+  Tyler, 24 Dec 2026: "For title, ask a queestion and dont mention time and
+  day. mayhbe something like 'whts toronto light at night?'", then "update the
+  description and the skill too but mix it up. Some videos with questions and
+  others with a good statement hook". No hour, "5PM" or "Friday" in either.
+  "At night" and "after dark" are fine. The vibe subtitles still say the hour
+  and the weekday.
 - **No highlights preview.** The video starts on the walk at 0:00. Tyler
   lays the preview himself with the editor's Clip preview tool, which also
   lays its fade-in and "In this video..." and moves the subtitles and the
@@ -244,11 +251,13 @@ picture tells them to, right after the preview.
 
 ### 7. YouTube description
 
-Write it in the shape of `description-example.md`: a hook question, two
+Write it in the shape of `description-example.md`: a hook, two
 short paragraphs, the CC line, chapters, then the closing block and
-hashtags. No Filmed line and no date, month or year anywhere in it, hook
-included (Tyler, 18 Dec 2026, see Rules he set). The closing block has no "Like this video" line and no
-Super Thanks or donation line (Tyler, 9 Dec 2026).
+hashtags. The hook says the same thing as the title: a question when the
+title is a question, a statement when it is a statement. No Filmed line and
+no date, month, year, weekday or hour anywhere in it, hook included (Tyler,
+18 and 24 Dec 2026, see Rules he set). The closing block has no "Like this
+video" line and no Super Thanks or donation line (Tyler, 9 Dec 2026).
 
 YouTube's chapter rules:
 - the first chapter is `00:00`, the walk's first stop. No `00:00
@@ -265,11 +274,21 @@ Give the length in whole minutes of the walk after the cuts.
 Tyler, 9 Dec 2026: "Look at the channel @Maximiniano and copy his titles",
 then "Adjust the skill to also add a title using this style of title". Then
 on 16 Dec 2026: "adjust the walking tour edit skill to change the title for
-the video edit too. Make it click baity". Copy the shape of the titles,
-never one word for word, and push the hook harder than his.
+the video edit too. Make it click baity". On 24 Dec 2026 he took the time and
+day out and asked for a mix of questions and statements (see Rules he set).
+Copy the shape of the titles, never one word for word, and push the hook
+harder than his.
 
-- **The shape:** a hook, then ` | `, then the place or route and `4K`. His
-  titles read like this:
+- **Question or statement:** read the names of the other walks in the same
+  project first (`video_project_videos`, newest first). If the last finished
+  walk has a question, write a statement this time, and the other way round.
+  - **A question** is short and plain, the way a friend would ask it: "What's
+    Toronto Like at Night? | Bay Street to Yonge 4K". That one is his idea.
+  - **A statement** makes one bold claim the video proves: "Toronto's Richest
+    Street Looks Unreal After Dark | Bloor Street 4K".
+- **The shape:** a hook, then ` | `, then the place or route and `4K`. The
+  channel's titles read like this. Some name an hour or a day, and Tyler's
+  never do:
   - "This Is New York on a Lunch Break | Midtown to Central Park 4K"
   - "Where Do 8 Million People Go at 5:00 PM? | NYC 4K Walk"
   - "You Only See This Side of Manhattan on Sundays | NYC Walking Tour 4K"
@@ -277,14 +296,14 @@ never one word for word, and push the hook harder than his.
 - **Make the hook click bait.** It has to make someone stop scrolling and
   wonder what they will see. It names the city, not a street. Use one of
   these:
-  - **A question only the video answers:** "Why Is Everyone in Toronto
-    Outside in This Rain?"
+  - **A question only the video answers,** on a question walk: "Why Is
+    Everyone in Toronto Outside in This Rain?"
   - **A bold claim:** "Nobody in Toronto Cares About the Rain".
   - **A surprise or a contrast:** "Toronto's Richest Street Looks Like
     This at Night".
   - **Something few people see:** hidden, secret, "most people never",
     "locals only".
-  - **A real number,** such as the city's size or the hour: "Where Do 3
+  - **A real number,** such as the city's size, never the hour: "Where Do 3
     Million People Go When It Rains?"
 - **True to the footage.** Every claim in the hook is something the video
   shows. A title that promises what isn't there breaks YouTube's rules on
@@ -292,21 +311,17 @@ never one word for word, and push the hook harder than his.
 - **After the bar:** the route as "A to B 4K" when the walk has a clear start
   and end, otherwise the street or the city with "4K" or "4K Walk".
 - **Season:** one emoji just before the bar when the season is the story,
-  such as 🎄 for holiday lights. No other emoji, and no month or year in
-  the title.
+  such as 🎄 for holiday lights. No other emoji, and no month, year, weekday
+  or hour in the title.
 - **Words:** Title Case, under 80 characters, no dashes. At most one word in
   capitals, and only if it carries the hook, such as "NOBODY".
-- **How many:** write five, pick the one with the strongest pull and say
-  why.
+- **How many:** write five, three of the kind this walk gets and two of the
+  other. Pick the strongest of the three and say why.
 - **Rename the video to your pick.** Copy `scripts/rename-video.test.ts`
   into the scratchpad, fill in the ids, the old name and the title, and run
   it the same way as the timeline saves. It refuses if the name has changed
   since you read it. Put the old name in your report so Tyler can put it
   back.
-
-The first pick in this style, for the Yonge Street walk (4 Dec 2026,
-Friday 6:41 PM, rain), was "It's Friday Night in Toronto and Nobody Cares
-About the Rain | Yonge Street 4K". Tyler had not said yes to it.
 
 To see the channel's newest titles again:
 

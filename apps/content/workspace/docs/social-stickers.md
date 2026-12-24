@@ -16,13 +16,20 @@ carousel has none (Tyler, 4 Nov 2026: "Video only").
   a heart. YouTube's is dark, with "@sam · 1 day ago", a thumbs up and Reply.
   The words wrap to at most five lines and end in "…" past that.
 - **Subscribe button.** YouTube's red Subscribe with the bell, TikTok's Follow
-  or Instagram's blue Follow, beside your name and picture. It plays a short
-  film: a cursor comes in at 0.4 seconds, presses the button at 1.1 seconds,
+  or Instagram's blue Follow, and nothing else: no name, picture or bar
+  behind it (Tyler, 24 Dec 2026: "remove the channel avatar and name"). It
+  lands at 45% of the frame's shorter side. A sticker laid before then still
+  holds its name and picture, which are not drawn. It plays a short film: a cursor comes in at 0.4 seconds, presses the button at 1.1 seconds,
   the button turns to Subscribed or Following, and the cursor fades by 1.9
-  seconds. A Click sound lands on a lane of its own at the 1.1-second press.
-  The sticker and the click are put down as one Undo step. The click is a
+  seconds. On YouTube's the cursor stays and goes on to the bell (Tyler, 24 Dec
+  2026: "hover over the subscribe button and click and then hover over the bell
+  and click"). It presses the bell at 2.2 seconds, the bell fills in white and
+  rings, and the cursor fades by 3 seconds, so a YouTube sticker needs at least
+  3 seconds on the timeline to play it all. A Click sound lands on a lane of
+  its own at the 1.1-second press. The sticker and the click are put down as one Undo step. The click is a
   sound clip of its own, so it can be moved or deleted, and it does not follow
-  the sticker if the sticker is moved.
+  the sticker if the sticker is moved. The bell's press brings no sound: copy
+  the click to 2.2 seconds into the sticker to give it one.
 - **Choosing the click sound.** The Subscribe sticker's settings have a Click
   sound picker (Tyler, 4 Nov 2026: "I want to choose a sound in the
   archive"): No sound, any of the 30 starter sounds, or one of your own from
@@ -54,8 +61,8 @@ who switch CC on, and this tells them to (`src/lib/video/turn-on-cc.ts`).
 
 ## Name and picture
 
-A new sticker starts with your profile's name and picture (Tyler, 4 Nov 2026:
-"Profile, then edit"). Both can be changed on each sticker in the "Who it's
+A new comment reply starts with your profile's name and picture (Tyler, 4 Nov 2026:
+"Profile, then edit"). Both can be changed on each one in the "Who it's
 from" card, and the picture comes from your media library. With no picture
 the sticker shows the name's first letter on a purple circle. A guest sent
 from Project starts with their own name and no picture, and can't pick one,
@@ -104,5 +111,6 @@ of one.
 - The Elements panel's Social section: `TextPanel` in `studio-panels.tsx`.
 - The settings: `social-sticker-inspector.tsx`.
 - Tests: `social-stickers.test.ts`, `render-social.test.ts` (a real export:
-  red before the press, grey after, the picture drawn, the name in white),
+  red before the press, grey after, the bell filled in once pressed, the
+  picture drawn, the name in white),
   and the Undo test in `editor-store.test.ts`.
