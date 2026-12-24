@@ -12,6 +12,7 @@ import {
   socialStickerMarkup as markupWith,
   subscribeCursor,
   SUBSCRIBE_PRESS_MS,
+  BELL_PRESS_MS,
   wrapSocialText,
   type SocialClip,
   type SocialPen,
@@ -173,18 +174,43 @@ describe("the Subscribe button's film", () => {
     expect(socialStickerMarkup(subscribe, TALL, SUBSCRIBE_PRESS_MS, null)).toContain(">Subscribed<")
   })
 
+  it("is the button alone, even with a name and picture saved on it", () => {
+    const markup = socialStickerMarkup({ ...subscribe, socialName: "Sam" }, TALL, 1000, "data:me")
+    expect(markup).not.toContain("Sam")
+    expect(markup).not.toContain("<image")
+    expect(socialNaturalSize(subscribe)).toEqual({ width: 270, height: 84 })
+    const fresh = newSocialSticker("subscribe", TALL, { name: "Sam", pictureUrl: "https://media.example.com/me.png" })
+    expect(fresh).toMatchObject({ socialName: undefined, pictureUrl: undefined })
+    expect(fresh.toX - fresh.x).toBeCloseTo(0.45)
+  })
+
   it("brings the cursor in, presses, and takes it away", () => {
-    expect(subscribeCursor(0)).toBeNull()
-    expect(subscribeCursor(SUBSCRIBE_PRESS_MS)?.scale).toBe(0.85)
-    expect(subscribeCursor(1500)?.scale).toBe(1)
-    expect(subscribeCursor(2000)).toBeNull()
+    expect(subscribeCursor(0, "tiktok")).toBeNull()
+    expect(subscribeCursor(SUBSCRIBE_PRESS_MS, "tiktok")?.scale).toBe(0.85)
+    expect(subscribeCursor(1500, "tiktok")?.scale).toBe(1)
+    expect(subscribeCursor(2000, "tiktok")).toBeNull()
+    expect(socialMovingMs({ ...subscribe, socialPlatform: "tiktok" })).toBe(1900)
+  })
+
+  it("on YouTube goes on to the bell and presses it, and the bell fills in", () => {
+    const onButton = subscribeCursor(SUBSCRIBE_PRESS_MS, "youtube")!
+    const onBell = subscribeCursor(BELL_PRESS_MS, "youtube")!
+    expect(onBell.x).toBeCloseTo(52)
+    expect(onBell.y).toBeCloseTo(56)
+    expect(onBell.scale).toBe(0.85)
+    expect(onBell.x).toBeLessThan(onButton.x)
+    expect(subscribeCursor(3000, "youtube")).toBeNull()
+    // The cursor is the only other white fill with a path, and it is dark edged.
+    const filledBell = /fill="#ffffff" stroke="#ffffff"/
+    expect(socialStickerMarkup(subscribe, TALL, BELL_PRESS_MS - 1, null)).not.toMatch(filledBell)
+    expect(socialStickerMarkup(subscribe, TALL, BELL_PRESS_MS, null)).toMatch(filledBell)
   })
 
   it("is drawn every frame until the cursor has gone, then once", () => {
     const windows = socialExportWindows(subscribe, 30)
-    expect(socialMovingMs(subscribe)).toBe(1900)
-    expect(windows.at(-1)).toEqual({ fromMs: 1900, toMs: 3500, atMs: 3500 })
-    expect(windows.length).toBe(Math.ceil(1900 / (1000 / 30)) + 1)
+    expect(socialMovingMs(subscribe)).toBe(3000)
+    expect(windows.at(-1)).toEqual({ fromMs: 3000, toMs: 3500, atMs: 3500 })
+    expect(windows.length).toBe(Math.ceil(3000 / (1000 / 30)) + 1)
   })
 })
 

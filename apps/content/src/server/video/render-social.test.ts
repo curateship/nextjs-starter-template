@@ -9,8 +9,8 @@ import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 /**
  * A real export of a Subscribe sticker (social-stickers.ts), measured in the
  * finished file: the button is red before the cursor presses it and grey
- * after, the round picture is drawn from the picture's bytes, and the name
- * comes out in the export's own font.
+ * after, and its word comes out in the export's own font. The comment reply
+ * after it has its round picture drawn from the picture's bytes.
  *
  * Nothing in the timeline names a file, so the media lookup is never asked;
  * the sticker's picture lookup is stood in for with a plain green square.
@@ -65,9 +65,9 @@ function pixel(frame: Buffer, x: number, y: number) {
 let dir: string
 let exported: string
 
-// The sticker's box is the Subscribe card's own shape, 80% of the width, so
-// it is drawn at 384 / 760 of its own size from (48, 427).
-const SCALE = 384 / 760
+// The sticker's box is the Subscribe button's own shape, 80% of the width, so
+// it is drawn at 384 / 270 of its own size from (48, 427).
+const SCALE = 384 / 270
 const LEFT = 48
 const TOP = 427
 const at = (x: number, y: number) => ({ x: LEFT + x * SCALE, y: TOP + y * SCALE })
@@ -93,15 +93,13 @@ beforeAll(async () => {
             name: "Subscribe button",
             shape: "subscribe",
             socialPlatform: "youtube",
-            socialName: "Tyler",
-            pictureUrl: "https://media.example.com/me.png",
             animation: "none",
             x: 0.1,
             y: TOP / HEIGHT,
             toX: 0.9,
-            toY: (TOP + 140 * SCALE) / HEIGHT,
+            toY: (TOP + 84 * SCALE) / HEIGHT,
             startMs: 0,
-            durationMs: 3000,
+            durationMs: 3500,
             trimStartMs: 0,
           },
           {
@@ -111,13 +109,14 @@ beforeAll(async () => {
             shape: "comment",
             socialPlatform: "tiktok",
             socialName: "Sam",
+            pictureUrl: "https://media.example.com/me.png",
             text: "🔥🔥🔥",
             animation: "none",
             x: 0.1,
             y: 0.2,
             toX: 0.9,
             toY: 0.4,
-            startMs: 3000,
+            startMs: 3500,
             durationMs: 1000,
             trimStartMs: 0,
           },
@@ -145,7 +144,7 @@ afterAll(async () => {
 describe.skipIf(!hasFfmpeg)("a Subscribe sticker in an export", () => {
   it("is red before the press and grey after it", () => {
     // The button's left end, clear of its words and of the cursor's path.
-    const spot = at(500, 70)
+    const spot = at(12, 42)
     const before = pixel(frameAt(exported, 0.3), spot.x, spot.y)
     expect(before.r).toBeGreaterThan(200)
     expect(before.g).toBeLessThan(60)
@@ -155,15 +154,27 @@ describe.skipIf(!hasFfmpeg)("a Subscribe sticker in an export", () => {
     expect(after.r).toBeLessThan(110)
   })
 
-  it("draws the round picture from its bytes", () => {
-    const middle = at(70, 70)
-    const colour = pixel(frameAt(exported, 0.3), middle.x, middle.y)
-    expect(colour.g).toBeGreaterThan(180)
-    expect(colour.r).toBeLessThan(80)
+  it("fills the bell in once the cursor has pressed it", () => {
+    // The bell's middle, looked at before the cursor gets there and once it has gone.
+    const bell = at(44, 40)
+    expect(pixel(frameAt(exported, 1.5), bell.x, bell.y).r).toBeLessThan(110)
+    expect(pixel(frameAt(exported, 3.2), bell.x, bell.y).r).toBeGreaterThan(200)
+  })
+
+  it("draws a comment's round picture from its bytes", () => {
+    const frame = frameAt(exported, 4)
+    let green = 0
+    for (let x = 0; x < WIDTH; x++) {
+      for (let y = 0; y < HEIGHT; y++) {
+        const { r, g } = pixel(frame, x, y)
+        if (g > 180 && r < 80) green += 1
+      }
+    }
+    expect(green).toBeGreaterThan(300)
   })
 
   it("draws the emoji in a comment reply in their colours", () => {
-    const frame = frameAt(exported, 3.5)
+    const frame = frameAt(exported, 4)
     let orange = 0
     for (let x = 0; x < WIDTH; x++) {
       for (let y = 0; y < HEIGHT; y++) {
@@ -174,15 +185,17 @@ describe.skipIf(!hasFfmpeg)("a Subscribe sticker in an export", () => {
     expect(orange).toBeGreaterThan(100)
   })
 
-  it("writes the name in white letters", () => {
-    // Somewhere along the name's line there are bright pixels.
+  it("is the button alone, its word in white", () => {
     const frame = frameAt(exported, 0.3)
     let brightest = 0
-    for (let x = 150; x < 300; x += 2) {
-      const spot = at(x, 70)
+    for (let x = 60; x < 210; x += 1) {
+      const spot = at(x, 42)
       const { r, g, b } = pixel(frame, spot.x, spot.y)
       brightest = Math.max(brightest, Math.min(r, g, b))
     }
     expect(brightest).toBeGreaterThan(180)
+    // Its corner is outside the round end, where a bar behind it would show.
+    const corner = at(2, 2)
+    expect(pixel(frame, corner.x, corner.y).r).toBeLessThan(20)
   })
 })

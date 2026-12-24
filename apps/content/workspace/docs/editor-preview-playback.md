@@ -81,6 +81,27 @@ in for half a second, or 0.15 seconds, whichever its footage allows; one
 with none starts where it is shown. Play pressed inside that second starts
 the hidden video where the playhead says it should be, not a second behind.
 
+## A short sound never holds the video
+
+A sound whose file is 5 seconds or shorter, such as a click or a whoosh, is
+read into memory 2 seconds before its turn and played from there. It starts
+exactly on time, and the playhead follows the video through it.
+
+Tyler, 24 Dec 2026: "when the mouse click the subscribe, the video pauses half
+a sec". Measured in Chrome, the picture froze for 0.57 seconds at the Subscribe
+sticker's click. The player followed any sound at the playhead, and a sound's
+own `<audio>` element takes 0.1 to 0.3 seconds to start. The playhead waited,
+the video ran on without it, and the player then jumped the video back.
+
+- **Longer sounds still lead:** music and a voiceover play from their own
+  element and the playhead follows them, so a voice stays in step with the
+  picture. One that starts in the middle of a video can still pause it.
+- **Also left to their element:** a looped sound, a sped-up or slowed one, and
+  a file the browser can't read into memory.
+- **Exports never had the pause.** They mix the sound without a player.
+
+The code is `src/components/video-editor/short-sounds.ts`.
+
 ## Pieces of one file take turns between two players
 
 A long recording cut into pieces is many clips of one file. They take turns
