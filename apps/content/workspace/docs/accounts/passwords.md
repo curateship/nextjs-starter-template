@@ -1,13 +1,3 @@
-# Account passwords
-
-An account's record keeps its password behind an eye, its row says what the
-account has no copy of, and two accounts with one password are warned about on
-both rows. Task `Features/16-account-passwords-and-sign-in.md`, Parts 7, 10
-and 12.
-
-Content only keeps and shows the password. It never types one into a network
-and never signs an account in. "What is not built" at the end says which parts
-of the task were left out, and why.
 
 ## Tyler's answers, 23 Dec 2026
 
