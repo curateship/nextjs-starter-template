@@ -26,10 +26,20 @@ carousel has none (Tyler, 4 Nov 2026: "Video only").
   and click"). It presses the bell at 2.2 seconds, the bell fills in white and
   rings, and the cursor fades by 3 seconds, so a YouTube sticker needs at least
   3 seconds on the timeline to play it all. A Click sound lands on a lane of
-  its own at the 1.1-second press. The sticker and the click are put down as one Undo step. The click is a
-  sound clip of its own, so it can be moved or deleted, and it does not follow
-  the sticker if the sticker is moved. The bell's press brings no sound: copy
-  the click to 2.2 seconds into the sticker to give it one.
+  its own at the 1.1-second press. The sticker and the click are put down as
+  one Undo step. The click is a sound clip of its own, so it can be moved or
+  deleted, and it does not follow the sticker if the sticker is moved.
+- **The bell's ding.** Picking YouTube in "Which app's button" lays a soft ding
+  at the bell's press (Tyler, 24 Dec 2026: "the bell should sounds like a bell
+  sound"). It is the first 0.8 seconds of the Chime starter sound at 20%
+  volume, faded out, because the starter sound called Ding was "too
+  oxnoxious". It sits on a lane of its own, so a longer click sound never
+  runs into it, and it is one Undo with the switch. Picking TikTok or
+  Instagram takes it and its lane off, because their buttons have no bell. A
+  sticker of 2.2 seconds or less gets no ding, because it is gone before the
+  mouse reaches the bell. The ding carries the sticker's id (`pressFor`) and
+  `bellPress`, so the Click sound picker leaves it alone. Like the click, it
+  can be moved, changed or deleted by hand, and it does not follow the sticker.
 - **Choosing the click sound.** The Subscribe sticker's settings have a Click
   sound picker (Tyler, 4 Nov 2026: "I want to choose a sound in the
   archive"): No sound, any of the 30 starter sounds, or one of your own from

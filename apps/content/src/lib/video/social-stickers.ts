@@ -8,6 +8,8 @@ import {
   type CaptionAnimationId,
 } from "@/lib/video/caption-animations"
 import { emojiImage, hasEmoji, splitEmoji, widthWithEmoji } from "@/lib/video/emoji-words"
+import { findStockSound, stockSoundUrl } from "@/lib/video/stock-sounds"
+import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 
 /**
  * Ready-made social stickers in the Elements panel: a reply to a comment, a
@@ -587,6 +589,31 @@ export function socialExportWindows(clip: SocialClip, fps: number) {
     windows.push({ fromMs: movingMs, toMs: clip.durationMs, atMs: clip.durationMs })
   }
   return windows
+}
+
+/**
+ * The sound of the bell's press on YouTube's button: the start of the Chime
+ * starter sound, quiet and faded out (Tyler, 24 Dec 2026: "the bell should
+ * sounds like a bell sound", and of the louder, longer Ding, "too oxnoxious.
+ * make it a ding instead").
+ */
+export function newBellSoundClip(id: string, stickerId: string): ProjectTimeline["tracks"][number]["clips"][number] {
+  const chime = findStockSound("chime")!
+  return {
+    id,
+    kind: "audio",
+    name: "Soft ding (bell)",
+    pressFor: stickerId,
+    bellPress: true,
+    stockSound: chime.id,
+    url: stockSoundUrl(chime.id),
+    sourceDurationMs: chime.durationMs,
+    trimStartMs: 0,
+    startMs: 0,
+    durationMs: 800,
+    fadeOutMs: 700,
+    volume: 0.2,
+  }
 }
 
 // --- A new sticker -----------------------------------------------------------

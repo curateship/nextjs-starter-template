@@ -142,8 +142,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   paused.
 - [social-stickers.md](social-stickers.md) — the Elements panel's comment
   reply, Subscribe button and Link in bio: the looks, the Subscribe film and
-  choosing its click sound, a comment's name and picture, and how the preview and the
-  export draw the same thing.
+  choosing its click sound, the ding of YouTube's bell, a comment's name and
+  picture, and how the preview and the export draw the same thing.
 - [blur.md](blur.md) — a blur over one spot: adding it from Shapes or a
   clip's right-click, box or oval, strength, what it blurs, and following a
   moving thing or a face with AI.

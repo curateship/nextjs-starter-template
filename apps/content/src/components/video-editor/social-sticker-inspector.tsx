@@ -82,7 +82,11 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
             </FieldLabel>
             <Select
               value={socialPlatform(clip)}
-              onValueChange={(value) => patchWords({ socialPlatform: value as SocialPlatform }, false)}
+              onValueChange={(value) => {
+                const platform = value as SocialPlatform
+                if (kind === "subscribe") dispatch({ type: "SET_SUBSCRIBE_APP", clipId: clip.id, platform })
+                else patchWords({ socialPlatform: platform }, false)
+              }}
             >
               <SelectTrigger id="social-platform" className="w-0 min-w-full">
                 <SelectValue />
@@ -218,7 +222,7 @@ const OWN = "own:"
 function PressSoundField({ sticker, guest }: { sticker: EditorClip; guest: boolean }) {
   const { dispatch } = useEditorRuntime()
   const press = useEditorSelector((state) =>
-    state.tracks.flatMap((track) => track.clips).find((one) => one.pressFor === sticker.id) ?? null
+    state.tracks.flatMap((track) => track.clips).find((one) => one.pressFor === sticker.id && !one.bellPress) ?? null
   )
   const [own, setOwn] = React.useState<MediaItem[]>([])
   const [busy, setBusy] = React.useState(false)

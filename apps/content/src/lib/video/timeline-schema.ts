@@ -283,6 +283,8 @@ export const clipSchema = z
     // On a sound clip: the Subscribe sticker whose press it is, so the
     // sticker's Click sound picker can find it and swap it (social-stickers.md).
     pressFor: z.string().min(1).max(64).optional(),
+    // With `pressFor`: this is the bell's press, not the button's.
+    bellPress: z.boolean().optional(),
     blurTrack: z
       .array(
         z
