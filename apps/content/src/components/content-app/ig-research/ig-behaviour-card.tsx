@@ -20,13 +20,16 @@ import {
   saveIgPostsPerDayFn,
   saveIgTrackerPostsPerDayFn,
   type IgReaderView,
+  type SignedOutSettings,
 } from "@/lib/api/content-app/ig-research"
 import { IG_POSTS_PER_DAY } from "@/lib/viral/instagram"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
+import { SignedOutFields } from "./signed-out-fields"
+
 const SAVE_DELAY_MS = 700
 
-type IgBehaviour = { readers: IgReaderView[]; postsPerDay: number; trackerPostsPerDay: number }
+type IgBehaviour = { readers: IgReaderView[]; postsPerDay: number; trackerPostsPerDay: number; signedOut: SignedOutSettings }
 
 /** Instagram's part as last read or edited, held while the page is open so the tab draws at once when opened again. Browser only. */
 const memory: { held: IgBehaviour | null } = { held: null }
@@ -36,7 +39,8 @@ const memory: { held: IgBehaviour | null } = { held: null }
  * the posts each may see a day (`workspace/docs/ig-research.md`; Tyler, 30
  * Nov 2026: "Spare account in a browser", "200 a day"), and IG Account
  * Tracker's share of them (`workspace/docs/ig-account-tracker.md`; Tyler, 1
- * Dec 2026: "Tracker gets its own number").
+ * Dec 2026: "Tracker gets its own number"). Above them, that tracker's reads
+ * with no account at all (`signed-out-fields.tsx`).
  *
  * Instagram shows its search and hashtags to nobody signed out, so it is read
  * by a browser profile signed in to a throwaway Instagram account that only
@@ -176,7 +180,7 @@ export function IgBehaviourCard({
     <CollapsibleSettingsCard
       storageId="content-behaviour-instagram"
       title="Instagram"
-      description="The reading accounts IG Keyword Tracker reads Instagram with, and how many posts each may see a day."
+      description="How IG Account Tracker reads accounts with nobody signed in, and the reading accounts IG Keyword Tracker reads Instagram with."
       contentClassName="grid gap-4"
     >
       {error ? (
@@ -185,6 +189,15 @@ export function IgBehaviourCard({
         <LoadingRow label="Reading Instagram's settings" />
       ) : (
         <>
+          <SignedOutFields
+            value={view.signedOut}
+            onChange={(signedOut) => {
+              if (memory.held) memory.held = { ...memory.held, signedOut }
+              setView((current) => current && { ...current, signedOut })
+            }}
+            onSaved={read}
+            setSaveStatus={setSaveStatus}
+          />
           <div className="grid gap-2">
             <p className="text-sm font-medium">Reading accounts</p>
             {readers.length ? (

@@ -204,7 +204,8 @@ reads it; one already a keyword says so.
 
 - **The dropdown** after the search icon picks Reels or Carousels, Reels first.
 - **A reel** plays on the right in Instagram's own embed, which costs no
-  reading account a post. A saved copy plays from storage instead.
+  reading account a post, in the frame IG Account Tracker uses
+  (`instagram-embed.tsx`). A saved copy plays from storage instead.
 - **A carousel's card** is its first slide with how many slides it has. On the
   right its slides step through with arrows. Single photos are skipped.
 - **A carousel's footer** has Save to vault and **Make a carousel like it**,
@@ -267,7 +268,9 @@ accounts.
   kept, and the read is tried again 15 minutes later on another reading account.
 - **Several take turns,** the one that has seen the fewest posts today first,
   counting reads already waiting in its lane.
-- **IG Account Tracker reads with them too**, out of its own share of each
+- **IG Account Tracker needs none** since 24 Dec 2026: it reads public accounts
+  with nobody signed in. It uses a reading account for what Instagram hides that
+  way, out of its own share of each
   reading account's day (Tyler, 1 Dec 2026: "Tracker gets its own number";
   [ig-account-tracker.md](ig-account-tracker.md)). The share is set in the
   same section, "Of those, IG Account Tracker's posts a day", and starts at
@@ -275,7 +278,8 @@ accounts.
   the rest: 100 of 200 at the starting numbers. The research list's "140 of
   200 posts today" counts IG Research's share. Each reading account in the
   Behaviour card says how many of its posts today were the tracker's.
-- **No reading account, no read.** A search pressed with none is refused at
+- **No reading account, no search.** Instagram shows its search to nobody signed
+  out. A search pressed with none is refused at
   once with one sentence naming Settings → Behaviour, and a research project
   says under its header "No Instagram reading account yet, so nothing is
   read", with a link to Settings → Behaviour. While a keyword waits, the

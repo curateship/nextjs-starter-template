@@ -30,6 +30,9 @@ His answers of 1 Dec 2026, in his words:
   however long it takes.
 - **Rating:** "Engagement rate". The list's 1 to 10 Rating measures likes
   plus comments for every 100 followers, against the other tracked accounts.
+- **No account needed** (24 Dec 2026): "i dont think we need to add an account
+  for it to track". He picked "No account needed, but used if there is one",
+  "THere is only one working proxy on live so use that", and "500 a day".
 - **Daily posts:** "Tracker gets its own number". The tracker has its own
   daily number in Settings, so it and IG Research can't use up each other's
   posts.
@@ -152,13 +155,13 @@ The rest of this section is that list. It lives in `ig-tally-list.tsx` in
   `src/lib/content-app/ig-tracker/ig-tally.ts`), with the project to file it
   under. A post or reel link, another site, or a handle with a space is
   refused with one sentence.
-- **One account** opens straight away, and its first read is queued on a
-  reading account. An account already saved runs again in place.
+- **One account** opens straight away, and its first read starts at
+  once. An account already saved runs again in place.
 - **Several accounts at once** (Part 15): up to 20, one per line or split by
   commas. They are saved straight away and wait their turn in the tracker's
   number. One wrong handle refuses the whole box, so nothing is half made.
-- **No reading account:** the tally is still made. The error toast says why
-  nothing was read, and so does the tally.
+- **When it can't be read,** with no account or on a reading account, the tally
+  is still made. The error toast says why, and so does the tally.
 
 ## One tally
 
@@ -231,19 +234,120 @@ The rest of this section is that list. It lives in `ig-tally-list.tsx` in
   TikTok sample said "Needs two runs" after 4 runs until 5 Dec 2026.
 - **A post on the right** (`ig-post-record.tsx`): a reel plays in Instagram's
   own embed, a carousel's slides step through, and a photo shows in
-  Instagram's embed. Its numbers sit in a box under it. The cards below are
+  Instagram's embed. The frame is as tall as Instagram says the post needs, so
+  it has no scrollbar and nothing is cut off; in a panel too narrow for
+  Instagram the whole post is shrunk to fit (`instagram-embed.tsx`, shared with
+  IG Keyword Tracker). Its numbers sit in a box under it. The cards below are
   This post (with Posted, the day and the hour), Views run by run, Top
   comments, and for a reel or a carousel the Analyse section. The panel's
   header says the kind and the day, "Reel · Sep 17, 2026". Open on Instagram
   at its foot is words alone, so it fits.
+  The cards sit flush, with no gap between them (Tyler, 24 Dec 2026: "remove the
+  gap"), as in every other side panel.
 
 ## Reading Instagram
 
-The tracker reads with IG Research's reading accounts: a browser profile
-signed in to a throwaway Instagram account that only reads
-([ig-research.md](ig-research.md)). Instagram shows profiles to nobody signed
-out. This was measured on 2 Oct 2026: every profile, @instagram included, was
-refused. So a signed-in reading account is required, not just preferred.
+Since 24 Dec 2026 the tracker reads public accounts with no Instagram account
+at all. A reading account is optional: it steps in when Instagram refuses a
+read, or hides an account's posts from everyone signed out.
+
+This doc said until then that a signed-in account was required, because every
+profile was refused on 2 Oct 2026. On 24 Dec 2026 Instagram's own pages
+answered again, from the Mac and from the live server through its proxy.
+
+### Which way each read goes
+
+`queueIgRead` in `src/server/content-app/ig-tracker/tallies.ts`, asking
+`signed-out-way.ts`:
+
+1. **With no account,** while the day's number has posts left, Instagram has
+   not refused within the hour, and the proxy works.
+2. **On a reading account,** when there is one and it has posts left of the
+   tracker's own share.
+3. **Neither:** the tally says why, and what to do.
+
+- **Refused:** the login page, 401, 403, 429 or "Please wait a few minutes".
+  No account is read this way again for an hour. Picking another proxy ends
+  the rest at once.
+- **Hidden:** some public accounts list no posts to anyone signed out, such as
+  @torontolife and @blogto. An account with no posts looks the same, so the
+  message says both. A hidden account goes straight to a reading account for a
+  week (`hidden_until`). With no reading account, Run again still tries.
+- **Older posts wait.** When the day's number is used up, Instagram refused or
+  the line failed, filling in older posts waits an hour and tries again. It
+  does not use up a reading account's posts, since all it needs is time. It
+  goes to a reading account when the account is hidden, when these reads are
+  switched off, or when Instagram changed its pages.
+- **Older posts leave 125 of the 500** for accounts you click and for daily and
+  weekly reads (`clickedReserve`: 130, or a quarter of a smaller day). Without
+  it one big saved account would use the day up from midnight UTC. The number is
+  mine, not Tyler's.
+- **Two places in the older posts.** Instagram's page keys work only for the
+  way that made them. So `signed_out_cursor` is the place with no account and
+  `fill_cursor` is a reading account's. The one that takes over starts at the
+  newest. With no account, a post already saved is passed without opening it.
+
+### With no account
+
+It runs on the worker, one account at a time for the whole app, with 0.4
+seconds between pages. The read waits on the tally (`read_kind` set, no
+`read_job_id`) until the tick claims it. The tick does not wait for it to
+finish. A read cut off by a restart is let go after 15 minutes. One read stops
+after 10 minutes or 160 pages and keeps what is in.
+
+- **The files:** `signed-out-pages.ts` knows Instagram's pages,
+  `signed-out-walk.ts` decides which to open, `signed-out.ts` runs a read and
+  saves it, `signed-out-way.ts` holds the settings. All are in
+  `src/server/content-app/ig-tracker/`.
+- **Three kinds of page, and no one is enough.** The profile page has the
+  profile and the list of posts, with no numbers. The list of reels has views,
+  likes and comments. A post's own page has its date, likes, comments, sound,
+  length and slides, and never its views.
+- **A new post** has its page opened once. **A known reel** takes its numbers
+  from the list of reels. **A known photo or carousel** is opened again while
+  it is among the newest 24, or 12 on a daily check.
+- **A read cut off part way** keeps what is in. Each page is read oldest first,
+  so what is missing is always newer than what is saved, and the next run finds
+  it. The place in the older posts stays, unless newer posts reach past the
+  first page.
+- **Pins:** the list of posts never says which are pinned. It is newest first
+  apart from the pins, so up to three at the top that are older than one below
+  them are taken as pinned. An account whose pins are also its newest posts
+  shows none.
+- **What it can't see:** how many posts the account has, its category, and
+  whether a post is a paid partnership. Saved ones stay, and a new post gets no
+  Paid mark. With no total, the line under the header reads "340 posts read,
+  older ones still to come".
+- **A number it can't see** never replaces a saved one.
+- **Instagram's own numbers for its lists** (`LIST_QUERIES`) can change. A page
+  with neither posts nor a refusal fails with "Instagram has changed its pages"
+  rather than saving nothing.
+- **What marks a page:** every page of Instagram's lists the names of its login
+  and error pages. Only `"pageID"` says which page it is.
+
+### The proxy and the posts a day
+
+Settings → Behaviour, under Instagram, "Read with no account":
+
+- **Read Instagram through:** one of the saved proxies, or No proxy. Bad and
+  expired ones are left out. The live server's own address is refused by
+  Instagram, so there it needs a proxy.
+- **Until one is picked,** the only working proxy is used when there is exactly
+  one, and it becomes the pick with its first read. On this computer, with none
+  or several working, reads go out with no proxy.
+- **On the live server a read never goes out from the server's own address**
+  unless No proxy was picked. With no working proxy, or when the pick goes Bad,
+  expires, fails its last test or is deleted, these reads stop and say so.
+- **Posts a day read with no account:** starts at 500, up to 5,000, and 0
+  switches it off. Every page asked for counts as one: a post's page, a
+  profile, or a page of a list. The day ends at midnight UTC.
+- **Data:** pages are asked for compressed. A post's page is about 165 KB, so
+  500 are about 80 MB through the proxy.
+
+### On a reading account
+
+A browser profile signed in to a throwaway Instagram account that only reads
+([ig-research.md](ig-research.md)).
 
 - **The routine:** `instagram/account` in
   `docker/browser/routines/instagram.py`. It reads the profile when asked
@@ -277,8 +381,8 @@ refused. So a signed-in reading account is required, not just preferred.
 - **A daily check** (Part 16) takes the profile and at least the newest 12.
 - **Filling in** (Part 3) takes older posts from the saved page key, 60 at a
   time. It adds no run. It ends once Instagram says there is no older post.
-- **No read takes more than is left** of the tracker's share on the reading
-  account that runs it.
+- **No read takes more than is left** of the day's number with no account, or
+  of the tracker's share on the reading account that runs it.
 - **The tick** (`content-ig-account-tracker` in `src/app/server-options.ts`)
   queues at most one read a person at a time, and only while the tracker has
   posts left today.
@@ -297,9 +401,11 @@ refused. So a signed-in reading account is required, not just preferred.
   words. That covers a job given up after its last try or cancelled on the
   Jobs list.
 
-**A worked count.** 10 accounts read weekly at about 24 posts each come to
-240 a week, about 35 a day. 3 daily checks at 12 each are 36 a day. That is
-71 of the tracker's 100, leaving 29 a day to fill in. A 5,000-post account
+**A worked count,** on one reading account's 100 a day. 10 accounts read weekly
+at about 24 posts each come to 240 a week, about 35 a day. 3 daily checks at 12
+each are 36 a day. That is 71 of the tracker's 100, leaving 29 a day to fill
+in. With no account the same sum starts from the 375 that older posts may use,
+leaving 304. A 5,000-post account
 then takes about 170 days to read whole: 4,900 older posts over 29 a day. If
 it were the only account tracked, it would take 50 days. The Posts tab shows
 the progress under the header, such as "340 of 820 posts read, rest by
@@ -357,8 +463,9 @@ saved account ahead of it.
 - **Paid partnerships and collabs (Part 13):** counted from Instagram's
   "Paid partnership" mark (`is_paid_partnership`), the brands named on it
   (`sponsor_tags`), and the accounts a post was made with
-  (`coauthor_producers`). None of these field names has been seen on the real
-  Instagram yet.
+  (`coauthor_producers`). The last was seen on the real Instagram on 24 Dec
+  2026. The first two are never shown to anyone signed out, so only a reading
+  account can bring them.
 - **Outlier posts (Part 14):** a post at 3 times its kind's usual or more,
   plays for reels and likes for the rest. The usual is the middle of the 20
   posts of its kind posted nearest to it, itself left out, and a kind needs
@@ -367,8 +474,9 @@ saved account ahead of it.
   [tools.md](tools.md#outliers) says why it follows the time). Outliers first
   sorts by it.
 - **Daily check (Part 16):** a switch in the ⋮. It is refused when the daily
-  checks would need more than the tracker's number: 12 posts a check, so 100
-  holds 8. The refusal says how many fit.
+  checks would need more than the tracker's posts a day: 12 posts a check. The
+  500 with no account and the reading accounts' share are added up, so 500
+  holds 41. The refusal says how many fit.
 - **Pinned posts (Part 17):** marked Pinned, and sorted by their real date.
 - **Days since last post (Part 18):** "Last posted 9 days ago" and the longest
   gap in the time picked. The list has Last posted.
@@ -481,6 +589,11 @@ at the next deploy:
 - `content_ig_tally_sample_made`: whether a person's sample was made.
 - `content_ig_settings` gains `tracker_posts_per_day`.
 - `content_ig_readers` gains `tracker_views`.
+
+`0322`, applied locally and owed live: `content_ig_settings` gains
+`signed_out_proxy`, `signed_out_posts_per_day`, `signed_out_views`,
+`signed_out_views_on` and `signed_out_paused_until`, and `content_ig_tallies`
+gains `signed_out_cursor` and `hidden_until`.
 
 `0317`, applied locally and owed live: `content_ig_tallies` gains `pinned_at` and
 `notes`, and `content_ig_tally_posts` gains `kept_on_top_at`. TikTok accounts use

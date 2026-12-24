@@ -661,6 +661,9 @@ export function igMonthsOf(posts: readonly Pick<IgPost, "kind" | "plays" | "like
 /** The tracker's own share of a reading account's day, to begin with (task: "It starts at 100"). */
 export const TRACKER_POSTS_PER_DAY = 100
 
+/** The most of Instagram's pages read with no account in a day (Tyler, 24 Dec 2026: "500 a day"); 0 switches those reads off. */
+export const SIGNED_OUT_POSTS_PER_DAY = { min: 0, max: 5_000, start: 500 } as const
+
 /** A first read takes the profile and this many of the newest posts at once; older ones are filled in after. */
 export const FIRST_READ_POSTS = 100
 /** A weekly run reads new posts, and the numbers of at least this many of the newest again. */
@@ -849,7 +852,7 @@ export type IgTallyListRow = {
   projectName: string | null
   isSample: boolean
   lastRunAt: string | null
-  /** A read is waiting on, or running in, a reading account's browser. */
+  /** A read is waiting or running, with no account or on a reading account. */
   reading: boolean
   dailyCheck: boolean
   totals: IgKindTotals
@@ -875,9 +878,9 @@ export function notReadLine(tally: Pick<IgTallyView, "runs" | "reading" | "readE
     if (tally.reading) return "Reading the account. The first read takes its newest 100 videos, usually within a minute."
     return tally.readError ?? "Waiting to be read, usually within a minute."
   }
-  if (tally.reading) return "Reading the account on an Instagram reading account. The first read takes its newest 100 posts, usually within a few minutes."
+  if (tally.reading) return "Reading the account. The first read takes its newest 100 posts, usually within a few minutes."
   if (tally.readError) return tally.readError
-  return "Waiting to be read. A reading account reads it in turn, out of the tracker's posts a day."
+  return "Waiting to be read. Accounts are read one at a time, out of the tracker's posts a day."
 }
 
 /** A tally's reading of its older posts (Part 3). */

@@ -56,6 +56,8 @@ const KNOWN_CODES = 60
  * browser read on an answer that will not change. Run again still reads at once.
  */
 const ANSWERED_WAIT_MS = 7 * 24 * 60 * 60 * 1000
+/** How long an account whose posts Instagram shows to nobody signed out is left to the reading accounts. */
+export const HIDDEN_WAIT_MS = ANSWERED_WAIT_MS
 /** After any other failed read, the tick tries the tally again an hour later. */
 export const FAILED_WAIT_MS = 60 * 60 * 1000
 
@@ -79,8 +81,9 @@ export async function runIgAccountRead(job: QueuedJob, reading: IgReader, db: Cu
     .limit(1)
   // Deleted while it waited: nothing to read for.
   if (!tally) return
-  // Filling in needs the page the last read ended on; with none, the oldest is already read.
-  if (kind === "fill" && (!tally.fillCursor || tally.fillDone)) {
+  // With no page of its own to go on from, filling in starts at the newest: the reads before it had no account, and
+  // their page keys mean nothing here.
+  if (kind === "fill" && tally.fillDone) {
     await clearRead(tally.id, job.id, db, at)
     return
   }
@@ -154,9 +157,18 @@ function postValues(tallyId: string, post: IgAccountPost, at: Date) {
  * with its numbers now; for a run, the profile, the run's totals over every
  * post known and each post's numbers at this run; for filling in, where the
  * next page starts. A missing or private account says so on the tally.
- * TikTok Account Tracker's reads are written here too (`tiktok-read.ts`).
+ * TikTok Account Tracker's reads are written here too (`tiktok-read.ts`),
+ * and Instagram's with no account (`signed-out.ts`).
  */
-export async function writeIgRead(tally: ContentIgTallyRow, jobId: string, kind: IgReadKind, answer: IgAccountAnswer, db: CustomShellDb = defaultDb, at: Date = now()): Promise<void> {
+export async function writeIgRead(
+  tally: ContentIgTallyRow,
+  jobId: string,
+  kind: IgReadKind,
+  answer: IgAccountAnswer,
+  db: CustomShellDb = defaultDb,
+  at: Date = now(),
+  reader: ReadBy = { by: "account" }
+): Promise<void> {
   if (answer.missing) {
     await clearRead(tally.id, jobId, db, at, {
       readError: `${TRACKER_WORDS[tally.network].app} has no account at @${tally.handle}. Check the handle and tally it again.`,
@@ -214,7 +226,7 @@ export async function writeIgRead(tally: ContentIgTallyRow, jobId: string, kind:
     if (kind === "fill") {
       await tx
         .update(contentIgTallies)
-        .set({ fillCursor: answer.more ? answer.cursor : null, fillDone: !answer.more, readJobId: null, readKind: null, updatedAt: at })
+        .set({ ...fillPlace(kind, answer, reader), readJobId: null, readKind: null, updatedAt: at })
         .where(and(eq(contentIgTallies.id, tally.id), eq(contentIgTallies.readJobId, jobId)))
       return
     }
@@ -250,8 +262,8 @@ export async function writeIgRead(tally: ContentIgTallyRow, jobId: string, kind:
         isPrivate: false,
         lastRunAt: at,
         ...(runKind === "daily" ? {} : { weeklyRunAt: at }),
-        // The first read starts the filling-in where its newest pages ended; later runs leave it where it is.
-        ...(runKind === "first" ? { fillCursor: answer.more ? answer.cursor : null, fillDone: !answer.more } : {}),
+        ...fillPlace(kind, answer, reader),
+        ...(reader.by === "nobody" ? { hiddenUntil: null } : {}),
         readJobId: null,
         readKind: null,
         readError: null,
@@ -265,6 +277,26 @@ export async function writeIgRead(tally: ContentIgTallyRow, jobId: string, kind:
     const fresh = answer.posts.filter((post) => !before.has(post.code)).map((post) => post.code)
     await ringNewOutliers(tally, fresh, db, at).catch((error: unknown) => console.error("A new outlier's bell did not ring", tally.id, error))
   }
+}
+
+/**
+ * Who read: a reading account (or yt-dlp), or nobody signed in, whose place
+ * in the older posts is kept apart. `gap` when a read with no account stopped
+ * before it met a post already known.
+ */
+type ReadBy = { by: "account" } | { by: "nobody"; gap: boolean }
+
+/**
+ * Where the filling-in goes on from. The first read starts it where its
+ * newest pages ended, and each filling-in moves it on. A later run leaves it
+ * where it is, unless it left newer posts out: then it starts again from
+ * there, and passes what is known already without opening it.
+ */
+function fillPlace(kind: IgReadKind, answer: IgAccountAnswer, reader: ReadBy): Partial<typeof contentIgTallies.$inferInsert> {
+  const moves = kind === "first" || kind === "fill" || (reader.by === "nobody" && reader.gap)
+  if (!moves) return {}
+  const cursor = answer.more ? answer.cursor : null
+  return { ...(reader.by === "nobody" ? { signedOutCursor: cursor } : { fillCursor: cursor }), fillDone: !answer.more }
 }
 
 function profileValues(profile: NonNullable<IgAccountAnswer["profile"]>): Partial<typeof contentIgTallies.$inferInsert> {

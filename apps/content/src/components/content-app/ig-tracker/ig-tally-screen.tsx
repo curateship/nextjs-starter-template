@@ -121,13 +121,12 @@ const ORDER_ICONS: Record<PostOrder, LucideIcon> = {
 const TAB_ICONS: Record<IgTallyTab, LucideIcon> = { posts: ListIcon, months: ChartColumnIcon, runs: HistoryIcon, sounds: MusicIcon }
 const MEASURE_ICONS: Record<IgMonthMeasure, LucideIcon> = { posts: ListIcon, plays: EyeIcon, likes: HeartIcon, engagement: PercentIcon }
 
-/** While a read waits on, or runs in, a reading account's browser, the open tally asks again this often. */
+/** While a read waits or runs, the open tally asks again this often. */
 const READING_CHECK_MS = 5_000
 
 /**
  * One IG tally open in the middle (`workspace/docs/ig-account-tracker.md`):
- * the account's reels, carousels and photos, read from Instagram by a
- * reading account.
+ * the account's reels, carousels and photos, read from Instagram.
  *
  * - **The header:** the arrow back to the saved list, Posts, Months, Runs and
  *   Sounds as tabs, the time dropdown, each tab's own dropdowns, one primary
@@ -201,7 +200,7 @@ function OpenIgTally({
     latestSet.current = setTally
   })
   const reload = React.useCallback(async () => latestSet.current(await loadIgTallyView(tally.id)), [tally.id])
-  // A read happens in a reading account's browser, so the tally asks again until it is done.
+  // A read happens away from this page, so the tally asks again until it is done.
   React.useEffect(() => {
     if (!tally.reading) return
     const timer = window.setInterval(() => void reload().catch(() => {}), READING_CHECK_MS)
@@ -398,7 +397,7 @@ function OpenIgTally({
         <div className="grid min-h-0 flex-1 place-items-center p-6">
           <div className="grid w-full max-w-72 justify-items-center gap-3 text-center text-sm text-muted-foreground">
             <Loader2Icon className="size-5 animate-spin" aria-hidden />
-            {tally.network === "tiktok" ? "Reading its newest videos. This usually takes under a minute." : "Reading its newest posts on a reading account. This usually takes a few minutes."}
+            {tally.network === "tiktok" ? "Reading its newest videos. This usually takes under a minute." : "Reading its newest posts. This usually takes a few minutes."}
           </div>
         </div>
       ) : tab === "posts" ? (
@@ -508,10 +507,20 @@ function OpenIgTally({
 /**
  * Part 3: how far reading the older posts has got, with a bar that fills, and
  * when the rest should be in: "340 of 820 posts read, rest by Thursday".
+ * Instagram tells nobody signed out how many posts an account has, so one
+ * only ever read that way has no bar: "340 posts read, older ones still to
+ * come".
  */
 function FillLine({ tally }: { tally: IgTallyView }) {
   const { fill } = tally
-  if (fill.done || !tally.runs.length || fill.total === null) return null
+  if (fill.done || !tally.runs.length || (fill.total === null && tally.network === "tiktok")) return null
+  if (fill.total === null) {
+    return (
+      <p className="border-b px-6 py-2 text-xs text-muted-foreground">
+        {fill.read.toLocaleString("en-US")} {fill.read === 1 ? "post" : "posts"} read, {tally.saved ? "older ones still to come" : "older ones once it is saved"}. Older posts are read from the tracker&apos;s posts a day.
+      </p>
+    )
+  }
   const share = Math.min(100, Math.round((fill.read / Math.max(1, fill.total)) * 100))
   return (
     <div className="grid gap-1.5 border-b px-6 py-2">

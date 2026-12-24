@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import type { IgReading, ResearchList, ResearchSettings } from "@/lib/content-app/ig-research"
+import { SIGNED_OUT_POSTS_PER_DAY } from "@/lib/content-app/ig-tracker/ig-tally"
 import { IG_POSTS_PER_DAY } from "@/lib/viral/instagram"
 import { ANALYSIS_TOPIC_MAX } from "@/lib/viral/analysis"
 import { VIRAL_DAY_CHOICES, viralSays } from "@/lib/viral/viral"
@@ -25,12 +26,18 @@ import {
   researchFiledUnder,
   saveResearchSettings,
 } from "@/server/content-app/ig-research/projects"
+import {
+  readSignedOutSettings,
+  saveSignedOutPostsPerDay,
+  saveSignedOutProxy,
+  type SignedOutSettings,
+} from "@/server/content-app/ig-tracker/signed-out-way"
 import { ensureSampleResearch } from "@/server/content-app/ig-research/sample"
 import { adoptLooseParts } from "@/server/content-app/projects"
 import { queueViralSearch } from "@/server/viral/project-search"
 import { deleteViralProjects } from "@/server/viral/projects"
 
-export type { IgReaderView }
+export type { IgReaderView, SignedOutSettings }
 
 /**
  * IG Research's doors (`workspace/docs/ig-research.md`). Every one is the
@@ -159,14 +166,40 @@ export function loadIgReading() {
 
 const readersFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
-  .handler(async ({ context }): Promise<{ readers: IgReaderView[]; postsPerDay: number; trackerPostsPerDay: number }> => {
-    const [readers, day] = await Promise.all([listIgReaders(context.user.id), readIgDay(context.user.id)])
-    return { readers, ...day }
+  .handler(async ({ context }): Promise<{ readers: IgReaderView[]; postsPerDay: number; trackerPostsPerDay: number; signedOut: SignedOutSettings }> => {
+    const [readers, day, signedOut] = await Promise.all([listIgReaders(context.user.id), readIgDay(context.user.id), readSignedOutSettings(context.user.id)])
+    return { readers, ...day, signedOut }
   })
 
-/** Settings → Behaviour's Instagram section: the reading accounts, the day's posts, and IG Account Tracker's share of them. */
+/** Settings → Behaviour's Instagram section: the reading accounts, the day's posts, IG Account Tracker's share of them, and its reads with no account. */
 export function loadIgReaders() {
   return readersFn()
+}
+
+const signedOutProxyFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ proxy: ID }))
+  .handler(async ({ data, context }) => {
+    try {
+      await saveSignedOutProxy(context.user.id, data.proxy)
+    } catch (error) {
+      throw viralSays(error instanceof Error ? error.message : "That proxy could not be saved.")
+    }
+  })
+
+/** The proxy IG Account Tracker's reads with no account go out through: a proxy's id, or "none". */
+export function saveSignedOutProxyFn(proxy: string) {
+  return signedOutProxyFn({ data: { proxy } })
+}
+
+const signedOutPostsFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ postsPerDay: z.number().int().min(SIGNED_OUT_POSTS_PER_DAY.min).max(SIGNED_OUT_POSTS_PER_DAY.max) }))
+  .handler(async ({ data, context }): Promise<number> => saveSignedOutPostsPerDay(context.user.id, data.postsPerDay))
+
+/** How many posts a day IG Account Tracker reads with no account; 0 switches those reads off. */
+export function saveSignedOutPostsPerDayFn(postsPerDay: number) {
+  return signedOutPostsFn({ data: { postsPerDay } })
 }
 
 const addReaderFn = createServerFn({ method: "POST" })

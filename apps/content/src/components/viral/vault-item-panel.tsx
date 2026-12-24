@@ -222,7 +222,7 @@ export function VaultItemPanel({
           )}
 
           {/* Everything under the player is a card, as on the project page (Tyler, 4 Nov 2026: "all these should be in cards"). */}
-          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] content-start gap-3.75", PANEL_GUTTER, item.kind !== "video" && "pt-3.75")}>
+          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] content-start", PANEL_GUTTER, item.kind !== "video" && "pt-3.75")}>
           <PanelCard icon={<LightbulbIcon />} storageId="viral-vault-idea" title="Idea">
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <TagField id={`vault-tags-${item.id}`} value={item.tags} known={tags} onChange={(next) => update({ tags: next })} />

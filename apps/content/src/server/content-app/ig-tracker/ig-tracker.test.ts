@@ -25,6 +25,7 @@ const { addIgReader, listIgReaders, pickIgReader, saveIgTrackerPostsPerDay } = a
 const { queueVideoComments } = await import("@/server/viral/comments")
 const tallies = await import("./tallies")
 const { igTrackerTick } = await import("./schedule")
+const { saveSignedOutPostsPerDay } = await import("./signed-out-way")
 
 const readerTarget = { host: "127.0.0.1", port: 7910, token: "reader-key" }
 const NOW_SECONDS = Math.floor(Date.now() / 1000)
@@ -87,6 +88,8 @@ describe("IG Account Tracker", () => {
     db = made.db
     setDbForTests(db)
     userId = (await insertUser(db, { role: "admin" })).id
+    // These are about the reading accounts, so reading with no account is off; `signed-out.test.ts` has those reads.
+    await saveSignedOutPostsPerDay(userId, 0, db)
     readerProfileId = await createProfile(userId, { name: "Spare reader" }, db)
     vi.mocked(session.ensureSession).mockImplementation(async (_user, id) => ({ id: `session-${id}`, profileId: id, target: readerTarget }) as never)
     vi.mocked(calls.igQuickState).mockResolvedValue({ checked: true, handle: "spare.reader", blocked: false, reason: "" })

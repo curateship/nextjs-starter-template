@@ -7,7 +7,7 @@ import type { CommandTarget } from "@/server/browser/command"
 import type { IgAccountAnswer, IgAccountPost } from "@/server/content-app/ig-research/calls"
 import { clearRead, FAILED_WAIT_MS, writeIgRead } from "@/server/content-app/ig-tracker/read"
 import { nextRead } from "@/server/content-app/ig-tracker/schedule"
-import { queueIgRead } from "@/server/content-app/ig-tracker/tallies"
+import { queueIgRead, WORKER_MARK } from "@/server/content-app/ig-tracker/tallies"
 import { contentIgTallies, contentIgTallyPosts, type ContentIgTallyRow } from "@/server/content-app/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { queueJob } from "@/server/social/jobs"
@@ -41,9 +41,6 @@ import { backgroundReadsEnabled } from "@/server/viral/watch-switch"
 
 /** What runs yt-dlp: the real program, or saved output in the tests. */
 export type TiktokYtDlp = (args: string[]) => Promise<string>
-
-/** The worker's own mark on a tally it is reading, in place of a job id, kept to a job id's 36 letters. */
-const WORKER_MARK = "w:"
 
 /** A worker read that never finished (the worker restarted) lets go of its tally after this. */
 const STUCK_MS = 15 * 60 * 1000

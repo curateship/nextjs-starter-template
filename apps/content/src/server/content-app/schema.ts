@@ -251,6 +251,16 @@ export const contentIgSettings = pgTable("content_ig_settings", {
   postsPerDay: integer("posts_per_day").notNull().default(200),
   /** IG Account Tracker's share of each reading account's day (`drizzle/0271`; Tyler, 1 Dec 2026: "Tracker gets its own number"). */
   trackerPostsPerDay: integer("tracker_posts_per_day").notNull().default(100),
+  /**
+   * IG Account Tracker's reads with no account (`drizzle/0322`; Tyler, 24 Dec 2026): the proxy they go out through
+   * ('auto' until one is picked, 'none', or a proxy's id), the most pages a day, today's count, and when Instagram may
+   * be asked again after it refused.
+   */
+  signedOutProxy: varchar("signed_out_proxy", { length: 36 }).notNull().default("auto"),
+  signedOutPostsPerDay: integer("signed_out_posts_per_day").notNull().default(500),
+  signedOutViews: integer("signed_out_views").notNull().default(0),
+  signedOutViewsOn: date("signed_out_views_on"),
+  signedOutPausedUntil: timestamp("signed_out_paused_until", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 })
 
@@ -300,7 +310,14 @@ export const contentIgTallies = pgTable(
     /** Where reading the older posts got to (Part 3), and whether the oldest is read. */
     fillCursor: text("fill_cursor"),
     fillDone: boolean("fill_done").notNull().default(false),
-    /** The read waiting on, or running in, a reading account's browser, and what it is. */
+    /** The same place for reads with no account, whose page keys mean nothing to a reading account (`drizzle/0322`). */
+    signedOutCursor: text("signed_out_cursor"),
+    /** Instagram shows this account's posts to nobody signed out, so a reading account reads it until then. */
+    hiddenUntil: timestamp("hidden_until", { withTimezone: true }),
+    /**
+     * What the read under way is, and who has it: a reading account's job, or the worker's own mark on a read with no
+     * account. A kind with no id waits for the worker.
+     */
     readJobId: varchar("read_job_id", { length: 36 }),
     readKind: varchar("read_kind", { length: 10 }).$type<IgReadKind>(),
     readError: text("read_error"),

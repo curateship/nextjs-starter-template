@@ -64,8 +64,9 @@ apps' docs, listed below under the app each came from. Where one of them says
   and their 200 posts a day, the daily re-check, the sample, and what went.
 - [ig-account-tracker.md](ig-account-tracker.md) — IG Account Tracker, the
   third tool: YT Channel Tracker for Instagram with no money, counting an
-  account's reels, carousels and photos. Opens on the same Projects table. Covers reading the whole account
-  over days out of the tracker's own share of the reading accounts, and the
+  account's reels, carousels and photos. Opens on the same Projects table. Covers reading with no
+  Instagram account through a proxy, 500 posts a day, when a reading account
+  steps in, reading the whole account over days, and the
   Rating by engagement. Also the 24 picks: follower growth and forecast,
   outliers and their bell, sounds, paid partnerships, daily checks, plays run
   by run, formats, and the top 5 to Vault.
