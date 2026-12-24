@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { EMOJI_DRAWINGS_MAX, loadEmojiDrawings } from "@/lib/api/video/emoji-drawings"
+import { useEmojiPictures } from "@/components/video-editor/emoji-pictures"
 import { EMOJI_SLOT_STYLE, hasEmoji, splitEmoji } from "@/lib/video/emoji-words"
 
 /**
@@ -8,42 +8,6 @@ import { EMOJI_SLOT_STYLE, hasEmoji, splitEmoji } from "@/lib/video/emoji-words"
  * (`workspace/docs/stickers.md`, "Emoji inside words"). The video preview, the
  * carousel canvas and the Thumbnail board all draw words through this.
  */
-
-/** Pictures read so far, for the whole page. Null is an emoji the export has no picture for. */
-let drawings: ReadonlyMap<string, string | null> = new Map()
-/** Emoji asked for, so each is asked for once. One whose read failed is taken off, for the next words to ask again. */
-const asked = new Set<string>()
-let queue: string[] = []
-const listeners = new Set<() => void>()
-
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-async function readQueue() {
-  const batch = queue.slice(0, EMOJI_DRAWINGS_MAX)
-  queue = queue.slice(EMOJI_DRAWINGS_MAX)
-  if (queue.length) void readQueue()
-  try {
-    drawings = new Map([...drawings, ...Object.entries(await loadEmojiDrawings(batch))])
-    listeners.forEach((listener) => listener())
-  } catch {
-    // The browser's own emoji stays in the square meanwhile.
-    for (const emoji of batch) asked.delete(emoji)
-  }
-}
-
-function ask(emoji: string[]) {
-  const wanted = [...new Set(emoji)].filter((each) => !asked.has(each))
-  if (!wanted.length) return
-  for (const each of wanted) asked.add(each)
-  // Every layer drawn in the same moment shares one read.
-  if (!queue.length) queueMicrotask(() => void readQueue())
-  queue.push(...wanted)
-}
 
 export function EmojiWords({
   text,
@@ -60,9 +24,8 @@ export function EmojiWords({
 }
 
 function Drawn({ text, hidden, shadow }: { text: string; hidden: boolean; shadow?: string }) {
-  const pictures = React.useSyncExternalStore(subscribe, () => drawings, () => drawings)
+  const pictures = useEmojiPictures(text)
   const parts = React.useMemo(() => splitEmoji(text), [text])
-  React.useEffect(() => ask(parts.flatMap((part) => (part.emoji ? [part.text] : []))), [parts])
 
   return parts.map((part, index) => {
     if (!part.emoji) return part.text

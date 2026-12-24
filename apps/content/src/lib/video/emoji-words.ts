@@ -39,6 +39,13 @@ export function widthWithEmoji(text: string, fontSize: number, measure: (letters
   return splitEmoji(text).reduce((width, part) => width + (part.emoji ? EMOJI_SIZE_EM * fontSize : measure(part.text)), 0)
 }
 
+/** An emoji's picture in an SVG, its square's left edge at `x` in a line of words standing on `baseline`. */
+export function emojiImage(href: string, x: number, baseline: number, fontSize: number) {
+  const side = EMOJI_SIZE_EM * fontSize
+  const top = baseline - side + EMOJI_DROP_EM * fontSize
+  return `<image x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${side.toFixed(2)}" height="${side.toFixed(2)}" href="${href}"/>`
+}
+
 /**
  * The square an emoji takes on the page. The margins take back all of its
  * height, so a line with an emoji is exactly as tall as one without, as in the

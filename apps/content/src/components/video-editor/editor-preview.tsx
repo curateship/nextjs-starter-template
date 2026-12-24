@@ -119,6 +119,7 @@ import { rollInRate } from "@/lib/video/roll-in"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
 import { isRoughCopyUrl, isSmoothCopyUrl } from "@/lib/video/rough-copy"
 import { useSmoothSwap } from "@/components/video-editor/use-smooth-swap"
+import { PAGE_SOCIAL_PEN, useEmojiPictures } from "@/components/video-editor/emoji-pictures"
 import { EmojiWords } from "@/components/video-editor/emoji-words"
 import { hasEmoji } from "@/lib/video/emoji-words"
 import type { SmoothCopies } from "@/lib/video/smooth-swap"
@@ -886,6 +887,13 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
     playerRefs: videoRefs,
     clock,
   })
+  // Social stickers are drawn by the frame loop, so it draws again once their emoji have been read.
+  const socialWords = React.useMemo(
+    () => allClips.flatMap((clip) => (isSocialClip(clip) ? [clip.socialName, clip.text] : [])).join(" "),
+    [allClips]
+  )
+  const socialEmoji = useEmojiPictures(socialWords)
+  React.useLayoutEffect(() => syncFrameRef.current(), [socialEmoji])
   // A bar switched on while paused is filled to the playhead at once.
   React.useLayoutEffect(() => syncFrameRef.current(), [progressBar])
   // The picked clip, for the frame loop: a shape being placed shows whole.
@@ -1136,7 +1144,8 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
                 clip,
                 shapeFrame,
                 socialPreviewMs(intoMs, playing, clipId === selectedRef.current),
-                clip.pictureUrl ?? null
+                clip.pictureUrl ?? null,
+                PAGE_SOCIAL_PEN
               )
             : isTimerClip(clip)
               ? timerPreviewMarkup(clip, shapeFrame, intoMs)

@@ -9,16 +9,24 @@ import {
   socialNaturalSize,
   socialPreviewMs,
   SOCIAL_PLACING_MS,
-  socialStickerMarkup,
+  socialStickerMarkup as markupWith,
   subscribeCursor,
   SUBSCRIBE_PRESS_MS,
   wrapSocialText,
   type SocialClip,
+  type SocialPen,
 } from "@/lib/video/social-stickers"
 import { shapePathsMarkup } from "@/lib/video/shapes"
 import { clipSchema } from "@/lib/video/timeline-schema"
 
 const TALL = { width: 1080, height: 1920 }
+
+/** A letter is half its size wide, and every emoji has a picture but the flag, still being read, and the ghost, which has none. */
+const PEN: SocialPen = {
+  measure: (letters, fontSize) => (letters.length * fontSize) / 2,
+  emoji: (emoji) => (emoji === "🇨🇦" ? undefined : emoji === "👻" ? null : `data:${emoji}`),
+}
+const socialStickerMarkup = (clip: SocialClip, frame: typeof TALL, atMs: number, picture: string | null) => markupWith(clip, frame, atMs, picture, PEN)
 
 function sticker(fields: Partial<SocialClip>): SocialClip {
   return {
@@ -121,6 +129,39 @@ describe("drawing one", () => {
     expect(new Set(looks).size).toBe(3)
     expect(looks[0]).toContain("Reply to")
     expect(looks[2]).toContain("#0f0f0f")
+  })
+})
+
+describe("emoji in a sticker's words", () => {
+  const drawn = (fields: Partial<SocialClip>) => socialStickerMarkup(sticker(fields), TALL, 1000, null)
+
+  it("draws one as a picture in its square, with the letters either side placed round it", () => {
+    // 34 pixel letters from 112: "Hi " is 51 wide and the square 40.8, then a space of 17.
+    const markup = drawn({ text: "Hi 🔥 there" })
+    expect(markup).toContain('<image x="163.00"')
+    expect(markup).toContain('width="40.80" height="40.80" href="data:🔥"/>')
+    expect(markup).toMatch(/<text x="220\.8"[^>]*>there<\/text>/)
+  })
+
+  it("keeps centred words centred", () => {
+    // 38 pixel letters: a square of 45.6 and " me" of 57, round 290.
+    expect(drawn({ shape: "link-in-bio", text: "🔥 me" })).toContain('<image x="238.70"')
+  })
+
+  it("shows the browser's own while the picture is read, and a gap when there is none", () => {
+    expect(drawn({ text: "Hi 🇨🇦" })).toContain(">🇨🇦</text>")
+    expect(drawn({ text: "Hi 👻" })).not.toContain("👻")
+  })
+
+  it("puts an emoji that starts the name on the round picture, whole", () => {
+    expect(drawn({ socialName: "👍🏽 Sam" }).match(/data:👍🏽/g)).toHaveLength(2)
+  })
+
+  it("never cuts one in two, at the end of a line or at the most characters", () => {
+    const family = "👨‍👩‍👧"
+    expect(wrapSocialText(family.repeat(5), 20, 110, 5)).toEqual([family.repeat(4), family])
+    expect(wrapSocialText(`${"x".repeat(9)}${family}`, 20, 110, 5)).toEqual(["x".repeat(9), family])
+    expect(drawn({ text: `${"x".repeat(197)}${family}` })).not.toMatch(/\u{200D}|data:/u)
   })
 })
 

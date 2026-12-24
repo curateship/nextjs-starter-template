@@ -71,8 +71,8 @@ list and places a sticker as a layer (see
 
 ## Emoji inside words
 
-An emoji typed inside a text clip's words, a carousel's or a thumbnail's is
-drawn as a small picture, in the editor and in the export alike. Before
+An emoji typed inside a text clip's words, a carousel's, a thumbnail's or a
+social sticker's ([social-stickers.md](social-stickers.md)) is drawn as a small picture, in the editor and in the export alike. Before
 23 Dec 2026 the export drew each one as a white "NO GLYPH" box.
 
 - **Two open sets:** Google's Noto Emoji for everything but flags, and
@@ -110,7 +110,7 @@ drawn as a small picture, in the editor and in the export alike. Before
 - **The code:** which characters are emoji and the size of their square,
   `src/lib/video/emoji-words.ts`; the pictures,
   `src/server/video/emoji-drawings.ts`; the page's side,
-  `src/components/video-editor/emoji-words.tsx`.
+  `emoji-words.tsx` and `emoji-pictures.ts` in `src/components/video-editor/`.
 
 ## When a picture sticker's file is deleted
 
@@ -126,10 +126,6 @@ drawn as a small picture, in the editor and in the export alike. Before
 
 ## Known limits
 
-- **An emoji in a social sticker's words does not export.** A comment reply, a
-  Subscribe button's name and a link tag are drawn on their own
-  ([social-stickers.md](social-stickers.md)), so a 🔥 in one shows in the
-  editor and comes out as a white "NO GLYPH" box.
 - **The play button covers the middle of the preview.** While paused, a 60px
   play button sits over the centre of the frame, which is exactly where a new
   sticker lands. The sticker is there, blurred underneath the button. Grab it

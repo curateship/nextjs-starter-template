@@ -94,6 +94,7 @@ import {
   isSocialClip,
   socialExportWindows,
   socialStickerSvg,
+  type SocialPen,
 } from "@/lib/video/social-stickers"
 import { loadSocialPictures } from "@/server/video/social-pictures"
 import { clipLook, lookCube, type FilmLookId } from "@/lib/video/film-looks"
@@ -156,7 +157,7 @@ import {
   requireStockSoundFile,
   STOCK_SOUND_MISSING_MESSAGE,
 } from "@/server/video/stock-sound-files"
-import { emojiSvgPart } from "@/server/video/emoji-drawings"
+import { emojiDrawing, emojiSvgPart } from "@/server/video/emoji-drawings"
 import {
   FONT_MISSING_MESSAGE,
   requireTextFontFiles,
@@ -1509,7 +1510,7 @@ async function buildFfmpegCommand(options: {
           await writeFile(
             file,
             social
-              ? renderWordsPng(socialStickerSvg(clip, size, window.atMs, picture))
+              ? renderWordsPng(socialStickerSvg(clip, size, window.atMs, picture, SOCIAL_PEN))
               : renderSvgPng(shapeSvg(clip, size, window.progress))
           )
         }
@@ -1990,6 +1991,12 @@ function renderTextLayerPng(
   })
     .render()
     .asPng()
+}
+
+/** The export's own measure and pictures, for a social sticker's words with an emoji in them. */
+const SOCIAL_PEN: SocialPen = {
+  measure: (letters, fontSize) => measureAdvance(letters, requireTextFont("inter"), fontSize, 0),
+  emoji: emojiDrawing,
 }
 
 /** A whole drawing with words in it, such as a social sticker, as a PNG. */

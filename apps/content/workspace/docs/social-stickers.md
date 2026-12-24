@@ -93,9 +93,11 @@ a new sticker lands with the playhead on its first frame, so letting go of it
 used to make it jump bigger (Tyler, 20 Dec 2026: "keep expanding if I
 unselect it"). The arrival plays when the video plays (`socialPreviewMs`).
 
-**Emoji in a social sticker's words do not export yet.** They come out as a
-white "NO GLYPH" box, because the fix for a text clip's words
-([stickers.md](stickers.md), "Emoji inside words") does not reach these.
+**Emoji** in a comment, a name or a link tag are drawn as pictures from the open
+sets a text clip uses, the same in the preview and the export
+([stickers.md](stickers.md), "Emoji inside words"). A name that starts with an
+emoji shows it on the round picture. A long comment is never cut in the middle
+of one.
 
 ## Where it lives
 

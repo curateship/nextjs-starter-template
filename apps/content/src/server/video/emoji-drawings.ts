@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
 
-import { EMOJI_DROP_EM, EMOJI_SIZE_EM } from "@/lib/video/emoji-words"
+import { emojiImage } from "@/lib/video/emoji-words"
 
 /**
  * The picture for each emoji inside words (`workspace/docs/stickers.md`), from
@@ -94,8 +94,5 @@ export function emojiDrawing(emoji: string): string | null {
 /** An emoji in an export's drawing, its left edge at `x` in a line of words standing on `baseline`. */
 export function emojiSvgPart(emoji: string, x: number, baseline: number, fontSize: number) {
   const href = emojiDrawing(emoji)
-  if (!href) return ""
-  const side = EMOJI_SIZE_EM * fontSize
-  const top = baseline - side + EMOJI_DROP_EM * fontSize
-  return `<image x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${side.toFixed(2)}" height="${side.toFixed(2)}" href="${href}"/>`
+  return href ? emojiImage(href, x, baseline, fontSize) : ""
 }
