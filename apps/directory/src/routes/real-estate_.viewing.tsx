@@ -1,5 +1,6 @@
 import * as React from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { Loader2Icon } from "lucide-react"
 
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
@@ -58,6 +59,7 @@ function ViewingRoute() {
               <p>You booked {link.when}. Cancelling tells whoever posted the property, and the time opens up again.</p>
               <div>
                 <Button type="button" disabled={busy} onClick={() => void run(cancel)}>
+                  {busy ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
                   Cancel this viewing
                 </Button>
               </div>

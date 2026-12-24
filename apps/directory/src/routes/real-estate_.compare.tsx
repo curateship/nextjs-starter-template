@@ -65,6 +65,8 @@ function CompareRoute() {
     () => false
   )
   const asked = list.ids.join(",")
+  /** Bumped by Try again, so the same properties are read once more. */
+  const [attempt, setAttempt] = React.useState(0)
   const [read, setRead] = React.useState<{ asked: string; properties: ComparedRealEstate[]; failed: boolean } | null>(null)
 
   React.useEffect(() => {
@@ -85,7 +87,7 @@ function CompareRoute() {
     return () => {
       current = false
     }
-  }, [asked])
+  }, [asked, attempt])
 
   // What was read last, in the order ticked. Taking one off needs no new read.
   const properties = list.ids.flatMap((id) => read?.properties.find((property) => property.id === id) ?? [])
@@ -109,7 +111,20 @@ function CompareRoute() {
       {waiting ? (
         <LoadingRow label="Reading the properties you ticked" />
       ) : read?.failed && !properties.length ? (
-        <Note>The properties could not be read. Reload the page to try again.</Note>
+        <Note>
+          The properties could not be read.
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setRead(null)
+              setAttempt((count) => count + 1)
+            }}
+          >
+            Try again
+          </Button>
+        </Note>
       ) : properties.length ? (
         <>
           <div className="flex w-full flex-wrap items-center justify-between gap-2">

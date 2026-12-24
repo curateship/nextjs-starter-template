@@ -1,6 +1,7 @@
 import type * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
+import { OverviewFigure } from "@/components/directory/overview-figure"
 import { WidgetCard } from "@/components/shared/widgets/widget-card"
 import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
 import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
@@ -21,10 +22,13 @@ import { useLoad } from "@/lib/hooks/use-load"
  * the shell's grid, straight on the dashboard beside the left page, as the
  * Events dashboard's Overview is. Three figures (waiting, applications this
  * week, open) and two lists (closing this week, most applied). A row opens
- * its job.
+ * its job, and a figure opens the list it counts.
  */
 export function JobsOverview({ layout, onChange }: { layout: WidgetLayout; onChange: (layout: WidgetLayout) => void }) {
   const read = useLoad(loadJobsOverview, getJobsDashboardErrorMessage, { remember: "directory-jobs-overview" })
+
+  const navigate = useNavigate()
+  const openList = (search: { tab?: "waiting"; section?: "applications" }) => void navigate({ to: "/admin/jobs", search })
 
   const draw = (id: JobsWidgetId) => {
     if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
@@ -33,24 +37,26 @@ export function JobsOverview({ layout, onChange }: { layout: WidgetLayout; onCha
     switch (id) {
       case "waiting-jobs":
         return (
-          <Figure
+          <OverviewFigure
             value={data.waiting}
             line={
               data.oldestWaiting
                 ? `Jobs and changes to answer. The oldest: ${waitedText(data.oldestWaiting).toLowerCase()}.`
                 : "Jobs and changes to answer"
             }
+            onPress={() => openList({ tab: "waiting" })}
           />
         )
       case "applications-this-week":
         return (
-          <Figure
+          <OverviewFigure
             value={data.applicationsThisWeek}
             line={`In the last seven days. ${data.applicationsWeekBefore.toLocaleString()} in the seven before.`}
+            onPress={() => openList({ section: "applications" })}
           />
         )
       case "open-jobs":
-        return <Figure value={data.open} line="Jobs on the Jobs page now" />
+        return <OverviewFigure value={data.open} line="Jobs on the Jobs page now" onPress={() => openList({})} />
       case "closing-this-week":
         return (
           <JobRows
@@ -100,15 +106,6 @@ function Scroll({ children }: { children: React.ReactNode }) {
 
 function Quiet({ children }: { children: React.ReactNode }) {
   return <p className="p-3 text-sm text-muted-foreground">{children}</p>
-}
-
-function Figure({ value, line }: { value: number; line: string }) {
-  return (
-    <div className="grid gap-1 p-3">
-      <span className="text-3xl font-semibold tabular-nums">{value.toLocaleString()}</span>
-      <span className="text-sm text-muted-foreground">{line}</span>
-    </div>
-  )
 }
 
 function Row({ title, line, value, onPress }: { title: string; line?: string; value?: string; onPress: () => void }) {

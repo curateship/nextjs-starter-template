@@ -20,7 +20,6 @@ import {
   SunIcon,
   Trash2Icon,
   TypeIcon,
-  UserRoundIcon,
   UsersIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -38,6 +37,7 @@ import {
   useAutoSave,
   type MenuAction,
 } from "@/components/directory/listings-dashboard/section-parts"
+import { PostedByLine } from "@/components/directory/posted-by-line"
 import {
   PropertyBoxRow,
   PropertyButton,
@@ -114,9 +114,7 @@ import {
   startText,
 } from "@/lib/jobs/job-fields"
 import { jobDifferences } from "@/lib/jobs/job-lines"
-import { focusRing } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { cn } from "@/lib/utils"
 
 const NONE = "none"
 
@@ -277,28 +275,6 @@ const CHANGE_ICONS: Record<string, React.ReactNode> = {
   "Open now": <InfoIcon />,
   "Uses AI to screen": <BotIcon />,
   Description: <FileTextIcon />,
-}
-
-/** Who sent a job or a change: their name, and their email to write back to (Part 1 of polish/16). */
-function PostedByLine({ postedBy }: { postedBy: JobForAdmin["postedBy"] }) {
-  if (!postedBy) return null
-  return (
-    <PropertyFact
-      icon={<UserRoundIcon />}
-      label="Posted by"
-      value={
-        <span className="grid min-w-0">
-          {postedBy.name ? <span>{postedBy.name}</span> : null}
-          <a
-            href={`mailto:${postedBy.email}`}
-            className={cn("w-fit rounded-sm underline underline-offset-2 hover:text-foreground", postedBy.name && "text-muted-foreground", focusRing)}
-          >
-            {postedBy.email}
-          </a>
-        </span>
-      }
-    />
-  )
 }
 
 /** An owner's change to a live job: who sent it, then only the lines it would move. */

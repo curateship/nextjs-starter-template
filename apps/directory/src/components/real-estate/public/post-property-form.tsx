@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 import { ImagePlusIcon, Loader2Icon, XIcon } from "lucide-react"
 
 import { RealEstateTextField, RealEstateTick } from "@/components/real-estate/real-estate-form-fields"
@@ -7,9 +7,16 @@ import { PosterCard, RealEstatePosterCards } from "@/components/real-estate/real
 import { HumanCheck, type HumanCheckHandle } from "@/components/shell/human-check"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { getPostPropertyErrorMessage, postProperty, type PostPropertyForm as FormInfo } from "@/lib/api/real-estate/posting"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import {
+  getPostPropertyErrorMessage,
+  postProperty,
+  resendPropertyConfirm,
+  type PostPropertyForm as FormInfo,
+} from "@/lib/api/real-estate/posting"
 import { formCustomValues } from "@/lib/directory/custom-fields"
-import { looksLikeEmail } from "@/lib/directory/submission-fields"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { keepPickedFiles } from "@/lib/real-estate/picked-files"
 import {
   CONFIRM_DAYS,
   POST_PHOTO_TYPES,
@@ -17,12 +24,11 @@ import {
   POST_TRAP,
   postPhotoProblem,
 } from "@/lib/real-estate/post-a-property"
-import { readRealEstateDraft, realEstateDraft, type RealEstateDraft } from "@/lib/real-estate/real-estate-draft"
+import { firstOwnerBox, ownerFormProblems, readPosterDraft } from "@/lib/real-estate/poster-problems"
+import { realEstateDraft, type RealEstateDraft } from "@/lib/real-estate/real-estate-draft"
 import {
   DEALS,
   emptyRealEstateDetails,
-  OWNER_TICK_MISSING,
-  publishProblem,
   REAL_ESTATE_EMAIL_MAX,
   REAL_ESTATE_POSTER_NAME_MAX,
 } from "@/lib/real-estate/real-estate-fields"
@@ -41,10 +47,11 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
  */
 export function PostPropertyForm({ form }: { form: FormInfo }) {
   const deals = DEALS.filter((deal) => form.terms[deal].kind === "pays")
-  const [draft, setDraft] = React.useState<RealEstateDraft>(() => ({
+  const [start] = React.useState<RealEstateDraft>(() => ({
     ...realEstateDraft({ ...emptyRealEstateDetails(), deal: deals[0] ?? "sale" }),
     customValues: formCustomValues(form.sections, {}),
   }))
+  const [draft, setDraft] = React.useState(start)
   const [name, setName] = React.useState("")
   const [email, setEmail] = React.useState("")
   const [owns, setOwns] = React.useState(false)
@@ -53,35 +60,32 @@ export function PostPropertyForm({ form }: { form: FormInfo }) {
   const [tried, setTried] = React.useState(false)
   const [sending, setSending] = React.useState(false)
   const [sentTo, setSentTo] = React.useState<string | null>(null)
+  const [leaving, setLeaving] = React.useState(false)
+  const navigate = useNavigate()
   const humanCheck = React.useRef<HumanCheckHandle>(null)
 
   const update = (patch: Partial<RealEstateDraft>) => setDraft((current) => ({ ...current, ...patch }))
-  const typed = readRealEstateDraft(draft)
+  const problems = ownerFormProblems(draft, { name, email, owns, tried })
+  const dirty = photos.length > 0 || owns || Boolean(name || email) || JSON.stringify(draft) !== JSON.stringify(start)
+  const leave = () => void navigate({ to: "/real-estate", search: {} })
 
   async function send() {
     dismissErrorToast()
     setTried(true)
-    // The first thing that is wrong, in the order the page shows its boxes.
-    const problem = !typed.details
-      ? typed.problem
-      : (publishProblem({ ...typed.details, enquiryEmail: looksLikeEmail(email) ? email : "poster@example.com" }) ??
-        (!name.trim()
-          ? "Add your name, so the admin knows who sent this."
-          : !looksLikeEmail(email)
-            ? "Add your email. We send you a link to confirm it."
-            : !owns
-              ? OWNER_TICK_MISSING
-              : null))
-    if (problem || !typed.details) {
-      showErrorToast(problem ?? "")
+    // The reason is under the box, so the cursor goes there rather than a toast.
+    const wrong = firstOwnerBox(ownerFormProblems(draft, { name, email, owns, tried: true }))
+    if (wrong) {
+      document.getElementById(`post-property-${wrong}`)?.focus()
       return
     }
+    const { details } = readPosterDraft(draft, false)
+    if (!details) return
     setSending(true)
     try {
       const token = form.humanCheckSiteKey ? await humanCheck.current?.getToken() : undefined
       if (form.humanCheckSiteKey && !token) throw new Error("HUMAN_CHECK_FAILED")
       const answer = await postProperty({
-        details: typed.details,
+        details,
         posterName: name,
         posterEmail: email,
         owns,
@@ -104,26 +108,7 @@ export function PostPropertyForm({ form }: { form: FormInfo }) {
     }
   }
 
-  if (sentTo !== null) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle as="h2">Check your email</CardTitle>
-          <CardDescription>
-            We sent a link to {sentTo}. Open it to confirm your address, and {draft.title.trim()} goes to{" "}
-            {form.siteName}'s admin, who reads each property before it goes up. The link works for {CONFIRM_DAYS} days.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button asChild variant="outline">
-            <Link to="/real-estate" search={{}}>
-              Back to Real estate
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
-    )
-  }
+  if (sentTo !== null) return <CheckYourEmail email={sentTo} title={draft.title.trim()} siteName={form.siteName} />
 
   return (
     <form
@@ -157,8 +142,7 @@ export function PostPropertyForm({ form }: { form: FormInfo }) {
         neighbourhoods={form.neighbourhoods}
         sections={form.sections}
         disabled={sending}
-        tried={tried}
-        problem={typed.details ? null : { field: typed.field, words: typed.problem }}
+        problems={problems}
         deals={deals}
         photos={form.photosAllowed ? <PhotoFiles photos={photos} disabled={sending} onChange={setPhotos} /> : null}
       >
@@ -169,7 +153,7 @@ export function PostPropertyForm({ form }: { form: FormInfo }) {
             hint="It shows on the property's page as who listed it."
             maxLength={REAL_ESTATE_POSTER_NAME_MAX}
             value={name}
-            problem={tried && !name.trim() ? "Add your name." : undefined}
+            problem={problems.name}
             disabled={sending}
             onChange={setName}
           />
@@ -181,7 +165,7 @@ export function PostPropertyForm({ form }: { form: FormInfo }) {
             inputMode="email"
             maxLength={REAL_ESTATE_EMAIL_MAX}
             value={email}
-            problem={tried && !looksLikeEmail(email) ? "Add your email." : undefined}
+            problem={problems.email}
             disabled={sending}
             onChange={setEmail}
           />
@@ -189,14 +173,10 @@ export function PostPropertyForm({ form }: { form: FormInfo }) {
             id="post-property-owns"
             label="I own this property, or I am its landlord."
             checked={owns}
+            problem={problems.owns}
             disabled={sending}
             onChange={setOwns}
           />
-          {tried && !owns ? (
-            <p role="status" className="text-xs text-destructive">
-              {OWNER_TICK_MISSING}
-            </p>
-          ) : null}
           <p className="text-sm text-muted-foreground">
             An agent or a brokerage claims their listing on {form.siteName} instead, and posts from My listings.
           </p>
@@ -213,13 +193,65 @@ export function PostPropertyForm({ form }: { form: FormInfo }) {
           {sending ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
           Send property
         </Button>
-        <Button asChild variant="ghost">
-          <Link to="/real-estate" search={{}}>
-            Cancel
-          </Link>
+        <Button type="button" variant="ghost" disabled={sending} onClick={() => (dirty ? setLeaving(true) : leave())}>
+          Cancel
         </Button>
       </div>
+      <ConfirmDialog
+        open={leaving}
+        onOpenChange={setLeaving}
+        title="Leave this form?"
+        description={
+          photos.length
+            ? "What you typed and the photos you picked are not kept."
+            : "What you typed is not kept."
+        }
+        confirmLabel="Leave"
+        cancelLabel="Keep editing"
+        onConfirm={leave}
+      />
     </form>
+  )
+}
+
+/**
+ * After Send: where the link went, and a way to have it sent again. Sending
+ * it again makes a new link, and the one before stops working.
+ */
+function CheckYourEmail({ email, title, siteName }: { email: string; title: string; siteName: string }) {
+  const [sentAgain, setSentAgain] = React.useState(false)
+  const [run, busy] = useAsyncAction(() => "The email could not be sent. Please try again.")
+  const resend = () =>
+    void run(async () => {
+      setSentAgain(false)
+      const answer = await resendPropertyConfirm({ email, title })
+      if (answer.sent) setSentAgain(true)
+      else showErrorToast(answer.problem)
+    })
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle as="h2">Check your email</CardTitle>
+        <CardDescription>
+          We sent a link to {email}. Open it to confirm your address, and {title} goes to {siteName}'s admin, who reads
+          each property before it goes up. The link works for {CONFIRM_DAYS} days.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" disabled={busy} onClick={resend}>
+          {busy ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
+          Send it again
+        </Button>
+        <Button asChild variant="ghost">
+          <Link to="/real-estate" search={{}}>
+            Back to Real estate
+          </Link>
+        </Button>
+        <p role="status" className="basis-full text-sm text-muted-foreground">
+          {sentAgain ? `Sent again to ${email}. Use the link in the newest email.` : null}
+        </p>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -264,17 +296,15 @@ function PhotoFiles({
         onChange={(event) => {
           const picked = [...(event.target.files ?? [])]
           event.target.value = ""
-          const wrong = picked.map((file) => postPhotoProblem(file)).find(Boolean)
-          if (wrong) {
-            showErrorToast(wrong)
-            return
-          }
-          if (picked.length > room) {
-            showErrorToast(`A property takes ${POST_PHOTOS_MAX} photos. Pick ${room === 1 ? "1 more" : `up to ${room} more`}.`)
-            return
-          }
-          dismissErrorToast()
-          onChange([...photos, ...picked])
+          const { kept, leftOut } = keepPickedFiles(
+            picked,
+            room,
+            postPhotoProblem,
+            `A property takes ${POST_PHOTOS_MAX} photos.`
+          )
+          if (leftOut) showErrorToast(leftOut)
+          else dismissErrorToast()
+          if (kept.length) onChange([...photos, ...kept])
         }}
       />
       <ul className="flex flex-wrap gap-3">

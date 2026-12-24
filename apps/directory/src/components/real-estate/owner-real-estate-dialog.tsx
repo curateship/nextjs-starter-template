@@ -36,16 +36,12 @@ import { formCustomValues } from "@/lib/directory/custom-fields"
 import { MAX_REAL_ESTATE_FLOOR_PLANS, MAX_REAL_ESTATE_GALLERY_IMAGES } from "@/lib/directory/listing-details"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
-import { readRealEstateDraft, realEstateDraft, type RealEstateDraft } from "@/lib/real-estate/real-estate-draft"
+import { realEstateDraft, type RealEstateDraft } from "@/lib/real-estate/real-estate-draft"
+import { agentFormProblems, firstAgentBox, readPosterDraft } from "@/lib/real-estate/poster-problems"
 import {
-  AGENT_CONSENT_MISSING,
   AGENT_TITLE_LABELS,
-  AGENT_TITLE_MISSING,
   AGENT_TITLES,
-  agentPublishProblem,
-  BROKERAGE_MISSING,
   emptyRealEstateDetails,
-  publishProblem,
   REAL_ESTATE_BROKERAGE_MAX,
   REAL_ESTATE_DAYS,
 } from "@/lib/real-estate/real-estate-fields"
@@ -119,19 +115,25 @@ export function OwnerRealEstateDialog({
   const form = read.data
   const live = property?.status === "active"
   const update = (patch: Partial<RealEstateDraft>) => setDraft((current) => (current ? { ...current, ...patch } : current))
-  const typed = draft ? readRealEstateDraft(draft) : null
   const building = draft?.deal === "rent" && units.length > 0
+  const problems = draft ? agentFormProblems(draft, { building, consent, tried }) : {}
 
-  const send = () =>
+  const send = () => {
+    if (!draft || !form) return
+    setTried(true)
+    // The reason is under the box, so the cursor goes there rather than a
+    // toast. Checked before the send starts, while the boxes can still take it.
+    const wrong = firstAgentBox(agentFormProblems(draft, { building, consent, tried: true }))
+    if (wrong) {
+      document.getElementById(`owner-property-${wrong}`)?.focus()
+      return
+    }
+    const read = readPosterDraft(draft, building)
+    if (!read.details) return
+    // A building's rent comes from its units, so its own box is never asked for.
+    const details = building ? { ...read.details, priceCents: Math.min(...units.map((unit) => unit.rentCents)) } : read.details
+    const sent = { details, units: draft.deal === "rent" ? units.map(({ id: _id, ...unit }) => unit) : [], consent }
     void run(async () => {
-      if (!draft || !form || !typed) return
-      setTried(true)
-      if (!typed.details) throw new Error(typed.problem)
-      // A building's rent comes from its units, so its own box is never asked for.
-      const details = building ? { ...typed.details, priceCents: Math.min(...units.map((unit) => unit.rentCents)) } : typed.details
-      const problem = publishProblem(details) ?? agentPublishProblem(details, consent)
-      if (problem) throw new Error(problem)
-      const sent = { details, units: draft.deal === "rent" ? units.map(({ id: _id, ...unit }) => unit) : [], consent }
       const result = property
         ? await sendChangeToMyProperty(property.id, sent)
         : await sendPropertyForMyListing(listing.claimId, sent)
@@ -140,6 +142,7 @@ export function OwnerRealEstateDialog({
       await router.invalidate()
       onClose()
     })
+  }
 
   const dirty = draft !== null && JSON.stringify([draft, units]) !== startedWith
   const terms = draft && form && !live ? postingTermsWords(form.terms[draft.deal], draft.deal) : ""
@@ -167,8 +170,7 @@ export function OwnerRealEstateDialog({
                     neighbourhoods={form.neighbourhoods}
                     sections={form.sections}
                     disabled={busy}
-                    tried={tried}
-                    problem={typed && !typed.details ? { field: typed.field, words: typed.problem } : null}
+                    problems={problems}
                     size="sm"
                     units={{ count: units.length, onOpen: () => setUnitsOpen(true) }}
                     photos={
@@ -204,7 +206,7 @@ export function OwnerRealEstateDialog({
                         hint="Your brokerage's registered name, as RECO has it. It shows on the property's page."
                         maxLength={REAL_ESTATE_BROKERAGE_MAX}
                         value={draft.brokerageName}
-                        problem={tried && !draft.brokerageName.trim() ? BROKERAGE_MISSING : undefined}
+                        problem={problems.brokerage}
                         disabled={busy}
                         onChange={(brokerageName) => update({ brokerageName })}
                       />
@@ -214,7 +216,7 @@ export function OwnerRealEstateDialog({
                         hint="How you are described on the property's page. Ontario allows only these."
                         value={draft.agentTitle}
                         options={AGENT_TITLES.map((title) => ({ value: title, label: AGENT_TITLE_LABELS[title] }))}
-                        problem={tried && !draft.agentTitle ? AGENT_TITLE_MISSING : undefined}
+                        problem={problems["agent-title"]}
                         disabled={busy}
                         onChange={(agentTitle) => update({ agentTitle })}
                       />
@@ -223,20 +225,16 @@ export function OwnerRealEstateDialog({
                         draft={draft}
                         update={update}
                         disabled={busy}
-                        problem={typed && !typed.details && typed.field === "email" ? typed.problem : undefined}
+                        problem={problems["enquiry-email"]}
                       />
                       <RealEstateTick
                         id="owner-property-consent"
                         label="The owner agreed in writing to this ad."
                         checked={consent}
+                        problem={problems.consent}
                         disabled={busy}
                         onChange={setConsent}
                       />
-                      {tried && !consent ? (
-                        <p role="status" className="text-xs text-destructive">
-                          {AGENT_CONSENT_MISSING}
-                        </p>
-                      ) : null}
                     </PosterCard>
                   </RealEstatePosterCards>
                   <p className="text-sm text-muted-foreground" role="status">

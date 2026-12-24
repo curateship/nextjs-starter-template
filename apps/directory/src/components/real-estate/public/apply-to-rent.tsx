@@ -2,6 +2,7 @@ import * as React from "react"
 import { Loader2Icon, PaperclipIcon } from "lucide-react"
 
 import { FieldProblem } from "@/components/directory/public/field-problem"
+import { CharacterCount } from "@/components/shared/character-count"
 import { HumanCheck, type HumanCheckHandle } from "@/components/shell/human-check"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -23,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { sendRentalApplication } from "@/lib/api/real-estate/visitor-forms"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
 import { ENQUIRY_EMAIL_MAX, ENQUIRY_NAME_MAX } from "@/lib/real-estate/enquiry-fields"
+import { keepPickedFiles } from "@/lib/real-estate/picked-files"
 import {
   getRentalApplyErrorMessage,
   RENTAL_APPLY_TRAP,
@@ -38,6 +40,7 @@ import {
   type RentalApplicationInput,
   type RentalApplicationProblems,
 } from "@/lib/real-estate/rental-application-fields"
+import { useLeftBoxes } from "@/lib/real-estate/use-left-boxes"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 const EMPTY: RentalApplicationInput = {
@@ -77,13 +80,13 @@ export function ApplyToRent({
   const [values, setValues] = React.useState(EMPTY)
   const [files, setFiles] = React.useState<File[]>([])
   const [trap, setTrap] = React.useState("")
-  const [tried, setTried] = React.useState(false)
+  const boxes = useLeftBoxes<keyof RentalApplicationProblems>()
   /** What the server said about a box, until that box is typed in again. */
   const [refused, setRefused] = React.useState<RentalApplicationProblems>({})
   const [sending, setSending] = React.useState(false)
   const humanCheck = React.useRef<HumanCheckHandle>(null)
 
-  const problems = tried ? { ...rentalApplicationProblems(values), ...refused } : {}
+  const problems = boxes.shown(rentalApplicationProblems(values), refused)
   const change = (patch: Partial<RentalApplicationInput>) => {
     setValues((was) => ({ ...was, ...patch }))
     setRefused((was) => ({ ...was, ...Object.fromEntries(Object.keys(patch).map((box) => [box, undefined])) }))
@@ -96,15 +99,25 @@ export function ApplyToRent({
     ...(name === "income"
       ? {}
       : {
+          onBlur: () => boxes.leave(name),
           "aria-invalid": Boolean(problems[name]),
           "aria-describedby": problems[name] ? `rent-${name}-problem` : undefined,
         }),
   })
   const dirty = files.length > 0 || Object.values(values).some((value) => (typeof value === "string" ? value.trim() : value))
 
+  /** The window starts empty each time it opens, as every form in a window does. */
+  const close = () => {
+    setOpen(false)
+    setValues(EMPTY)
+    setFiles([])
+    setRefused({})
+    boxes.startAgain()
+  }
+
   async function send() {
     dismissErrorToast()
-    setTried(true)
+    boxes.checkAll()
     setRefused({})
     const wrong = Object.keys(rentalApplicationProblems(values))[0]
     if (wrong) {
@@ -165,7 +178,7 @@ export function ApplyToRent({
           Start an application
         </Button>
       </CardContent>
-      <FormDialog open={open} dirty={dirty} busy={sending} onClose={() => setOpen(false)}>
+      <FormDialog open={open} dirty={dirty} busy={sending} onClose={close}>
         {(requestClose) => (
           <DialogContent variant="admin">
             <DialogHeader>
@@ -226,7 +239,16 @@ export function ApplyToRent({
                         <FieldProblem id="rent-people" problem={problems.people ?? null} />
                       </div>
                     </div>
-                    <div className="relative grid gap-2">
+                    <div
+                      className="relative grid gap-2"
+                      onBlur={(event) => {
+                        // Into the calendar and back is still this box. React sends the
+                        // calendar's own blurs here too, though it is drawn elsewhere.
+                        const to = event.relatedTarget
+                        const stays = event.currentTarget.contains(to) || to?.closest('[data-slot="popover-content"]')
+                        if (!stays) boxes.leave("moveIn")
+                      }}
+                    >
                       <FieldLabel htmlFor="rent-moveIn">The day you want to move in</FieldLabel>
                       <DatePicker
                         id="rent-moveIn"
@@ -245,16 +267,22 @@ export function ApplyToRent({
                   </CardHeader>
                   <CardContent className="grid gap-4">
                     <div className="relative grid gap-2">
-                      <FieldLabel htmlFor="rent-rentedBefore" hint="First time renting? Say so.">
-                        Where you have rented before
-                      </FieldLabel>
+                      <div className="flex items-center justify-between gap-2">
+                        <FieldLabel htmlFor="rent-rentedBefore" hint="First time renting? Say so.">
+                          Where you have rented before
+                        </FieldLabel>
+                        <CharacterCount value={values.rentedBefore} max={RENTAL_TEXT_MAX} />
+                      </div>
                       <Textarea {...box("rentedBefore")} rows={2} maxLength={RENTAL_TEXT_MAX} />
                       <FieldProblem id="rent-rentedBefore" problem={problems.rentedBefore ?? null} />
                     </div>
                     <div className="relative grid gap-2">
-                      <FieldLabel htmlFor="rent-references" hint="Somebody who can speak for you, and how to reach them.">
-                        References
-                      </FieldLabel>
+                      <div className="flex items-center justify-between gap-2">
+                        <FieldLabel htmlFor="rent-references" hint="Somebody who can speak for you, and how to reach them.">
+                          References
+                        </FieldLabel>
+                        <CharacterCount value={values.references} max={RENTAL_TEXT_MAX} />
+                      </div>
                       <Textarea {...box("references")} rows={2} maxLength={RENTAL_TEXT_MAX} />
                       <FieldProblem id="rent-references" problem={problems.references ?? null} />
                     </div>
@@ -270,7 +298,10 @@ export function ApplyToRent({
                       </Label>
                     </div>
                     <div className="grid gap-2">
-                      <FieldLabel htmlFor="rent-income">Income (optional)</FieldLabel>
+                      <div className="flex items-center justify-between gap-2">
+                        <FieldLabel htmlFor="rent-income">Income (optional)</FieldLabel>
+                        <CharacterCount value={values.income} max={RENTAL_INCOME_MAX} />
+                      </div>
                       <Input {...box("income")} maxLength={RENTAL_INCOME_MAX} />
                     </div>
                   </CardContent>
@@ -308,18 +339,23 @@ function FilesCard({ files, disabled, onChange }: { files: File[]; disabled: boo
         <input
           ref={input}
           type="file"
+          multiple
           accept={RENTAL_FILE_ACCEPT}
           className="hidden"
           tabIndex={-1}
           aria-hidden="true"
           onChange={(event) => {
-            const picked = event.target.files?.[0] ?? null
+            const picked = [...(event.target.files ?? [])]
             event.target.value = ""
-            if (!picked) return
-            const problem = rentalFileProblem(picked)
-            if (problem) return showErrorToast(problem)
-            dismissErrorToast()
-            onChange([...files, picked])
+            const { kept, leftOut } = keepPickedFiles(
+              picked,
+              RENTAL_FILES_MOST - files.length,
+              rentalFileProblem,
+              `An application takes ${RENTAL_FILES_MOST} files.`
+            )
+            if (leftOut) showErrorToast(leftOut)
+            else dismissErrorToast()
+            if (kept.length) onChange([...files, ...kept])
           }}
         />
         {files.map((file, index) => (
@@ -331,6 +367,7 @@ function FilesCard({ files, disabled, onChange }: { files: File[]; disabled: boo
               variant="ghost"
               size="sm"
               disabled={disabled}
+              aria-label={`Remove ${file.name}`}
               onClick={() => onChange(files.filter((_, each) => each !== index))}
             >
               Remove
@@ -341,7 +378,7 @@ function FilesCard({ files, disabled, onChange }: { files: File[]; disabled: boo
           <div>
             <Button type="button" variant="outline" disabled={disabled} onClick={() => input.current?.click()}>
               <PaperclipIcon aria-hidden="true" />
-              Choose a file
+              Choose files
             </Button>
           </div>
         ) : null}

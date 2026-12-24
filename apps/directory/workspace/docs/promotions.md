@@ -128,7 +128,7 @@ say when, inside those days, it is on. They came in
   start and an end. The deal window uses the
   same day-by-day editor as the listing window
   (`src/components/shared/weekday-hours-fields.tsx`), including "Copy Monday
-  to weekdays".
+  to weekdays", which shows once Monday has both its times.
 - **Every day off means all day, every day** of the deal's days. Every deal
   made before times existed is like that.
 - **Past midnight.** An end at or before the start runs into the next morning

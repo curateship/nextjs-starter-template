@@ -12,7 +12,7 @@ import {
   verifySubmission,
 } from "@/server/directory/submissions"
 import { tellAdminsAboutPostedProperty } from "@/server/real-estate/posting-site"
-import { confirmPostedRealEstate } from "@/server/real-estate/submissions"
+import { confirmPostedRealEstate, manageUrlFor } from "@/server/real-estate/submissions"
 
 /**
  * The link at the bottom of a "confirm your email" message: a submission, a
@@ -132,9 +132,12 @@ async function propertyLinkPage(token: string): Promise<Response> {
       await tellAdminsAboutPostedProperty(result)
       return page(
         "Thanks, that is confirmed",
-        `We have ${result.title}. Somebody reads each property by hand, and you will hear back by email.`,
+        `We have ${result.title}. Somebody reads each property by hand, and you will hear back by email. Your property has a private page, where you can withdraw it while it waits.`,
         200,
-        { label: "See the Real estate page", href: "/real-estate" }
+        // Their private link, on this same site. Given only as the address is
+        // proved: the confirm link stays in the inbox, and opening it again
+        // must not get round a link an admin has since replaced.
+        { label: "Open my property", href: await manageUrlFor("", result.workspaceId, result.id, db) }
       )
     case "already":
       return page("That is already confirmed", "There is nothing more to do. Your property is waiting to be read.", 200)

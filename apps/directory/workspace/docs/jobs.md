@@ -105,6 +105,8 @@ jobs are not built yet. They are Release 2 in the same task file.
 - **Every button names its job** to a screen reader ("Mark Line cook as
   filled", "Post Line cook again"), and each Stage menu in the Applicants
   window names its person. The words on screen stay short.
+- **The email link in the Applicants window** starts an email with the job and
+  the place as its subject, "Line cook at Bar Ama", as the admin's does.
 - **An owner sees applicants** only for jobs they posted, and only while their
   claim on the listing is approved. A listing's next owner never sees the last
   owner's jobs or applicants.

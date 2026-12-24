@@ -29,6 +29,9 @@ Settings → Directory → Real estate holds six answers, and each saves itself.
 - **Stripe keys decide whether a price works.** The keys are saved in Settings
   → Payments. With no keys, a listing stops at its free properties and the
   public form is off.
+- **An answer that can't be saved turns its box red,** with the reason under
+  it, until it is put right. Nothing is saved for that box until then.
+- **If the card can't be read,** it says so with Try again.
 - **Rate for the payment estimate, in percent:** the yearly rate a property
   for sale starts its monthly payment estimate from. Empty means no page shows
   an estimate (`real-estate-property-page.md`).
@@ -59,12 +62,17 @@ Settings → Directory → Real estate holds six answers, and each saves itself.
 - **What counts toward the free ones:** the listing's properties that are
   active, waiting, or approved and waiting for payment. Ended and refused ones
   do not count, and neither do the admin's own.
+- **A refused send goes to the first box that is wrong,** in the order the
+  window shows them, with the reason under each wrong box. A box with a limit
+  says how much is left.
 - **20 sends an hour** is the most one account can make.
 
 ## What an agent can do with each property
 
-- **Waiting for approval:** nothing. Its days start at the approval.
-- **Not approved:** Change opens it to fix and send again. The admin's note
+- **Waiting for approval:** Withdraw, which asks first. The property is
+  deleted and leaves the admin's Waiting tab. The pictures stay in the
+  agent's own uploads. Its days start at the approval.
+- **Not approved:** Fix opens it to put right and send again. The admin's note
   shows on the row.
 - **Approved, waiting for payment:** Pay $40 goes to Stripe's own page.
 - **Active:** Change, Mark as sold or Mark as rented, and Take it down. Also
@@ -78,6 +86,13 @@ Settings → Directory → Real estate holds six answers, and each saves itself.
 - **A change to an active property waits beside it.** The property on the site
   stays as it is until the change is approved. One change waits at a time, a
   change adds no days, and a change costs nothing.
+- **While a change waits** the row has Withdraw change in place of Change.
+  Withdrawing drops the change, and the property on the site stays as it is.
+- **Withdrawing and approving at the same moment:** one of them wins. A
+  property the admin has just answered is not deleted, and the agent is told
+  it is no longer waiting.
+- **The clicked button spins,** on its own row only. A screen reader hears
+  each button with its property's name, "Fix Garden suite on Shaw".
 - **Ended:** Post again sends a copy for approval. The ended one stays as it
   is. One that is shown as sold or rented on the site also has **Stop showing
   it as sold** or **Stop showing it as rented**.
@@ -97,6 +112,12 @@ Settings → Directory → Real estate holds six answers, and each saves itself.
   posts from My listings, so an agent's ad always carries what Ontario asks.
 - **Photos** are JPG, PNG or WebP, up to 5 MB each. The first is the main
   photo. The server checks each file really is a picture.
+- **Some pictures can't be used:** the good ones picked with them are kept, up
+  to the room there is. The message names each one left out and why.
+- **A refused send goes to the first box that is wrong,** as the agent's window
+  does. A box with a limit says how much is left.
+- **Cancel asks "Leave this form?"** once something was typed or a photo
+  picked, with Leave and Keep editing. An untouched form leaves at once.
 - **The price is said above Send property:** "For sale: $40 for 90 days, paid
   after we approve it."
 - **Enquiries go to the poster's email.** Visitors never see the address.
@@ -115,7 +136,15 @@ Settings → Directory → Real estate holds six answers, and each saves itself.
 - **If that email cannot be sent,** the form says so and the property is not
   kept, photos included. The poster sends the form again.
 - **The link works once, for 3 days.** Clicking it puts the property under
-  Waiting and emails the site's admins.
+  Waiting and emails the site's admins. The page that opens has "Open my
+  property", which goes to the private page below.
+- **"Send it again"** is on the "Check your email" card. It makes a new link
+  and emails it, and the card says "Sent again to" the address. The old link
+  stops working once the new email has gone. If that email fails, the old link
+  still works.
+- **Send it again works three times an hour** for one email address. Its
+  answer is the same whether or not a property waits for that address, so it
+  never tells a stranger who posted.
 - **Until then the property is in no list,** not even a tab of the admin's
   dashboard.
 - **A property nobody confirms is deleted** with its photos, 4 days after its
@@ -127,9 +156,12 @@ Somebody with no account looks after their property from one private page,
 `/real-estate/manage`, whose link is in each email about the property.
 
 - **What the page shows:** where the property stands and what happens next.
-- **What it can do:** Pay when the property is approved, Mark as sold or Mark
-  as rented and Take it down when it is active, Send it again when it went
-  unpaid, and Stop showing it as sold or rented once it is shown that way.
+- **What it can do:** Withdraw while the property waits for the admin, Pay
+  when it is approved, Mark as sold or Mark as rented and Take it down when it
+  is active, Send it again when it went unpaid, and Stop showing it as sold or
+  rented once it is shown that way.
+- **Withdraw asks first,** then deletes the property with its photos. The page
+  then says it is withdrawn, and the link opens nothing after that.
 - **It cannot edit the property.** A poster who needs a change takes the
   property down and sends it again, or asks the admin.
 - **The link is the key.** Anybody holding it can do the same, and the page
@@ -141,8 +173,9 @@ Somebody with no account looks after their property from one private page,
 
 ## Approving, and paying
 
-- **The admin sees who sent it.** The ⋮ shows "Posted by" with the agent's
-  account or the form poster's name and email.
+- **The admin sees who sent it.** A waiting property and a waiting change have
+  a "Posted by" line with the sender's name and an email link. The ⋮ says it
+  too, with how it came in.
 - **The same address twice:** a waiting property says so when another one on
   the site has the same address and unit, active or waiting. The note warns
   and stops nothing.
@@ -186,8 +219,9 @@ Each goes to the agent's account address or the form poster's own.
 - **It was not paid for,** after the 14 days.
 - **Your new private link.**
 - **The reminder a week before the end.**
-- **When an email cannot be sent,** the admin's dashboard says so after an
-  approval, so the admin can tell the poster.
+- **When an email cannot be sent,** the admin's dashboard says so in amber
+  after an answer, because the answer itself was saved. The admin can then
+  tell the poster.
 
 ## Inviting agents
 
@@ -240,8 +274,16 @@ Admin → Listings → Outreach can send a second invitation, to post properties
   each.
 - `src/routes/post-a-property.tsx`, `real-estate_.manage.tsx` and
   `real-estate_.paid.tsx`: the three pages.
+- `src/lib/real-estate/poster-problems.ts`: what is wrong with an agent's
+  window or the public form, in the order the boxes are drawn.
+- `src/lib/real-estate/picked-files.ts`: which picked files are kept and which
+  are named as left out. Apply to rent uses it too.
 - **Tests:** `owner-real-estate.test.ts`, `submissions.test.ts` and
-  `posting-fee.test.ts` in `src/server/real-estate/`.
+  `posting-fee.test.ts` in `src/server/real-estate/`, `poster-problems.test.ts`
+  beside its file, `verify-link.test.ts` in `src/server/directory/`,
+  `real-estate-settings-card.test.tsx` and `posters-own-pages.test.tsx` (My
+  listings and the private page) in `src/components/real-estate/`, and
+  `visitor-forms.test.tsx` in its `public/`.
 
 ## Trying it
 

@@ -60,7 +60,7 @@ function linesOf(property: WithUnits, kindName: string, areaName: string, sectio
     { label: "Furnished", text: rent ? yesNoText(property.furnished) : "" },
     { label: "Pets", text: rent ? yesNoText(property.pets) : "" },
     { label: "Rent includes", text: rent ? includesText(property.includes) : "" },
-    { label: "Rental applications", text: rent && property.applicationsOn ? "Taken on its page" : "" },
+    { label: "Apply form", text: rent && property.applicationsOn ? "On its page" : "" },
     ...sections.flatMap((section) =>
       section.fields.map((field) => {
         const value = property.customValues[section.slug]?.[field.key]

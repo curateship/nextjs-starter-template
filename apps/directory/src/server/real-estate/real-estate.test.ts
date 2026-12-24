@@ -8,6 +8,7 @@ import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cac
 import { createRealEstateKind, deleteRealEstateKind, duplicateRealEstateKind, listRealEstateKinds } from "@/server/real-estate/kinds"
 import {
   approveRealEstate,
+  changesDroppedByEnding,
   copyRealEstate,
   createRealEstate,
   deleteRealEstate,
@@ -205,6 +206,19 @@ describe("the Properties list", () => {
     const [theirs] = await listRealEstateKinds(beta.id, database)
     await expect(updateRealEstate(alpha.id, id, { kindId: theirs!.id }, database)).rejects.toThrow()
     expect(copy.id).not.toBe(kind.id)
+  })
+
+  it("counts the waiting changes that ending drops, on active properties of this site only", async () => {
+    const { database, alpha, beta } = world
+    const one = await activeProperty(world, flat())
+    const two = await activeProperty(world, house())
+    await waitingRow(world, flat({ title: "Lake flat, renovated" }), { changes: one })
+    expect(await changesDroppedByEnding(alpha.id, [one, two], database)).toBe(1)
+    expect(await changesDroppedByEnding(alpha.id, [two], database)).toBe(0)
+    expect(await changesDroppedByEnding(beta.id, [one], database)).toBe(0)
+    expect(await changesDroppedByEnding(alpha.id, [], database)).toBe(0)
+    await endRealEstate(alpha.id, [one], database)
+    expect(await changesDroppedByEnding(alpha.id, [one], database)).toBe(0)
   })
 
   it("says what a delete takes, and takes a property's change and units with it", async () => {

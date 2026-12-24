@@ -23,6 +23,7 @@ import {
   getEnquiryErrorMessage,
   type EnquiryProblems,
 } from "@/lib/real-estate/enquiry-fields"
+import { useLeftBoxes } from "@/lib/real-estate/use-left-boxes"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 const EMPTY = { name: "", email: "", message: "" }
@@ -52,14 +53,14 @@ export function AskAboutProperty({
   const [values, setValues] = React.useState(EMPTY)
   const [unitName, setUnitName] = React.useState(freeUnits[0]?.name ?? "")
   const [wantsViewing, setWantsViewing] = React.useState(false)
-  const [tried, setTried] = React.useState(false)
+  const boxes = useLeftBoxes<Box>()
   /** What the server said about a box, until that box is typed in again. */
   const [refused, setRefused] = React.useState<EnquiryProblems>({})
   const [sending, setSending] = React.useState(false)
   const humanCheck = React.useRef<HumanCheckHandle>(null)
 
   const input = { ...values, wantsViewing: offerViewing && wantsViewing, unitName }
-  const problems = tried ? { ...enquiryProblems(input), ...refused } : {}
+  const problems = boxes.shown(enquiryProblems(input), refused)
   const set = (box: Box) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { value } = event.target
     setValues((was) => ({ ...was, [box]: value }))
@@ -70,13 +71,14 @@ export function AskAboutProperty({
     value: values[name],
     disabled: sending,
     onChange: set(name),
+    onBlur: () => boxes.leave(name),
     "aria-invalid": Boolean(problems[name]),
     "aria-describedby": problems[name] ? `ask-${name}-problem` : undefined,
   })
 
   async function send() {
     dismissErrorToast()
-    setTried(true)
+    boxes.checkAll()
     setRefused({})
     const wrong = Object.keys(enquiryProblems(input))[0]
     if (wrong) {

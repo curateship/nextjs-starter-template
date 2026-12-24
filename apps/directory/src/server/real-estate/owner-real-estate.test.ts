@@ -10,6 +10,7 @@ import {
   ownerPropertiesFor,
   postOwnerRealEstateAgain,
   sendOwnerRealEstate,
+  withdrawOwnerRealEstate,
   type OwnerRealEstateSend,
 } from "@/server/real-estate/owner-real-estate"
 import { postingTermsFor } from "@/server/real-estate/posting-fee"
@@ -19,6 +20,7 @@ import {
   realEstateTabCounts,
   updateRealEstate,
 } from "@/server/real-estate/real-estate"
+import { realEstateUnits } from "@/server/real-estate/schema"
 import { readRealEstateSettings, saveRealEstateSettings } from "@/server/real-estate/settings"
 import {
   activeProperty,
@@ -246,6 +248,76 @@ describe("a change to an active property", () => {
       priceCents: 210_000,
       units: [{ name: "204" }, { name: "305", rented: true }, { name: "406" }],
     })
+  })
+})
+
+describe("withdrawing what waits", () => {
+  const withdraw = (id: string, userId = world.agent.id) => withdrawOwnerRealEstate(userId, id, world.database)
+
+  it("deletes a waiting property with its units, and only for the agent who sent it", async () => {
+    const { database, stranger } = world
+    const id = idOf(await send({ deal: "rent", title: "Quay lofts" }, [unit("204", 210_000)]))
+    expect(await withdraw(id, stranger.id)).toMatchObject({ withdrawn: false })
+    expect(await propertyRow(database, id)).toMatchObject({ status: "waiting" })
+
+    expect(await withdraw(id)).toEqual({ withdrawn: true })
+    expect(await propertyRow(database, id)).toBeUndefined()
+    expect(await database.select().from(realEstateUnits)).toHaveLength(0)
+    expect(await card()).toHaveLength(0)
+    // Clicked twice, the second finds nothing.
+    expect(await withdraw(id)).toMatchObject({ withdrawn: false })
+  })
+
+  it("drops a waiting change and leaves the active property exactly as it was", async () => {
+    const { database, agent } = world
+    const id = idOf(await send())
+    await decide(id, true)
+    const before = await propertyRow(database, id)
+    // Active with nothing waiting: there is nothing to take back, and it stays up.
+    expect(await withdraw(id)).toMatchObject({ withdrawn: false })
+
+    idOf(await changeOwnerRealEstate(agent.id, id, agentSend({ sizeSqft: 1500 }), database))
+    expect((await card())[0]).toMatchObject({ change: { status: "waiting" } })
+    expect(await withdraw(id)).toEqual({ withdrawn: true })
+    expect((await card())[0]).toMatchObject({ status: "active", change: null })
+    expect(await propertyRow(database, id)).toEqual(before)
+    // The way is clear for another one.
+    idOf(await changeOwnerRealEstate(agent.id, id, agentSend({ sizeSqft: 1600 }), database))
+  })
+
+  it("takes back nothing an admin has answered, whether approved, turned down or waiting for its payment", async () => {
+    const { database, alpha } = world
+    const refused = idOf(await send())
+    await decide(refused, false, "Add the lot size.")
+    expect(await withdraw(refused)).toMatchObject({ withdrawn: false })
+
+    await saveRealEstateSettings(alpha.id, { saleFeeCents: 4000, freeProperties: 0 }, database)
+    keys.on = true
+    const unpaid = idOf(await send({ title: "Paid house", address: "5 Other St, Toronto" }))
+    await decide(unpaid, true)
+    expect(await propertyRow(database, unpaid)).toMatchObject({ status: "unpaid" })
+    expect(await withdraw(unpaid)).toMatchObject({ withdrawn: false })
+    expect(await propertyRow(database, unpaid)).toMatchObject({ status: "unpaid" })
+  })
+
+  it("never both withdraws and approves when the two come at once", async () => {
+    const { database, agent } = world
+    for (const first of ["withdraw", "approve"]) {
+      const id = idOf(await send({ title: `House ${first}`, address: `${first} St, Toronto` }))
+      const both = [() => withdraw(id), () => decide(id, true).catch(() => null)]
+      const answers = await Promise.all((first === "withdraw" ? both : both.reverse()).map((each) => each()))
+      const [taken, decision] = first === "withdraw" ? answers : answers.reverse()
+      const row = await propertyRow(database, id)
+      expect((taken as { withdrawn: boolean }).withdrawn).toBe(decision === null)
+      expect(row?.status).toBe(decision === null ? undefined : "active")
+    }
+    // The same for a change: it is on the property, or it is gone.
+    const id = idOf(await send({ title: "Changing house", address: "9 Change St, Toronto" }))
+    await decide(id, true)
+    const change = idOf(await changeOwnerRealEstate(agent.id, id, agentSend({ title: "Changed house" }), database))
+    const [taken, decision] = await Promise.all([withdraw(id), decide(change, true).catch(() => null)])
+    expect(taken.withdrawn).toBe(decision === null)
+    expect((await propertyRow(database, id))!.title).toBe(decision === null ? "Changing house" : "Changed house")
   })
 })
 

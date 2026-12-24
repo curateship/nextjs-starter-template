@@ -19,10 +19,15 @@ Tyler's rules and what a property does.
 
 - **Overview:** widgets, no right panel. Waiting properties, Enquiries this
   week and Active properties on top, then Ending this week and Most viewed.
+  Each number is a button that opens the list it counts: Waiting, Enquiries or
+  Active.
 - **Properties:** four tabs, each with its count.
   - **Active** starts with what ends soonest.
   - **Waiting** holds properties and changes somebody sent, whoever has waited
     longest first. The date turns amber from three days.
+  - One that was approved and waits for its poster to pay is there too. It
+    reads "Waiting for payment" and "Approved Dec 2, 2026" in plain grey,
+    because it asks nothing of the admin.
   - **Ended** starts with the newest, and its Why column says Sold, Rented, Ran
     out, Taken down or Taken down by an admin.
   - **Draft** starts with the last saved.
@@ -32,6 +37,9 @@ Tyler's rules and what a property does.
     has been opened.
   - Select: Set a kind, End and Delete. Waiting offers only Delete, because
     each property is approved on its own.
+  - **End and Delete ask by name:** "Delete Quay Lofts?", or "Delete the change
+    to Quay Lofts?" for a change. Several keep their count. End also says when
+    a waiting change is dropped with the property, and counts them for several.
   - Its pill counts every row on the four tabs.
 - **Kinds:** the site's kinds of property, each a name and a colour, such as
   House or Condo. Deleting one leaves its properties with no kind, and the
@@ -49,6 +57,8 @@ Tyler's rules and what a property does.
   right panel has the answers and the files, each a download. Filter by stage.
   Select: set a stage, Delete. Not going ahead is set one person at a time,
   because it asks whether to email them.
+
+Deleting an enquiry or an application asks by the person's name.
 
 Each of the three opens narrowed to one property from that property's own
 lines, and the property's name in the right panel goes back to it. What each
@@ -115,8 +125,9 @@ where the rest is filled in.
   site's neighbourhoods and "Not said". Left as Not said, it fills itself in
   from the street address when the map knows the area. With the tick on, the
   Address line ends ", hidden from visitors" (`real-estate-finding.md`).
-- **A rental shows its extra lines:** Units, Free from, Lease, Furnished, Pets
-  and Rent includes. A sale shows none of them.
+- **A rental shows its extra lines:** Units, Free from, Lease, Furnished, Pets,
+  Rent includes and Apply form. A sale shows none of them. Apply form is On its
+  page or Off, and the Applications line further down counts who applied.
 - **Units** opens a window with a card per unit and Add a unit. Save changes
   saves the whole list at once. A building's Rent line is not typed: it reads
   from its cheapest free unit.
@@ -129,15 +140,17 @@ where the rest is filled in.
   which takes it off the Recently sold page and leaves it ended. A property from the public form also has
   "Email a new private link", which ends the links sent before
   (`real-estate-posting.md`).
-- **Posted by** names the agent's account, or the form poster's name and email
-  followed by "through Post a property".
+- **Posted by** in the ⋮ names the agent's account, or the form poster's name
+  and email followed by "through Post a property". A property or a change that
+  waits also has a Posted by line in the panel, with the email as a link.
 - **An agent's property has two more lines,** Brokerage and Agent's title. A
   property from the public form has neither.
 - **The footer** depends on where the property is:
   - **Draft:** Publish. It is refused in words until the title, price, address
     and enquiry email are there.
   - **Active:** Mark as sold or Mark as rented, and Take it down. Each asks
-    first. The first has the unticked tick "Show it as Sold on the site."
+    first, and says when a waiting change is dropped with it. The first has
+    the unticked tick "Show it as Sold on the site."
   - **Ended:** Post again, which makes a new draft.
   - **Waiting:** Don't approve, which asks for an optional note, and Approve
     and publish. A waiting property's lines are read only.
@@ -145,15 +158,18 @@ where the rest is filled in.
     for example "waiting for its poster to pay $15". It stays under Waiting
     until the payment arrives, and its lines are read only.
 - **The same address twice:** a waiting property says so when another one on
-  the site has the same address and unit. The note names the other property.
+  the site has the same address and unit. The note names the other property,
+  and the name is a link that opens it.
+- **An active property with a change waiting** says so in a note. "A change to
+  this property" is a link that opens the change under Waiting.
 - **A change to an active property** shows only the lines that differ, the old
   value struck through above the new one, with Don't approve and Approve the
   change. Approving puts the change on the live property and adds no days.
 - **A building's units are one of those lines.** Each unit reads on a line of
   its own with its rent, rooms, size and whether it is rented.
-- **After an approval the poster is emailed.** When the email cannot be sent,
-  the dashboard says "That is saved, but the email to whoever sent it did not
-  go. Tell them yourself."
+- **After an answer the poster is emailed.** When the email cannot be sent,
+  the dashboard says in amber "That is saved, but the email to whoever sent it
+  did not go. Tell them yourself."
 - **Deleting a property that is waiting for payment** closes its Stripe page
   first. One paid for in the same moment is kept and goes up.
 
@@ -170,6 +186,10 @@ where the rest is filled in.
   drawn at once when it opens. A property just moved there was missing from the
   remembered list, so its first row opened in the property's place.
   `forgetRealEstateLists` in `load-section.ts` clears them.
+- **A property opened from a link stays open past the first page.** The list
+  opens its first row when only the tab, a filter or the search changed. A
+  link that names the property to open keeps it (`useOpenFirstRow` in
+  `section-parts.tsx`).
 
 ## Trying it
 
@@ -177,4 +197,9 @@ where the rest is filled in.
    widgets count the sample properties on Eat Drink Toronto.
 2. Click Properties, then each tab.
 3. Click Quay Lofts under Active, then its Units line.
-4. Click Waiting, then Brick semi on Shaw Street, to see a change.
+4. Click Waiting, then Brick semi on Shaw Street, to see a change. Garden
+   suite on Shaw has a Posted by line; the sample change has none, because no
+   poster sent it.
+
+`real-estate-dashboard.test.tsx` beside the code clicks through the windows,
+notes and numbers above.

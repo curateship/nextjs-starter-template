@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { OpenRealEstatePage } from "@/lib/api/real-estate/public"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { pageGutter } from "@/lib/layout/shell-gutter"
-import { alertSearchOf, type RealEstateAlertSearch } from "@/lib/real-estate/real-estate-alerts"
+import { alertSearchOf, leftOutOfAlert, type RealEstateAlertSearch } from "@/lib/real-estate/real-estate-alerts"
 import { DEAL_LABELS } from "@/lib/real-estate/real-estate-fields"
 import {
   REAL_ESTATE_PUBLIC_SORT_LABELS,
@@ -136,7 +136,7 @@ export function RealEstateBrowse({
           menus={
             <>
               <RealEstateFiltersPanel deal={deal} search={search} choices={choices} fixedArea={fixedArea} onChange={change} />
-              <EmailMeNewOnes search={alertSearch} />
+              <EmailMeNewOnes search={alertSearch} leftOut={leftOutOfAlert(search)} />
               <div className="shrink-0">
                 <Select value={sort} onValueChange={(value) => change({ sort: value === "newest" ? undefined : (value as RealEstatePublicSort) })}>
                   <SelectTrigger

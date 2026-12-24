@@ -37,7 +37,10 @@ function isRealDay(day: string): boolean {
   return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === day
 }
 
+const DAY_MINUTES = 24 * 60
 const minutesOf = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5))
+const clockOf = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
 
 function clockParts(clock: string): { time: string; half: "AM" | "PM" } {
   const text = toClock(clock)
@@ -87,18 +90,47 @@ export function timeHasPassed(day: string, clock: string, wallClock: string): bo
 }
 
 function dayProblem(day: string, today: string): string | null {
-  if (!isRealDay(day)) return "Pick a day for every time."
+  if (!isRealDay(day)) return "Pick a day."
   if (day > addDays(today, DAYS_AHEAD_MOST)) return "Pick a day within the next year."
   return null
 }
 
-/** Why these open houses cannot be saved, or null. Whether one has passed is the server's to say. */
+/** What is wrong with one time, and which of its boxes to put right. */
+export type TimeProblem<Box extends string> = { box: Box; words: string }
+
+export function openHouseProblem(time: OpenHouseInput, today: string): TimeProblem<"day" | "starts" | "ends"> | null {
+  const day = dayProblem(time.day, today)
+  if (day) return { box: "day", words: day }
+  if (!CLOCK.test(time.starts)) return { box: "starts", words: "Add when it starts." }
+  if (!CLOCK.test(time.ends)) return { box: "ends", words: "Add when it ends." }
+  if (time.ends <= time.starts) return { box: "ends", words: "It has to end after it starts." }
+  return null
+}
+
+export function viewingTimeProblem(
+  time: ViewingTimeInput,
+  today: string
+): TimeProblem<"day" | "starts" | "minutes" | "places"> | null {
+  const day = dayProblem(time.day, today)
+  if (day) return { box: "day", words: day }
+  if (!CLOCK.test(time.starts)) return { box: "starts", words: "Add when it starts." }
+  if (!VIEWING_MINUTES.some((minutes) => minutes === time.minutes)) return { box: "minutes", words: "Pick how long it runs." }
+  if (minutesOf(time.starts) + time.minutes > DAY_MINUTES) return { box: "starts", words: "It has to end before midnight." }
+  if (!Number.isInteger(time.places) || time.places < 1 || time.places > VIEWING_PLACES_MOST) {
+    return { box: "places", words: `It takes from 1 to ${VIEWING_PLACES_MOST} bookings.` }
+  }
+  return null
+}
+
+/** What one time is called in its window and in a message: "Open house 2", counted from the top. */
+export const openHouseName = (index: number) => `Open house ${index + 1}`
+export const viewingTimeName = (index: number) => `Viewing time ${index + 1}`
+
+/** Why these open houses cannot be saved, naming the one at fault, or null. Whether one has passed is the server's to say. */
 export function openHousesProblem(list: readonly OpenHouseInput[], today: string): string | null {
-  for (const time of list) {
-    const problem = dayProblem(time.day, today)
-    if (problem) return problem
-    if (!CLOCK.test(time.starts) || !CLOCK.test(time.ends)) return "Give every open house a start and an end."
-    if (time.ends <= time.starts) return "An open house has to end after it starts."
+  for (const [index, time] of list.entries()) {
+    const problem = openHouseProblem(time, today)
+    if (problem) return `${openHouseName(index)}: ${problem.words}`
   }
   if (list.length > OPEN_HOUSES_MOST) {
     return `A property can have ${OPEN_HOUSES_MOST} open houses to come. Take one off to add another.`
@@ -106,17 +138,11 @@ export function openHousesProblem(list: readonly OpenHouseInput[], today: string
   return null
 }
 
-/** Why these viewing times cannot be saved, or null. */
+/** Why these viewing times cannot be saved, naming the one at fault, or null. */
 export function viewingTimesProblem(list: readonly ViewingTimeInput[], today: string): string | null {
-  for (const time of list) {
-    const problem = dayProblem(time.day, today)
-    if (problem) return problem
-    if (!CLOCK.test(time.starts)) return "Give every viewing time a start."
-    if (!VIEWING_MINUTES.some((minutes) => minutes === time.minutes)) return "Pick how long every viewing runs."
-    if (minutesOf(time.starts) + time.minutes > 24 * 60) return "A viewing has to end before midnight."
-    if (!Number.isInteger(time.places) || time.places < 1 || time.places > VIEWING_PLACES_MOST) {
-      return `A viewing time takes from 1 to ${VIEWING_PLACES_MOST} bookings.`
-    }
+  for (const [index, time] of list.entries()) {
+    const problem = viewingTimeProblem(time, today)
+    if (problem) return `${viewingTimeName(index)}: ${problem.words}`
   }
   if (list.length > VIEWING_TIMES_MOST) {
     return `A property can have ${VIEWING_TIMES_MOST} viewing times to come. Take one off to add another.`
@@ -124,8 +150,83 @@ export function viewingTimesProblem(list: readonly ViewingTimeInput[], today: st
   return null
 }
 
+/**
+ * What a new open house starts as: the last one's hours, and no day, because
+ * a second open house is usually on another day.
+ */
+export function nextOpenHouse(last: OpenHouseInput | undefined): OpenHouseInput {
+  return { day: "", starts: last?.starts || "14:00", ends: last?.ends || "16:00" }
+}
+
+/**
+ * What a new viewing time starts as: the last one's day and length, starting
+ * when that one ends. One that would run past midnight keeps the last one's
+ * start.
+ */
+export function nextViewingTime(
+  last: Pick<ViewingTime, "day" | "starts" | "minutes"> | undefined
+): Pick<ViewingTime, "day" | "starts" | "minutes"> {
+  if (!last) return { day: "", starts: "18:00", minutes: 30 }
+  if (!CLOCK.test(last.starts)) return { day: last.day, starts: "18:00", minutes: last.minutes }
+  const starts = minutesOf(last.starts) + last.minutes
+  return {
+    day: last.day,
+    starts: starts + last.minutes > DAY_MINUTES ? last.starts : clockOf(starts),
+    minutes: last.minutes,
+  }
+}
+
+/** A booked viewing time that saving would move or take away, so everybody who booked it is emailed. */
+export type TouchedViewing = { id: string; was: string; now: string | null; booked: number }
+
+/**
+ * The booked times that saving these would move or remove. One that only runs
+ * longer or takes more bookings emails nobody, so it is not here.
+ */
+export function touchedViewings(
+  before: readonly EditableViewingTime[],
+  after: readonly ViewingTimeInput[]
+): TouchedViewing[] {
+  return before.flatMap((time) => {
+    if (!time.booked) return []
+    const next = after.find((each) => each.id === time.id)
+    if (next && next.day === time.day && next.starts === time.starts) return []
+    return [{ id: time.id, was: viewingTimeText(time), now: next ? viewingTimeText(next) : null, booked: time.booked }]
+  })
+}
+
+/** How many addresses a message names before it counts the rest. */
+const NAMED_MOST = 5
+
+/**
+ * Said when times were saved but some of the people who booked could not be
+ * emailed. It names them, because a removed time takes its bookings with it
+ * and nowhere else would say who to write to.
+ */
+export function viewingsNotEmailedWords(emails: readonly string[]): string {
+  const more = emails.length - NAMED_MOST
+  const named = emails.slice(0, NAMED_MOST).join(", ")
+  return `The times are saved, but the email did not go to ${named}${more > 0 ? ` and ${more} more` : ""}. Tell ${emails.length === 1 ? "them" : "each of them"} yourself.`
+}
+
 /** A viewing time on the property's page: how many places are left decides "Book" or "Taken". */
-export type PublicViewingTime = { id: string; text: string; minutes: number; taken: boolean }
+export type PublicViewingTime = {
+  id: string
+  /** "Sat, Jan 9, 2 PM". */
+  text: string
+  /** Its two halves, "Sat, Jan 9" and "2 PM", for a list with each day written once. */
+  day: string
+  clock: string
+  minutes: number
+  taken: boolean
+}
+
+/** The times under their days, in the order they came, which is the soonest first. */
+export function viewingDays(times: readonly PublicViewingTime[]): { day: string; times: PublicViewingTime[] }[] {
+  const days = new Map<string, PublicViewingTime[]>()
+  for (const time of times) days.set(time.day, [...(days.get(time.day) ?? []), time])
+  return [...days].map(([day, onDay]) => ({ day, times: onDay }))
+}
 
 /** An open house on the property's page: its words, and its day and times for Add to calendar. */
 export type PublicOpenHouse = OpenHouse & { text: string }
@@ -146,6 +247,8 @@ export type RealEstateViewing = {
   propertySlug: string
   /** Whether the property has come off the site. */
   propertyEnded: boolean
+  /** When it did: a booking is deleted 90 days later. */
+  propertyEndedAt: Date | null
   name: string
   email: string
   /** "Sat, Jan 9, 2 PM", on the site's own clock. */
@@ -166,6 +269,9 @@ export type RealEstateTimes = {
   openHouses: OpenHouse[]
   viewingTimes: EditableViewingTime[]
 }
+
+/** What a save answers: the times as they now are, and the addresses whose email about a moved or removed viewing did not go. */
+export type SavedRealEstateTimes = RealEstateTimes & { notEmailed: string[] }
 
 const dayInput = z.string().regex(DAY)
 const clockInput = z.string().regex(/^\d{2}:\d{2}$/)

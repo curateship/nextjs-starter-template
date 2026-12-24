@@ -198,12 +198,17 @@ export function sendRentalApplication(
 
 const myEnquiriesFn = createServerFn({ method: "GET" })
   .middleware([userGet])
-  .handler(async ({ context }): Promise<MyEnquiry[]> => {
+  .handler(async ({ context }): Promise<{ enquiries: MyEnquiry[]; propertiesOn: boolean }> => {
     const site = await visitorSite()
-    return site ? myEnquiries(site.id, context.user.id) : []
+    if (!site) return { enquiries: [], propertiesOn: false }
+    const [enquiries, showing] = await Promise.all([myEnquiries(site.id, context.user.id), siteShowingRealEstate()])
+    return { enquiries, propertiesOn: showing !== null }
   })
 
-/** The properties this account asked about while signed in, on the visited site. */
+/**
+ * The properties this account asked about while signed in, on the visited
+ * site, and whether the Real estate page is there to link to.
+ */
 export function loadMyEnquiries() {
   return myEnquiriesFn()
 }

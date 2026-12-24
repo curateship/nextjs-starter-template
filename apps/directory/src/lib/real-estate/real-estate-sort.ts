@@ -1,3 +1,5 @@
+import type { RealEstateStatus } from "@/lib/real-estate/real-estate-fields"
+
 /** The Properties list's columns that sort, named once for the address, the door and the headers. */
 export const REAL_ESTATE_SORT_COLUMNS = ["title", "kind", "price", "date"] as const
 
@@ -11,6 +13,19 @@ export const REAL_ESTATE_TAB_LABELS: Record<RealEstateTab, string> = {
   waiting: "Waiting",
   ended: "Ended",
   draft: "Draft",
+}
+
+/** What the Waiting tab holds: what waits for an admin, and what was approved and waits to be paid for. */
+export const WAITING_STATUSES = ["waiting", "unpaid"] as const
+
+/**
+ * The tab a property is on, as the address says it, so a link opens it where
+ * its row is. Active is the tab with no name in the address. A property that
+ * was not approved is on none, and opens over Active.
+ */
+export function realEstateTabOf(status: RealEstateStatus): Exclude<RealEstateTab, "active"> | undefined {
+  if (WAITING_STATUSES.some((each) => each === status)) return "waiting"
+  return status === "ended" || status === "draft" ? status : undefined
 }
 
 /**

@@ -43,6 +43,8 @@ A card beside every property that is up, with Name, Email and Message.
 site, newest first, each "Still up" or what its page now says: Sold, Rented or
 No longer available.
 
+- **With nothing asked yet** it has a See properties button, while this
+  account can open the Real estate page.
 - **It never shows a stage.** What a poster does with an enquiry is theirs to
   say.
 - **A line goes when its enquiry is deleted,** 90 days after the property
@@ -90,9 +92,10 @@ Times a visitor books, each with a day, a start, how long it runs (15, 30, 45,
   Thirty to come at most on one property.
 - **The window is saved with Save changes,** not by itself, because moving a
   time sends email.
-- **Book a viewing** is a card beside the property with a button per time. A
-  full time reads "Taken". A click opens a small window asking for a name and
-  an email.
+- **Book a viewing** is a card beside the property. Each day is written once,
+  with a button per time under it. A full time reads "Taken". A click opens a
+  small window that repeats the day and the time, and asks for a name and an
+  email. A screen reader hears both on every button.
 - **The last place goes to one person.** Two people booking it at once: one is
   booked and the other is told "Somebody has just taken that time. Pick
   another one."
@@ -104,6 +107,18 @@ Times a visitor books, each with a day, a start, how long it runs (15, 30, 45,
   works for that one booking only.
 - **A moved or removed time emails everybody who booked it.** A time that only
   runs longer, or takes more bookings, emails nobody.
+- **It asks first when somebody has booked.** Save changes then names each time
+  that moved or went and how many booked it, with "Save and email them". A
+  removed time takes its bookings with it. Nothing booked was touched: it saves
+  at once.
+- **An email that did not go is said in amber,** with the address, because a
+  removed booking is no longer in the dashboard to look up.
+- **A new time follows the last one.** It takes that one's day, length and
+  bookings, and starts when it ends, or at the same start when it would run
+  past midnight. A new open house takes the last one's hours and no day,
+  because a second one is usually on another day.
+- **A refused save names the time and marks the box,** "Viewing time 3: Pick a
+  day.", with the reason under it and the cursor in it.
 - **A time cannot take fewer bookings than it already has.** The window says
   how many people have booked each time.
 - **A time that has started takes no booking,** and neither does a property
@@ -125,6 +140,8 @@ A rental can take applications on its own page.
   in, how many people (1 to 20), where they have rented before, and
   references. Income is optional. "I agree to a credit check" is an answer:
   left unticked, the application still goes and reads "Did not agree to one".
+- **Up to three files can be picked at once.** The good ones are kept, and the
+  message names each one left out and why. Every Remove button names its file.
 - **Files:** up to three, PDF, JPG, PNG or WebP, 10 MB each. The server reads
   each file's first bytes, so a program renamed to `.pdf` is refused. The box
   says "Don't send ID or your SIN."
@@ -148,6 +165,9 @@ exception.
 
 - **An enquiry:** New, Replied, Viewing booked, Done.
 - **A rental application:** New, Contacted, Accepted, Not going ahead.
+- **Somebody already emailed is shown the day it went,** and no tick box,
+  because nobody is emailed twice.
+- **The stage is kept when the email fails.** The message about it is amber.
 - **Not going ahead asks first.** Its window has "Email them too", unticked.
   Ticked, the applicant gets one fixed email: "Thank you for applying to rent
   [the property]. Your application will not be going ahead this time." It is
@@ -163,7 +183,10 @@ exception.
   buttons with their numbers, such as "3 enquiries", "2 viewings" and "1
   application". Each opens a window of those people, where the agent sets a
   stage and downloads files. The window is in the address, so the email's link
-  opens it.
+  opens it. The email link in it starts an email with the property's name as
+  the subject, and the phone number is a link that calls.
+- **An agent's Viewings window** has the ones to come first, soonest at the
+  top. The ones that have passed sit under them, latest first.
 - **A property from the public form:** the email only. Its poster has no
   account.
 
@@ -189,6 +212,9 @@ The background job that ends properties also deletes these.
 - **The numbers stay.** A property keeps how many of each it had, so an old
   property still reads "12 enquiries" after the people are gone. The agent's
   window then says "No enquiries are kept for this property."
+- **The dashboard gives the day.** Once a property has ended, each record's
+  footer reads "Deleted on Apr 4, 2027." Before that it says how many days
+  after the end.
 - **Deleting a property** deletes them all at once.
 - **An admin can delete** an enquiry or an application from its row. A
   viewing booking has no delete: its visitor cancels it, or its time is
@@ -231,8 +257,12 @@ The background job that ends properties also deletes these.
 - `src/routes/real-estate_.viewing.tsx`: the cancel page.
 - `src/routes/api/v1/real-estate/application-files/$fileId.ts`: the guarded
   download.
-- `src/server/real-estate/visitor-forms.test.ts`: 32 tests of all of the
-  above.
+- `src/lib/real-estate/real-estate-times.ts`: the rules for both kinds of time,
+  read by the window, the page and the server.
+- `src/server/real-estate/visitor-forms.test.ts` tests all of the above, and
+  `src/components/real-estate/real-estate-windows.test.tsx` clicks through the
+  times and Units windows. `owner-people-dialog.test.tsx` beside it covers an
+  agent's window of people, and `public/visitor-forms.test.tsx` the forms.
 
 ## Trying it
 

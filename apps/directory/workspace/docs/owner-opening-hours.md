@@ -14,6 +14,8 @@ them. Tyler picked "Owners set opening hours" on 23 Dec 2026.
   day may hold. `record-windows.md` has that rule.
 - **A day switched on starts at 9 AM to 5 PM**, the same as the admin's
   record.
+- **"Copy Monday to weekdays"** shows under the week once Monday has both its
+  times.
 - **A listing with no hours says so above the box**: "Your listing has no
   opening hours yet. Add them here, then send the change for approval." The
   line goes once any day has both times. `needs-work.md` covers which gaps an

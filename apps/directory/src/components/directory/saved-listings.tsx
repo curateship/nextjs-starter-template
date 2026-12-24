@@ -8,6 +8,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { RealEstateMailCard } from "@/components/real-estate/real-estate-mail-card"
 import { CharacterCount } from "@/components/shared/character-count"
 import { Button } from "@/components/ui/button"
@@ -41,7 +42,9 @@ import {
   type SavedProperty,
 } from "@/lib/api/directory/saves"
 import { removePropertyFromSaved, type SiteRealEstateMail } from "@/lib/api/real-estate/saves"
+import { quoteOneLine } from "@/lib/format/quote-text"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -65,6 +68,8 @@ export function SavedListings({
   const [collections, setCollections] = React.useState(initial)
   const [renaming, setRenaming] = React.useState<SavedCollection | null>(null)
   const [deleting, setDeleting] = React.useState<SavedCollection | null>(null)
+  // Kept while the window fades out, so its title never loses the name first.
+  const lastDeleting = useLastValue(deleting)
   const [run, busy] = useAsyncAction(getSaveErrorMessage)
 
   if (collections.length === 0 && mail.length === 0) {
@@ -360,8 +365,8 @@ export function SavedListings({
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title="Delete this saved list?"
-        description="The list and everything saved in it will be removed. The listings themselves are not changed."
+        title={<WrappedTitle>Delete {lastDeleting ? quoteOneLine(lastDeleting.name) : "this saved list"}?</WrappedTitle>}
+        description="The list and everything saved in it will be removed. The listings and properties themselves are not changed."
         confirmLabel="Delete saved list"
         loading={busy}
         onConfirm={() =>

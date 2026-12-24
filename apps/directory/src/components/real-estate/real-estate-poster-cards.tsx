@@ -14,19 +14,16 @@ import {
   RealEstateWhereFields,
 } from "@/components/real-estate/real-estate-form-fields"
 import { RealEstateWriteUpField } from "@/components/real-estate/real-estate-write-up-field"
-import { CharacterCount } from "@/components/shared/character-count"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { FieldLabel } from "@/components/ui/field-label"
-import { Input } from "@/components/ui/input"
 import type { CustomSection } from "@/lib/directory/custom-fields"
 import { plural } from "@/lib/format/plural"
-import type { RealEstateDraft, RealEstateDraftField } from "@/lib/real-estate/real-estate-draft"
+import type { PropertyProblems } from "@/lib/real-estate/poster-problems"
+import type { RealEstateDraft } from "@/lib/real-estate/real-estate-draft"
 import {
   DEAL_LABELS,
   DEALS,
   emptyRentalDetails,
-  PRICE_MISSING,
   REAL_ESTATE_ADDRESS_MAX,
   REAL_ESTATE_TITLE_MAX,
   REAL_ESTATE_UNIT_MAX,
@@ -75,8 +72,7 @@ export function RealEstatePosterCards({
   neighbourhoods,
   sections,
   disabled,
-  tried,
-  problem,
+  problems,
   size,
   deals = DEALS,
   units,
@@ -91,10 +87,8 @@ export function RealEstatePosterCards({
   neighbourhoods: readonly { id: string; name: string }[]
   sections: CustomSection[]
   disabled: boolean
-  /** Send was clicked, so what is missing is marked. */
-  tried: boolean
-  /** The typed box that cannot be read yet, and why. */
-  problem: { field: RealEstateDraftField; words: string } | null
+  /** What is wrong, by box. The words show under each one. */
+  problems: PropertyProblems
   size?: "default" | "sm"
   /** The ones this poster may pick. The form for anyone offers only those the site has a price for. */
   deals?: readonly Deal[]
@@ -105,7 +99,6 @@ export function RealEstatePosterCards({
   children?: React.ReactNode
 }) {
   const fields = { idPrefix, draft, update, disabled }
-  const wrong = (field: RealEstateDraftField) => (problem?.field === field ? problem.words : undefined)
   const rent = draft.deal === "rent"
   /** A building for rent: its rent, rooms and free days are its units'. */
   const building = rent && (units?.count ?? 0) > 0
@@ -113,26 +106,16 @@ export function RealEstatePosterCards({
   return (
     <>
       <PosterCard title="The property" size={size}>
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <FieldLabel htmlFor={`${idPrefix}-title`}>Title</FieldLabel>
-            <CharacterCount value={draft.title} max={REAL_ESTATE_TITLE_MAX} />
-          </div>
-          <Input
-            id={`${idPrefix}-title`}
-            maxLength={REAL_ESTATE_TITLE_MAX}
-            placeholder="Brick semi on a quiet street"
-            value={draft.title}
-            disabled={disabled}
-            aria-invalid={tried && !draft.title.trim()}
-            onChange={(event) => update({ title: event.target.value })}
-          />
-          {tried && !draft.title.trim() ? (
-            <p role="status" className="text-xs text-destructive">
-              Give the property a title.
-            </p>
-          ) : null}
-        </div>
+        <RealEstateTextField
+          id={`${idPrefix}-title`}
+          label="Title"
+          maxLength={REAL_ESTATE_TITLE_MAX}
+          placeholder="Brick semi on a quiet street"
+          value={draft.title}
+          problem={problems.title}
+          disabled={disabled}
+          onChange={(title) => update({ title })}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           {building || deals.length < 2 ? null : (
             <RealEstateSelect
@@ -175,10 +158,7 @@ export function RealEstatePosterCards({
             A building's rent on the site is its cheapest free unit's.
           </p>
         ) : (
-          <RealEstatePriceField
-            {...fields}
-            problem={wrong("price") ?? (tried && !draft.price.trim() ? PRICE_MISSING : undefined)}
-          />
+          <RealEstatePriceField {...fields} problem={problems.price} />
         )}
         {rent && units ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -194,7 +174,7 @@ export function RealEstatePosterCards({
         {rent ? (
           <>
             {building ? null : <RealEstateFreeFromField {...fields} />}
-            <RealEstateLeaseFields {...fields} problem={wrong("lease")} />
+            <RealEstateLeaseFields {...fields} problem={problems.lease} />
             <div className="grid gap-4 sm:grid-cols-2">
               <RealEstateSelect
                 id={`${idPrefix}-furnished`}
@@ -246,7 +226,7 @@ export function RealEstatePosterCards({
               inputMode="numeric"
               maxLength={6}
               value={draft.beds}
-              problem={wrong("beds")}
+              problem={problems.beds}
               disabled={disabled}
               onChange={(beds) => update({ beds })}
             />
@@ -257,7 +237,7 @@ export function RealEstatePosterCards({
               inputMode="decimal"
               maxLength={4}
               value={draft.baths}
-              problem={wrong("baths")}
+              problem={problems.baths}
               disabled={disabled}
               onChange={(baths) => update({ baths })}
             />
@@ -268,7 +248,7 @@ export function RealEstatePosterCards({
               inputMode="numeric"
               maxLength={10}
               value={draft.size}
-              problem={wrong("size")}
+              problem={problems.size}
               disabled={disabled}
               onChange={(size) => update({ size })}
             />
@@ -284,7 +264,7 @@ export function RealEstatePosterCards({
           maxLength={REAL_ESTATE_ADDRESS_MAX}
           placeholder="48 Sample Ave, Toronto, ON M6J 1G3"
           value={draft.address}
-          problem={tried && !draft.address.trim() ? "Add the street address, so people know where it is." : undefined}
+          problem={problems.address}
           disabled={disabled}
           onChange={(address) => update({ address })}
         />
@@ -302,7 +282,7 @@ export function RealEstatePosterCards({
 
       <PosterCard title="Photos and video" size={size}>
         {photos}
-        <RealEstateVideoField {...fields} problem={wrong("video")} />
+        <RealEstateVideoField {...fields} problem={problems.video} />
       </PosterCard>
 
       {sections

@@ -7,6 +7,7 @@ import {
   realEstateTimesShape,
   type RealEstateTimes,
   type RealEstateTimesInput,
+  type SavedRealEstateTimes,
   type RealEstateViewing,
 } from "@/lib/real-estate/real-estate-times"
 import { RENTAL_STAGES, type RentalApplication, type RentalStage } from "@/lib/real-estate/rental-application-fields"
@@ -203,7 +204,7 @@ export function loadRealEstateTimes(propertyId: string) {
 const saveTimesFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(z.object({ propertyId: idInput, ...realEstateTimesShape }))
-  .handler(async ({ data, context }): Promise<RealEstateTimes> => {
+  .handler(async ({ data, context }): Promise<SavedRealEstateTimes> => {
     const site = await siteForJobs(await workspaceIdForRequest(context.user.id))
     return saveRealEstateTimes(site, data.propertyId, data)
   })

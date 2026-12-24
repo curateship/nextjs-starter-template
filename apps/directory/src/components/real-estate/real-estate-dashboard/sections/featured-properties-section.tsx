@@ -7,6 +7,7 @@ import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { ListPager, NoMatches, useOpenFirstRow } from "@/components/directory/listings-dashboard/section-parts"
 import { PropertyFact, PropertyRows, PropertyText } from "@/components/directory/property-rows"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import type { RealEstateLoaded, RealEstateSectionProps } from "@/components/real-estate/real-estate-dashboard/load-section"
 import { PersonPropertyButton } from "@/components/real-estate/real-estate-dashboard/sections/people-section"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -21,6 +22,7 @@ import { getRealEstateErrorMessage } from "@/lib/api/real-estate/real-estate"
 import { formatDate } from "@/lib/format/format-time"
 import { formatMoney } from "@/lib/format/money"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { featuredPlanText, featuredWhereText, type FeaturedPropertyRow } from "@/lib/real-estate/real-estate-featured"
 import { DEAL_LABELS } from "@/lib/real-estate/real-estate-fields"
@@ -47,6 +49,8 @@ export function FeaturedPropertiesSection({ data, search, frame, onChanged }: Re
   const q = search.q ?? ""
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [ending, setEnding] = React.useState<FeaturedPropertyRow | null>(null)
+  // Kept while the window fades out, so its title never loses the name first.
+  const lastEnding = useLastValue(ending)
   const [run, busy] = useAsyncAction(getRealEstateErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -188,11 +192,11 @@ export function FeaturedPropertiesSection({ data, search, frame, onChanged }: Re
         onOpenChange={(open) => {
           if (!open) setEnding(null)
         }}
-        title="End this spot?"
+        title={<WrappedTitle>End the spot for {lastEnding?.title}?</WrappedTitle>}
         description={
-          ending?.kind === "paid"
-            ? `${ending.title} stops coming first now. Its agent paid for this spot, and nothing is refunded.`
-            : `${ending?.title} stops coming first now. Switch Featured on in the property to put it back.`
+          lastEnding?.kind === "paid"
+            ? "It stops coming first now. Its agent paid for this spot, and nothing is refunded."
+            : "It stops coming first now. Switch Featured on in the property to put it back."
         }
         confirmLabel="End the spot"
         destructive

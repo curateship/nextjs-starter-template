@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import { PaperclipIcon } from "lucide-react"
+import { toast } from "sonner"
 
 import { NotGoingAheadDialog } from "@/components/real-estate/not-going-ahead-dialog"
 import { RealEstateSelect } from "@/components/real-estate/real-estate-form-fields"
@@ -27,6 +28,7 @@ import { formatEventShortDay } from "@/lib/events/event-time"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
+import { focusRing } from "@/lib/layout/focus-ring"
 import {
   ENQUIRY_KEEP_DAYS,
   ENQUIRY_STAGE_LABELS,
@@ -43,6 +45,7 @@ import {
   type RentalApplication,
   type RentalStage,
 } from "@/lib/real-estate/rental-application-fields"
+import { cn } from "@/lib/utils"
 
 /** Which of a property's three lists the window shows. The emails link to each by name. */
 export type OwnerPeopleKind = "enquiries" | "viewings" | "applications"
@@ -115,7 +118,8 @@ export function OwnerPeopleDialog({
       })
       setRefusing(null)
       read.retry()
-      if (emailThem && !emailed) throw new Error("Marked as Not going ahead, but the email could not be sent.")
+      // Amber, as on the admin's side: the stage held, only the email did not go.
+      if (emailThem && !emailed) toast.warning("Marked as Not going ahead, but the email could not be sent.")
     })
 
   const close = () => {
@@ -197,12 +201,15 @@ export function OwnerPeopleDialog({
   )
 }
 
-function Who({ name, email, at }: { name: string; email: string; at: Date }) {
+const CONTACT_LINK = cn("rounded-sm underline underline-offset-2", focusRing)
+
+/** Who they are and when they came. The email to them starts with the property's name as its subject. */
+function Who({ name, email, at, propertyTitle }: { name: string; email: string; at: Date; propertyTitle: string }) {
   return (
     <CardHeader>
       <CardTitle className="wrap-anywhere">{name}</CardTitle>
       <CardDescription className="wrap-anywhere">
-        <a href={`mailto:${email}`} className="underline underline-offset-2">
+        <a href={`mailto:${email}?subject=${encodeURIComponent(propertyTitle)}`} className={CONTACT_LINK}>
           {email}
         </a>
         {` · ${formatDate(at)}`}
@@ -222,7 +229,7 @@ function Enquiry({
 }) {
   return (
     <Card size="sm">
-      <Who name={enquiry.name} email={enquiry.email} at={enquiry.createdAt} />
+      <Who name={enquiry.name} email={enquiry.email} at={enquiry.createdAt} propertyTitle={enquiry.propertyTitle} />
       <CardContent className="grid gap-3 text-sm">
         {enquiry.unitName ? <p className="text-muted-foreground">About unit {enquiry.unitName}.</p> : null}
         <p className="whitespace-pre-line wrap-anywhere">{enquiry.message}</p>
@@ -243,7 +250,7 @@ function Enquiry({
 function Viewing({ viewing }: { viewing: RealEstateViewing }) {
   return (
     <Card size="sm">
-      <Who name={viewing.name} email={viewing.email} at={viewing.bookedAt} />
+      <Who name={viewing.name} email={viewing.email} at={viewing.bookedAt} propertyTitle={viewing.propertyTitle} />
       <CardContent className="text-sm">
         {viewing.when}, for {viewing.minutes} minutes{viewing.passed ? ". It has passed." : "."}
       </CardContent>
@@ -271,9 +278,18 @@ function Application({
 }) {
   return (
     <Card size="sm">
-      <Who name={application.name} email={application.email} at={application.createdAt} />
+      <Who
+        name={application.name}
+        email={application.email}
+        at={application.createdAt}
+        propertyTitle={application.propertyTitle}
+      />
       <CardContent className="grid gap-3 text-sm">
-        <Answer label="Phone">{application.phone}</Answer>
+        <Answer label="Phone">
+          <a href={`tel:${application.phone}`} className={CONTACT_LINK}>
+            {application.phone}
+          </a>
+        </Answer>
         <Answer label="Wants to move in">{formatEventShortDay(application.moveIn)}</Answer>
         <Answer label="People">{application.people}</Answer>
         <Answer label="Rented before">{application.rentedBefore}</Answer>

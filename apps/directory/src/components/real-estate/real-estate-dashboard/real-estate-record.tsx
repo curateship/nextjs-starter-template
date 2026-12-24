@@ -34,7 +34,8 @@ import {
   UserIcon,
   VideoIcon,
 } from "lucide-react"
-import { useNavigate } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
+import { toast } from "sonner"
 
 import { FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
@@ -50,6 +51,7 @@ import {
   useAutoSave,
   type MenuAction,
 } from "@/components/directory/listings-dashboard/section-parts"
+import { PostedByLine } from "@/components/directory/posted-by-line"
 import {
   PropertyBoxRow,
   PropertyButton,
@@ -59,6 +61,7 @@ import {
   PropertyText,
   type PropertyTone,
 } from "@/components/directory/property-rows"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import {
   RealEstateEnquiryEmailField,
   RealEstateFreeFromField,
@@ -119,6 +122,7 @@ import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
+import { focusRing } from "@/lib/layout/focus-ring"
 import {
   changedRealEstateParts,
   readRealEstateDraft,
@@ -156,8 +160,9 @@ import {
 } from "@/lib/real-estate/real-estate-fields"
 import { realEstateDifferences } from "@/lib/real-estate/real-estate-lines"
 import { feeText, UNPAID_DAYS } from "@/lib/real-estate/real-estate-settings"
-import type { RealEstateTab } from "@/lib/real-estate/real-estate-sort"
+import { realEstateTabOf, type RealEstateTab } from "@/lib/real-estate/real-estate-sort"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 const NONE = "none"
 
@@ -165,16 +170,26 @@ const NONE = "none"
 export type RealEstateRecordActions = {
   busy: boolean
   duplicate: () => void
-  remove: () => void
+  /** Asks before deleting it, by the name it has on screen. */
+  remove: (title: string) => void
   /** The record left the list showing: where it is now, or null when it is in none of the tabs. */
   moved: (to: { open: string; tab?: Exclude<RealEstateTab, "active"> } | null) => Promise<void>
   /** Something the record does not hold itself changed, such as its units: it is read again. */
   reread: () => Promise<void>
+  /** A link to another property was clicked, so a phone shows that one and not its list. */
+  followed: (id: string) => void
 }
 
 /** What taking a property down does, said before it happens. Used by the open property and by Select. */
 export const TAKEN_DOWN_WORDS =
   'It leaves the site at once, with no review. Its page then says "No longer available" and drops its photos, floor plans, video and street number.'
+
+/** The sentence after it when changes wait to what is ending. `one` is a single property, whose change needs no count. */
+export function droppedChangesWords(changes: number, one: boolean): string {
+  if (!changes) return ""
+  if (one) return " The change that is waiting is dropped."
+  return changes === 1 ? " 1 change that is waiting is dropped." : ` ${changes} changes that are waiting are dropped.`
+}
 
 /**
  * One property on the right of the Real estate dashboard (task
@@ -249,8 +264,9 @@ function useAnswer(record: RealEstateForAdmin, moved: RealEstateRecordActions["m
       setAsking(false)
       // One its poster pays for waits under Waiting until the payment arrives.
       await moved(approve ? { open: answered.propertyId, tab: answered.unpaid ? "waiting" : undefined } : null)
+      // Amber, not red: the answer held, only its email did not go. An admin's own property has nobody to email.
       if (record.property.source !== "admin" && !answered.emailed) {
-        showErrorToast("That is saved, but the email to whoever sent it did not go. Tell them yourself.")
+        toast.warning("That is saved, but the email to whoever sent it did not go. Tell them yourself.")
       }
     })
   return {
@@ -261,7 +277,11 @@ function useAnswer(record: RealEstateForAdmin, moved: RealEstateRecordActions["m
       <Dialog open={asking} onOpenChange={(open) => !busy && setAsking(open)}>
         <DialogContent variant="admin" className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{change ? "Don't approve this change?" : "Don't approve this property?"}</DialogTitle>
+            <DialogTitle>
+              <WrappedTitle>
+                {record.live ? `Don't approve the change to ${record.live.title}?` : `Don't approve ${record.property.title}?`}
+              </WrappedTitle>
+            </DialogTitle>
             <DialogDescription>
               {change
                 ? "The property on the site stays as it was."
@@ -304,17 +324,41 @@ function sentAgo(since: Date | string | null) {
   return text === "Today" ? "Sent today" : `Sent ${text} ago`
 }
 
-function deleteAction(label: string, actions: RealEstateRecordActions): MenuAction {
+function deleteAction(label: string, title: string, actions: RealEstateRecordActions): MenuAction {
   return {
     label,
     icon: <Trash2Icon className="size-4" />,
     destructive: true,
-    onSelect: actions.remove,
+    onSelect: () => actions.remove(title),
     disabled: actions.busy,
   }
 }
 
-/** A change to an active property: only the lines it would move. */
+/** Another property named in a note, opened on the tab its row is on. */
+function PropertyLink({
+  id,
+  tab,
+  actions,
+  children,
+}: {
+  id: string
+  tab: Exclude<RealEstateTab, "active"> | undefined
+  actions: RealEstateRecordActions
+  children: React.ReactNode
+}) {
+  return (
+    <Link
+      to="/admin/real-estate"
+      search={{ tab, open: id }}
+      onClick={() => actions.followed(id)}
+      className={cn("rounded-sm text-foreground underline underline-offset-2", focusRing)}
+    >
+      {children}
+    </Link>
+  )
+}
+
+/** A change to an active property: who sent it, then only the lines it would move. */
 function ChangeRecord({
   record,
   live,
@@ -339,28 +383,35 @@ function ChangeRecord({
         actions={
           <>
             <RecordPreviewLink word="property" path={`/real-estate/${live.slug}`} published={live.status !== "draft"} />
-            <RecordMenu label="Change menu" actions={[deleteAction("Delete change", actions)]} />
+            <RecordMenu label="Change menu" actions={[deleteAction("Delete change", live.title, actions)]} />
           </>
         }
         bodyClassName="gap-4 pt-2"
         body={
-          differences.length ? (
-            differences.map((line) => (
-              <section key={line.label} className="grid gap-1 text-sm">
-                <h3 className="text-muted-foreground">{line.label}</h3>
-                <p className="[overflow-wrap:anywhere] whitespace-pre-line text-muted-foreground line-through">
-                  <span className="sr-only">Was: </span>
-                  {line.was}
-                </p>
-                <p className="[overflow-wrap:anywhere] whitespace-pre-line">
-                  <span className="sr-only">Now: </span>
-                  {line.now}
-                </p>
-              </section>
-            ))
-          ) : (
-            <DetailNote>The property on the site already says all of this.</DetailNote>
-          )
+          <>
+            {record.postedBy ? (
+              <PropertyRows>
+                <PostedByLine postedBy={record.postedBy} />
+              </PropertyRows>
+            ) : null}
+            {differences.length ? (
+              differences.map((line) => (
+                <section key={line.label} className="grid gap-1 text-sm">
+                  <h3 className="text-muted-foreground">{line.label}</h3>
+                  <p className="[overflow-wrap:anywhere] whitespace-pre-line text-muted-foreground line-through">
+                    <span className="sr-only">Was: </span>
+                    {line.was}
+                  </p>
+                  <p className="[overflow-wrap:anywhere] whitespace-pre-line">
+                    <span className="sr-only">Now: </span>
+                    {line.now}
+                  </p>
+                </section>
+              ))
+            ) : (
+              <DetailNote>The property on the site already says all of this.</DetailNote>
+            )}
+          </>
         }
         footer={
           <>
@@ -394,8 +445,8 @@ const YES_NO = [
   { value: NONE, label: "Not said" },
 ]
 const APPLICATIONS_ON = [
-  { value: "yes", label: "Taken on its page" },
-  { value: "no", label: "Not taken" },
+  { value: "yes", label: "On its page" },
+  { value: "no", label: "Off" },
 ]
 const FEATURED_CHOICES = [
   { value: "yes", label: "Featured" },
@@ -512,7 +563,7 @@ function RealEstateForm({
   const stopShowing = () =>
     void run(async () => {
       await stopShowingRealEstateAsEnded(property.id)
-      await actions.moved({ open: property.id })
+      await actions.moved({ open: property.id, tab: "ended" })
     })
   const postAgain = () =>
     void run(async () => {
@@ -655,7 +706,7 @@ function RealEstateForm({
                       },
                     ]
                   : []),
-                deleteAction("Delete property", actions),
+                deleteAction("Delete property", form.title, actions),
               ]}
             />
           </>
@@ -664,10 +715,21 @@ function RealEstateForm({
         body={
           <>
             {property.status === "refused" && property.reviewNote ? <DetailNote>You said: {property.reviewNote}</DetailNote> : null}
-            {record.waitingChangeId ? <DetailNote>A change to this property has been sent. It is under Waiting.</DetailNote> : null}
+            {record.waitingChangeId ? (
+              <DetailNote>
+                <PropertyLink id={record.waitingChangeId} tab="waiting" actions={actions}>
+                  A change to this property
+                </PropertyLink>{" "}
+                has been sent. It is under Waiting.
+              </DetailNote>
+            ) : null}
             {record.same ? (
               <DetailNote>
-                Another property is at this address: {record.same.title}, which is{" "}
+                Another property is at this address:{" "}
+                <PropertyLink id={record.same.id} tab={realEstateTabOf(record.same.status)} actions={actions}>
+                  {record.same.title}
+                </PropertyLink>
+                , which is{" "}
                 {REAL_ESTATE_STATUS_LABELS[record.same.status].toLowerCase()}. Approve this one only if it is not the same
                 property posted twice.
               </DetailNote>
@@ -679,6 +741,7 @@ function RealEstateForm({
               </DetailNote>
             ) : null}
             <PropertyRows>
+              {!editable && property.source !== "admin" ? <PostedByLine postedBy={record.postedBy} /> : null}
               {building ? (
                 <PropertyFact icon={<TagIcon />} label="For" value="For rent, a building with units" />
               ) : (
@@ -909,8 +972,8 @@ function RealEstateForm({
                   {menu(
                     {
                       icon: <ClipboardListIcon />,
-                      label: "Rental applications",
-                      value: form.applicationsOn ? "Taken on its page" : "Not taken",
+                      label: "Apply form",
+                      value: form.applicationsOn ? "On its page" : "Off",
                       tone: form.applicationsOn ? "plain" : "empty",
                     },
                     {
@@ -1121,8 +1184,8 @@ function RealEstateForm({
       <ConfirmDialog
         open={ending === "down"}
         onOpenChange={(open) => !open && setEnding(null)}
-        title={`Take ${form.title} down?`}
-        description={TAKEN_DOWN_WORDS}
+        title={<WrappedTitle>Take {form.title} down?</WrappedTitle>}
+        description={TAKEN_DOWN_WORDS + droppedChangesWords(record.waitingChangeId ? 1 : 0, true)}
         confirmLabel="Take it down"
         loading={busy}
         onConfirm={end}
@@ -1131,11 +1194,13 @@ function RealEstateForm({
         <DialogContent variant="admin" className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              Mark {form.title} as {doneWord.toLowerCase()}?
+              <WrappedTitle>
+                Mark {form.title} as {doneWord.toLowerCase()}?
+              </WrappedTitle>
             </DialogTitle>
             <DialogDescription>
               It leaves the Real estate page at once, with no review.
-              {record.waitingChangeId ? " The change that is waiting is dropped." : ""}
+              {droppedChangesWords(record.waitingChangeId ? 1 : 0, true)}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-2">

@@ -12,7 +12,7 @@ import type { RealEstateViewing } from "@/lib/api/real-estate/people"
 import { initialsFor } from "@/lib/crm/inbox-time"
 import { formatDate } from "@/lib/format/format-time"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
-import { ENQUIRY_KEEP_DAYS } from "@/lib/real-estate/enquiry-fields"
+import { ENQUIRY_KEEP_DAYS, enquiryDeletedOn } from "@/lib/real-estate/enquiry-fields"
 
 type Data = Extract<RealEstateLoaded, { section: "viewings" }>
 
@@ -123,7 +123,11 @@ function ViewingRecord({ viewing }: { viewing: RealEstateViewing }) {
       footer={
         <>
           <FooterState>
-            <span className="text-muted-foreground">Deleted {ENQUIRY_KEEP_DAYS} days after the property ends.</span>
+            <span className="text-muted-foreground">
+              {viewing.propertyEndedAt
+                ? `Deleted on ${formatDate(enquiryDeletedOn(viewing.propertyEndedAt))}.`
+                : `Deleted ${ENQUIRY_KEEP_DAYS} days after the property ends.`}
+            </span>
           </FooterState>
           <Button asChild variant="outline">
             <a href={`mailto:${viewing.email}?subject=${encodeURIComponent(`Viewing of ${viewing.propertyTitle}`)}`}>

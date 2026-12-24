@@ -14,7 +14,9 @@ form on a job's page. They behave alike.
   says the first problem in the error message, without asking the server.
   The Apply form checks Name, Email and the employer's question as each is
   left; on Send it moves the cursor to the first box with a problem instead of
-  showing an error message, since the box already says what is wrong.
+  showing an error message, since the box already says what is wrong. What it
+  says about a box shows whether or not something was typed there first. Until
+  23 Dec 2026 a box typed in and then cleared said nothing on Send.
 - **The message under a box never moves the boxes below it.** It is drawn in
   the 16px gap between two boxes (`FieldProblem` in
   `src/components/directory/public/field-problem.tsx`). When it pushed the
@@ -40,6 +42,16 @@ form on a job's page. They behave alike.
 A property's page has three forms of its own: Ask about this property, Book a
 viewing and Apply to rent. They draw a box's problem with the same
 `FieldProblem`, so the message never moves the boxes below it.
+
+- **A box is checked when it is left, and again on Send.** Send then moves the
+  cursor to the first box that is wrong, and shows no error message.
+- **Every capped box says how much is left,** Where you have rented before,
+  References and Income included.
+- **Book a viewing and Apply to rent start empty** each time they open, after
+  "Discard changes" too.
+- **They share one rule for when a box speaks up,** `useLeftBoxes` in
+  `src/lib/real-estate/use-left-boxes.ts`.
+
 `real-estate-enquiries.md` covers what each one takes and its limits. Post a
 property is a page of its own, covered in `real-estate-posting.md`. Report a
 problem on a property is the report window above, with two more reasons

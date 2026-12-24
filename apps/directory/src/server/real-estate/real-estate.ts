@@ -39,6 +39,7 @@ import {
 import { cleanRealEstateDetails } from "@/lib/real-estate/real-estate-input"
 import {
   realEstateSortDirection,
+  WAITING_STATUSES,
   type RealEstateSortColumn,
   type RealEstateTab,
 } from "@/lib/real-estate/real-estate-sort"
@@ -69,7 +70,6 @@ import {
   realEstateUnits,
   siteRealEstate,
   type RealEstateRow,
-  type RealEstateUpload,
 } from "@/server/real-estate/schema"
 import { customShellUsers } from "@/server/schema"
 
@@ -367,9 +367,6 @@ function theseRealEstate(workspaceId: string, ids: string[]) {
 // ---------------------------------------------------------------------------
 // The list
 // ---------------------------------------------------------------------------
-
-/** Waiting for an admin, or approved and waiting to be paid for: both are on the Waiting tab. */
-const WAITING_STATUSES = ["waiting", "unpaid"] as const
 
 function onTab(tab: RealEstateTab): SQL {
   return tab === "waiting" ? inArray(siteRealEstate.status, [...WAITING_STATUSES]) : eq(siteRealEstate.status, tab)
@@ -866,18 +863,32 @@ export async function realEstateDeleteImpact(
   return { properties: rows?.properties ?? 0, changes: rows?.changes ?? 0 }
 }
 
-/** Deletes properties, or changes to them. A property's units and waiting change go with it by foreign key. */
-export async function deleteRealEstate(
+/** How many changes wait to these active properties. Ending a property drops the one that waits to it. */
+export async function changesDroppedByEnding(
   workspaceId: string,
   ids: string[],
   database: CustomShellDb = db
-): Promise<{ done: string[]; kept: string[] }> {
-  if (!ids.length) return { done: [], kept: [] }
-  const gone: RealEstateUpload[] = []
-  const done = await database.transaction(async (tx) => {
+): Promise<number> {
+  if (!ids.length) return 0
+  const change = alias(siteRealEstate, "change")
+  const [found] = await database
+    .select({ total: count() })
+    .from(siteRealEstate)
+    .innerJoin(change, and(eq(change.changesPropertyId, siteRealEstate.id), eq(change.status, "waiting")))
+    .where(and(theseRealEstate(workspaceId, ids), eq(siteRealEstate.status, "active")))
+  return found?.total ?? 0
+}
+
+/**
+ * Deletes these rows, with the old addresses that led to them and the photos
+ * a form sent. Their units and any waiting change go by foreign key. Answers
+ * the ids that went.
+ */
+async function deleteRealEstateRows(workspaceId: string, which: SQL | undefined, database: CustomShellDb): Promise<string[]> {
+  const gone = await database.transaction(async (tx) => {
     const deleted = await tx
       .delete(siteRealEstate)
-      .where(theseRealEstate(workspaceId, ids))
+      .where(and(eq(siteRealEstate.workspaceId, workspaceId), which))
       .returning({ id: siteRealEstate.id, slug: siteRealEstate.slug, uploads: siteRealEstate.uploads })
     await forgetAddressesOf(
       tx,
@@ -885,14 +896,51 @@ export async function deleteRealEstate(
       "property",
       deleted.map((row) => row.slug).filter(Boolean)
     )
-    gone.push(...deleted.flatMap((row) => row.uploads))
-    return deleted.map((row) => row.id)
+    return deleted
   })
   // After the delete, and never undoing it: a file left behind is the smaller harm.
-  await deleteUploads(gone)
+  await deleteUploads(gone.flatMap((row) => row.uploads))
+  return gone.map((row) => row.id)
+}
+
+/** Deletes properties, or changes to them. */
+export async function deleteRealEstate(
+  workspaceId: string,
+  ids: string[],
+  database: CustomShellDb = db
+): Promise<{ done: string[]; kept: string[] }> {
+  if (!ids.length) return { done: [], kept: [] }
+  const done = await deleteRealEstateRows(workspaceId, theseRealEstate(workspaceId, ids), database)
   if (done.length) clearPublicDirectoryCache(workspaceId)
   const doneSet = new Set(done)
   return { done, kept: ids.filter((id) => !doneSet.has(id)) }
+}
+
+/**
+ * Withdraw: takes back what a poster sent while it still waits for an answer,
+ * a new property or a change to one that is up, which stays as it is. Whose
+ * it is and that it waits are part of the delete, so an approval and a
+ * withdraw at the same moment never both happen. False means there was
+ * nothing left to take back.
+ */
+export async function withdrawRealEstate(
+  workspaceId: string,
+  what: { propertyId: string } | { changeTo: string },
+  sentBy: { userId: string } | "form",
+  database: CustomShellDb = db
+): Promise<boolean> {
+  const gone = await deleteRealEstateRows(
+    workspaceId,
+    and(
+      "changeTo" in what
+        ? eq(siteRealEstate.changesPropertyId, what.changeTo)
+        : and(eq(siteRealEstate.id, what.propertyId), isAProperty),
+      sentBy === "form" ? eq(siteRealEstate.source, "form") : eq(siteRealEstate.ownerUserId, sentBy.userId),
+      eq(siteRealEstate.status, "waiting")
+    ),
+    database
+  )
+  return gone.length > 0
 }
 
 /** Gives a whole selection one kind, or none. */

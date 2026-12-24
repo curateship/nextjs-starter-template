@@ -8,6 +8,7 @@ import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { ListPager, NO_MATCH_LINE, NoMatches, useOpenFirstRow } from "@/components/directory/listings-dashboard/section-parts"
 import { PropertyButton, PropertyText } from "@/components/directory/property-rows"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
@@ -15,6 +16,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { getRealEstateErrorMessage } from "@/lib/api/real-estate/real-estate"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import type { RealEstateSearch } from "@/lib/real-estate/real-estate-dashboard-search"
@@ -113,7 +115,10 @@ export function PeopleSection<Row extends PersonRow>({
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const [confirm, setConfirm] = React.useState<string[] | null>(null)
+  /** What a delete was asked about, with the person's name when it is one. */
+  const [confirm, setConfirm] = React.useState<{ ids: string[]; name?: string } | null>(null)
+  // Kept while the window fades out, so its title never loses the name first.
+  const asked = useLastValue(confirm)
   const [run, busy] = useAsyncAction(getRealEstateErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -126,7 +131,9 @@ export function PeopleSection<Row extends PersonRow>({
   const openRow = rows.find((row) => row.id === openId) ?? null
   const ticked = [...selection.selected]
   const rightClicked = rightClick ? rows.find((row) => row.id === rightClick.id) : undefined
-  const tools: PeopleTools = { busy, run, clearTicks: selection.clear, askDelete: setConfirm }
+  const askDelete = (list: string[]) =>
+    setConfirm({ ids: list, name: list.length === 1 ? rows.find((row) => row.id === list[0])?.name : undefined })
+  const tools: PeopleTools = { busy, run, clearTicks: selection.clear, askDelete }
   const cleared = { ...clearedFilter, property: undefined, page: undefined }
 
   const toggleMassSelect = (tickId?: string) => {
@@ -164,7 +171,7 @@ export function PeopleSection<Row extends PersonRow>({
                     className="text-destructive"
                     onClick={() => {
                       menu.close()
-                      setConfirm(ticked)
+                      askDelete(ticked)
                     }}
                   >
                     <Trash2Icon className="size-4" />
@@ -234,7 +241,7 @@ export function PeopleSection<Row extends PersonRow>({
               setPressedId(row.id)
               setOpen(row.id)
             }}
-            onDelete={remove ? () => setConfirm([row.id]) : undefined}
+            onDelete={remove ? () => askDelete([row.id]) : undefined}
             onRightClick={remove ? (x, y) => setRightClick({ id: row.id, x, y }) : undefined}
           >
             <MainCell avatar={{ name: row.name, email: row.email }} name={row.name} line={row.email} />
@@ -253,7 +260,7 @@ export function PeopleSection<Row extends PersonRow>({
               label: "Delete",
               icon: <Trash2Icon className="size-4" />,
               destructive: true,
-              onSelect: () => setConfirm([rightClicked.id]),
+              onSelect: () => askDelete([rightClicked.id]),
             },
           ]}
           onClose={() => setRightClick(null)}
@@ -262,7 +269,7 @@ export function PeopleSection<Row extends PersonRow>({
     </div>
   )
 
-  const several = confirm !== null && confirm.length > 1
+  const askedCount = asked?.ids.length ?? 1
   return frame({
     ids,
     showMiddleFor: listKey,
@@ -291,16 +298,24 @@ export function PeopleSection<Row extends PersonRow>({
             onOpenChange={(open) => {
               if (!open) setConfirm(null)
             }}
-            title={several ? `Delete ${confirm.length} ${remove.many}?` : `Delete this ${remove.one}?`}
-            description={remove.description(confirm?.length ?? 1)}
-            confirmLabel={several ? `Delete ${confirm.length} ${remove.many}` : `Delete ${remove.one}`}
+            title={
+              <WrappedTitle>
+                {askedCount > 1
+                  ? `Delete ${askedCount} ${remove.many}?`
+                  : asked?.name
+                    ? `Delete the ${remove.one} from ${asked.name}?`
+                    : `Delete this ${remove.one}?`}
+              </WrappedTitle>
+            }
+            description={remove.description(askedCount)}
+            confirmLabel={askedCount > 1 ? `Delete ${askedCount} ${remove.many}` : `Delete ${remove.one}`}
             destructive
             loading={busy}
             onConfirm={() =>
               void run(async () => {
                 if (!confirm) return
-                await remove.run(confirm)
-                if (openId && confirm.includes(openId)) setOpen(undefined)
+                await remove.run(confirm.ids)
+                if (openId && confirm.ids.includes(openId)) setOpen(undefined)
                 selection.clear()
                 setConfirm(null)
                 await onChanged()

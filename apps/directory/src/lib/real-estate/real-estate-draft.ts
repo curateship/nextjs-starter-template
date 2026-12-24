@@ -82,15 +82,16 @@ type Read =
 export function readRealEstateDraft({ price, beds, baths, size, lease, ...rest }: RealEstateDraft): Read {
   let field: RealEstateDraftField = "price"
   try {
+    // In the order the forms show the boxes, so the first refusal is the first box.
     const priceCents = readPriceAmount(price)
+    field = "lease"
+    const leaseMonths = rest.leaseMonthly ? null : readLeaseMonths(lease)
     field = "beds"
     const bedsRead = readBeds(beds)
     field = "baths"
     const bathsRead = readBaths(baths)
     field = "size"
     const sizeSqft = readSize(size)
-    field = "lease"
-    const leaseMonths = rest.leaseMonthly ? null : readLeaseMonths(lease)
     field = "video"
     const videoUrl = cleanVideoUrl(rest.videoUrl)
     field = "email"

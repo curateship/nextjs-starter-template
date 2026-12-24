@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import type { CustomSection } from "@/lib/directory/custom-fields"
 import { wallClockAt } from "@/lib/events/event-time"
-import { POST_PHOTOS_MAX, POST_TRAP, postPhotoProblem } from "@/lib/real-estate/post-a-property"
+import { CONFIRM_RESENDS_PER_HOUR, POST_PHOTOS_MAX, POST_TRAP, postPhotoProblem } from "@/lib/real-estate/post-a-property"
 import {
   dayText,
   DEALS,
@@ -11,6 +11,7 @@ import {
   priceText,
   REAL_ESTATE_EMAIL_MAX,
   REAL_ESTATE_POSTER_NAME_MAX,
+  REAL_ESTATE_TITLE_MAX,
   type Deal,
   type RealEstateDetails,
   type RealEstateStatus,
@@ -32,12 +33,15 @@ import { siteTakingProperties, tellAdminsAboutPostedProperty } from "@/server/re
 import { findRealEstate } from "@/server/real-estate/real-estate"
 import { mailConfirmRealEstate } from "@/server/real-estate/real-estate-mail"
 import {
+  confirmUrlFor,
   endPostedRealEstate,
   forgetPostedRealEstate,
   hidePostedSoldRealEstate,
   postRealEstate,
   realEstateByManageLink,
+  resendConfirmLink,
   resendPostedRealEstate,
+  withdrawPostedRealEstate,
 } from "@/server/real-estate/submissions"
 
 /**
@@ -152,7 +156,7 @@ const postFn = createServerFn({ method: "POST" })
           site,
           property: { workspaceId: site.id, title: result.title, deal: data.details.data.deal },
           to: result.email,
-          confirmUrl: `${site.url}/api/directory-verify?kind=property&token=${encodeURIComponent(result.token)}`,
+          confirmUrl: confirmUrlFor(site.url, result.token),
         })
       } catch (error) {
         // Without the email it can never be confirmed, so it is taken back and the form says so.
@@ -188,6 +192,35 @@ export function postProperty(input: {
   data.set(POST_TRAP, input.trap)
   if (input.humanCheckToken) data.set("humanCheckToken", input.humanCheckToken)
   return postFn({ data })
+}
+
+const resendConfirmFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ email: z.string().min(3).max(REAL_ESTATE_EMAIL_MAX), title: z.string().min(1).max(REAL_ESTATE_TITLE_MAX) }))
+  .handler(async ({ data }): Promise<{ sent: true } | { sent: false; problem: string }> => {
+    requireAppOrigin()
+    const site = await siteTakingProperties()
+    if (!site) return { sent: false, problem: "This site is not taking properties right now." }
+    try {
+      // Counted before anything is looked up, so the limit says nothing about who has posted either.
+      await enforceRateLimit(`real-estate-confirm-again:${site.id}:${data.email.trim().toLowerCase()}`, {
+        maxAttempts: CONFIRM_RESENDS_PER_HOUR,
+        windowSeconds: 60 * 60,
+      })
+    } catch (error) {
+      if (!(error instanceof RateLimitError)) throw error
+      return {
+        sent: false,
+        problem: `That email was sent ${CONFIRM_RESENDS_PER_HOUR} times in the last hour. Check your spam folder, or try again in an hour.`,
+      }
+    }
+    await resendConfirmLink(site, data)
+    // The same answer whether or not a property was waiting for that address.
+    return { sent: true }
+  })
+
+/** A new "confirm your email" link for a property just sent, for a poster whose first one never came. */
+export function resendPropertyConfirm(input: { email: string; title: string }) {
+  return resendConfirmFn({ data: input })
 }
 
 /** What somebody sees for a fault of the form. A refusal comes back as words of its own. */
@@ -270,12 +303,16 @@ export function loadManagedProperty(input: { p: string; t: string }) {
   return readManagedFn({ data: input })
 }
 
-export type ManageAnswer = { property: ManagedProperty | null; problem?: string; payUrl?: string }
+/** `withdrawn` says the property is gone because its poster took it back, not because the link is a bad one. */
+export type ManageAnswer = { property: ManagedProperty | null; problem?: string; payUrl?: string; withdrawn?: boolean }
+
+const MANAGE_ACTIONS = ["done", "down", "pay", "resend", "hide", "withdraw"] as const
+export type ManageAction = (typeof MANAGE_ACTIONS)[number]
 
 const manageFn = createServerFn({ method: "POST" })
   .inputValidator(
     linkInput.extend({
-      action: z.enum(["done", "down", "pay", "resend", "hide"]),
+      action: z.enum(MANAGE_ACTIONS),
       showAsEnded: z.boolean().optional(),
     })
   )
@@ -303,6 +340,10 @@ const manageFn = createServerFn({ method: "POST" })
           posterName: property.posterName,
         })
       } else problem = again.problem
+    } else if (data.action === "withdraw") {
+      const taken = await withdrawPostedRealEstate(site.id, data.p, data.t)
+      if (taken.withdrawn) return { property: null, withdrawn: true }
+      problem = taken.problem
     } else if (data.action === "hide") {
       await hidePostedSoldRealEstate(site.id, data.p, data.t)
     } else {
@@ -315,11 +356,11 @@ const manageFn = createServerFn({ method: "POST" })
     return { property: await managed(site, data), problem }
   })
 
-/** One button of the private page: mark it sold or rented, take it down, pay for it, send it again, or stop showing it as sold. */
+/** One button of the private page: mark it sold or rented, take it down, pay for it, send it again, withdraw it, or stop showing it as sold. */
 export function manageMyProperty(input: {
   p: string
   t: string
-  action: "done" | "down" | "pay" | "resend" | "hide"
+  action: ManageAction
   showAsEnded?: boolean
 }) {
   return manageFn({ data: input })

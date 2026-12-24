@@ -26,6 +26,7 @@ import { ReportProblemButton } from "@/components/directory/public/report-proble
 import { ApplyToRent } from "@/components/real-estate/public/apply-to-rent"
 import { AskAboutProperty } from "@/components/real-estate/public/ask-about-property"
 import { BookViewing } from "@/components/real-estate/public/book-viewing"
+import { FormSpot, JumpToForms } from "@/components/real-estate/public/jump-to-forms"
 import { OpenHouseLines } from "@/components/real-estate/public/open-house-lines"
 import { PaymentEstimate } from "@/components/real-estate/public/payment-estimate"
 import { RealEstateCards } from "@/components/real-estate/public/real-estate-cards"
@@ -45,7 +46,7 @@ import {
   directoryTitle,
   realEstatePageShareImage,
 } from "@/lib/directory/public-seo"
-import { focusRing } from "@/lib/layout/focus-ring"
+import { focusRing, focusRingInset } from "@/lib/layout/focus-ring"
 import { pageGutter } from "@/lib/layout/shell-gutter"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
 
@@ -153,6 +154,12 @@ function RealEstateRoute() {
     .filter((section) => section.fields.length)
   const lead = property.featuredImage || property.gallery[0] || ""
   const morePhotos = property.gallery.filter((image) => image !== lead)
+  // One entry for each form's card further down, by the same three rules.
+  const forms = [
+    ...(active ? [{ id: "ask", label: "Ask about this property" }] : []),
+    ...(viewingTimes.length ? [{ id: "book-viewing", label: "Book a viewing" }] : []),
+    ...(takesApplications ? [{ id: "apply-to-rent", label: "Apply to rent" }] : []),
+  ]
 
   return (
     <DirectoryFrame>
@@ -163,14 +170,23 @@ function RealEstateRoute() {
         <div className="grid min-w-0" style={{ gap: pageGutter }}>
           <Card className={lead ? "pt-0" : undefined}>
             {lead ? (
-              <img
-                src={lead}
-                srcSet={mediaImageSrcSet(lead)}
-                // Two thirds of the page's 1152px. Not lazy: it opens the page.
-                sizes="(min-width: 1184px) 783px, 100vw"
-                alt={property.title}
-                className="aspect-[3/2] w-full object-cover"
-              />
+              // Opens full size in a new tab, as every photo in the grid does.
+              <a
+                href={lead}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open the main photo of ${property.title} full size`}
+                className={`block rounded-t-xl ${focusRingInset}`}
+              >
+                <img
+                  src={lead}
+                  srcSet={mediaImageSrcSet(lead)}
+                  // Two thirds of the page's 1152px. Not lazy: it opens the page.
+                  sizes="(min-width: 1184px) 783px, 100vw"
+                  alt={property.title}
+                  className="aspect-[3/2] w-full object-cover"
+                />
+              </a>
             ) : null}
             <CardContent className="grid gap-4">
               {active ? null : (
@@ -218,6 +234,7 @@ function RealEstateRoute() {
                   </p>
                 ) : null}
               </header>
+              <JumpToForms forms={forms} />
               <OpenHouseLines
                 openHouses={openHouses}
                 property={{ title: property.title, slug: property.slug, address: calendarAddress }}
@@ -295,29 +312,35 @@ function RealEstateRoute() {
           ) : null}
           {/* `key` on each form so another property's page starts from empty boxes. */}
           {active ? (
-            <AskAboutProperty
-              key={`ask-${property.id}`}
-              property={property}
-              offerViewing={viewingTimes.length === 0}
-              humanCheckSiteKey={humanCheckSiteKey}
-            />
+            <FormSpot id="ask">
+              <AskAboutProperty
+                key={`ask-${property.id}`}
+                property={property}
+                offerViewing={viewingTimes.length === 0}
+                humanCheckSiteKey={humanCheckSiteKey}
+              />
+            </FormSpot>
           ) : null}
           {viewingTimes.length ? (
-            <BookViewing
-              key={`viewing-${property.id}`}
-              propertyTitle={property.title}
-              times={viewingTimes}
-              humanCheckSiteKey={humanCheckSiteKey}
-            />
+            <FormSpot id="book-viewing">
+              <BookViewing
+                key={`viewing-${property.id}`}
+                propertyTitle={property.title}
+                times={viewingTimes}
+                humanCheckSiteKey={humanCheckSiteKey}
+              />
+            </FormSpot>
           ) : null}
           {takesApplications ? (
-            <ApplyToRent
-              key={`apply-${property.id}`}
-              propertyId={property.id}
-              propertyTitle={property.title}
-              takesFiles={takesApplicationFiles}
-              humanCheckSiteKey={humanCheckSiteKey}
-            />
+            <FormSpot id="apply-to-rent">
+              <ApplyToRent
+                key={`apply-${property.id}`}
+                propertyId={property.id}
+                propertyTitle={property.title}
+                takesFiles={takesApplicationFiles}
+                humanCheckSiteKey={humanCheckSiteKey}
+              />
+            </FormSpot>
           ) : null}
           {/* `key` so another property's page starts from its own price and the site's rate again. */}
           {estimate ? (

@@ -1,5 +1,6 @@
 import * as React from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { Loader2Icon } from "lucide-react"
 
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
@@ -79,6 +80,7 @@ function KeepRoute() {
               ) : null}
               <div>
                 <Button type="button" disabled={busy} onClick={() => void run(keep)}>
+                  {busy ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
                   {shown.price ? `Keep it up for ${shown.price}` : "Keep it up"}
                 </Button>
               </div>

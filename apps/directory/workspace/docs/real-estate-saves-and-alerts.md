@@ -68,8 +68,12 @@ The button sits beside Filters on the Real estate page.
 
 - **A click keeps what is in view as an alert:** the tab, the kind, the
   neighbourhood, the lowest and highest price, and the bedrooms.
-- **It does not keep** the search words, the order, the map or the site's own
-  field filters.
+- **It does not keep** the search words, the order, the map, the distance,
+  Bathrooms, Free by, Furnished, Pets allowed, open houses this weekend, who
+  listed it, or the site's own field filters.
+- **The button's hint says so.** It names what an alert keeps, and when one of
+  the others is on it adds which: "It can't use Pets allowed, so you hear
+  about more than you see here."
 - **One kind and one neighbourhood per alert.** Somebody who wants two
   neighbourhoods makes two alerts.
 - **The button is lit while an alert for exactly that tab and those filters
@@ -87,7 +91,8 @@ The button sits beside Filters on the Real estate page.
 
 ## The Real estate emails card
 
-On the Saved page, one card per site.
+On the Saved page, one card per site. Deleting a list on that page asks by the
+list's name, and says the listings and properties in it are not changed.
 
 - **The switch "Email me when a saved property changes"** is on to start
   with. Off, a change is never emailed, and a change made while it was off is

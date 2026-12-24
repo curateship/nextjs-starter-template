@@ -32,6 +32,7 @@ type PurchaseState = {
 export function FeaturedPlansPopover({
   featuredNow,
   noun,
+  of,
   load,
   start,
   size,
@@ -40,6 +41,8 @@ export function FeaturedPlansPopover({
   featuredNow: boolean
   /** "listing", "event", "deal" or "property", for the button and the messages. */
   noun: "listing" | "event" | "deal" | "property"
+  /** The record's own name, read aloud after the button's words where a page has several of these. */
+  of?: string
   load: () => Promise<PurchaseState>
   start: (planId: string) => Promise<{ url: string }>
   size?: "sm"
@@ -68,12 +71,12 @@ export function FeaturedPlansPopover({
     if (next && !state && !loading && !loadError) loadPlans()
   }
 
+  const words = (state?.active ?? featuredNow) ? "Featured now" : `Feature this ${noun}`
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size={size}>
-          <SparklesIcon />{" "}
-          {(state?.active ?? featuredNow) ? "Featured now" : `Feature this ${noun}`}
+        <Button type="button" variant="outline" size={size} aria-label={of ? `${words}, ${of}` : undefined}>
+          <SparklesIcon /> {words}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start">

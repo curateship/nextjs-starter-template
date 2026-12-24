@@ -27,7 +27,10 @@ import {
   type RealEstateDetails,
 } from "@/lib/real-estate/real-estate-fields"
 import { cleanRealEstateDetails, cleanVideoUrl } from "@/lib/real-estate/real-estate-input"
+import { enquiryDeletedOn } from "@/lib/real-estate/enquiry-fields"
 import { realEstateDifferences } from "@/lib/real-estate/real-estate-lines"
+import { realEstateTabOf } from "@/lib/real-estate/real-estate-sort"
+import { rentalApplicationDeletedOn } from "@/lib/real-estate/rental-application-fields"
 import { readRealEstateDashboardSearch, withoutUnknownRealEstateSection } from "@/lib/real-estate/real-estate-dashboard-search"
 
 /** How a property's price, facts and address read, and what a typed box is taken as. */
@@ -230,6 +233,26 @@ describe("a change beside the live property", () => {
     expect(realEstateDifferences(live, { ...live, gallery: ["/media/b.jpg"] }, kinds)).toEqual([
       { label: "Photos", was: "1 photo", now: "1 photo, changed" },
     ])
+  })
+})
+
+describe("where a property's row is", () => {
+  it("is the tab its status is on, with an unpaid one under Waiting", () => {
+    expect((["active", "waiting", "unpaid", "ended", "draft", "refused"] as const).map(realEstateTabOf)).toEqual([
+      undefined,
+      "waiting",
+      "waiting",
+      "ended",
+      "draft",
+      undefined,
+    ])
+  })
+})
+
+describe("the day people are deleted", () => {
+  it("is 90 days after the property ends for an enquiry or a viewing, and 30 for an application", () => {
+    expect(enquiryDeletedOn("2027-01-04T15:00:00Z").toISOString()).toBe("2027-04-04T15:00:00.000Z")
+    expect(rentalApplicationDeletedOn(new Date("2027-01-04T15:00:00Z")).toISOString()).toBe("2027-02-03T15:00:00.000Z")
   })
 })
 

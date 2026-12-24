@@ -16,6 +16,7 @@ import {
   BATHS_FILTERS,
   BEDS_FILTERS,
   bedsFilterLabel,
+  readTypedDollars,
   realEstateFilterCount,
   withoutPanelFilters,
   type RealEstatePageSearch,
@@ -240,7 +241,7 @@ function OneOf<Value extends string | number>({
   )
 }
 
-/** A whole number of dollars. It is handed over when the box is left or Enter is pressed. */
+/** A price in dollars, "900k" and "1.2m" included. It is handed over when the box is left or Enter is pressed. */
 function DollarsBox({
   label,
   placeholder,
@@ -252,13 +253,15 @@ function DollarsBox({
   value: number | undefined
   onCommit: (value: number | undefined) => void
 }) {
-  const [text, setText] = React.useState(value === undefined ? "" : String(value))
+  const shown = value === undefined ? "" : String(value)
+  const [text, setText] = React.useState(shown)
   const commit = () => {
-    const amount = Number(text.replace(/[^\d]/g, ""))
-    const next = Number.isInteger(amount) && amount > 0 ? amount : undefined
-    if (next !== value) onCommit(next)
+    const read = readTypedDollars(text)
     // What could not be read is put back to what the page is filtered by.
-    if (next === undefined) setText("")
+    if (read === null && text.trim()) return setText(shown)
+    const next = read ?? undefined
+    if (next !== value) onCommit(next)
+    setText(next === undefined ? "" : String(next))
   }
   return (
     <div className="relative min-w-0 flex-1">
@@ -266,10 +269,12 @@ function DollarsBox({
         $
       </span>
       <Input
-        inputMode="numeric"
+        // Letters too, so a phone's keyboard can type "900k".
+        inputMode="text"
+        autoCapitalize="none"
         aria-label={label}
         placeholder={placeholder}
-        maxLength={12}
+        maxLength={16}
         value={text}
         onChange={(event) => setText(event.target.value)}
         onBlur={commit}

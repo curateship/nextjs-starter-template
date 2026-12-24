@@ -240,17 +240,21 @@ export function SavesWhenLeft({
  *   when the record is not on the page in view: one opened from a link
  *   elsewhere, one past the first page or under a folded heading, and one an
  *   edit has just moved out of the list. Only a new search, filter, sort or
- *   page that leaves it out opens the first row. Deleting the open record
- *   lets it go, which opens the first row.
+ *   page that leaves it out opens the first row. A link that changes those
+ *   and the open record together keeps the record it named, past the first
+ *   page or not. Deleting the open record lets it go, which opens the first
+ *   row.
  */
 export function useOpenFirstRow(ids: string[], openId: string | undefined, listKey?: string) {
   const setListSearch = useListSearchNavigate()
   const firstId = ids[0]
   const openInList = Boolean(openId && ids.includes(openId))
   const shownKey = React.useRef(listKey)
+  const shownOpen = React.useRef(openId)
   React.useEffect(() => {
-    const listChanged = shownKey.current !== listKey
+    const listChanged = shownKey.current !== listKey && shownOpen.current === openId
     shownKey.current = listKey
+    shownOpen.current = openId
     if (!firstId || openInList) return
     if (!openId || listKey === undefined || listChanged) setListSearch({ open: firstId })
   }, [firstId, openId, openInList, listKey, setListSearch])

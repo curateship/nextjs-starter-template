@@ -32,6 +32,7 @@ import { realEstateCountsFor } from "@/server/real-estate/property-counts"
 import { mailRealEstatePrivateLink } from "@/server/real-estate/real-estate-mail"
 import { renewManageLink } from "@/server/real-estate/submissions"
 import {
+  changesDroppedByEnding,
   copyRealEstate,
   createRealEstate,
   endRealEstate,
@@ -319,6 +320,16 @@ const impactFn = createServerFn({ method: "GET" })
 /** What deleting these properties takes with it, read before anything goes. */
 export function loadRealEstateDeleteImpact(ids: string[]) {
   return impactFn({ data: { ids } })
+}
+
+const droppedChangesFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(idsInput)
+  .handler(async ({ data, context }) => changesDroppedByEnding(await workspaceIdForRequest(context.user.id), data.ids))
+
+/** How many waiting changes ending these properties drops, read before it is asked. */
+export function loadChangesDroppedByEnding(ids: string[]) {
+  return droppedChangesFn({ data: { ids } })
 }
 
 const deleteFn = createServerFn({ method: "POST" })

@@ -1,7 +1,9 @@
 import * as React from "react"
 
+import { Problem } from "@/components/real-estate/real-estate-form-fields"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -12,6 +14,7 @@ import {
   type RealEstateSettingsForm,
 } from "@/lib/api/real-estate/settings"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLoad } from "@/lib/hooks/use-load"
 import { REAL_ESTATE_DAYS } from "@/lib/real-estate/real-estate-fields"
 import {
   FEE_MAX_CENTS,
@@ -21,12 +24,14 @@ import {
   MORTGAGE_RATE_MIN_BPS,
   type RealEstateSettings,
 } from "@/lib/real-estate/real-estate-settings"
-import { showErrorToast } from "@/lib/toast/error-toast"
+import { useLeftBoxes } from "@/lib/real-estate/use-left-boxes"
 
 const errorMessage = (error: unknown) =>
   describeAuthError(error instanceof Error ? error.message : "") ?? "The Real estate settings could not be saved. Please try again."
 
 const priceBox = (cents: number | null) => (cents === null ? "" : String(cents / 100))
+
+const PRICE_WORDS = "It has to be a price of at least $0.50, such as 40 or 39.99."
 
 /** A typed price in cents, null for an empty box, or "wrong" for anything that is not a price. */
 function readPrice(text: string): number | null | "wrong" {
@@ -48,12 +53,28 @@ function readRate(text: string): number | null | "wrong" {
   return bps >= MORTGAGE_RATE_MIN_BPS && bps <= MORTGAGE_RATE_MAX_BPS ? bps : "wrong"
 }
 
+/** A typed whole number of free properties, or "wrong". */
+function readFree(text: string): number | "wrong" {
+  const typed = text.trim()
+  const count = Number(typed)
+  return typed && Number.isInteger(count) && count >= 0 && count <= FREE_PROPERTIES_MAX ? count : "wrong"
+}
+
+/** A typed currency as it is saved, or "wrong", which three letters can never spell. */
+function readCurrency(text: string): string {
+  const typed = text.trim().toLowerCase()
+  return /^[a-z]{3}$/.test(typed) ? typed : "wrong"
+}
+
+type Box = "free" | "sale" | "rent" | "currency" | "rate"
+
 /**
  * Settings → Directory → Real estate (task real-estate/01, Parts 10, 12 and
  * 28): which listing Types may add properties, how many each listing has
  * free, what one more costs, and the rate the payment estimate starts from.
  * Every answer saves itself, a tick at once and a typed one when its box is
- * left.
+ * left. A typed answer that can't be saved marks its box with the reason
+ * under it, until it is put right (polish/18, Part 21).
  */
 export function RealEstateSettingsCard() {
   const [form, setForm] = React.useState<RealEstateSettingsForm | null>(null)
@@ -64,18 +85,17 @@ export function RealEstateSettingsCard() {
   const [rate, setRate] = React.useState("")
   const [save, saving] = useAsyncAction(errorMessage)
 
-  React.useEffect(() => {
-    void loadRealEstateSettings()
-      .then((loaded) => {
-        setForm(loaded)
-        setFree(String(loaded.settings.freeProperties))
-        setSale(priceBox(loaded.settings.saleFeeCents))
-        setRent(priceBox(loaded.settings.rentFeeCents))
-        setCurrency(loaded.settings.currency.toUpperCase())
-        setRate(rateBox(loaded.settings.mortgageRateBps))
-      })
-      .catch(() => showErrorToast("The Real estate settings could not be loaded."))
-  }, [])
+  const boxes = useLeftBoxes<Box>()
+  const read = useLoad(loadRealEstateSettings, () => "The Real estate settings could not be loaded.", {
+    onLoad: (loaded) => {
+      setForm(loaded)
+      setFree(String(loaded.settings.freeProperties))
+      setSale(priceBox(loaded.settings.saleFeeCents))
+      setRent(priceBox(loaded.settings.rentFeeCents))
+      setCurrency(loaded.settings.currency.toUpperCase())
+      setRate(rateBox(loaded.settings.mortgageRateBps))
+    },
+  })
 
   const card = (children: React.ReactNode) => (
     <CollapsibleSettingsCard
@@ -87,7 +107,9 @@ export function RealEstateSettingsCard() {
       {children}
     </CollapsibleSettingsCard>
   )
-  if (!form) return card(<LoadingRow label="Reading…" />)
+  if (!form) {
+    return card(read.error ? <ErrorRow message={read.error} onRetry={read.retry} /> : <LoadingRow label="Reading…" />)
+  }
 
   const { settings } = form
   /** Shows the change at once, and puts the old answers back if the save is refused. */
@@ -102,14 +124,30 @@ export function RealEstateSettingsCard() {
     })
   }
 
-  const commitPrice = (key: "saleFeeCents" | "rentFeeCents", text: string, label: string) => {
-    const cents = readPrice(text)
-    if (cents === "wrong") {
-      showErrorToast(`${label} has to be a price of at least $0.50, such as 40 or 39.99.`)
-      return
-    }
-    if (cents !== settings[key]) persist({ [key]: cents })
+  const typed = {
+    free: readFree(free),
+    sale: readPrice(sale),
+    rent: readPrice(rent),
+    currency: readCurrency(currency),
+    rate: readRate(rate),
   }
+  const problems = boxes.shown({
+    ...(typed.free === "wrong" ? { free: `It has to be a whole number from 0 to ${FREE_PROPERTIES_MAX}.` } : {}),
+    ...(typed.sale === "wrong" ? { sale: PRICE_WORDS } : {}),
+    ...(typed.rent === "wrong" ? { rent: PRICE_WORDS } : {}),
+    ...(typed.currency === "wrong" ? { currency: "It has to be three letters, such as CAD." } : {}),
+    ...(typed.rate === "wrong" ? { rate: "It has to be a percent from 0.01 to 30, such as 4.79." } : {}),
+  })
+  /** The box was left: one that can be read is saved when it changed, and one that can't is marked. */
+  const leave = <Key extends keyof RealEstateSettings>(box: Box, key: Key, value: RealEstateSettings[Key] | "wrong") => {
+    boxes.leave(box)
+    if (value !== "wrong" && value !== settings[key]) persist({ [key]: value })
+  }
+  /** What a box says about itself: red, with the reason under it read out with it. */
+  const marked = (box: Box, id: string) => ({
+    "aria-invalid": Boolean(problems[box]) || undefined,
+    "aria-describedby": problems[box] ? `${id}-problem` : undefined,
+  })
 
   const charges = settings.saleFeeCents !== null || settings.rentFeeCents !== null
 
@@ -170,15 +208,10 @@ export function RealEstateSettingsCard() {
           max={FREE_PROPERTIES_MAX}
           value={free}
           onChange={(event) => setFree(event.target.value)}
-          onBlur={() => {
-            const count = Number(free)
-            if (!free.trim() || !Number.isInteger(count) || count < 0 || count > FREE_PROPERTIES_MAX) {
-              showErrorToast(`Free properties has to be a whole number from 0 to ${FREE_PROPERTIES_MAX}.`)
-              return
-            }
-            if (count !== settings.freeProperties) persist({ freeProperties: count })
-          }}
+          onBlur={() => leave("free", "freeProperties", typed.free)}
+          {...marked("free", "real-estate-free")}
         />
+        <Problem id="real-estate-free" words={problems.free} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -195,8 +228,10 @@ export function RealEstateSettingsCard() {
             placeholder="No price"
             value={sale}
             onChange={(event) => setSale(event.target.value)}
-            onBlur={() => commitPrice("saleFeeCents", sale, "The price for a property for sale")}
+            onBlur={() => leave("sale", "saleFeeCents", typed.sale)}
+            {...marked("sale", "real-estate-sale-price")}
           />
+          <Problem id="real-estate-sale-price" words={problems.sale} />
         </div>
         <div className="grid gap-2">
           <FieldLabel
@@ -211,8 +246,10 @@ export function RealEstateSettingsCard() {
             placeholder="No price"
             value={rent}
             onChange={(event) => setRent(event.target.value)}
-            onBlur={() => commitPrice("rentFeeCents", rent, "The price for a rental")}
+            onBlur={() => leave("rent", "rentFeeCents", typed.rent)}
+            {...marked("rent", "real-estate-rent-price")}
           />
+          <Problem id="real-estate-rent-price" words={problems.rent} />
         </div>
         <div className="grid gap-2">
           <FieldLabel htmlFor="real-estate-currency" hint="Three letters, such as CAD or USD. Both prices are charged in it.">
@@ -223,15 +260,10 @@ export function RealEstateSettingsCard() {
             maxLength={3}
             value={currency}
             onChange={(event) => setCurrency(event.target.value.toUpperCase())}
-            onBlur={() => {
-              const typed = currency.trim().toLowerCase()
-              if (!/^[a-z]{3}$/.test(typed)) {
-                showErrorToast("The currency has to be three letters, such as CAD.")
-                return
-              }
-              if (typed !== settings.currency) persist({ currency: typed })
-            }}
+            onBlur={() => leave("currency", "currency", typed.currency)}
+            {...marked("currency", "real-estate-currency")}
           />
+          <Problem id="real-estate-currency" words={problems.currency} />
         </div>
       </div>
 
@@ -248,15 +280,10 @@ export function RealEstateSettingsCard() {
           placeholder="No estimate"
           value={rate}
           onChange={(event) => setRate(event.target.value)}
-          onBlur={() => {
-            const bps = readRate(rate)
-            if (bps === "wrong") {
-              showErrorToast("The rate has to be a percent from 0.01 to 30, such as 4.79.")
-              return
-            }
-            if (bps !== settings.mortgageRateBps) persist({ mortgageRateBps: bps })
-          }}
+          onBlur={() => leave("rate", "mortgageRateBps", typed.rate)}
+          {...marked("rate", "real-estate-rate")}
         />
+        <Problem id="real-estate-rate" words={problems.rate} />
       </div>
 
       <p className="text-sm text-muted-foreground">

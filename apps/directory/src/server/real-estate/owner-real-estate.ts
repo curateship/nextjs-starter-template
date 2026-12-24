@@ -34,6 +34,7 @@ import {
   realEstatePublishProblem,
   type SiteRealEstate,
   stopShowingAsEnded,
+  withdrawRealEstate,
 } from "@/server/real-estate/real-estate"
 import { siteRealEstate } from "@/server/real-estate/schema"
 import { listingMayPostRealEstate, listingsThatMayPost } from "@/server/real-estate/settings"
@@ -422,6 +423,30 @@ export async function endOwnerRealEstate(
   } catch (error) {
     return { ended: false, problem: (error as Error).message }
   }
+}
+
+/**
+ * "Withdraw": the agent takes back what still waits for the admin, as an
+ * owner can with a job. A new property that waits is deleted with its units,
+ * and a change that waits beside an active property is deleted while the
+ * property stays as it was. One that was approved and waits for its payment
+ * is not taken back here: its Stripe page may be open.
+ */
+export async function withdrawOwnerRealEstate(
+  userId: string,
+  propertyId: string,
+  database: CustomShellDb = db
+): Promise<{ withdrawn: true } | { withdrawn: false; problem: string }> {
+  const found = await ownersProperty(userId, propertyId, database)
+  if (!found) return { withdrawn: false, problem: NOT_YOURS }
+  const { id, workspaceId, status } = found.property
+  const gone = await withdrawRealEstate(
+    workspaceId,
+    status === "active" ? { changeTo: id } : { propertyId: id },
+    { userId },
+    database
+  )
+  return gone ? { withdrawn: true } : { withdrawn: false, problem: REAL_ESTATE_ERRORS.dealtWith }
 }
 
 /**

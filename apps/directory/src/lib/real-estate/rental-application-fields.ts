@@ -1,3 +1,4 @@
+import { DAY_MS } from "@/lib/format/format-time"
 import { cleanApplicantLine, cleanApplicantText } from "@/lib/jobs/application-fields"
 import { ENQUIRY_EMAIL_MAX, ENQUIRY_NAME_MAX, isOneEmail } from "@/lib/real-estate/enquiry-fields"
 
@@ -18,6 +19,16 @@ const RENTAL_PEOPLE_MOST = 20
 
 /** Tyler, 22 Dec 2026: "applications 30", counted from the day the property ends. */
 export const RENTAL_APPLICATION_KEEP_DAYS = 30
+
+/**
+ * When an application to an ended rental is deleted: the moment the background
+ * step's cutoff passes it (`forgetOldRentalApplications` in
+ * `src/server/real-estate/rental-applications.ts`), said as a day on the
+ * record's footer.
+ */
+export function rentalApplicationDeletedOn(propertyEndedAt: Date | string): Date {
+  return new Date(new Date(propertyEndedAt).getTime() + RENTAL_APPLICATION_KEEP_DAYS * DAY_MS)
+}
 
 /** The hidden box a person never sees. A bot fills every box it finds. */
 export const RENTAL_APPLY_TRAP = "homepage"
@@ -64,7 +75,7 @@ function readPeople(typed: string): number | null {
   return people >= 1 && people <= RENTAL_PEOPLE_MOST ? people : null
 }
 
-/** Everything wrong with an application, by box, so the form can mark each one. */
+/** Everything wrong with an application, by box in the order the form shows them, so it can mark each one. */
 export function rentalApplicationProblems(input: RentalApplicationInput): RentalApplicationProblems {
   const problems: RentalApplicationProblems = {}
   if (!cleanApplicantLine(input.name, ENQUIRY_NAME_MAX)) problems.name = "Add your name."
@@ -72,10 +83,10 @@ export function rentalApplicationProblems(input: RentalApplicationInput): Rental
   if (cleanApplicantLine(input.phone, RENTAL_PHONE_MAX).replace(/\D/g, "").length < 7) {
     problems.phone = "Add a phone number they can call."
   }
+  if (readPeople(input.people) === null) problems.people = `Say how many people, from 1 to ${RENTAL_PEOPLE_MOST}.`
   if (!DAY.test(input.moveIn) || Number.isNaN(Date.parse(`${input.moveIn}T00:00:00Z`))) {
     problems.moveIn = "Pick the day you want to move in."
   }
-  if (readPeople(input.people) === null) problems.people = `Say how many people, from 1 to ${RENTAL_PEOPLE_MOST}.`
   if (!cleanApplicantText(input.rentedBefore, RENTAL_TEXT_MAX)) {
     problems.rentedBefore = "Say where you have rented before, or that this is your first rental."
   }
@@ -126,11 +137,11 @@ function kindOf(name: string) {
   return KINDS.find((kind) => kind.endings.some((ending) => lower.endsWith(ending))) ?? null
 }
 
-/** Why this file cannot be sent, or null. */
+/** Why this file cannot be sent, by its name, or null. */
 export function rentalFileProblem(file: { name: string; size: number }): string | null {
-  if (!kindOf(file.name)) return "Pick a PDF or a picture."
-  if (file.size === 0) return "That file is empty. Pick another one."
-  if (file.size > RENTAL_FILE_MAX_BYTES) return "That file is over 10MB. Pick a smaller one."
+  if (!kindOf(file.name)) return `${file.name} is not a PDF or a picture.`
+  if (file.size === 0) return `${file.name} is empty.`
+  if (file.size > RENTAL_FILE_MAX_BYTES) return `${file.name} is over 10MB. Pick a smaller one.`
   return null
 }
 

@@ -16,7 +16,8 @@ Events dashboard is (`events-dashboard.md`). Task jobs/01, Part 1, built 21 Dec
 ## The rows
 
 - **Overview:** widgets, no right panel. Waiting jobs, Applications this week and
-  Open jobs on top, then Closing this week and Most applied. Each job in a widget
+  Open jobs on top, then Closing this week and Most applied. Each number is a
+  button that opens the list it counts. Each job in a widget
   opens on its own tab, so a closed job in Most applied opens under Closed.
 - **Jobs:** four tabs, each with its count.
   - **Open** and **Closed** start with the newest date, and **Draft** with the

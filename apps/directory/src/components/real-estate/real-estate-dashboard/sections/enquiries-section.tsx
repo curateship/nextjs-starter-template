@@ -24,6 +24,7 @@ import {
   ENQUIRY_KEEP_DAYS,
   ENQUIRY_STAGE_LABELS,
   ENQUIRY_STAGES,
+  enquiryDeletedOn,
   readEnquiryStage,
   type EnquiryStage,
 } from "@/lib/real-estate/enquiry-fields"
@@ -207,7 +208,7 @@ function EnquiryRecord({
           <FooterState>
             <span className="text-muted-foreground">
               {enquiry.propertyEndedAt
-                ? `Deleted ${ENQUIRY_KEEP_DAYS} days after ${formatDate(enquiry.propertyEndedAt)}.`
+                ? `Deleted on ${formatDate(enquiryDeletedOn(enquiry.propertyEndedAt))}.`
                 : `Deleted ${ENQUIRY_KEEP_DAYS} days after the property ends.`}
             </span>
           </FooterState>

@@ -7,7 +7,13 @@ import { deleteMyRealEstateAlert, emailMeNewRealEstate, loadMyAlertsHere } from 
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
 import { focusRing } from "@/lib/layout/focus-ring"
-import { sameAlert, type RealEstateAlert, type RealEstateAlertSearch } from "@/lib/real-estate/real-estate-alerts"
+import { listOfWords } from "@/lib/directory/awards"
+import {
+  ALERT_KEEPS,
+  sameAlert,
+  type RealEstateAlert,
+  type RealEstateAlertSearch,
+} from "@/lib/real-estate/real-estate-alerts"
 import { cn } from "@/lib/utils"
 
 function signIn() {
@@ -21,9 +27,9 @@ function signIn() {
  * neighbourhood, price and bedrooms in view as an alert. While an alert for
  * exactly those exists the button is lit, and a click on it deletes that
  * alert. Somebody signed out is sent to sign in and comes back to the same
- * page.
+ * page. The hint names what an alert keeps, and the filters in view it can't.
  */
-export function EmailMeNewOnes({ search }: { search: RealEstateAlertSearch }) {
+export function EmailMeNewOnes({ search, leftOut }: { search: RealEstateAlertSearch; leftOut: string[] }) {
   // Wrapped, so "signed out" (an answer of null) is told apart from "not read yet".
   const read = useLoad(() => loadMyAlertsHere().then((here) => ({ here })), getSaveErrorMessage)
   const [changed, setChanged] = React.useState<RealEstateAlert[] | null>(null)
@@ -70,8 +76,9 @@ export function EmailMeNewOnes({ search }: { search: RealEstateAlertSearch }) {
       </TooltipTrigger>
       <TooltipContent className="max-w-64">
         {on
-          ? "Click to stop. You get one email a day at most, naming every new match for this tab and these filters."
-          : "One email a day at most, naming every new match for this tab and these filters. You need to be signed in."}
+          ? `Click to stop. You get one email a day at most, naming every new match for ${ALERT_KEEPS}.`
+          : `One email a day at most, naming every new match for ${ALERT_KEEPS}. You need to be signed in.`}
+        {leftOut.length ? ` It can't use ${listOfWords(leftOut)}, so you hear about more than you see here.` : null}
       </TooltipContent>
     </Tooltip>
   )

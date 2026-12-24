@@ -15,13 +15,18 @@ import {
   NoMatches,
   useOpenFirstRow,
 } from "@/components/directory/listings-dashboard/section-parts"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import {
   forgetRealEstateLists,
   type RealEstateLoaded,
   type RealEstateSectionProps,
 } from "@/components/real-estate/real-estate-dashboard/load-section"
 import { NewRealEstateDropdown } from "@/components/real-estate/real-estate-dashboard/new-real-estate-dropdown"
-import { RealEstateRecord, TAKEN_DOWN_WORDS } from "@/components/real-estate/real-estate-dashboard/real-estate-record"
+import {
+  droppedChangesWords,
+  RealEstateRecord,
+  TAKEN_DOWN_WORDS,
+} from "@/components/real-estate/real-estate-dashboard/real-estate-record"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
@@ -33,6 +38,7 @@ import {
   duplicateRealEstate,
   endRealEstateNow,
   getRealEstateErrorMessage,
+  loadChangesDroppedByEnding,
   loadRealEstateDeleteImpact,
   removeRealEstate,
   saveRealEstateKind,
@@ -43,6 +49,7 @@ import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
 import {
@@ -52,6 +59,7 @@ import {
   fullAddressText,
   priceText,
   readDeal,
+  REAL_ESTATE_STATUS_LABELS,
 } from "@/lib/real-estate/real-estate-fields"
 import {
   REAL_ESTATE_TAB_DATE_LABELS,
@@ -65,9 +73,11 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 
 type Data = Extract<RealEstateLoaded, { section: "properties" }>
 
-type Asked =
-  | { what: "delete"; ids: string[]; impact: Awaited<ReturnType<typeof loadRealEstateDeleteImpact>> }
-  | { what: "end"; ids: string[] }
+/** `title` is the property's name when there is only one, so the window can say which. */
+type Asked = { ids: string[]; title?: string } & (
+  | { what: "delete"; impact: Awaited<ReturnType<typeof loadRealEstateDeleteImpact>> }
+  | { what: "end"; droppedChanges: number }
+)
 
 const ANY = "any"
 
@@ -137,8 +147,13 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
       setListSearch({ tab: "draft", open: made.id, page: undefined })
     })
 
-  const askToDelete = (list: string[]) =>
-    void run(async () => setAsked({ what: "delete", ids: list, impact: await loadRealEstateDeleteImpact(list) }))
+  const titleOf = (list: string[]) => (list.length === 1 ? rows.find((property) => property.id === list[0])?.title : undefined)
+  const askToDelete = (list: string[], title = titleOf(list)) =>
+    void run(async () => setAsked({ what: "delete", ids: list, title, impact: await loadRealEstateDeleteImpact(list) }))
+  const askToEnd = (list: string[]) =>
+    void run(async () =>
+      setAsked({ what: "end", ids: list, title: titleOf(list), droppedChanges: await loadChangesDroppedByEnding(list) })
+    )
 
   const actionsFor = (property: SiteRealEstate): RowMenuItem[] => [
     ...(property.status === "waiting"
@@ -204,7 +219,7 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
                         <SelectedMenuRow
                           onClick={() => {
                             menu.close()
-                            setAsked({ what: "end", ids: ticked })
+                            askToEnd(ticked)
                           }}
                         >
                           <CircleXIcon className="size-4" />
@@ -396,7 +411,9 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
                 {tab === "waiting"
                   ? property.changesPropertyId
                     ? "Change"
-                    : "New property"
+                    : property.status === "unpaid"
+                      ? REAL_ESTATE_STATUS_LABELS.unpaid
+                      : "New property"
                   : property.endReason
                     ? END_REASON_LABELS[property.endReason]
                     : "None"}
@@ -426,7 +443,9 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
     </div>
   )
 
-  const words = asked ? askedWords(asked) : null
+  // Kept while the window fades out, so its title never goes blank first.
+  const lastAsked = useLastValue(asked)
+  const words = lastAsked ? askedWords(lastAsked) : null
 
   return frame({
     ids,
@@ -445,7 +464,8 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
           actions={{
             busy,
             duplicate: () => duplicate(openId),
-            remove: () => askToDelete([openId]),
+            remove: (title) => askToDelete([openId], title),
+            followed: setPressedId,
             moved: async (to) => {
               // The lists are read again, and the other tabs forgotten, before
               // the address moves: `forgetRealEstateLists` says why.
@@ -483,10 +503,10 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
         onOpenChange={(open) => {
           if (!open) setAsked(null)
         }}
-        title={words?.title ?? ""}
+        title={<WrappedTitle>{words?.title}</WrappedTitle>}
         description={words?.description}
         confirmLabel={words?.confirm ?? "Delete"}
-        destructive={asked?.what === "delete"}
+        destructive={lastAsked?.what === "delete"}
         loading={busy}
         onConfirm={() => {
           if (!asked) return
@@ -513,8 +533,13 @@ export function RealEstateListSection({ data, search, frame, onChanged }: RealEs
   })
 }
 
-/** The last column: when it ends, how long it has waited, when it ended, or when it was last saved. */
+/**
+ * The last column: when it ends, how long it has waited, when it ended, or
+ * when it was last saved. One waiting for its poster to pay asks nothing of
+ * the admin, so it gives the day it was approved and never turns amber.
+ */
 function RealEstateDate({ property, tab }: { property: SiteRealEstate; tab: RealEstateTab }) {
+  if (property.status === "unpaid" && property.reviewedAt) return `Approved ${formatDate(property.reviewedAt)}`
   if (tab === "waiting") return <WaitedChip since={property.submittedAt ?? property.createdAt} />
   const at = tab === "active" ? property.endsAt : tab === "ended" ? property.endedAt : property.updatedAt
   return at ? formatDate(at) : "None"
@@ -525,15 +550,15 @@ function askedWords(asked: Asked): { title: string; description: string; confirm
   const count = asked.ids.length
   if (asked.what === "end") {
     return {
-      title: count === 1 ? "End this property?" : `End ${count} properties?`,
-      description: TAKEN_DOWN_WORDS,
+      title: count === 1 ? `End ${asked.title ?? "this property"}?` : `End ${count} properties?`,
+      description: TAKEN_DOWN_WORDS + droppedChangesWords(asked.droppedChanges, count === 1),
       confirm: count === 1 ? "End property" : `End ${count} properties`,
     }
   }
   const { properties, changes } = asked.impact
   if (!properties) {
     return {
-      title: count === 1 ? "Delete this change?" : `Delete ${count} changes?`,
+      title: count === 1 ? `Delete the change to ${asked.title ?? "this property"}?` : `Delete ${count} changes?`,
       description: `The active ${count === 1 ? "property stays as it was" : "properties stay as they were"}. Nobody is told.`,
       confirm: count === 1 ? "Delete change" : `Delete ${count} changes`,
     }
@@ -545,7 +570,7 @@ function askedWords(asked: Asked): { title: string; description: string; confirm
     .filter(Boolean)
     .join(" and ")
   return {
-    title: count === 1 ? "Delete this property?" : `Delete ${what}?`,
+    title: count === 1 ? `Delete ${asked.title ?? "this property"}?` : `Delete ${what}?`,
     description: "This can't be undone.",
     confirm: count === 1 ? "Delete property" : "Delete",
   }

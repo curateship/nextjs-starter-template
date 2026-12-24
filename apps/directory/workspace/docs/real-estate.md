@@ -140,6 +140,10 @@ featured properties, free from an admin or paid for by an agent.
 - **Only a rental has units.** A building cannot be changed to For sale while
   it has any, and its rent cannot be typed over.
 - **Two units cannot share a name.**
+- **A new unit starts with the last one's bedrooms, bathrooms and size.** Its
+  name, rent, day and Rented tick start empty, with the cursor in the name.
+- **A refused save names the unit and marks the box,** "Unit 204: Add the
+  rent.", with the reason under it and the cursor in it.
 - **Taking every unit away** makes it a single property again at the price it
   had.
 
@@ -198,7 +202,8 @@ featured properties, free from an admin or paid for by an agent.
 - **A property's page,** `/real-estate/<address part>`: the featured photo,
   price, facts, write-up, Photos, Units, Floor plans, Video tour and a Listed
   by card. Save sits beside Compare on a property that is up
-  (`real-estate-saves-and-alerts.md`). A click on a photo or a plan makes it bigger. The video starts when
+  (`real-estate-saves-and-alerts.md`). A click on a photo, the featured one
+  too, or on a plan makes it bigger. The video starts when
   Play the tour is clicked.
 - **Drafts, waiting properties and changes have no page.** Neither has one
   waiting for its payment or for its poster to confirm their email.

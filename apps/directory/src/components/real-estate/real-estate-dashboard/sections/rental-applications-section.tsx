@@ -12,6 +12,7 @@ import {
   Trash2Icon,
   UsersIcon,
 } from "lucide-react"
+import { toast } from "sonner"
 
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { Chip } from "@/components/crm/crm-table"
@@ -44,6 +45,7 @@ import {
   RENTAL_APPLICATION_KEEP_DAYS,
   RENTAL_STAGE_LABELS,
   RENTAL_STAGES,
+  rentalApplicationDeletedOn,
   rentalFileHref,
   type RentalStage,
 } from "@/lib/real-estate/rental-application-fields"
@@ -57,7 +59,7 @@ const BULK_STAGES = RENTAL_STAGES.filter((stage) => stage !== "not_going_ahead")
 /**
  * The Rental applications row (task real-estate/01, Part 37): everybody who
  * applied to rent on the site, newest first. Filter narrows it to one stage,
- * and an open rental's Rental applications line narrows it to that rental.
+ * and an open rental's Applications line narrows it to that rental.
  */
 export function RentalApplicationsSection({ data, search, frame, onChanged }: RealEstateSectionProps<Data>) {
   const setListSearch = useListSearchNavigate()
@@ -172,7 +174,8 @@ export function RentalApplicationsSection({ data, search, frame, onChanged }: Re
               const { emailed } = await saveNotGoingAhead({ id: refusing.id, emailThem })
               setRefusing(null)
               await onChanged()
-              if (emailThem && !emailed) throw new Error("Marked as Not going ahead, but the email could not be sent.")
+              // Amber, not red: the stage held, only the email did not go.
+              if (emailThem && !emailed) toast.warning("Marked as Not going ahead, but the email could not be sent.")
             })
           }
         />
@@ -301,7 +304,7 @@ function RentalApplicationRecord({
           <FooterState>
             <span className="text-muted-foreground">
               {application.propertyEndedAt
-                ? `Deleted ${RENTAL_APPLICATION_KEEP_DAYS} days after ${formatDate(application.propertyEndedAt)}, with its files.`
+                ? `Deleted on ${formatDate(rentalApplicationDeletedOn(application.propertyEndedAt))}, with its files.`
                 : `Deleted ${RENTAL_APPLICATION_KEEP_DAYS} days after the property ends, with its files.`}
             </span>
           </FooterState>

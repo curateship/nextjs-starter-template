@@ -8,13 +8,16 @@ import {
   CreditCardIcon,
   EyeOffIcon,
   HouseIcon,
+  Loader2Icon,
   MessageSquareIcon,
   PlusIcon,
   RotateCcwIcon,
   SettingsIcon,
+  Trash2Icon,
 } from "lucide-react"
 
 import { FeaturedPlansPopover } from "@/components/directory/featured-plans-popover"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import type { OwnerPeopleKind } from "@/components/real-estate/owner-people-dialog"
 import { OwnerRealEstateDialog } from "@/components/real-estate/owner-real-estate-dialog"
 import { RealEstateTimesDialog } from "@/components/real-estate/real-estate-times-dialog"
@@ -24,7 +27,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { DisabledReason } from "@/components/ui/disabled-reason"
 import { Label } from "@/components/ui/label"
 import type { OwnedListing } from "@/lib/api/directory/claims"
 import { loadPropertyFeaturedPurchase, startPropertyFeaturedCheckout } from "@/lib/api/directory/featured"
@@ -36,12 +38,14 @@ import {
   postMyPropertyAgain,
   saveMyPropertyTimes,
   stopShowingMySoldProperty,
+  withdrawMyProperty,
   type OwnerProperties,
   type OwnerProperty,
 } from "@/lib/api/real-estate/owner"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { focusRing } from "@/lib/layout/focus-ring"
 import {
   bedroomsText,
@@ -60,8 +64,9 @@ import { feeText, UNPAID_DAYS } from "@/lib/real-estate/real-estate-settings"
  * with where it stands, and "Add property", drawn as the jobs above it are.
  *
  * A new property, a change and a property posted again all wait for the
- * site's admin. Marking one as sold or rented, and taking one down, work at
- * once. One that costs is paid for after it is approved.
+ * site's admin, and whatever waits can be withdrawn. Marking one as sold or
+ * rented, and taking one down, work at once. One that costs is paid for after
+ * it is approved.
  *
  * A property that is up says how often its page was opened and opens who
  * asked about it, who booked a viewing and who applied to rent it (Parts 32
@@ -85,6 +90,12 @@ export function OwnerRealEstateCard({
   const [timing, setTiming] = React.useState<OwnerProperty | null>(null)
   const [ending, setEnding] = React.useState<{ property: OwnerProperty; how: "done" | "down" } | null>(null)
   const [showAsEnded, setShowAsEnded] = React.useState(false)
+  const [withdrawing, setWithdrawing] = React.useState<OwnerProperty | null>(null)
+  // Kept while each window fades out, so its words never lose the property first.
+  const lastEnding = useLastValue(ending)
+  const lastWithdrawing = useLastValue(withdrawing)
+  /** The one button that was clicked, so it alone spins and the rest only wait. */
+  const [clicked, setClicked] = React.useState<{ propertyId: string; button: RowButton } | null>(null)
   const [run, busy] = useAsyncAction(getOwnerRealEstateErrorMessage)
   const properties = owner.properties[listing.listingId] ?? []
   const pageOn = owner.sites[listing.siteId]?.on ?? false
@@ -98,26 +109,40 @@ export function OwnerRealEstateCard({
       await router.invalidate()
       setEnding(null)
     })
-  const postAgain = (property: OwnerProperty) =>
+  const withdraw = () =>
     void run(async () => {
+      if (!withdrawing) return
+      const result = await withdrawMyProperty(withdrawing.id)
+      // Already answered by the admin: the card is read again so it shows how.
+      await router.invalidate()
+      setWithdrawing(null)
+      if (!result.withdrawn) throw new Error(result.problem)
+    })
+  /** Runs one of a row's own buttons, which spins until it is done. */
+  const runButton = (property: OwnerProperty, button: RowButton, work: () => Promise<unknown>) => {
+    setClicked({ propertyId: property.id, button })
+    void run(work).finally(() => setClicked(null))
+  }
+  const postAgain = (property: OwnerProperty) =>
+    runButton(property, "again", async () => {
       const result = await postMyPropertyAgain(property.id)
       if (!result.sent) throw new Error(result.problem)
       await router.invalidate()
     })
   const stopShowing = (property: OwnerProperty) =>
-    void run(async () => {
+    runButton(property, "hide", async () => {
       await stopShowingMySoldProperty(property.id)
       await router.invalidate()
     })
   const pay = (property: OwnerProperty) =>
-    void run(async () => {
+    runButton(property, "pay", async () => {
       const result = await payForMyProperty(property.id)
       if ("problem" in result) throw new Error(result.problem)
       // Stripe's own page, or the property's when it turned out to be paid already.
       window.location.assign(result.url)
     })
 
-  const doneWord = ending?.property.details.deal === "rent" ? "rented" : "sold"
+  const doneWord = lastEnding?.property.details.deal === "rent" ? "rented" : "sold"
   return (
     <Card>
       <CardHeader>
@@ -151,6 +176,7 @@ export function OwnerRealEstateCard({
                 siteUrl={listing.siteUrl}
                 canAct={pageOn}
                 busy={busy}
+                spinning={clicked?.propertyId === property.id ? clicked.button : null}
                 onChange={() => setEditing(property)}
                 onPeople={(kind) => onPeople(kind, property.id)}
                 onTimes={() => setTiming(property)}
@@ -158,6 +184,7 @@ export function OwnerRealEstateCard({
                   setShowAsEnded(false)
                   setEnding({ property, how })
                 }}
+                onWithdraw={() => setWithdrawing(property)}
                 onAgain={() => postAgain(property)}
                 onStopShowing={() => stopShowing(property)}
                 onPay={() => pay(property)}
@@ -189,21 +216,42 @@ export function OwnerRealEstateCard({
         onOpenChange={(open) => {
           if (!open) setEnding(null)
         }}
-        title={`Take ${ending?.property.details.title ?? "this property"} down?`}
-        description={`It leaves the Real estate page at once. Its page then says "No longer available" and drops its photos, floor plans, video and street number.${ending?.property.change?.status === "waiting" ? " The change you sent is dropped." : ""}`}
+        title={<WrappedTitle>Take {lastEnding?.property.details.title ?? "this property"} down?</WrappedTitle>}
+        description={`It leaves the Real estate page at once. Its page then says "No longer available" and drops its photos, floor plans, video and street number.${lastEnding?.property.change?.status === "waiting" ? " The change you sent is dropped." : ""}`}
         confirmLabel="Take it down"
         loading={busy}
         onConfirm={end}
+      />
+      <ConfirmDialog
+        open={withdrawing !== null}
+        onOpenChange={(open) => {
+          if (!open) setWithdrawing(null)
+        }}
+        title={
+          <WrappedTitle>
+            {lastWithdrawing?.status === "active"
+              ? `Withdraw your change to ${lastWithdrawing.details.title}?`
+              : `Withdraw ${lastWithdrawing?.details.title ?? "this property"}?`}
+          </WrappedTitle>
+        }
+        description={
+          lastWithdrawing?.status === "active"
+            ? "The change is dropped, and the property on the site stays exactly as it is."
+            : "It is deleted and leaves the admin's queue. Your pictures stay in your own uploads."
+        }
+        confirmLabel="Withdraw"
+        loading={busy}
+        onConfirm={withdraw}
       />
       <Dialog open={ending?.how === "done"} onOpenChange={(open) => !busy && !open && setEnding(null)}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              Mark {ending?.property.details.title ?? "this property"} as {doneWord}?
+              Mark {lastEnding?.property.details.title ?? "this property"} as {doneWord}?
             </DialogTitle>
             <DialogDescription>
               It leaves the Real estate page at once.
-              {ending?.property.change?.status === "waiting" ? " The change you sent is dropped." : ""}
+              {lastEnding?.property.change?.status === "waiting" ? " The change you sent is dropped." : ""}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-2">
@@ -234,6 +282,7 @@ export function OwnerRealEstateCard({
               Cancel
             </Button>
             <Button type="button" disabled={busy} onClick={end}>
+              {busy ? <Loader2Icon className="animate-spin" /> : null}
               Mark as {doneWord}
             </Button>
           </DialogFooter>
@@ -242,6 +291,9 @@ export function OwnerRealEstateCard({
     </Card>
   )
 }
+
+/** A row's buttons that work as soon as they are clicked, with no window first. */
+type RowButton = "pay" | "again" | "hide"
 
 function badgeOf(property: OwnerProperty): { words: string; variant: "default" | "secondary" | "outline" } {
   const words = posterStatusWords(property.status, property.endReason)
@@ -277,10 +329,12 @@ function OwnerPropertyRow({
   siteUrl,
   canAct,
   busy,
+  spinning,
   onChange,
   onPeople,
   onTimes,
   onEnd,
+  onWithdraw,
   onAgain,
   onStopShowing,
   onPay,
@@ -289,11 +343,15 @@ function OwnerPropertyRow({
   siteUrl: string
   /** The site's Real estate page is on, so there is somewhere for a property to go. */
   canAct: boolean
+  /** Anything on the card is running, so a second click waits. */
   busy: boolean
+  /** The button of this row that is running. */
+  spinning: RowButton | null
   onChange: () => void
   onPeople: (kind: OwnerPeopleKind) => void
   onTimes: () => void
   onEnd: (how: "done" | "down") => void
+  onWithdraw: () => void
   onAgain: () => void
   onStopShowing: () => void
   onPay: () => void
@@ -313,6 +371,18 @@ function OwnerPropertyRow({
     .filter(Boolean)
     .join(" · ")
   const fixable = property.status === "refused" || property.status === "draft"
+  // While a change waits, Change is left off: the badge already says why.
+  const changeWords = fixable
+    ? property.status === "refused"
+      ? "Fix"
+      : "Send it again"
+    : active && !changeWaiting
+      ? "Change"
+      : null
+  const canWithdraw = property.status === "waiting" || (active && changeWaiting)
+  const doneWord = details.deal === "rent" ? "rented" : "sold"
+  /** A button's own words with its property's name after them, because every row has the same buttons. */
+  const named = (words: string) => `${words}, ${details.title}`
   /** Each list that ever had somebody on it. A number that outlived its people still opens the list, which says so. */
   const people = (
     [
@@ -332,6 +402,7 @@ function OwnerPropertyRow({
             href={`${siteUrl}/real-estate/${property.slug}`}
             target="_blank"
             rel="noreferrer"
+            aria-label={named("See its page")}
             className={`rounded-sm text-sm underline-offset-4 hover:underline ${focusRing}`}
           >
             See its page
@@ -351,71 +422,116 @@ function OwnerPropertyRow({
         </p>
       ) : null}
       {active ||
+      canWithdraw ||
       people.length ||
       property.status === "unpaid" ||
       shownAsEnded ||
       (canAct && (fixable || property.status === "ended")) ? (
         <div className="flex flex-wrap gap-2 pt-1">
-          {people.map(({ kind, count, one, icon: Icon }) => (
-            <Button key={kind} type="button" variant="outline" size="sm" onClick={() => onPeople(kind)}>
-              <Icon />
-              {count.toLocaleString()} {plural(count, one, kind)}
-            </Button>
-          ))}
+          {people.map(({ kind, count, one, icon: Icon }) => {
+            const words = `${count.toLocaleString()} ${plural(count, one, kind)}`
+            return (
+              <Button
+                key={kind}
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={named(words)}
+                onClick={() => onPeople(kind)}
+              >
+                <Icon />
+                {words}
+              </Button>
+            )
+          })}
           {property.status === "unpaid" ? (
-            <Button type="button" size="sm" disabled={busy} onClick={onPay}>
-              <CreditCardIcon />
+            <Button type="button" size="sm" disabled={busy} aria-label={named(`Pay ${fee}`)} onClick={onPay}>
+              {spinning === "pay" ? <Loader2Icon className="animate-spin" /> : <CreditCardIcon />}
               Pay {fee}
             </Button>
           ) : null}
-          {canAct && (active || fixable) ? (
-            <DisabledReason
-              disabled={changeWaiting}
-              reason="Your last change is still waiting for the admin. You can send another once it has been read."
+          {canAct && changeWords ? (
+            <Button type="button" variant="outline" size="sm" aria-label={named(changeWords)} onClick={onChange}>
+              <SettingsIcon />
+              {changeWords}
+            </Button>
+          ) : null}
+          {canWithdraw ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={named(active ? "Withdraw change" : "Withdraw")}
+              onClick={onWithdraw}
             >
-              <Button type="button" variant="outline" size="sm" disabled={changeWaiting} onClick={onChange}>
-                <SettingsIcon />
-                {property.status === "draft" ? "Send it again" : "Change"}
-              </Button>
-            </DisabledReason>
+              <Trash2Icon />
+              {active ? "Withdraw change" : "Withdraw"}
+            </Button>
           ) : null}
           {active && canAct ? (
             <FeaturedPlansPopover
               featuredNow={property.featured}
               noun="property"
+              of={details.title}
               size="sm"
               load={() => loadPropertyFeaturedPurchase(property.id)}
               start={(planId) => startPropertyFeaturedCheckout(property.id, planId)}
             />
           ) : null}
           {active ? (
-            <Button type="button" variant="outline" size="sm" onClick={onTimes}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={named("Open houses and viewing times")}
+              onClick={onTimes}
+            >
               <CalendarPlusIcon />
               Open houses and viewing times
             </Button>
           ) : null}
           {active ? (
             <>
-              <Button type="button" variant="ghost" size="sm" onClick={() => onEnd("done")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={named(`Mark as ${doneWord}`)}
+                onClick={() => onEnd("done")}
+              >
                 <CheckIcon />
-                Mark as {details.deal === "rent" ? "rented" : "sold"}
+                Mark as {doneWord}
               </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => onEnd("down")}>
+              <Button type="button" variant="ghost" size="sm" aria-label={named("Take it down")} onClick={() => onEnd("down")}>
                 Take it down
               </Button>
             </>
           ) : null}
           {property.status === "ended" && canAct ? (
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onAgain}>
-              <RotateCcwIcon />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              aria-label={named("Post again")}
+              onClick={onAgain}
+            >
+              {spinning === "again" ? <Loader2Icon className="animate-spin" /> : <RotateCcwIcon />}
               Post again
             </Button>
           ) : null}
           {/* The owner's consent to advertise a sale can end, so this works whatever the site's switch says. */}
           {shownAsEnded ? (
-            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onStopShowing}>
-              <EyeOffIcon />
-              Stop showing it as {details.deal === "rent" ? "rented" : "sold"}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              aria-label={named(`Stop showing it as ${doneWord}`)}
+              onClick={onStopShowing}
+            >
+              {spinning === "hide" ? <Loader2Icon className="animate-spin" /> : <EyeOffIcon />}
+              Stop showing it as {doneWord}
             </Button>
           ) : null}
         </div>

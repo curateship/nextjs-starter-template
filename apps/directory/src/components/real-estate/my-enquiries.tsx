@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router"
+import { HouseIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatDate } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -11,7 +13,14 @@ import { ENQUIRY_KEEP_DAYS, type MyEnquiry } from "@/lib/real-estate/enquiry-fie
  * visitor asked about while signed in, and whether each is still up. It never
  * shows a stage: what a poster does with an enquiry is theirs to say.
  */
-export function MyEnquiries({ enquiries }: { enquiries: MyEnquiry[] }) {
+export function MyEnquiries({
+  enquiries,
+  propertiesOn,
+}: {
+  enquiries: MyEnquiry[]
+  /** The Real estate page is there for this visitor, so an empty list can link to it. */
+  propertiesOn: boolean
+}) {
   return (
     <Card>
       <CardHeader>
@@ -22,6 +31,16 @@ export function MyEnquiries({ enquiries }: { enquiries: MyEnquiry[] }) {
             : "Ask about a property while you are signed in, and it is listed here."}
         </CardDescription>
       </CardHeader>
+      {!enquiries.length && propertiesOn ? (
+        <CardContent>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/real-estate" search={{}}>
+              <HouseIcon />
+              See properties
+            </Link>
+          </Button>
+        </CardContent>
+      ) : null}
       {enquiries.length ? (
         <CardContent>
           <ul className="-mx-4 divide-y border-t">
@@ -31,7 +50,7 @@ export function MyEnquiries({ enquiries }: { enquiries: MyEnquiry[] }) {
                   <Link
                     to="/real-estate/$slug"
                     params={{ slug: enquiry.propertySlug }}
-                    className={`min-w-0 truncate rounded-sm text-sm font-medium underline-offset-4 hover:underline ${focusRing}`}
+                    className={`min-w-0 rounded-sm text-sm wrap-anywhere font-medium underline-offset-4 hover:underline ${focusRing}`}
                   >
                     {enquiry.propertyTitle}
                   </Link>

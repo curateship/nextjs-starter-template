@@ -43,7 +43,13 @@ import {
 } from "@/server/real-estate/test-real-estate"
 import { readRealEstateTimes, saveRealEstateTimes } from "@/server/real-estate/times"
 import { saveRealEstateUnits } from "@/server/real-estate/units"
-import { bookViewing, cancelViewingBooking, listViewings, readViewingCancelLink } from "@/server/real-estate/viewings"
+import {
+  bookViewing,
+  cancelViewingBooking,
+  listViewings,
+  readViewingCancelLink,
+  viewingsForProperty,
+} from "@/server/real-estate/viewings"
 import { customShellTrafficDailyFacts } from "@/server/schema"
 import { insertUser } from "@/server/test-support"
 
@@ -345,7 +351,7 @@ describe("viewing times", () => {
     const id = await activeProperty(world)
     const { viewingTimes } = await saveTimes(id, { openHouses: [], viewingTimes: [viewing()] })
     expect((await page(id)).viewingTimes).toEqual([
-      { id: viewingTimes[0].id, text: "Sat, Jan 10, 6 PM", minutes: 30, taken: false },
+      { id: viewingTimes[0].id, text: "Sat, Jan 10, 6 PM", day: "Sat, Jan 10", clock: "6 PM", minutes: 30, taken: false },
     ])
 
     expect(await book(viewingTimes[0].id, "Marco@Example.test")).toEqual({ booked: true, when: "Sat, Jan 10, 6 PM" })
@@ -459,6 +465,34 @@ describe("viewing times", () => {
     expect(await world.database.select().from(realEstateViewingBookings)).toHaveLength(2)
   })
 
+  it("saves the times and answers whose email did not go", async () => {
+    const id = await activeProperty(world)
+    const { viewingTimes, notEmailed } = await saveTimes(id, {
+      openHouses: [],
+      viewingTimes: [viewing(SATURDAY, "17:00"), viewing(SATURDAY, "18:00")],
+    })
+    expect(notEmailed).toEqual([])
+    const [moves, goes] = viewingTimes
+    await book(moves.id, "moves@example.test", "198.51.100.1")
+    await book(goes.id, "goes@example.test", "198.51.100.2")
+
+    const saved = await saveRealEstateTimes(
+      world.alpha,
+      id,
+      { openHouses: [], viewingTimes: [{ ...moves, starts: "12:00" }] },
+      {
+        ...options(),
+        // One address the mail service turns down, and one that fails on the way.
+        send: (async (email: { to: string }) => {
+          if (email.to === "goes@example.test") throw new Error("The mail service is down.")
+          return { delivered: false }
+        }) as unknown as typeof mail.send,
+      }
+    )
+    expect(saved.notEmailed.sort()).toEqual(["goes@example.test", "moves@example.test"])
+    expect(saved.viewingTimes.map((time) => [time.starts, time.booked])).toEqual([["12:00", 1]])
+  })
+
   it("will not take fewer bookings than a time already has", async () => {
     const id = await activeProperty(world)
     const { viewingTimes } = await saveTimes(id, { openHouses: [], viewingTimes: [viewing(SATURDAY, "18:00", 2)] })
@@ -488,6 +522,12 @@ describe("viewing times", () => {
     ])
     const passed = await listViewings(world.alpha.id, { passed: true }, world.database, sunday)
     expect(passed.viewings.map((row) => [row.email, row.passed])).toEqual([["saturday@example.test", true]])
+    // The agent's own window holds both: the next one on top, the passed one under it.
+    const window = await viewingsForProperty(world.alpha.id, id, world.database, sunday)
+    expect(window.map((row) => [row.email, row.passed])).toEqual([
+      ["monday@example.test", false],
+      ["saturday@example.test", true],
+    ])
     // The left panel's number is the ones to come by today's clock, and both are far off.
     expect((await realEstateCounts(world.alpha.id, world.database)).counts.viewings).toBe(2)
   })

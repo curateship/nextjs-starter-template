@@ -13,8 +13,11 @@ import {
   postRealEstate,
   realEstateByManageLink,
   renewManageLink,
+  resendConfirmLink,
   resendPostedRealEstate,
   sweepUnconfirmedRealEstate,
+  withdrawPostedRealEstate,
+  manageUrlFor,
   type PostedRealEstate,
 } from "@/server/real-estate/submissions"
 import {
@@ -191,6 +194,44 @@ describe("a property sent through the form", () => {
     expect(await findRealEstate(alpha.id, kept.id, database)).toMatchObject({ status: "waiting" })
   })
 
+  it("sends the confirming email again with a new link, and the old one stops working", async () => {
+    const { database, alpha, beta } = world
+    const sent = sentOf(await post())
+    // The same form again within the day is taken as a double click and emails nobody.
+    expect(await post()).toEqual({ outcome: "merged" })
+    const mail = mailbox()
+    const again = (email: string, title: string, site = alpha) =>
+      resendConfirmLink(site, { email, title }, { database, send: mail.send, at: day(2) })
+
+    // Another address, another title and another site send nothing, and say nothing.
+    await again("pat@owner.test", "Brick house")
+    await again("sam@owner.test", "Another house")
+    await again("sam@owner.test", "Brick house", beta)
+    expect(mail.sent).toHaveLength(0)
+
+    await again(" Sam@Owner.test", " brick   HOUSE ")
+    expect(mail.sent).toHaveLength(1)
+    expect(mail.sent[0]).toMatchObject({ to: "sam@owner.test", subject: "Confirm your email to send Brick house" })
+    const token = new URL(mail.sent[0]!.action!.url).searchParams.get("token")!
+    expect(await confirmPostedRealEstate(sent.token, database, day(4))).toEqual({ outcome: "unknown" })
+    // Three days from the second email, not from the first.
+    expect(await confirmPostedRealEstate(token, database, day(4))).toMatchObject({ outcome: "confirmed", id: sent.id })
+    await again("sam@owner.test", "Brick house")
+    expect(mail.sent).toHaveLength(1)
+  })
+
+  it("keeps the first link working when the second email can't be sent", async () => {
+    const { database, alpha } = world
+    const sent = sentOf(await post())
+    const send = async () => {
+      throw new Error("no mail today")
+    }
+    await expect(
+      resendConfirmLink(alpha, { email: "sam@owner.test", title: "Brick house" }, { database, send, at: AT })
+    ).rejects.toThrow("no mail today")
+    expect(await confirmPostedRealEstate(sent.token, database, AT)).toMatchObject({ outcome: "confirmed", id: sent.id })
+  })
+
   it("leaves an old address's forward alone until an admin approves it", async () => {
     const { database, alpha, admin } = world
     // A property that moved from /real-estate/brick-house, so that address forwards to it.
@@ -239,6 +280,33 @@ describe("the poster's private link", () => {
     expect(await realEstateByManageLink(beta.id, p, t, database)).toBeNull()
     expect(await realEstateByManageLink(alpha.id, p, `${t.slice(0, -1)}0`, database)).toBeNull()
     expect(await realEstateByManageLink(alpha.id, p, "", database)).toBeNull()
+  })
+
+  it("withdraws a property that still waits, and a wrong link changes nothing", async () => {
+    const { database, alpha, beta } = world
+    const sent = sentOf(await post({ photos: [jpg("front.jpg")] }))
+    // Before the email is confirmed there is nothing in the queue to take back.
+    const { p, t } = linkOf(await manageUrlFor(alpha.url, alpha.id, sent.id, database))
+    expect(await withdrawPostedRealEstate(alpha.id, p, t, database)).toMatchObject({ withdrawn: false })
+    await confirmPostedRealEstate(sent.token, database, AT)
+
+    expect(await withdrawPostedRealEstate(alpha.id, p, "wrong", database)).toMatchObject({ withdrawn: false })
+    expect(await withdrawPostedRealEstate(beta.id, p, t, database)).toMatchObject({ withdrawn: false })
+    expect(await propertyRow(database, sent.id)).toMatchObject({ status: "waiting" })
+
+    expect(await withdrawPostedRealEstate(alpha.id, p, t, database)).toEqual({ withdrawn: true })
+    expect(await propertyRow(database, sent.id)).toBeUndefined()
+    // The link opens nothing now, and the same property can be sent again.
+    expect(await realEstateByManageLink(alpha.id, p, t, database)).toBeNull()
+    expect(sentOf(await post()).id).not.toBe(sent.id)
+  })
+
+  it("withdraws nothing once the admin has answered", async () => {
+    const { database, alpha } = world
+    const { id, mail } = await approved()
+    const { p, t } = linkOf(mail[0]!.action!.url)
+    expect(await withdrawPostedRealEstate(alpha.id, p, t, database)).toMatchObject({ withdrawn: false })
+    expect(await propertyRow(database, id)).toMatchObject({ status: "unpaid" })
   })
 
   it("stops working when an admin sends a new one", async () => {

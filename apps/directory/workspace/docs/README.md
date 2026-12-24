@@ -46,7 +46,7 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   and how to check location-dependent filtering.
 - `listing-view-counts.md` — where a listing's view figures come from and what
   each column counts.
-- `public-forms.md`: how the six public forms behave alike: the spinner on
+- `public-forms.md`: how the public forms behave alike: the spinner on
   Send, a box's message drawn in the gap under it, the caps, and windows that
   start empty.
 - `junk-emails.md`: the error-tracking, placeholder and image-name emails the

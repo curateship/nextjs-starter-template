@@ -3,10 +3,11 @@ import { createHmac, timingSafeEqual } from "node:crypto"
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
 
-import { toClock, wallClockAt } from "@/lib/events/event-time"
+import { formatEventShortDay, toClock, wallClockAt } from "@/lib/events/event-time"
 import type { PublicRealEstateCard } from "@/lib/real-estate/real-estate-card"
 import {
   openHouseTag,
+  clockText,
   openHouseText,
   openHousesProblem,
   timeHasPassed,
@@ -16,6 +17,7 @@ import {
   type PublicOpenHouse,
   type PublicViewingTime,
   type RealEstateTimes,
+  type SavedRealEstateTimes,
   type ViewingTimeInput,
 } from "@/lib/real-estate/real-estate-times"
 import { now, uuid } from "@/server/auth/security"
@@ -125,6 +127,8 @@ export async function publicTimesOf(
     viewingTimes: times.viewingTimes.map((time) => ({
       id: time.id,
       text: viewingTimeText(time),
+      day: formatEventShortDay(time.day),
+      clock: clockText(time.starts),
       minutes: time.minutes,
       taken: time.booked >= time.places,
     })),
@@ -205,15 +209,16 @@ type MovedOrCalledOff =
  * them is taken away. Nothing is reviewed.
  *
  * Everybody who booked a viewing time that moved or was taken away is emailed
- * after the save has gone through. A time that has started already is left as
- * it is, with its bookings, until those are deleted with the enquiries.
+ * after the save has gone through, and the answer says whose email did not go.
+ * A time that has started already is left as it is, with its bookings, until
+ * those are deleted with the enquiries.
  */
 export async function saveRealEstateTimes(
   site: { id: string; url: string },
   propertyId: string,
   input: { openHouses: OpenHouseInput[]; viewingTimes: ViewingTimeInput[] },
   options: { database?: CustomShellDb; send?: SendRealEstateMail; at?: Date } = {}
-): Promise<RealEstateTimes> {
+): Promise<SavedRealEstateTimes> {
   const database = options.database ?? db
   const at = options.at ?? now()
   const [property] = await database
@@ -367,16 +372,17 @@ export async function saveRealEstateTimes(
   const send = options.send ?? sendDirectoryEmail
   const inMail = { workspaceId: site.id, title: property.title }
   const pageUrl = `${site.url}/real-estate/${property.slug}`
+  const notEmailed = new Set<string>()
   for (const mail of mails) {
-    if (mail.kind === "moved") {
-      await mailViewingMoved(
-        { property: inMail, to: mail.to, was: mail.was, when: mail.when, cancelUrl: buildViewingCancelUrl(site.url, mail.bookingId) },
-        send,
-        database
-      )
-    } else {
-      await mailViewingCalledOff({ property: inMail, to: mail.to, when: mail.when, pageUrl }, send, database)
-    }
+    const emailed =
+      mail.kind === "moved"
+        ? await mailViewingMoved(
+            { property: inMail, to: mail.to, was: mail.was, when: mail.when, cancelUrl: buildViewingCancelUrl(site.url, mail.bookingId) },
+            send,
+            database
+          )
+        : await mailViewingCalledOff({ property: inMail, to: mail.to, when: mail.when, pageUrl }, send, database)
+    if (!emailed) notEmailed.add(mail.to)
   }
-  return readRealEstateTimes(site.id, propertyId, database, at)
+  return { ...(await readRealEstateTimes(site.id, propertyId, database, at)), notEmailed: [...notEmailed] }
 }

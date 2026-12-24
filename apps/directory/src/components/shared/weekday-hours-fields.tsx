@@ -39,6 +39,9 @@ export function WeekdayHoursFields({
   const updateDay = (day: ListingWeekday, next: ListingHours[ListingWeekday]) =>
     onChange({ ...hours, [day]: next })
 
+  /** Only a finished Monday is worth copying, so the button waits for both its times. */
+  const monday = hours.monday?.open && hours.monday.close ? hours.monday : null
+
   // Columns follow the box it sits in, never the screen: a listing's hours
   // sit in the narrow box its Hours line opens, where a day's two times go side by side under it.
   return (
@@ -63,29 +66,29 @@ export function WeekdayHoursFields({
           />
         ))}
       </div>
-      <div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled || !hours.monday}
-          onClick={() => {
-            const monday = hours.monday
-            if (!monday) return
-            // A copy per day, so editing Tuesday afterwards does not also
-            // edit Wednesday.
-            const copy = () => ({ ...monday })
-            onChange({
-              ...hours,
-              tuesday: copy(),
-              wednesday: copy(),
-              thursday: copy(),
-              friday: copy(),
-            })
-          }}
-        >
-          Copy Monday to weekdays
-        </Button>
-      </div>
+      {monday ? (
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => {
+              // A copy per day, so editing Tuesday afterwards does not also
+              // edit Wednesday.
+              const copy = () => ({ ...monday })
+              onChange({
+                ...hours,
+                tuesday: copy(),
+                wednesday: copy(),
+                thursday: copy(),
+                friday: copy(),
+              })
+            }}
+          >
+            Copy Monday to weekdays
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }

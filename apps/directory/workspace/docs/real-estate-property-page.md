@@ -12,6 +12,14 @@ Apply to rent) and the open house lines in its card are in
 `real-estate-enquiries.md`. The Save button beside Compare is in
 `real-estate-saves-and-alerts.md`.
 
+## On a phone
+
+The forms come after the photos, units and everything else, so the property's
+first card has a button for each one: Ask about this property, Book a viewing
+and Apply to rent. A button shows only when its form is on the page. It scrolls
+to the form, stopping below a header that stays on screen. From 1024 wide the
+forms stand beside the property and the buttons are gone.
+
 ## What's nearby
 
 A row of the site's own listings near the property, closest first, each with
@@ -98,6 +106,8 @@ compare", with Compare and Clear.
 - **A building** says "Varies by unit" for its rooms and counts its free units.
 - **A property that is gone from the site** is taken off the list the next
   time the page opens.
+- **When the properties can't be read,** the page says so with Try again,
+  which reads the same ones again.
 - **Search engines are told not to list the page.** It is one browser's own.
 
 ## Price drops

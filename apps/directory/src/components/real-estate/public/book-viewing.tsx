@@ -26,14 +26,24 @@ import {
   getEnquiryErrorMessage,
   isOneEmail,
 } from "@/lib/real-estate/enquiry-fields"
-import type { PublicViewingTime } from "@/lib/real-estate/real-estate-times"
+import { viewingDays, type PublicViewingTime } from "@/lib/real-estate/real-estate-times"
+import { useLeftBoxes } from "@/lib/real-estate/use-left-boxes"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 const EMPTY = { name: "", email: "" }
+type Box = keyof typeof EMPTY
+
+function bookingProblems(values: typeof EMPTY): Partial<Record<Box, string>> {
+  return {
+    ...(values.name.trim() ? {} : { name: "Add your name." }),
+    ...(isOneEmail(values.email) ? {} : { email: "Add an email the confirmation can go to." }),
+  }
+}
 
 /**
  * "Book a viewing" beside a property that has viewing times to come (task
- * real-estate/01, Part 36). A click on a time asks for a name and an email.
+ * real-estate/01, Part 36). Each day is written once with its times under it,
+ * and a button read aloud still says both. A click asks for a name and an email.
  * Both sides are emailed, and the visitor's email has the link that cancels
  * it. A time with no place left says Taken and is not a button.
  */
@@ -51,27 +61,36 @@ export function BookViewing({
   /** The time just booked, in its own words, kept after the list has read again. */
   const [booked, setBooked] = React.useState("")
   const [values, setValues] = React.useState(EMPTY)
-  const [tried, setTried] = React.useState(false)
+  const boxes = useLeftBoxes<Box>()
   const [sending, setSending] = React.useState(false)
   const humanCheck = React.useRef<HumanCheckHandle>(null)
 
-  const problems = tried
-    ? {
-        name: values.name.trim() ? null : "Add your name.",
-        email: isOneEmail(values.email) ? null : "Add an email the confirmation can go to.",
-      }
-    : { name: null, email: null }
+  const problems = boxes.shown(bookingProblems(values))
+  const box = (name: Box) => ({
+    id: `viewing-${name}`,
+    value: values[name],
+    disabled: sending,
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      const { value } = event.target
+      setValues((was) => ({ ...was, [name]: value }))
+    },
+    onBlur: () => boxes.leave(name),
+    "aria-invalid": Boolean(problems[name]),
+    "aria-describedby": problems[name] ? `viewing-${name}-problem` : undefined,
+  })
+  /** The window starts empty each time it opens, as every form in a window does. */
   const close = () => {
     setPicked(null)
-    setTried(false)
+    setValues(EMPTY)
+    boxes.startAgain()
   }
 
   async function book() {
     if (!picked) return
     dismissErrorToast()
-    setTried(true)
-    if (!values.name.trim()) return document.getElementById("viewing-name")?.focus()
-    if (!isOneEmail(values.email)) return document.getElementById("viewing-email")?.focus()
+    boxes.checkAll()
+    const wrong = Object.keys(bookingProblems(values))[0]
+    if (wrong) return document.getElementById(`viewing-${wrong}`)?.focus()
     setSending(true)
     try {
       const token = humanCheckSiteKey ? await humanCheck.current?.getToken() : undefined
@@ -106,18 +125,32 @@ export function BookViewing({
             You booked {booked}. We emailed you a link to cancel it.
           </p>
         ) : null}
-        <ul className="flex flex-wrap gap-2">
-          {times.map((time) => (
-            <li key={time.id}>
-              {time.taken ? (
-                <Badge variant="outline" className="h-8 px-3 text-sm font-normal text-muted-foreground">
-                  {time.text} · Taken
-                </Badge>
-              ) : (
-                <Button type="button" variant="outline" size="sm" onClick={() => setPicked(time)}>
-                  {time.text}
-                </Button>
-              )}
+        <ul className="grid gap-3">
+          {viewingDays(times).map(({ day, times: onDay }) => (
+            <li key={day} className="grid gap-2">
+              <p className="text-sm font-medium">{day}</p>
+              <ul className="flex flex-wrap gap-2">
+                {onDay.map((time) => (
+                  <li key={time.id}>
+                    {time.taken ? (
+                      <Badge variant="outline" className="h-8 px-3 text-sm font-normal text-muted-foreground">
+                        <span className="sr-only">{day}, </span>
+                        {time.clock} · Taken
+                      </Badge>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={time.text}
+                        onClick={() => setPicked(time)}
+                      >
+                        {time.clock}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </li>
           ))}
         </ul>
@@ -145,32 +178,13 @@ export function BookViewing({
                   <CardContent className="grid gap-4">
                     <div className="relative grid gap-2">
                       <FieldLabel htmlFor="viewing-name">Name</FieldLabel>
-                      <Input
-                        id="viewing-name"
-                        autoComplete="name"
-                        maxLength={ENQUIRY_NAME_MAX}
-                        value={values.name}
-                        disabled={sending}
-                        aria-invalid={Boolean(problems.name)}
-                        aria-describedby={problems.name ? "viewing-name-problem" : undefined}
-                        onChange={(event) => setValues((was) => ({ ...was, name: event.target.value }))}
-                      />
-                      <FieldProblem id="viewing-name" problem={problems.name} />
+                      <Input {...box("name")} autoComplete="name" maxLength={ENQUIRY_NAME_MAX} />
+                      <FieldProblem id="viewing-name" problem={problems.name ?? null} />
                     </div>
                     <div className="relative grid gap-2">
                       <FieldLabel htmlFor="viewing-email">Email</FieldLabel>
-                      <Input
-                        id="viewing-email"
-                        type="email"
-                        autoComplete="email"
-                        maxLength={ENQUIRY_EMAIL_MAX}
-                        value={values.email}
-                        disabled={sending}
-                        aria-invalid={Boolean(problems.email)}
-                        aria-describedby={problems.email ? "viewing-email-problem" : undefined}
-                        onChange={(event) => setValues((was) => ({ ...was, email: event.target.value }))}
-                      />
-                      <FieldProblem id="viewing-email" problem={problems.email} />
+                      <Input {...box("email")} type="email" autoComplete="email" maxLength={ENQUIRY_EMAIL_MAX} />
+                      <FieldProblem id="viewing-email" problem={problems.email ?? null} />
                     </div>
                     <HumanCheck ref={humanCheck} siteKey={humanCheckSiteKey} />
                     <p className="text-xs text-muted-foreground">

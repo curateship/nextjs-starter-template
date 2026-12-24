@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
 
-import { and, eq, gt, sql } from "drizzle-orm"
+import { and, desc, eq, gt, sql } from "drizzle-orm"
 
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import {
@@ -14,6 +14,7 @@ import {
   OWNER_TICK_MISSING,
   REAL_ESTATE_EMAIL_MAX,
   REAL_ESTATE_POSTER_NAME_MAX,
+  readDeal,
   type EndReason,
   type RealEstateDetails,
 } from "@/lib/real-estate/real-estate-fields"
@@ -32,7 +33,10 @@ import {
   realEstatePublishProblem,
   type SiteRealEstate,
   stopShowingAsEnded,
+  withdrawRealEstate,
+  REAL_ESTATE_ERRORS,
 } from "@/server/real-estate/real-estate"
+import { mailConfirmRealEstate, type SendRealEstateMail } from "@/server/real-estate/real-estate-mail"
 import { siteRealEstate } from "@/server/real-estate/schema"
 import { deleteUploads, photoContentProblem, storeUploads, type UploadedPhoto } from "@/server/real-estate/uploads"
 
@@ -231,6 +235,58 @@ export async function forgetPostedRealEstate(workspaceId: string, id: string, da
   await deleteUploads(gone.flatMap((row) => row.uploads))
 }
 
+/** The link that proves a poster's address. Only its hash is kept. */
+export function confirmUrlFor(siteUrl: string, token: string) {
+  return `${siteUrl}/api/directory-verify?kind=property&token=${encodeURIComponent(token)}`
+}
+
+/**
+ * "Send it again" on the Check your email card: a new link for the property
+ * still waiting for its sender to confirm it, found by the address and the
+ * title they just sent. Nothing says whether there was one, so nobody can use
+ * it to ask who has posted here.
+ *
+ * The new link takes the old one's place only once its email has gone. When
+ * the email fails, the link already in the inbox still works.
+ */
+export async function resendConfirmLink(
+  site: { id: string; name: string; url: string },
+  sent: { email: string; title: string },
+  options: { database?: CustomShellDb; send?: SendRealEstateMail; at?: Date } = {}
+): Promise<void> {
+  const { database = db, at = now() } = options
+  const [row] = await database
+    .select({ id: siteRealEstate.id, title: siteRealEstate.title, deal: siteRealEstate.deal, email: siteRealEstate.posterEmail })
+    .from(siteRealEstate)
+    .where(
+      and(
+        eq(siteRealEstate.workspaceId, site.id),
+        eq(siteRealEstate.source, "form"),
+        eq(siteRealEstate.status, "unconfirmed"),
+        eq(siteRealEstate.posterEmail, sent.email.trim().toLowerCase()),
+        sql`lower(${siteRealEstate.title}) = ${sent.title.replace(/\s+/g, " ").trim().toLowerCase()}`
+      )
+    )
+    .orderBy(desc(siteRealEstate.createdAt))
+    .limit(1)
+  if (!row?.email) return
+  const token = createSecretToken()
+  await mailConfirmRealEstate(
+    {
+      site,
+      property: { workspaceId: site.id, title: row.title, deal: readDeal(row.deal) },
+      to: row.email,
+      confirmUrl: confirmUrlFor(site.url, token),
+    },
+    options.send,
+    database
+  )
+  await database
+    .update(siteRealEstate)
+    .set({ confirmTokenHash: hashToken(token), confirmExpiresAt: new Date(at.getTime() + CONFIRM_DAYS * DAY_MS), updatedAt: at })
+    .where(and(eq(siteRealEstate.id, row.id), eq(siteRealEstate.status, "unconfirmed")))
+}
+
 export type ConfirmedRealEstate =
   | { outcome: "confirmed"; workspaceId: string; id: string; title: string; deal: "sale" | "rent"; posterName: string }
   | { outcome: "already" }
@@ -407,6 +463,20 @@ export async function endPostedRealEstate(
   } catch (error) {
     return { ended: false, problem: (error as Error).message }
   }
+}
+
+/** "Withdraw", from the private page: a property still waiting for the admin is deleted with its photos. */
+export async function withdrawPostedRealEstate(
+  siteId: string,
+  propertyId: string,
+  token: string,
+  database: CustomShellDb = db
+): Promise<{ withdrawn: true } | { withdrawn: false; problem: string }> {
+  const property = await realEstateByManageLink(siteId, propertyId, token, database)
+  if (!property) return { withdrawn: false, problem: "That link no longer works." }
+  return (await withdrawRealEstate(siteId, { propertyId }, "form", database))
+    ? { withdrawn: true }
+    : { withdrawn: false, problem: REAL_ESTATE_ERRORS.dealtWith }
 }
 
 /** "Stop showing it as sold", from the private page (Part 23). */

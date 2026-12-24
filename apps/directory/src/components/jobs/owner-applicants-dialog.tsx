@@ -137,7 +137,10 @@ function Applicant({
       <CardHeader>
         <CardTitle className="wrap-anywhere">{application.name}</CardTitle>
         <CardDescription className="wrap-anywhere">
-          <a href={`mailto:${application.email}`} className="underline underline-offset-2">
+          <a
+            href={`mailto:${application.email}?subject=${encodeURIComponent(`${application.jobTitle} at ${application.placeName}`)}`}
+            className="underline underline-offset-2"
+          >
             {application.email}
           </a>
           {` · ${formatDate(application.createdAt)}`}

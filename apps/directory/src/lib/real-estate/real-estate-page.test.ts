@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 
+import { leftOutOfAlert } from "@/lib/real-estate/real-estate-alerts"
 import { priceMarkerIcon, realEstateMapCapNotice } from "@/lib/real-estate/real-estate-map"
 import { shortPriceText, shownAddressText } from "@/lib/real-estate/real-estate-fields"
 import {
   readRealEstatePageSearch,
+  readTypedDollars,
   realEstateFilterCount,
   realEstateListHref,
   searchForTab,
@@ -11,6 +13,29 @@ import {
 } from "@/lib/real-estate/real-estate-page"
 
 /** The Real estate page's address, which holds every filter (task real-estate/01, Parts 15 to 19). */
+
+describe("a price typed into the filter", () => {
+  it("is read as the person meant it", () => {
+    const read = (typed: string) => readTypedDollars(typed)
+    expect([read("2400"), read("$2,400"), read(" 2 400 "), read("2400.50"), read("2400.")]).toEqual([2400, 2400, 2400, 2400, 2400])
+    expect([read("900k"), read("$900K"), read("1.2m"), read("1.15M"), read(".5m"), read("2.5k")]).toEqual([
+      900_000, 900_000, 1_200_000, 1_150_000, 500_000, 2_500,
+    ])
+    for (const wrong of ["", "lots", "k", "1.2.3", "-5", "0", "0.40", "2400 a month", "9999999m"]) expect(read(wrong), wrong).toBeNull()
+  })
+})
+
+describe("Email me new ones", () => {
+  it("says which filters in view it can't use", () => {
+    expect(leftOutOfAlert({ tab: "rent", kind: "condo", area: "leslieville", min: 1500, beds: 2, sort: "price_low" })).toEqual([])
+    expect(leftOutOfAlert({ q: "shaw", near: "43.6,-79.4", baths: 2, pets: "yes" })).toEqual([
+      "the search words",
+      "the distance",
+      "Bathrooms",
+      "Pets allowed",
+    ])
+  })
+})
 
 describe("the Real estate page's address", () => {
   it("keeps what it understands and drops the rest", () => {

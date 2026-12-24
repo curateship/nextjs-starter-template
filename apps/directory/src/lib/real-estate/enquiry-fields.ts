@@ -1,4 +1,5 @@
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
+import { DAY_MS } from "@/lib/format/format-time"
 import { cleanApplicantLine, cleanApplicantText } from "@/lib/jobs/application-fields"
 
 /**
@@ -13,6 +14,16 @@ export const ENQUIRY_MESSAGE_MAX = 3000
 
 /** Tyler, 22 Dec 2026: "Enquiries 90 days", counted from the day the property ends. */
 export const ENQUIRY_KEEP_DAYS = 90
+
+/**
+ * When an enquiry or a viewing booking on an ended property is deleted: the
+ * moment the background step's cutoff passes it (`forgetOldEnquiries` in
+ * `src/server/real-estate/enquiries.ts`), said as a day on the record's
+ * footer.
+ */
+export function enquiryDeletedOn(propertyEndedAt: Date | string): Date {
+  return new Date(new Date(propertyEndedAt).getTime() + ENQUIRY_KEEP_DAYS * DAY_MS)
+}
 
 export const ENQUIRY_STAGES = ["new", "replied", "viewing_booked", "done"] as const
 export type EnquiryStage = (typeof ENQUIRY_STAGES)[number]

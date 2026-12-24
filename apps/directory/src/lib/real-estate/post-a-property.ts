@@ -11,6 +11,8 @@ const POST_PHOTO_MAX_BYTES = 5 * 1024 * 1024
 export const POSTS_PER_HOUR = 5
 /** Properties a site takes through the form in an hour, from everybody together. */
 export const SITE_POSTS_PER_HOUR = 30
+/** How many times an hour one address can have its "confirm your email" link sent again. */
+export const CONFIRM_RESENDS_PER_HOUR = 3
 /** How long the "confirm your email" link works, in days. */
 export const CONFIRM_DAYS = 3
 

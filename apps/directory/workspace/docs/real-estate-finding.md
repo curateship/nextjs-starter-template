@@ -34,7 +34,9 @@ The **Filters** button opens one panel. Its number says how many are on.
 
 - **Price** on For sale, **Rent for a month** on For rent: a lowest and a
   highest, in whole dollars. A typed price is read when its box is left or
-  Enter is pressed.
+  Enter is pressed. "$2,400", "900k" and "1.2m" are read as $2,400, $900,000
+  and $1,200,000, and cents are dropped. Words that are no price put the box
+  back to what it was.
 - **Bedrooms:** Studio, 1+, 2+, 3+, 4+. Studio means exactly none. The others
   mean at least that many.
 - **Bathrooms:** 1+, 2+, 3+.

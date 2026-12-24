@@ -17,5 +17,6 @@ export const Route = createFileRoute("/_authenticated/my-enquiries")({
 })
 
 function MyEnquiriesRoute() {
-  return <MyEnquiries enquiries={Route.useLoaderData()} />
+  const { enquiries, propertiesOn } = Route.useLoaderData()
+  return <MyEnquiries enquiries={enquiries} propertiesOn={propertiesOn} />
 }

@@ -1,3 +1,4 @@
+import { CharacterCount } from "@/components/shared/character-count"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DatePicker } from "@/components/ui/date-picker"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -29,15 +30,19 @@ export type RealEstateFieldsProps = {
 }
 
 /** What is wrong with what was typed, under its box. */
-function Problem({ words }: { words?: string }) {
+export function Problem({ id, words }: { id: string; words?: string }) {
   return words ? (
-    <p role="status" className="text-xs text-destructive">
+    <p id={`${id}-problem`} role="status" className="text-xs text-destructive">
       {words}
     </p>
   ) : null
 }
 
-/** One typed box with its name, a hint beside the name, and what is wrong with it underneath. */
+/**
+ * One typed box with its name, a hint beside the name, and what is wrong with
+ * it underneath. A box of words says how much room is left. A box for a
+ * number doesn't: it is short, and its own rule is what stops it.
+ */
 export function RealEstateTextField({
   id,
   label,
@@ -63,11 +68,22 @@ export function RealEstateTextField({
   disabled?: boolean
   onChange: (value: string) => void
 }) {
+  const holdsNumber = inputMode === "numeric" || inputMode === "decimal"
+  const name = (
+    <FieldLabel htmlFor={id} hint={hint}>
+      {label}
+    </FieldLabel>
+  )
   return (
-    <div className="grid gap-2">
-      <FieldLabel htmlFor={id} hint={hint}>
-        {label}
-      </FieldLabel>
+    <div className="grid content-start gap-2">
+      {maxLength && !holdsNumber ? (
+        <div className="flex items-center justify-between gap-2">
+          {name}
+          <CharacterCount value={value} max={maxLength} />
+        </div>
+      ) : (
+        name
+      )}
       <Input
         id={id}
         type={type}
@@ -77,9 +93,10 @@ export function RealEstateTextField({
         value={value}
         disabled={disabled}
         aria-invalid={Boolean(problem)}
+        aria-describedby={problem ? `${id}-problem` : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
-      <Problem words={problem} />
+      <Problem id={id} words={problem} />
     </div>
   )
 }
@@ -110,7 +127,7 @@ export function RealEstateSelect<Value extends string>({
   onChange: (value: Value | null) => void
 }) {
   return (
-    <div className="grid gap-2">
+    <div className="grid content-start gap-2">
       <FieldLabel htmlFor={id} hint={hint}>
         {label}
       </FieldLabel>
@@ -119,7 +136,12 @@ export function RealEstateSelect<Value extends string>({
         disabled={disabled}
         onValueChange={(next) => onChange(options.find((option) => option.value === next)?.value ?? null)}
       >
-        <SelectTrigger id={id} className="w-full" aria-invalid={Boolean(problem)}>
+        <SelectTrigger
+          id={id}
+          className="w-full"
+          aria-invalid={Boolean(problem)}
+          aria-describedby={problem ? `${id}-problem` : undefined}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -131,32 +153,49 @@ export function RealEstateSelect<Value extends string>({
           ))}
         </SelectContent>
       </Select>
-      <Problem words={problem} />
+      <Problem id={id} words={problem} />
     </div>
   )
 }
 
-/** A tick with its words beside it. */
+/** A tick with its words beside it, and why it is needed underneath. */
 export function RealEstateTick({
   id,
   label,
   checked,
+  problem,
   disabled,
   onChange,
 }: {
   id: string
   label: string
   checked: boolean
+  problem?: string
   disabled?: boolean
   onChange: (checked: boolean) => void
 }) {
-  return (
+  const tick = (
     <div className="flex items-center gap-2">
-      <Checkbox id={id} checked={checked} disabled={disabled} onCheckedChange={(next) => onChange(next === true)} />
+      <Checkbox
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? `${id}-problem` : undefined}
+        onCheckedChange={(next) => onChange(next === true)}
+      />
       <Label htmlFor={id} className="font-normal">
         {label}
       </Label>
     </div>
+  )
+  return problem ? (
+    <div className="grid gap-2">
+      {tick}
+      <Problem id={id} words={problem} />
+    </div>
+  ) : (
+    tick
   )
 }
 

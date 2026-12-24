@@ -19,6 +19,24 @@ export function alertSearchOf(search: RealEstatePageSearch): RealEstateAlertSear
   return { tab: search.tab, kind: search.kind, area: search.area, min: search.min, max: search.max, beds: search.beds }
 }
 
+/** What an alert keeps, in words, for the button's hint. */
+export const ALERT_KEEPS = "this tab, kind, neighbourhood, price and bedrooms"
+
+/** The filters in view that an alert leaves behind, by the names the page gives them. */
+export function leftOutOfAlert(search: RealEstatePageSearch): string[] {
+  return [
+    search.q ? "the search words" : "",
+    search.near ? "the distance" : "",
+    search.baths !== undefined ? "Bathrooms" : "",
+    search.free ? "Free by" : "",
+    search.furnished ? "Furnished" : "",
+    search.pets ? "Pets allowed" : "",
+    search.filter ? "this site's own filters" : "",
+    search.open ? "open houses this weekend" : "",
+    search.by ? "who listed it" : "",
+  ].filter(Boolean)
+}
+
 /** One alert as its owner reads it, with the page it came from. */
 export type RealEstateAlert = {
   id: string

@@ -218,6 +218,7 @@ const viewingColumns = {
   propertyTitle: siteRealEstate.title,
   propertySlug: siteRealEstate.slug,
   propertyStatus: siteRealEstate.status,
+  propertyEndedAt: siteRealEstate.endedAt,
   name: realEstateViewingBookings.name,
   email: realEstateViewingBookings.email,
   day: realEstateViewingTimes.day,
@@ -292,7 +293,11 @@ export async function listViewings(
   return { viewings, total: found?.total ?? 0 }
 }
 
-/** Everybody who booked a time at one property, soonest first, for its agent's window. The caller proves whose it is. */
+/**
+ * Everybody who booked a time at one property, for its agent's window: the
+ * ones to come, soonest first, then the ones that have passed, latest first.
+ * The caller proves whose it is.
+ */
 export async function viewingsForProperty(
   workspaceId: string,
   propertyId: string,
@@ -300,10 +305,11 @@ export async function viewingsForProperty(
   at: Date = now()
 ): Promise<RealEstateViewing[]> {
   const { wallClock } = await siteClock(workspaceId, database, at)
-  return readViewings(
-    and(eq(realEstateViewingBookings.workspaceId, workspaceId), eq(realEstateViewingBookings.propertyId, propertyId)),
-    wallClock,
-    database,
-    { limit: 500 }
-  )
+  const here = and(eq(realEstateViewingBookings.workspaceId, workspaceId), eq(realEstateViewingBookings.propertyId, propertyId))
+  const toCome = stillToCome(realEstateViewingTimes.day, realEstateViewingTimes.starts, wallClock)
+  const [next, passed] = await Promise.all([
+    readViewings(and(here, toCome), wallClock, database, { limit: 500 }),
+    readViewings(and(here, sql`not ${toCome}`), wallClock, database, { latestFirst: true, limit: 500 }),
+  ])
+  return [...next, ...passed]
 }

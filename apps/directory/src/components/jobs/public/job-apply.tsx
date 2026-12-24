@@ -117,7 +117,8 @@ function ApplyForm({
   const checked = applicationProblems(values, job)
   const problems: ApplicationProblems = {
     ...Object.fromEntries(Object.entries(checked).filter(([name]) => tried || left.has(name))),
-    ...refused,
+    // Only what the server did say: a box typed in since holds nothing, and must not hide its own check.
+    ...Object.fromEntries(Object.entries(refused).filter(([, words]) => words)),
   }
   const set = (box: keyof ApplicationInput) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { value } = event.target

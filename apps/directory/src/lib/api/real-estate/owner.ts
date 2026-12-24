@@ -16,6 +16,7 @@ import {
   realEstateTimesShape,
   type RealEstateTimes,
   type RealEstateTimesInput,
+  type SavedRealEstateTimes,
   type RealEstateViewing,
 } from "@/lib/real-estate/real-estate-times"
 import { RENTAL_STAGES, type RentalApplication, type RentalStage } from "@/lib/real-estate/rental-application-fields"
@@ -39,6 +40,7 @@ import {
   ownerRealEstateSite,
   postOwnerRealEstateAgain,
   sendOwnerRealEstate,
+  withdrawOwnerRealEstate,
 } from "@/server/real-estate/owner-real-estate"
 import { postingTermsFor, startPostingCheckout } from "@/server/real-estate/posting-fee"
 import { tellAdminsAboutRealEstate } from "@/server/real-estate/real-estate-mail"
@@ -123,6 +125,16 @@ const hideSoldFn = createServerFn({ method: "POST" })
 /** Stop showing it as sold, or as rented: it leaves the Recently sold page at once. */
 export function stopShowingMySoldProperty(propertyId: string) {
   return hideSoldFn({ data: { propertyId } })
+}
+
+const withdrawFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(propertyInput)
+  .handler(async ({ data, context }) => withdrawOwnerRealEstate(context.user.id, data.propertyId))
+
+/** "Withdraw": a property, or a change to an active one, taken back while it still waits for the admin. */
+export function withdrawMyProperty(propertyId: string) {
+  return withdrawFn({ data: { propertyId } })
 }
 
 const againFn = createServerFn({ method: "POST" })
@@ -297,7 +309,7 @@ export function loadMyPropertyTimes(propertyId: string) {
 const saveTimesFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ propertyId: idInput, ...realEstateTimesShape }))
-  .handler(async ({ data, context }): Promise<RealEstateTimes> => {
+  .handler(async ({ data, context }): Promise<SavedRealEstateTimes> => {
     const found = await ownerRealEstateSite(context.user.id, { propertyId: data.propertyId })
     if (!found) throw new Error(NOT_YOURS)
     return saveRealEstateTimes(await siteForJobs(found.workspaceId), data.propertyId, data)

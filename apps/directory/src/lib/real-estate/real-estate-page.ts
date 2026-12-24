@@ -91,6 +91,19 @@ function readDollars(value: unknown): number | undefined {
   return Number.isInteger(amount) && amount > 0 && amount <= MAX_DOLLARS ? amount : undefined
 }
 
+/**
+ * A price as somebody types it into the filter, in whole dollars: "2,400",
+ * "$2400.50", "900k" and "1.2m" all work. Null for words that are not a price.
+ */
+export function readTypedDollars(typed: string): number | null {
+  const [, amount, short] = /^(\d+(?:\.\d*)?|\.\d+)([km]?)$/i.exec(typed.replace(/[$,\s]/g, "")) ?? []
+  if (!amount) return null
+  const times = { "": 1, k: 1_000, m: 1_000_000 }[short!.toLowerCase()]!
+  // Cents are dropped. "1.15m" is rounded, because it is not quite 1,150,000 in a computer's sums.
+  const dollars = times === 1 ? Math.trunc(Number(amount)) : Math.round(Number(amount) * times)
+  return readDollars(dollars) ?? null
+}
+
 function readCount<const T extends number>(value: unknown, allowed: readonly T[]): T | undefined {
   const count = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN
   return allowed.find((each) => each === count)

@@ -1,8 +1,10 @@
 import * as React from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { Loader2Icon } from "lucide-react"
 
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
 import { DirectoryFrame } from "@/components/directory/public/directory-frame"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -10,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
-import { loadManagedProperty, manageMyProperty, type ManagedProperty } from "@/lib/api/real-estate/posting"
+import { loadManagedProperty, manageMyProperty, type ManageAction, type ManagedProperty } from "@/lib/api/real-estate/posting"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { DEAL_LABELS, posterStatusWords } from "@/lib/real-estate/real-estate-fields"
@@ -29,9 +31,9 @@ const manageErrorMessage = () => "That did not work. Please try again."
 /**
  * A poster's private page (task real-estate/01, Part 13): where somebody with
  * no account sees how their property stands, pays for it, marks it as sold or
- * rented, and takes it down. The link in their emails is the only key to it,
- * so the page is kept out of search engines, and a link that no longer works
- * says so and nothing else.
+ * rented, takes it down, and withdraws it while it waits. The link in their
+ * emails is the only key to it, so the page is kept out of search engines, and
+ * a link that no longer works says so and nothing else.
  */
 export const Route = createFileRoute("/real-estate_/manage")({
   validateSearch: readManageSearch,
@@ -49,9 +51,17 @@ function ManageRoute() {
   const [property, setProperty] = React.useState(first)
   const [ending, setEnding] = React.useState<"done" | "down" | null>(null)
   const [showAsEnded, setShowAsEnded] = React.useState(false)
+  const [withdrawing, setWithdrawing] = React.useState(false)
+  /** The title of the property just withdrawn. It is gone, and its page says so in place of "no longer works". */
+  const [withdrawn, setWithdrawn] = React.useState<string | null>(null)
+  /** What is running, so only the clicked button spins. */
+  const [doing, setDoing] = React.useState<ManageAction | null>(null)
   const [run, busy] = useAsyncAction(manageErrorMessage)
+  const spinner = (action: ManageAction) =>
+    busy && doing === action ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null
 
-  const act = (action: "done" | "down" | "pay" | "resend" | "hide") =>
+  const act = (action: ManageAction) => {
+    setDoing(action)
     void run(async () => {
       if (!p || !t) return
       const answer = await manageMyProperty({ p, t, action, showAsEnded: action === "done" && showAsEnded })
@@ -61,10 +71,38 @@ function ManageRoute() {
         return
       }
       setEnding(null)
+      setWithdrawing(false)
+      if (answer.withdrawn) setWithdrawn(property?.title ?? "Your property")
       setProperty(answer.property)
       if (answer.problem) showErrorToast(answer.problem)
     })
+  }
 
+  if (withdrawn !== null) {
+    return (
+      <DirectoryFrame>
+        <Card className="w-full max-w-lg">
+          <CardHeader>
+            <CardTitle as="h1" className="wrap-anywhere">
+              {withdrawn} is withdrawn
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 text-sm">
+            <p role="status">
+              It is deleted with its photos, and it has left the admin's queue. To post it later, send the form again.
+            </p>
+            <div>
+              <Button asChild variant="outline">
+                <Link to="/real-estate" search={{}}>
+                  See the Real estate page
+                </Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </DirectoryFrame>
+    )
+  }
   if (!property) {
     return (
       <DirectoryFrame>
@@ -115,11 +153,18 @@ function ManageRoute() {
           <div className="flex flex-wrap gap-2">
             {property.status === "unpaid" ? (
               <Button type="button" disabled={busy} onClick={() => act("pay")}>
+                {spinner("pay")}
                 Pay {property.toPay}
+              </Button>
+            ) : null}
+            {property.status === "waiting" ? (
+              <Button type="button" variant="outline" disabled={busy} onClick={() => setWithdrawing(true)}>
+                Withdraw
               </Button>
             ) : null}
             {property.status === "draft" ? (
               <Button type="button" disabled={busy} onClick={() => act("resend")}>
+                {spinner("resend")}
                 Send it again
               </Button>
             ) : null}
@@ -143,6 +188,7 @@ function ManageRoute() {
             ) : null}
             {property.shownAsEnded ? (
               <Button type="button" variant="outline" disabled={busy} onClick={() => act("hide")}>
+                {spinner("hide")}
                 Stop showing it as {done}
               </Button>
             ) : null}
@@ -161,11 +207,20 @@ function ManageRoute() {
       <ConfirmDialog
         open={ending === "down"}
         onOpenChange={(open) => !open && setEnding(null)}
-        title={`Take ${property.title} down?`}
+        title={<WrappedTitle>Take {property.title} down?</WrappedTitle>}
         description={'It leaves the Real estate page at once. Its page then says "No longer available" and drops its photos, floor plans, video and street number.'}
         confirmLabel="Take it down"
         loading={busy}
         onConfirm={() => act("down")}
+      />
+      <ConfirmDialog
+        open={withdrawing}
+        onOpenChange={setWithdrawing}
+        title={<WrappedTitle>Withdraw {property.title}?</WrappedTitle>}
+        description="It is deleted with its photos and leaves the admin's queue. To post it later, you send the form again."
+        confirmLabel="Withdraw"
+        loading={busy}
+        onConfirm={() => act("withdraw")}
       />
       <Dialog open={ending === "done"} onOpenChange={(open) => !busy && !open && setEnding(null)}>
         <DialogContent className="sm:max-w-lg">
@@ -198,6 +253,7 @@ function ManageRoute() {
               Cancel
             </Button>
             <Button type="button" disabled={busy} onClick={() => act("done")}>
+              {spinner("done")}
               Mark as {done}
             </Button>
           </DialogFooter>

@@ -1,6 +1,7 @@
 import type * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
+import { OverviewFigure } from "@/components/directory/overview-figure"
 import { WidgetCard } from "@/components/shared/widgets/widget-card"
 import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
 import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
@@ -23,12 +24,15 @@ import { viewsText } from "@/lib/real-estate/real-estate-fields"
  * site's widgets in the shell's grid, straight on the dashboard beside the
  * left page, as the Jobs dashboard's Overview is. Three figures (waiting,
  * enquiries this week, active) and two lists (ending this week, most viewed).
- * A row opens its property.
+ * A row opens its property, and a figure opens the list it counts.
  */
 export function RealEstateOverview({ layout, onChange }: { layout: WidgetLayout; onChange: (layout: WidgetLayout) => void }) {
   const read = useLoad(loadRealEstateOverview, getRealEstateDashboardErrorMessage, {
     remember: "directory-real-estate-overview",
   })
+
+  const navigate = useNavigate()
+  const openList = (search: { tab?: "waiting"; section?: "enquiries" }) => void navigate({ to: "/admin/real-estate", search })
 
   const draw = (id: RealEstateWidgetId) => {
     if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
@@ -37,20 +41,22 @@ export function RealEstateOverview({ layout, onChange }: { layout: WidgetLayout;
     switch (id) {
       case "waiting-properties":
         return (
-          <Figure
+          <OverviewFigure
             value={data.waiting}
             line={
               data.oldestWaiting
                 ? `Properties and changes to answer. The oldest: ${waitedText(data.oldestWaiting).toLowerCase()}.`
                 : "Properties and changes to answer"
             }
+            onPress={() => openList({ tab: "waiting" })}
           />
         )
       case "active-properties":
         return (
-          <Figure
+          <OverviewFigure
             value={data.active}
             line={`${data.forSale.toLocaleString()} for sale, ${data.forRent.toLocaleString()} for rent`}
+            onPress={() => openList({})}
           />
         )
       case "ending-this-week":
@@ -61,7 +67,13 @@ export function RealEstateOverview({ layout, onChange }: { layout: WidgetLayout;
           />
         )
       case "enquiries-this-week":
-        return <Figure value={data.enquiriesThisWeek} line="People who asked about a property in the last seven days" />
+        return (
+          <OverviewFigure
+            value={data.enquiriesThisWeek}
+            line="People who asked about a property in the last seven days"
+            onPress={() => openList({ section: "enquiries" })}
+          />
+        )
       case "most-viewed":
         return (
           <RealEstateRows
@@ -101,15 +113,6 @@ function Scroll({ children }: { children: React.ReactNode }) {
 
 function Quiet({ children }: { children: React.ReactNode }) {
   return <p className="p-3 text-sm text-muted-foreground">{children}</p>
-}
-
-function Figure({ value, line }: { value: number; line: string }) {
-  return (
-    <div className="grid gap-1 p-3">
-      <span className="text-3xl font-semibold tabular-nums">{value.toLocaleString()}</span>
-      <span className="text-sm text-muted-foreground">{line}</span>
-    </div>
-  )
 }
 
 function Row({ title, line, value, onPress }: { title: string; line?: string; value?: string; onPress: () => void }) {

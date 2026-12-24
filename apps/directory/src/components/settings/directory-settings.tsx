@@ -9,6 +9,7 @@ import { SecretKeyField } from "@/components/settings/secret-key-field"
 import { SettingsSwitchRow } from "@/components/settings/settings-switch-row"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardGroup } from "@/components/ui/card"
+import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -50,7 +51,8 @@ import { loadCategories, type Category } from "@/lib/api/directory/categories"
 import type { DirectoryCategorySource } from "@/lib/directory/category-cards"
 import { timeZoneChoices } from "@/lib/events/event-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
-import { showErrorToast } from "@/lib/toast/error-toast"
+import { useLoad } from "@/lib/hooks/use-load"
+import { showErrorToast, useErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * "No labels" needs a value of its own: a Select cannot hold an empty string,
@@ -75,7 +77,6 @@ export function DirectorySettings() {
   const [savedGeocodingKey, setSavedGeocodingKey] = React.useState<
     string | null
   >(null)
-  const [categories, setCategories] = React.useState<Category[]>([])
   const [mapKey, setMapKey] = React.useState("")
   const [savedMapKey, setSavedMapKey] = React.useState<string | null>(null)
   const [save, saving] = useAsyncAction(getDirectorySettingsErrorMessage)
@@ -84,24 +85,27 @@ export function DirectorySettings() {
   )
   const saveQueue = React.useRef(Promise.resolve(true))
 
-  React.useEffect(() => {
-    void loadDirectorySettings()
-      .then((loadedSettings) => {
+  const read = useLoad(
+    loadDirectorySettings,
+    () => "The directory settings could not be loaded.",
+    {
+      onLoad: (loadedSettings) => {
         setSettings(loadedSettings)
         setPageSize(String(loadedSettings.pageSize))
         setSavedGeocodingKey(loadedSettings.geocodingKeyStatus)
         setSavedMapKey(loadedSettings.mapKeyStatus)
-      })
-      .catch(() =>
-        showErrorToast("The directory settings could not be loaded.")
-      )
-    // Read beside the settings rather than inside the card below: the card is
-    // collapsed to begin with, and a picker that fetched on first open would
-    // show an empty list for a moment every time.
-    void loadCategories()
-      .then(setCategories)
-      .catch(() => showErrorToast("The categories could not be loaded."))
-  }, [])
+      },
+    }
+  )
+  // Read beside the settings rather than inside the card below: the card is
+  // collapsed to begin with, and a picker that fetched on first open would
+  // show an empty list for a moment every time.
+  const readCategories = useLoad(
+    loadCategories,
+    () => "The categories could not be loaded."
+  )
+  useErrorToast(readCategories.error, readCategories.retry)
+  const categories: Category[] = readCategories.data ?? []
 
   const persist = React.useCallback(
     (next: DirectoryBrowseSettingsInput) => {
@@ -227,7 +231,11 @@ export function DirectorySettings() {
       <CardGroup>
         <Card>
           <CardContent>
-            <LoadingRow label="Loading directory settings…" />
+            {read.error ? (
+              <ErrorRow message={read.error} onRetry={read.retry} />
+            ) : (
+              <LoadingRow label="Loading directory settings…" />
+            )}
           </CardContent>
         </Card>
       </CardGroup>
