@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { dateDayWords, dateTimeWords, dayWords, onDayWords, whenWords } from "@/components/dating/words"
+import { comingWords, dateDayWords, dateTimeWords, dayWords, lastWeekWords, newsWords, onDayWords, whenWords } from "@/components/dating/words"
 
 /**
  * How the Dating dashboard says a day and a time (task
@@ -31,6 +31,26 @@ describe("a time in words", () => {
     expect(onDayWords(new Date(2099, 5, 15, 9, 16), now)).toBe("today at 9:16 AM")
     expect(onDayWords(new Date(2099, 5, 14, 9, 16), now)).toBe("yesterday at 9:16 AM")
     expect(onDayWords(new Date(2099, 4, 22, 9, 16), now)).toBe("on 22 May at 9:16 AM")
+  })
+})
+
+describe("a time in the week around now (features/10)", () => {
+  it("says when something comes: at, tomorrow at, on a day at", () => {
+    expect(comingWords(new Date(2099, 5, 15, 21, 40), now)).toBe("at 9:40 PM")
+    expect(comingWords(new Date(2099, 5, 16, 9, 0), now)).toBe("tomorrow at 9:00 AM")
+    expect(comingWords(new Date(2099, 5, 19, 9, 0), now)).toBe("on Fri 19 Jun at 9:00 AM")
+  })
+
+  it("says a moment lately by its weekday, and one a week old by its day", () => {
+    expect(lastWeekWords(new Date(2099, 5, 15, 9, 0), now)).toBe("9:00 AM")
+    expect(lastWeekWords(new Date(2099, 5, 14, 23, 0), now)).toBe("Sun 11:00 PM")
+    expect(lastWeekWords(new Date(2099, 5, 3, 9, 0), now)).toBe("3 Jun 9:00 AM")
+  })
+
+  it("counts only what came since the last look", () => {
+    const since = new Date(2099, 5, 14, 23, 0)
+    expect(newsWords({ since, matches: 2, replies: 1, dates: 0 }, now)).toBe("Since Sun 11:00 PM: 2 matches, 1 reply.")
+    expect(newsWords({ since, matches: 0, replies: 0, dates: 2 }, now)).toBe("Since Sun 11:00 PM: 2 yeses to a date.")
   })
 })
 

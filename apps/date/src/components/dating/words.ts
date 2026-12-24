@@ -1,4 +1,4 @@
-import { formatClockTime } from "@/lib/format/format-time"
+import { formatClockTime, formatDuration } from "@/lib/format/format-time"
 import type { SwipeDecision } from "@/lib/dating/options"
 
 type Moment = Date | string
@@ -89,6 +89,43 @@ export function dateDayWords(value: Moment, now: Date = new Date()): string {
   if (at.getTime() < now.getTime()) return `Was ${dayWords(at, now)}`
   if (at.getTime() - now.getTime() <= WEEK_MS) return `Date ${at.toLocaleDateString("en-GB", { weekday: "short" })} ${formatClockTime(at)}`
   return `Date ${dayWords(at, now)}`
+}
+
+/** A moment still to come, inside a sentence: "at 9:40 PM" today, "tomorrow at 9:40 AM", or "on Fri 25 Dec at 9:40 AM". */
+export function comingWords(value: Moment, now: Date = new Date()): string {
+  const at = asDate(value)
+  const day = (from: Date, ahead: number) => new Date(from.getFullYear(), from.getMonth(), from.getDate() + ahead).toDateString()
+  if (at.toDateString() === day(now, 0)) return `at ${formatClockTime(at)}`
+  if (at.toDateString() === day(now, 1)) return `tomorrow at ${formatClockTime(at)}`
+  return `on ${at.toLocaleDateString("en-GB", { weekday: "short" })} ${dayWords(at, now)} at ${formatClockTime(at)}`
+}
+
+/** A moment lately: the clock for today, "Tue 9:40 PM" within the week, "3 Dec 9:40 PM" before that. */
+export function lastWeekWords(value: Moment, now: Date = new Date()): string {
+  const at = asDate(value)
+  if (dayOf(at, now) === "today") return formatClockTime(at)
+  const day = now.getTime() - at.getTime() < WEEK_MS ? at.toLocaleDateString("en-GB", { weekday: "short" }) : dayWords(at, now)
+  return `${day} ${formatClockTime(at)}`
+}
+
+/** How long something lasted: "for 3h", or "20m so far" while it still does. */
+export function lastedWords(from: Moment, to: Moment | null, now: Date = new Date()): string {
+  const took = formatDuration(asDate(to ?? now).getTime() - asDate(from).getTime())
+  return to ? `for ${took}` : `${took} so far`
+}
+
+/**
+ * What came while the member was away, such as "Since Tue 9:40 PM: 2 matches,
+ * 3 replies, 1 yes to a date." (part 26 of "features/10"). A count of nothing
+ * is left out.
+ */
+export function newsWords(news: { since: Moment; matches: number; replies: number; dates: number }, now: Date = new Date()): string {
+  const parts = [
+    news.matches ? `${news.matches} ${news.matches === 1 ? "match" : "matches"}` : "",
+    news.replies ? `${news.replies} ${news.replies === 1 ? "reply" : "replies"}` : "",
+    news.dates ? `${news.dates} ${news.dates === 1 ? "yes" : "yeses"} to a date` : "",
+  ].filter(Boolean)
+  return `Since ${lastWeekWords(news.since, now)}: ${parts.join(", ")}.`
 }
 
 /** The button that sets a date's time: it only names the calendar once Google Calendar is connected. */

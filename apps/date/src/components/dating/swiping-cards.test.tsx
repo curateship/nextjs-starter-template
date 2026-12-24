@@ -13,6 +13,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/components/settings/use-reported-save-status", () => ({ useReportedSaveStatus: () => vi.fn() }))
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
 const saved = vi.hoisted(() => [] as unknown[])
+const learned = vi.hoisted(() => ["ha, deal", "see you there"])
 vi.mock("@/lib/api/dating/settings", async () => {
   const { DEFAULT_DATING_RULES, DEFAULT_DATING_YOU } = await import("@/lib/dating/settings")
   const keep = (part: string) => async (...values: unknown[]) => {
@@ -32,6 +33,10 @@ vi.mock("@/lib/api/dating/phone", () => ({}))
 vi.mock("@/lib/api/dating/chats", () => ({
   loadGoogleCalendar: async () => ({ connected: false, available: false, email: "", lastError: "" }),
   disconnectGoogleCalendar: async () => {},
+  loadLearnedMessages: async () => learned.map((text) => ({ id: text, matchId: "m1", theirName: "Vera", app: "tinder", text })),
+  dropLearned: async (id: string) => {
+    learned.splice(learned.indexOf(id), 1)
+  },
 }))
 
 import { DatesMonth } from "@/components/dating/dates-month"
@@ -61,6 +66,8 @@ const at = new Date("2099-01-01T19:00:00Z")
 const tinder: DatingDashboard["apps"][number] = {
   app: "tinder",
   paused: false,
+  pausedUntil: "",
+  swipesAgain: false,
   phoneId: "phone",
   running: true,
   runningSince: at,
@@ -77,10 +84,10 @@ const tinder: DatingDashboard["apps"][number] = {
     quietEnd: 7,
     timeZone: "UTC",
     swipesPerDay: 150,
-    scheduleStart: 19,
-    scheduleEnd: 22,
+    likesPerDay: null,
+    windows: [{ slot: 1, start: 19, end: 22 }],
   },
-  hour: { swipes: 12, messages: 1, swipesToday: 47 },
+  hour: { swipes: 12, messages: 1, swipesToday: 47, likesToday: 30 },
   discovery: { state: "set", distance: "25 km", ageMin: 28, ageMax: 36, at },
   walks: { current: null, waiting: 0, recent: [] },
   appBreak: { on: null, at: null },
@@ -94,13 +101,16 @@ const facebook: DatingDashboard["apps"][number] = {
   runningSince: null,
   startedBy: null,
   rules: { ...tinder.rules, swipesPerDay: 50, swipesPerHour: 20 },
-  hour: { swipes: 0, messages: 0, swipesToday: 3 },
+  hour: { swipes: 0, messages: 0, swipesToday: 3, likesToday: 1 },
 }
 
 const dashboard: DatingDashboard = {
   siteId: "site",
   apps: [tinder],
   everythingPaused: false,
+  everythingPausedUntil: "",
+  filledIn: { lookingFor: true, aboutMe: true },
+  usualPlaces: [],
   phones: [
     {
       id: "phone",
@@ -123,12 +133,12 @@ const dashboard: DatingDashboard = {
     },
   ],
   filters: { maxDistanceKm: 25, ageMin: 28, ageMax: 36 },
-  spend: { dollars: 4.2, byApp: [{ app: "tinder", dollars: 4.2 }], capDollars: 20 },
+  spend: { dollars: 4.2, byApp: [{ app: "tinder", dollars: 4.2 }], capDollars: 20, pace: "" },
   matchCost: { dollars: 4.2, matches: 3, dates: 0, perMatch: 1.4, perDate: null },
   learningFrom: 7,
   bands: [
-    { from: 80, to: 89, likes: 40, matches: 9, replied: 5 },
-    { from: 70, to: 79, likes: 3, matches: 1, replied: 0 },
+    { from: 80, to: 89, likes: 40, matches: 9, replied: 5, datesWell: 1 },
+    { from: 70, to: 79, likes: 3, matches: 1, replied: 0, datesWell: 0 },
   ],
   leads: [],
   own: null,
@@ -137,6 +147,11 @@ const dashboard: DatingDashboard = {
   openers: [],
   secondLook: [],
   compare: { rows: [], moveHours: null },
+  likeLines: [],
+  chatEnds: { total: 0, ends: [], suggestions: [] },
+  passReasons: { total: 0, reasons: [] },
+  hours: [],
+  openerLean: null,
   calendarConnected: false,
 }
 
@@ -148,7 +163,7 @@ function card(id: string, app: DatingApp, patch: Partial<LeadCard> = {}): LeadCa
 const both: DatingDashboard = {
   ...dashboard,
   apps: [tinder, facebook],
-  spend: { dollars: 7, byApp: [{ app: "tinder", dollars: 4.2 }, { app: "facebook", dollars: 2.8 }], capDollars: 20 },
+  spend: { dollars: 7, byApp: [{ app: "tinder", dollars: 4.2 }, { app: "facebook", dollars: 2.8 }], capDollars: 20, pace: "" },
   leads: buildLeads([card("Ana", "tinder", { yourCall: true }), card("Bea", "facebook", { yourCall: true }), card("Cleo", "facebook", { yourCall: true }), card("Dia", "facebook")], []),
   compare: {
     rows: (["tinder", "facebook"] as const).map((app) => ({ app, likes: 100, matches: 9, perHundred: 9, replied: 3, dates: 0, dollars: 3, perMatch: 0.33 })),
@@ -193,6 +208,20 @@ describe("the Phone view's Swiping and the left panel", () => {
     expect(shown).not.toContain("Schedule")
   })
 
+  it("says why the schedule starts nothing while Looking for is empty", async () => {
+    const empty = { ...dashboard, filledIn: { lookingFor: false, aboutMe: true } }
+    const stopped = { ...tinder, running: false, runningSince: null, startedBy: null }
+    await mount(
+      <div>
+        <SwipingDetails data={empty} app={stopped} />
+        <SwipingDetails data={empty} app={{ ...stopped, rules: { ...tinder.rules, windows: [] } }} />
+        <SwipingDetails data={dashboard} app={stopped} />
+      </div>
+    )
+    expect(text().match(/The schedule can't start swiping while Looking for is empty/g)).toHaveLength(1)
+    expect(text().match(/Swiping can't start while Looking for is empty/g)).toHaveLength(1)
+  })
+
   it("says what a match costs, and counts liked cards by band, saying a thin band is not enough yet", async () => {
     await mount(
       <DatingOverview
@@ -202,17 +231,17 @@ describe("the Phone view's Swiping and the left panel", () => {
         onChange={vi.fn()}
         onReadCard={vi.fn()}
         onReadChats={vi.fn()}
-        onChangeHours={vi.fn()}
+        onChangeRules={vi.fn()}
       />
     )
     const shown = text()
     expect(shown).toContain("Cost per match$1.40")
     expect(shown).toContain("Cost per dateNone yet")
-    expect(shown).toContain("80 to 899 of 40 likes matched, 5 replied")
+    expect(shown).toContain("80 to 899 of 40 likes matched, 5 replied, 1 date went well")
     expect(shown).toContain("70 to 793 likes, not enough yet")
   })
 
-  const overview = (data: DatingDashboard, spots: string[], over: { onReadCard?: (app: DatingApp) => void; onChangeHours?: (app: DatingApp) => void } = {}) => (
+  const overview = (data: DatingDashboard, spots: string[], over: { onReadCard?: (app: DatingApp) => void; onChangeRules?: (app?: DatingApp) => void } = {}) => (
     <DatingOverview
       data={data}
       layout={{ top: { columns: 1, spots }, bottom: { columns: 0, spots: [] } }}
@@ -220,7 +249,7 @@ describe("the Phone view's Swiping and the left panel", () => {
       onChange={vi.fn()}
       onReadCard={over.onReadCard ?? vi.fn()}
       onReadChats={vi.fn()}
-      onChangeHours={over.onChangeHours ?? vi.fn()}
+      onChangeRules={over.onChangeRules ?? vi.fn()}
     />
   )
 
@@ -232,9 +261,37 @@ describe("the Phone view's Swiping and the left panel", () => {
     expect(text()).toContain("Tinder $4.20 · Facebook Dating $2.80")
   })
 
+  it("shows where chats end, why cards get passed and the hours, and says when there is too little (features/10, parts 27 to 29)", async () => {
+    await mount(overview(dashboard, ["ends"]))
+    expect(text()).toContain("0 chats ended, not enough yet.")
+    const draw = (data: Partial<DatingDashboard>, spot: string) => act(async () => root.render(<TooltipProvider>{overview({ ...dashboard, ...data }, [spot])}</TooltipProvider>))
+    await draw({ chatEnds: { total: 21, ends: [{ end: "opener", count: 12 }, { end: "them", count: 9 }], suggestions: [{ from: 4, to: 5, asked: 8, yes: 3 }] } }, "ends")
+    expect(text()).toContain("First message, no answer12")
+    expect(text()).toContain("Ended chats21")
+    expect(text()).toContain("At 4 to 5 messages each: 3 of 8 said yes.")
+    await draw({ passReasons: { total: 5, reasons: [{ words: "Smoker", count: 3 }, { words: "Outside your ages", count: 2 }] } }, "passes")
+    expect(text()).toContain("Smoker3")
+    expect(text()).toContain("Passed this month5")
+    await draw({ hours: [{ hour: 21, likes: 50, matches: 6 }, { hour: 22, likes: 4, matches: 1 }] }, "hours")
+    expect(text()).toContain("21:0012 per 100 likes")
+    expect(text()).toContain("22:004 likes, not enough yet")
+  })
+
+  it("says the AI's lean, the cap's pace and a like line worth raising, which opens that app's Rules (features/10, parts 6, 30 and 31)", async () => {
+    const rules = vi.fn()
+    await mount(overview({ ...dashboard, openers: [{ style: "joke", sent: 12, replied: 6 }], openerLean: "joke", spend: { ...dashboard.spend, pace: "At this pace the cap is reached on 22 Jan." } }, ["openers"]))
+    expect(text()).toContain("The AI now leans to: A joke.")
+    await act(async () => root.render(<TooltipProvider>{overview({ ...dashboard, spend: { ...dashboard.spend, pace: "At this pace the cap is reached on 22 Jan." } }, ["spend"])}</TooltipProvider>))
+    expect(text()).toContain("At this pace the cap is reached on 22 Jan.")
+    await act(async () => root.render(<TooltipProvider>{overview({ ...dashboard, likeLines: [{ app: "tinder", words: "Raise the like line to 80?" }] }, ["working"], { onChangeRules: rules })}</TooltipProvider>))
+    const button = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === "Change like line") as HTMLButtonElement
+    await act(async () => button.click())
+    expect(rules).toHaveBeenCalledWith("tinder")
+  })
+
   it("opens the better app's hours from Compare apps", async () => {
     const hours = vi.fn()
-    await mount(overview(both, ["compare"], { onChangeHours: hours }))
+    await mount(overview(both, ["compare"], { onChangeRules: hours }))
     expect(text()).toContain("Give Facebook Dating more hours?")
     const button = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === "Change hours") as HTMLButtonElement
     await act(async () => button.click())
@@ -263,6 +320,7 @@ function blocksFor(data: DatingDashboard, change: Partial<DatingBlocks> = {}): D
     onDeleteApp: vi.fn(),
     onPause: vi.fn(),
     busy: null,
+    news: null,
     onSecondLookLike: vi.fn(),
     ...change,
   }
@@ -318,6 +376,15 @@ describe("the apps on the Dating dashboard", () => {
     expect(text()).toContain("swiping Tinder, 47 of 150")
     await act(async () => row("Resume").click())
     expect(pause).toHaveBeenCalledWith("tinder", false)
+  })
+
+  it("says until when a pause lasts, and what came since the last look, above Needs you (features/10, parts 23 and 26)", async () => {
+    await blocks(<PhoneBlock />, { ...both, apps: [{ ...tinder, paused: true, pausedUntil: "2099-01-05" }, facebook] })
+    expect(text()).toContain("Tinder is paused until Mon 5 Jan.")
+    act(() => root.unmount())
+    host.remove()
+    await blocks(<NeedsYouBlock />, both, { news: { since: new Date(), matches: 2, replies: 1, dates: 0 } })
+    expect(text()).toMatch(/^Since .*: 2 matches, 1 reply\./)
   })
 
   it("says everything is paused once, with Resume everything", async () => {
@@ -383,6 +450,60 @@ describe("the Dating settings", () => {
     expect(box.getAttribute("aria-invalid")).toBeNull()
     await act(async () => box.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
     expect(saved.at(-1)).toMatchObject(["you", { knownPeople: [{ name: "Sarah", age: 31 }] }])
+  })
+
+  const opened = async (label: string) => {
+    const row = [...host.querySelectorAll("button")].find((button) => button.textContent?.startsWith(label)) as HTMLButtonElement
+    await act(async () => row.click())
+    // A box that shuts hands the cursor back a moment later, and would shut the next one if that were open already.
+    await act(async () => new Promise<void>((done) => setTimeout(done, 5)))
+  }
+  const typeIn = (box: HTMLTextAreaElement | HTMLInputElement, value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(box instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value")?.set?.call(box, value)
+      box.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+  const leave = (box: HTMLElement) => act(async () => box.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
+
+  it("saves the words the AI never uses and the evenings, and drops a message it learned from (features/10, parts 2, 8 and 9)", async () => {
+    await mount(<YouTab />)
+    expect(text()).toContain("Swiping can't start while Looking for is empty.")
+    await opened("Words the AI never uses")
+    const words = document.querySelector("#date-never-words") as HTMLTextAreaElement
+    await typeIn(words, "haha\nvibe check")
+    await leave(words)
+    expect(saved.at(-1)).toMatchObject(["you", { neverWords: ["haha", "vibe check"] }])
+    await opened("Words the AI never uses")
+
+    await opened("Free evenings")
+    await act(async () => (document.querySelector("#date-evening-4") as HTMLButtonElement).click())
+    expect(saved.at(-1)).toMatchObject(["you", { freeEvenings: [4] }])
+    expect(text()).toContain("Free eveningsThu")
+    await opened("Free evenings")
+
+    expect(text()).toContain("Learned from2 messages")
+    await opened("Learned from")
+    expect(document.body.textContent).toContain("To Vera on Tinder")
+    await act(async () => (document.querySelector('[aria-label="Drop \\"ha, deal\\""]') as HTMLButtonElement).click())
+    expect(text()).toContain("Learned from1 message")
+  })
+
+  it("takes Likes a day as a number or as no limit (features/10, part 21)", async () => {
+    await mount(<RulesTab first="tinder" />)
+    expect(text()).toContain("Likes a dayNo limit")
+    expect(text()).toContain("And fromNo second time")
+    expect(text()).toContain("Suggest a date after4 messages each")
+    await opened("Likes a day")
+    const box = document.querySelector("#date-likes-day") as HTMLInputElement
+    await typeIn(box, "40")
+    await leave(box)
+    expect(saved.at(-1)).toMatchObject(["rules", "tinder", { likesPerDay: 40 }])
+    await typeIn(box, "0")
+    await leave(box)
+    expect(showErrorToast).toHaveBeenLastCalledWith(expect.stringContaining("Enter a whole number from 1 to 2000"))
+    await typeIn(box, "")
+    await leave(box)
+    expect(saved.at(-1)).toMatchObject(["rules", "tinder", { likesPerDay: null }])
   })
 
   it("shows the swipes a day and that there is no schedule on the Rules tab, and each app's own on its own set", async () => {

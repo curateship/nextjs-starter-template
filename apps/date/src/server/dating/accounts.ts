@@ -1,6 +1,7 @@
-import { and, asc, eq, sql } from "drizzle-orm"
+import { and, asc, eq, isNotNull, ne, sql } from "drizzle-orm"
 
 import { appGoneWords, DATING_APP_WORDS, type DatingApp } from "@/lib/dating/options"
+import { phoneDay } from "@/lib/dating/phone-clock"
 import { DEFAULT_DATING_RULES } from "@/lib/dating/settings"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
@@ -11,9 +12,11 @@ import { appHasWalk, cancelAppWalks, queueWalk } from "@/server/tinder/jobs"
 import { swipeLimits } from "@/server/tinder/limits"
 import { dateMatches, dateOwnProfiles, dateProfiles } from "@/server/tinder/schema"
 
-import { everythingPausedAt, memberIsOwner, type DatingMember } from "./members"
-import { dateAccounts, dateMembers, dateSettings } from "./schema"
+import { everythingPaused, memberIsOwner, type DatingMember } from "./members"
+import { dateAccounts, dateButtons, dateMembers, dateSettings } from "./schema"
 import { readDatingRules } from "./settings"
+import { endLoop } from "./stops"
+import { appZone, memberZone } from "./zone"
 
 /**
  * The apps a member set up: at most one account per app (Tyler, 23 Dec 2026:
@@ -86,26 +89,36 @@ async function setAppBreak(account: DatingAccount, on: boolean, db: CustomShellD
   }
 }
 
-/** A pause ends the app's loop and calls off what waits on its phone. */
+/** A pause ends the app's loop, for good if it was only out of likes, and calls off what waits on its phone. */
 async function stopForPause(account: DatingAccount, why: string, db: CustomShellDb, now: Date): Promise<void> {
-  await db.update(dateAccounts).set({ running: false, stopWhy: why, stopWhyAt: now, updatedAt: now }).where(eq(dateAccounts.id, account.id))
+  await endLoop(account, why, db, now)
+  await db.update(dateAccounts).set({ stopWhy: why, stopWhyAt: now, swipingAtStop: false, updatedAt: now }).where(eq(dateAccounts.id, account.id))
   if (account.phoneId) await cancelAppWalks(account.id, `${why} Nothing was done.`, db, now)
 }
 
+/** The day a pause ends by itself, checked against the phone's clock. "" is until Resume. */
+function pauseEnd(paused: boolean, until: string, timeZone: string, now: Date): string {
+  if (!paused || !until) return ""
+  if (until <= phoneDay(timeZone, now)) throw new Error("A pause ends at 00:00 on the day you pick, so pick tomorrow or later.")
+  return until
+}
+
 /**
- * Pause on an app's row stops its swiping, replies and AI calls until Resume:
- * the background pass skips it, its loop stops, and its walks waiting on the
+ * Pause on an app's row stops its swiping, replies and AI calls until Resume,
+ * or until 00:00 on the phone's clock on the day picked: the background pass
+ * skips it, its loop stops, and its walks waiting on the
  * phone are called off. Resume starts nothing by itself; the schedule or
  * Start swiping does.
  */
-export async function setAppPaused(account: DatingAccount, paused: boolean, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+export async function setAppPaused(account: DatingAccount, paused: boolean, db: CustomShellDb = defaultDb, now: Date = new Date(), until = ""): Promise<void> {
+  const pausedUntil = pauseEnd(paused, until, await appZone(account, db), now)
   await db
     .update(dateAccounts)
-    .set({ pausedAt: paused ? now : null, updatedAt: now })
+    .set({ pausedAt: paused ? now : null, pausedUntil, updatedAt: now })
     .where(eq(dateAccounts.id, account.id))
   if (paused) await stopForPause(account, `${DATING_APP_WORDS[account.app].name} was paused.`, db, now)
   // Resumed while everything is paused, the app is still paused, and so is its break.
-  if (paused || !(await everythingPausedAt(account, db))) await setAppBreak(account, paused, db, now)
+  if (paused || !(await everythingPaused(account, db)).at) await setAppBreak(account, paused, db, now)
 }
 
 /**
@@ -114,15 +127,35 @@ export async function setAppPaused(account: DatingAccount, paused: boolean, db: 
  * everything"), so resuming everything leaves an app that was paused by
  * itself still paused.
  */
-export async function setEverythingPaused(member: DatingMember, paused: boolean, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+export async function setEverythingPaused(member: DatingMember, paused: boolean, db: CustomShellDb = defaultDb, now: Date = new Date(), until = ""): Promise<void> {
   const pausedAt = paused ? now : null
+  const pausedUntil = pauseEnd(paused, until, await memberZone(member, db), now)
   await db
     .insert(dateMembers)
-    .values({ userId: member.userId, workspaceId: member.workspaceId, pausedAt, updatedAt: now })
-    .onConflictDoUpdate({ target: [dateMembers.userId, dateMembers.workspaceId], set: { pausedAt, updatedAt: now } })
+    .values({ userId: member.userId, workspaceId: member.workspaceId, pausedAt, pausedUntil, updatedAt: now })
+    .onConflictDoUpdate({ target: [dateMembers.userId, dateMembers.workspaceId], set: { pausedAt, pausedUntil, updatedAt: now } })
   for (const account of await listAccounts(member, db)) {
     if (paused) await stopForPause(account, "Everything was paused.", db, now)
     if (!account.pausedAt) await setAppBreak(account, paused, db, now)
+  }
+}
+
+/**
+ * Ends every pause whose day has come, the same way Resume does, so Facebook
+ * Dating's own break goes off with it and nothing starts from it. Pause
+ * everything goes first, so an app whose own pause ends the same day has its
+ * break turned off too.
+ */
+export async function endDuePauses(db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const [members, apps] = await Promise.all([
+    db.select().from(dateMembers).where(and(isNotNull(dateMembers.pausedAt), ne(dateMembers.pausedUntil, ""))),
+    db.select().from(dateAccounts).where(and(isNotNull(dateAccounts.pausedAt), ne(dateAccounts.pausedUntil, ""))),
+  ])
+  for (const member of members) {
+    if (phoneDay(await memberZone(member, db), now) >= member.pausedUntil) await setEverythingPaused(member, false, db, now)
+  }
+  for (const app of apps) {
+    if (phoneDay(await appZone(app, db), now) >= app.pausedUntil) await setAppPaused(app, false, db, now)
   }
 }
 
@@ -147,17 +180,19 @@ export async function accountCounts(accountId: string, db: CustomShellDb = defau
  * own stays: You, the cap, the left page, saved views and Google Calendar.
  */
 export async function deleteApp(account: DatingAccount, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
-  const [cards, chats, own] = await Promise.all([
+  const [cards, chats, own, buttons] = await Promise.all([
     db.select({ photoIds: dateProfiles.photoIds, instagramPhotoIds: dateProfiles.instagramPhotoIds }).from(dateProfiles).where(eq(dateProfiles.accountId, account.id)),
     db.select({ photoId: dateMatches.photoId }).from(dateMatches).where(eq(dateMatches.accountId, account.id)),
     db.select({ photoIds: dateOwnProfiles.photoIds }).from(dateOwnProfiles).where(eq(dateOwnProfiles.accountId, account.id)),
+    db.select({ pictureId: dateButtons.pictureId }).from(dateButtons).where(eq(dateButtons.accountId, account.id)),
   ])
-  // The stop screen's picture is the app's own and goes with it.
+  // The pictures of the stop screen and of the screens a button was missing on are the app's own and go with it.
   const pictures = new Set([
     ...cards.flatMap((card) => [...card.photoIds, ...card.instagramPhotoIds]),
     ...chats.flatMap((chat) => (chat.photoId ? [chat.photoId] : [])),
     ...own.flatMap((row) => row.photoIds),
     ...(account.stoppedPictureId ? [account.stoppedPictureId] : []),
+    ...buttons.flatMap((row) => row.pictureId ?? []),
   ])
 
   // "You met Maya on Tinder" has nobody behind it once Tinder is gone, and would leave her card waiting on the member for ever.

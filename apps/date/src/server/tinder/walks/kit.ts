@@ -1,9 +1,9 @@
-import type { PhoneActionKind, StopReason } from "@/lib/dating/options"
+import type { AppButton, PhoneActionKind, StopReason } from "@/lib/dating/options"
 import type { PhoneAnswer } from "@/server/phone/actions"
 import type { CustomShellDb } from "@/server/db"
 
 import type { AppScreens } from "../app-screens"
-import { allWords, center, findNode, isVisible, screenFromAnswer, type NodeMatch, type ScreenNode, type ScreenRead } from "../screen"
+import { allWords, center, findNode, isVisible, screenFromAnswer, type NodeMatch, type ScreenNode, type ScreenRead, type TaughtLabels } from "../screen"
 
 /**
  * What every walk is built from: one plain action on the phone at a time,
@@ -29,6 +29,8 @@ export type WalkContext = {
   /** The app the profile is, and how its screens look. */
   app: AppScreens
   walkId: string
+  /** The buttons the member taught Date for this app. */
+  taught?: TaughtLabels
   drive: PhoneDriver
   db: CustomShellDb
   now: () => Date
@@ -37,13 +39,18 @@ export type WalkContext = {
 /** One walk: what it does on the phone, from its input, and what it found or did. */
 export type WalkRunner = (ctx: WalkContext, kit: WalkKit, input: Record<string, unknown>, askedBy: "member" | "ai") => Promise<Record<string, unknown>>
 
-/** A walk that could not finish, with the reason in words and the last screen it saw. */
+/** One of the app's buttons that was not on the screen it belongs on. */
+export type MissingButton = { button: AppButton; seen: Seen }
+
+/** A walk that could not finish, with the reason in words, the last screen it saw, and the buttons it looked for in vain. */
 export class WalkError extends Error {
   readonly shot: Buffer | null
-  constructor(message: string, shot: Buffer | null = null) {
+  readonly missing: MissingButton[]
+  constructor(message: string, shot: Buffer | null = null, missing: MissingButton[] = []) {
     super(message)
     this.name = "WalkError"
     this.shot = shot
+    this.missing = missing
   }
 }
 
@@ -52,12 +59,14 @@ export class StopScreenError extends Error {
   readonly reason: StopReason
   readonly words: string
   readonly shot: Buffer | null
-  constructor(reason: StopReason, words: string, shot: Buffer | null) {
+  readonly missing: MissingButton[]
+  constructor(reason: StopReason, words: string, shot: Buffer | null, missing: MissingButton[] = []) {
     super(`Stopped on the app's screen: ${reason}`)
     this.name = "StopScreenError"
     this.reason = reason
     this.words = words
     this.shot = shot
+    this.missing = missing
   }
 }
 
@@ -81,6 +90,14 @@ export type Seen = { screen: ScreenRead; shot: Buffer | null }
 
 /** How long the app takes to draw after a tap or a swipe, in milliseconds. */
 const SETTLE_MS = 700
+
+/**
+ * How long a letter takes to type, on average, in milliseconds: 60 letters in
+ * about ten seconds (Tyler, 24 Dec 2026). A long message goes faster, so none
+ * takes over a minute and a half.
+ */
+const TYPE_LETTER_MS = 165
+const TYPE_LONGEST_MS = 90_000
 
 /** Android's own box over an app that stopped answering. */
 const NOT_RESPONDING = /(isn'?t|is not) responding|keeps stopping/i
@@ -134,12 +151,12 @@ export function walkKit(ctx: WalkContext) {
     options: { timeLimitSeconds?: number; checked?: boolean } = {}
   ): Promise<{ answer: Record<string, unknown>; seen: Seen | null }> {
     const { answer, screenshot } = await ctx.drive(kind, payload, options.timeLimitSeconds ?? 30)
-    const screen = screenFromAnswer(answer)
+    const screen = screenFromAnswer(answer, ctx.taught)
     let seen = screen ? { screen, shot: screenshot ? Buffer.from(screenshot, "base64") : null } : null
     if (seen && app.blankMeansFrozen && seen.screen.package === app.packageName && isBlank(seen.screen)) {
       // Facebook draws slowly; only an empty screen on a second look counts as frozen.
       const again = await ctx.drive("read-screen", { settleMs: BLANK_SECOND_LOOK_MS }, 30)
-      const second = screenFromAnswer(again.answer)
+      const second = screenFromAnswer(again.answer, ctx.taught)
       if (second) seen = { screen: second, shot: again.screenshot ? Buffer.from(again.screenshot, "base64") : null }
       if (second && second.package === app.packageName && isBlank(second)) {
         lastSeen = seen
@@ -156,6 +173,19 @@ export function walkKit(ctx: WalkContext) {
   function needScreen(seen: Seen | null, what: string): Seen {
     if (!seen) throw new WalkError(`The phone did not send the screen back after ${what}.`)
     return seen
+  }
+
+  /** Which of the app's own buttons these words are for, when they are one the member can teach. */
+  function buttonOf(match: NodeMatch): AppButton | null {
+    return (Object.keys(app.buttons) as AppButton[]).find((button) => app.buttons[button]?.match === match) ?? null
+  }
+
+  /** The buttons among these that the screen does not have. */
+  function missingFrom(seen: Seen, matches: NodeMatch[]): MissingButton[] {
+    return matches.flatMap((match) => {
+      const button = findNode(seen.screen, match) ? null : buttonOf(match)
+      return button ? [{ button, seen }] : []
+    })
   }
 
   const kit = {
@@ -255,9 +285,16 @@ export function walkKit(ctx: WalkContext) {
       return needScreen((await step("back", { thenRead: true, settleMs })).seen, "pressing back")
     },
 
+    /**
+     * Types into a box a few letters at a time, the way a person does (part 16
+     * of "features/10"). The step gets the time that takes. A phone app from
+     * before this types it in one go and answers sooner.
+     */
     async type(node: ScreenNode, text: string): Promise<Seen> {
       committed = true
-      return needScreen((await step("type", { node: node.id, text, thenRead: true, settleMs: 400 })).seen, "typing")
+      const letterMs = Math.round(Math.min(TYPE_LETTER_MS, TYPE_LONGEST_MS / Math.max(text.length, 1)))
+      const timeLimitSeconds = 30 + Math.ceil((text.length * letterMs * 1.5) / 1_000)
+      return needScreen((await step("type", { node: node.id, text, letterMs, thenRead: true, settleMs: 400 }, { timeLimitSeconds })).seen, "typing")
     },
 
     /**
@@ -300,20 +337,28 @@ export function walkKit(ctx: WalkContext) {
       return current
     },
 
-    /** Opens one of the bottom tabs, unless the screen already shows what that tab shows. */
-    async goToTab(seen: Seen, tab: NodeMatch, arrived: (screen: ScreenRead) => boolean, name: string): Promise<Seen> {
+    /**
+     * Opens one of the bottom tabs, unless the screen already shows what that
+     * tab shows. `shows` is what it is told by, so a button that went missing
+     * from it is named.
+     */
+    async goToTab(seen: Seen, tab: NodeMatch, arrived: (screen: ScreenRead) => boolean, name: string, shows: NodeMatch[] = []): Promise<Seen> {
       if (arrived(seen.screen)) return seen
       let current = seen
+      /** The tab as it was opened, before backing out to try again. */
+      let opened: Seen | null = null
       // A full profile or a chat sits over the tabs: back out of it first, twice at most.
       for (let tries = 0; tries < 3; tries += 1) {
         const button = findNode(current.screen, tab)
         if (button) {
           current = await kit.dismissOffers(await kit.tap(button, 1_000))
           if (arrived(current.screen)) return current
+          opened ??= current
         }
         if (tries < 2) current = await kit.back()
       }
-      throw new WalkError(`Could not open ${app.appName}'s ${name} tab. The words for it may have changed.`, current.shot)
+      const missing = opened ? missingFrom(opened, shows) : missingFrom(seen, [tab])
+      throw new WalkError(`Could not open ${app.appName}'s ${name} tab. The words for it may have changed.`, (opened ?? current).shot, missing)
     },
 
     /** Whether a box matching this is on the screen. */
@@ -328,7 +373,7 @@ export function walkKit(ctx: WalkContext) {
     /** The box, or a walk error naming what could not be found. */
     need(seen: Seen, match: NodeMatch, what: string): ScreenNode {
       const node = findNode(seen.screen, match)
-      if (!node) throw new WalkError(`Could not find ${what} on ${app.appName}'s screen. The words for it may have changed.`, seen.shot)
+      if (!node) throw new WalkError(`Could not find ${what} on ${app.appName}'s screen. The words for it may have changed.`, seen.shot, missingFrom(seen, [match]))
       return node
     },
   }

@@ -4,13 +4,13 @@ import type { WalkKind } from "@/lib/dating/options"
 import { findNode } from "@/server/tinder/screen"
 import { dateMatches, dateWalks } from "@/server/tinder/schema"
 import { NO_DRAFT } from "@/server/tinder/store"
-import { confirmUnmatch, matchFor, openConversation, readConversation, readMatches, sendMessage, unmatch } from "@/server/tinder/walks/chat"
-import { labelChecker } from "@/server/tinder/walks/check"
+import { confirmUnmatch, matchFor, openConversation, readConversation, readMatches, readMatchProfile, sendMessage, unmatch } from "@/server/tinder/walks/chat"
+import { backToTabs, labelChecker } from "@/server/tinder/walks/check"
 import { StopScreenError, WalkError, type WalkContext, type WalkKit, type WalkRunner } from "@/server/tinder/walks/kit"
 import { readChatList } from "@/server/tinder/walks/parse"
 
 import { FACEBOOK_WORDS, onSuggested, outOfSuggestions } from "../screen-words"
-import { facebookSwipe, openDating, readFacebookCard } from "./card"
+import { facebookSwipe, openDating, readFacebookCard, readOpenFacebookProfile } from "./card"
 import { setFacebookBreak, setFacebookDiscovery } from "./settings"
 
 /**
@@ -98,25 +98,25 @@ async function reportScam(ctx: WalkContext, kit: WalkKit, input: Record<string, 
  * box, Send and menu, only looked at.
  */
 async function checkFacebookLabels(ctx: WalkContext, kit: WalkKit, input: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const checker = labelChecker(typeof input.version === "string" ? input.version : "")
+  const checker = labelChecker(kit, typeof input.version === "string" ? input.version : "")
   const checked: string[] = []
-  let seen = await openDating(ctx, kit)
+  let seen = await backToTabs(kit, await openDating(ctx, kit), FACEBOOK_WORDS.tabSuggested, [FACEBOOK_WORDS.messageInput, FACEBOOK_WORDS.send, FACEBOOK_WORDS.chatMenu])
   const suggested = kit.find(seen, FACEBOOK_WORDS.tabSuggested)
   if (suggested && !onSuggested(seen.screen)) seen = await kit.tap(suggested, 1_000)
-  checker.look({ seen, needs: [["Suggested tab", FACEBOOK_WORDS.tabSuggested], ["Likes tab", FACEBOOK_WORDS.tabLikes], ["Matches tab", FACEBOOK_WORDS.tabChat]] })
+  checker.look(seen, ["suggested_tab", "likes_tab", "chat_tab"])
   if (!outOfSuggestions(seen.screen)) {
-    checker.look({ seen, needs: [["Like button", FACEBOOK_WORDS.like], ["Pass button", FACEBOOK_WORDS.pass]] })
+    checker.look(seen, ["like", "pass"])
     checked.push("suggested")
   }
   const tab = kit.find(seen, FACEBOOK_WORDS.tabChat)
   if (tab) {
     const list = await kit.tap(tab, 1_000)
-    if (!findNode(list.screen, FACEBOOK_WORDS.messagesHeading) && !findNode(list.screen, FACEBOOK_WORDS.newMatchesHeading)) checker.unreached("Matches headings", list)
+    if (!findNode(list.screen, FACEBOOK_WORDS.messagesHeading) && !findNode(list.screen, FACEBOOK_WORDS.newMatchesHeading)) checker.unreached("chat_list", list)
     checked.push("matches")
     const row = readChatList(list.screen, kit.app).find((item) => !item.isNew)
     if (row) {
       const chat = await kit.tap(row.node, 1_000)
-      checker.look({ seen: chat, needs: [["Message box", FACEBOOK_WORDS.messageInput], ["Send button", FACEBOOK_WORDS.send], ["Conversation menu", FACEBOOK_WORDS.chatMenu]] })
+      checker.look(chat, ["message_box", "send", "chat_menu"])
       checked.push("a conversation")
       await kit.back(700)
     }
@@ -131,6 +131,7 @@ export const FACEBOOK_WALKS: Partial<Record<WalkKind, WalkRunner>> = {
   pass: (ctx, kit, input, askedBy) => facebookSwipe(ctx, kit, "pass", input, askedBy),
   "read-matches": inDating((ctx, kit) => readMatches(ctx, kit)),
   "read-conversation": inDating((ctx, kit, input) => readConversation(ctx, kit, input)),
+  "read-match-profile": inDating((ctx, kit, input) => readMatchProfile(ctx, kit, input, readOpenFacebookProfile)),
   "send-message": inDating((ctx, kit, input) => sendMessage(ctx, kit, input)),
   unmatch: inDating((ctx, kit, input) => unmatch(ctx, kit, input)),
   "set-discovery": (ctx, kit, input) => setFacebookDiscovery(ctx, kit, input),

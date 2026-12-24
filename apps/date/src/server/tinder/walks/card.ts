@@ -5,12 +5,12 @@ import { averageHash, cropScreenshot, keepPicture, looksSame, pictureBytes } fro
 import { sha256Hex } from "@/server/phone/signing"
 
 import { onDiscover } from "../app-screens"
-import { allWords, findNode, screenTexts } from "../screen"
-import { NOBODY_NEW, TINDER_CHROME_LINES, TINDER_WORDS } from "../screen-words"
+import { allWords, findNode, screenTexts, type ScreenRead } from "../screen"
+import { DISTANCE_LINE, NOBODY_NEW, TINDER_CHROME_LINES, TINDER_WORDS } from "../screen-words"
 import { dateProfiles } from "../schema"
-import { recordMatchFromCard, recordSwipe, saveCard } from "../store"
+import { recordMatchFromCard, recordSwipe, saveCard, type CardRecord } from "../store"
 import { WalkError, type Seen, type WalkContext, type WalkKit } from "./kit"
-import { parseProfileLines, readCardFace, type CardFace } from "./parse"
+import { nameAndAge, parseProfileLines, photoBoxOf, readCardFace, saysVerified, type CardFace } from "./parse"
 
 /** Tinder shows nine photos at most. */
 const MAX_PHOTOS = 9
@@ -18,13 +18,13 @@ const MAX_PHOTOS = 9
 /** A full profile rarely runs past six screenfuls. */
 const MAX_PROFILE_SCROLLS = 6
 
+const nobodyNew = (screen: ScreenRead) => NOBODY_NEW.some((pattern) => pattern.test(allWords(screen)))
+
 async function toDiscover(kit: WalkKit): Promise<Seen | { nobody: string }> {
   const opened = await kit.openApp()
-  const nobody = NOBODY_NEW.find((pattern) => pattern.test(allWords(opened.screen)))
-  if (nobody) return { nobody: allWords(opened.screen).slice(0, 300) }
-  const seen = await kit.goToTab(opened, TINDER_WORDS.tabDiscover, onDiscover, "Discover")
-  const after = NOBODY_NEW.find((pattern) => pattern.test(allWords(seen.screen)))
-  if (after) return { nobody: allWords(seen.screen).slice(0, 300) }
+  if (nobodyNew(opened.screen)) return { nobody: allWords(opened.screen).slice(0, 300) }
+  const seen = await kit.goToTab(opened, TINDER_WORDS.tabDiscover, (screen) => onDiscover(screen) || nobodyNew(screen), "Discover", [TINDER_WORDS.like, TINDER_WORDS.pass])
+  if (nobodyNew(seen.screen)) return { nobody: allWords(seen.screen).slice(0, 300) }
   return seen
 }
 
@@ -46,16 +46,9 @@ export async function readCard(ctx: WalkContext, kit: WalkKit): Promise<Record<s
   const face = readCardFace(seen.screen)
   if (!face) throw new WalkError("No card was in front on Tinder's Discover screen.", seen.shot)
 
-  // The photos, by tapping the right of the picture.
-  const photos: Buffer[] = [await cropScreenshot(needShot(seen), face.photoBox, seen.screen.screenWidth)]
-  const [left, top, right, bottom] = face.photoBox
-  for (let index = 1; index < MAX_PHOTOS; index += 1) {
-    seen = await kit.tapAt(left + (right - left) * 0.85, top + (bottom - top) * 0.4, 500)
-    if (!onDiscover(seen.screen)) break
-    const photo = await cropScreenshot(needShot(seen), face.photoBox, seen.screen.screenWidth)
-    if ((await looksSame(photo, photos[photos.length - 1])) || (await looksSame(photo, photos[0]))) break
-    photos.push(photo)
-  }
+  const strip = await tapThroughPhotos(kit, seen, face.photoBox, onDiscover)
+  const photos = strip.photos
+  seen = strip.seen
   if (!onDiscover(seen.screen)) seen = await backToCard(kit, seen)
 
   // The full profile.
@@ -89,6 +82,68 @@ export async function readCard(ctx: WalkContext, kit: WalkKit): Promise<Record<s
   return { profileId, name: face.name, age: face.age, photos: photos.length, profileOpened: profileLines.length > 0 }
 }
 
+/** The photos of the person on screen, by tapping the right of the picture until the first comes back, nothing moves or the screen left. */
+async function tapThroughPhotos(kit: WalkKit, start: Seen, box: CardFace["photoBox"], still: (screen: ScreenRead) => boolean): Promise<{ photos: Buffer[]; seen: Seen }> {
+  const photos: Buffer[] = [await cropScreenshot(needShot(start), box, start.screen.screenWidth)]
+  const [left, top, right, bottom] = box
+  let seen = start
+  for (let index = 1; index < MAX_PHOTOS; index += 1) {
+    seen = await kit.tapAt(left + (right - left) * 0.85, top + (bottom - top) * 0.4, 500)
+    if (!still(seen.screen)) break
+    const photo = await cropScreenshot(needShot(seen), box, seen.screen.screenWidth)
+    if ((await looksSame(photo, photos[photos.length - 1])) || (await looksSame(photo, photos[0]))) break
+    photos.push(photo)
+  }
+  return { photos, seen }
+}
+
+/** Scrolls an open profile to its bottom, collecting every line of the person's once. */
+async function collectLines(kit: WalkKit, start: Seen): Promise<{ lines: string[]; seen: Seen }> {
+  const lines: string[] = []
+  const collect = (screen: ScreenRead) => {
+    const fresh = screenTexts(screen).filter((line, index, all) => all.indexOf(line) === index && !lines.includes(line) && !TINDER_CHROME_LINES.some((pattern) => pattern.test(line)))
+    lines.push(...fresh)
+    return fresh.length
+  }
+  let seen = start
+  collect(seen.screen)
+  for (let scrolls = 0; scrolls < MAX_PROFILE_SCROLLS; scrolls += 1) {
+    seen = await kit.scroll(seen, "up", 600)
+    if (!collect(seen.screen)) break
+  }
+  return { lines, seen }
+}
+
+/**
+ * A match's profile, opened from the chat (part 15 of "features/10"): the
+ * photos at its top by tapping through them, then its lines to the bottom, as
+ * a card is read. There is no Like or Pass on it, and nothing is pressed but
+ * the picture.
+ */
+export async function readOpenProfile(ctx: WalkContext, kit: WalkKit, start: Seen, theirName: string): Promise<CardRecord> {
+  const stillOpen = (screen: ScreenRead) => nameAndAge(screenTexts(screen))?.name.toLowerCase() === theirName.toLowerCase()
+  const face = nameAndAge(screenTexts(start.screen))
+  const strip = await tapThroughPhotos(kit, start, photoBoxOf(start.screen, Math.round(start.screen.screenHeight * 0.92)), stillOpen)
+  const { lines } = await collectLines(kit, strip.seen)
+  const known = lines.filter((line) => line !== face?.line)
+  const distance = known.find((line) => DISTANCE_LINE.test(line)) ?? ""
+  // The lines under the name before the first scroll are what a card shows on its face: the job, the school.
+  const onFace = screenTexts(start.screen).filter((line) => known.includes(line) && line !== distance)
+  const photoIds: string[] = []
+  for (const photo of strip.photos) photoIds.push(await keepPicture(ctx.phone.userId, photo, "photo", ctx.db, ctx.now()))
+  return {
+    name: theirName,
+    age: face?.age ?? null,
+    distance,
+    verified: saysVerified(start.screen, start.screen.screenHeight),
+    ...parseProfileLines(onFace, known),
+    texts: known,
+    photoIds,
+    firstPhotoSha: sha256Hex(strip.photos[0]),
+    faceHash: await averageHash(strip.photos[0]),
+  }
+}
+
 /**
  * Opens the card's full profile, scrolls it to the bottom collecting every
  * line once, and shuts it again. A card whose profile will not open is kept
@@ -97,27 +152,10 @@ export async function readCard(ctx: WalkContext, kit: WalkKit): Promise<Record<s
 async function readFullProfile(kit: WalkKit, seen: Seen, face: CardFace): Promise<string[]> {
   const button = kit.find(seen, TINDER_WORDS.openProfile) ?? findNode(seen.screen, { text: [face.name] })
   if (!button) return []
-  let current = await kit.tap(button, 900)
-  if (onDiscover(current.screen) && !kit.has(current, TINDER_WORDS.closeProfile)) return []
-
-  const lines: string[] = []
-  const seenLines = new Set<string>()
-  const collect = (screen: Seen["screen"]) => {
-    let added = 0
-    for (const line of screenTexts(screen)) {
-      if (seenLines.has(line) || TINDER_CHROME_LINES.some((pattern) => pattern.test(line))) continue
-      seenLines.add(line)
-      lines.push(line)
-      added += 1
-    }
-    return added
-  }
-  collect(current.screen)
-  for (let scrolls = 0; scrolls < MAX_PROFILE_SCROLLS; scrolls += 1) {
-    current = await kit.scroll(current, "up", 600)
-    if (!collect(current.screen)) break
-  }
-  await backToCard(kit, current)
+  const opened = await kit.tap(button, 900)
+  if (onDiscover(opened.screen) && !kit.has(opened, TINDER_WORDS.closeProfile)) return []
+  const { lines, seen: bottom } = await collectLines(kit, opened)
+  await backToCard(kit, bottom)
   return lines
 }
 

@@ -6,7 +6,8 @@ import { dateDayWords } from "./words"
  * How Tyler's mock of 20 Oct 2026 colours a lead's status
  * (`workspace/docs/assets/pasted-image-1792550342758871000.png`): green while
  * chatting, blue once matched, black for a date and for waiting on you, grey
- * for new, and faded for passed, liked and over.
+ * for new, and faded for passed, liked and over. Dated, which came after the
+ * mock, is violet.
  */
 export const LEAD_DOT: Record<LeadGroup, string> = {
   waiting: "bg-foreground",
@@ -16,6 +17,7 @@ export const LEAD_DOT: Record<LeadGroup, string> = {
   matched: "bg-blue-500",
   chatting: "bg-emerald-500",
   date: "bg-foreground",
+  dated: "bg-violet-500",
   over: "bg-muted-foreground/40",
 }
 
@@ -26,6 +28,7 @@ export const LEAD_PILL: Record<LeadStatus, string> = {
   matched: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
   chatting: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   date: "bg-foreground text-background",
+  dated: "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
   over: "text-muted-foreground",
 }
 
@@ -39,6 +42,8 @@ export function needsWords(lead: LeadListItem): { words: string; short: string; 
   if (lead.waiting === "draft") return { words: "Review draft", short: "Draft", urgent: false }
   if (lead.waiting === "flag") return { words: "Reply yourself", short: "Reply", urgent: true }
   if (lead.waiting === "question") return { words: "Answer the AI", short: "Answer", urgent: true }
+  if (lead.waiting === "after") return { words: "How did it go?", short: "Date?", urgent: true }
+  if (lead.waiting === "time") return { words: "Set the time", short: "Set time", urgent: true }
   // Met on another app and matched or chatted there: Like or Pass is the member's (part 15 of "facebook/01").
   if (lead.waiting === "decide") return { words: "Your call", short: "Your call", urgent: true }
   if (lead.status === "date" && lead.dateAt) {

@@ -30,23 +30,23 @@ export function addDatingApp(app: DatingApp) {
 
 const pauseFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ app: z.enum(DATING_APPS).nullable(), paused: z.boolean() }))
+  .inputValidator(z.object({ app: z.enum(DATING_APPS).nullable(), paused: z.boolean(), until: z.union([z.literal(""), z.iso.date()]) }))
   .handler(async ({ data, context }) =>
     inWords(async () => {
       const member = await requestMember(context.user.id)
-      if (data.app) await setAppPaused(await ownApp(member, data.app), data.paused)
-      else await setEverythingPaused(member, data.paused)
+      if (data.app) await setAppPaused(await ownApp(member, data.app), data.paused, undefined, undefined, data.until)
+      else await setEverythingPaused(member, data.paused, undefined, undefined, data.until)
     })
   )
 
-/** Pause or Resume on one app's row. */
-export function pauseDatingApp(app: DatingApp, paused: boolean) {
-  return pauseFn({ data: { app, paused } })
+/** Pause or Resume on one app's row. `until` is the day a pause ends by itself, such as "2099-01-05", or "" for until Resume. */
+export function pauseDatingApp(app: DatingApp, paused: boolean, until = "") {
+  return pauseFn({ data: { app, paused, until } })
 }
 
 /** Pause everything or Resume everything. An app paused by itself stays paused. */
-export function pauseEverything(paused: boolean) {
-  return pauseFn({ data: { app: null, paused } })
+export function pauseEverything(paused: boolean, until = "") {
+  return pauseFn({ data: { app: null, paused, until } })
 }
 
 const countsFn = createServerFn({ method: "GET" })

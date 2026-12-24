@@ -53,6 +53,8 @@ export const FACEBOOK_WORDS = {
   messageInput: { hint: [r("^(message|aa|type a message|write a message)")], desc: [r("^(message|type a message|write a message)$")] },
   send: { desc: [r("^send( message)?$"), r("^press to send$")], text: [r("^send$")] },
   chatMenu: { desc: [r("^(more|more options|options|conversation (info|details|options)|info|menu)$")] },
+  /** From an open conversation to the person's own Dating profile. Written on 24 Dec 2026 before a phone read it. */
+  chatProfile: { desc: [r("^(view|see|open|show) (their |.+'s )?(dating )?profile$"), r("^.+'s profile( picture)?$")], text: [r("^(view|see) (their |.+'s )?(dating )?profile$")] },
   unmatch: { text: [r("^unmatch( .+)?$")], desc: [r("^unmatch$")] },
   confirmUnmatch: { text: [r("^(yes, )?unmatch$"), r("^confirm$"), r("^yes$")] },
   /** Reporting a match as a scam (part 20): the menu's Report, the reason, and the button that sends it. */
@@ -252,6 +254,17 @@ export const FACEBOOK_SCREENS: AppScreens = {
   appName: "Facebook",
   packageName: FACEBOOK_PACKAGE,
   words: FACEBOOK_WORDS,
+  buttons: {
+    suggested_tab: { name: "Suggested tab", match: FACEBOOK_WORDS.tabSuggested },
+    likes_tab: { name: "Likes tab", match: FACEBOOK_WORDS.tabLikes },
+    chat_tab: { name: "Matches tab", match: FACEBOOK_WORDS.tabChat },
+    like: { name: "Like button", match: FACEBOOK_WORDS.like },
+    pass: { name: "Pass button", match: FACEBOOK_WORDS.pass },
+    chat_list: { name: "Matches headings", match: FACEBOOK_WORDS.messagesHeading },
+    message_box: { name: "Message box", match: FACEBOOK_WORDS.messageInput },
+    send: { name: "Send button", match: FACEBOOK_WORDS.send },
+    chat_menu: { name: "Conversation menu", match: FACEBOOK_WORDS.chatMenu },
+  },
   chromeLines: FACEBOOK_CHROME_LINES,
   chatChromeLines: CHAT_CHROME_LINES,
   stopScreen: facebookStop,

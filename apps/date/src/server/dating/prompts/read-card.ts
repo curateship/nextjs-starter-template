@@ -41,19 +41,23 @@ export const readCardJsonSchema = {
 }
 
 /**
- * A card the member swiped against the AI's score: its short read, its score,
- * and whether they liked or passed it. Text only, no photos, to keep the cost
+ * A card the member disagreed with the AI about: its short read, its score,
+ * and what the member swiped themselves, or with `wrongCall` what the AI
+ * should have done instead of what it did. Text only, no photos, to keep the cost
  * down. Tyler's choice, 18 Oct 2026. They go with the card's own words rather
  * than in the instructions, because the reads were written from strangers'
  * cards.
  */
-export type OverruledCard = { read: string[]; score: number; liked: boolean }
+export type OverruledCard = { read: string[]; score: number; liked: boolean; wrongCall?: boolean }
 
 function overruledLines(overruled: OverruledCard[]): string[] {
   if (!overruled.length) return []
   return [
     "Earlier cards where the member went against your score, newest first. Move your scores toward their taste:",
-    ...overruled.map((card) => `- Scored ${card.score}, the member ${card.liked ? "liked it" : "passed it"}. ${card.read.join(" ")}`),
+    ...overruled.map((card) => {
+      const did = card.wrongCall ? `was ${card.liked ? "passed" : "liked"} for them, and the member says it should have been ${card.liked ? "liked" : "passed"}` : `the member ${card.liked ? "liked it" : "passed it"}`
+      return `- Scored ${card.score}, ${did}. ${card.read.join(" ")}`
+    }),
     "",
     "The card to score now:",
     "",

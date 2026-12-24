@@ -44,6 +44,7 @@ const own: Own = {
   photoAfter: ["p2", "p1", "p3"],
   before: null,
   appliedAt: {},
+  effects: {},
   changing: null,
   failed: null,
   photoTest: null,
@@ -140,6 +141,18 @@ describe("the My profile panel", () => {
     host.remove()
     await mount({ ...own, failed: { key: "photos", error: "Tinder shows 2 photos and Date expected 3." } })
     expect(block("Photo order").textContent).toContain("The phone could not do this: Tinder shows 2 photos and Date expected 3.")
+  })
+
+  it("says what two weeks each side of an applied change came to, and that nothing is counted while a photo test runs (features/10, part 34)", async () => {
+    const applied = { ...own, bio: "Cooks too much, shares the leftovers.", appliedAt: { bio: at.toISOString() } }
+    await mount({ ...applied, effects: { bio: { before: { likes: 50, matches: 2 }, after: { likes: 43, matches: 3 } } } })
+    expect(block("Bio").textContent).toContain("Before: 4 matches per 100 likes (2 of 50). After: 7 per 100 (3 of 43).")
+    expect(block("Photo order").textContent).not.toContain("Before: 4")
+
+    act(() => root.unmount())
+    host.remove()
+    await mount({ ...applied, photoTest: { phase: "week", stopped: false, weeks: [], weekEndsAt: at, moveError: "" } })
+    expect(block("Bio").textContent).toContain("A first-photo test is running, so nothing is counted for this change.")
   })
 
   it("shows the test's weeks so far with how many likes each had, and the winner at the end", async () => {

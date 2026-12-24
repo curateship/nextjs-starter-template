@@ -39,6 +39,7 @@ function match(over: Partial<MatchDetail> = {}): MatchDetail {
     flagged: null,
     askQuestion: "",
     aiError: "",
+    draftHeld: false,
     aiBusy: false,
     dateProposedAt: null,
     unmatchedAt: null,
@@ -62,6 +63,8 @@ function match(over: Partial<MatchDetail> = {}): MatchDetail {
     datePlace: "",
     briefLines: [],
     briefMadeAt: null,
+    briefError: "",
+    dateOutcome: null,
     trend: { trend: "too_early", reason: "" },
     sample: false,
     profile: null,
@@ -76,6 +79,7 @@ function replyActions(over: Partial<ReplyActions> = {}): ReplyActions {
   return {
     send: vi.fn(async () => true),
     showThree: vi.fn(),
+    tone: vi.fn(),
     dismissDraft: vi.fn(),
     tidy: vi.fn(async () => null),
     setAiDrafts: vi.fn(),
@@ -231,6 +235,10 @@ const vera: LeadListItem = {
   datePlace: "",
   sample: false,
   source: null,
+  laterUntil: null,
+  starred: false,
+  canPutOff: true,
+  draft: "",
 }
 
 function leadPanel(over: Partial<React.ComponentProps<typeof LeadPanel>> = {}) {

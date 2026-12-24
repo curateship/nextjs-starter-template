@@ -13,6 +13,7 @@ export function describeLeadView(view: LeadView): string {
   if (view.group) parts.push(LEAD_GROUP_WORDS[view.group])
   if (view.by) parts.push(view.by === "ai" ? "Swiped by the AI" : "Swiped by you")
   if (view.score) parts.push(`${view.score} or more`)
+  if (view.starred) parts.push("Starred")
   if (view.over) parts.push("Over shown")
   if (view.real) parts.push("No samples")
   if (view.sort || view.direction) {

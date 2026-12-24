@@ -18,6 +18,7 @@ import { leadAppCounts, type LeadView } from "@/lib/dating/leads"
 import { DATING_APP_WORDS, type DatingApp } from "@/lib/dating/options"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
+import { keepFocusOnWhatOpened } from "./keep-focus"
 import { appNames, appWhyNot, type AppOnDashboard } from "./phone-apps"
 import { PairingSteps } from "./phone-panel"
 
@@ -124,7 +125,7 @@ export function AppPicker({
   const [open, setOpen] = React.useState(false)
   if (apps.length === 1) return children(() => onPick(apps[0].app))
   return (
-    <FoldingMenu label={label} fit open={open} onOpenChange={setOpen} trigger={children()}>
+    <FoldingMenu label={label} fit open={open} onOpenChange={setOpen} onCloseAutoFocus={keepFocusOnWhatOpened} trigger={children()}>
       {apps.map((item) => {
         const why = appWhyNot(data, item)
         return (

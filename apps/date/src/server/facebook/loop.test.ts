@@ -139,6 +139,8 @@ describe("Facebook Dating in the loop", () => {
       await settings(tinder, { scheduleStart: 19, scheduleEnd: 21 })
       await settings(facebook, { scheduleStart: 21, scheduleEnd: 23 })
       clock = new Date(Date.UTC(2099, 0, 1, 19, 0) - 15_000)
+      // Facebook stopped swiping just now, so its chats are not read for another half hour.
+      await db.update(dateAccounts).set({ stopWhyAt: clock }).where(eq(dateAccounts.id, facebook.id))
       await pass()
       expect((await row(tinder)).running).toBe(true)
       expect((await row(facebook)).running).toBe(false)

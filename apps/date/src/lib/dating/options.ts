@@ -4,6 +4,8 @@
  * reaches the database; `src/server/phone/` and `src/server/tinder/` do that.
  */
 
+import { dayWords } from "./phone-clock"
+
 /** How often the phone checks in, in seconds. The phone is told this on every answer. */
 export const PHONE_CHECK_IN_SECONDS = 15
 
@@ -94,6 +96,7 @@ export const WALK_KINDS = [
   "check-labels",
   "report",
   "set-break",
+  "read-match-profile",
 ] as const
 export type WalkKind = (typeof WALK_KINDS)[number]
 
@@ -115,6 +118,7 @@ export const WALK_WORDS: Record<WalkKind, string> = {
   "check-labels": "Checking the app's buttons after an update",
   report: "Reporting a scam and unmatching",
   "set-break": "Turning Facebook Dating's break on or off",
+  "read-match-profile": "Reading a match's profile from the chat",
 }
 
 export const WALK_STATUSES = ["waiting", "running", "done", "failed", "cancelled"] as const
@@ -214,9 +218,26 @@ export const MATCH_FLAG_WORDS: Record<MatchFlag, string> = {
  */
 export const STOPPING_FLAGS: readonly MatchFlag[] = ["asked_if_bot", "sexual", "scam", "asked_for_call"]
 
-/** What a waiting draft is: an answer to their message, a first message to a new match, or the one follow-up on a quiet chat. */
-export const DRAFT_KINDS = ["reply", "opener", "nudge"] as const
+/** What a waiting draft is: an answer to their message, a first message to a new match, the one follow-up on a quiet chat, or the date's confirmation. */
+export const DRAFT_KINDS = ["reply", "opener", "nudge", "confirm"] as const
 export type DraftKind = (typeof DRAFT_KINDS)[number]
+
+/**
+ * How a date went, as the member says three hours after its time (Tyler,
+ * 24 Dec 2026). Well keeps the chat going under Dated, no spark is over, and
+ * a date that didn't happen goes back to Chatting.
+ */
+export const DATE_OUTCOMES = ["well", "no_spark", "missed"] as const
+export type DateOutcome = (typeof DATE_OUTCOMES)[number]
+
+export const DATE_OUTCOME_WORDS: Record<DateOutcome, string> = {
+  well: "Went well",
+  no_spark: "No spark",
+  missed: "Didn't happen",
+}
+
+/** The lead asks how a date went this long after its time. */
+export const ASK_AFTER_DATE_MS = 3 * 3_600_000
 
 /** The kinds of first message the AI writes, so Date can count which get replies. */
 export const OPENER_STYLES = ["prompt_question", "photo_comment", "joke", "simple_hello", "other"] as const
@@ -233,6 +254,9 @@ export const OPENER_STYLE_WORDS: Record<OpenerStyle, string> = {
 /** The tone buttons beside Regenerate. */
 export const DRAFT_TONES = ["shorter", "funnier", "warmer"] as const
 export type DraftTone = (typeof DRAFT_TONES)[number]
+
+/** The three buttons under the AI's draft. */
+export const DRAFT_TONE_WORDS: Record<DraftTone, string> = { shorter: "Shorter", funnier: "Funnier", warmer: "Warmer" }
 
 /** Where a chat is heading, from how fast they answer and how long their messages are. */
 export type ChatTrend = "warming" | "steady" | "cooling" | "too_early"
@@ -325,9 +349,12 @@ export const MUTUAL_FRIENDS_PASS = 3
 /** Second Look lists cards the AI passed this many points or fewer under the like line ("You decide"). */
 export const SECOND_LOOK_POINTS = 5
 
-/** Where a card came from: the cards in front, Facebook's Likes you list, or Facebook's weekly surprise match. */
-export const CARD_SOURCES = ["card", "likes_you", "weekly"] as const
+/** Where a card came from: the cards in front, Facebook's Likes you list, Facebook's weekly surprise match, or the profile opened from a chat. */
+export const CARD_SOURCES = ["card", "likes_you", "weekly", "chat"] as const
 export type CardSource = (typeof CARD_SOURCES)[number]
+
+/** The sources whose card is a match already, so nobody swipes it: Facebook's weekly match, and a match's profile read from the chat. */
+export const MATCHED_SOURCES: readonly CardSource[] = ["weekly", "chat"]
 
 /** What a message is. Anything but text is shown, and given to the AI, as what it was, such as "a photo". */
 export const MESSAGE_KINDS = ["text", "photo", "voice", "sticker", "video", "gif"] as const
@@ -341,12 +368,36 @@ export const MESSAGE_KIND_WORDS: Record<Exclude<MessageKind, "text">, string> = 
   gif: "Sent a GIF",
 }
 
+/**
+ * The buttons and places a walk looks for by their labels, which the check
+ * after an app update proves one by one (part 7 of "facebook/01"). When one
+ * can't be found the member shows Date where it is on a picture of the screen
+ * (part 32 of "features/10").
+ */
+export const APP_BUTTONS = ["like", "pass", "open_profile", "chat_tab", "chat_list", "message_box", "send", "chat_menu", "suggested_tab", "likes_tab"] as const
+export type AppButton = (typeof APP_BUTTONS)[number]
+
+/** One box on the phone's screen as it was read: its words, its label for screen readers, its name inside the app, and where it is. */
+export type ScreenBox = { text: string; label: string; name: string; bounds: [number, number, number, number] }
+
+/** A screen's boxes, in the phone's own pixels. */
+export type ScreenBoxes = { width: number; height: number; boxes: ScreenBox[] }
+
+/** What a taught button goes by: the same words, label and name it had when the member clicked it. An empty one is not looked at. */
+export type ButtonLabel = { text: string; label: string; name: string }
+
+/** What a box is called when Date asks about it: its words, its label, or its name inside the app. Empty for one that could not be found again. */
+export function boxWords(box: ButtonLabel): string {
+  return box.text || box.label || box.name.split("/").pop() || ""
+}
+
 /** An app paused by itself, or every app by Pause everything. */
 export type PauseOf = DatingApp | "everything"
 
-/** "Tinder is paused." or "Everything is paused." */
-export function pausedWords(paused: PauseOf): string {
-  return paused === "everything" ? "Everything is paused." : `${DATING_APP_WORDS[paused].name} is paused.`
+/** "Tinder is paused.", "Everything is paused.", or with the day it ends, "Tinder is paused until Mon 5 Jan." */
+export function pausedWords(paused: PauseOf, until = ""): string {
+  const what = paused === "everything" ? "Everything" : DATING_APP_WORDS[paused].name
+  return `${what} is paused${until ? ` until ${dayWords(until)}` : ""}.`
 }
 
 /** Why a paused app refuses to swipe, walk or call the AI, and where to resume it. */

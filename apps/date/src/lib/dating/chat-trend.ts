@@ -68,6 +68,29 @@ export function chatTrend(messages: TrendMessage[]): TrendRead {
   return { trend: "steady", reason: `Steady: ${because}.` }
 }
 
+/** Fewer answers of theirs than this to time, and their pace is not known. */
+const PACE_NEEDS_ANSWERS = 4
+
+/**
+ * How long they usually take to answer in this chat, in milliseconds, or null
+ * with fewer than four answers to time (Tyler, 24 Dec 2026, on replying at
+ * their pace). The middle one of their gaps, so one night asleep does not
+ * count for the lot. Two messages read off the phone at once share a time and
+ * say nothing about the pace, so a gap of nothing is left out.
+ */
+export function usualAnswerMs(messages: ReadonlyArray<Pick<TrendMessage, "direction" | "at">>): number | null {
+  const gaps: number[] = []
+  for (let index = 1; index < messages.length; index += 1) {
+    if (messages[index].direction !== "in" || messages[index - 1].direction !== "out") continue
+    const gap = messages[index].at.getTime() - messages[index - 1].at.getTime()
+    if (gap > 0) gaps.push(gap)
+  }
+  if (gaps.length < PACE_NEEDS_ANSWERS) return null
+  gaps.sort((a, b) => a - b)
+  const middle = Math.floor(gaps.length / 2)
+  return gaps.length % 2 ? gaps[middle] : (gaps[middle - 1] + gaps[middle]) / 2
+}
+
 export const CHAT_TREND_WORDS: Record<ChatTrend, string> = {
   warming: "Warming up",
   steady: "Steady",

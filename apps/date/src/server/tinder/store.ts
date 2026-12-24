@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
+import { namesADay } from "@/lib/dating/date-talk"
 import type { CardSource, MessageSender, OpenerStyle, SwipeDecision } from "@/lib/dating/options"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
@@ -228,6 +229,35 @@ export async function recordMatchFromCard(
   return id
 }
 
+/**
+ * A profile read from a chat becomes the chat's card (part 15 of
+ * "features/10"). When it is someone Date already liked here, told by name,
+ * age and face, the chat is tied to that card instead, so the like counts as
+ * the match it was. A new card is marked as read from the chat, and nobody
+ * swipes it.
+ */
+export async function saveProfileFromChat(matchId: string, owner: RecordOwner, card: CardRecord, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<string> {
+  const liked = await db
+    .select({ id: dateProfiles.id, name: dateProfiles.name, faceHash: dateProfiles.faceHash })
+    .from(dateProfiles)
+    .leftJoin(dateMatches, eq(dateMatches.profileId, dateProfiles.id))
+    .where(
+      and(
+        eq(dateProfiles.accountId, owner.accountId),
+        inArray(dateProfiles.swipe, ["like", "super"]),
+        eq(dateProfiles.sample, false),
+        card.age === null ? undefined : eq(dateProfiles.age, card.age),
+        sql`${dateProfiles.faceHash} <> ''`,
+        isNull(dateMatches.id)
+      )
+    )
+    .orderBy(desc(dateProfiles.swipedAt))
+  const known = card.faceHash ? liked.find((row) => plainName(row.name) === plainName(card.name) && hashDistance(row.faceHash, card.faceHash) <= SAME_FACE_BITS) : undefined
+  const profileId = known?.id ?? (await saveCard(owner, { ...card, source: "chat" }, db, now))
+  await db.update(dateMatches).set({ profileId, updatedAt: now }).where(eq(dateMatches.id, matchId))
+  return profileId
+}
+
 export type ListedChat = { name: string; preview: string; avatarHash: string; photoId: string | null; isNew: boolean }
 
 /**
@@ -428,11 +458,15 @@ export async function saveConversation(
   ]
 
   let newFromThem = 0
+  let offered = false
   for (let index = 0; index < final.length; index += 1) {
     const entry = final[index]
     const position = index + 1
     if (entry.isNew) {
       if (entry.isNew.direction === "in") newFromThem += 1
+      // Typed by the member in the app itself, a day still counts as offered.
+      const namesDay = entry.isNew.direction === "out" && offersADay(match, entry.isNew.text)
+      offered ||= namesDay
       await db.insert(dateMessages).values({
         id: entry.id,
         userId: match.userId,
@@ -443,6 +477,7 @@ export async function saveConversation(
         text: entry.isNew.text,
         hash: messageHash(entry.isNew.text),
         status: "sent",
+        namesDay,
         position,
         sentAt: now,
         createdAt: now,
@@ -458,6 +493,7 @@ export async function saveConversation(
       })
       .where(eq(dateMessages.id, entry.id))
   }
+  if (offered) await db.update(dateMatches).set({ eveningsOfferedAt: now }).where(eq(dateMatches.id, matchId))
   await refreshMatchCounts(matchId, { newFromThem }, db, now)
   return { newFromThem }
 }
@@ -481,8 +517,12 @@ export async function refreshMatchCounts(
   // An answer goes stale when anything newer arrives or ours went; a first
   // message once the chat has started; a follow-up once our last message is
   // no longer the newest.
+  // The date's confirmation, like an answer, holds only while the newest
+  // message is the one it was written after, whoever's that was.
   const draftStale =
-    match.draftKind === "opener"
+    match.draftKind === "confirm"
+      ? match.draftForMessageId !== (newest?.id ?? null)
+      : match.draftKind === "opener"
       ? counted.length > 0
       : match.draftKind === "nudge"
         ? !newest || newest.direction !== "out" || match.draftForMessageId !== newest.id
@@ -493,9 +533,12 @@ export async function refreshMatchCounts(
       messagesFromThem: counted.filter((message) => message.direction === "in").length,
       messagesFromUs: counted.filter((message) => message.direction === "out").length,
       unreadCount: match.unreadCount + change.newFromThem,
-      ...(change.newFromThem > 0 ? { lastMessageAt: now } : {}),
+      // Their message brings a lead put off with Later back at once.
+      ...(change.newFromThem > 0 ? { lastMessageAt: now, laterUntil: null } : {}),
       needsRead: false,
       ...(draftStale && match.draft ? NO_DRAFT : {}),
+      // Written again with what they just said in it.
+      ...(draftStale && match.draft && match.draftKind === "confirm" && newest?.direction === "in" ? { confirmDay: "" } : {}),
       updatedAt: now,
     })
     .where(eq(dateMatches.id, matchId))
@@ -508,6 +551,7 @@ export const NO_DRAFT = {
   draftForMessageId: null,
   draftSendAt: null,
   draftProposesDate: false,
+  draftNamesDay: false,
   draftChoices: [],
   draftKind: "reply",
   draftOpenerStyle: null,
@@ -585,6 +629,7 @@ export async function createOutgoingMessage(
     proposesDate: details.proposesDate,
     draftText: details.draftText?.trim() || null,
     openerStyle: details.openerStyle ?? null,
+    namesDay: offersADay(match, words),
     position: (last?.position ?? 0) + 1,
     createdAt: now,
   })
@@ -595,6 +640,17 @@ export async function createOutgoingMessage(
     .set({ ...NO_DRAFT, ...(answeredCall ? { flaggedReason: null } : {}), updatedAt: now })
     .where(eq(dateMatches.id, matchId))
   return id
+}
+
+/**
+ * Whether a message of ours offers a day to somebody who said yes and has no
+ * time set: the AI's offer of the member's evenings, or their own words. Once
+ * one is sent the AI offers no more, and an answer waits on the member to set
+ * the time.
+ */
+function offersADay(match: typeof dateMatches.$inferSelect, words: string): boolean {
+  if (!match.dateAcceptedAt || match.dateOutcome || match.dateAt) return false
+  return namesADay(words) || (match.draftNamesDay && match.draftKind !== "confirm" && words === match.draft.trim())
 }
 
 /** Settles one message of ours after a send walk. */
@@ -609,9 +665,10 @@ export async function settleMessage(
     .update(dateMessages)
     .set({ status, error, ...(status === "sent" ? { sentAt: now } : {}) })
     .where(eq(dateMessages.id, messageId))
-    .returning({ matchId: dateMessages.matchId, proposesDate: dateMessages.proposesDate })
+    .returning({ matchId: dateMessages.matchId, proposesDate: dateMessages.proposesDate, namesDay: dateMessages.namesDay })
   if (!message) return
   if (status === "sent") {
+    if (message.namesDay) await db.update(dateMatches).set({ eveningsOfferedAt: now }).where(eq(dateMatches.id, message.matchId))
     if (message.proposesDate) {
       await db.update(dateMatches).set({ dateProposedAt: now }).where(and(eq(dateMatches.id, message.matchId), isNull(dateMatches.dateProposedAt)))
     }

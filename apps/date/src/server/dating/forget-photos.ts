@@ -15,8 +15,8 @@ import { readDatingSettings } from "./settings"
  * read stay. Tyler's choice, 18 Oct 2026. A Facebook Dating card's Instagram
  * pictures go with its photos (part 12 of "facebook/01").
  *
- * Kept: a pass the member made against the AI's score, because the AI learns
- * from those (`overruledCards` in `ai.ts`); every like; and sample cards. A
+ * Kept: a pass the member made against the AI's score or marked as a wrong
+ * call, because the AI learns from those (`overruledCards` in `ai.ts`); every like; and sample cards. A
  * photo another card, a match or the member's own profile still uses is not
  * deleted, because the same picture is kept once per member.
  */
@@ -47,6 +47,7 @@ export async function forgetPassedPhotos(db: CustomShellDb = defaultDb, now: Dat
         lt(dateProfiles.swipedAt, cutoff),
         eq(dateProfiles.sample, false),
         isNull(dateProfiles.photosForgottenAt),
+        isNull(dateProfiles.wrongCallAt),
         ne(dateProfiles.photoIds, sql`'[]'::jsonb`)
       )
     )

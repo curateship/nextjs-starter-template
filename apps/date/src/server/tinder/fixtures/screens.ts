@@ -108,6 +108,19 @@ export function fullProfile(card: FakeCard, page: number): BuiltScreen {
   ])
 }
 
+/** A match's profile, opened from their chat: the photos at its top, no Like or Pass, and the same words under them. */
+export function chatProfile(card: FakeCard, page: number): BuiltScreen {
+  if (page > 0) return fullProfile(card, page)
+  return build(TINDER, [
+    { desc: "Back", cls: "ImageView", click: true, bounds: [20, 100, 120, 200], tag: "back" },
+    { cls: "View", click: true, bounds: PHOTO_BOX, tag: "photo" },
+    { text: `${card.name} ${card.age}`, bounds: [64, 1930, 620, 2010] },
+    ...(card.verified ? [{ desc: "Verified", cls: "ImageView", bounds: [630, 1940, 690, 2000] } as Spec] : []),
+    { text: card.distance, bounds: [64, 2020, 700, 2070] },
+    ...card.lines.map((line, index) => ({ text: line, bounds: [64, 2080 + index * 60, 1000, 2130 + index * 60] }) as Spec),
+  ])
+}
+
 export function itsAMatch(name: string): BuiltScreen {
   return build(TINDER, [
     { text: "It's a Match!", bounds: [200, 600, 880, 720] },
@@ -158,7 +171,7 @@ export function otherApp(packageName: string): BuiltScreen {
   return build(packageName, [{ text: "Chats", bounds: [64, 120, 400, 200] }])
 }
 
-export type FakeChat = { name: string; preview: string; isNew: boolean }
+export type FakeChat = { name: string; preview: string; isNew: boolean; /** Their profile, opened by their name at the top of the chat. Without one, the name does nothing. */ profile?: FakeCard }
 
 /** The Chat tab: new matches across the top, conversations under "Messages". */
 export function chatList(chats: FakeChat[], page: number): BuiltScreen {
@@ -189,12 +202,12 @@ export function chatList(chats: FakeChat[], page: number): BuiltScreen {
 export type FakeBubble = { direction: "in" | "out"; text: string }
 
 /** One conversation, showing up to seven messages ending `fromEnd` messages before the newest. */
-export function conversation(name: string, bubbles: FakeBubble[], fromEnd: number, typed: string): BuiltScreen {
+export function conversation(name: string, bubbles: FakeBubble[], fromEnd: number, typed: string, sendLabel = "Send"): BuiltScreen {
   const end = Math.max(bubbles.length - fromEnd, 0)
   const shown = bubbles.slice(Math.max(end - 7, 0), end)
   return build(TINDER, [
     { desc: "Back", cls: "ImageView", click: true, bounds: [20, 100, 120, 200], tag: "back" },
-    { text: name, bounds: [200, 110, 700, 190] },
+    { text: name, bounds: [200, 110, 700, 190], tag: "chat-name" },
     { desc: "Safety Toolkit", cls: "ImageView", click: true, bounds: [960, 100, 1060, 200], tag: "menu" },
     { text: "Today 7:42 PM", bounds: [380, 280, 700, 330] },
     ...shown.map(
@@ -213,7 +226,7 @@ export function conversation(name: string, bubbles: FakeBubble[], fromEnd: numbe
       bounds: [40, 2160, 860, 2280],
       tag: "input",
     },
-    { desc: "Send", cls: "ImageView", click: true, bounds: [880, 2160, 1040, 2280], tag: "send" },
+    { desc: sendLabel, cls: "ImageView", click: true, bounds: [880, 2160, 1040, 2280], tag: "send" },
   ])
 }
 

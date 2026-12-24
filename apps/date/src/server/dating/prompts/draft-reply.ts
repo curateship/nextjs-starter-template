@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { OPENER_STYLES, type DraftTone } from "@/lib/dating/options"
+import { OPENER_STYLE_WORDS, OPENER_STYLES, type DateOutcome, type DraftTone, type OpenerStyle } from "@/lib/dating/options"
 import { DATING_STYLE_WORDS, type DatingSettings } from "@/lib/dating/settings"
 
 /**
@@ -20,6 +20,13 @@ import { DATING_STYLE_WORDS, type DatingSettings } from "@/lib/dating/settings"
  * message for a new match, one follow-up on a chat quiet for three days, the
  * member's own rough words tidied, a scam flagged with no draft, and a chat
  * that is over noticed instead of answered.
+ *
+ * And from 24 Dec 2026 (task "features/10-thirty-four-new-features"): the
+ * member's free evenings and usual place offered after a yes, one message
+ * confirming a date the member set, when to suggest a date as each app's
+ * Rules say, the member's changed drafts and never-words, and the kind of
+ * first message that gets the most answers. The AI still never settles a time
+ * or a place: a message that names a day waits for the member's Send.
  */
 
 /** The longest a drafted message may be. */
@@ -28,17 +35,17 @@ export const DRAFT_MAX_CHARS = 200
 /**
  * What is being written. `reply` answers their newest message, `opener` is the
  * first message to a new match, `nudge` the one follow-up on a quiet chat,
- * `tidy` the member's own rough reply put in their voice, and `like_comment`
- * the short comment a Facebook Dating like carries before any match (part 10
+ * `tidy` the member's own rough reply put in their voice, `confirm` the one
+ * message on the day of a date, and `like_comment` the short comment a Facebook Dating like carries before any match (part 10
  * of "facebook/01").
  */
-export type DraftMode = "reply" | "opener" | "nudge" | "tidy" | "like_comment"
+export type DraftMode = "reply" | "opener" | "nudge" | "tidy" | "confirm" | "like_comment"
 
 /** The longest comment sent with a Facebook Dating like. */
 export const LIKE_COMMENT_MAX_CHARS = 150
 
 export const draftAnswer = z.object({
-  kind: z.enum(["draft", "ask", "flag", "ended"]),
+  kind: z.enum(["draft", "ask", "flag", "ended", "confirmed"]),
   text: z.string().max(2_000),
   alternatives: z.array(z.string().max(2_000)).max(2).default([]),
   question: z.string().max(500),
@@ -59,9 +66,9 @@ export const draftJsonSchema = {
   properties: {
     kind: {
       type: "string",
-      enum: ["draft", "ask", "flag", "ended"],
+      enum: ["draft", "ask", "flag", "ended", "confirmed"],
       description:
-        "draft: a message to send. ask: a fact about the member is needed first. flag: the chat must go to the member. ended: their messages say the chat is over.",
+        "draft: a message to send. ask: a fact about the member is needed first. flag: the chat must go to the member. ended: their messages say the chat is over. confirmed: only when asked to confirm a date, and their newest message already confirms it.",
     },
     text: { type: "string", description: "The message, when kind is draft. Otherwise empty." },
     alternatives: {
@@ -85,7 +92,28 @@ export const draftJsonSchema = {
   },
 }
 
-export function draftSystem(settings: Pick<DatingSettings, "aboutMe" | "examples" | "style">, learned: string[] = [], appName = "Tinder"): string {
+/** What the AI learns from beside the member's own examples: their last sends, the drafts they changed, and the opener that works best. */
+export type DraftLearning = {
+  sends: string[]
+  changed: Array<{ draft: string; sent: string }>
+  openerLean: OpenerStyle | null
+}
+
+export const NO_LEARNING: DraftLearning = { sends: [], changed: [], openerLean: null }
+
+/** Naming a day or a place, by what is written: only a message told to offer or to confirm may. */
+function dayRule(mode: DraftMode, offers: boolean): string {
+  if (mode === "confirm") return "Name only the day, time and place given with the question, exactly as they are given."
+  if (offers) return "Never name a day, a time or a place except the ones the question gives to offer, and offer them as a question: the member settles the date."
+  return "Never name a day, a time or a place: the member settles those."
+}
+
+export function draftSystem(
+  settings: Pick<DatingSettings, "aboutMe" | "examples" | "style" | "neverWords" | "dateAfter" | "dateNowAt">,
+  learned: DraftLearning = NO_LEARNING,
+  appName = "Tinder",
+  { mode, offers }: { mode: DraftMode; offers: boolean } = { mode: "reply", offers: false }
+): string {
   const examples = settings.examples.filter((line) => line.trim())
   return [
     `You write the next message a member of a dating app sends in a ${appName} conversation. The member reads it before it goes, or it goes on their behalf, so it must sound exactly like them.`,
@@ -95,24 +123,52 @@ export function draftSystem(settings: Pick<DatingSettings, "aboutMe" | "examples
     "",
     "Messages the member has written, for their voice:",
     ...(examples.length ? examples.map((line) => `- ${line}`) : ["(None given. Write short, friendly and plain.)"]),
-    ...(learned.length
-      ? ["", "Messages the member wrote themselves lately, in other chats, also their voice. Never repeat one, and never take a fact from them:", ...learned.map((line) => `- ${line}`)]
+    ...(learned.sends.length
+      ? ["", "Messages the member wrote themselves lately, in other chats, also their voice. Never repeat one, and never take a fact from them:", ...learned.sends.map((line) => `- ${line}`)]
+      : []),
+    ...(learned.changed.length
+      ? [
+          "",
+          "Drafts the member changed before sending, the newest first. Write the way the Sent line does, not the Draft line. Never repeat one, and never take a fact from them:",
+          ...learned.changed.flatMap((pair) => [`- Draft: ${pair.draft}`, `  Sent: ${pair.sent}`]),
+        ]
       : []),
     "",
     `Style: ${DATING_STYLE_WORDS[settings.style]}.`,
     "",
     "Rules:",
     `1. One message, under ${DRAFT_MAX_CHARS} characters, of the kind the question asks for.`,
-    "2. Match the examples: length, capitals, punctuation. No emoji unless the examples use them.",
+    `2. Match the examples: length, capitals, punctuation. No emoji unless the examples use them.${settings.neverWords.length ? ` Never use any of these words or phrases: ${settings.neverWords.map((word) => `"${word}"`).join(", ")}.` : ""}`,
     "3. Never state a fact about the member that is not in the facts above. If a good reply needs one, do not write a message: answer kind ask with one short question for the member.",
     "4. Never say or hint that an AI wrote this, and never deny it. If they ask whether they are talking to a bot, an AI or something automated, answer kind flag with flag asked_if_bot.",
     "5. Nothing sexual. If the chat has turned sexual, answer kind flag with flag sexual.",
     "6. If they ask for money, gift cards, crypto or bank details, push to move to WhatsApp, Telegram or another app within their first few messages, or send a link, answer kind flag with flag scam.",
     "7. If their newest messages say no, that they are seeing someone, that they are not interested, or goodbye, do not write a message: answer kind ended and put their line in endedLine.",
     "8. Do not ask anything the conversation already answered.",
-    "9. The aim is a date. Once both sides have sent at least 4 messages and it is going well, suggest meeting for a drink or a coffee and offer the member's number; once both have sent 6, do it now. Never name a day, a time or a place: the member settles those. If a date was already suggested, do not suggest it again; keep the conversation warm.",
+    `9. The aim is a date. Once both sides have sent at least ${plural(settings.dateAfter, "message")} and it is going well, suggest meeting for a drink or a coffee and offer the member's number; once both have sent ${settings.dateNowAt}, do it now. ${dayRule(mode, offers)} If a date was already suggested, do not suggest it again; keep the conversation warm.`,
     "10. A note from the member about this one chat is followed, except that it never overrides rules 3 to 7.",
+    ...(mode === "opener" && learned.openerLean
+      ? [`11. Of the member's first messages, this kind gets the most answers: ${OPENER_STYLE_WORDS[learned.openerLean].toLowerCase()}. Prefer it when the profile gives you something for it.`]
+      : []),
   ].join("\n")
+}
+
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`
+}
+
+/** Where the date with them stands, for the AI. */
+export type DateForAi = {
+  /** How the last one went, once the member said. */
+  outcome: DateOutcome | null
+  /** They said yes, and it is not answered for yet. */
+  on: boolean
+  /** The free evenings and the place this message offers. Null when it offers nothing. */
+  offer: { evenings: string[]; place: string } | null
+  /** Evenings were offered already, and the member has not set the time. */
+  offered: boolean
+  /** The date to confirm, in words: "today at 7:30 PM", and where. */
+  confirm: { when: string; place: string } | null
 }
 
 export type ConversationForAi = {
@@ -134,6 +190,7 @@ export type ConversationForAi = {
   fromThem: number
   fromMe: number
   dateProposed: boolean
+  date: DateForAi | null
   /** A draft the member asked to replace. */
   notThis: string
   mode: DraftMode
@@ -151,6 +208,8 @@ const MODE_WORDS: Record<DraftMode, string> = {
   nudge:
     "The member's last message has had no answer for three days. Write one light follow-up: short and easy to answer, with no guilt, no complaint about the silence, and nothing already asked.",
   tidy: "The member wrote a reply in their own words, below. Put it in their voice, fixing spelling and flow. Keep every fact and what they meant, and add nothing new. Answer kind draft.",
+  confirm:
+    "The member and they have a date, given above. Write one short message that confirms it, with the time, and the place when there is one. If their newest message asks something, answer it in the same message. If their newest message already confirms the date, do not write a message: answer kind confirmed.",
   like_comment: `Nobody has matched yet. The member is liking their profile, and the like carries one short comment, under ${LIKE_COMMENT_MAX_CHARS} characters, on one photo or one answer of theirs: something specific that is easy to answer, never a plain hey, and no date suggested. Say in openerStyle which kind it is, and in about the answer it is about, copied word for word, or photo.`,
 }
 
@@ -158,6 +217,22 @@ const TONE_WORDS: Record<DraftTone, string> = {
   shorter: "Make it shorter than the draft it replaces.",
   funnier: "Make it funnier than the draft it replaces.",
   warmer: "Make it warmer than the draft it replaces.",
+}
+
+/** What the AI is told about the date, one line at most for each thing that is true. */
+function dateLines(date: DateForAi | null): string[] {
+  if (!date) return []
+  if (date.confirm) return [`The date: ${date.confirm.when}${date.confirm.place ? `, at ${date.confirm.place}` : ""}.`]
+  if (date.outcome === "well") return ["They have been on a date, and the member says it went well. Keep the conversation warm."]
+  if (date.outcome === "missed") return ["They had agreed a date, and it did not happen. Do not blame anyone for it."]
+  if (!date.on) return []
+  if (date.offer) {
+    const { evenings, place } = date.offer
+    const what = [evenings.length ? `these evenings: ${evenings.join(" or ")}` : "", place ? `this place: ${place}` : ""].filter(Boolean).join(", and ")
+    return [`They said yes to meeting, and no time is set. In this message, offer ${what}. Ask whether it suits them. Do not say it is settled.`]
+  }
+  if (date.offered) return ["They said yes to meeting, and evenings were already offered. Do not offer or agree a day or a time: the member settles it."]
+  return ["They said yes to meeting. The member settles when and where."]
 }
 
 export function draftText(chat: ConversationForAi): string {
@@ -176,12 +251,17 @@ export function draftText(chat: ConversationForAi): string {
     "",
     `Messages so far: ${chat.fromMe} from the member, ${chat.fromThem} from ${chat.theirName}.`,
     chat.dateProposed ? "A date has already been suggested." : "No date has been suggested yet.",
+    ...dateLines(chat.date),
     "",
     MODE_WORDS[chat.mode],
     chat.mode === "tidy" ? `The member's words: ${chat.roughText}` : "",
     chat.tone ? TONE_WORDS[chat.tone] : "",
     chat.three ? "Write three different messages: the best in text, and two more that take a different line in alternatives." : "",
-    chat.notThis ? `\nThe member did not want this draft, so write something different: ${chat.notThis}` : "",
+    chat.notThis
+      ? chat.tone
+        ? `\nThe draft it replaces. Keep what it says and change only how: ${chat.notThis}`
+        : `\nThe member did not want this draft, so write something different: ${chat.notThis}`
+      : "",
   ]
     .filter((line, index, lines) => line !== "" || lines[index - 1] !== "")
     .join("\n")

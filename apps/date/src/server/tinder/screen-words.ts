@@ -118,6 +118,11 @@ export const TINDER_WORDS = {
     res: ["com.tinder:id/chat_toolbar_menu", "com.tinder:id/safety_toolkit_button"],
     desc: [r("^(more options|options|menu|safety toolkit|report or unmatch)$")],
   },
+  /** From an open conversation to the person's profile: their picture or name at the top. Written on 24 Dec 2026 before a phone read it. */
+  chatProfile: {
+    res: ["com.tinder:id/chat_toolbar_avatar", "com.tinder:id/chat_toolbar_name", "com.tinder:id/chat_avatar"],
+    desc: [r("^(view|see|open|show) (their |.+'s )?(full )?profile$"), r("^.+'s (profile|photo|picture)$")],
+  },
   unmatch: { text: [r("^unmatch( from .+)?$")], desc: [r("^unmatch$")] },
   confirmUnmatch: { text: [r("^(yes, )?unmatch$"), r("^confirm$"), r("^yes$")] },
   /** The full-screen "It's a Match!" and its way out. */

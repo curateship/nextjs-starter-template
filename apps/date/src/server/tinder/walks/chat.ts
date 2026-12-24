@@ -4,9 +4,9 @@ import { averageHash, cropScreenshot, hashDistance, keepPicture } from "@/server
 
 import { findNode, isVisible, screenTexts, type ScreenNode } from "../screen"
 import { dateMatches, dateMessages } from "../schema"
-import { markTheyLeft, saveChatList, saveConversation, settleMessage, type ListedChat } from "../store"
+import { markTheyLeft, saveChatList, saveConversation, saveProfileFromChat, settleMessage, type CardRecord, type ListedChat } from "../store"
 import { FrozenError, onChatList, WalkError, type Seen, type WalkContext, type WalkKit } from "./kit"
-import { prependOlder, readBubbles, readChatList, sameBubbles, type Bubble, type ChatRow } from "./parse"
+import { nameAndAge, prependOlder, readBubbles, readChatList, sameBubbles, type Bubble, type ChatRow } from "./parse"
 
 /** How many screenfuls of the chat list are read for one look. */
 const MAX_LIST_SCROLLS = 4
@@ -20,7 +20,7 @@ const MAX_CHAT_SCROLLS = 8
  * app (`kit.app`).
  */
 async function toChatList(kit: WalkKit): Promise<Seen> {
-  return kit.goToTab(await kit.openApp(), kit.app.words.tabChat, (screen) => onChatList(kit.app, screen), "chat")
+  return kit.goToTab(await kit.openApp(), kit.app.words.tabChat, (screen) => onChatList(kit.app, screen), "chat", [kit.app.words.messagesHeading])
 }
 
 async function avatarOf(seen: Seen, row: ChatRow): Promise<{ hash: string; jpeg: Buffer | null }> {
@@ -172,6 +172,40 @@ export async function readConversation(
   const saved = await saveConversation(match.id, bubbles, ctx.db, ctx.now())
   if (left) await markTheyLeft(match.id, ctx.db, ctx.now())
   return { matchId: match.id, messages: bubbles.length, newFromThem: saved.newFromThem, theyLeft: left }
+}
+
+/** Reads the profile open on the phone to its end, the way its app lays one out. */
+type ProfileReader = (ctx: WalkContext, kit: WalkKit, opened: Seen, theirName: string) => Promise<CardRecord>
+
+/**
+ * Reads a match's profile from their chat (part 15 of "features/10"), for a
+ * chat Date holds no card for: opens the conversation, opens the profile from
+ * its top, reads it as a card is read, and backs out to the chat list. The
+ * screen after the tap has to be a profile with their name on it, or nothing
+ * is read.
+ */
+export async function readMatchProfile(ctx: WalkContext, kit: WalkKit, input: Record<string, unknown>, read: ProfileReader): Promise<Record<string, unknown>> {
+  const match = await matchFor(ctx, input)
+  if (match.profileId) return { matchId: match.id, profileId: match.profileId }
+  const opened = await openConversation(kit, match)
+  const way = kit.find(opened, kit.app.words.chatProfile) ?? conversationHeader(opened, match.theirName)
+  const seen = way ? await kit.tap(way, 1_200) : opened
+  const shown = nameAndAge(screenTexts(seen.screen))
+  if (kit.has(seen, kit.app.words.messageInput) || shown?.name.toLowerCase() !== match.theirName.toLowerCase()) {
+    throw new WalkError(`Could not open ${match.theirName}'s profile from the chat on ${kit.app.appName}. The words for it may have changed.`, seen.shot)
+  }
+  const card = await read(ctx, kit, seen, match.theirName)
+  const profileId = await saveProfileFromChat(
+    match.id,
+    { userId: ctx.phone.userId, workspaceId: ctx.phone.workspaceId, phoneId: ctx.phone.id, accountId: ctx.phone.accountId },
+    card,
+    ctx.db,
+    ctx.now()
+  )
+  // Back out of the profile and the chat, never further than the chat list.
+  let after = await kit.back(800)
+  for (let tries = 0; tries < 2 && !onChatList(kit.app, after.screen); tries += 1) after = await kit.back(700)
+  return { matchId: match.id, profileId, photos: card.photoIds.length }
 }
 
 /**

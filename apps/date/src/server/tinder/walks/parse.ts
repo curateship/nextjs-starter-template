@@ -37,6 +37,27 @@ function isChrome(line: string, lines: readonly RegExp[] = TINDER_CHROME_LINES):
   return lines.some((pattern) => pattern.test(line))
 }
 
+/**
+ * The name and age a card or a profile shows, on one line, "Maya 27", or on
+ * two: the name, then the age. `index` and `takes` say which lines, `line` the
+ * first of them.
+ */
+export function nameAndAge(lines: string[]): { name: string; age: number; line: string; index: number; takes: 1 | 2 } | null {
+  for (let index = 0; index < lines.length; index += 1) {
+    const together = NAME_AGE_LINE.exec(lines[index])
+    if (together) return { name: together[1].trim(), age: Number(together[2]), line: lines[index], index, takes: 1 }
+    if (/^\d{2}$/.test(lines[index + 1] ?? "") && /^\p{L}/u.test(lines[index])) return { name: lines[index], age: Number(lines[index + 1]), line: lines[index], index, takes: 2 }
+  }
+  return null
+}
+
+/** Whether the photo verified badge is on the screen, above a line such as the card's buttons. */
+export function saysVerified(screen: ScreenRead, above: number): boolean {
+  return screen.nodes.some(
+    (node) => isVisible(node, screen) && node.bounds[1] < above && (VERIFIED_LABEL.desc.some((pattern) => pattern.test(node.desc)) || /^verified$/i.test(node.text))
+  )
+}
+
 /** The card in front on the Discover screen, or null when there is no card. */
 export function readCardFace(screen: ScreenRead): CardFace | null {
   const like = findNode(screen, TINDER_WORDS.like)
@@ -46,34 +67,13 @@ export function readCardFace(screen: ScreenRead): CardFace | null {
   const band = { top: Math.round(screen.screenHeight * 0.06), bottom: buttonsTop }
   const lines = screenTexts(screen, band).filter((line) => !isChrome(line))
 
-  let name = ""
-  let age: number | null = null
-  let nameIndex = -1
-  for (let index = 0; index < lines.length; index += 1) {
-    const together = NAME_AGE_LINE.exec(lines[index])
-    if (together) {
-      name = together[1].trim()
-      age = Number(together[2])
-      nameIndex = index
-      break
-    }
-    if (/^\d{2}$/.test(lines[index + 1] ?? "") && /^\p{L}/u.test(lines[index])) {
-      name = lines[index]
-      age = Number(lines[index + 1])
-      nameIndex = index
-      break
-    }
-  }
-  if (!name) return null
+  const found = nameAndAge(lines)
+  if (!found) return null
+  const { name, age } = found
 
-  const rest = lines.filter((line, index) => index !== nameIndex && !(index === nameIndex + 1 && /^\d{2}$/.test(line)))
+  const rest = lines.filter((_, index) => index < found.index || index >= found.index + found.takes)
   const distance = rest.find((line) => DISTANCE_LINE.test(line)) ?? ""
-  const verified = screen.nodes.some(
-    (node) =>
-      isVisible(node, screen) &&
-      node.bounds[1] < buttonsTop &&
-      (VERIFIED_LABEL.desc.some((pattern) => pattern.test(node.desc)) || /^verified$/i.test(node.text))
-  )
+  const verified = saysVerified(screen, buttonsTop)
 
   return {
     name,
@@ -92,7 +92,7 @@ export function readCardFace(screen: ScreenRead): CardFace | null {
  * most of the screen's width, or, failing that, the space between the top bar
  * and the buttons.
  */
-function photoBoxOf(screen: ScreenRead, buttonsTop: number): Bounds {
+export function photoBoxOf(screen: ScreenRead, buttonsTop: number): Bounds {
   const { screenWidth: width, screenHeight: height } = screen
   let best: ScreenNode | null = null
   let bestArea = 0

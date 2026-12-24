@@ -1,12 +1,15 @@
 # Swiping and scoring
 
-How the score learns from the member, what it costs, when swiping runs, and what it is getting him. Tyler's decisions of 18 Oct 2026 are at the top of `../../tasks/features/02-swiping-and-scoring.md`, and they outrank this file and the code.
+How the score learns from the member, what it costs, when swiping runs, and what it is getting him. Tyler's decisions of 18 Oct 2026 are at the top of `../../tasks/features/02-swiping-and-scoring.md`, and of 24 Dec 2026 at the top of `../../tasks/features/10-thirty-four-new-features.md`. They outrank this file and the code.
+
+Two of his older rules changed on 24 Dec 2026, and he picked each change knowing it. "One window, every day" became two windows ("Same two every day"). "It never resumes a stop screen" gained one exception, out of likes.
 
 ## Learning from the member's swipes
 
 - **An overruled card** is one the member liked when the rule would pass it, or passed when it would like it. The like line its app has now decides, so moving the line changes which cards count. Swipes on every app count, because the taste is one person's.
+- **Wrong call**, in the lead's ⋮, marks a card the AI liked or passed as the wrong way round. It counts as an overruled card from then on, the opposite of what the AI did. The swipe on the app stays as it was. **Right after all** takes the mark back. It is only there where the AI's score decided the card, so never on one a rule passed or the member swiped.
 - **The AI sees the last 10** each time it scores a card, as their short read, their score and "the member liked it" or "passed it". No photos, to keep the cost down, about a cent a card more (`overruledCards` in `src/server/dating/ai.ts`).
-- **Left out**: cards the AI swiped, cards it would not read, people on the People I know list, and samples.
+- **Left out**: cards the AI swiped that nobody marked, cards it would not read, cards a rule passed, and samples.
 - **The AI card of the dashboard's phone panel says** "Learning from 7 of your swipes".
 
 ## Two looks at a card
@@ -21,6 +24,14 @@ How the score learns from the member, what it costs, when swiping runs, and what
 - **A card with that name and age is passed** without an AI call, with the read "Someone on your People I know list." and the flag "On your People I know list". The name matches whatever its capitals or accents, so "Zoë" is "zoe".
 - **A stranger with the same name and age is passed too.** Photos and faces are not compared.
 
+## Outside your ages
+
+A card whose age is under the youngest or over the oldest is passed without an AI call, with the read "Outside your age range." Until 24 Dec 2026 the age was only a red flag, so such a card was scored and could be liked.
+
+- **A card that shows no age** still goes to the AI.
+- **Cards read before 24 Dec 2026** keep their score and stay as they were.
+- **A match's card is read whatever its age**, because there is nothing left to pass and the chat needs the read.
+
 ## Super Likes
 
 - **A card scoring 95 or more gets a Super Like** instead of a Like, at most one a day on the phone's clock. It is stored as the swipe "super" and counts as a like everywhere else.
@@ -28,14 +39,32 @@ How the score learns from the member, what it costs, when swiping runs, and what
 
 ## The swiping schedule
 
-One window every day for each app, set under its Rules in the Dating settings as "Swipe every day from" and "Until", on the phone's own clock. Empty means no schedule.
+One or two windows for each app, the same every day, set under its Rules in the Dating settings as "Swipe every day from" and "Until", then "And from" and "Until", on the phone's own clock. Empty means no schedule. The two may not share an hour, and neither may share one with the other app's on the same phone.
 
-- **Inside the window the schedule starts the loop once**, when the phone is here, paired, in control, not stopped on a Tinder screen, and the cap has room. The Swiping card says "started by the schedule".
-- **It never resumes a stop screen.** Out of likes, a ban and the rest still need Resume.
+- **Inside a window the schedule starts the loop once**, when the phone is here, paired, in control, not stopped on one of the app's screens, the cap has room and Looking for is filled in. The Swiping card says "started by the schedule".
+- **It never resumes a stop screen.** A ban and the rest still need Resume. Out of likes is the one exception, below.
 - **An hour's swipes running out** ends the loop as before, and the schedule starts it again once the limit allows, inside the window. A phone that went away gets it started again once it is back.
-- **Anything else that ends it holds until the next day**: Stop pressed inside the window, a failed walk, Tinder having nobody new, the daily limit, the cap.
-- **At the window's end** the schedule stops any loop that started inside the window, by the schedule or by hand, saying "Schedule: swiping ends at 22:00". A loop started by hand outside the window is left alone.
+- **Anything else that ends it holds until the next window**: Stop clicked inside the window, a failed walk, Tinder having nobody new, the daily limit, the cap.
+- **At a window's end** the schedule stops any loop that started inside it, by the schedule or by hand, saying "Schedule: swiping ends at 22:00 on the phone's clock, and starts again at 12:00." A loop started by hand outside the windows is left alone.
 - The state is on the app's row, `date_accounts`: who started the loop, the window the schedule last started or Stop held, and when a limit allows it again (`scheduleStep` in `src/server/dating/worker.ts`).
+
+## Out of likes ends by itself
+
+When the app says how long until likes are back, Date looks at it again by itself a minute after that, the way Resume does.
+
+- **The Swiping card and the red line** say when: "Date looks at Tinder again by itself at 9:40 PM. Resume looks now."
+- **Still out of likes** stops it again with the new wait.
+- **With Looking for empty** nothing starts again until it is filled in, the same rule as Start swiping.
+- **Swiping that ran when the likes ran out starts again.** Swiping the member started comes back at once. Swiping the schedule started comes back by the schedule's own rules, so only inside a window.
+- **Stop calls it off.** The button stays **Stop swiping** while swiping is due to come back. A pause, unpairing the phone and switching Date off on it count as Stop.
+- **The member's own Resume starts no swiping**, as before.
+- **A wait the app does not name**, and every other stop screen, waits for Resume.
+
+## Likes a day
+
+**Likes a day**, under Limits in each app's Rules, starts empty, which is no limit (Tyler, 24 Dec 2026: "No limit until I set one"). At the number, the AI's swiping ends for the day: "40 likes today, the most you set. Allowed again at 00:00." The schedule may start it again after midnight, inside a window.
+
+Every like and Super Like on that app since midnight counts, the member's own too. It only ends the AI's swiping, so the member's own Like on a card still goes through. It is looked at before the next card is read, so no AI call goes to a card that could not be liked today.
 
 ## Tinder's own filters
 
@@ -53,9 +82,20 @@ One window every day for each app, set under its Rules in the Dating settings as
 
 ## What's working
 
-- **What's working, a widget on the dashboard's Overview**: every liked card the AI scored, in bands of 10 points, with how many became a match and how many of those matches sent a message. For example, "80 to 89: 9 matches out of 40 likes, 5 replied".
+- **What's working, a widget on the dashboard's Overview**: every liked card the AI scored, in bands of 10 points, with how many became a match, how many of those sent a message, and how many dates went well. For example, "80 to 89: 9 of 40 likes matched, 5 replied, 1 date went well".
 - **A band with fewer than 20 likes** says "not enough yet". It needs a few weeks before the numbers mean anything.
 - **A match is tied to its card** when the like came back "It's a Match!", or later by name on the chat list, to the newest like of that name not already tied to a match.
+
+- **A like line worth raising.** When the band the like line sits in matched far less than the one above it, a line says so: "70 to 79: 1 match from 40 likes. Raise the like line to 80?" **Change like line** opens the left ⋮ at that app's Rules, and nothing changes by itself. Far less means the band above matched at least twice as often, and 5 more out of 100. A band under 20 likes is never used, and each app is looked at alone, because the line is one app's Rule.
+
+## Where chats end, why cards get passed, best hours
+
+Three widgets of 24 Dec 2026. They are not on the layout by themselves (Tyler: "I place them"): each is offered in the ⋮'s Widgets tab and in an empty spot. The counting is `src/server/dating/insights.ts`, the words are `src/lib/dating/insights.ts`, and samples are left out.
+
+- **Where chats end** counts each ended chat once, by what ended it: the first message, the follow-up, a date suggestion or another message with no answer, they unmatched, you unmatched, they said no, or no spark after the date. A chat has ended when either side unmatched, the AI read a no, there was no spark, or the member's own message has had no answer for 30 days. One moved to text went well, so it is not here. Under 20 ended chats it says "not enough yet".
+- **Under it, date suggestions** by how many messages each side had sent, in steps of 1 to 3, 4 to 5, 6 to 7 and 8 or more: "At 4 to 5 messages each: 3 of 8 said yes."
+- **Why cards get passed** counts this month's passes, each under one reason: passed by you, People I know, outside your ages, passed on another app, mutual friends, a dealbreaker, or a low score. A dealbreaker the AI worded two ways counts once, under the line the member typed.
+- **Best hours to swipe** shows matches per 100 likes for each hour of the day a like was given, from every like so far, each app on its own phone's clock. An hour under 20 likes says "not enough yet". **Change hours** opens the left ⋮ at Rules.
 
 ## What a match costs
 

@@ -6,7 +6,7 @@ import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { customShellAiUsageEvents } from "@/server/schema"
 import { dateMatches } from "@/server/tinder/schema"
 
-import { everythingPausedAt, pauseOn, type DatingMember } from "./members"
+import { everythingPaused, pauseOn, type DatingMember } from "./members"
 import { datingCallDollars, isDatingModel } from "./model"
 
 /**
@@ -93,7 +93,7 @@ export async function aiSpendStopped(owner: SpendOwner, capDollars: number, db: 
 
 /** The same for a call about every app at once, which only Pause everything and the cap stop. */
 export async function memberSpendStopped(member: DatingMember, capDollars: number, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<string | null> {
-  if (await everythingPausedAt(member, db)) return pausedRefusal("everything")
+  if ((await everythingPaused(member, db)).at) return pausedRefusal("everything")
   return capReached(member, capDollars, db, now)
 }
 

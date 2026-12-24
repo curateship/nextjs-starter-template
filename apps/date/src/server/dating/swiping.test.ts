@@ -298,7 +298,8 @@ describe("swiping and scoring", () => {
     it("sets 25 km and ages 28 to 36 on Tinder, reads them back, and goes back to the cards", async () => {
       phone({ cards: [fakeCard("Maya")], chats: [], discovery: { distance: 80, unit: "km", ageMin: 18, ageMax: 50 } })
       await settings({ maxDistanceKm: 25, ageMin: 28, ageMax: 36 })
-      await db.update(dateAccounts).set({ discoveryOwed: true }).where(eq(dateAccounts.id, account.id))
+      // Swiping ended just now, so the chats are not read for another half hour.
+      await db.update(dateAccounts).set({ discoveryOwed: true, stopWhyAt: clock }).where(eq(dateAccounts.id, account.id))
       await pass()
       await pass()
       expect(fake.discovery).toEqual({ distance: 25, unit: "km", ageMin: 28, ageMax: 36 })
@@ -427,7 +428,7 @@ describe("swiping and scoring", () => {
       // 80 to 89: 40 likes, 9 of them matches, 5 of those replied. 70 to 79: 3 likes, one match.
       for (let index = 0; index < 40; index += 1) {
         const id = await card({ name: `High${index}`, aiScore: 80 + (index % 10), swipe: index === 0 ? "super" : "like", swipedBy: "ai", swipedAt: T0 })
-        if (index < 9) await db.insert(dateMatches).values({ id: uuid(), userId, workspaceId, accountId: account.id, phoneId, profileId: id, theirName: `High${index}`, messagesFromThem: index < 5 ? 2 : 0 })
+        if (index < 9) await db.insert(dateMatches).values({ id: uuid(), userId, workspaceId, accountId: account.id, phoneId, profileId: id, theirName: `High${index}`, messagesFromThem: index < 5 ? 2 : 0, dateOutcome: index === 0 ? "well" : null })
       }
       // A perfect score counts with the 90s.
       await card({ name: "Perfect", aiScore: 100, swipe: "like", swipedBy: "ai", swipedAt: T0 })
@@ -440,9 +441,9 @@ describe("swiping and scoring", () => {
       await card({ name: "Sample", aiScore: 85, swipe: "like", swipedBy: "ai", swipedAt: T0, sample: true })
 
       expect(await scoreBands([account.id], db)).toEqual([
-        { from: 90, to: 100, likes: 1, matches: 0, replied: 0 },
-        { from: 80, to: 89, likes: 40, matches: 9, replied: 5 },
-        { from: 70, to: 79, likes: 3, matches: 1, replied: 0 },
+        { from: 90, to: 100, likes: 1, matches: 0, replied: 0, datesWell: 0 },
+        { from: 80, to: 89, likes: 40, matches: 9, replied: 5, datesWell: 1 },
+        { from: 70, to: 79, likes: 3, matches: 1, replied: 0, datesWell: 0 },
       ])
     })
   })

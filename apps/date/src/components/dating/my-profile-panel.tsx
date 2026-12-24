@@ -7,6 +7,7 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
+import { effectWords } from "@/lib/dating/insights"
 import { changeKey, sameWords, type ProfileSuggestion } from "@/lib/dating/own-profile"
 
 import { DatingPicture } from "./picture"
@@ -20,8 +21,9 @@ type PhotoTest = NonNullable<Own["photoTest"]>
  * (`?open=me`), opened from the My Tinder profile block on the left page. The profile as the
  * phone last read it; the AI's suggested photo order, bio and prompt
  * answers, each with before and after and its own Apply (Tyler, 18 Oct 2026:
- * "nothing changes until you press Apply"), and Undo for the last one; and
- * the first-photo test.
+ * "nothing changes until you press Apply"), and Undo for the last one; under
+ * an applied one, what the two weeks before and after it came to (part 34 of
+ * "features/10"); and the first-photo test.
  */
 export function MyProfilePanel({
   own,
@@ -87,6 +89,15 @@ export function MyProfilePanel({
 
   const failedLine = (what: ProfileSuggestion) =>
     own?.failed?.key === changeKey(what) ? <p className="text-destructive">The phone could not do this: {own.failed.error}</p> : null
+
+  /** Under an applied change: did it help. A first-photo test changes the profile itself, so while one runs there is nothing to compare. */
+  const effectLine = (what: ProfileSuggestion) => {
+    const key = changeKey(what)
+    if (!own?.appliedAt[key]) return null
+    const effect = own.effects[key]
+    if (!effect && !(own.photoTest && running(own.photoTest))) return null
+    return <p className="text-muted-foreground tabular-nums">{effect ? effectWords(effect) : "A first-photo test is running, so nothing is counted for this change."}</p>
+  }
 
   const fromMenu = (work: () => void) => {
     setMenuOpen(false)
@@ -186,11 +197,13 @@ export function MyProfilePanel({
                       <p className="text-muted-foreground">Your photos changed since the AI looked at them. Review again for a new order.</p>
                     )}
                     {failedLine({ kind: "photos" })}
+                    {effectLine({ kind: "photos" })}
                   </Suggestion>
 
                   <Suggestion title="Bio" control={control({ kind: "bio" }, sameWords(own.bio, review.bio))}>
                     <BeforeAfter before={<Words text={own.bio} />} after={<Words text={review.bio} />} />
                     {failedLine({ kind: "bio" })}
+                    {effectLine({ kind: "bio" })}
                   </Suggestion>
 
                   {review.prompts.map((prompt) => {
@@ -213,6 +226,7 @@ export function MyProfilePanel({
                           <BeforeAfter before={<Words text={now.answer} />} after={<Words text={prompt.answer} />} />
                         )}
                         {failedLine(what)}
+                        {effectLine(what)}
                       </Suggestion>
                     )
                   })}

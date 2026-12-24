@@ -4,7 +4,7 @@ import { CalendarHeartIcon, HeartIcon, LayoutGridIcon, MessagesSquareIcon, type 
 
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
-import { middleGutterClassName, MiddleHeading, PanelReopenButton, ThreePanels } from "@/components/shared/three-panels"
+import { middleGutterClassName, MiddleHeading, PanelReopenButton, ThreePanels, useShowLeftPanel } from "@/components/shared/three-panels"
 import { useWidgetLayout, type WidgetStore } from "@/components/shared/widgets/use-widget-layout"
 import { ManageWidgetsProvider, WidgetSettings } from "@/components/shared/widgets/widget-menus"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -18,12 +18,15 @@ import {
   markManyMovedToText,
   markMovedToText,
   markNotOver,
+  redraftWithTone,
+  saveDateOutcome,
   saveDatePlan,
   saveMatchFact,
   saveMatchNote,
   setAiDraftsHere,
   showThreeDrafts,
   tidyMyReply,
+  writeBriefAgain,
 } from "@/lib/api/dating/chats"
 import { deleteDatingApp, loadAppCounts, pauseDatingApp, pauseEverything } from "@/lib/api/dating/apps"
 import {
@@ -52,6 +55,7 @@ import {
   type MatchDetail,
   type ProfileDetail,
 } from "@/lib/api/dating/dashboard"
+import { putOffLead, sayLooked, sendDraftsNow, setLeadStar, setWrongCall, type SinceLooked } from "@/lib/api/dating/leads"
 import { applyProfileSuggestion, startFirstPhotoTest, stopFirstPhotoTest, undoProfileApply } from "@/lib/api/dating/own-profile"
 import {
   loadDatingPage,
@@ -85,8 +89,10 @@ import {
   DATING_PLACE_KEY,
   DATING_TWO_PANEL_LAYOUT_KEY,
   GOOGLE_RETURN_WORDS,
+  MATCHED_SOURCES,
   type DatingApp,
   type GoogleReturn,
+  type PauseOf,
 } from "@/lib/dating/options"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import type { StoredPage } from "@/lib/notes/page-body"
@@ -104,6 +110,7 @@ import { MyProfilePanel } from "./my-profile-panel"
 import { appsToAdd, phoneOf } from "./phone-apps"
 import { PhonePanel } from "./phone-panel"
 import { PictureDialog } from "./picture-dialog"
+import { NoAboutMeDialog, PauseDialog, SendDraftsDialog } from "./swiping-dialogs"
 import { useVisiblePolling } from "./use-visible-polling"
 
 export type DatingSearch = LeadView & {
@@ -124,6 +131,8 @@ const PANEL_VIEWS = ["phone", "me"] as const
 const BUSY_EVERY_MS = 4_000
 /** Otherwise, this often. */
 const QUIET_EVERY_MS = 15_000
+/** How often the server hears that the dashboard is in front of the member, which is what "Since you last looked" counts from. */
+const LOOKED_EVERY_MS = 5 * 60_000
 /** A lead read as the pointer headed for it is kept this long (part 7). */
 const PREFETCH_FRESH_MS = 30_000
 
@@ -143,6 +152,15 @@ const DATING_WIDGET_STORE: WidgetStore = {
 
 type Loaded<T> = { id: string; value: T } | { id: string; error: string }
 type Settled<T> = { value: T } | { error: string }
+
+/** Lends the dashboard the frame's own "bring the left panel into view", which only what is inside the frame can reach. */
+function LendShowLeft({ showRef }: { showRef: React.RefObject<(() => void) | null> }) {
+  const showLeft = useShowLeftPanel()
+  React.useEffect(() => {
+    showRef.current = showLeft
+  }, [showLeft, showRef])
+  return null
+}
 
 /**
  * The Dating dashboard at /admin/dating, in the Admin 3 panel design (task
@@ -194,6 +212,13 @@ export function DatingWorkspace({
   const [clearing, setClearing] = React.useState<LeadListItem[] | null>(null)
   const [unmatching, setUnmatching] = React.useState<LeadListItem | null>(null)
   const [adding, setAdding] = React.useState(false)
+  const [sending, setSending] = React.useState<LeadListItem[] | null>(null)
+  const [pausing, setPausing] = React.useState<PauseOf | null>(null)
+  // The app Start swiping was clicked for with an empty About me.
+  const [starting, setStarting] = React.useState<DatingApp | null>(null)
+  // The lead Send went on to, whose reply box takes the cursor.
+  const [sentOnTo, setSentOnTo] = React.useState<string | null>(null)
+  const [news, setNews] = React.useState<SinceLooked | null>(null)
   const [deleting, setDeleting] = React.useState<{ app: DatingApp; leads: number; chats: number } | null>(null)
   // The app whose Rules the ⋮ shows: the one asked for last, else the tab's.
   const [rulesPick, setRulesPick] = React.useState<DatingApp | undefined>(undefined)
@@ -201,6 +226,12 @@ export function DatingWorkspace({
   const seen = React.useRef<string | null>(null)
   const leftMenu = useTabbedMenuState()
   const { openAt: openLeftMenuAt } = leftMenu
+  // From a button outside the left panel: the panel comes into view first, since a narrow screen shows one panel at a time and a shut one hides its ⋮.
+  const showLeft = React.useRef<(() => void) | null>(null)
+  const showLeftMenuAt = (tab: string) => {
+    showLeft.current?.()
+    openLeftMenuAt(tab)
+  }
   const manageWidgets = React.useCallback(() => openLeftMenuAt("widgets"), [openLeftMenuAt])
 
   // An app's tab shows with two apps set up, so a link naming an app that is
@@ -322,6 +353,21 @@ export function DatingWorkspace({
       [reload]
     ),
     every
+  )
+
+  // Looking at the dashboard, on arrival, when its tab shows again and while it
+  // stays in view. After 30 minutes away the answer holds what came since, and
+  // the next visit takes the line away again. Its answer is used even when
+  // this effect has started over, since the server says it only once.
+  useVisiblePolling(
+    React.useCallback(
+      () =>
+        sayLooked().then((looked) => {
+          if (looked.away) setNews(looked.news)
+        }),
+      []
+    ),
+    LOOKED_EVERY_MS
   )
 
   // Opening a chat reads it: its unread count goes back to none.
@@ -472,7 +518,7 @@ export function DatingWorkspace({
     else openLead("phone")
   }
   const swipeable = Boolean(
-    lead && profileValue && halfToSwipe(lead)?.profileId === profileValue.id && profileValue.swipe === "none" && !profileValue.pendingSwipe && profileValue.source !== "weekly"
+    lead && profileValue && halfToSwipe(lead)?.profileId === profileValue.id && profileValue.swipe === "none" && !profileValue.pendingSwipe && !MATCHED_SOURCES.includes(profileValue.source)
   )
   // L and P are for a card on its own. Beside a chat, a key meant for the
   // chat must not like the same person on the other app.
@@ -540,6 +586,9 @@ export function DatingWorkspace({
 
   const widgets = useWidgetLayout(DATING_WIDGET_STORE, null)
 
+  const pause = (what: PauseOf, paused: boolean, until = "") =>
+    act(`pause:${what}`, () => (what === "everything" ? pauseEverything(paused, until) : pauseDatingApp(what, paused, until)))
+
   const blocks: DatingBlocks = {
     data,
     section,
@@ -564,18 +613,51 @@ export function DatingWorkspace({
       void fetchIt("counts", () => loadAppCounts(which)).then((counts) => {
         if (counts) setDeleting({ app: which, ...counts })
       }),
-    onPause: (what, paused) => void act(`pause:${what}`, () => (what === "everything" ? pauseEverything(paused) : pauseDatingApp(what, paused))),
+    news,
+    onPause: (what, paused) => (paused ? setPausing(what) : void pause(what, false)),
     openId: lead?.id ?? search.open,
     onOpen: (id) => openLead(id),
     busy,
     onSecondLookLike: (cardId) => void act(`second-look:${cardId}`, () => likeFromSecondLook(cardId)),
   }
 
-  const openRules = (which: DatingApp | undefined) => {
+  const openRules = (which?: DatingApp) => {
     setRulesPick(which)
-    openLeftMenuAt("rules")
+    showLeftMenuAt("rules")
   }
   const rulesOf = (which: DatingApp | undefined) => data.apps.find((item) => item.app === which)?.rules
+
+  const startLoop = (which: DatingApp) => void act("loop", () => startSwiping(which))
+  // Part 17 of "features/10": nothing swipes with Looking for empty, so the
+  // click opens the ⋮ at You, where it is typed. An empty About me only warns.
+  const start = (which: DatingApp) =>
+    needsPhone(which, () => {
+      if (!data.filledIn.lookingFor) showLeftMenuAt("you")
+      else if (!data.filledIn.aboutMe) setStarting(which)
+      else startLoop(which)
+    })
+
+  /**
+   * Send, then the next lead under Waiting on you, as the list has them (part
+   * 11 of "features/10"): the one after this lead, or the first when this was
+   * the last. The next one is worked out before the send takes this lead out
+   * of the heading, and left alone when another lead was opened meanwhile. A
+   * sample sends nothing and moves on, down the list only, since it goes on
+   * waiting. With none left the lead stays open.
+   */
+  const send = async (text: string): Promise<boolean> => {
+    if (!lead || !matchValue) return false
+    const waiting = shown.filter((item) => item.waiting !== null && item.status !== "over")
+    const at = waiting.findIndex((item) => item.id === lead.id)
+    const next = at < 0 ? undefined : (waiting[at + 1] ?? (onSample ? undefined : waiting.find((item) => item.id !== lead.id)))
+    const from = lead.id
+    if (!onSample && !(await act("send", () => sendFromPhone(matchValue.id, text)))) return false
+    if (next && keys.current.open === from) {
+      setSentOnTo(next.id)
+      openLead(next.id, true)
+    }
+    return !onSample
+  }
 
   // On a sample, each button that would reach a phone or the AI does nothing
   // (`onSample`). A confirm that already says "This is a sample" just closes;
@@ -588,8 +670,9 @@ export function DatingWorkspace({
     unmatch: async () => onSample || act("unmatch", () => unmatchOnPhone(matchValue?.id ?? "")),
     movedToText: (moved) => void act("moved", () => markMovedToText(matchValue?.id ?? "", moved)),
     notOver: () => void act("not-over", () => markNotOver(matchValue?.id ?? "")),
-    send: async (text) => !onSample && act("send", () => sendFromPhone(matchValue?.id ?? "", text)),
+    send,
     showThree: () => !onSample && void act("three", () => showThreeDrafts(matchValue?.id ?? "")),
+    tone: (tone, draft) => !onSample && void act(`tone:${tone}`, () => redraftWithTone(matchValue?.id ?? "", tone, draft)),
     dismissDraft: () => void act("dismiss", () => dismissAiDraft(matchValue?.id ?? "")),
     tidy: async (text) => (onSample ? null : ((await fetchIt("tidy", () => tidyMyReply(matchValue?.id ?? "", text)))?.text ?? null)),
     saveFact: (matchId, factId, text) => act("fact", () => saveMatchFact(matchId, factId, text)),
@@ -613,7 +696,18 @@ export function DatingWorkspace({
         datePlace: matchValue.datePlace,
         sample: matchValue.sample,
         calendarConnected: data.calendarConnected,
+        usualPlaces: data.usualPlaces,
       }),
+    outcome: (outcome) =>
+      void fetchIt(`outcome:${outcome}`, () => saveDateOutcome(matchValue?.id ?? "", outcome)).then(async (saved) => {
+        if (!saved) return
+        if (saved.googleWords) showErrorToast(saved.googleWords)
+        await reload().catch(() => {})
+      }),
+    writeBriefAgain: () => !onSample && void act("brief", () => writeBriefAgain(matchValue?.id ?? "")),
+    star: (on) => lead && void act("star", () => setLeadStar(recordsOf(lead), on)),
+    later: (off) => lead && void act("later", () => putOffLead(recordsOf(lead), off)),
+    wrongCall: (wrong) => !onSample && void act("wrong-call", () => setWrongCall(profileValue?.id ?? "", wrong)),
     answer: async (answer) => !onSample && act("answer", () => answerAiQuestion(matchValue?.id ?? "", answer)),
     letDraft: () => void act("let-draft", () => letAiDraftAgain(matchValue?.id ?? "")),
     openPicture: setPicture,
@@ -623,8 +717,9 @@ export function DatingWorkspace({
     separate: () => void act("separate", () => separateThem(profileValue?.id ?? "")),
   }
 
-  // A row's right-click (part 9), for its chat.
+  // A row's right-click (part 9), for its chat. Later is for the whole lead, a card on its own too.
   const rowAction = (action: LeadRowAction, target: LeadListItem) => {
+    if (action === "later" || action === "bring-back") return void act("later", () => putOffLead(recordsOf(target), action === "later"))
     const matchId = target.matchId
     if (!matchId) return
     if (action === "unmatch") setUnmatching(target)
@@ -645,7 +740,7 @@ export function DatingWorkspace({
         onChange={widgets.change}
         onReadCard={(which) => needsPhone(which, () => void act("read-card", () => readCardInFront(which)))}
         onReadChats={(which) => needsPhone(which, () => void act("read-matches", () => readMatchesNow(which)))}
-        onChangeHours={openRules}
+        onChangeRules={openRules}
       />
     ) : widgets.error ? (
       <ErrorRow message={widgets.error} onRetry={widgets.retry} />
@@ -680,8 +775,9 @@ export function DatingWorkspace({
           return true
         }}
         onClearDead={(ticked) => setClearing(ticked)}
+        onSendDrafts={(ticked) => setSending(ticked)}
         onRowAction={rowAction}
-        onStart={(which) => needsPhone(which, () => void act("loop", () => startSwiping(which)))}
+        onStart={start}
         onStop={(which) => void act("loop", () => stopSwiping(which))}
         onAddApp={() => setAdding(true)}
         onPairPhone={() => openLead("phone")}
@@ -783,6 +879,7 @@ export function DatingWorkspace({
                         swipeable={swipeable}
                         secondLook={Boolean(openProfileId && data.secondLook.some((card) => card.id === openProfileId))}
                         busy={busy}
+                        typeHere={lead !== null && lead.id === sentOnTo}
                         actions={actions}
                       />
                     ),
@@ -790,6 +887,39 @@ export function DatingWorkspace({
           }
         >
           <PictureDialog picture={picture} onClose={() => setPicture(null)} />
+          <PauseDialog
+            what={pausing}
+            busy={busy === `pause:${pausing}`}
+            onClose={() => setPausing(null)}
+            onPause={(what, until) => void pause(what, true, until).then((ok) => ok && setPausing(null))}
+          />
+          <LendShowLeft showRef={showLeft} />
+          <NoAboutMeDialog
+            open={starting !== null}
+            onClose={() => setStarting(null)}
+            onFillIn={() => {
+              setStarting(null)
+              showLeftMenuAt("you")
+            }}
+            onStart={() => {
+              if (starting) startLoop(starting)
+              setStarting(null)
+            }}
+          />
+          <SendDraftsDialog
+            ticked={sending}
+            busy={busy === "send-drafts"}
+            onClose={() => setSending(null)}
+            onSend={(drafts) =>
+              void fetchIt("send-drafts", () => sendDraftsNow(drafts.map(({ matchId, text }) => ({ matchId, text })))).then(async (result) => {
+                if (!result) return
+                setSending(null)
+                // Said only when something the window listed did not go: "6 sent to the phone, 2 left: 20 messages an hour."
+                if (result.left || result.skipped) showErrorToast(result.words)
+                await reload().catch(() => {})
+              })
+            }
+          />
           <AddAppDialog
             open={adding}
             choices={appsToAdd(data)}
@@ -871,7 +1001,7 @@ export function DatingWorkspace({
               })
             }}
           >
-            <ScrollArea className="max-h-60">
+            <ScrollArea viewportClassName="max-h-60">
               <ul className="grid gap-1 pr-3 text-sm">
                 {(clearing ?? []).map((item) => (
                   <li key={item.id} className="truncate font-medium">
@@ -885,6 +1015,11 @@ export function DatingWorkspace({
       </ManageWidgetsProvider>
     </RightCoverProvider>
   )
+}
+
+/** Every card and chat of a lead, on each of its apps, for a mark that is the whole lead's. */
+function recordsOf(lead: LeadListItem) {
+  return leadHalves(lead).map((half) => ({ cardId: half.profileId, matchId: half.matchId }))
 }
 
 function countWords(count: number, one: string): string {
