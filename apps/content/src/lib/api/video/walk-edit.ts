@@ -46,21 +46,22 @@ export function readWalkScans(mediaIds: string[]): Promise<Record<string, WalkSc
 
 const requestScansFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(mediaIdsSchema.extend({ retry: z.boolean().optional(), music: z.boolean().optional() }))
+  .inputValidator(mediaIdsSchema.extend({ retry: z.boolean().optional(), music: z.boolean().optional(), wind: z.boolean().optional() }))
   .handler(async ({ data, context }) => {
     // Loaded here, never at the top: the worker's ffmpeg code must not reach the browser's bundle.
     const [{ requestOwnedScans }, { kickVideoMediaWorker }] = await Promise.all([
       import("@/server/video/walk-scan"),
       import("@/server/video/media-workers"),
     ])
-    await requestOwnedScans(context.user.id, [...new Set(data.mediaIds)], { retry: data.retry, music: data.music })
+    await requestOwnedScans(context.user.id, [...new Set(data.mediaIds)], { retry: data.retry, music: data.music, wind: data.wind })
     kickVideoMediaWorker()
   })
 
 /**
  * Scan in the Review list: queues these files' scans, with `retry` the failed
- * ones again, and with `music` the ones made before the Music finder.
+ * ones again, with `music` the ones made before the Music finder, and with
+ * `wind` the ones made before the Windy finder.
  */
-export function requestWalkScans(mediaIds: string[], retry = false, music = false) {
-  return requestScansFn({ data: { mediaIds, retry, music } })
+export function requestWalkScans(mediaIds: string[], { retry = false, music = false, wind = false } = {}) {
+  return requestScansFn({ data: { mediaIds, retry, music, wind } })
 }

@@ -97,8 +97,9 @@ part 14 of the big files task).
   otherwise. The Media panel and the timeline read it alike.
 - **Swapped in place.** A clip on the timeline playing a rough copy asks every
   ten seconds whether its smooth copy is ready (`useClipFootage`, the same
-  read the Export popover makes), and plays the smooth copy the moment it is,
-  at the same spot on the timeline. The clip's place, trims and timing do
+  read the Export popover makes), and plays the smooth copy once it is, at the
+  same spot on the timeline, waiting for a pause when it is on screen
+  ([getting-media-ready.md](getting-media-ready.md), Swapped in place). The clip's place, trims and timing do
   not move; only the file under it changes. A rough copy is told by the
   `/rough-` mark in its stored name (`src/lib/video/rough-copy.ts`).
 - **Deleted once the smooth copy is ready**, from the bucket and the row.

@@ -104,6 +104,23 @@ beforeAll(async () => {
             durationMs: 3000,
             trimStartMs: 0,
           },
+          {
+            id: "reply",
+            kind: "shape",
+            name: "Comment reply",
+            shape: "comment",
+            socialPlatform: "tiktok",
+            socialName: "Sam",
+            text: "🔥🔥🔥",
+            animation: "none",
+            x: 0.1,
+            y: 0.2,
+            toX: 0.9,
+            toY: 0.4,
+            startMs: 3000,
+            durationMs: 1000,
+            trimStartMs: 0,
+          },
         ],
       },
     ],
@@ -143,6 +160,18 @@ describe.skipIf(!hasFfmpeg)("a Subscribe sticker in an export", () => {
     const colour = pixel(frameAt(exported, 0.3), middle.x, middle.y)
     expect(colour.g).toBeGreaterThan(180)
     expect(colour.r).toBeLessThan(80)
+  })
+
+  it("draws the emoji in a comment reply in their colours", () => {
+    const frame = frameAt(exported, 3.5)
+    let orange = 0
+    for (let x = 0; x < WIDTH; x++) {
+      for (let y = 0; y < HEIGHT; y++) {
+        const { r, g, b } = pixel(frame, x, y)
+        if (r > 200 && g > 70 && g < 190 && b < 90) orange += 1
+      }
+    }
+    expect(orange).toBeGreaterThan(100)
   })
 
   it("writes the name in white letters", () => {

@@ -3,6 +3,7 @@ import { and, eq, inArray, sql } from "drizzle-orm"
 
 import {
   createFrameMeter,
+  createLowMeter,
   createSoundMeter,
   SCAN_FPS,
   SCAN_HEIGHT,
@@ -54,17 +55,25 @@ export async function scanFile(inputPath: string, hasSound: boolean): Promise<Wa
   )
   const sound = createSoundMeter()
   const tone = createToneMeter()
+  const low = createLowMeter()
   if (hasSound) {
     await streamFfmpeg(
       ["-i", inputPath, "-vn", "-sn", "-ac", "1", "-ar", String(SCAN_SOUND_RATE), "-f", "s16le", "pipe:1"],
       (chunk) => {
         sound.push(chunk)
         tone.push(chunk)
+        low.push(chunk)
       },
       SCAN_TIMEOUT_MS
     )
   }
-  return { stepMs: SCAN_STEP_MS, ...frames.finish(), loud: hasSound ? sound.finish() : [], tone: hasSound ? tone.finish() : [] }
+  return {
+    stepMs: SCAN_STEP_MS,
+    ...frames.finish(),
+    loud: hasSound ? sound.finish() : [],
+    tone: hasSound ? tone.finish() : [],
+    low: hasSound ? low.finish() : [],
+  }
 }
 
 /** Where one file's scan stands, for the Review list. */
@@ -72,7 +81,12 @@ export type WalkScanState =
   | { status: "none" }
   | { status: "scanning" }
   | { status: "failed"; error: string }
-  | { status: "ready"; metrics: WalkScanMetrics }
+  | {
+      status: "ready"
+      metrics: WalkScanMetrics
+      /** A fresh scan of the file is queued or under way; these numbers are the last scan's until it lands. */
+      again?: true
+    }
 
 const SCAN_FAILED_MESSAGE = "The scan could not read this file"
 
@@ -106,6 +120,9 @@ export async function readOwnedScans(
   for (const row of rows) {
     if (row.status === null) states[row.mediaId] = { status: "none" }
     else if (row.status === "ready" && isMetrics(row.metrics)) states[row.mediaId] = { status: "ready", metrics: withToneInStep(row.metrics) }
+    // Scanned before, and being scanned again or the new scan failed: the last scan's numbers keep the list filled.
+    else if (isMetrics(row.metrics))
+      states[row.mediaId] = { status: "ready", metrics: withToneInStep(row.metrics), ...(row.status === "error" ? {} : { again: true as const }) }
     else if (row.status === "error") states[row.mediaId] = { status: "failed", error: row.error ?? SCAN_FAILED_MESSAGE }
     else states[row.mediaId] = { status: "scanning" }
   }
@@ -115,14 +132,16 @@ export async function readOwnedScans(
 /**
  * Queues the scan of the person's own videos that have none, and with
  * `retry` puts a failed one back with a fresh three tries. With `music`, a
- * finished scan made before the Music finder, which has no `tone`, is made
- * again (Features/08 Part 5). Any other scan already made or under way is
- * left alone.
+ * scan made before the Music finder, which has no `tone`, is made again, one
+ * that failed on an earlier click included (Features/08 Part 5). With `wind`,
+ * asked for with no click, so is a finished one with sound made before
+ * the Windy finder, which has no `low` (Features/15 Part 1). Any other scan
+ * already made or under way is left alone.
  */
 export async function requestOwnedScans(
   userId: string,
   mediaIds: string[],
-  { retry = false, music = false }: { retry?: boolean; music?: boolean } = {},
+  { retry = false, music = false, wind = false }: { retry?: boolean; music?: boolean; wind?: boolean } = {},
   database: CustomShellDb = db
 ) {
   if (!mediaIds.length) return
@@ -146,6 +165,19 @@ export async function requestOwnedScans(
     await database
       .update(videoMediaScans)
       .set({ status: "queued", attempts: 0, error: null, leaseToken: null, leaseExpiresAt: null, updatedAt: sql`now()` })
-      .where(and(inArray(videoMediaScans.mediaId, ids), eq(videoMediaScans.status, "ready"), sql`${videoMediaScans.metrics} -> 'tone' is null`))
+      .where(and(inArray(videoMediaScans.mediaId, ids), inArray(videoMediaScans.status, ["ready", "error"]), sql`${videoMediaScans.metrics} -> 'tone' is null`))
+  }
+  if (wind) {
+    await database
+      .update(videoMediaScans)
+      .set({ status: "queued", attempts: 0, error: null, leaseToken: null, leaseExpiresAt: null, updatedAt: sql`now()` })
+      .where(
+        and(
+          inArray(videoMediaScans.mediaId, ids),
+          eq(videoMediaScans.status, "ready"),
+          sql`${videoMediaScans.metrics} -> 'low' is null`,
+          sql`jsonb_array_length(${videoMediaScans.metrics} -> 'loud') > 0`
+        )
+      )
   }
 }

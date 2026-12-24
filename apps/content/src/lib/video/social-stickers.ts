@@ -7,6 +7,7 @@ import {
   resolveCaptionAnimation,
   type CaptionAnimationId,
 } from "@/lib/video/caption-animations"
+import { emojiImage, hasEmoji, splitEmoji, widthWithEmoji } from "@/lib/video/emoji-words"
 
 /**
  * Ready-made social stickers in the Elements panel: a reply to a comment, a
@@ -21,10 +22,10 @@ import {
  *
  * Both ends draw from here. The preview puts this markup in the SVG over the
  * stage, and the export draws the same markup to a picture, one per frame
- * while it moves and one still after. The only difference is the picture's
- * address: the preview hands the file's own address, and the export hands
- * the picture's bytes, read from storage, because the export's drawing reads
- * no addresses.
+ * while it moves and one still after. Two things differ. The preview hands
+ * the round picture's own address, and the export its bytes, read from
+ * storage, because the export's drawing reads no addresses. And each hands
+ * its own `SocialPen`, for words with an emoji in them.
  */
 
 export const SOCIAL_KINDS = ["comment", "subscribe", "link-in-bio"] as const
@@ -65,6 +66,14 @@ const SUBSCRIBE_CURSOR_OUT_START_MS = 1600
 const SUBSCRIBE_CURSOR_OUT_END_MS = 1900
 
 type Frame = { width: number; height: number }
+
+/** What it takes to place an emoji in a line, which the page and the export each find in their own way. */
+export type SocialPen = {
+  /** How wide these letters are in Inter SemiBold. */
+  measure: (letters: string, fontSize: number) => number
+  /** The emoji's picture, null when there is none, or undefined while it is still being read. */
+  emoji: (emoji: string) => string | null | undefined
+}
 
 export type SocialClip = {
   id: string
@@ -121,6 +130,28 @@ export function defaultSocialText(kind: SocialKind) {
  */
 const LETTER_WIDTH = 0.55
 
+/** How many average letters wide some words are. An emoji counts as the square it is drawn in. */
+function lettersIn(words: string) {
+  return widthWithEmoji(words, 1 / LETTER_WIDTH, (letters) => letters.length)
+}
+
+/** As much of the start of `text` as fits in `room`, by the size of each piece. An emoji is never cut in two. */
+function startOf(text: string, room: number, sizeOf: (piece: string) => number) {
+  let start = ""
+  let used = 0
+  for (const piece of splitEmoji(text).flatMap((part) => (part.emoji ? [part.text] : [...part.text]))) {
+    used += sizeOf(piece)
+    if (used > room) break
+    start += piece
+  }
+  return start
+}
+
+/** The first `max` characters, as the settings' own counters count them. */
+function firstCharacters(text: string, max: number) {
+  return startOf(text, max, (piece) => piece.length)
+}
+
 /** Lines of at most `width` units, never more than `maxLines`, the last cut short with "…". */
 export function wrapSocialText(text: string, fontSize: number, width: number, maxLines: number) {
   const perLine = Math.max(4, Math.floor(width / (fontSize * LETTER_WIDTH)))
@@ -130,16 +161,17 @@ export function wrapSocialText(text: string, fontSize: number, width: number, ma
   for (const word of words) {
     // A word longer than a line is broken where the line ends.
     let rest = word
-    while (rest.length > perLine) {
+    while (lettersIn(rest) > perLine) {
       if (line) {
         lines.push(line)
         line = ""
       }
-      lines.push(rest.slice(0, perLine))
-      rest = rest.slice(perLine)
+      const start = startOf(rest, perLine, lettersIn)
+      lines.push(start)
+      rest = rest.slice(start.length)
     }
     const next = line ? `${line} ${rest}` : rest
-    if (next.length > perLine) {
+    if (lettersIn(next) > perLine) {
       lines.push(line)
       line = rest
     } else {
@@ -149,8 +181,7 @@ export function wrapSocialText(text: string, fontSize: number, width: number, ma
   if (line) lines.push(line)
   if (lines.length <= maxLines) return lines
   const kept = lines.slice(0, maxLines)
-  const last = kept[maxLines - 1]
-  kept[maxLines - 1] = `${last.slice(0, Math.max(0, perLine - 1)).trimEnd()}…`
+  kept[maxLines - 1] = `${startOf(kept[maxLines - 1], perLine - 1, lettersIn).trimEnd()}…`
   return kept
 }
 
@@ -173,24 +204,47 @@ function safeId(id: string) {
 }
 
 function nameOf(clip: SocialClip) {
-  return (clip.socialName ?? "").trim().slice(0, SOCIAL_NAME_MAX) || "You"
+  return firstCharacters((clip.socialName ?? "").trim(), SOCIAL_NAME_MAX) || "You"
 }
 
 function textOf(clip: SocialClip, kind: SocialKind) {
   const typed = (clip.text ?? "").trim()
   const max = kind === "link-in-bio" ? LINK_TEXT_MAX : SOCIAL_TEXT_MAX
-  return (typed || defaultSocialText(kind)).slice(0, max)
+  return firstCharacters(typed || defaultSocialText(kind), max)
 }
 
 function textEl(
+  pen: SocialPen,
   x: number,
   y: number,
   size: number,
   fill: string,
   words: string,
-  anchor: "start" | "middle" | "end" = "start"
-) {
-  return `<text x="${fmt(x)}" y="${fmt(y)}" font-family="Inter" font-weight="600" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${escapeXml(words)}</text>`
+  anchor: "start" | "middle" = "start"
+): string {
+  if (!hasEmoji(words)) {
+    return `<text x="${fmt(x)}" y="${fmt(y)}" font-family="Inter" font-weight="600" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${escapeXml(words)}</text>`
+  }
+  // Words with an emoji are placed piece by piece from their left edge, each emoji a picture in its square.
+  const measure = (letters: string) => pen.measure(letters, size)
+  let at = anchor === "middle" ? x - widthWithEmoji(words, size, measure) / 2 : x
+  return splitEmoji(words)
+    .map((part) => {
+      const left = at
+      at += widthWithEmoji(part.text, size, measure)
+      if (!part.emoji) {
+        // SVG drops the spaces a text starts with, so it starts after them.
+        const letters = part.text.trimStart()
+        return letters ? textEl(pen, at - measure(letters), y, size, fill, letters) : ""
+      }
+      const picture = pen.emoji(part.text)
+      if (picture) return emojiImage(picture, left, y, size)
+      // The browser's own, until the picture lands.
+      return picture === undefined
+        ? `<text x="${fmt((left + at) / 2)}" y="${fmt(y)}" font-size="${size}" text-anchor="middle">${part.text}</text>`
+        : ""
+    })
+    .join("")
 }
 
 // --- Pictures --------------------------------------------------------------
@@ -200,13 +254,14 @@ function textEl(
  * when there is no picture. `href` is the picture's address in the preview
  * and its bytes in the export.
  */
-function avatar(id: string, cx: number, cy: number, r: number, name: string, href: string | null) {
+function avatar(pen: SocialPen, id: string, cx: number, cy: number, r: number, name: string, href: string | null) {
   if (href) {
     const clipId = `${id}-avatar`
     return `<clipPath id="${clipId}"><circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(r)}"/></clipPath><image href="${escapeXml(href)}" x="${fmt(cx - r)}" y="${fmt(cy - r)}" width="${fmt(r * 2)}" height="${fmt(r * 2)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>`
   }
-  const letter = name.trim().charAt(0).toUpperCase() || "?"
-  return `<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(r)}" fill="#7c3aed"/>${textEl(cx, cy + r * 0.36, Math.round(r), "#ffffff", letter, "middle")}`
+  const [first] = splitEmoji(name.trim())
+  const letter = first?.emoji ? first.text : ([...(first?.text ?? "?")][0]).toUpperCase()
+  return `<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(r)}" fill="#7c3aed"/>${textEl(pen, cx, cy + r * 0.36, Math.round(r), "#ffffff", letter, "middle")}`
 }
 
 // --- The stickers, each in its own units ------------------------------------
@@ -217,7 +272,7 @@ const COMMENT_WIDTH = 760
 const PAD = 28
 const AVATAR = 64
 
-function drawComment(clip: SocialClip, id: string, picture: string | null): Drawn {
+function drawComment(pen: SocialPen, clip: SocialClip, id: string, picture: string | null): Drawn {
   const platform = socialPlatform(clip)
   const name = nameOf(clip)
   const words = textOf(clip, "comment")
@@ -247,15 +302,15 @@ function drawComment(clip: SocialClip, id: string, picture: string | null): Draw
     tail
       ? `<path d="M44 ${cardHeight - 1}L44 ${cardHeight + tail}L80 ${cardHeight - 1}Z" fill="#ffffff"/>`
       : "",
-    avatar(id, PAD + AVATAR / 2, PAD + AVATAR / 2, AVATAR / 2, name, picture),
-    textEl(textX, headY, headSize, headFill, head),
+    avatar(pen, id, PAD + AVATAR / 2, PAD + AVATAR / 2, AVATAR / 2, name, picture),
+    textEl(pen, textX, headY, headSize, headFill, head),
     ...lines.map((line, index) =>
-      textEl(textX, firstLineY + index * lineHeight, bodySize, bodyFill, line)
+      textEl(pen, textX, firstLineY + index * lineHeight, bodySize, bodyFill, line)
     ),
   ]
   const footerY = textBottom + 12 + 30
   if (platform === "instagram") {
-    parts.push(textEl(textX, footerY, 24, "#8e8e8e", "1d   Reply"))
+    parts.push(textEl(pen, textX, footerY, 24, "#8e8e8e", "1d   Reply"))
     // An outlined heart on the right, as on Instagram.
     const hx = COMMENT_WIDTH - PAD - 16
     const hy = PAD + 18
@@ -268,9 +323,9 @@ function drawComment(clip: SocialClip, id: string, picture: string | null): Draw
     const y = footerY - 10
     parts.push(
       `<path d="M${textX} ${y + 6}h6v14h-6zM${textX + 9} ${y + 20}h13l4-11v-3h-10l2-8-2-2-7 9z" fill="none" stroke="#aaaaaa" stroke-width="2.5" stroke-linejoin="round"/>`,
-      textEl(textX + 38, footerY, 24, "#aaaaaa", "12"),
+      textEl(pen, textX + 38, footerY, 24, "#aaaaaa", "12"),
       `<path d="M${textX + 90} ${y + 14}h6v-14h-6zM${textX + 99} ${y}h13l4 11v3h-10l2 8-2 2-7-9z" fill="none" stroke="#aaaaaa" stroke-width="2.5" stroke-linejoin="round"/>`,
-      textEl(textX + 150, footerY, 24, "#aaaaaa", "Reply")
+      textEl(pen, textX + 150, footerY, 24, "#aaaaaa", "Reply")
     )
   }
   return { width: COMMENT_WIDTH, height: cardHeight + tail, body: parts.join("") }
@@ -315,7 +370,7 @@ const BUTTON_LOOK: Record<
   instagram: { before: ["#0095f6", "Follow", "#ffffff"], after: ["#efefef", "Following", "#000000"] },
 }
 
-function drawSubscribe(clip: SocialClip, id: string, picture: string | null, atMs: number): Drawn {
+function drawSubscribe(pen: SocialPen, clip: SocialClip, id: string, picture: string | null, atMs: number): Drawn {
   const platform = socialPlatform(clip)
   const name = nameOf(clip)
   const pressed = atMs >= SUBSCRIBE_PRESS_MS
@@ -324,8 +379,8 @@ function drawSubscribe(clip: SocialClip, id: string, picture: string | null, atM
   const nameLines = wrapSocialText(name, 34, BUTTON.x - 150 - 16, 1)
   const parts = [
     `<rect x="0" y="0" width="${SUBSCRIBE_WIDTH}" height="${SUBSCRIBE_HEIGHT}" rx="${SUBSCRIBE_HEIGHT / 2}" fill="#000000" fill-opacity="0.6"/>`,
-    avatar(id, 20 + avatarR, SUBSCRIBE_HEIGHT / 2, avatarR, name, picture),
-    textEl(150, SUBSCRIBE_HEIGHT / 2 + 12, 34, "#ffffff", nameLines[0] ?? ""),
+    avatar(pen, id, 20 + avatarR, SUBSCRIBE_HEIGHT / 2, avatarR, name, picture),
+    textEl(pen, 150, SUBSCRIBE_HEIGHT / 2 + 12, 34, "#ffffff", nameLines[0] ?? ""),
     `<rect x="${BUTTON.x}" y="${BUTTON.y}" width="${BUTTON.width}" height="${BUTTON.height}" rx="${BUTTON.height / 2}" fill="${fill}"/>`,
   ]
   const centreX = BUTTON.x + BUTTON.width / 2
@@ -335,10 +390,10 @@ function drawSubscribe(clip: SocialClip, id: string, picture: string | null, atM
     const by = BUTTON.y + 26
     parts.push(
       `<path d="M${bx} ${by + 26}h28l-4-6v-10a10 10 0 0 0-20 0v10z M${bx + 10} ${by + 30}a4 4 0 0 0 8 0" fill="none" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>`,
-      textEl(centreX + 18, BUTTON.y + BUTTON.height / 2 + 11, 30, wordFill, words, "middle")
+      textEl(pen, centreX + 18, BUTTON.y + BUTTON.height / 2 + 11, 30, wordFill, words, "middle")
     )
   } else {
-    parts.push(textEl(centreX, BUTTON.y + BUTTON.height / 2 + 11, 32, wordFill, words, "middle"))
+    parts.push(textEl(pen, centreX, BUTTON.y + BUTTON.height / 2 + 11, 32, wordFill, words, "middle"))
   }
   if (platform === "tiktok") {
     // TikTok's small + under the picture, a tick once followed.
@@ -365,7 +420,7 @@ const LINK_WIDTH = 520
 const LINK_PILL = 96
 const LINK_ARROW = 84
 
-function drawLinkInBio(clip: SocialClip): Drawn {
+function drawLinkInBio(pen: SocialPen, clip: SocialClip): Drawn {
   const words = wrapSocialText(textOf(clip, "link-in-bio"), 38, LINK_WIDTH - 140, 1)[0] ?? ""
   const up = !!clip.pointsUp
   const pillY = up ? LINK_ARROW + 16 : 0
@@ -381,26 +436,29 @@ function drawLinkInBio(clip: SocialClip): Drawn {
   const parts = [
     `<rect x="0" y="${pillY}" width="${LINK_WIDTH}" height="${LINK_PILL}" rx="${LINK_PILL / 2}" fill="#ffffff"/>`,
     `<g transform="rotate(-45 ${lx + 16} ${ly})" fill="none" stroke="#000000" stroke-width="5"><rect x="${lx - 8}" y="${ly - 9}" width="30" height="18" rx="9"/><rect x="${lx + 10}" y="${ly - 9}" width="30" height="18" rx="9"/></g>`,
-    textEl(LINK_WIDTH / 2 + 30, pillY + LINK_PILL / 2 + 13, 38, "#000000", words, "middle"),
+    textEl(pen, LINK_WIDTH / 2 + 30, pillY + LINK_PILL / 2 + 13, 38, "#000000", words, "middle"),
     `<path d="${arrow}" fill="#ffffff" stroke="#000000" stroke-opacity="0.15" stroke-width="2" stroke-linejoin="round"/>`,
   ]
   return { width: LINK_WIDTH, height: LINK_PILL + 16 + LINK_ARROW, body: parts.join("") }
 }
 
-function draw(clip: SocialClip, id: string, picture: string | null, atMs: number): Drawn {
+function draw(pen: SocialPen, clip: SocialClip, id: string, picture: string | null, atMs: number): Drawn {
   switch (clip.shape as SocialKind) {
     case "comment":
-      return drawComment(clip, id, picture)
+      return drawComment(pen, clip, id, picture)
     case "subscribe":
-      return drawSubscribe(clip, id, picture, atMs)
+      return drawSubscribe(pen, clip, id, picture, atMs)
     default:
-      return drawLinkInBio(clip)
+      return drawLinkInBio(pen, clip)
   }
 }
 
+/** For a drawing only its size is read from, which nothing here changes: lines are cut by a guess. */
+const SIZE_PEN: SocialPen = { measure: () => 0, emoji: () => null }
+
 /** The sticker's own size, in its own units, for fitting a box to it. */
 export function socialNaturalSize(clip: SocialClip) {
-  const drawn = draw(clip, "size", null, 0)
+  const drawn = draw(SIZE_PEN, clip, "size", null, 0)
   return { width: drawn.width, height: drawn.height }
 }
 
@@ -460,10 +518,11 @@ export function socialStickerMarkup(
   clip: SocialClip,
   frame: Frame,
   atMs: number,
-  picture: string | null
+  picture: string | null,
+  pen: SocialPen
 ) {
   const id = `social-${safeId(clip.id)}`
-  const drawn = draw(clip, id, picture, atMs)
+  const drawn = draw(pen, clip, id, picture, atMs)
   const place = placement(clip, frame, drawn)
   const entrance = captionWordAnimation(
     resolveCaptionAnimation(clip.animation),
@@ -488,9 +547,10 @@ export function socialStickerSvg(
   clip: SocialClip,
   frame: Frame,
   atMs: number,
-  picture: string | null
+  picture: string | null,
+  pen: SocialPen
 ) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="0 0 ${frame.width} ${frame.height}">${socialStickerMarkup(clip, frame, atMs, picture)}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="0 0 ${frame.width} ${frame.height}">${socialStickerMarkup(clip, frame, atMs, picture, pen)}</svg>`
 }
 
 /**
@@ -528,7 +588,7 @@ export function newSocialSticker(
   const fields = {
     shape: kind,
     text: kind === "subscribe" ? undefined : defaultSocialText(kind),
-    socialName: kind === "link-in-bio" ? undefined : profile.name.slice(0, SOCIAL_NAME_MAX),
+    socialName: kind === "link-in-bio" ? undefined : firstCharacters(profile.name, SOCIAL_NAME_MAX),
     pictureUrl: kind === "link-in-bio" ? undefined : (profile.pictureUrl ?? undefined),
     socialPlatform: kind === "comment" || kind === "subscribe" ? ("tiktok" as const) : undefined,
     animation: "pop" as const,

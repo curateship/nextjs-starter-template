@@ -117,7 +117,12 @@ import { clipSteadyKey, useSteadyCopies } from "@/components/video-editor/steady
 import { clipOnSteadyCopy, type SteadyCopyRange } from "@/lib/video/steady-span"
 import { rollInRate } from "@/lib/video/roll-in"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
-import { isRoughCopyUrl } from "@/lib/video/rough-copy"
+import { isRoughCopyUrl, isSmoothCopyUrl } from "@/lib/video/rough-copy"
+import { useSmoothSwap } from "@/components/video-editor/use-smooth-swap"
+import { PAGE_SOCIAL_PEN, useEmojiPictures } from "@/components/video-editor/emoji-pictures"
+import { EmojiWords } from "@/components/video-editor/emoji-words"
+import { hasEmoji } from "@/lib/video/emoji-words"
+import type { SmoothCopies } from "@/lib/video/smooth-swap"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
 import { SubtitleOverlay } from "@/components/video-editor/subtitle-overlay"
 import { EndScreenGuide } from "@/components/video-editor/end-screen-guide"
@@ -377,7 +382,7 @@ function flattenTracks(
   tracks: EditorTrack[],
   cleanUrls: Map<string, string>,
   steadyUrls: Map<string, ReadySteadyCopy>,
-  smoothUrls: Map<string, string>
+  smoothUrls: SmoothCopies
 ) {
   const media: MediaEntry[] = []
   const images: VisualEntry[] = []
@@ -400,9 +405,10 @@ function flattenTracks(
       } else if (clip.kind === "image" && clip.url) {
         images.push({ clip, zIndex, transition, fades })
       } else if (clip.url) {
-        // A big video plays its rough copy until the smooth one is made, then that, at the same spot
-        // on the timeline (big-files.md).
-        const smoothUrl = clip.mediaId && isRoughCopyUrl(clip.url) ? smoothUrls.get(clip.mediaId) : undefined
+        // A clip added before its smooth copy was made plays that once useSmoothSwap says so, at the same
+        // spot on the timeline (getting-media-ready.md). A sound clip needs it only off a rough copy, which goes.
+        const smoothUrl =
+          clip.mediaId && (clip.kind === "video" || isRoughCopyUrl(clip.url)) ? smoothUrls.get(clip.mediaId) : undefined
         if (smoothUrl) clip = { ...clip, url: smoothUrl }
         // The cleaned sound is the whole file's, so it plays at the original's times.
         const asShot = clip
@@ -688,9 +694,14 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
     }
     return copies
   }, [steadyCopies])
-  // Asked about only while a clip plays a rough copy, every ten seconds until its smooth copy is ready.
-  const playsRough = React.useMemo(() => allClips.some((clip) => clip.kind === "video" && isRoughCopyUrl(clip.url)), [allClips])
-  const { smooth: smoothUrls } = useClipFootage(playsRough)
+  // Asked about only while a clip's address is not a smooth copy's, every ten seconds until its copy is made or fails.
+  const notSmooth = React.useMemo(
+    () => allClips.some((clip) => clip.kind === "video" && !!clip.mediaId && !!clip.url && !isSmoothCopyUrl(clip.url)),
+    [allClips]
+  )
+  const { smooth: smoothReady } = useClipFootage(notSmooth)
+  // The copies the preview has moved onto so far.
+  const [smoothUrls, setSmoothUrls] = React.useState<SmoothCopies>(() => new Map())
   const { media, images, texts, shapes, dips } = React.useMemo(
     () => flattenTracks(smoothCuts ? withSmoothCuts(tracks) : tracks, cleanUrls, steadyUrls, smoothUrls),
     [tracks, smoothCuts, cleanUrls, steadyUrls, smoothUrls]
@@ -867,6 +878,22 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
     () => playbackFrames[0]
   )
   React.useLayoutEffect(() => syncFrameRef.current(), [preparedFrame])
+  const smoothSwap = useSmoothSwap({
+    clips: allClips,
+    ready: smoothReady,
+    swapped: smoothUrls,
+    onSwap: setSmoothUrls,
+    players: preparedFrame.preparedVideos,
+    playerRefs: videoRefs,
+    clock,
+  })
+  // Social stickers are drawn by the frame loop, so it draws again once their emoji have been read.
+  const socialWords = React.useMemo(
+    () => allClips.flatMap((clip) => (isSocialClip(clip) ? [clip.socialName, clip.text] : [])).join(" "),
+    [allClips]
+  )
+  const socialEmoji = useEmojiPictures(socialWords)
+  React.useLayoutEffect(() => syncFrameRef.current(), [socialEmoji])
   // A bar switched on while paused is filled to the playhead at once.
   React.useLayoutEffect(() => syncFrameRef.current(), [progressBar])
   // The picked clip, for the frame loop: a shape being placed shows whole.
@@ -1117,7 +1144,8 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
                 clip,
                 shapeFrame,
                 socialPreviewMs(intoMs, playing, clipId === selectedRef.current),
-                clip.pictureUrl ?? null
+                clip.pictureUrl ?? null,
+                PAGE_SOCIAL_PEN
               )
             : isTimerClip(clip)
               ? timerPreviewMarkup(clip, shapeFrame, intoMs)
@@ -1851,17 +1879,23 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
         {/* One element per file that is playing or about to, two when the
             file is cut into pieces (videoElementKeys); the loop above drives
             each to whichever of its clips is current. */}
-        {[...preparedFrame.preparedVideos].map(([key, { clip }]) => (
+        {[
+          ...[...preparedFrame.preparedVideos].map(([key, { clip }]) => ({ key, url: clip.url, warm: null })),
+          // A smooth copy loading out of sight. It shares its key with the player it becomes, so that one starts loaded.
+          ...smoothSwap.warm.map((player) => ({ key: player.key, url: player.url, warm: player })),
+        ].map(({ key, url, warm }) => (
           <video
             key={key}
             ref={registerRef(videoRefs, key)}
-            src={clip.url}
+            src={url}
             preload="auto"
             onLoadedMetadata={(event) => {
               const element = event.currentTarget
-              learnPictureRatio(clip.url, element.videoWidth, element.videoHeight)
-              syncFrameRef.current()
+              learnPictureRatio(url, element.videoWidth, element.videoHeight)
+              if (warm) smoothSwap.goToSpot(warm)
+              else syncFrameRef.current()
             }}
+            onSeeked={warm ? () => smoothSwap.onSeeked(warm) : undefined}
             onClick={() => {
               if (clock.playing) clock.pause()
             }}
@@ -1870,7 +1904,7 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
             onPointerUp={handleBoxUp}
             onPointerCancel={handleBoxUp}
             playsInline
-            className="absolute inset-0 h-full w-full touch-none"
+            className={cn("absolute inset-0 h-full w-full touch-none", warm && "pointer-events-none")}
             style={{ opacity: 0, objectFit: "contain" }}
           />
         ))}
@@ -2220,6 +2254,8 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
   )
 }
 
+const TEXT_SHADOW = "0 2px 12px rgba(0,0,0,0.45)"
+
 /**
  * Where a text clip's words sit on the stage and how they look: anchored at
  * their middle, wrapping at 90% of the frame (less when a caption was fitted
@@ -2244,7 +2280,7 @@ function textOverlayCss(clip: EditorClip, textScale: number): React.CSSPropertie
     backgroundColor: clip.highlightColor,
     padding: clip.highlightColor ? "0.2em 0.45em" : undefined,
     borderRadius: clip.highlightColor ? "0.14em" : undefined,
-    textShadow: clip.highlightColor ? undefined : "0 2px 12px rgba(0,0,0,0.45)",
+    textShadow: clip.highlightColor ? undefined : TEXT_SHADOW,
   }
 }
 
@@ -2252,19 +2288,28 @@ function textOverlayCss(clip: EditorClip, textScale: number): React.CSSPropertie
  * A text clip's words. A caption that lights up word by word has each word in
  * a span of its own, numbered, for the frame loop to colour. The spaces and
  * line breaks between them are kept exactly as typed, so the line wraps the
- * same as the plain text would.
+ * same as the plain text would. A word with an emoji in it is kept whole,
+ * because the export never breaks inside a word and a browser would.
  */
 function CaptionText({ clip }: { clip: EditorClip }) {
   const text = clip.text ?? ""
-  if (!captionWordHighlight(clip)) return text
+  const lights = captionWordHighlight(clip) !== null
+  if (!lights && !hasEmoji(text)) return text
+  const shadow = clip.highlightColor ? undefined : TEXT_SHADOW
   let index = 0
   return text.split(/(\s+)/).map((part, at) =>
     !part || /^\s+$/.test(part) ? (
       part
-    ) : (
+    ) : hasEmoji(part) ? (
+      <span key={at} data-word={lights ? index++ : undefined} className="whitespace-nowrap">
+        <EmojiWords text={part} shadow={shadow} />
+      </span>
+    ) : lights ? (
       <span key={at} data-word={index++}>
         {part}
       </span>
+    ) : (
+      part
     )
   )
 }

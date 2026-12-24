@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react"
 
+import { widthWithEmoji } from "@/lib/video/emoji-words"
 import { lineWidthRatio, type TextFont } from "@/lib/video/text-fonts"
 
 /**
@@ -27,7 +28,7 @@ export type LineMeasure = (words: string) => number
 
 /** A line's width guessed from the face's average letter width. */
 export function guessLineWidth(font: TextFont, fontSize: number): LineMeasure {
-  return (words) => words.length * fontSize * lineWidthRatio(font, words)
+  return (words) => widthWithEmoji(words, fontSize, (letters) => letters.length * fontSize * lineWidthRatio(font, words))
 }
 
 export function wrapTextLines(

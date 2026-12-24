@@ -15,6 +15,9 @@ a 300-cycle tone standing in for a voice:
 | Medium | 15.4 dB quieter | 0.4 dB quieter |
 | Strong | 25.0 dB quieter | 2.1 dB quieter |
 
+Trim clips finds the windy stretches of a walk, and its **Lower wind** button
+sets Medium on one stretch alone ([review-list.md](review-list.md)).
+
 Strong thins a deep voice a little, so it is the one to listen to first.
 
 ## How it plays

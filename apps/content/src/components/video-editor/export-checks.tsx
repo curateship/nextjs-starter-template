@@ -10,6 +10,7 @@ import { findGaps, type Gap } from "@/lib/video/close-gaps"
 import { clashNameWords, endScreenClashes, type EndScreenClash } from "@/lib/video/end-screen"
 import { rowsToCheck, toCheckWords } from "@/lib/video/review-list"
 import type { AspectRatio, ProjectTimeline } from "@/lib/video/timeline-schema"
+import { lacksTurnOnCc } from "@/lib/video/turn-on-cc"
 import { formatClock } from "@/lib/video/timeline-utils"
 import { wordsFoundInVideo } from "@/lib/video/words-to-avoid"
 
@@ -20,8 +21,10 @@ const NAMED = 4
  * What the Export popover checks before the export (close-gaps.md, Part 4):
  * stretches where nothing plays, which would be black in the file, stretches
  * in Trim clips not decided, words or stickers YouTube's end screen would
- * cover (youtube/end-screen.md, Features/08 Part 3), and words to avoid
- * (words-to-avoid.md), a name or a text clip made long ago included. It only
+ * cover (youtube/end-screen.md, Features/08 Part 3), words to avoid
+ * (words-to-avoid.md), a name or a text clip made long ago included, and a
+ * wide video with subtitles and no "Turn on CC" text (turn-on-cc.ts,
+ * Features/15 Part 5). It only
  * warns; the export still goes ahead. Opened from Content, outside the
  * editor, it has no timeline to change, so it shows nothing.
  */
@@ -34,6 +37,7 @@ export function ExportChecks({
   onCloseGaps,
   onSeek,
   onOpenReview,
+  onAddTurnOnCc,
 }: {
   videoId: string
   /** The video's name, checked for words to avoid with its words. */
@@ -45,6 +49,8 @@ export function ExportChecks({
   onCloseGaps: () => void
   onSeek: (ms: number) => void
   onOpenReview: () => void
+  /** Lays the "Turn on CC" text and picks it. */
+  onAddTurnOnCc: () => void
 }) {
   const gaps = findGaps(tracks)
   // Stretches in Tools → Trim clips not cut, covered or kept yet (review-list.md, Part 20).
@@ -61,7 +67,8 @@ export function ExportChecks({
     () => wordsFoundInVideo({ name, description, subtitles, tracks }, avoid),
     [avoid, description, name, subtitles, tracks]
   )
-  if (!gaps.length && !undecided && !covered.length && !wordsFound.length) return null
+  const noTurnOnCc = lacksTurnOnCc({ aspect, subtitles, tracks })
+  if (!gaps.length && !undecided && !covered.length && !wordsFound.length && !noTurnOnCc) return null
   return (
     <section className="grid gap-3" aria-label="Before you export">
       <h3 className="font-medium">Before you export</h3>
@@ -106,6 +113,17 @@ export function ExportChecks({
           <p className="min-w-0 break-words">
             Words to avoid. {wordsFound.map(({ place, words }) => `${place}: ${words.join(", ")}.`).join(" ")}
           </p>
+        </div>
+      ) : null}
+      {noTurnOnCc ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-start gap-2 text-sm">
+            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--warn)" aria-hidden />
+            No Turn on CC text. Viewers only see your subtitles with CC on.
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={onAddTurnOnCc}>
+            Add it
+          </Button>
         </div>
       ) : null}
       <p className="text-sm text-muted-foreground">The export can still go ahead.</p>

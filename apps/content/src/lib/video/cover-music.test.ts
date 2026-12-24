@@ -58,6 +58,17 @@ const seconds = (choices: ReturnType<typeof coverChoices>) => choices.map((piece
 describe("picking the street sound", () => {
   const music = { fromMs: 50_000, toMs: 60_000 }
 
+  it("never covers with a gust, which is a Windy find and no longer a Loud one", () => {
+    const gusty = scan({ music: [[50, 60]], loud: [[62, 75]] })
+    const windy = { ...gusty, low: gusty.loud.map((level) => (level === -5 ? 95 : 20)) }
+    const off = { ...settings, finders: { ...settings.finders, windy: { on: false, level: "medium" as const } } }
+    for (const each of [settings, off]) {
+      const choices = coverChoices(windy, each, music, 10_000).flat()
+      expect(choices.length).toBeGreaterThan(0)
+      expect(choices.filter((piece) => piece.fromMs < 75_000 && piece.toMs > 62_000)).toEqual([])
+    }
+  })
+
   it("takes the closest stretch first, then further away", () => {
     const choices = seconds(coverChoices(scan({ music: [[50, 60]] }), settings, music, 10_000))
     // A second either side is left out, and the finder hears a held note a little past its end.

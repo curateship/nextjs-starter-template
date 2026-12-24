@@ -170,13 +170,24 @@ Neither marker asks the server constantly.
 - **Measured locally:** in one minute with nothing getting ready, the editor
   sent no media or frames requests at all.
 
+## Swapped in place
+
+A clip added before its file was ready plays the original, or a big file's
+rough copy ([big-files.md](big-files.md)). Once the smooth copy is made the
+preview plays that instead, with the video still open.
+
+- **How it hears:** the read that already asks for the clip's frame rate every
+  ten seconds (`useClipFootage`) also says when the copy is ready. It stops
+  once the copy is made or has failed.
+- **No blink:** the copy loads hidden at the same spot first, then takes over
+  (`use-smooth-swap.ts`). While the video plays, a file on screen waits for the
+  pause, or for the playhead to leave it.
+- **Not an edit:** only the preview changes. Nothing is saved, Undo does not
+  move, and a second window swaps by itself the same way.
+- **A copy that failed** leaves the clip on the original, as before.
+
 ## Limits worth knowing
 
-- **A clip added before the smooth copy was ready keeps playing the original**
-  until the project is opened again. The clip's address is fixed when it is
-  added, and a project's addresses are worked out afresh each time it opens.
-  So the Media panel can already say the file is ready while that clip still
-  sticks when scrubbed.
 - **The timeline marks the frames only.** It has no marker for the smooth
   copy.
 - **Sound shapes are not marked.** A sound file's waveform is built by the

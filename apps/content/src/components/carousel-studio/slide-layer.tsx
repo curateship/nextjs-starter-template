@@ -20,6 +20,7 @@ import {
   slideNumberText,
 } from "@/lib/video/carousel-text"
 import { requireTextFont } from "@/lib/video/text-fonts"
+import { EmojiWords } from "@/components/video-editor/emoji-words"
 import { cn } from "@/lib/utils"
 
 /** A whole slide drawn to the width it is given. */
@@ -248,7 +249,7 @@ function WordsLayer({
           }
           return (
             <span key={index} style={style}>
-              {run.text}
+              <EmojiWords text={run.text} hidden={kind !== "fill"} />
             </span>
           )
         })}

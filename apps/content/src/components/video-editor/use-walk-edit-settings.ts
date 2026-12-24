@@ -1,7 +1,7 @@
 import * as React from "react"
 
-import { loadWalkEditSettings } from "@/lib/api/video/walk-edit"
-import { DEFAULT_WALK_EDIT_SETTINGS, type WalkEditSettings } from "@/lib/video/walk-edit-settings"
+import { loadWalkEditSettings, saveWalkEditSettingsNow } from "@/lib/api/video/walk-edit"
+import { DEFAULT_WALK_EDIT_SETTINGS, type FinderId, type FinderLevel, type WalkEditSettings } from "@/lib/video/walk-edit-settings"
 
 /**
  * The walk editing settings (their cards on Settings → YouTube), read from
@@ -21,6 +21,23 @@ export function heldWalkEditSettings() {
 export function holdWalkEditSettings(settings: WalkEditSettings) {
   held = settings
   listeners.forEach((listener) => listener())
+}
+
+/**
+ * Sets one finder's level from the editor, for every video, and shows it at
+ * once. It starts from the settings read from the server, never the starting
+ * ones, so nothing else saved is lost. A refused save puts it back.
+ */
+export async function saveFinderLevel(kind: FinderId, level: FinderLevel) {
+  const before = await readWalkEditSettingsOnce()
+  const next = { ...before, finders: { ...before.finders, [kind]: { ...before.finders[kind], level } } }
+  holdWalkEditSettings(next)
+  try {
+    await saveWalkEditSettingsNow(next)
+  } catch (error) {
+    if (held === next) holdWalkEditSettings(before)
+    throw error
+  }
 }
 
 /** Reads the settings once per page; later calls share the first read. */

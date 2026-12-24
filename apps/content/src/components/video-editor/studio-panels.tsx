@@ -4,6 +4,7 @@ import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header
 import {
   ArrowUpRightIcon,
   BellIcon,
+  CaptionsIcon,
   CheckCheckIcon,
   CircleIcon,
   FilmIcon,
@@ -149,6 +150,7 @@ import {
 } from "@/lib/video/shapes"
 import { newBlurClip } from "@/components/video-editor/blur-clip"
 import { useStickerProfile } from "@/components/video-editor/use-sticker-profile"
+import { TURN_ON_CC_NAME } from "@/lib/video/turn-on-cc"
 import { PhoneUploadDialog } from "@/components/video-editor/phone-upload-dialog"
 import {
   DEFAULT_SOCIAL_DURATION_MS,
@@ -1342,12 +1344,16 @@ function TextPanel({
 
         <PanelGroup title="Social">
           <ElementTiles
-            items={SOCIAL_KINDS.map((kind) => ({
-              // The clip keeps its whole name, "Subscribe button".
-              label: kind === "subscribe" ? "Subscribe" : SOCIAL_LABELS[kind],
-              Icon: SOCIAL_ICONS[kind],
-              onClick: () => addSocial(kind),
-            }))}
+            items={[
+              ...SOCIAL_KINDS.map((kind) => ({
+                // The clip keeps its whole name, "Subscribe button".
+                label: kind === "subscribe" ? "Subscribe" : SOCIAL_LABELS[kind],
+                Icon: SOCIAL_ICONS[kind],
+                onClick: () => addSocial(kind),
+              })),
+              // The text that tells viewers to switch subtitles on, at the playhead; a second click picks the one there.
+              { label: TURN_ON_CC_NAME, Icon: CaptionsIcon, onClick: () => dispatch({ type: "ADD_TURN_ON_CC", atMs: clock.getTime() }) },
+            ]}
           />
         </PanelGroup>
 

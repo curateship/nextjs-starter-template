@@ -1,4 +1,5 @@
 import { letterSpacingOf, lineHeightOf } from "@/lib/video/carousel-text"
+import { EMOJI_SLOT_STYLE, splitEmoji } from "@/lib/video/emoji-words"
 import { requireTextFont } from "@/lib/video/text-fonts"
 import type { WordsRuler } from "@/lib/video/thumbnail-words-box"
 import type { ThumbnailText } from "@/lib/video/thumbnails"
@@ -27,7 +28,15 @@ export const measureWordsOnPage: WordsRuler = (layer, limit) => {
     overflowWrap: "break-word",
   })
   // A page leaves out an empty last line; the zero-width space gives it its height.
-  node.textContent = !layer.text || layer.text.endsWith("\n") ? `${layer.text}\u200b` : layer.text
+  const text = !layer.text || layer.text.endsWith("\n") ? `${layer.text}\u200b` : layer.text
+  node.append(
+    ...splitEmoji(text).map((part) => {
+      if (!part.emoji) return part.text
+      const slot = document.createElement("span")
+      Object.assign(slot.style, EMOJI_SLOT_STYLE)
+      return slot
+    })
+  )
   document.body.append(node)
   const box = node.getBoundingClientRect()
   const range = document.createRange()

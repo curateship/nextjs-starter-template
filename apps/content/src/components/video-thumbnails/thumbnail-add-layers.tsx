@@ -40,12 +40,12 @@ import { useThumbnails } from "@/components/video-thumbnails/thumbnail-store"
 import { Hint } from "@/components/video-assets/hint"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { aiUnitCostCents } from "@/lib/ai/ai-models"
-import { getMediaErrorMessage, uploadMedia } from "@/lib/api/media/media"
 import { listActors, type ActorItem } from "@/lib/api/video/actors"
 import { loadStickers, type Sticker } from "@/lib/api/video/stickers"
 import { addActorToThumbnail, writeTitles } from "@/lib/api/video/thumbnail-ai"
 import { frameForBoard, keepThumbnailPhoto, pickThumbnailTitle, pictureFromLibrary, searchThumbnailPhotos } from "@/lib/api/video/thumbnails"
 import { searchEmoji, withRecentEmoji } from "@/lib/video/emoji-list"
+import { keepEmojiPicture } from "@/lib/video/emoji-picture"
 import { withEstimate, writerCostCents } from "@/lib/video/ai-estimates"
 import { MediaPicker } from "@/components/media/media-picker"
 import { formatCents } from "@/lib/video/project-spend"
@@ -64,29 +64,6 @@ import {
   type ThumbnailShapeKind,
 } from "@/lib/video/thumbnails"
 import { showErrorToast } from "@/lib/toast/error-toast"
-
-/**
- * An emoji as a picture: drawn by the browser's own emoji font onto a
- * square, then kept in the library like any picture. The download's drawing
- * has no colour emoji font, so a picture is the only way an emoji comes out
- * of it the way it looks on the board.
- */
-async function emojiPicture(emoji: string) {
-  const canvas = document.createElement("canvas")
-  canvas.width = 512
-  canvas.height = 512
-  const context = canvas.getContext("2d")
-  if (!context) throw new Error("This browser can't draw the emoji.")
-  context.textAlign = "center"
-  context.textBaseline = "middle"
-  context.font = '420px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'
-  context.fillText(emoji, 256, 280)
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"))
-  if (!blob) throw new Error("This browser can't draw the emoji.")
-  return new File([blob], `emoji-${[...emoji].map((part) => part.codePointAt(0)?.toString(16)).join("-")}.png`, {
-    type: "image/png",
-  })
-}
 
 /**
  * Everything that adds a layer to the open thumbnail (parts 11, 15 and 19):
@@ -153,11 +130,7 @@ export function AddLayerMenu() {
   /** An emoji drawn as a picture, uploaded and put on as a sticker, with "Adding the sticker…" under the board meanwhile. */
   function addEmoji(emoji: string) {
     void run("Adding the sticker…", async () => {
-      const file = await emojiPicture(emoji)
-      const media = await uploadMedia(file).catch((error: unknown) => {
-        throw new Error(getMediaErrorMessage(error))
-      })
-      addPicture({ mediaId: media.id, url: media.url, name: media.original_name }, true)
+      addPicture(await keepEmojiPicture(emoji), true)
     })
   }
 

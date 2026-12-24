@@ -94,6 +94,7 @@ import {
   isSocialClip,
   socialExportWindows,
   socialStickerSvg,
+  type SocialPen,
 } from "@/lib/video/social-stickers"
 import { loadSocialPictures } from "@/server/video/social-pictures"
 import { clipLook, lookCube, type FilmLookId } from "@/lib/video/film-looks"
@@ -111,6 +112,7 @@ import {
   isBlurClip,
 } from "@/lib/video/blur"
 import { soundRecipe, soundRecipeFilter } from "@/lib/video/voice-clean"
+import { hasEmoji, splitEmoji } from "@/lib/video/emoji-words"
 import { requireTextFont } from "@/lib/video/text-fonts"
 import {
   TEXT_LINE_HEIGHT,
@@ -155,6 +157,7 @@ import {
   requireStockSoundFile,
   STOCK_SOUND_MISSING_MESSAGE,
 } from "@/server/video/stock-sound-files"
+import { emojiDrawing, emojiSvgPart } from "@/server/video/emoji-drawings"
 import {
   FONT_MISSING_MESSAGE,
   requireTextFontFiles,
@@ -1507,7 +1510,7 @@ async function buildFfmpegCommand(options: {
           await writeFile(
             file,
             social
-              ? renderWordsPng(socialStickerSvg(clip, size, window.atMs, picture))
+              ? renderWordsPng(socialStickerSvg(clip, size, window.atMs, picture, SOCIAL_PEN))
               : renderSvgPng(shapeSvg(clip, size, window.progress))
           )
         }
@@ -1868,28 +1871,57 @@ function textSvgPart(
   // word times are matched to them.
   const litColor = captionWordHighlight(clip)?.color ?? ""
   const litFill = litWord >= 0 && HEX_COLOR.test(litColor) ? litColor : null
-  let wordIndex = 0
-  const drawLine = (line: string) => {
-    if (!litFill) return escapeXml(line) || " "
-    return (
-      line
-        .split(/(\s+)/)
-        .map((part) => {
-          if (!part || /^\s+$/.test(part)) return escapeXml(part)
-          const lit = wordIndex === litWord
-          wordIndex += 1
-          return lit
-            ? `<tspan fill="${litFill}">${escapeXml(part)}</tspan>`
-            : escapeXml(part)
-        })
-        .join("") || " "
-    )
+  let wordIndex = -1
+  // Letters and emoji with no space between them are one word.
+  let inWord = false
+  const enterWord = () => {
+    if (!inWord) wordIndex += 1
+    inWord = true
+  }
+  const drawWords = (words: string) => {
+    if (!litFill) return escapeXml(words)
+    return words
+      .split(/(\s+)/)
+      .map((part) => {
+        if (!part) return ""
+        if (/^\s+$/.test(part)) {
+          inWord = false
+          return escapeXml(part)
+        }
+        enterWord()
+        return wordIndex === litWord
+          ? `<tspan fill="${litFill}">${escapeXml(part)}</tspan>`
+          : escapeXml(part)
+      })
+      .join("")
   }
 
   let maxLineWidth = 0
+  const emoji: string[] = []
   const spans = lines.map((line, index) => {
-    maxLineWidth = Math.max(maxLineWidth, measure(line))
-    return `<tspan x="${centerX.toFixed(1)}" y="${(firstBaseline + index * lineHeight).toFixed(1)}">${drawLine(line)}</tspan>`
+    const lineWidth = measure(line)
+    maxLineWidth = Math.max(maxLineWidth, lineWidth)
+    const baseline = firstBaseline + index * lineHeight
+    inWord = false
+    if (!hasEmoji(line)) {
+      return `<tspan x="${centerX.toFixed(1)}" y="${baseline.toFixed(1)}">${drawWords(line) || " "}</tspan>`
+    }
+    // A line with an emoji is placed piece by piece from its left edge, each emoji a picture in its square.
+    let x = centerX - lineWidth / 2
+    return splitEmoji(line)
+      .map((part) => {
+        const left = x
+        x += measure(part.text)
+        if (part.emoji) {
+          enterWord()
+          emoji.push(emojiSvgPart(part.text, left, baseline, fontSize))
+          return ""
+        }
+        // A piece is drawn without the spaces at its ends, which only move where it starts.
+        const space = part.text.slice(0, part.text.length - part.text.trimStart().length)
+        return `<tspan text-anchor="start" x="${(left + measure(space)).toFixed(1)}" y="${baseline.toFixed(1)}">${drawWords(part.text).trim()}</tspan>`
+      })
+      .join("")
   })
 
   const highlight = boxed ? clip.highlightColor! : null
@@ -1923,8 +1955,13 @@ function textSvgPart(
     : ""
   const closeGroup = entering ? "</g>" : ""
 
+  const words = (filter: string) =>
+    `<text${filter} text-anchor="middle" font-family="${font.svgFamily}" font-weight="${font.weight}" font-size="${fontSize}" fill="${color}"${outline}>${spans.join("")}</text>`
+  // Emoji share the words' shadow and take no outline, as on the page.
+  const drawn = emoji.length ? `<g${textFilter}>${words("")}${emoji.join("")}</g>` : words(textFilter)
+
   return `${openGroup}${highlightRect}
-  <text${textFilter} text-anchor="middle" font-family="${font.svgFamily}" font-weight="${font.weight}" font-size="${fontSize}" fill="${color}"${outline}>${spans.join("")}</text>${closeGroup}`
+  ${drawn}${closeGroup}`
 }
 
 /**
@@ -1954,6 +1991,12 @@ function renderTextLayerPng(
   })
     .render()
     .asPng()
+}
+
+/** The export's own measure and pictures, for a social sticker's words with an emoji in them. */
+const SOCIAL_PEN: SocialPen = {
+  measure: (letters, fontSize) => measureAdvance(letters, requireTextFont("inter"), fontSize, 0),
+  emoji: emojiDrawing,
 }
 
 /** A whole drawing with words in it, such as a social sticker, as a PNG. */

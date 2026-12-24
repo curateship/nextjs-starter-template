@@ -41,6 +41,13 @@ export type WalkScanMetrics = {
    * before it existed, which the Music finder says to scan again.
    */
   tone?: number[]
+  /**
+   * How much of the sound sits under 150 cycles a second, 0 to 100, for the
+   * Windy finder: wind in the microphone is rumble down there. Empty when the
+   * file has no sound. Absent on a scan made before it existed, which is made
+   * again by itself.
+   */
+  low?: number[]
 }
 
 /** One frame's own numbers, before they are joined into half seconds. */
@@ -176,6 +183,74 @@ export function createSoundMeter(rate = SCAN_SOUND_RATE) {
     finish() {
       close()
       return loud
+    },
+  }
+}
+
+/** Where the Windy finder's band ends: the rumble Lower wind noise cuts (voice-clean.ts). */
+const LOW_BAND_HZ = 150
+
+/**
+ * Reads the sound as it arrives (16-bit, one channel), one number each half
+ * second: the share of the sound's power under LOW_BAND_HZ, 0 to 100. The
+ * band is cut out by a steep low-pass run twice, so a voice or a tune well
+ * above it counts for nothing.
+ */
+export function createLowMeter(rate = SCAN_SOUND_RATE) {
+  const perStep = Math.round((rate * SCAN_STEP_MS) / 1000)
+  // A second-order Butterworth low-pass, twice over.
+  const w = (2 * Math.PI * LOW_BAND_HZ) / rate
+  const alpha = Math.sin(w) / Math.SQRT2
+  const a0 = 1 + alpha
+  const b0 = (1 - Math.cos(w)) / 2 / a0
+  const b1 = (1 - Math.cos(w)) / a0
+  const a1 = (-2 * Math.cos(w)) / a0
+  const a2 = (1 - alpha) / a0
+  // Each pass keeps its last two inputs and outputs.
+  const passes = [
+    { x1: 0, x2: 0, y1: 0, y2: 0 },
+    { x1: 0, x2: 0, y1: 0, y2: 0 },
+  ]
+  let pending = new Uint8Array(0)
+  let all = 0
+  let under = 0
+  let count = 0
+  const low: number[] = []
+  function close() {
+    if (!count) return
+    low.push(all > 0 ? Math.min(100, Math.round((100 * under) / all)) : 0)
+    all = 0
+    under = 0
+    count = 0
+  }
+  return {
+    push(chunk: Uint8Array) {
+      const joined = new Uint8Array(pending.length + chunk.length)
+      joined.set(pending)
+      joined.set(chunk, pending.length)
+      const view = new DataView(joined.buffer, joined.byteOffset, joined.byteLength)
+      let at = 0
+      for (; at + 1 < joined.length; at += 2) {
+        const sample = view.getInt16(at, true)
+        let value = sample
+        for (const pass of passes) {
+          const out = b0 * value + b1 * pass.x1 + b0 * pass.x2 - a1 * pass.y1 - a2 * pass.y2
+          pass.x2 = pass.x1
+          pass.x1 = value
+          pass.y2 = pass.y1
+          pass.y1 = out
+          value = out
+        }
+        all += sample * sample
+        under += value * value
+        count++
+        if (count >= perStep) close()
+      }
+      pending = joined.slice(at)
+    },
+    finish() {
+      close()
+      return low
     },
   }
 }

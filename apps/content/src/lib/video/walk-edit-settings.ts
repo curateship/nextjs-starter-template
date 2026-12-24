@@ -10,10 +10,12 @@ import { z } from "zod"
  * - **The finders:** what each finder in the editor's Review list looks for.
  *   Each can be switched off. Still has its own number of seconds, from the
  *   walking-tour-edit skill (6), and Music its own shortest stretch (5);
- *   the rest find more or less on Low, Medium and High.
+ *   the rest find more or less on Low, Medium and High. Windy joined on
+ *   23 Dec 2026 (Features/15 Part 1); settings saved before it read it as on,
+ *   at Medium.
  */
 
-export const FINDER_IDS = ["still", "fumble", "loud", "dark", "bright", "shaky", "blurry", "music"] as const
+export const FINDER_IDS = ["still", "fumble", "loud", "dark", "bright", "shaky", "blurry", "music", "windy"] as const
 export type FinderId = (typeof FINDER_IDS)[number]
 
 export const FINDER_LEVELS = ["low", "medium", "high"] as const
@@ -39,6 +41,7 @@ export const FINDERS: Record<FinderId, { label: string; row: string; hint: strin
     row: "Music",
     hint: "Music playing in the footage's own sound, such as a shop or a busker, which can get a video claimed on YouTube. Music on the Music track is never listed.",
   },
+  windy: { label: "Windy", row: "Windy", hint: "Wind rumbling in the microphone, much more than the rest of the walk has." },
 }
 
 export const MIN_STILL_SECONDS = 3

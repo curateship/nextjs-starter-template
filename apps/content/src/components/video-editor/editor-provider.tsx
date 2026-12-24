@@ -159,6 +159,7 @@ export function EditorProvider({
   // The Review list's marks and kept finds (review-marks.ts) save with the timeline.
   const marks = useEditorStoreSelector(store, (snapshot) => snapshot.state.marks)
   const reviewKept = useEditorStoreSelector(store, (snapshot) => snapshot.state.reviewKept)
+  const reviewChoices = useEditorStoreSelector(store, (snapshot) => snapshot.state.reviewChoices)
   // The version this editor's saves are built on. It moves forward with every
   // accepted save; a refusal means somebody else wrote first.
   const versionRef = React.useRef(document.version)
@@ -303,7 +304,7 @@ export function EditorProvider({
   // Auto-save: every edit re-arms the timer. What is sent is the whole
   // timeline, so a later save heals an earlier one that failed.
   React.useEffect(() => {
-    const review = savedReview(marks, reviewKept)
+    const review = savedReview(marks, reviewKept, reviewChoices)
     const snapshot: ProjectTimeline = {
       tracks,
       aspect,
@@ -337,7 +338,7 @@ export function EditorProvider({
     const timer = setTimeout(() => void saveNow(), AUTOSAVE_DEBOUNCE_MS)
 
     return () => clearTimeout(timer)
-  }, [saveNow, store, tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept, locked])
+  }, [saveNow, store, tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept, reviewChoices, locked])
 
   // Work still inside the debounce window when the editor closes — going back
   // to the list, say — is sent on the way out.
