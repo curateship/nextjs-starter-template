@@ -47,6 +47,7 @@ vi.mock("@/server/media/storage", () => ({
 import * as apps from "@/lib/api/dating/apps"
 import * as chats from "@/lib/api/dating/chats"
 import * as dashboard from "@/lib/api/dating/dashboard"
+import * as leads from "@/lib/api/dating/leads"
 import * as ownProfile from "@/lib/api/dating/own-profile"
 import * as page from "@/lib/api/dating/page"
 import * as phone from "@/lib/api/dating/phone"
@@ -79,7 +80,7 @@ const DATE_TABLES = [datingSchema, tinderSchema, phoneSchema].flatMap((module) =
 let client: PGlite
 let db: TestDatabase
 let owner: DatingMember
-let ids: { card: string; match: string; phone: string; picture: string }
+let ids: { card: string; match: string; message: string; phone: string; picture: string }
 /** The two people who may touch none of it. */
 let others: Array<{ who: string; as: DatingMember }>
 
@@ -95,13 +96,14 @@ beforeAll(async () => {
     { who: "another member", as: stranger },
     { who: "the same member on another site", as: elsewhere },
   ]
-  ids = { card: uuid(), match: uuid(), phone: uuid(), picture: uuid() }
+  ids = { card: uuid(), match: uuid(), message: uuid(), phone: uuid(), picture: uuid() }
   await db.insert(phoneSchema.datePhones).values({ id: ids.phone, ...owner, name: "Pixel 8a", keyEncrypted: "paired", timeZone: "UTC", lastSeenAt: T0 })
   const account = await insertAccount(db, { ...owner, phoneId: ids.phone, app: "facebook" })
   await insertAccount(db, owner)
   await db.insert(phoneSchema.datePictures).values({ id: ids.picture, userId: owner.userId, kind: "photo", sha256: "a".repeat(64) })
   await db.insert(tinderSchema.dateProfiles).values({ id: ids.card, ...owner, accountId: account.id, phoneId: ids.phone, name: "Ruth", swipe: "pass", photoIds: [ids.picture], readAt: T0 })
   await db.insert(tinderSchema.dateMatches).values({ id: ids.match, ...owner, accountId: account.id, phoneId: ids.phone, theirName: "Ruth", draft: "Hi", flaggedReason: "scam", dateAcceptedAt: T0 })
+  await db.insert(tinderSchema.dateMessages).values({ id: ids.message, userId: owner.userId, matchId: ids.match, direction: "out", sentBy: "member", text: "Hi", hash: "h", status: "sent", position: 1, createdAt: T0 })
 })
 
 afterAll(async () => {
@@ -153,6 +155,12 @@ const NAMED: Record<string, { call: () => Promise<unknown>; words: string }> = {
   markMovedToText: { call: () => chats.markMovedToText(ids.match, true), words: "That match is gone." },
   markNotOver: { call: () => chats.markNotOver(ids.match), words: "That match is gone." },
   dismissAiDraft: { call: () => chats.dismissAiDraft(ids.match), words: "That match is gone." },
+  saveDateOutcome: { call: () => chats.saveDateOutcome(ids.match, "well"), words: "That match is gone." },
+  writeBriefAgain: { call: () => chats.writeBriefAgain(ids.match), words: "That match is gone." },
+  dropLearned: { call: () => chats.dropLearned(ids.message), words: "That match is gone." },
+  putOffLead: { call: () => leads.putOffLead([{ cardId: ids.card, matchId: ids.match }], true), words: "That card is gone." },
+  setLeadStar: { call: () => leads.setLeadStar([{ cardId: ids.card, matchId: ids.match }], true), words: "That card is gone." },
+  setWrongCall: { call: () => leads.setWrongCall(ids.card, true), words: "That card is gone." },
   saveDatePlan: { call: () => chats.saveDatePlan(ids.match, T0, "Bar Raval"), words: "That match is gone." },
   unpair: { call: () => phone.unpair(ids.phone), words: "That phone does not exist." },
   switchDateInControl: { call: () => phone.switchDateInControl(ids.phone, false), words: "That phone does not exist." },
@@ -177,6 +185,8 @@ const BY_APP: Record<string, () => Promise<unknown>> = {
   saveDatingRulesNow: () => settings.saveDatingRulesNow("tinder", DEFAULT_DATING_RULES),
   makePairCode: () => phone.makePairCode("tinder"),
   resume: () => phone.resume("tinder"),
+  teachAppButton: () => phone.teachAppButton("tinder", "send", 0),
+  forgetAppButton: () => phone.forgetAppButton("tinder", "send"),
   sharePhone: () => phone.sharePhone("tinder", ids.phone),
   applyProfileSuggestion: () => ownProfile.applyProfileSuggestion({ kind: "photos" }),
   undoProfileApply: () => ownProfile.undoProfileApply(),
@@ -187,16 +197,16 @@ const BY_APP: Record<string, () => Promise<unknown>> = {
 /** What takes no id and no app: it can only ever be about the member signed in. */
 const THEIR_OWN = [
   "loadDatingDashboard", "loadGoogleCalendar", "disconnectGoogleCalendar", "askDate", "loadPhoneScreen", "addSampleData", "removeSampleData",
-  "pauseEverything", "loadDatingSettings", "saveDatingYouNow", "saveSpendCapNow",
+  "pauseEverything", "loadDatingSettings", "saveDatingYouNow", "saveSpendCapNow", "loadLearnedMessages", "sayLooked",
 ]
 
 /** What takes a list and skips what is not the member's, rather than refusing, or adds a new app of their own. */
-const CHECKED_BELOW = ["markManyMovedToText", "clearDeadMatchesNow", "addDatingApp", "markDatingMatchSeen"]
+const CHECKED_BELOW = ["markManyMovedToText", "clearDeadMatchesNow", "addDatingApp", "markDatingMatchSeen", "sendDraftsNow"]
 
 describe("whose it is", () => {
   it("has every server function of the dashboard on one of these lists", () => {
     const known = new Set([...Object.keys(NAMED), ...Object.keys(BY_APP), ...THEIR_OWN, ...CHECKED_BELOW])
-    const all = [apps, chats, dashboard, ownProfile, phone, settings].flatMap((module) => Object.entries(module).filter(([, value]) => typeof value === "function").map(([name]) => name))
+    const all = [apps, chats, dashboard, leads, ownProfile, phone, settings].flatMap((module) => Object.entries(module).filter(([, value]) => typeof value === "function").map(([name]) => name))
     expect(all.filter((name) => !known.has(name))).toEqual([])
     expect([...known].filter((name) => !all.includes(name))).toEqual([])
     // The left page's functions take no id at all.
@@ -223,12 +233,13 @@ describe("whose it is", () => {
     expect(await everything()).toBe(before)
   })
 
-  it("skips somebody else's chats in a mass move and a mass unmatch", async () => {
+  it("skips somebody else's chats in a mass move, a mass unmatch and a mass send", async () => {
     const before = await everything()
     for (const { as } of others) {
       Object.assign(here, as)
       expect((await chats.markManyMovedToText([ids.match])).moved).toEqual([])
       expect((await chats.clearDeadMatchesNow([ids.match])).queued).toEqual([])
+      expect(await leads.sendDraftsNow([{ matchId: ids.match, text: "Hi" }])).toMatchObject({ sent: [] })
       await dashboard.markDatingMatchSeen(ids.match).catch(() => undefined)
     }
     expect(await everything()).toBe(before)
@@ -239,7 +250,7 @@ describe("whose it is", () => {
       Object.assign(here, as)
       expect(await dashboard.loadDatingDashboard()).toMatchObject({ siteId: as.workspaceId, apps: [], leads: [], phones: [] })
       expect((await settings.loadDatingSettings()).rules).toEqual({})
-      expect(await phone.loadPhoneScreen()).toEqual({ phones: [], walks: {}, hasSamples: false })
+      expect(await phone.loadPhoneScreen()).toEqual({ phones: [], walks: {}, buttons: {}, stops: {}, hasSamples: false })
     }
   })
 

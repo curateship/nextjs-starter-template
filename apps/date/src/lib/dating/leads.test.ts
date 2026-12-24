@@ -20,7 +20,7 @@ function chat(id: string, patch: Partial<LeadChat> = {}): LeadChat {
     lastMessageAt: null,
     matchedAt: day(2),
     unreadCount: 0,
-    hasDraft: false,
+    draft: "",
     draftSendsItself: false,
     flagged: null,
     messagesFromThem: 0,
@@ -89,10 +89,10 @@ describe("buildLeads", () => {
     const leads = buildLeads(
       [],
       [
-        chat("draft", { hasDraft: true }),
-        chat("automated", { hasDraft: true, draftSendsItself: true }),
-        chat("taken-over", { hasDraft: true, aiOff: true }),
-        chat("question", { flagged: "missing_fact", hasDraft: true }),
+        chat("draft", { draft: "Hi" }),
+        chat("automated", { draft: "Hi", draftSendsItself: true }),
+        chat("taken-over", { draft: "Hi", aiOff: true }),
+        chat("question", { flagged: "missing_fact", draft: "Hi" }),
         chat("flag", { flagged: "asked_if_bot" }),
         chat("over", { flagged: "scam", ended: true }),
       ]
@@ -104,7 +104,7 @@ describe("buildLeads", () => {
 
 describe("one person on two apps", () => {
   const cards = [card("t-ruth", { name: "Ruth", swipe: "like", score: 70, readAt: day(1) }), card("f-ruth", { app: "facebook", name: "Ruth", score: 82, readAt: day(5) }), card("t-zoe", { name: "Zoe" }), card("f-mila", { app: "facebook", name: "Mila" })]
-  const chats = [chat("m-ruth", { profileId: "t-ruth", theirName: "Ruth", lastMessageAt: day(3), lastLine: "Both", messagesFromThem: 2, hasDraft: true })]
+  const chats = [chat("m-ruth", { profileId: "t-ruth", theirName: "Ruth", lastMessageAt: day(3), lastLine: "Both", messagesFromThem: 2, draft: "Hi" })]
   const joined = buildLeads(cards, chats, [["f-ruth", "t-ruth"]])
   const ruth = joined.find((lead) => lead.name === "Ruth")!
 
@@ -148,7 +148,7 @@ describe("shownLeads", () => {
       card("swiped", { swipe: "like", swipedBy: "member", swipedAt: day(3), score: 55 }),
       card("sample", { readAt: day(4), sample: true, score: null }),
     ],
-    [chat("waiting", { matchedAt: day(2), hasDraft: true }), chat("done", { matchedAt: day(5), ended: true }), chat("yes", { matchedAt: day(6), dateAccepted: true })]
+    [chat("waiting", { matchedAt: day(2), draft: "Hi" }), chat("done", { matchedAt: day(5), ended: true }), chat("yes", { matchedAt: day(6), dateAccepted: true })]
   )
   const names = (view: Parameters<typeof shownLeads>[1]) => shownLeads(leads, view).map((lead) => lead.name)
 

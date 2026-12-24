@@ -2,8 +2,8 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { describeBulkResult } from "@/lib/format/bulk-result"
-import { DRAFT_TONES } from "@/lib/dating/options"
-import { askAboutMatches, draftReply, tidyReply, type MatchAnswer } from "@/server/dating/ai"
+import { DATE_OUTCOMES, DRAFT_TONES, type DateOutcome, type DraftTone } from "@/lib/dating/options"
+import { askAboutMatches, draftReply, makeDateBrief, tidyReply, type MatchAnswer } from "@/server/dating/ai"
 import {
   clearDeadMatches,
   deleteFact,
@@ -16,9 +16,11 @@ import {
   setMovedToText,
   setNotOver,
 } from "@/server/dating/chats"
+import { setDateOutcome } from "@/server/dating/dates"
 import { calendarConnection, disconnectCalendar, syncDateEvent, type CalendarConnection } from "@/server/dating/google-calendar"
 import { requestMember } from "@/server/dating/members"
 import { ownMatch } from "@/server/dating/owned"
+import { dropLearnedMessage, learnedMessages, type LearnedMessage } from "@/server/dating/voice"
 import { inWords } from "@/server/dating/words"
 import { db } from "@/server/db"
 import { userGet, userPost } from "@/server/guards"
@@ -33,7 +35,7 @@ import { userGet, userPost } from "@/server/guards"
  * sample never reaches the AI or a phone.
  */
 
-export type { CalendarConnection, MatchAnswer }
+export type { CalendarConnection, LearnedMessage, MatchAnswer }
 
 const SAMPLE_AI_WORDS = "This is a sample conversation, so the AI does not write for it."
 const id = z.string().min(1).max(40)
@@ -47,19 +49,21 @@ async function realMatch(userId: string, matchId: string) {
 
 const redraftFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(matchInput.extend({ tone: z.enum(DRAFT_TONES).nullable(), three: z.boolean() }))
+  .inputValidator(matchInput.extend({ tone: z.enum(DRAFT_TONES).nullable(), three: z.boolean(), shown: z.string().max(1_000).optional() }))
   .handler(async ({ data, context }) =>
     inWords(async () => {
       const match = await realMatch(context.user.id, data.matchId)
       const mode = match.draft && match.draftKind !== "reply" ? match.draftKind : undefined
-      const outcome = await draftReply(match.id, db, new Date(), {}, { notThis: match.draft, anyTurn: true, mode, tone: data.tone, three: data.three })
+      // Of three drafts, the one the member was looking at is the one written again.
+      const notThis = match.draftChoices.find((choice) => choice === data.shown) ?? match.draft
+      const outcome = await draftReply(match.id, db, new Date(), {}, { notThis, anyTurn: true, mode, tone: data.tone, three: data.three })
       if (outcome.status !== "done") throw new Error(outcome.words)
     })
   )
 
-/** Shorter, Funnier or Warmer: the AI writes the draft again in that direction. */
-export function redraftWithTone(matchId: string, tone: (typeof DRAFT_TONES)[number]) {
-  return redraftFn({ data: { matchId, tone, three: false } })
+/** Shorter, Funnier or Warmer: the AI writes the draft shown again in that direction, and it takes the place of every draft waiting. */
+export function redraftWithTone(matchId: string, tone: DraftTone, shown?: string) {
+  return redraftFn({ data: { matchId, tone, three: false, shown } })
 }
 
 /** Show 3: three drafts at once. The first is the draft; the other two are choices to pick from. */
@@ -198,6 +202,64 @@ const planFn = createServerFn({ method: "POST" })
 /** Sets or clears the date's time and place, and brings its Google Calendar event into line. */
 export function saveDatePlan(matchId: string, dateAt: Date | null, place: string) {
   return planFn({ data: { matchId, dateAt: dateAt ? dateAt.toISOString() : null, place } })
+}
+
+const outcomeFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchInput.extend({ outcome: z.enum(DATE_OUTCOMES) }))
+  .handler(async ({ data, context }): Promise<{ googleWords: string }> =>
+    inWords(async () => {
+      const member = await requestMember(context.user.id)
+      await setDateOutcome(member, data.matchId, data.outcome)
+      // Only a date that didn't happen comes out of the calendar. The answer is kept whatever Google says.
+      if (data.outcome !== "missed") return { googleWords: "" }
+      try {
+        await syncDateEvent(member, data.matchId)
+        return { googleWords: "" }
+      } catch (error) {
+        return { googleWords: `Saved in Date, but the event is still in Google Calendar: ${error instanceof Error ? error.message : "Google could not be reached."}` }
+      }
+    })
+  )
+
+/** How a date went: Went well, No spark or Didn't happen. The answer may be changed. */
+export function saveDateOutcome(matchId: string, outcome: DateOutcome) {
+  return outcomeFn({ data: { matchId, outcome } })
+}
+
+const briefFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchInput)
+  .handler(async ({ data, context }) =>
+    inWords(async () => {
+      const match = await realMatch(context.user.id, data.matchId)
+      const outcome = await makeDateBrief(match.id, db, new Date(), {}, true)
+      if (outcome.status !== "done") throw new Error(outcome.words)
+    })
+  )
+
+/** Write it again: the brief before a date, from the whole chat. */
+export function writeBriefAgain(matchId: string) {
+  return briefFn({ data: { matchId } })
+}
+
+const learnedFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .handler(async ({ context }): Promise<LearnedMessage[]> => inWords(async () => learnedMessages(await requestMember(context.user.id))))
+
+/** The ten messages the AI learns the member's voice from now. */
+export function loadLearnedMessages() {
+  return learnedFn()
+}
+
+const dropLearnedFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ messageId: id }))
+  .handler(async ({ data, context }) => inWords(async () => dropLearnedMessage(await requestMember(context.user.id), data.messageId)))
+
+/** Drops one of them for good. The next message takes its place. */
+export function dropLearned(messageId: string) {
+  return dropLearnedFn({ data: { messageId } })
 }
 
 const googleFn = createServerFn({ method: "GET" })

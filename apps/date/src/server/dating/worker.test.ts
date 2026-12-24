@@ -135,7 +135,7 @@ describe("the AI and the swipe loop", () => {
     }
 
     it("gives a seeded card a score, a read and flags, through the usage meter", async () => {
-      await settings({ ageMin: 30, ageMax: 40 })
+      await settings({ ageMin: 25, ageMax: 40 })
       const id = await seededCard()
       answers.push({ ...goodCard, flags: ["photos_filtered"], dealbreakers: ["Smokers"] })
       expect(await scoreCard(id, db, clock, { ask })).toMatchObject({ status: "done" })
@@ -143,11 +143,11 @@ describe("the AI and the swipe loop", () => {
       const [card] = await db.select().from(dateProfiles)
       expect(card.aiScore).toBe(82)
       expect(card.aiRead).toHaveLength(3)
-      expect(card.aiFlags).toEqual(["outside_age_range", "photos_filtered", "dealbreaker"])
+      expect(card.aiFlags).toEqual(["photos_filtered", "dealbreaker"])
       expect(card.aiDealbreakers).toEqual(["Smokers"])
       // The member's own words reach the AI, and the card's.
       expect(asked[0].system).toContain("Someone outdoorsy who reads")
-      expect(asked[0].system).toContain("aged 30 to 40")
+      expect(asked[0].system).toContain("aged 25 to 40")
       expect(asked[0].text).toContain("Bio: Climbing and baking.")
       // One row on the shell's meter, under Date's name: 82 is more than 10 from the like line, so Sonnet's first look is the only one.
       const [usage] = await db.select().from(customShellAiUsageEvents)

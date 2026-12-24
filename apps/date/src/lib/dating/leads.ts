@@ -1,5 +1,5 @@
-import type { CardSource, ChatTrend, DatingApp, MatchFlag, SwipeDecision } from "@/lib/dating/options"
-import { DATING_APPS, isLike } from "@/lib/dating/options"
+import type { CardSource, ChatTrend, DateOutcome, DatingApp, MatchFlag, SwipeDecision } from "@/lib/dating/options"
+import { ASK_AFTER_DATE_MS, DATING_APPS, isLike, MATCHED_SOURCES } from "@/lib/dating/options"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
 
 /**
@@ -14,8 +14,8 @@ import { readOneOf, readSearchText } from "@/lib/nav/list-search"
  * the browser filters and sorts without asking the server again.
  */
 
-/** One status per lead, in the order a lead goes through them. */
-export const LEAD_STATUSES = ["new", "liked", "passed", "matched", "chatting", "date", "over"] as const
+/** One status per lead, in the order a lead goes through them. Dated is a date that went well (Tyler, 24 Dec 2026: "Stays, AI keeps drafting"). */
+export const LEAD_STATUSES = ["new", "liked", "passed", "matched", "chatting", "date", "dated", "over"] as const
 export type LeadStatus = (typeof LEAD_STATUSES)[number]
 
 export const LEAD_STATUS_WORDS: Record<LeadStatus, string> = {
@@ -25,27 +25,30 @@ export const LEAD_STATUS_WORDS: Record<LeadStatus, string> = {
   matched: "Matched",
   chatting: "Chatting",
   date: "Date set",
+  dated: "Dated",
   over: "Over",
 }
 
 /** Why an over lead is over, said in its grey line. */
-export type LeadOverWhy = "ended" | "moved" | "unmatched-them" | "unmatched-you"
+export type LeadOverWhy = "ended" | "moved" | "no-spark" | "unmatched-them" | "unmatched-you"
 
 export const LEAD_OVER_WORDS: Record<LeadOverWhy, string> = {
   ended: "The AI read it as over",
   moved: "Moved to text",
+  "no-spark": "No spark after the date",
   "unmatched-them": "They unmatched",
   "unmatched-you": "You unmatched",
 }
 
 /**
- * What a lead waits on the member for: a draft to send, a flag to look at,
- * the AI's question, or a card the member decides because they met this
- * person on another app and matched or chatted there (part 15 of
+ * What a lead waits on the member for: a flag to look at, the AI's question,
+ * how a date went ("after"), a date's time once they answered his free
+ * evenings ("time"), a draft to send, or a card the member decides because
+ * they met this person on another app and matched or chatted there (part 15 of
  * "facebook/01", "Matched or chatted there means Tyler decides"). The most
  * urgent first, which is the one a joined person's row shows.
  */
-const WAITING_BY_URGENCY = ["flag", "question", "draft", "decide"] as const
+const WAITING_BY_URGENCY = ["flag", "question", "after", "time", "draft", "decide"] as const
 export type LeadWaiting = (typeof WAITING_BY_URGENCY)[number]
 
 /** A person on one app. */
@@ -64,13 +67,20 @@ export type LeadHalf = {
   status: LeadStatus
   overWhy: LeadOverWhy | null
   waiting: LeadWaiting | null
+  /** Later was clicked: the lead waits on nobody until this moment. Null once it has passed. */
+  laterUntil: Date | null
+  starred: boolean
+  /** Later may put it off: it waits on the member and is not flagged as a scam. */
+  canPutOff: boolean
+  /** The AI's draft waiting in the chat, for Send drafts. Empty when there is none, or the chat is over or flagged. */
+  draft: string
   /** The chat's last line, empty for a card with no chat. */
   lastLine: string
   /** When the lead last moved: its newest message, the match, the swipe, or the read. */
   changedAt: Date
   unreadCount: number
   trend: ChatTrend
-  /** They said yes to a date. */
+  /** They said yes to a date, and it did not fall through. */
   dateAccepted: boolean
   dateAt: Date | null
   datePlace: string
@@ -108,6 +118,8 @@ export type LeadCard = {
   source?: CardSource
   /** Met on another app and matched or chatted there: the member likes or passes it. */
   yourCall?: boolean
+  laterUntil?: Date | null
+  starred?: boolean
 }
 
 /** A chat as the dashboard reads it, for `buildLeads`. */
@@ -121,7 +133,8 @@ export type LeadChat = {
   lastMessageAt: Date | null
   matchedAt: Date
   unreadCount: number
-  hasDraft: boolean
+  /** The AI's draft waiting, or empty. */
+  draft: string
   draftSendsItself: boolean
   flagged: MatchFlag | null
   messagesFromThem: number
@@ -133,15 +146,37 @@ export type LeadChat = {
   dateAccepted: boolean
   dateAt: Date | null
   datePlace: string
+  /** How the date went, or null while it is on or not answered for yet. */
+  dateOutcome?: DateOutcome | null
+  /** His free evenings were offered and their answer is the newest message. */
+  eveningsAnswered?: boolean
+  laterUntil?: Date | null
+  starred?: boolean
   trend: ChatTrend
   sample: boolean
 }
 
-function chatStatus(chat: LeadChat): { status: LeadStatus; overWhy: LeadOverWhy | null } {
+/** A date whose time passed three hours ago with no answer yet for how it went. */
+function asksAfterDate(chat: { dateAccepted: boolean; dateOutcome?: DateOutcome | null; dateAt: Date | null }, now: Date): boolean {
+  return chat.dateAccepted && !chat.dateOutcome && chat.dateAt !== null && now.getTime() - chat.dateAt.getTime() >= ASK_AFTER_DATE_MS
+}
+
+/** "How did it go?" for an open chat, as the same rule reads it, though not once either side unmatched. */
+export function asksHowItWent(match: { unmatchedAt: Date | null; dateAcceptedAt: Date | null; dateOutcome: DateOutcome | null; dateAt: Date | null }): boolean {
+  return !match.unmatchedAt && asksAfterDate({ dateAccepted: match.dateAcceptedAt !== null, dateOutcome: match.dateOutcome, dateAt: match.dateAt }, new Date())
+}
+
+/**
+ * A date can happen after the chat moved to text, so what the date came to
+ * is asked before "Moved to text" makes the lead over.
+ */
+function chatStatus(chat: LeadChat, now: Date): { status: LeadStatus; overWhy: LeadOverWhy | null } {
   if (chat.unmatchedBy) return { status: "over", overWhy: chat.unmatchedBy === "them" ? "unmatched-them" : "unmatched-you" }
-  if (chat.movedToText) return { status: "over", overWhy: "moved" }
   if (chat.ended) return { status: "over", overWhy: "ended" }
-  if (chat.dateAccepted) return { status: "date", overWhy: null }
+  if (chat.dateOutcome === "no_spark") return { status: "over", overWhy: "no-spark" }
+  if (chat.dateOutcome === "well") return { status: "dated", overWhy: null }
+  if (chat.movedToText && !asksAfterDate(chat, now)) return { status: "over", overWhy: "moved" }
+  if (chat.dateAccepted && !chat.dateOutcome) return { status: "date", overWhy: null }
   if (chat.messagesFromThem + chat.messagesFromUs > 0) return { status: "chatting", overWhy: null }
   return { status: "matched", overWhy: null }
 }
@@ -151,15 +186,24 @@ function cardStatus(card: LeadCard): LeadStatus {
   return isLike(card.swipe) ? "liked" : "passed"
 }
 
+/** Later, while its time has not come. */
+function putOff(laterUntil: Date | null | undefined, now: Date): Date | null {
+  return laterUntil && laterUntil > now ? laterUntil : null
+}
+
 /**
  * What the chat waits on the member for. A draft the AI sends by itself at its
- * time is not waiting on anybody, and an over chat waits on nothing.
+ * time is not waiting on anybody, and an over chat waits on nothing. Neither
+ * does one put off with Later, unless it is flagged as a scam.
  */
-function chatWaiting(chat: LeadChat, over: boolean): LeadWaiting | null {
+function chatWaiting(chat: LeadChat, over: boolean, now: Date): LeadWaiting | null {
   if (over) return null
+  if (putOff(chat.laterUntil, now) && chat.flagged !== "scam") return null
   if (chat.flagged === "missing_fact") return "question"
   if (chat.flagged) return "flag"
-  if (chat.hasDraft && !chat.draftSendsItself && !chat.aiOff) return "draft"
+  if (asksAfterDate(chat, now)) return "after"
+  if (chat.eveningsAnswered && chat.dateAccepted && !chat.dateOutcome && !chat.dateAt) return "time"
+  if (chat.draft && !chat.draftSendsItself && !chat.aiOff) return "draft"
   return null
 }
 
@@ -168,7 +212,7 @@ function chatWaiting(chat: LeadChat, over: boolean): LeadWaiting | null {
  * card with no chat, then the cards the member said are one person (`pairs`)
  * joined into one row. Newest change first.
  */
-export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: ReadonlyArray<readonly [string, string]> = []): LeadListItem[] {
+export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: ReadonlyArray<readonly [string, string]> = [], now: Date = new Date()): LeadListItem[] {
   const cardsById = new Map(cards.map((card) => [card.id, card]))
   const chatted = new Set<string>()
   const leads: LeadHalf[] = []
@@ -179,7 +223,8 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
     const cardId = chat.profileId && !chatted.has(chat.profileId) ? chat.profileId : null
     const card = cardId ? cardsById.get(cardId) : undefined
     if (cardId) chatted.add(cardId)
-    const { status, overWhy } = chatStatus(chat)
+    const { status, overWhy } = chatStatus(chat, now)
+    const waiting = chatWaiting(chat, status === "over", now)
     leads.push({
       app: chat.app,
       id: cardId ?? chat.id,
@@ -193,12 +238,16 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
       swipedBy: card?.swipedBy ?? null,
       status,
       overWhy,
-      waiting: chatWaiting(chat, status === "over"),
+      waiting,
+      canPutOff: waiting !== null && chat.flagged !== "scam",
+      draft: status === "over" || chat.flagged ? "" : chat.draft,
+      laterUntil: putOff(chat.laterUntil, now),
+      starred: Boolean(chat.starred || card?.starred),
       lastLine: chat.lastLine,
       changedAt: chat.lastMessageAt ?? chat.matchedAt,
       unreadCount: chat.unreadCount,
       trend: chat.trend,
-      dateAccepted: chat.dateAccepted && !chat.unmatchedBy,
+      dateAccepted: chat.dateAccepted && !chat.unmatchedBy && chat.dateOutcome !== "missed",
       dateAt: chat.dateAt,
       datePlace: chat.datePlace,
       sample: chat.sample,
@@ -207,6 +256,7 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
   }
   for (const card of cards) {
     if (chatted.has(card.id)) continue
+    const decides = Boolean(card.yourCall) && card.swipe === "none" && !putOff(card.laterUntil, now)
     leads.push({
       app: card.app,
       id: card.id,
@@ -220,7 +270,11 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
       swipedBy: card.swipedBy,
       status: cardStatus(card),
       overWhy: null,
-      waiting: card.yourCall && card.swipe === "none" ? "decide" : null,
+      waiting: decides ? "decide" : null,
+      canPutOff: decides,
+      draft: "",
+      laterUntil: putOff(card.laterUntil, now),
+      starred: Boolean(card.starred),
       lastLine: "",
       changedAt: card.swipedAt ?? card.readAt,
       unreadCount: 0,
@@ -237,7 +291,7 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
 }
 
 /** The further along of a joined person's halves is their status, so one that ended never hides one still going. */
-const STATUS_BY_PROGRESS = ["date", "chatting", "matched", "liked", "new", "over", "passed"] as const satisfies readonly LeadStatus[]
+const STATUS_BY_PROGRESS = ["date", "dated", "chatting", "matched", "liked", "new", "over", "passed"] as const satisfies readonly LeadStatus[]
 
 function joinPeople(leads: LeadHalf[], pairs: ReadonlyArray<readonly [string, string]>, readAt: (half: LeadHalf) => number): LeadListItem[] {
   // Every card of one person points at the same first card, so three apps join as well as two.
@@ -264,6 +318,7 @@ function joinHalves(halves: LeadHalf[], readAt: (half: LeadHalf) => number): Lea
   const newer = halves.reduce((best, half) => (readAt(half) > readAt(best) ? half : best))
   const chat = halves.find((half) => half.matchId) ?? halves[0]
   const furthest = halves.reduce((best, half) => (STATUS_BY_PROGRESS.indexOf(half.status) < STATUS_BY_PROGRESS.indexOf(best.status) ? half : best))
+  const waiting = WAITING_BY_URGENCY.find((need) => halves.some((half) => half.waiting === need)) ?? null
   const withDate = halves.find((half) => half.dateAccepted && half.dateAt) ?? halves.find((half) => half.dateAccepted)
   return {
     app: chat.app,
@@ -280,7 +335,11 @@ function joinHalves(halves: LeadHalf[], readAt: (half: LeadHalf) => number): Lea
     swipedBy: newer.swipedBy,
     status: furthest.status,
     overWhy: furthest.overWhy,
-    waiting: WAITING_BY_URGENCY.find((need) => halves.some((half) => half.waiting === need)) ?? null,
+    waiting,
+    canPutOff: waiting !== null && halves.every((half) => half.waiting === null || half.canPutOff),
+    draft: chat.draft,
+    laterUntil: waiting ? null : (halves.find((half) => half.laterUntil)?.laterUntil ?? null),
+    starred: halves.some((half) => half.starred),
     lastLine: chat.lastLine,
     changedAt: halves[0].changedAt,
     unreadCount: halves.reduce((sum, half) => sum + half.unreadCount, 0),
@@ -298,12 +357,28 @@ export function leadHalves(lead: LeadListItem): LeadHalf[] {
   return lead.halves.length ? lead.halves : [lead]
 }
 
+export type TickedDraft = { matchId: string; name: string; text: string }
+
+/** Which of the ticked chats have a draft to send, and how many are left out and why. A person on two apps may have one in each chat. */
+export function draftsToSend(ticked: readonly LeadListItem[]): { drafts: TickedDraft[]; skipped: string } {
+  const drafts: TickedDraft[] = []
+  const left = new Map<string, number>()
+  for (const half of ticked.flatMap(leadHalves)) {
+    if (!half.matchId) continue
+    const why = half.sample ? "sample" : half.status === "over" ? "over" : half.waiting === "flag" || half.waiting === "question" ? "flagged" : half.draft ? null : "with no draft waiting"
+    if (why) left.set(why, (left.get(why) ?? 0) + 1)
+    else drafts.push({ matchId: half.matchId, name: half.name, text: half.draft })
+  }
+  return { drafts, skipped: [...left].map(([why, count]) => `${count} ${why === "sample" && count > 1 ? "samples" : why}`).join(", ") }
+}
+
 /**
  * The half still to like or pass, or none. Facebook's weekly surprise match is
- * a match already, and so is a card with a chat, whoever swiped it.
+ * a match already, and so is a card read from a chat or with one, whoever
+ * swiped it.
  */
 export function halfToSwipe(lead: LeadListItem): LeadHalf | undefined {
-  return leadHalves(lead).find((half) => half.profileId !== null && half.matchId === null && half.swipe === "none" && half.source !== "weekly")
+  return leadHalves(lead).find((half) => half.profileId !== null && half.matchId === null && half.swipe === "none" && !(half.source && MATCHED_SOURCES.includes(half.source)))
 }
 
 /** The card the right panel opens: the one still to like or pass, or the newer of the two. */
@@ -360,6 +435,8 @@ export type LeadView = {
   over?: boolean
   /** Sample leads are hidden when this is on. */
   real?: boolean
+  /** Only the leads with a star. */
+  starred?: boolean
   sort?: Exclude<LeadSort, "changed">
   /** Only when it is not the sort's own: newest, highest and A to Z come first. */
   direction?: "asc" | "desc"
@@ -372,7 +449,7 @@ export function defaultLeadDirection(sort: LeadSort): "asc" | "desc" {
 
 /** How many of the Filter's own rows are set, for its button. The app is a tab, so it is not one of them. */
 export function leadFilterCount(view: LeadView): number {
-  return [view.group, view.by, view.score, view.over, view.real].filter((value) => value !== undefined && value !== false).length
+  return [view.group, view.by, view.score, view.starred, view.over, view.real].filter((value) => value !== undefined && value !== false).length
 }
 
 function matchesSearch(lead: LeadListItem, words: string): boolean {
@@ -403,6 +480,7 @@ export function shownLeads(leads: LeadListItem[], view: LeadView): LeadListItem[
     if (view.group && !inGroup(lead, view.group)) return false
     if (view.by && lead.swipedBy !== view.by) return false
     if (view.score !== undefined && (lead.score === null || lead.score < view.score)) return false
+    if (view.starred && !lead.starred) return false
     if (view.real && lead.sample) return false
     if (view.q?.trim() && !matchesSearch(lead, view.q)) return false
     return true
@@ -455,6 +533,7 @@ export function readLeadView(values: Record<string, unknown>): LeadView {
   if ((LEAD_SCORE_FLOORS as readonly number[]).includes(score)) view.score = score
   if (readFlag(values.over)) view.over = true
   if (readFlag(values.real)) view.real = true
+  if (readFlag(values.starred)) view.starred = true
   const sort = readOneOf(values.sort, LEAD_SORTS)
   if (sort && sort !== "changed") view.sort = sort
   const direction = readOneOf(values.direction, ["asc", "desc"] as const)

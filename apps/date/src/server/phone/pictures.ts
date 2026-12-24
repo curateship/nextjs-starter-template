@@ -42,7 +42,11 @@ export async function keepPicture(
 ): Promise<string> {
   const sha = sha256Hex(jpeg)
   const existing = await findBySha(userId, sha, db)
-  if (existing) return existing
+  if (existing) {
+    // A step's screenshot that a record now shows stays with the record, not for a week.
+    if (kind !== "step") await db.update(datePictures).set({ kind }).where(and(eq(datePictures.id, existing), eq(datePictures.kind, "step")))
+    return existing
+  }
 
   const meta = await sharp(jpeg).metadata()
   const key = objectKey(userId, sha)

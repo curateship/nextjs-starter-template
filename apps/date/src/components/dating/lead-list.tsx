@@ -1,5 +1,17 @@
 import * as React from "react"
-import { KeyRoundIcon, Loader2Icon, MessageSquareShareIcon, PlayIcon, PlusIcon, RefreshCwIcon, SquareIcon, TriangleAlertIcon, UserRoundXIcon } from "lucide-react"
+import {
+  ClockIcon,
+  KeyRoundIcon,
+  Loader2Icon,
+  MessageSquareShareIcon,
+  PlayIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SquareIcon,
+  StarIcon,
+  TriangleAlertIcon,
+  UserRoundXIcon,
+} from "lucide-react"
 
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { CrmGroupRow, CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
@@ -46,7 +58,7 @@ import { DatesMonth, DatesSplit } from "./dates-month"
 import { LeadAvatar } from "./lead-avatar"
 import { NeedsBadge, StatusPill } from "./lead-status"
 import { appList, appNames, phoneOf } from "./phone-apps"
-import { dateDayWords, nameAndAge, whenWords } from "./words"
+import { comingWords, dateDayWords, nameAndAge, whenWords } from "./words"
 
 /** The member's own saved views on this site, one set for every app. A view keeps its app's tab. */
 function viewsHere(siteId: string): SavedViewsScreen {
@@ -61,7 +73,10 @@ function viewsHere(siteId: string): SavedViewsScreen {
 const ANY = "any"
 
 /** What a row's right-click can ask of the dashboard. */
-export type LeadRowAction = "read-chat" | "moved" | "back" | "unmatch"
+export type LeadRowAction = "later" | "bring-back" | "read-chat" | "moved" | "back" | "unmatch"
+
+/** Every row of Filter let go, for its Clear and for opening a saved view. */
+const NO_FILTERS = { group: undefined, by: undefined, score: undefined, starred: undefined, over: undefined, real: undefined }
 
 /**
  * The headings the list folds under (part 4 of task
@@ -89,18 +104,21 @@ function headingOf(lead: LeadListItem): LeadGroup {
  *   shut right panel.
  * - **Start swiping** starts the app whose tab shows. On All with two apps it
  *   drops a small menu to pick one, and while any app swipes it is Stop
- *   swiping, which stops whatever runs.
+ *   swiping, which stops whatever runs. It stays Stop swiping while an app
+ *   that ran out of likes is due to swipe again by itself, so that can be
+ *   called off.
  * - **Rows** fold under status headings with counts (Over starts folded), or
  *   run as one list once a column is sorted; a third click on that column
  *   lets the sort go and the headings come back. Each is the lead's photo,
- *   name and line, its status, its app, what it needs from the member, its
+ *   name (with a small star when it is starred) and line, its status, its app, what it needs from the member, its
  *   score, who swiped and the last change; the columns drop out as the panel
  *   narrows. The app shows on All only, since an app's own tab says it, and
  *   leads the grey line while its column has no room.
  *   There is no cog column: a click on the row is the only way in, and the
  *   cog only did the same (task "features/08-dashboard-polish", part 14).
- * - **Right-click** a row: Mass select, Read the chat again, Moved to text,
- *   then Unmatch in red (part 9). Cards are never swiped together, because
+ * - **Right-click** a row: Mass select, Later on a lead that waits on the
+ *   member (Bring back now once it is put off), Read the chat again, Moved to
+ *   text, then Unmatch in red (part 9). Cards are never swiped together, because
  *   the app swipes only the card on the phone's screen.
  * - A lead is read as the pointer heads for its row, so it opens at once
  *   (part 7).
@@ -123,6 +141,7 @@ export function LeadList({
   onOpenPicture,
   onMovedToText,
   onClearDead,
+  onSendDrafts,
   onRowAction,
   onStart,
   onStop,
@@ -155,6 +174,8 @@ export function LeadList({
   /** Resolves true once the ticked chats moved. */
   onMovedToText: (matchIds: string[]) => Promise<boolean>
   onClearDead: (ticked: LeadListItem[]) => void
+  /** Send drafts on the ticked chats: opens the window that lists them. */
+  onSendDrafts: (ticked: LeadListItem[]) => void
   onRowAction: (action: LeadRowAction, lead: LeadListItem) => void
   onStart: (app: DatingApp) => void
   /** Stop: one app, or on All whatever is running. */
@@ -278,11 +299,16 @@ export function LeadList({
     { key: "changed", label: "Last change", column: "meta", className: "hidden text-right @4xl/list:table-cell" },
   ]
 
-  const running = appsHere.some((item) => item.running)
+  const running = appsHere.some((item) => item.running || item.swipesAgain)
   // On the chat that moved last. For a person on two apps each row names the app it acts on.
   const rowMenuItems = (lead: LeadListItem): RowMenuItem[] => {
+    const later: RowMenuItem[] = lead.canPutOff
+      ? [{ label: "Later", icon: <ClockIcon className="size-4" />, onSelect: () => onRowAction("later", lead) }]
+      : lead.laterUntil
+        ? [{ label: "Bring back now", icon: <ClockIcon className="size-4" />, onSelect: () => onRowAction("bring-back", lead) }]
+        : []
     const chat = leadHalves(lead).find((half) => half.matchId !== null && half.matchId === lead.matchId)
-    if (!chat || chat.overWhy === "unmatched-them" || chat.overWhy === "unmatched-you") return []
+    if (!chat || chat.overWhy === "unmatched-them" || chat.overWhy === "unmatched-you") return later
     const moved = chat.overWhy === "moved"
     const appName = DATING_APP_WORDS[chat.app].name
     const on = lead.halves.length ? ` on ${appName}` : ""
@@ -292,8 +318,9 @@ export function LeadList({
       onSelect: () => onRowAction(moved ? "back" : "moved", lead),
     }
     // A sample has no phone to read its chat or unmatch it, and a menu row has no room to say so.
-    if (lead.sample) return [movedRow]
+    if (lead.sample) return [...later, movedRow]
     return [
+      ...later,
       { label: `Read the chat again${on}`, icon: <RefreshCwIcon className="size-4" />, onSelect: () => onRowAction("read-chat", lead) },
       movedRow,
       { label: `Unmatch${on}`, icon: <UserRoundXIcon className="size-4" />, destructive: true, onSelect: () => onRowAction("unmatch", lead) },
@@ -319,6 +346,7 @@ export function LeadList({
               <span data-row-name="" className={cn("line-clamp-1 min-w-0 break-all", lead.unreadCount ? "font-semibold" : "font-medium")}>
                 {nameAndAge(lead.name, lead.age)}
               </span>
+              {lead.starred ? <StarIcon role="img" aria-label="Starred" className="size-3.5 shrink-0 fill-amber-400 text-amber-500" /> : null}
               {lead.unreadCount ? (
                 <span className="size-1.5 shrink-0 rounded-full bg-foreground" role="img" aria-label={`${lead.unreadCount} unread`} />
               ) : null}
@@ -419,6 +447,14 @@ export function LeadList({
                     <SelectedMenuRow
                       onClick={() => {
                         menu.close()
+                        onSendDrafts(tickedChats)
+                      }}
+                    >
+                      Send drafts
+                    </SelectedMenuRow>
+                    <SelectedMenuRow
+                      onClick={() => {
+                        menu.close()
                         onClearDead(tickedChats)
                       }}
                     >
@@ -440,7 +476,7 @@ export function LeadList({
             count={leadFilterCount(filters)}
             open={filterOpen}
             onOpenChange={setFilterOpen}
-            onClear={() => onView({ group: undefined, by: undefined, score: undefined, over: undefined, real: undefined })}
+            onClear={() => onView(NO_FILTERS)}
             save={
               <Button
                 type="button"
@@ -486,7 +522,7 @@ export function LeadList({
             filters={currentView}
             onOpen={(saved) => {
               const next = readLeadView(saved.filters)
-              onView({ app: undefined, q: undefined, group: undefined, by: undefined, score: undefined, over: undefined, real: undefined, sort: undefined, direction: undefined, ...next, tab: view.tab })
+              onView({ app: undefined, q: undefined, ...NO_FILTERS, sort: undefined, direction: undefined, ...next, tab: view.tab })
             }}
             editFields={editViewFields}
             saveButton={false}
@@ -505,7 +541,10 @@ export function LeadList({
           <div key={app} role="alert" className="flex flex-wrap items-center gap-2 border-b bg-destructive/10 px-4 py-2 text-sm">
             <TriangleAlertIcon className="size-4 shrink-0 text-destructive" aria-hidden />
             <span className="min-w-0 flex-1">
-              <span className="font-medium">{why}.</span> Nothing runs on {appName} until you sort it out on the phone and click Resume.
+              <span className="font-medium">{why}.</span>{" "}
+              {stopped.lookAgainAt
+                ? `Date looks at ${appName} again by itself ${comingWords(stopped.lookAgainAt)}. Resume looks now.`
+                : `Nothing runs on ${appName} until you sort it out on the phone and click Resume.`}
             </span>
             {pictureId ? (
               <Button type="button" variant="ghost" size="sm" onClick={() => onOpenPicture({ id: pictureId, title: `What ${appName} showed`, description: why })}>
@@ -639,7 +678,7 @@ function EmptyWords({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => onView({ q: undefined, group: undefined, by: undefined, score: undefined, over: undefined, real: undefined })}
+          onClick={() => onView({ q: undefined, ...NO_FILTERS })}
         >
           Clear filters
         </Button>
@@ -659,7 +698,7 @@ function EmptyWords({
   )
 }
 
-/** Filter's rows, also Edit view's: status, who swiped, the lowest score, Show over and No samples. */
+/** Filter's rows, also Edit view's: status, who swiped, the lowest score, Starred, Show over and No samples. */
 function LeadFilterRows({ idPrefix, view, onChange }: { idPrefix: string; view: LeadView; onChange: (patch: Record<string, string | number | boolean | undefined>) => void }) {
   return (
     <>
@@ -704,6 +743,9 @@ function LeadFilterRows({ idPrefix, view, onChange }: { idPrefix: string; view: 
             ))}
           </SelectContent>
         </Select>
+      </FilterRow>
+      <FilterRow id={`${idPrefix}-starred`} label="Starred">
+        <Switch className="justify-self-start" id={`${idPrefix}-starred`} checked={Boolean(view.starred)} onCheckedChange={(on) => onChange({ starred: on || undefined })} />
       </FilterRow>
       <FilterRow id={`${idPrefix}-over`} label="Show over">
         <Switch className="justify-self-start" id={`${idPrefix}-over`} checked={Boolean(view.over)} onCheckedChange={(on) => onChange({ over: on || undefined })} />

@@ -26,6 +26,7 @@ import { SideRows, type SideRow } from "@/components/shared/notes/side-rows"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
+import type { SinceLooked } from "@/lib/api/dating/leads"
 import { blockIsForApps, DATING_BLOCK_NODES, DATING_SECTIONS_NODE, type DatingSections } from "@/lib/dating/dating-page"
 import { LEAD_GROUP_WORDS, LEAD_TAB_WORDS, LEAD_TABS, leadGroupCounts, leadHalves, type LeadGroup, type LeadTab } from "@/lib/dating/leads"
 import { DATING_APP_WORDS, pausedWords, SECOND_LOOK_POINTS, stopReasonWords, type DatingApp, type PauseOf } from "@/lib/dating/options"
@@ -34,7 +35,7 @@ import { orderSections } from "@/lib/layout/styling-values"
 import { AppMark } from "./apps"
 import { appsOnPhone, appsToAdd, type AppOnDashboard } from "./phone-apps"
 import { LEAD_DOT, needsWords } from "./lead-status-style"
-import { whenWords } from "./words"
+import { newsWords, whenWords } from "./words"
 
 /**
  * The Dating dashboard's own "/" blocks on its left page (task
@@ -44,7 +45,7 @@ import { whenWords } from "./words"
  * always every app's together, whichever app's tab the list is on.
  *
  * - **Dashboards**, fixed: Overview, Leads, Matches and Dates, each with its count.
- * - **Needs you**: every lead waiting on the member, each opening that lead.
+ * - **Needs you**: what came while the member was away, then every lead waiting on them, each opening that lead.
  * - **Phone**: one line per paired phone, opening the Phone panel.
  * - **Apps**: every app set up, each narrowing the list to its leads, with its Pause and Delete.
  * - **Leads**: the groups, each narrowing the list in place.
@@ -70,13 +71,15 @@ export type DatingBlocks = {
   onPickApp: (app: DatingApp) => void
   onAddApp: () => void
   onDeleteApp: (app: DatingApp) => void
-  /** Pause and Resume, of one app or of everything. */
+  /** Pause and Resume, of one app or of everything. Pause asks until when first. */
   onPause: (what: PauseOf, paused: boolean) => void
   /** What the right panel shows: a lead's id, `phone` or `me`. */
   openId: string | undefined
   onOpen: (id: string) => void
   busy: string | null
   onSecondLookLike: (cardId: string) => void
+  /** What came while the member was away, or null. */
+  news: SinceLooked | null
 }
 
 const DatingBlocksContext = React.createContext<DatingBlocks | null>(null)
@@ -93,7 +96,7 @@ function Elsewhere() {
 }
 
 /** The groups the Leads block lists, in the order a lead needs the member. */
-const GROUPS: LeadGroup[] = ["waiting", "new", "liked", "matched", "chatting", "date"]
+const GROUPS: LeadGroup[] = ["waiting", "new", "liked", "matched", "chatting", "date", "dated"]
 
 /**
  * The fixed Dashboards block: Overview, Leads, Matches and Dates (task
@@ -151,7 +154,9 @@ export function DatingSectionsBlock() {
  * Needs you: every lead waiting on the member (part 3), the same rule as the
  * list's Waiting on you, because the list's Needs column only shows once the
  * middle is wide. With two apps set up each row starts with its app's mark.
- * Five, then "Show all".
+ * Five, then "Show all". After 30 minutes away, one line above them says what
+ * came since (part 26 of "features/10"): his rule is no notices anywhere, so
+ * the dashboard is where news arrives. It is gone on the next visit.
  */
 export function NeedsYouBlock() {
   const blocks = useDatingBlocks()
@@ -179,7 +184,12 @@ export function NeedsYouBlock() {
       onPress: () => blocks.onOpen(lead.id),
     }
   })
-  return <SideRows rows={rows} empty="Nobody is waiting on you." />
+  return (
+    <>
+      {blocks.news ? <p className="px-4 pt-2 text-xs leading-relaxed text-muted-foreground">{newsWords(blocks.news)}</p> : null}
+      <SideRows rows={rows} empty="Nobody is waiting on you." />
+    </>
+  )
 }
 
 /** A phone's one line: here or away, the app swiping on it, or the screen that stopped one. */
@@ -196,11 +206,14 @@ function phoneLine(data: DatingDashboard, phone: DatingDashboard["phones"][numbe
 /** What is paused, in words, with its own Resume: everything, or each app paused by itself. */
 function PausedLines({ blocks }: { blocks: DatingBlocks }) {
   const { data } = blocks
-  const paused: PauseOf[] = data.everythingPaused ? ["everything"] : data.apps.filter((app) => app.paused).map((app) => app.app)
-  return paused.map((what) => (
-    <div key={what} className="flex items-center gap-2 px-2.5 py-1 text-sm">
-      <span className="min-w-0 flex-1 text-muted-foreground">{pausedWords(what)}</span>
-      <Button type="button" variant="outline" size="sm" disabled={blocks.busy === `pause:${what}`} onClick={() => blocks.onPause(what, false)}>
+  const paused: Array<{ what: PauseOf; until: string }> = data.everythingPaused
+    ? [{ what: "everything", until: data.everythingPausedUntil }]
+    : data.apps.filter((app) => app.paused).map((app) => ({ what: app.app, until: app.pausedUntil }))
+  return paused.map(({ what, until }) => (
+    // The button drops under the words in a narrow panel, where beside them it left room for one letter a line.
+    <div key={what} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1 text-sm">
+      <span className="min-w-0 grow basis-32 text-muted-foreground">{pausedWords(what, until)}</span>
+      <Button type="button" variant="outline" size="xs" disabled={blocks.busy === `pause:${what}`} onClick={() => blocks.onPause(what, false)}>
         {blocks.busy === `pause:${what}` ? <Loader2Icon className="animate-spin" /> : <RotateCcwIcon />}
         {what === "everything" ? "Resume everything" : "Resume"}
       </Button>

@@ -72,6 +72,7 @@ const CARDS: SampleCard[] = [
   { name: "Elle", age: 24, distance: "9 kilometres away", bio: "Here for a good time. Swipe right if you have a boat.", job: "", school: "", livesIn: "Toronto", interests: ["Boats", "Parties"], lookingFor: "Short-term fun", score: 18, read: ["Wants something casual.", "Little in common with what you wrote.", "Photos look heavily edited."], flags: ["photos_generated"], swipe: "pass", verified: false },
   { name: "Noor", age: 29, distance: "3 kilometres away", bio: "Bouldering most evenings. Ask me about my worst fall.", job: "Data analyst", school: "York University", livesIn: "Toronto", interests: ["Bouldering", "Podcasts", "Ramen"], lookingFor: "Long-term partner", score: 84, read: ["Boulders most evenings.", "Shares your love of the outdoors.", "Funny, easy opener in her bio."], flags: [], swipe: "like", verified: true },
   { name: "Ruth", age: 30, distance: "7 kilometres away", bio: "Gardener, reader of very long novels, maker of very short jokes.", job: "Librarian", school: "", livesIn: "Toronto", interests: ["Gardening", "Reading"], lookingFor: "Long-term partner", score: 77, read: ["A librarian who gardens.", "Reads long novels, jokes short.", "Wants something long-term."], flags: [], swipe: "like", verified: false },
+  { name: "Nina", age: 31, distance: "4 kilometres away", bio: "Ceramics on Tuesdays, burnt pancakes on Sundays.", job: "Speech therapist", school: "", livesIn: "Toronto", interests: ["Ceramics", "Brunch", "Skating"], lookingFor: "Long-term partner", score: 83, read: ["Makes ceramics and laughs at herself.", "Skates in winter, which fits you.", "Lives close by."], flags: [], swipe: "like", verified: true },
 ]
 
 type SampleChat = {
@@ -176,6 +177,21 @@ const CHATS: SampleChat[] = [
       place: "Snakes & Lattes, Bloor St",
       brief: ["Her sourdough starter is called Gerald", "She'll teach you Cascadia", "Learning Japanese"],
     },
+  },
+  {
+    // A date that was last night, so Date asks how it went.
+    name: "Nina",
+    messages: [
+      ["out", "How burnt are we talking, on the pancakes?"],
+      ["in", "The smoke alarm knows my name"],
+      ["out", "Then I'm cooking. Or we skip that and get a drink?"],
+      ["in", "Drink. Friday works, somewhere with no smoke alarm"],
+      ["out", "Friday it is, Paris Paris at 7"],
+      ["in", "See you there!"],
+    ],
+    proposed: true,
+    facts: ["Makes ceramics on Tuesdays", "Burns pancakes"],
+    accepted: { line: "Drink. Friday works, somewhere with no smoke alarm", number: "", inDays: -1, place: "Paris Paris, Dundas St", brief: ["Makes ceramics on Tuesdays", "Burnt her pancakes again", "Speech therapist"] },
   },
   {
     // A chat the AI read as over.

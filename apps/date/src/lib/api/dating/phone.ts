@@ -2,11 +2,13 @@ import { createServerFn } from "@tanstack/react-start"
 import { and, asc, desc, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 
-import { DATING_APPS, type DatingApp } from "@/lib/dating/options"
+import { APP_BUTTONS, DATING_APPS, noPhoneWords, type AppButton, type DatingApp } from "@/lib/dating/options"
 import { listAccounts, ownApp } from "@/server/dating/accounts"
+import { appButtons, forgetButton, teachButton, type AppButtons } from "@/server/dating/buttons"
 import { memberIsOwner, requestMember } from "@/server/dating/members"
 import { addSamplesToApps, removeSamples } from "@/server/dating/samples"
 import { readDatingRules, scheduleClash } from "@/server/dating/settings"
+import { stopsThisWeek, type StopView } from "@/server/dating/stops"
 import { inWords } from "@/server/dating/words"
 import { db } from "@/server/db"
 import { userGet, userPost } from "@/server/guards"
@@ -23,7 +25,7 @@ import {
   type PhoneView,
 } from "@/server/phone/link"
 import { closeScreen, watchScreen, type ScreenFrame } from "@/server/phone/screens"
-import { resumeApp } from "@/server/tinder/jobs"
+import { appScreens, checkButtons, resumeApp } from "@/server/tinder/jobs"
 import { datePhones } from "@/server/phone/schema"
 import { dateProfiles, dateWalks } from "@/server/tinder/schema"
 
@@ -35,7 +37,7 @@ import { dateProfiles, dateWalks } from "@/server/tinder/schema"
  * told which app they are for.
  */
 
-export type { PhoneActionView, PhoneView, ScreenFrame }
+export type { AppButtons, PhoneActionView, PhoneView, ScreenFrame, StopView }
 
 export type PhoneWalkView = {
   id: string
@@ -52,6 +54,10 @@ export type PhoneScreenData = {
   phones: Array<{ phone: PhoneView; actions: PhoneActionView[] }>
   /** Each app's last twenty walks. */
   walks: Partial<Record<DatingApp, PhoneWalkView[]>>
+  /** Each app's missing buttons, on the screen they were looked for on, and the ones the member taught. */
+  buttons: Partial<Record<DatingApp, AppButtons>>
+  /** Each app's stops of the last seven days, newest first. */
+  stops: Partial<Record<DatingApp, StopView[]>>
   hasSamples: boolean
 }
 
@@ -65,7 +71,7 @@ const loadPhoneScreenFn = createServerFn({ method: "GET" })
       const member = await requestMember(context.user.id)
       const accounts = await listAccounts(member)
       const phoneIds = accounts.flatMap((account) => account.phoneId ?? [])
-      const [phones, walks, sample] = await Promise.all([
+      const [phones, walks, buttons, stops, sample] = await Promise.all([
         db
           .select()
           .from(datePhones)
@@ -90,6 +96,8 @@ const loadPhoneScreenFn = createServerFn({ method: "GET" })
               .limit(20),
           ])
         ),
+        Promise.all(accounts.map(async (account) => [account.app, await appButtons(account.id, appScreens(account.app))])),
+        stopsThisWeek(accounts.map((account) => account.id)),
         db
           .select({ id: dateProfiles.id })
           .from(dateProfiles)
@@ -99,6 +107,8 @@ const loadPhoneScreenFn = createServerFn({ method: "GET" })
       return {
         phones: await Promise.all(phones.map(async (row) => ({ phone: phoneView(row), actions: await phoneActions(member.userId, row.id) }))),
         walks: Object.fromEntries(walks),
+        buttons: Object.fromEntries(buttons),
+        stops: Object.fromEntries(accounts.map((account) => [account.app, stops.get(account.id) ?? []])),
         hasSamples: sample.length > 0,
       }
     })
@@ -148,6 +158,36 @@ const resumeFn = createServerFn({ method: "POST" })
 /** Resume after a screen stopped an app: clears its stop and has the phone look at it again at once. */
 export function resume(app: DatingApp) {
   return resumeFn({ data: { app } })
+}
+
+const teachFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(appInput.extend({ button: z.enum(APP_BUTTONS), box: z.number().int().min(0).max(1_000) }))
+  .handler(async ({ data, context }) =>
+    inWords(async () => {
+      const account = await ownApp(await requestMember(context.user.id), data.app)
+      if (!account.phoneId) throw new Error(noPhoneWords(account.app))
+      const { stillMissing } = await teachButton(account.id, data.button, data.box)
+      // Every button is looked for again before anything swipes or sends, once the last missing one is taught.
+      if (stillMissing) return
+      if (account.stoppedReason === "app_changed") await resumeApp(account)
+      else await checkButtons(account, await ownPhone(account, account.phoneId), "member")
+    })
+  )
+
+/** Use a box on the picture as one of an app's buttons, by its place in the list that came with the picture. */
+export function teachAppButton(app: DatingApp, button: AppButton, box: number) {
+  return teachFn({ data: { app, button, box } })
+}
+
+const forgetFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(appInput.extend({ button: z.enum(APP_BUTTONS) }))
+  .handler(async ({ data, context }) => inWords(async () => forgetButton((await ownApp(await requestMember(context.user.id), data.app)).id, data.button)))
+
+/** Forget what was taught for one of an app's buttons. */
+export function forgetAppButton(app: DatingApp, button: AppButton) {
+  return forgetFn({ data: { app, button } })
 }
 
 const shareFn = createServerFn({ method: "POST" })

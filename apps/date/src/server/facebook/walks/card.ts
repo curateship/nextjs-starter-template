@@ -6,7 +6,7 @@ import { sha256Hex } from "@/server/phone/signing"
 import { findNode, isVisible, nodeWords, type ScreenNode, type ScreenRead } from "@/server/tinder/screen"
 import { NAME_AGE_LINE } from "@/server/tinder/screen-words"
 import { dateProfiles } from "@/server/tinder/schema"
-import { recordMatchFromCard, recordSwipe, saveCard } from "@/server/tinder/store"
+import { recordMatchFromCard, recordSwipe, saveCard, type CardRecord } from "@/server/tinder/store"
 import { WalkError, type Seen, type WalkContext, type WalkKit } from "@/server/tinder/walks/kit"
 import { parseProfileLines } from "@/server/tinder/walks/parse"
 
@@ -58,6 +58,10 @@ function profileLines(screen: ScreenRead, buttonsTop: number): string[] {
     .filter((line) => !chrome(line))
 }
 
+function saysVerified(screen: ScreenRead): boolean {
+  return screen.nodes.some((node) => isVisible(node, screen) && /^(photo )?verified$/i.test(node.desc.trim()))
+}
+
 /** The profile's top, or null when no name line or no Like and Pass are on screen. */
 function readFacebookFace(screen: ScreenRead): Face | null {
   const like = findNode(screen, FACEBOOK_WORDS.like)
@@ -71,7 +75,7 @@ function readFacebookFace(screen: ScreenRead): Face | null {
     name: found[1].trim(),
     age: Number(found[2]),
     distance: lines.find((line) => FACEBOOK_DISTANCE_LINE.test(line)) ?? "",
-    verified: screen.nodes.some((node) => isVisible(node, screen) && /^(photo )?verified$/i.test(node.desc.trim())),
+    verified: saysVerified(screen),
     like,
     pass,
   }
@@ -141,29 +145,15 @@ async function toTop(kit: WalkKit, seen: Seen): Promise<Seen> {
   return current
 }
 
-/**
- * Reads the profile on screen to its end and saves it as a card, then
- * leaves the phone at its top. A weekly match's or a Likes you person's
- * extras come in `extra`.
- */
-async function readProfileHere(
-  ctx: WalkContext,
-  kit: WalkKit,
-  start: Seen,
-  extra: { source: CardSource; theirComment?: string; theirCommentOn?: string }
-): Promise<{ profileId: string; name: string; age: number | null; photos: number; instagram: number }> {
-  const face = readFacebookFace(start.screen)
-  if (!face) throw new WalkError("No profile was in front on Facebook Dating.", start.shot)
-  const buttonsTop = Math.min(face.like.bounds[1], face.pass.bounds[1])
+/** Everything on the profile on screen, from here to its end: its lines, its photos and its Instagram pictures, each once. */
+async function readToEnd(kit: WalkKit, start: Seen, bottom: number): Promise<{ lines: string[]; photos: Buffer[]; instagram: Buffer[]; seen: Seen }> {
   const lines: string[] = []
-  const seenLines = new Set<string>()
   const photos: Buffer[] = []
   const instagram: Buffer[] = []
   const collect = async (seen: Seen) => {
     let added = 0
-    for (const line of profileLines(seen.screen, buttonsTop)) {
-      if (seenLines.has(line)) continue
-      seenLines.add(line)
+    for (const line of profileLines(seen.screen, bottom)) {
+      if (lines.includes(line)) continue
       lines.push(line)
       added += 1
     }
@@ -178,41 +168,77 @@ async function readProfileHere(
     seen = await kit.scroll(seen, "up", 600)
     if (!(await collect(seen))) break
   }
-  const top = readFacebookFace((await toTop(kit, seen)).screen)
+  return { lines, photos, instagram, seen }
+}
+
+/** The card a profile's lines and pictures make, with its pictures kept. */
+async function cardRecord(
+  ctx: WalkContext,
+  face: Pick<Face, "name" | "age" | "distance" | "verified">,
+  read: { lines: string[]; photos: Buffer[]; instagram: Buffer[] }
+): Promise<CardRecord> {
+  const nameLine = read.lines.find((line) => NAME_AGE_LINE.test(line)) ?? ""
+  const rest = read.lines.filter((line) => line !== nameLine && line !== face.distance)
+  const photoIds: string[] = []
+  for (const photo of read.photos) photoIds.push(await keepPicture(ctx.phone.userId, photo, "photo", ctx.db, ctx.now()))
+  const instagramPhotoIds: string[] = []
+  for (const picture of read.instagram) instagramPhotoIds.push(await keepPicture(ctx.phone.userId, picture, "photo", ctx.db, ctx.now()))
+  const first = read.photos[0] ?? null
+  return {
+    name: face.name,
+    age: face.age,
+    distance: face.distance,
+    verified: face.verified,
+    ...parseProfileLines([], rest, { headings: FACEBOOK_SECTION_HEADINGS, chrome: FACEBOOK_CHROME_LINES, distance: FACEBOOK_DISTANCE_LINE }),
+    texts: Array.from(new Set([face.distance, ...rest].filter(Boolean))),
+    photoIds,
+    firstPhotoSha: first ? sha256Hex(first) : "",
+    faceHash: first ? await averageHash(first) : "",
+    ...mutualsOf(rest),
+    instagramPhotoIds,
+  }
+}
+
+/**
+ * A match's profile, opened from their chat (part 15 of "features/10"): the
+ * same long page as a suggested profile, with no Like or Pass under it.
+ */
+export async function readOpenFacebookProfile(ctx: WalkContext, kit: WalkKit, start: Seen, theirName: string): Promise<CardRecord> {
+  const read = await readToEnd(kit, start, Math.round(start.screen.screenHeight * 0.96))
+  const age = NAME_AGE_LINE.exec(read.lines.find((line) => NAME_AGE_LINE.test(line)) ?? "")
+  return cardRecord(
+    ctx,
+    { name: theirName, age: age ? Number(age[2]) : null, distance: read.lines.find((line) => FACEBOOK_DISTANCE_LINE.test(line)) ?? "", verified: saysVerified(start.screen) },
+    read
+  )
+}
+
+/**
+ * Reads the profile on screen to its end and saves it as a card, then
+ * leaves the phone at its top. A weekly match's or a Likes you person's
+ * extras come in `extra`.
+ */
+async function readProfileHere(
+  ctx: WalkContext,
+  kit: WalkKit,
+  start: Seen,
+  extra: { source: CardSource; theirComment?: string; theirCommentOn?: string }
+): Promise<{ profileId: string; name: string; age: number | null; photos: number; instagram: number }> {
+  const face = readFacebookFace(start.screen)
+  if (!face) throw new WalkError("No profile was in front on Facebook Dating.", start.shot)
+  const read = await readToEnd(kit, start, Math.min(face.like.bounds[1], face.pass.bounds[1]))
+  const top = readFacebookFace((await toTop(kit, read.seen)).screen)
   if (top && top.name.toLowerCase() !== face.name.toLowerCase()) {
     throw new WalkError(`The profile changed to ${top.name} while ${face.name} was being read. Nothing was saved or swiped.`, kit.lastSeen?.shot)
   }
 
-  const nameLine = lines.find((line) => NAME_AGE_LINE.test(line)) ?? ""
-  const rest = lines.filter((line) => line !== nameLine && line !== face.distance)
-  const parsed = parseProfileLines([], rest, { headings: FACEBOOK_SECTION_HEADINGS, chrome: FACEBOOK_CHROME_LINES, distance: FACEBOOK_DISTANCE_LINE })
-  const photoIds: string[] = []
-  for (const photo of photos) photoIds.push(await keepPicture(ctx.phone.userId, photo, "photo", ctx.db, ctx.now()))
-  const instagramPhotoIds: string[] = []
-  for (const picture of instagram) instagramPhotoIds.push(await keepPicture(ctx.phone.userId, picture, "photo", ctx.db, ctx.now()))
-  const first = photos[0] ?? null
   const profileId = await saveCard(
     { userId: ctx.phone.userId, workspaceId: ctx.phone.workspaceId, phoneId: ctx.phone.id, accountId: ctx.phone.accountId },
-    {
-      name: face.name,
-      age: face.age,
-      distance: face.distance,
-      verified: face.verified,
-      ...parsed,
-      texts: Array.from(new Set([face.distance, ...rest].filter(Boolean))),
-      photoIds,
-      firstPhotoSha: first ? sha256Hex(first) : "",
-      faceHash: first ? await averageHash(first) : "",
-      ...mutualsOf(rest),
-      instagramPhotoIds,
-      source: extra.source,
-      theirComment: extra.theirComment ?? "",
-      theirCommentOn: extra.theirCommentOn ?? "",
-    },
+    { ...(await cardRecord(ctx, face, read)), source: extra.source, theirComment: extra.theirComment ?? "", theirCommentOn: extra.theirCommentOn ?? "" },
     ctx.db,
     ctx.now()
   )
-  return { profileId, name: face.name, age: face.age, photos: photos.length, instagram: instagram.length }
+  return { profileId, name: face.name, age: face.age, photos: read.photos.length, instagram: read.instagram.length }
 }
 
 /**
@@ -268,7 +294,7 @@ async function toSuggested(ctx: WalkContext, kit: WalkKit): Promise<Seen | { nob
   const opened = await openDating(ctx, kit)
   const nobody = outOfSuggestions(opened.screen)
   if (nobody) return { nobody }
-  const seen = await kit.goToTab(opened, FACEBOOK_WORDS.tabSuggested, (screen) => onSuggested(screen) || outOfSuggestions(screen) !== null, "Suggested")
+  const seen = await kit.goToTab(opened, FACEBOOK_WORDS.tabSuggested, (screen) => onSuggested(screen) || outOfSuggestions(screen) !== null, "Suggested", [FACEBOOK_WORDS.like, FACEBOOK_WORDS.pass])
   const after = outOfSuggestions(seen.screen)
   return after ? { nobody: after } : seen
 }

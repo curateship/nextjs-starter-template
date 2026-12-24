@@ -3,6 +3,7 @@ import {
   BadgeCheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ClockIcon,
   FlagIcon,
   HeartIcon,
   ImageIcon,
@@ -11,6 +12,8 @@ import {
   RefreshCwIcon,
   ScanSearchIcon,
   ShieldAlertIcon,
+  StarIcon,
+  ThumbsDownIcon,
   UnlinkIcon,
   UserRoundIcon,
   UserRoundXIcon,
@@ -21,7 +24,7 @@ import { EmptyRecord, FooterState } from "@/components/crm/record-frame"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { RightPanelCover, useRightCover } from "@/components/shared/notes/page-cover"
-import { PickGroup, RowButton } from "@/components/shared/notes/pick-rows"
+import { PickGroup, PickMenuRow, RowButton } from "@/components/shared/notes/pick-rows"
 import { MenuFooterButton, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { Badge } from "@/components/ui/badge"
@@ -32,22 +35,34 @@ import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { MatchDetail, ProfileDetail } from "@/lib/api/dating/dashboard"
 import { formatClockTime } from "@/lib/format/format-time"
 import { CHAT_TREND_WORDS } from "@/lib/dating/chat-trend"
-import { LEAD_STATUS_WORDS, type LeadListItem } from "@/lib/dating/leads"
-import { CARD_FLAG_WORDS, DATING_APP_WORDS, MATCH_FLAG_WORDS, MESSAGE_STATUS_WORDS, WALK_WORDS, type DatingApp } from "@/lib/dating/options"
+import { asksHowItWent, LEAD_STATUS_WORDS, type LeadListItem } from "@/lib/dating/leads"
+import {
+  CARD_FLAG_WORDS,
+  DATE_OUTCOMES,
+  DATE_OUTCOME_WORDS,
+  DATING_APP_WORDS,
+  MATCHED_SOURCES,
+  MATCH_FLAG_WORDS,
+  MESSAGE_STATUS_WORDS,
+  WALK_WORDS,
+  type DateOutcome,
+  type DatingApp,
+} from "@/lib/dating/options"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
-import { DateBriefCard, FactTags } from "./chat-cards"
+import { DateBriefCard, FactTags, OutcomeButtons } from "./chat-cards"
 import { KeyMark } from "./key-mark"
 import { LeadAvatar } from "./lead-avatar"
 import { StatusPill } from "./lead-status"
 import { appNames } from "./phone-apps"
 import { DatingPicture } from "./picture"
 import { ReplyBox, type ReplyActions } from "./reply-box"
-import { SAMPLE_LINE, dayWords, nameAndAge, onDayWords, swipeWords, whenWords } from "./words"
+import { SAMPLE_LINE, dateTimeWords, dayWords, nameAndAge, onDayWords, swipeWords, whenWords } from "./words"
 
 export type LeadActions = ReplyActions & {
   swipe: (decision: "like" | "pass") => void
@@ -64,6 +79,15 @@ export type LeadActions = ReplyActions & {
   saveFact: (matchId: string, factId: string | null, text: string) => Promise<boolean>
   deleteFact: (matchId: string, factId: string) => Promise<boolean>
   planDate: () => void
+  /** How the date went, or a changed answer. */
+  outcome: (outcome: DateOutcome) => void
+  /** The brief before a date, written again from the whole chat. */
+  writeBriefAgain: () => void
+  star: (on: boolean) => void
+  /** Later, until the next morning, or back before then. */
+  later: (off: boolean) => void
+  /** The AI swiped this card wrong, or Right after all. */
+  wrongCall: (wrong: boolean) => void
   answer: (answer: string) => Promise<boolean>
   letDraft: () => void
   openPicture: (picture: { id: string; title: string; description?: string }) => void
@@ -84,8 +108,8 @@ type LeadTab = "profile" | "ai" | "chat"
  *
  * - **Header:** the person (Tyler, 18 Nov 2026: "This needs to be in
  *   header", of the grey band with their photo, name and age, when the card
- *   was read and the status pill), then the lead's ⋮, then the collapse
- *   button. The left page's cover carries on behind it.
+ *   was read and the status pill), then the star (task "features/10", part
+ *   25), the lead's ⋮ and the collapse button. The left page's cover carries on behind it.
  * - **Under it, the tabs** ("and the tabs to be subheader"): Chat, for a lead
  *   with a chat, then Profile and AI analysis, drawn as Settings → Styling →
  *   Dashboard tabs says. Chat comes first and opens first (Tyler, 20 Oct
@@ -120,6 +144,7 @@ export function LeadPanel({
   swipeable,
   secondLook,
   busy,
+  typeHere = false,
   actions,
 }: {
   lead: LeadListItem | null
@@ -143,6 +168,8 @@ export function LeadPanel({
   /** The card is on Second Look: the AI passed it by a few points. */
   secondLook: boolean
   busy: string | null
+  /** The lead opened after a Send, so its reply box takes the cursor. */
+  typeHere?: boolean
   actions: LeadActions
 }) {
   const [tab, setTab] = React.useState<LeadTab>("chat")
@@ -189,8 +216,19 @@ export function LeadPanel({
           <span className="hidden shrink-0 @xs/lead:inline-flex">
             <StatusPill status={lead.status} />
           </span>
-          <LeadMenu lead={lead} profile={profile} match={match} busy={busy} actions={actions} />
-          <SidePanelCollapseButton side="right" label="Hide the lead" />
+          {/* No gap between the three, so a name keeps its room in the narrowest panel. */}
+          <span className="flex shrink-0 items-center">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" aria-label={`Star ${lead.name}`} aria-pressed={lead.starred} disabled={busy === "star"} onClick={() => actions.star(!lead.starred)}>
+                  <StarIcon className={cn(lead.starred && "fill-amber-400 text-amber-500")} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{lead.starred ? "Take the star off" : "Star this lead. Filter can show only the starred ones."}</TooltipContent>
+            </Tooltip>
+            <LeadMenu lead={lead} profile={profile} match={match} busy={busy} actions={actions} />
+            <SidePanelCollapseButton side="right" label="Hide the lead" />
+          </span>
         </DashboardCardHeader>
       </div>
       <div className="flex h-12 shrink-0 items-stretch border-b px-4">
@@ -246,8 +284,11 @@ export function LeadPanel({
                     <DateBriefCard
                       match={match}
                       calendarConnected={calendarConnected}
+                      busy={busy}
                       onPlan={actions.planDate}
                       onOpenPhoto={(id) => actions.openPicture({ id, title: match.theirName })}
+                      onOutcome={actions.outcome}
+                      onWriteAgain={actions.writeBriefAgain}
                     />
                   ) : null}
                   <ProfileBox key={lead.id} lead={lead} profile={profile} match={match} busy={busy} actions={actions} />
@@ -262,7 +303,7 @@ export function LeadPanel({
           {match ? (
             // Hidden rather than gone on the other tabs, so words typed but not sent are still there back on Chat.
             <div className={shownTab === "chat" ? undefined : "hidden"}>
-              <ReplyBox key={match.id} match={match} automate={automate} busy={busy} actions={actions} />
+              <ReplyBox key={match.id} match={match} automate={automate} busy={busy} typeHere={typeHere} actions={actions} />
             </div>
           ) : null}
           {footer ? (
@@ -321,6 +362,7 @@ function LeadMenu({
   const [open, setOpen] = React.useState(false)
   const [confirming, setConfirming] = React.useState(false)
   const live = Boolean(match && !match.unmatchedAt)
+  const outcome = match?.dateOutcome ?? null
   const chatAppName = match ? DATING_APP_WORDS[match.app].name : ""
   const run = (work: () => void) => {
     setOpen(false)
@@ -360,8 +402,39 @@ function LeadMenu({
                   />
                   {profile ? <RowButton label="Card read" value={whenWords(profile.readAt)} disabled open={false} /> : null}
                   <RowButton label="Last change" value={whenWords(lead.changedAt)} disabled open={false} />
+                  {lead.laterUntil ? <RowButton label="Put off until" value={dateTimeWords(lead.laterUntil)} disabled open={false} /> : null}
+                  {match && (outcome || asksHowItWent(match)) ? (
+                    <PickMenuRow
+                      label="The date"
+                      value={outcome ? DATE_OUTCOME_WORDS[outcome] : "How did it go?"}
+                      empty={!outcome}
+                      options={DATE_OUTCOMES.map((value) => ({ value, label: DATE_OUTCOME_WORDS[value] }))}
+                      selected={outcome ?? ""}
+                      onPick={(value) => run(() => actions.outcome(value as DateOutcome))}
+                    />
+                  ) : null}
                 </PickGroup>
                 <div className="grid">
+                  {lead.canPutOff || lead.laterUntil ? (
+                    <>
+                      <MenuFooterButton icon={<ClockIcon />} onClick={() => run(() => actions.later(!lead.laterUntil))}>
+                        {lead.laterUntil ? "Bring back now" : "Later"}
+                      </MenuFooterButton>
+                      {lead.laterUntil ? null : <MenuLine>Off your list until 7:00 tomorrow, or until they write.</MenuLine>}
+                    </>
+                  ) : null}
+                  {profile?.canBeWrongCall ? (
+                    <>
+                      <MenuFooterButton icon={<ThumbsDownIcon />} onClick={() => run(() => actions.wrongCall(!profile.wrongCall))}>
+                        {profile.wrongCall ? "Right after all" : "Wrong call"}
+                      </MenuFooterButton>
+                      <MenuLine>
+                        {profile.wrongCall
+                          ? `The AI learns that this ${profile.swipe === "pass" ? "pass" : "like"} was wrong.`
+                          : `The AI learns that you would have ${profile.swipe === "pass" ? "liked" : "passed"}. The swipe stays.`}
+                      </MenuLine>
+                    </>
+                  ) : null}
                   {profile && !profile.sample ? (
                     <MenuFooterButton icon={<ScanSearchIcon />} onClick={() => run(actions.readCardAgain)}>
                       {profile.score === null ? "Have the AI read the card" : "Have the AI read the card again"}
@@ -377,8 +450,7 @@ function LeadMenu({
                       <MenuFooterButton icon={<MessageSquareShareIcon />} onClick={() => run(() => actions.movedToText(!match.movedToTextAt))}>
                         {match.movedToTextAt ? `Back on ${chatAppName}` : "Moved to text"}
                       </MenuFooterButton>
-                      {/* Under the icon's column, so it reads as the row's own second line. */}
-                      {match.movedToTextAt ? null : <p className="px-2 pb-1.5 pl-8 text-xs text-muted-foreground">The AI stops writing here.</p>}
+                      {match.movedToTextAt ? null : <MenuLine>The AI stops writing here.</MenuLine>}
                     </>
                   ) : null}
                   {lead.halves.length ? (
@@ -422,6 +494,19 @@ function LeadMenu({
       ) : null}
     </>
   )
+}
+
+/** What a row of the ⋮ does, under the icon's column so it reads as the row's own second line. */
+function MenuLine({ children }: { children: React.ReactNode }) {
+  return <p className="px-2 pb-1.5 pl-8 text-xs text-muted-foreground">{children}</p>
+}
+
+/** Why a chat has no card, and whether one is on its way: the phone reads a match's profile from the chat by itself (part 15 of "features/10"). */
+function noCardWords(name: string, match: MatchDetail | null): string {
+  const comes = match && !match.sample && !match.unmatchedAt && !match.endedAt && !match.movedToTextAt && !match.flagged && match.dateOutcome !== "no_spark"
+  return comes
+    ? `Date has not read ${name}'s card yet. The phone reads it from the chat by itself, and until then there is only the chat, on the Chat tab.`
+    : `Date did not read ${name}'s card, so there is only the chat, on the Chat tab.`
 }
 
 /**
@@ -533,7 +618,7 @@ function ProfileBox({
           ) : null}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">Date did not read {lead.name}'s card, so there is only the chat, on the Chat tab.</p>
+        <p className="text-sm text-muted-foreground">{noCardWords(lead.name, match)}</p>
       )}
 
       {profile ? <SeenElsewhere name={lead.name} profile={profile} joined={lead.halves.length > 0} busy={busy} onAnswer={actions.answerSame} /> : null}
@@ -595,7 +680,7 @@ function SeenElsewhere({
 /**
  * What Facebook Dating shows beside the profile (task "facebook/01"): the
  * comment they sent with their like and the one ours carried, the weekly
- * match, Second Look, mutual friends and shared groups, and Instagram
+ * match, a card read from the chat (either app's), Second Look, mutual friends and shared groups, and Instagram
  * pictures. Each line shows only when there is something to say, so a Tinder
  * card shows none.
  */
@@ -611,6 +696,7 @@ function FacebookExtras({
   const lines = [
     profile.source === "likes_you" ? (profile.theirComment ? `Liked you first, and wrote on your ${profile.theirCommentOn || "profile"}: "${profile.theirComment}"` : "Liked you first.") : "",
     profile.source === "weekly" ? `${DATING_APP_WORDS[profile.app].name}'s weekly surprise match.` : "",
+    profile.source === "chat" ? "Read from your chat, after you matched." : "",
     profile.likeComment ? `Your like said: "${profile.likeComment}"${profile.likeCommentOn && profile.likeCommentOn !== "photo" ? `, on "${profile.likeCommentOn}"` : ", on a photo"}.` : "",
     profile.secondLookAt ? `Liked from Second Look ${whenWords(profile.secondLookAt)}, after the AI passed.` : "",
     profile.mutualFriends ? `${profile.mutualFriends} mutual friend${profile.mutualFriends === 1 ? "" : "s"}${profile.mutualNames.length ? `: ${profile.mutualNames.join(", ")}` : ""}.` : "",
@@ -678,8 +764,8 @@ function SwipeLine({ profile }: { profile: ProfileDetail }) {
       </p>
     )
   }
-  // A sample's footer says nothing reaches a phone, so the card does not say it twice.
-  if (profile.sample) return null
+  // A match already, so there is nothing to swipe; and a sample's footer says nothing reaches a phone, so the card does not say it twice.
+  if (profile.sample || MATCHED_SOURCES.includes(profile.source)) return null
   return <p className="text-xs text-muted-foreground">Not swiped. Pass and Like are at the foot of this panel, or use the P and L keys.</p>
 }
 
@@ -890,6 +976,12 @@ function Chat({ match, busy, actions }: { match: MatchDetail; busy: string | nul
             ? `${match.theirName} unmatched you: ${DATING_APP_WORDS[match.app].name} showed them gone by ${whenWords(match.unmatchedAt)}.`
             : `You unmatched ${match.theirName} ${whenWords(match.unmatchedAt)}.`}
         </p>
+      ) : null}
+      {asksHowItWent(match) ? (
+        <div className="grid justify-items-center gap-2 rounded-md border bg-background px-3 py-3">
+          <p className="text-sm font-medium">How did your date go?</p>
+          <OutcomeButtons busy={busy} onOutcome={actions.outcome} />
+        </div>
       ) : null}
       {match.endedAt && !match.unmatchedAt ? (
         <Notice

@@ -157,7 +157,11 @@ export function DatingPagePanel({
               <MenuFooterButton
                 icon={busy === "pause:everything" ? <Loader2Icon className="animate-spin" /> : data.everythingPaused ? <PlayIcon /> : <PauseIcon />}
                 disabled={busy === "pause:everything"}
-                onClick={() => onPause("everything", !data.everythingPaused)}
+                onClick={() => {
+                  // Pause asks until when in a window of its own.
+                  if (!data.everythingPaused) menu.onOpenChange(false)
+                  onPause("everything", !data.everythingPaused)
+                }}
               >
                 {data.everythingPaused ? "Resume everything" : "Pause everything"}
               </MenuFooterButton>

@@ -7,6 +7,8 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
+import { heldDraftWords } from "@/lib/dating/date-talk"
+import { DRAFT_TONE_WORDS, DRAFT_TONES, type DraftTone } from "@/lib/dating/options"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
@@ -18,6 +20,8 @@ export type ReplyActions = {
   send: (text: string) => Promise<boolean>
   /** Three fresh drafts to pick from. */
   showThree: () => void
+  /** Shorter, Funnier or Warmer: the draft shown, written again that way. */
+  tone: (tone: DraftTone, shown: string) => void
   /** The AI's draft goes, and no new one is written for the same message. */
   dismissDraft: () => void
   /** The member's words tidied into their voice, or null when it failed (the toast says why). */
@@ -31,13 +35,21 @@ export type ReplyActions = {
 function draftLabel(match: MatchDetail): string {
   if (match.draftKind === "opener") return "AI first message"
   if (match.draftKind === "nudge") return "AI follow-up"
+  if (match.draftKind === "confirm") return "AI message to confirm the date"
   return "AI draft"
+}
+
+/** Why the first draft waits for Send whatever automate says, or null. */
+function heldWords(match: MatchDetail): string | null {
+  if (!match.draftHeld) return null
+  return match.draftKind === "confirm" ? "This draft confirms your date. It waits for your Send." : heldDraftWords(match.draft)
 }
 
 /** Why the AI writes nothing here, when it does not. The member can still write and send. */
 function quietWords(match: MatchDetail): string | null {
   if (match.aiOff) return "You took this chat over, so the AI writes nothing here."
   if (match.movedToTextAt) return `You moved this chat to text ${whenWords(match.movedToTextAt)}, so the AI writes nothing here.`
+  if (match.dateOutcome === "no_spark") return "No spark after the date, so the AI writes nothing here."
   if (match.endedAt) return "The AI read this chat as over, so it writes nothing here."
   return null
 }
@@ -51,7 +63,9 @@ function quietWords(match: MatchDetail): string | null {
  *
  * - **The AI's draft** in its own box: "AI draft · 1 of 3" with Next to step
  *   through the three from Draft, Use this to put it in your box, and
- *   Dismiss to drop it. With automate on, when it goes out by itself, and
+ *   Dismiss to drop it. Under them Shorter, Funnier and Warmer write the one
+ *   showing again that way (Tyler, 23 Dec 2026). A draft that names a day or
+ *   confirms the date says that it waits for Send. With automate on, when it goes out by itself, and
  *   Rules in that line opens the left ⋮ where automate is switched.
  * - **Your box**, "Write your own reply", three lines tall to start (Tyler,
  *   20 Oct 2026: "the chat field needs to be 3 row"). It keeps what is typed
@@ -64,7 +78,21 @@ function quietWords(match: MatchDetail): string | null {
  * - **AI drafts replies here**, the chat's own switch, and how many drafts are
  *   ready.
  */
-export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetail; automate: boolean; busy: string | null; actions: ReplyActions }) {
+export function ReplyBox({
+  match,
+  automate,
+  busy,
+  typeHere = false,
+  actions,
+}: {
+  match: MatchDetail
+  automate: boolean
+  busy: string | null
+  /** The chat opened after a Send in the one before, so the cursor starts in the box. */
+  typeHere?: boolean
+  actions: ReplyActions
+}) {
+  const box = React.useRef<HTMLTextAreaElement | null>(null)
   const [text, setText] = React.useState("")
   // The member's own words from before the last Tidy or Use this, for Undo.
   const [undo, setUndo] = React.useState<{ text: string; label: string } | null>(null)
@@ -83,6 +111,7 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
   const switchId = React.useId()
   const automated = automate && Boolean(match.draft) && Boolean(match.draftSendAt)
   const quiet = quietWords(match)
+  const held = heldWords(match)
 
   if (match.unmatchedAt) {
     return (
@@ -124,6 +153,8 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
               </button>
               .
             </p>
+          ) : held && at === 0 ? (
+            <p className="text-xs text-muted-foreground">{held}</p>
           ) : null}
           <div className="flex gap-2">
             <Button
@@ -134,6 +165,8 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
                 // Words already in the box come back with Undo; an empty box has nothing to bring back.
                 setUndo(text.trim() && text !== drafts[at] ? { text, label: "Undo" } : null)
                 setText(drafts[at])
+                // Ready for Cmd+Enter, or for a change first.
+                box.current?.focus()
               }}
             >
               Use this
@@ -143,6 +176,24 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
               Dismiss
             </Button>
           </div>
+          {quiet ? null : (
+            <div className="flex flex-wrap gap-1 border-t pt-2">
+              {DRAFT_TONES.map((tone) => (
+                <Button
+                  key={tone}
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  // One at a time: two answers would race to be the draft.
+                  disabled={Boolean(busy?.startsWith("tone:"))}
+                  onClick={() => actions.tone(tone, drafts[at])}
+                >
+                  {busy === `tone:${tone}` ? <Loader2Icon className="animate-spin" /> : null}
+                  {DRAFT_TONE_WORDS[tone]}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
       ) : match.aiBusy ? (
         <p className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
@@ -168,6 +219,8 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
         </Label>
         <Textarea
           id={boxId}
+          ref={box}
+          autoFocus={typeHere}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
@@ -234,7 +287,11 @@ export function ReplyBox({ match, automate, busy, actions }: { match: MatchDetai
           </Button>
           <Button type="submit" className="ml-auto" disabled={busy === "send"} aria-keyshortcuts="Meta+Enter Control+Enter">
             {busy === "send" ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-            Send from phone <KeyMark>{sendKeys}</KeyMark>
+            Send from phone
+            {/* Left out where the button would be wider than the panel at its narrowest. */}
+            <span className="hidden @min-[13.5rem]/lead:contents">
+              <KeyMark>{sendKeys}</KeyMark>
+            </span>
           </Button>
         </div>
       </form>

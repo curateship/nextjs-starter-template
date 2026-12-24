@@ -22,7 +22,7 @@ import { ownMatch } from "./owned"
 const SAMPLE_WORDS = "This is a sample, so nothing was sent to a phone."
 
 /** A match is dead after this long with no message from either side. Tyler's choice, 18 Oct 2026. */
-const DEAD_AFTER_MS = 30 * 86_400_000
+export const DEAD_AFTER_MS = 30 * 86_400_000
 
 /** Adds a fact, or changes one. Either way it is the member's now, and the AI never overwrites it. */
 export async function saveFact(
@@ -145,13 +145,16 @@ export async function setDatePlan(
   now: Date = new Date()
 ): Promise<void> {
   const match = await ownMatch(member, matchId, db)
-  if (!match.dateAcceptedAt) throw new Error(`${match.theirName} has not said yes to a date yet, so there is nothing to put in the calendar.`)
+  if (!match.dateAcceptedAt || match.dateOutcome) throw new Error(`${match.theirName} has not said yes to a date yet, so there is nothing to put in the calendar.`)
   const place = plan.place.trim()
   if (place.length > 300) throw new Error("Keep the place under 300 characters.")
   if (plan.dateAt && Number.isNaN(plan.dateAt.getTime())) throw new Error("That time is not a real date.")
+  // A confirming draft names the old time and place, so it goes and the AI writes it again for the new ones.
+  const moved = match.dateAt?.getTime() !== plan.dateAt?.getTime() || match.datePlace !== (plan.dateAt ? place : "")
+  const rewrite = moved && match.draftKind === "confirm" && match.draft !== ""
   await db
     .update(dateMatches)
-    .set({ dateAt: plan.dateAt, datePlace: plan.dateAt ? place : "", updatedAt: now })
+    .set({ dateAt: plan.dateAt, datePlace: plan.dateAt ? place : "", ...(rewrite ? { ...NO_DRAFT, confirmDay: "" } : {}), updatedAt: now })
     .where(eq(dateMatches.id, match.id))
 }
 
@@ -159,8 +162,8 @@ export type DeadMatch = { id: string; theirName: string; photoId: string | null;
 
 /**
  * Matches with no message from either side in 30 days, oldest first: still
- * matched, not marked over, not moved to text, not a sample. A match nobody
- * ever wrote to counts from when it matched.
+ * matched, not marked over, not moved to text, no date behind it, not a
+ * sample. A match nobody ever wrote to counts from when it matched.
  */
 export async function deadMatches(member: DatingMember, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<DeadMatch[]> {
   const before = new Date(now.getTime() - DEAD_AFTER_MS)
@@ -174,6 +177,7 @@ export async function deadMatches(member: DatingMember, db: CustomShellDb = defa
         isNull(dateMatches.unmatchedAt),
         isNull(dateMatches.endedAt),
         isNull(dateMatches.movedToTextAt),
+        or(isNull(dateMatches.dateOutcome), eq(dateMatches.dateOutcome, "missed")),
         isNotNull(dateMatches.phoneId),
         or(lt(dateMatches.lastMessageAt, before), and(isNull(dateMatches.lastMessageAt), lt(dateMatches.matchedAt, before)))
       )

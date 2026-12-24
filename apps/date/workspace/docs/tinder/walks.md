@@ -8,7 +8,8 @@ A walk is a list of plain phone actions that does one thing in Tinder. Walks run
 - **Like, Super Like and Pass.** Only once the card in front is checked to be the one that was read: same name, same age, one of its photos on screen. Otherwise nothing is swiped. A like that comes back "It's a Match!" becomes a match at once. A Super Like that meets Tinder's offer to buy more shuts the offer by its way out and likes the card instead; nothing is bought.
 - **Read the chats.** New matches and conversations, a few screenfuls down. A conversation whose last line changed is read next. A read that reaches the bottom of the list is complete, and a chat with messages missing from two complete reads in a row is marked "They unmatched" (`../chats/chats-and-replies.md`).
 - **Read a conversation.** Every message back to the start or eight screenfuls, theirs on the left, ours on the right. A photo, voice note, sticker, video or GIF is kept as one, with words saying which, such as "Sent a photo" (told by its spoken label; Date keeps that one came, not what it was).
-- **Send a message.** Types it, taps Send and checks it showed in the chat.
+- **Read a match's profile from the chat.** Opens the chat, taps their picture or name at its top, reads the photos and every line as a card is read, and backs out to the chat list. Nothing is read unless the screen after the tap shows their name. For a match Date has no card for (`../chats/chats-and-replies.md`). Written on 24 Dec 2026 before any phone read that screen, on either app.
+- **Send a message.** Types it a few letters at a time (`../phone/phone-link.md`), taps Send and checks it showed in the chat.
 - **Unmatch.** Through Tinder's own menu and its confirm.
 - **Read your profile.** The photos in order and every section, from the edit screen, left by back, never Done. Nothing is changed. A photo that looks like one Date already keeps of this profile keeps that one's id.
 - **Put your photos in order.** Each photo on the edit screen is matched to Date's copy by how it looks, and the first one out of place is long-pressed and dragged to its place, until the order is right. Then Done, and your profile is read back and must show the new order. See `../your-profile.md`.
@@ -40,7 +41,7 @@ The walk kit (`src/server/tinder/walks/kit.ts`) drives whichever app the walk is
 
 Every word and label the walks look for is in `src/server/tinder/screen-words.ts`. They were written on 18 Oct 2026 before any phone was read (the edit screen's Done, the About me box and a prompt's answer box on 22 Oct 2026), from how Tinder's Android app is known to label itself. Each thing has several candidates, so one renamed label does not break a walk.
 
-**Until the first run on the real phone these are guesses.** When a walk cannot find something, it fails saying what, with a picture. To fix it:
+**Until the first run on the real phone these are guesses.** When a walk cannot find something, it fails saying what, with a picture. For the buttons in `APP_BUTTONS` (`src/lib/dating/options.ts`) the member fixes it from the Phone panel with one click, and no code changes (`stop-screens-and-limits.md`). For anything else:
 
 1. In the dashboard's phone panel, under What the phone did, open the failed step's picture to see the screen.
 2. Take a picture of that screen, or let a walk read it, and look at the box's words or label.

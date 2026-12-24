@@ -1,7 +1,7 @@
 import { boolean, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
-import type { DatingApp, StopReason } from "@/lib/dating/options"
+import type { AppButton, ButtonLabel, DatingApp, ScreenBoxes, StopReason } from "@/lib/dating/options"
 import type { DatingMemberSettings, DatingRules } from "@/lib/dating/settings"
 import { datePhones } from "@/server/phone/schema"
 import { customShellUsers, customShellWorkspaces } from "@/server/schema"
@@ -31,6 +31,8 @@ export const dateAccounts = pgTable(
     phoneId: varchar("phone_id", { length: 36 }).references(() => datePhones.id, { onDelete: "set null" }),
     /** This app's own pause: no swipes, no replies and no AI calls until Resume. Pause everything is on `dateMembers`. */
     pausedAt: timestamp("paused_at", { withTimezone: true }),
+    /** The day, such as "2099-01-05", the pause ends by itself on the phone's clock, or "" for until Resume (0162). */
+    pausedUntil: varchar("paused_until", { length: 10 }).notNull().default(""),
     /**
      * The swipe loop's state, the app's own so two apps share one
      * phone (`drizzle/0112_date_loop_per_profile.sql`, task "facebook/01"
@@ -50,6 +52,8 @@ export const dateAccounts = pgTable(
      * window, and again in it only after a limit's time has passed.
      */
     scheduleDay: varchar("schedule_day", { length: 10 }).notNull().default(""),
+    /** The same for the second swiping window (0161). */
+    scheduleDay2: varchar("schedule_day_2", { length: 10 }).notNull().default(""),
     /** A limit ended the loop and allows it again at this moment. The schedule may start it again then, inside its window. */
     resumeAt: timestamp("resume_at", { withTimezone: true }),
     /** The app's distance and ages need setting from Date's: a setting changed, or Resume was pressed. */
@@ -60,6 +64,10 @@ export const dateAccounts = pgTable(
     /** The words on the screen that stopped it. */
     stoppedWords: text("stopped_words").notNull().default(""),
     stoppedPictureId: varchar("stopped_picture_id", { length: 36 }),
+    /** Out of likes only (0160): when the app's own words said likes come back, and Date looks again by itself. */
+    lookAgainAt: timestamp("look_again_at", { withTimezone: true }),
+    /** Swiping was running when the app ran out of likes, so it starts again with them. Stop and Pause clear it (0160). */
+    swipingAtStop: boolean("swiping_at_stop").notNull().default(false),
     /**
      * Facebook Dating's own break, as the phone last read it back: on, off,
      * or null before it ever read it (`drizzle/0123_date_app_break.sql`,
@@ -96,9 +104,69 @@ export const dateMembers = pgTable(
     values: jsonb("values").$type<Partial<DatingMemberSettings>>().notNull().default({}),
     /** Pause everything: no app swipes, replies or calls the AI until Resume everything. */
     pausedAt: timestamp("paused_at", { withTimezone: true }),
+    /** The day it ends by itself, as an app's own pause has it (0162). */
+    pausedUntil: varchar("paused_until", { length: 10 }).notNull().default(""),
+    /** When the member last had the Dating dashboard in front of them (0165). */
+    lastLookedAt: timestamp("last_looked_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.workspaceId] })]
+)
+
+/**
+ * One of an app's buttons that a walk could not find, or that the member
+ * taught Date by clicking its box on the picture (part 32 of "features/10").
+ * While it can't be found the row holds the screen it was looked for on, and
+ * once learned, that box's own label, tried before the ones in the code. The
+ * SQL is `drizzle/0166_date_buttons.sql`.
+ */
+export const dateButtons = pgTable(
+  "date_buttons",
+  {
+    accountId: varchar("account_id", { length: 36 })
+      .notNull()
+      .references(() => dateAccounts.id, { onDelete: "cascade" }),
+    button: varchar("button", { length: 30 }).$type<AppButton>().notNull(),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    /** When a walk last could not find it. Null once it is found or taught. */
+    missingAt: timestamp("missing_at", { withTimezone: true }),
+    pictureId: varchar("picture_id", { length: 36 }),
+    screen: jsonb("screen").$type<ScreenBoxes>(),
+    learned: jsonb("learned").$type<ButtonLabel>(),
+    learnedAt: timestamp("learned_at", { withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.accountId, table.button] })]
+)
+
+/**
+ * Each time an app's swiping stopped: why, when, and when it next started
+ * (part 33 of "features/10"). The daily pass deletes rows older than 30 days.
+ * The SQL is `drizzle/0167_date_stops.sql`.
+ */
+export const dateStops = pgTable(
+  "date_stops",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    accountId: varchar("account_id", { length: 36 })
+      .notNull()
+      .references(() => dateAccounts.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    why: text("why").notNull(),
+    stoppedAt: timestamp("stopped_at", { withTimezone: true }).notNull(),
+    /** Swiping ran again from here. Null while it is still stopped. */
+    startedAt: timestamp("started_at", { withTimezone: true }),
+  },
+  (table) => [index("ix_date_stops_account").on(table.accountId, table.stoppedAt.desc())]
 )
 
 /**

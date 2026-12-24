@@ -20,6 +20,8 @@ export type DatePlanTarget = {
   sample: boolean
   /** Whether Google Calendar is connected, which names the button that saves a new time. */
   calendarConnected: boolean
+  /** Typed under You, offered as picks under Place. */
+  usualPlaces: string[]
 }
 
 function timeOf(at: Date | null): string {
@@ -30,7 +32,7 @@ function timeOf(at: Date | null): string {
 /**
  * The date's day, time and place, typed by the member. The AI never sets
  * these (Tyler's rule, 17 Oct 2026: a firm time and place wait for him).
- * Saving also writes it to Google Calendar when that is connected, and only
+ * The usual places typed under You are picks under Place. Saving also writes it to Google Calendar when that is connected, and only
  * then does the button say "Add to calendar"; until then it is "Set the time
  * and place".
  */
@@ -119,6 +121,24 @@ function PlanWindow({
                 <div className="grid gap-2">
                   <Label htmlFor={placeId}>Place</Label>
                   <Input id={placeId} value={place} maxLength={300} placeholder="Bar Raval, College St" onChange={(event) => setPlace(event.target.value)} />
+                  {target.usualPlaces.length ? (
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Your usual places">
+                      {target.usualPlaces.map((usual) => (
+                        <Button
+                          key={usual}
+                          type="button"
+                          variant={usual === place ? "secondary" : "outline"}
+                          size="xs"
+                          aria-pressed={usual === place}
+                          // A long address wraps in its button rather than pushing the window sideways.
+                          className="h-auto min-h-6 max-w-full py-0.5 text-left whitespace-normal"
+                          onClick={() => setPlace(usual)}
+                        >
+                          {usual}
+                        </Button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               </CardContent>
             </Card>

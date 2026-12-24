@@ -6,7 +6,8 @@ Out of likes, a verification wall, the account under review, banned, an update T
 
 - **The app is marked stopped** with the reason and a picture of the screen, its swipe loop is switched off, and its walks and the phone's actions waiting are cancelled. Since 22 Oct 2026 the stop is the app's, not the phone's: the other app on the same phone carries on.
 - **Nothing runs for the app until Resume** in the dashboard's phone panel, or the red line over the lead list.
-- **Resume looks at the app again at once.** Out of likes clears itself once Tinder's timer has passed; still out of likes stops again with how long Tinder says is left.
+- **Out of likes is the one that ends by itself**, since 24 Dec 2026. Date looks at the app again a minute after the wait it named, and swiping that was running starts again (`../ai/swiping-and-scoring.md`). A wait the app does not name still needs Resume.
+- **Resume looks at the app again at once.** Still out of likes stops again with how long Tinder says is left.
 - **Only a screen the app itself shows counts**, so another app's words never stop it.
 - **The words name the app**, such as "Facebook Dating is asking you to confirm it's you" (`stopReasonWords` in `src/lib/dating/options.ts`). The stored reason for an app not installed is still `tinder_missing`, whichever app it is, because a stored value is never renamed.
 
@@ -19,6 +20,24 @@ When the phone reports a new version of an app (Tinder's or Facebook's), a read-
 - **Any missing**: the app stops with "Tinder changed after an update, and some of its buttons can't be found", the Phone panel names them, such as "Can't find: Like button, Send button", with a picture of the first screen one was missing from. Resume runs the check again.
 - **A check that fails for another reason**, such as the phone being picked up, is tried again ten minutes later.
 - **A phone paired before this** counts its version on that day as checked, so only a later update starts a check.
+
+## Fixing a missing button by clicking it
+
+When a button can't be found, by that check or by any walk, the Phone panel shows the picture of the app's screen with its boxes outlined (Part 32 of `../../tasks/features/10-thirty-four-new-features.md`). Until 24 Dec 2026 the only fix was a change to `screen-words.ts`.
+
+- **Clicking a box asks** "Use this as the Send button?" and names the box's own words, because a wrong click teaches the wrong button.
+- **Use this** keeps that box's words, label and name for that app. They are looked for before the ones in `screen-words.ts`.
+- **A walk that failed for a missing button** has that check run by itself right after it. Either every button is there after all and the picture goes, or the app stops.
+- **After a click the check runs again.** Nothing swipes or sends until every button is found. With more than one missing they are asked for one at a time.
+- **A box is refused** when it has no words and no label, or when another box on that screen goes by the same ones, because Date could not find it again.
+- **Buttons you showed Date**, in the Phone panel's ⋮, lists each one with **Forget**, which goes back to the words in the code.
+- **The picture shows only while the phone is paired**, and stays until the button is found.
+
+What was taught is in `date_buttons` (`drizzle/0166_date_buttons.sql`, `src/server/dating/buttons.ts`).
+
+## Stops this week
+
+A card in the Phone panel for each app, with every stop of the last 7 days: why, when and how long, such as "Tue 9:40 PM, for 11h 20m", or "20m so far" while it lasts. It lists what ended swiping, a limit or Stop included, and stop screens while the app was not swiping. A stop ends when swiping starts again. The same reason while its stop is still open is one stop, and an open one is listed however old it is. The daily pass deletes stops older than 30 days (`date_stops`, `src/server/dating/stops.ts`).
 
 ## An app that froze
 
@@ -45,10 +64,13 @@ Facebook Dating is slower, Tyler's choice of 22 Oct 2026 ("50 a day"), because a
 | Gap between swipes | 4 to 9 seconds, drawn at random (8 to 20 on Facebook) |
 | Swipes a day, from midnight on the phone's clock | 150 (at most 50 on Facebook) |
 | Swipes an hour | 60 (at most 20 on Facebook) |
+| Likes a day, which ends only the AI's swiping | no limit until the member sets one |
 | Messages an hour | 20 |
 | Quiet hours, on the phone's own clock | 1am to 7am |
 
 - **Quiet hours stop every walk.** The swipe loop pauses through them.
 - **A walk a limit stops is refused before anything is written**, with which limit and when it is allowed again, such as "Quiet hours on the phone, 1:00 to 7:00. Allowed again at 07:00."
+- **Samples never count**, in any of them.
+- **A message on its way has its place in the hour.** It is written down before it is sent, and only the messages before it count against it. Until 24 Dec 2026 it counted itself, so the 20th message of an hour was refused with only 19 gone.
 - **The gap only delays a swipe**: it waits its turn on the list.
 - **Hitting the daily or hourly swipe limit ends the swipe loop**, saying so in the Swiping section of the dashboard's phone panel, with when it is allowed again, such as "150 swipes today, the most allowed. Allowed again at 00:00." A Like, a Super Like and a Pass all count. With a swiping schedule, the schedule starts the loop again once an hourly limit allows (`../ai/swiping-and-scoring.md`).

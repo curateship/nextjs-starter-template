@@ -1,4 +1,4 @@
-import { TINDER_PACKAGE } from "@/lib/dating/options"
+import { TINDER_PACKAGE, type AppButton } from "@/lib/dating/options"
 
 import { findNode, type NodeMatch, type ScreenRead } from "./screen"
 import { CHAT_CHROME_LINES, TINDER_CHROME_LINES, TINDER_WORDS } from "./screen-words"
@@ -28,9 +28,13 @@ export type AppScreens = {
     messageInput: NodeMatch
     send: NodeMatch
     chatMenu: NodeMatch
+    /** From an open conversation to the person's profile. Their name at the top is tried after it. */
+    chatProfile: NodeMatch
     unmatch: NodeMatch
     confirmUnmatch: NodeMatch
   }
+  /** The buttons the check after an update looks for, each with its name on the dashboard. One that is missing can be taught by a click on its box. */
+  buttons: Partial<Record<AppButton, { name: string; match: NodeMatch }>>
   /** Lines on a card, profile or chat list that are the app's own words, not the person's. */
   chromeLines: readonly RegExp[]
   /** Words in a chat that are the app's, not a message. */
@@ -60,6 +64,16 @@ export const TINDER_SCREENS: AppScreens = {
   appName: "Tinder",
   packageName: TINDER_PACKAGE,
   words: TINDER_WORDS,
+  buttons: {
+    like: { name: "Like button", match: TINDER_WORDS.like },
+    pass: { name: "Pass button", match: TINDER_WORDS.pass },
+    open_profile: { name: "Open profile button", match: TINDER_WORDS.openProfile },
+    chat_tab: { name: "Chat tab", match: TINDER_WORDS.tabChat },
+    chat_list: { name: "Chat list headings", match: TINDER_WORDS.messagesHeading },
+    message_box: { name: "Message box", match: TINDER_WORDS.messageInput },
+    send: { name: "Send button", match: TINDER_WORDS.send },
+    chat_menu: { name: "Conversation menu", match: TINDER_WORDS.chatMenu },
+  },
   chromeLines: TINDER_CHROME_LINES,
   chatChromeLines: CHAT_CHROME_LINES,
   stopScreen,

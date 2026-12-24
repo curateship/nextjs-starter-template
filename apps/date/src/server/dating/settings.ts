@@ -10,6 +10,8 @@ import {
   datingYouShape,
   hourWindowsOverlap,
   spendCapShape,
+  swipeWindows,
+  swipeWindowWords,
   type DatingMemberSettings,
   type DatingRules,
   type DatingSettings,
@@ -76,25 +78,25 @@ export async function readDatingSettings(accountId: string, db: CustomShellDb = 
 }
 
 /**
- * Another app on the same phone whose swiping hours share an hour with these,
- * in words, or null. The phone runs one app at a time.
+ * Another app on the same phone with a swiping window that shares an hour with
+ * one of these, in words, or null. The phone runs one app at a time.
  */
 export async function scheduleClash(
   owner: Pick<RulesOwner, "id" | "phoneId">,
-  rules: Pick<DatingRules, "scheduleStart" | "scheduleEnd">,
+  rules: DatingRules,
   db: CustomShellDb
 ): Promise<string | null> {
-  const { scheduleStart: start, scheduleEnd: end } = rules
-  if (!owner.phoneId || start === null || end === null) return null
+  const mine = swipeWindows(rules)
+  if (!owner.phoneId || !mine.length) return null
   const others = await db
     .select({ id: dateAccounts.id, app: dateAccounts.app })
     .from(dateAccounts)
     .where(and(eq(dateAccounts.phoneId, owner.phoneId), ne(dateAccounts.id, owner.id)))
   for (const other of others) {
-    const theirs = await readDatingRules(other.id, db)
-    if (theirs.scheduleStart === null || theirs.scheduleEnd === null) continue
-    if (!hourWindowsOverlap({ start, end }, { start: theirs.scheduleStart, end: theirs.scheduleEnd })) continue
-    return `${DATING_APP_WORDS[other.app].name} swipes on this phone from ${theirs.scheduleStart}:00 to ${theirs.scheduleEnd}:00. Pick hours that don't overlap it.`
+    const theirs = swipeWindows(await readDatingRules(other.id, db))
+    const clash = theirs.filter((window) => mine.some((own) => hourWindowsOverlap(own, window)))
+    if (!clash.length) continue
+    return `${DATING_APP_WORDS[other.app].name} swipes on this phone from ${swipeWindowWords(clash)}. Pick hours that don't overlap it.`
   }
   return null
 }

@@ -53,14 +53,28 @@ export function chatNotesText(chat: {
   facts: string[]
   messages: Array<{ from: "them" | "me"; text: string }>
   dateProposed: boolean
+  /** How the last date went, and how many of `messages` came before that answer. A yes before it is an old one. */
+  lastDate: { went: "well" | "missed"; messages: number } | null
 }): string {
+  const lines = chat.messages.map((message) => `${message.from === "me" ? "Member" : chat.theirName}: ${message.text}`)
+  if (chat.lastDate) {
+    const what = chat.lastDate.went === "well" ? "The date agreed above has happened." : "The date agreed above did not happen."
+    lines.splice(chat.lastDate.messages, 0, `(${what} Only a yes to meeting below this line counts for dateAccepted.)`)
+  }
   return [
     `Conversation with ${chat.theirName}.`,
     chat.facts.length ? `Facts already on the list:\n${chat.facts.map((fact) => `- ${fact}`).join("\n")}` : "No facts on the list yet.",
     chat.dateProposed ? "The member has offered a date." : "Date has not seen the member offer a date; say in memberOffered whether they did in their own words.",
     "",
-    ...chat.messages.map((message) => `${message.from === "me" ? "Member" : chat.theirName}: ${message.text}`),
+    ...lines,
   ].join("\n")
+}
+
+/** Whether a line the AI quotes is in one of these messages, whatever its spacing and capitals. */
+export function saidIn(line: string, messages: string[]): boolean {
+  const flat = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim()
+  const wanted = flat(line)
+  return wanted !== "" && messages.some((text) => flat(text).includes(wanted))
 }
 
 /** A number the AI says they sent counts only when its digits are in one of their own messages, so it is never made up. */

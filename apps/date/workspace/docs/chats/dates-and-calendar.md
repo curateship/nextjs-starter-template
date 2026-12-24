@@ -1,8 +1,12 @@
 # Dates and the calendar
 
-What happens once someone says yes to the drink or coffee the AI offered. Built 18 Oct 2026 from `../../tasks/features/01-chats-and-replies.md`.
+What happens once someone says yes to the drink or coffee the AI offered, up to how the date went. Built 18 Oct 2026 from `../../tasks/features/01-chats-and-replies.md`, and from 24 Dec 2026 Parts 1 to 4 of `../../tasks/features/10-thirty-four-new-features.md`.
 
-Tyler's rule from 17 Oct 2026 holds throughout: the AI never agrees a firm time or place. Only the member sets them.
+Tyler's rule from 17 Oct 2026 holds throughout: the AI never agrees a firm time or place. Only the member sets them. His answers of 24 Dec 2026:
+
+- **When a draft may offer his free evenings:** "Only after a yes".
+- **The draft that confirms a date:** "The morning of the date".
+- **After a date that went well:** "Stays, AI keeps drafting".
 
 ## Noticing a yes
 
@@ -11,9 +15,39 @@ The AI's notes call after new messages (`chats-and-replies.md`) also asks whethe
 - **Their number** is kept when they sent one in the chat. A number counts only when its digits are in one of their own messages, so the AI can never make one up or hand back the member's own.
 - **Dates**, a row of the Dashboards block on the dashboard's left page beside Leads and Matches, lists every lead who said yes, with the time and place once set.
 
+## Free evenings and usual places
+
+Two rows under You in the Dating settings: **Free evenings**, a tick for each day of the week, and **Usual places**, up to five lines.
+
+- **Before a yes** nothing changes: the AI suggests "a drink sometime?" and names no day.
+- **After a yes with no time set**, the next draft offers the next two free evenings and the first usual place, such as "Thursday or Saturday at Bar Lucca?". The evenings start from tomorrow on the phone's clock, because a yes often comes late in the day. With one row empty, only the other is offered. With both empty, drafts are as they were.
+- **They are offered once for each yes.** After that the AI is told to offer and agree nothing, so "Thursday works" gets no time back from the AI. The lead then waits on the member, and Needs says "Set the time".
+- **A draft that names a day never goes out by itself**, whatever automate says. Under it: "This draft names a day. It waits for your Send." Date reads the draft for a day itself (`src/lib/dating/date-talk.ts`) and never takes the AI's word for it. It counts in every chat with a date on, so a draft that names a day nobody asked it to is held too.
+- **The window that sets the time** shows the usual places as buttons under Place.
+
 ## Before your date
 
-A card at the top of the dashboard's right panel on a lead with a yes: their line, their photos, when and where, their number, and three lines from the chat worth remembering. What they told you sits just below it, as tags under the profile. The three lines come from one small AI call, made once when the yes is noticed. If that call fails, it is not tried again; the card shows everything else. The button under it opens the window that sets the time. It says **Add to calendar** once Google Calendar is connected, since saving then writes the event, and **Set the time and place** until then. Clicking their number copies it.
+A card at the top of the dashboard's right panel on a lead with a yes: their line, their photos, when and where, their number, and three lines from the chat worth remembering. What they told you sits just below it, as tags under the profile. The three lines come from one small AI call, made when the yes is noticed and again on the day (below). **Write it again**, at the foot of the card, makes them from the whole chat on a click. A call that fails leaves the lines there were, says why on the card, and is not tried again by itself. The button under it opens the window that sets the time. It says **Add to calendar** once Google Calendar is connected, since saving then writes the event, and **Set the time and place** until then. Clicking their number copies it.
+
+## The day of the date
+
+At 9:00 on the phone's clock on the day of a date with a time, Date does two things, once each (`dayOfDates` in `src/server/dating/dates.ts`). A date before 11:00 gets both at 18:00 the day before.
+
+- **The brief is written again** from the whole chat, so what they said after the yes is in it. One made since that hour is left as it is.
+- **The AI writes one draft that confirms the date**, with the time and place the member set. It is headed "AI message to confirm the date" and always waits for Send: "This draft confirms your date. It waits for your Send." It takes the place of any draft that was waiting, and answers their newest message in the same words.
+- **None is written** for a chat that is over, moved to text, flagged, or with AI drafts off, nor when their newest message already confirms the date.
+- **A date moved to another day** gets both again on that day. A confirming draft nobody sent goes once the date's time has passed.
+
+## How did it go?
+
+Three hours after a date's time the lead waits on the member. Needs says "How did it go?", and the Chat tab and the Profile tab ask it with three buttons. A chat moved to text is asked too, because the date can still happen. A chat somebody unmatched is not.
+
+- **Went well**: the lead moves under **Dated**, a heading of its own after Date set. The AI goes on drafting, told that the date went well. The card on the Profile tab becomes "Your date", with when, where and their number.
+- **No spark**: the lead becomes Over, "No spark after the date", and the AI stops there. Unmatching stays by hand.
+- **Didn't happen**: the time and place are cleared, Date's event leaves Google Calendar, and the lead goes back to Chatting.
+- **Changing the answer**: **The date** in the lead's ⋮.
+- **Another yes** after Went well or Didn't happen is a new date. The lead is Date set again, and its time, place, brief and confirming draft start over. Only a yes in a message that came after the answer counts, so the old one is never read twice.
+- **What's working** on Overview counts, for each band of scores, how many dates went well (`../ai/swiping-and-scoring.md`).
 
 ## Add to calendar
 
@@ -36,4 +70,5 @@ Optional, in the Dating settings under Google Calendar. There is one for the who
 ## Where it lives
 
 - `src/server/dating/google-calendar.ts`, and the two addresses `src/routes/api/dating/google-calendar.ts` and `google-calendar_.callback.ts`, which check the session themselves because the guard test does not walk them.
+- `src/server/dating/dates.ts`: the day of the date and how it went. The offer of evenings is `dateForAi` in `src/server/dating/ai.ts`. Columns: `drizzle/0155_date_after_the_date.sql` to `0158_date_brief_again.sql`. Tests: `src/server/dating/dates-and-drafts.test.ts`.
 - `setDatePlan` and `agreedDates` in `src/server/dating/chats.ts`; the window is `src/components/dating/date-plan-dialog.tsx`; the screen is `src/components/dating/dating-calendar.tsx`.

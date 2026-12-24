@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CalendarPlusIcon, CheckIcon, Loader2Icon, PlusIcon, XIcon } from "lucide-react"
+import { CalendarPlusIcon, CheckIcon, Loader2Icon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
 import { Badge } from "@/components/ui/badge"
@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
-import { DATING_APP_WORDS } from "@/lib/dating/options"
-
+import { asksHowItWent } from "@/lib/dating/leads"
+import { DATE_OUTCOMES, DATE_OUTCOME_WORDS, DATING_APP_WORDS, type DateOutcome } from "@/lib/dating/options"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -150,34 +150,65 @@ export function FactTags({
   )
 }
 
+/** Went well, No spark and Didn't happen (part 1 of "features/10"). */
+export function OutcomeButtons({ busy, onOutcome }: { busy: string | null; onOutcome: (outcome: DateOutcome) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {DATE_OUTCOMES.map((outcome) => (
+        <Button key={outcome} type="button" variant="outline" size="sm" disabled={busy === `outcome:${outcome}`} onClick={() => onOutcome(outcome)}>
+          {busy === `outcome:${outcome}` ? <Loader2Icon className="animate-spin" /> : null}
+          {DATE_OUTCOME_WORDS[outcome]}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
 /**
  * Before your date (part 13 of "features/01-chats-and-replies"): shown once
  * they said yes to the date. Their photos, three lines from the chat, their
  * number, which a click copies, and the time and place, which only the member
- * sets.
+ * sets. Three hours after its time it asks "How did it go?" instead (part 1 of
+ * "features/10"). One that went well keeps when, where and the number, and
+ * after the other two answers there is no date to have a card for.
  */
 export function DateBriefCard({
   match,
   calendarConnected,
+  busy,
   onPlan,
   onOpenPhoto,
+  onOutcome,
+  onWriteAgain,
 }: {
   match: MatchDetail
   /** Whether Google Calendar is connected: until it is, the button does not promise a calendar. */
   calendarConnected: boolean
+  busy: string | null
   onPlan: () => void
   onOpenPhoto: (id: string) => void
+  onOutcome: (outcome: DateOutcome) => void
+  /** Write it again: the three lines, from the whole chat. */
+  onWriteAgain: () => void
 }) {
-  if (!match.dateAcceptedAt) return null
+  if (!match.dateAcceptedAt || (match.dateOutcome && match.dateOutcome !== "well")) return null
   const number = match.theirNumber
   const photos = match.profile?.photoIds.length ? match.profile.photoIds : match.photoId ? [match.photoId] : []
+  const asks = asksHowItWent(match)
+  const over = asks || match.dateOutcome === "well"
   return (
-    <PanelCard storageId="date-lead-brief" title="Before your date">
+    <PanelCard storageId="date-lead-brief" title={asks ? "How did it go?" : over ? "Your date" : "Before your date"}>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-        <Line>
-          {match.theirName} said yes {whenWords(match.dateAcceptedAt)}
-          {match.dateAcceptedLine ? `: "${match.dateAcceptedLine}"` : "."}
-        </Line>
+        {asks ? (
+          <OutcomeButtons busy={busy} onOutcome={onOutcome} />
+        ) : over ? (
+          <Line>You said it went well. Change that in this lead's ⋮.</Line>
+        ) : (
+          <Line>
+            {match.theirName} said yes {whenWords(match.dateAcceptedAt)}
+            {match.dateAcceptedLine ? `: "${match.dateAcceptedLine}"` : "."}
+          </Line>
+        )}
         {photos.length ? (
           <div className="flex flex-wrap gap-1.5">
             {photos.slice(0, 6).map((id, index) => (
@@ -209,7 +240,7 @@ export function DateBriefCard({
             )}
           </dd>
         </dl>
-        {match.briefLines.length ? (
+        {over ? null : match.briefLines.length ? (
           <div className="grid gap-1">
             <p className="text-sm font-medium">From the chat</p>
             <ul className="grid list-disc gap-1 pl-4 text-sm leading-relaxed">
@@ -221,10 +252,22 @@ export function DateBriefCard({
         ) : match.sample || match.briefMadeAt ? null : (
           <Line>The AI picks three lines from the chat to remember on its next pass.</Line>
         )}
-        <Button type="button" variant="outline" className="justify-self-start" onClick={onPlan}>
-          <CalendarPlusIcon />
-          {match.dateAt ? "Change the time or place" : planDateWords(calendarConnected)}
-        </Button>
+        {!over && match.briefError ? <p className="text-sm text-destructive">{match.briefError}</p> : null}
+        {over ? null : (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={onPlan}>
+              <CalendarPlusIcon />
+              {match.dateAt ? "Change the time or place" : planDateWords(calendarConnected)}
+            </Button>
+            {/* Before the first three lines there is nothing to write again. */}
+            {match.briefLines.length || match.briefError ? (
+              <Button type="button" variant="outline" size="sm" disabled={busy === "brief"} onClick={onWriteAgain}>
+                {busy === "brief" ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
+                Write it again
+              </Button>
+            ) : null}
+          </div>
+        )}
       </div>
     </PanelCard>
   )

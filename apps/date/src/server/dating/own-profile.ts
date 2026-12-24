@@ -1,6 +1,7 @@
 import { and, count, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm"
 
 import { noPhoneWords } from "@/lib/dating/options"
+import type { ChangeEffect } from "@/lib/dating/insights"
 import { changeKey, samePhotos, sameWords, type ProfileSuggestion } from "@/lib/dating/own-profile"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
@@ -213,7 +214,7 @@ export function orderWithFirst(photoId: string, original: string[]): string[] {
 }
 
 /**
- * Likes and matches in one week: likes the member or the AI gave, and
+ * Likes and matches in one stretch of time, such as a week: likes the member or the AI gave, and
  * matches made, between its start and its end. Sample records never count.
  */
 export async function weekCounts(accountId: string, from: Date, to: Date, db: CustomShellDb = defaultDb): Promise<{ likes: number; matches: number }> {
@@ -482,6 +483,8 @@ export type OwnProfileView = {
   before: OwnProfileChange | null
   /** When each change was last applied, by `changeKey`. */
   appliedAt: Record<string, string>
+  /** The likes and matches each side of each applied change, by `changeKey` (part 34 of "features/10"). Empty while a first-photo test runs, which changes the profile itself. */
+  effects: Record<string, ChangeEffect>
   /** The change the phone is making or about to make, by `changeKey`. */
   changing: { key: string; undo: boolean } | null
   /** The last change, when it failed on the phone, with Tinder's or the walk's words. */
@@ -494,6 +497,25 @@ function walkChangeKey(kind: string, input: Record<string, unknown>): string | n
   if (kind === "reorder-photos") return input.photoTest ? null : "photos"
   if (kind === "set-bio") return "bio"
   return typeof input.question === "string" ? changeKey({ kind: "prompt", question: input.question }) : null
+}
+
+/** Did the change help: this long is counted each side of the day it was applied. */
+const EFFECT_MS = 14 * 86_400_000
+
+/** Likes and matches in the two weeks before each applied change, and in the two weeks after it, or as many days as there are yet. */
+async function changeEffects(own: typeof dateOwnProfiles.$inferSelect, db: CustomShellDb, now: Date): Promise<Record<string, ChangeEffect>> {
+  return Object.fromEntries(
+    await Promise.all(
+      Object.entries(own.appliedAt).map(async ([key, iso]) => {
+        const at = new Date(iso)
+        const [before, after] = await Promise.all([
+          weekCounts(own.accountId, new Date(at.getTime() - EFFECT_MS), at, db),
+          weekCounts(own.accountId, at, new Date(Math.min(at.getTime() + EFFECT_MS, now.getTime())), db),
+        ])
+        return [key, { before, after }] as const
+      })
+    )
+  )
 }
 
 export async function ownProfileView(own: typeof dateOwnProfiles.$inferSelect, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<OwnProfileView> {
@@ -519,6 +541,7 @@ export async function ownProfileView(own: typeof dateOwnProfiles.$inferSelect, d
     photoAfter: own.review ? suggestedPhotoOrder(own.review, own.photoIds) : null,
     before: own.before,
     appliedAt: own.appliedAt,
+    effects: photoTest && photoTest.phase !== "done" && photoTest.phase !== "restored" ? {} : await changeEffects(own, db, now),
     changing: key && (last.status === "waiting" || last.status === "running") ? { key, undo: last.input.undo === true } : null,
     // Until a newer read of the profile, which a failed change's own read-back is not.
     failed: key && last.status === "failed" && last.finishedAt && last.finishedAt >= own.readAt ? { key, error: last.error } : null,

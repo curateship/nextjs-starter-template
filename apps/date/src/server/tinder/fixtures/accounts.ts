@@ -30,8 +30,8 @@ export async function insertAccount(
   return account
 }
 
-/** What an app runs on when nothing was changed: You, the spend cap and its Rules together. */
-export const TEST_SETTINGS: DatingSettings = { ...datingMemberShape.parse(DEFAULT_DATING_YOU), ...DEFAULT_DATING_RULES }
+/** What an app runs on when nothing was changed: You, the spend cap and its Rules together. Looking for is filled in, because swiping does not start without it. */
+export const TEST_SETTINGS: DatingSettings = { ...datingMemberShape.parse(DEFAULT_DATING_YOU), ...DEFAULT_DATING_RULES, lookingFor: "Someone warm and outdoorsy." }
 
 /** Saves You and the cap for the account's member, and Rules for its app, the way the three settings forms do. */
 export async function saveTestSettings(account: DatingAccount, change: Partial<DatingSettings>, db: CustomShellDb, now: Date) {

@@ -33,10 +33,10 @@ export function memberIs(member: DatingMember) {
 /** Ties an app's account to its member's row, for a join. */
 export const accountsMember = and(eq(dateMembers.userId, dateAccounts.userId), eq(dateMembers.workspaceId, dateAccounts.workspaceId))
 
-/** When Pause everything was clicked, or null while it is off. */
-export async function everythingPausedAt(member: DatingMember, db: CustomShellDb = defaultDb): Promise<Date | null> {
-  const [row] = await db.select({ pausedAt: dateMembers.pausedAt }).from(dateMembers).where(memberIs(member)).limit(1)
-  return row?.pausedAt ?? null
+/** When Pause everything was clicked, or null while it is off, and the day it ends by itself, or "" for until Resume. */
+export async function everythingPaused(member: DatingMember, db: CustomShellDb = defaultDb): Promise<{ at: Date | null; until: string }> {
+  const [row] = await db.select({ at: dateMembers.pausedAt, until: dateMembers.pausedUntil }).from(dateMembers).where(memberIs(member)).limit(1)
+  return row ?? { at: null, until: "" }
 }
 
 /**

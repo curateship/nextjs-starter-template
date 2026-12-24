@@ -3,6 +3,7 @@ import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, u
 import type {
   CardFlag,
   CardSource,
+  DateOutcome,
   DraftKind,
   MatchFlag,
   OpenerStyle,
@@ -26,7 +27,8 @@ import { customShellUsers, customShellWorkspaces } from "@/server/schema"
  * and Undo `drizzle/0109_date_profile_apply.sql`. Every record belongs to one
  * app's account (`accountId`, `drizzle/0108_date_profiles.sql`), and goes with it.
  * Facebook Dating's additions (task "facebook/01") are `drizzle/0115` to
- * `drizzle/0122`. Stored fields are never renamed.
+ * `drizzle/0122`, and what task "features/10" added `drizzle/0155` to
+ * `drizzle/0168`, named beside each field. Stored fields are never renamed.
  */
 
 /** One section of a profile as Tinder lays it out, such as "About me" or "Interests". */
@@ -145,6 +147,12 @@ export const dateProfiles = pgTable(
     seenOnAccountId: varchar("seen_on_account_id", { length: 36 }),
     seenOnProfileId: varchar("seen_on_profile_id", { length: 36 }).references((): AnyPgColumn => dateProfiles.id, { onDelete: "set null" }),
     seenOnOutcome: varchar("seen_on_outcome", { length: 10 }).$type<SeenOutcome>(),
+    /** The member said the AI's swipe on this card was the wrong call (0168). The swipe on the app stays as it was. */
+    wrongCallAt: timestamp("wrong_call_at", { withTimezone: true }),
+    /** Later: the lead waits on nobody until this moment (0163). */
+    laterUntil: timestamp("later_until", { withTimezone: true }),
+    /** The member's star on the lead (0164). */
+    starredAt: timestamp("starred_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -221,6 +229,10 @@ export const dateMatches = pgTable(
     /** The message the draft answers. A newer message from them means a new draft. */
     draftForMessageId: varchar("draft_for_message_id", { length: 36 }),
     draftProposesDate: boolean("draft_proposes_date").notNull().default(false),
+    /** The draft names a day, so it waits for the member's Send whatever automate says (0156). */
+    draftNamesDay: boolean("draft_names_day").notNull().default(false),
+    /** When a message offering the member's free evenings went out. They are offered once for a yes (0156). */
+    eveningsOfferedAt: timestamp("evenings_offered_at", { withTimezone: true }),
     /** With the automate switch on: when the AI's draft goes out, 10 to 90 minutes after theirs. */
     draftSendAt: timestamp("draft_send_at", { withTimezone: true }),
     aiStartedAt: timestamp("ai_started_at", { withTimezone: true }),
@@ -240,7 +252,7 @@ export const dateMatches = pgTable(
     /** The chat's messages up to this place have been read for facts and a yes to a date. */
     notesReadThrough: integer("notes_read_through").notNull().default(0),
     notesStartedAt: timestamp("notes_started_at", { withTimezone: true }),
-    /** What the waiting draft is: an answer, a first message, or the one follow-up on a quiet chat. */
+    /** What the waiting draft is: an answer, a first message, the one follow-up on a quiet chat, or the date's confirmation. */
     draftKind: varchar("draft_kind", { length: 10 }).$type<DraftKind>().notNull().default("reply"),
     /** An opener's kind, so Date can count which kinds get replies. */
     draftOpenerStyle: varchar("draft_opener_style", { length: 20 }).$type<OpenerStyle>(),
@@ -262,18 +274,34 @@ export const dateMatches = pgTable(
     dateAcceptedLine: text("date_accepted_line").notNull().default(""),
     theirNumber: varchar("their_number", { length: 40 }).notNull().default(""),
     movedToTextAt: timestamp("moved_to_text_at", { withTimezone: true }),
-    /** The brief before a date: three lines from the chat, picked once. */
+    /** The chat's messages up to this place can't hold a new yes: the last date was answered for after them (0155). */
+    yesAfter: integer("yes_after").notNull().default(0),
+    /** The brief before a date: three lines from the chat, picked when they said yes and again on the day. */
     briefLines: jsonb("brief_lines").$type<string[]>().notNull().default([]),
     briefMadeAt: timestamp("brief_made_at", { withTimezone: true }),
+    /** The date's day the brief was written again for, and why the last try failed, in words (0158). */
+    briefDay: varchar("brief_day", { length: 10 }).notNull().default(""),
+    briefError: text("brief_error").notNull().default(""),
     /** The date's time and place, typed by the member. The AI never sets these. */
     dateAt: timestamp("date_at", { withTimezone: true }),
     datePlace: text("date_place").notNull().default(""),
+    /** The date's day the confirming draft was written for, so there is one per date (0157). */
+    confirmDay: varchar("confirm_day", { length: 10 }).notNull().default(""),
+    /** How the date went, in the member's word, and when they said. A new yes after it clears both (0155). */
+    dateOutcome: varchar("date_outcome", { length: 10 }).$type<DateOutcome>(),
+    dateOutcomeAt: timestamp("date_outcome_at", { withTimezone: true }),
+    /** Dates with them before the one now that went well (0155). */
+    earlierDatesWell: integer("earlier_dates_well").notNull().default(0),
     /** The event Date made in the member's Google Calendar for this date. */
     googleEventId: varchar("google_event_id", { length: 200 }).notNull().default(""),
     /** The member took this chat over: the AI writes nothing here. */
     aiOff: boolean("ai_off").notNull().default(false),
     /** The member's note to the AI about this chat only. */
     memberNote: text("member_note").notNull().default(""),
+    /** Later: the lead waits on nobody until this moment, or their next message (0163). */
+    laterUntil: timestamp("later_until", { withTimezone: true }),
+    /** The member's star on the lead (0164). */
+    starredAt: timestamp("starred_at", { withTimezone: true }),
     /** The phone reported them to Facebook as a scam and unmatched (0122, part 20). */
     reportedAt: timestamp("reported_at", { withTimezone: true }),
     sample: boolean("sample").notNull().default(false),
@@ -308,6 +336,10 @@ export const dateMessages = pgTable(
     /** Why it was not sent, in words. */
     error: text("error").notNull().default(""),
     proposesDate: boolean("proposes_date").notNull().default(false),
+    /** It offers the member's free evenings (0156). */
+    namesDay: boolean("names_day").notNull().default(false),
+    /** The member's × on Learned from: never an example of their voice (0159). */
+    voiceDropped: boolean("voice_dropped").notNull().default(false),
     /** Its place in the conversation; larger is later. */
     position: integer("position").notNull(),
     /** The AI's draft as it stood when the member pressed Send. Equal to `text` means sent unchanged. */

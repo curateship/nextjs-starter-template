@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlin.coroutines.resume
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -213,7 +214,9 @@ class ActionRunner(private val service: DateAccessibilityService) {
 
     /**
      * Types into the box that has the keyboard. Naming a box clicks it first so
-     * it takes the keyboard. The words replace whatever was in the box.
+     * it takes the keyboard. The words replace whatever was in the box. With
+     * `letterMs` the box fills a few letters at a time, at an uneven pace of
+     * about that long a letter; without it, in one go.
      */
     private suspend fun type(payload: JSONObject) {
         if (!payload.has("text")) throw StepFailed("No words were given to type.")
@@ -235,10 +238,25 @@ class ActionRunner(private val service: DateAccessibilityService) {
         val target = service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }
             ?: box?.node?.takeIf { it.refresh() && it.isEditable }
             ?: throw StepFailed("There was no box to type into on the screen.")
-        val arguments = Bundle().apply {
-            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        val letterMs = payload.optLong("letterMs", 0L).coerceIn(0L, MAX_LETTER_MS)
+        var filled = 0
+        while (letterMs > 0L && filled < text.length) {
+            var next = minOf(filled + Random.nextInt(1, MAX_LETTERS_AT_ONCE + 1), text.length)
+            // An emoji is two characters, and half of one is not a letter.
+            if (next < text.length && Character.isHighSurrogate(text[next - 1])) next += 1
+            setText(target, text.substring(0, next))
+            delay((letterMs * (next - filled) * Random.nextDouble(0.5, 1.5)).toLong())
+            filled = next
         }
-        val typed = withContext(Dispatchers.Main) { target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments) }
+        if (filled < text.length) setText(target, text)
+    }
+
+    /** Replaces everything in a box with these words. */
+    private suspend fun setText(box: AccessibilityNodeInfo, words: String) {
+        val arguments = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, words)
+        }
+        val typed = withContext(Dispatchers.Main) { box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments) }
         if (!typed) throw StepFailed("The box did not take the words.")
     }
 
@@ -295,6 +313,8 @@ class ActionRunner(private val service: DateAccessibilityService) {
         const val MAX_SWIPE_MS = 10_000L
         const val MAX_HOLD_MS = 3_000L
         const val FOCUS_SETTLE_MS = 300L
+        const val MAX_LETTER_MS = 1_000L
+        const val MAX_LETTERS_AT_ONCE = 4
         const val ROOT_TRIES = 5
         const val ROOT_WAIT_MS = 150L
         const val CLOSE_WAIT_MS = 1_000L

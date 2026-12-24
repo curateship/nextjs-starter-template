@@ -46,7 +46,7 @@ export function swipeLimits(app: DatingApp, settings: Pick<DatingSettings, "swip
 const HOUR_MS = 60 * 60_000
 
 /** A refusal saying which limit and when it is allowed again. */
-export type LimitRefusal = { limit: "quiet" | "day" | "swipes" | "messages" | "gap"; words: string; until: Date }
+export type LimitRefusal = { limit: "quiet" | "day" | "likes" | "swipes" | "messages" | "gap"; words: string; until: Date }
 
 /** The hour of the day on the phone's own clock. A phone that never said its time zone counts as UTC. */
 export function phoneHour(timeZone: string, now: Date): number {
@@ -94,8 +94,35 @@ export async function swipesToday(owner: Pick<LimitOwner, "accountId" | "timeZon
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(dateProfiles)
-    .where(and(eq(dateProfiles.accountId, owner.accountId), isNotNull(dateProfiles.swipedAt), gte(dateProfiles.swipedAt, phoneMidnight(owner.timeZone, now))))
+    .where(and(eq(dateProfiles.accountId, owner.accountId), eq(dateProfiles.sample, false), isNotNull(dateProfiles.swipedAt), gte(dateProfiles.swipedAt, phoneMidnight(owner.timeZone, now))))
   return row?.count ?? 0
+}
+
+/** The next midnight on the phone's own clock, when a day's count starts over. */
+function nextMidnight(timeZone: string, now: Date): Date {
+  return new Date(phoneMidnight(timeZone, now).getTime() + 24 * HOUR_MS)
+}
+
+/** Likes and Super Likes on this app since midnight on its phone's clock. */
+export async function likesToday(owner: Pick<LimitOwner, "accountId" | "timeZone">, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(dateProfiles)
+    .where(and(eq(dateProfiles.accountId, owner.accountId), eq(dateProfiles.sample, false), inArray(dateProfiles.swipe, ["like", "super"]), gte(dateProfiles.swipedAt, phoneMidnight(owner.timeZone, now))))
+  return row?.count ?? 0
+}
+
+/**
+ * The member's own Likes a day, once it is reached (part 21 of
+ * "features/10"). It ends the AI's swiping only and is not one of the limits
+ * below: the member's own Like on a card still goes through.
+ */
+export async function likesRefusal(owner: LimitOwner, settings: Pick<DatingSettings, "likesPerDay">, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<LimitRefusal | null> {
+  if (settings.likesPerDay === null) return null
+  const today = await likesToday(owner, db, now)
+  if (today < settings.likesPerDay) return null
+  const until = nextMidnight(owner.timeZone, now)
+  return { limit: "likes", words: `${plural(today, "like")} today, the most you set. Allowed again at ${phoneClock(owner.timeZone, until)}.`, until }
 }
 
 /** When the quiet hours end, as a moment: the next time the phone's clock reads the end hour. */
@@ -130,14 +157,14 @@ export async function recentSwipes(
   const inHour = await db
     .select({ id: dateProfiles.id, at: dateProfiles.swipedAt })
     .from(dateProfiles)
-    .where(and(eq(dateProfiles.accountId, accountId), isNotNull(dateProfiles.swipedAt), gt(dateProfiles.swipedAt, since)))
+    .where(and(eq(dateProfiles.accountId, accountId), eq(dateProfiles.sample, false), isNotNull(dateProfiles.swipedAt), gt(dateProfiles.swipedAt, since)))
     .orderBy(desc(dateProfiles.swipedAt))
   const [latest] = inHour.length
     ? inHour
     : await db
         .select({ id: dateProfiles.id, at: dateProfiles.swipedAt })
         .from(dateProfiles)
-        .where(and(eq(dateProfiles.accountId, accountId), isNotNull(dateProfiles.swipedAt)))
+        .where(and(eq(dateProfiles.accountId, accountId), eq(dateProfiles.sample, false), isNotNull(dateProfiles.swipedAt)))
         .orderBy(desc(dateProfiles.swipedAt))
         .limit(1)
   return {
@@ -146,41 +173,56 @@ export async function recentSwipes(
   }
 }
 
-/** Messages of ours that went, or are going, from this app in the last hour, and the oldest of them. */
+/**
+ * Messages of ours that went, or are going, from this app in the last hour,
+ * and the oldest of them. A message written down already (`written`) has its
+ * place in the hour, so for that one only those before it count: it never
+ * stands in its own way, and neither do the others of one Send drafts.
+ */
 export async function recentMessages(
   accountId: string,
   db: CustomShellDb = defaultDb,
-  now: Date = new Date()
+  now: Date = new Date(),
+  written = ""
 ): Promise<{ lastHour: number; oldest: Date | null }> {
   const since = new Date(now.getTime() - HOUR_MS)
   const rows = await db
-    .select({ at: dateMessages.createdAt })
+    .select({ id: dateMessages.id, at: dateMessages.createdAt })
     .from(dateMessages)
     .innerJoin(dateMatches, eq(dateMatches.id, dateMessages.matchId))
     .where(
       and(
         eq(dateMatches.accountId, accountId),
+        eq(dateMatches.sample, false),
         eq(dateMessages.direction, "out"),
         inArray(dateMessages.status, ["sending", "sent", "unsure"]),
         gt(dateMessages.createdAt, since)
       )
     )
     .orderBy(dateMessages.createdAt)
-  return { lastHour: rows.length, oldest: rows[0]?.at ?? null }
+  const its = rows.find((row) => row.id === written)
+  const counted = its ? rows.filter((row) => row.at < its.at) : rows
+  return { lastHour: counted.length, oldest: counted[0]?.at ?? null }
+}
+
+/** How many more messages may go from this app in the hour. */
+export async function recentMessagesLeft(accountId: string, perHour: number, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<number> {
+  return perHour - (await recentMessages(accountId, db, now)).lastHour
 }
 
 /**
  * Whether a walk may run for this app now, or the limit that stops it in
  * words, with when it is allowed again. Quiet hours stop every walk; the
  * daily and hourly numbers stop swipes, the hourly one sends; the gap only
- * delays a swipe.
+ * delays a swipe. A send names the message it was written down as (`written`).
  */
 export async function walkRefusal(
   owner: LimitOwner,
   kind: WalkKind,
   settings: DatingSettings,
   db: CustomShellDb = defaultDb,
-  now: Date = new Date()
+  now: Date = new Date(),
+  written = ""
 ): Promise<LimitRefusal | null> {
   const { timeZone } = owner
   if (inQuietHours(settings, phoneHour(timeZone, now))) {
@@ -195,7 +237,7 @@ export async function walkRefusal(
     const limits = swipeLimits(owner.app, settings)
     const today = await swipesToday(owner, db, now)
     if (today >= limits.perDay) {
-      const until = new Date(phoneMidnight(timeZone, now).getTime() + 24 * HOUR_MS)
+      const until = nextMidnight(timeZone, now)
       return {
         limit: "day",
         words: `${plural(today, "swipe")} today, the most allowed. Allowed again at ${phoneClock(timeZone, until)}.`,
@@ -224,7 +266,7 @@ export async function walkRefusal(
     }
   }
   if (kind === "send-message") {
-    const messages = await recentMessages(owner.accountId, db, now)
+    const messages = await recentMessages(owner.accountId, db, now, written)
     if (messages.lastHour >= settings.messagesPerHour && messages.oldest) {
       const until = new Date(messages.oldest.getTime() + HOUR_MS)
       return {
@@ -241,13 +283,18 @@ function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`
 }
 
-/** Swipes and messages this hour, and swipes today, for the Swiping card. */
+/** Swipes and messages this hour, and swipes and likes today, for the Swiping card. */
 export async function hourCounts(
   owner: Pick<LimitOwner, "accountId" | "timeZone">,
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
-): Promise<{ swipes: number; messages: number; swipesToday: number }> {
-  const [swipes, messages, today] = await Promise.all([recentSwipes(owner.accountId, db, now), recentMessages(owner.accountId, db, now), swipesToday(owner, db, now)])
-  return { swipes: swipes.lastHour, messages: messages.lastHour, swipesToday: today }
+): Promise<{ swipes: number; messages: number; swipesToday: number; likesToday: number }> {
+  const [swipes, messages, today, likes] = await Promise.all([
+    recentSwipes(owner.accountId, db, now),
+    recentMessages(owner.accountId, db, now),
+    swipesToday(owner, db, now),
+    likesToday(owner, db, now),
+  ])
+  return { swipes: swipes.lastHour, messages: messages.lastHour, swipesToday: today, likesToday: likes }
 }
 

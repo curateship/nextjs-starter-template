@@ -31,6 +31,27 @@ export const DATING_STYLE_WORDS: Record<DatingStyle, string> = {
 
 export const MAX_EXAMPLES = 5
 
+/** At most this many words or phrases on Words the AI never uses. */
+export const MAX_NEVER_WORDS = 20
+
+/** At most this many usual places. */
+export const MAX_USUAL_PLACES = 5
+
+/** The days of the week, Sunday first as JavaScript counts them. */
+export const WEEKDAY_WORDS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const
+
+/** The Free evenings row's order: the week from Monday. */
+export const WEEK_FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0] as const
+
+/** How an automated reply's wait is picked, inside the same two numbers (Tyler, 24 Dec 2026: "Inside 10 to 90 minutes"). */
+export const REPLY_PACES = ["random", "theirs"] as const
+export type ReplyPace = (typeof REPLY_PACES)[number]
+
+export const REPLY_PACE_WORDS: Record<ReplyPace, string> = {
+  random: "A random wait",
+  theirs: "About as long as they take",
+}
+
 /** At most this many people on the People I know list. */
 export const MAX_KNOWN_PEOPLE = 200
 
@@ -58,6 +79,12 @@ export const datingYouShape = z.object({
   style: z.enum(DATING_STYLES).default("examples"),
   /** The member's last ten own messages, written or changed by them, are also examples of their voice. On to start with (18 Oct 2026). */
   learnFromSends: z.boolean().default(true),
+  /** Words and phrases no draft may hold, one a line (24 Dec 2026). */
+  neverWords: z.array(z.string().trim().min(1).max(60)).max(MAX_NEVER_WORDS).default([]),
+  /** The evenings the member is free, as days of the week. Offered only after a yes (Tyler, 24 Dec 2026). */
+  freeEvenings: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+  /** Places the member likes for a date, offered beside the evenings and as picks when they set the time. */
+  usualPlaces: z.array(z.string().trim().min(1).max(120)).max(MAX_USUAL_PLACES).default([]),
 })
 export type DatingYou = z.infer<typeof datingYouShape>
 
@@ -77,16 +104,26 @@ export const datingRulesShape = z.object({
   /** With automate on, a reply goes out this many minutes after their message, drawn at random between the two. */
   replyDelayMin: z.number().int().min(0).max(1_440).default(10),
   replyDelayMax: z.number().int().min(0).max(1_440).default(90),
+  /** How the wait between those two is picked: at random, or about as long as they take to answer. */
+  replyPace: z.enum(REPLY_PACES).default("random"),
+  /** The AI may suggest a date once both sides have sent this many messages, and asks on its next message at the second (24 Dec 2026). */
+  dateAfter: z.number().int().min(1).max(30).default(4),
+  dateNowAt: z.number().int().min(1).max(30).default(6),
   swipesPerHour: z.number().int().min(1).max(300).default(60),
   /** Swipes from midnight to midnight on the phone's clock. Tyler's choice, 18 Oct 2026: 150. */
   swipesPerDay: z.number().int().min(1).max(2_000).default(150),
+  /** The AI's swiping ends for the day at this many likes and Super Likes since midnight. Null is no limit, which it starts as (Tyler, 24 Dec 2026: "No limit until I set one"). */
+  likesPerDay: z.number().int().min(1).max(2_000).nullable().default(null),
   /**
    * The swiping window, in the phone's own hours: Start runs by itself at the
    * first and stops at the second. Both empty means no schedule. Tyler, 18 Oct
-   * 2026: one window, every day, such as 7pm to 10pm.
+   * 2026: one window, every day, such as 7pm to 10pm. Since 24 Dec 2026 there
+   * may be a second one, the "2" pair ("Same two every day").
    */
   scheduleStart: z.number().int().min(0).max(23).nullable().default(null),
   scheduleEnd: z.number().int().min(0).max(23).nullable().default(null),
+  scheduleStart2: z.number().int().min(0).max(23).nullable().default(null),
+  scheduleEnd2: z.number().int().min(0).max(23).nullable().default(null),
   messagesPerHour: z.number().int().min(1).max(100).default(20),
   /** Nothing happens on the phone from this hour to that one, in the phone's own time. Equal hours means no quiet time. */
   quietStart: z.number().int().min(0).max(23).default(1),
@@ -108,9 +145,33 @@ export function datingYouProblem(you: DatingYou): string | null {
 /** What is wrong with a set of Rules as a whole, in words, or null. */
 export function datingRulesProblem(rules: DatingRules): string | null {
   if (rules.replyDelayMin > rules.replyDelayMax) return "The shortest reply wait is longer than the longest."
-  if ((rules.scheduleStart === null) !== (rules.scheduleEnd === null)) return "The swiping schedule needs both a start and an end hour, or neither."
-  if (rules.scheduleStart !== null && rules.scheduleStart === rules.scheduleEnd) return "The swiping schedule starts and ends at the same hour."
+  if (rules.dateAfter > rules.dateNowAt) return "The AI would have to ask for a date before it may suggest one. Suggest a date after can't be above Ask now at."
+  for (const [start, end] of [
+    [rules.scheduleStart, rules.scheduleEnd],
+    [rules.scheduleStart2, rules.scheduleEnd2],
+  ]) {
+    if ((start === null) !== (end === null)) return "The swiping schedule needs both a start and an end hour, or neither."
+    if (start !== null && start === end) return "The swiping schedule starts and ends at the same hour."
+  }
+  const [first, second] = swipeWindows(rules)
+  if (first && second && hourWindowsOverlap(first, second)) return "The two swiping windows share an hour. Pick hours that don't overlap."
   return null
+}
+
+/** One swiping window: from this hour to that one, on the phone's clock. `slot` says which pair of hours it is. */
+export type SwipeWindow = { start: number; end: number; slot: 1 | 2 }
+
+/** An app's swiping windows, none, one or two, in the order they are typed. */
+export function swipeWindows(rules: Pick<DatingRules, "scheduleStart" | "scheduleEnd" | "scheduleStart2" | "scheduleEnd2">): SwipeWindow[] {
+  const windows: SwipeWindow[] = []
+  if (rules.scheduleStart !== null && rules.scheduleEnd !== null) windows.push({ start: rules.scheduleStart, end: rules.scheduleEnd, slot: 1 })
+  if (rules.scheduleStart2 !== null && rules.scheduleEnd2 !== null) windows.push({ start: rules.scheduleStart2, end: rules.scheduleEnd2, slot: 2 })
+  return windows
+}
+
+/** "19:00 to 22:00", or "12:00 to 13:00 and 19:00 to 22:00". */
+export function swipeWindowWords(windows: readonly SwipeWindow[]): string {
+  return windows.map((window) => `${window.start}:00 to ${window.end}:00`).join(" and ")
 }
 
 /** Whether an hour of the day falls in a window from one hour to another, which may run past midnight. */
@@ -129,6 +190,23 @@ export function hourWindowsOverlap(a: { start: number; end: number }, b: { start
     if (inHourWindow(a.start, a.end, hour) && inHourWindow(b.start, b.end, hour)) return true
   }
   return false
+}
+
+/**
+ * A box of lines read back, one entry a line, empty lines and repeats skipped:
+ * Words the AI never uses and Usual places. More than `max`, or a line that is
+ * too long, is the problem, in words.
+ */
+export function parseLines(text: string, { max, longest, what }: { max: number; longest: number; what: string }): { lines: string[] } | { problem: string } {
+  const lines: string[] = []
+  for (const raw of text.split("\n")) {
+    const line = raw.trim()
+    if (!line || lines.some((kept) => kept.toLowerCase() === line.toLowerCase())) continue
+    if (line.length > longest) return { problem: `"${line.slice(0, 40)}…" is longer than ${longest} characters.` }
+    lines.push(line)
+  }
+  if (lines.length > max) return { problem: `The list holds ${max} ${what} at most. Take ${lines.length - max} off.` }
+  return { lines }
 }
 
 /** "Sarah, 31" for each person, one a line, as the People I know box shows them. */

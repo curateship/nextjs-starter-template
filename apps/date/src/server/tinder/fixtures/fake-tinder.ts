@@ -8,6 +8,7 @@ import {
   AGE_TRACK,
   chatList,
   chatMenu,
+  chatProfile,
   conversation,
   discover,
   discoverySettings,
@@ -52,6 +53,7 @@ type Screen =
   | "out-of-likes"
   | "chats"
   | "conversation"
+  | "chat-profile"
   | "menu"
   | "confirm"
   | "profile-tab"
@@ -82,6 +84,8 @@ export type FakeTinderSetup = {
   otherAppInFront?: string
   /** Send is tapped but the message never shows in the chat. */
   sendSwallowed?: boolean
+  /** What a new version of Tinder calls its Send button. */
+  sendLabel?: string
 }
 
 /** How much smaller the pictures are than the screen. */
@@ -176,8 +180,10 @@ export class FakeTinder {
         return chatList(this.chats, this.chatPage)
       case "conversation": {
         const chat = this.chats[this.openChat]
-        return conversation(chat.name, chat.bubbles, this.chatScroll * 4, this.typed)
+        return conversation(chat.name, chat.bubbles, this.chatScroll * 4, this.typed, this.setup.sendLabel)
       }
+      case "chat-profile":
+        return chatProfile(this.chats[this.openChat].profile as FakeCard, this.profilePage)
       case "menu":
         return chatMenu()
       case "confirm":
@@ -212,8 +218,9 @@ export class FakeTinder {
       shapes.push(`<circle cx="${cx}" cy="${cy}" r="${Math.min(width, height) * 0.18}" fill="white"/>`)
     }
     const seed = (name: string) => Array.from(name).reduce((sum, letter) => sum + letter.charCodeAt(0), 0)
-    if (this.foreground === "com.tinder" && this.screen === "discover" && this.card) {
-      box(PHOTO_BOX, 40 + (seed(this.card.twinOf ? `${this.card.name}-twin` : this.card.name) % 120), this.photoIndex + seed(this.card.name))
+    const inFront = this.screen === "discover" ? this.card : this.screen === "chat-profile" && this.profilePage === 0 ? this.chats[this.openChat]?.profile : undefined
+    if (this.foreground === "com.tinder" && inFront) {
+      box(PHOTO_BOX, 40 + (seed(inFront.twinOf ? `${inFront.name}-twin` : inFront.name) % 120), this.photoIndex + seed(inFront.name))
     }
     if (this.foreground === "com.tinder" && this.screen === "chats") {
       for (const node of this.lastNodes) {
@@ -248,7 +255,7 @@ export class FakeTinder {
   private tap(tag: string | undefined, x: number) {
     if (!tag) return
     if (tag === "photo") {
-      const card = this.card
+      const card = this.screen === "chat-profile" ? this.chats[this.openChat]?.profile : this.card
       if (!card) return
       this.photoIndex = x > WIDTH / 2 ? Math.min(this.photoIndex + 1, card.photos - 1) : Math.max(this.photoIndex - 1, 0)
     } else if (tag === "open-profile" || tag === "name") {
@@ -307,6 +314,11 @@ export class FakeTinder {
       this.screen = "conversation"
       this.chatScroll = 0
       this.typed = ""
+    } else if (tag === "chat-name") {
+      if (!this.chats[this.openChat]?.profile) return
+      this.screen = "chat-profile"
+      this.profilePage = 0
+      this.photoIndex = 0
     } else if (tag === "send") {
       const chat = this.chats[this.openChat]
       if (chat && this.typed) {
@@ -350,7 +362,7 @@ export class FakeTinder {
   private back() {
     if (this.screen === "profile") this.screen = "discover"
     else if (this.screen === "conversation") this.screen = "chats"
-    else if (this.screen === "menu" || this.screen === "confirm") this.screen = "conversation"
+    else if (this.screen === "chat-profile" || this.screen === "menu" || this.screen === "confirm") this.screen = "conversation"
     else if (this.screen === "edit") {
       // Back leaves without saving.
       this.editing = this.copyOfMine()
@@ -413,7 +425,7 @@ export class FakeTinder {
           return this.answer({ done: true }, thenRead)
         }
         const up = Number(payload.y2) < Number(payload.y1)
-        if (this.screen === "profile" && up) this.profilePage += 1
+        if ((this.screen === "profile" || this.screen === "chat-profile") && up) this.profilePage += 1
         if (this.screen === "chats") this.chatPage = up ? this.chatPage + 1 : Math.max(this.chatPage - 1, 0)
         if (this.screen === "edit" && Number(payload.holdMs) > 0) {
           this.movePhoto(this.tagAt(Number(payload.x1), Number(payload.y1)), this.tagAt(Number(payload.x2), Number(payload.y2)))

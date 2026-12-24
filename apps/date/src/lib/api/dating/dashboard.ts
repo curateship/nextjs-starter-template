@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { and, eq } from "drizzle-orm"
 import { z } from "zod"
 
-import { DATING_APPS, noPhoneWords, swipedWord, type DatingApp } from "@/lib/dating/options"
+import { DATING_APPS, MATCHED_SOURCES, noPhoneWords, swipedWord, type DatingApp } from "@/lib/dating/options"
 import { listAccounts, ownApp } from "@/server/dating/accounts"
 import { draftReply, reviewOwnProfile, scoreCard } from "@/server/dating/ai"
 import {
@@ -18,14 +18,14 @@ import {
 import { requestMember } from "@/server/dating/members"
 import { ownCard, ownMatch } from "@/server/dating/owned"
 import { answerSamePerson, separatePerson } from "@/server/dating/same-people"
+import { sendFromMember } from "@/server/dating/send"
 import { addToAboutMe, readDatingRules } from "@/server/dating/settings"
 import { startLoop, stopLoopByHand } from "@/server/dating/worker"
 import { inWords } from "@/server/dating/words"
 import { db } from "@/server/db"
 import { userGet, userPost } from "@/server/guards"
-import { checkWalkAllowed, queueWalk } from "@/server/tinder/jobs"
+import { queueWalk } from "@/server/tinder/jobs"
 import { dateMatches, dateProfiles } from "@/server/tinder/schema"
-import { createOutgoingMessage, settleMessage } from "@/server/tinder/store"
 
 /**
  * The Dating dashboard's server functions. Every one is behind sign-in and
@@ -88,8 +88,8 @@ const swipeFn = createServerFn({ method: "POST" })
       const card = await ownCard(await requestMember(context.user.id), data.profileId)
       if (card.sample) throw new Error(SAMPLE_WORDS)
       if (card.swipe !== "none") throw new Error(`${card.name} was already ${swipedWord(card.swipe)}.`)
-      // Facebook's weekly surprise match is a match already, never swiped.
-      if (card.source === "weekly") throw new Error(`${card.name} is your weekly match already. Write to them in the chat.`)
+      // Facebook's weekly surprise match, and a card read from a chat, is a match already, never swiped.
+      if (MATCHED_SOURCES.includes(card.source)) throw new Error(`${card.name} is your match already. Write to them in the chat.`)
       if (!card.phoneId) throw new Error("No phone read this card, so it cannot be swiped.")
       await queueWalk({ userId: context.user.id, accountId: card.accountId, phoneId: card.phoneId, kind: data.decision, input: { profileId: card.id }, askedBy: "member" })
     })
@@ -213,28 +213,7 @@ const sendFn = createServerFn({ method: "POST" })
     inWords(async () => {
       const match = await ownMatch(await requestMember(context.user.id), data.matchId)
       if (match.sample) throw new Error(SAMPLE_WORDS)
-      if (!match.phoneId) throw new Error("No phone read this match, so nothing can be sent to it.")
-      const text = data.text.trim()
-      // A send the phone may not take now is refused before anything is
-      // written, so the draft stays and nothing "not sent" is left in the chat.
-      await checkWalkAllowed({ userId: context.user.id, accountId: match.accountId, phoneId: match.phoneId, kind: "send-message" })
-      // The AI's own words, sent as they are, carry its "suggests a date" mark.
-      const proposesDate = match.draftProposesDate && text === match.draft.trim()
-      // The draft it started from, so "sent unchanged" can be counted: the
-      // draft, or the one of the three choices it matches.
-      const fromDraft = match.draftChoices.find((choice) => choice.trim() === text) ?? (match.draft || null)
-      const messageId = await createOutgoingMessage(match.id, text, "member", {
-        proposesDate,
-        draftText: fromDraft,
-        openerStyle: match.draftKind === "opener" && match.draft && match.messagesFromThem + match.messagesFromUs === 0 ? match.draftOpenerStyle : null,
-      })
-      try {
-        await queueWalk({ userId: context.user.id, accountId: match.accountId, phoneId: match.phoneId, kind: "send-message", input: { matchId: match.id, messageId }, askedBy: "member" })
-      } catch (error) {
-        const words = error instanceof Error ? error.message : "It could not be put on the phone's list."
-        await settleMessage(messageId, "failed", words)
-        throw error
-      }
+      await sendFromMember(match, data.text)
     })
   )
 
@@ -344,12 +323,12 @@ const stopFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     inWords(async () => {
       const member = await requestMember(context.user.id)
-      const running = data.app ? [await ownApp(member, data.app)] : (await listAccounts(member)).filter((account) => account.running)
+      const running = data.app ? [await ownApp(member, data.app)] : (await listAccounts(member)).filter((account) => account.running || account.swipingAtStop)
       for (const account of running) await stopLoopByHand(account)
     })
   )
 
-/** Stop swiping: one app, or whatever is running when none is named. */
+/** Stop swiping: one app, or whatever is running or due to start again by itself when none is named. */
 export function stopSwiping(app: DatingApp | null) {
   return stopFn({ data: { app } })
 }

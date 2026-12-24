@@ -4,6 +4,7 @@ import { CameraIcon, KeyRoundIcon, Loader2Icon, MonitorSmartphoneIcon, PlayIcon,
 import { RecordFrame } from "@/components/crm/record-frame"
 import { MenuFooterButton, TabbedMenu } from "@/components/shared/notes/tabbed-menu"
 import { PanelCard } from "@/components/shared/panel-card"
+import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Label } from "@/components/ui/label"
@@ -12,6 +13,7 @@ import { Switch } from "@/components/ui/switch"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import {
   addSampleData,
+  forgetAppButton,
   loadPhoneScreen,
   makePairCode,
   removeSampleData,
@@ -24,19 +26,22 @@ import {
   type PhoneScreenData,
   type PhoneView,
   type PhoneWalkView,
+  type StopView,
 } from "@/lib/api/dating/phone"
 import { datingErrorMessage } from "@/lib/dating/errors"
 import { ACTION_STATUS_WORDS, ACTION_WORDS, DATING_APP_WORDS, FACEBOOK_PACE, stopReasonWords, WALK_WORDS, type DatingApp, type WalkKind } from "@/lib/dating/options"
+import { swipeWindowWords } from "@/lib/dating/settings"
 import { formatDuration } from "@/lib/format/format-time"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
+import { MissingButtons } from "./missing-buttons"
 import { DatingPicture } from "./picture"
 import { PictureDialog } from "./picture-dialog"
 import { ScreenWindow } from "./screen-window"
 import { useVisiblePolling } from "./use-visible-polling"
 import { appList, appsOnPhone, appsToAdd, type AppOnDashboard } from "./phone-apps"
-import { dollars, whenWords } from "./words"
+import { comingWords, dollars, lastedWords, lastWeekWords, whenWords } from "./words"
 
 /** The panel looks again this often while it is open, so a check-in or a finished step shows by itself. */
 const EVERY_MS = 4_000
@@ -44,7 +49,7 @@ const EVERY_MS = 4_000
 type PairCode = { code: string; expiresAt: Date }
 
 /** What the panel's cards do, each named for the busy mark its button shows. */
-type PhoneActs = {
+export type PhoneActs = {
   busy: string | null
   act: (key: string, work: () => Promise<unknown>) => Promise<boolean>
   /** Makes a pair code for an app and shows it in that app's card. */
@@ -66,9 +71,10 @@ type PhoneActs = {
  * with Resume after a screen stopped one, and the "Date is in control"
  * switch. An app with no phone has a card to pair one, or to run on a phone
  * already paired for another app (part 2 of "facebook/01"). Then each app's
- * Swiping, what the AI cost and learned, what each phone did, and the sample
- * data. The ⋮ has a tab per phone: the screen window, a picture, a new code
- * and Unpair.
+ * Swiping and its Stops this week, what the AI cost and learned, what each
+ * phone did, and the sample data. The ⋮ has a tab per phone: the screen
+ * window, a picture, a new code, the buttons the member showed Date, each with
+ * Forget, and Unpair.
  */
 export function PhonePanel({ data, onChanged, onAddApp }: { data: DatingDashboard; onChanged: () => void; onAddApp: () => void }) {
   const [screen, setScreen] = React.useState<PhoneScreenData | null>(null)
@@ -170,6 +176,7 @@ export function PhonePanel({ data, onChanged, onAddApp }: { data: DatingDashboar
                     <MenuFooterButton icon={<KeyRoundIcon />} onClick={() => fromMenu(() => newCode(phone))}>
                       New code
                     </MenuFooterButton>
+                    {screen ? <LearnedButtons data={data} phone={phone} buttons={screen.buttons} acts={acts} /> : null}
                   </div>
                 ),
                 footer: (
@@ -193,19 +200,21 @@ export function PhonePanel({ data, onChanged, onAddApp }: { data: DatingDashboar
           ) : (
             <>
               {phones.map(({ phone }) => (
-                <PhoneCard key={phone.id} data={data} phone={phone} walks={screen.walks} acts={acts} />
+                <PhoneCard key={phone.id} data={data} phone={phone} screen={screen} acts={acts} />
               ))}
               {phoneless.length || !data.apps.length ? <NoPhoneCard data={data} apps={phoneless} paired={paired.map(({ phone }) => phone)} acts={acts} onAddApp={onAddApp} /> : null}
 
               {withPhone.map((app) => (
-                <PanelCard
-                  key={app.app}
-                  storageId={`date-phone-swiping-${app.app}`}
-                  title={withPhone.length > 1 ? `Swiping on ${DATING_APP_WORDS[app.app].name}` : "Swiping"}
-                  meta={app.running ? "running" : "stopped"}
-                >
-                  <SwipingDetails data={data} app={app} />
-                </PanelCard>
+                <React.Fragment key={app.app}>
+                  <PanelCard
+                    storageId={`date-phone-swiping-${app.app}`}
+                    title={withPhone.length > 1 ? `Swiping on ${DATING_APP_WORDS[app.app].name}` : "Swiping"}
+                    meta={app.running ? "running" : "stopped"}
+                  >
+                    <SwipingDetails data={data} app={app} />
+                  </PanelCard>
+                  <StopsCard app={app.app} named={withPhone.length > 1} stops={screen.stops[app.app] ?? []} />
+                </React.Fragment>
               ))}
               {withPhone.length ? (
                 <PanelCard storageId="date-phone-ai" title="AI">
@@ -278,7 +287,7 @@ function whereWords(phone: PhoneView): string {
 }
 
 /** One phone: how it is, the apps on it that a screen stopped, and whether Date is in control of it. */
-function PhoneCard({ data, phone, walks, acts }: { data: DatingDashboard; phone: PhoneView; walks: PhoneScreenData["walks"]; acts: PhoneActs }) {
+function PhoneCard({ data, phone, screen, acts }: { data: DatingDashboard; phone: PhoneView; screen: PhoneScreenData; acts: PhoneActs }) {
   const id = React.useId()
   const apps = appsOnPhone(data, phone.id)
   const names = appList(apps.map((app) => app.app))
@@ -290,6 +299,7 @@ function PhoneCard({ data, phone, walks, acts }: { data: DatingDashboard; phone:
       <p className="text-muted-foreground">The Android phone the AI runs {names} on. It dials out to Date; nothing on the phone is reachable from outside.</p>
       <PhoneFacts phone={phone} apps={apps} />
       {apps.map((app) => (app.stopped ? <StoppedBox key={app.app} app={app} stopped={app.stopped} acts={acts} /> : null))}
+      {apps.map((app) => (phone.paired && screen.buttons[app.app]?.missing.length ? <MissingButtons key={app.app} app={app.app} missing={screen.buttons[app.app]!.missing} stopped={app.stopped !== null} acts={acts} /> : null))}
       {phone.paired ? (
         <div className="flex items-start gap-3">
           <Switch
@@ -309,7 +319,7 @@ function PhoneCard({ data, phone, walks, acts }: { data: DatingDashboard; phone:
         </Button>
       ) : null}
       {code ? <PairingSteps code={code} /> : null}
-      {facebook ? <BreakLine app={facebook} walks={walks.facebook ?? []} paused={data.everythingPaused || facebook.paused} /> : null}
+      {facebook ? <BreakLine app={facebook} walks={screen.walks.facebook ?? []} paused={data.everythingPaused || facebook.paused} /> : null}
     </PanelCard>
   )
 }
@@ -335,7 +345,11 @@ function StoppedBox({ app, stopped, acts }: { app: AppOnDashboard; stopped: NonN
           <DatingPicture pictureId={pictureId} alt="" className="h-32 w-20" />
         </button>
       ) : null}
-      <p className="text-muted-foreground">Nothing runs on {appName} until you sort it out on the phone itself and click Resume.</p>
+      <p className="text-muted-foreground">
+        {stopped.lookAgainAt
+          ? `Date looks at ${appName} again by itself ${comingWords(stopped.lookAgainAt)}. Resume looks now.`
+          : `Nothing runs on ${appName} until you sort it out on the phone itself and click Resume.`}
+      </p>
       <Button type="button" size="sm" className="justify-self-start" disabled={acts.busy === `resume:${app.app}`} onClick={() => void acts.act(`resume:${app.app}`, () => resume(app.app))}>
         {acts.busy === `resume:${app.app}` ? <Loader2Icon className="animate-spin" /> : <PlayIcon />}
         Resume
@@ -402,6 +416,60 @@ function NoPhoneCard({
         ))}
       </ul>
     </PanelCard>
+  )
+}
+
+/**
+ * What stopped one app's swiping in the last seven days, newest first, with
+ * how long each stop lasted (part 33 of "features/10"). One still open is
+ * listed however old it is.
+ */
+export function StopsCard({ app, named, stops }: { app: DatingApp; named: boolean; stops: StopView[] }) {
+  return (
+    <PanelCard storageId={`date-phone-stops-${app}`} title={named ? `Stops this week on ${DATING_APP_WORDS[app].name}` : "Stops this week"} meta={stops.length}>
+      {stops.length ? (
+        <ul className="grid divide-y rounded-lg border">
+          {stops.map((stop) => (
+            <li key={stop.id} className="grid gap-0.5 px-3 py-2">
+              <span>{stop.why}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {lastWeekWords(stop.at)}, {lastedWords(stop.at, stop.startedAt)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground">Nothing stopped swiping in the last 7 days.</p>
+      )}
+    </PanelCard>
+  )
+}
+
+/** The buttons the member showed Date on a picture, for the apps on one phone, each with Forget (part 32 of "features/10"). */
+function LearnedButtons({ data, phone, buttons, acts }: { data: DatingDashboard; phone: PhoneView; buttons: PhoneScreenData["buttons"]; acts: PhoneActs }) {
+  const apps = appsOnPhone(data, phone.id)
+  const learned = apps.flatMap(({ app }) => (buttons[app]?.learned ?? []).map((button) => ({ ...button, app })))
+  if (!learned.length) return null
+  return (
+    <div className="p-1.5">
+      <PickGroup title="Buttons you showed Date">
+        {learned.map(({ app, button, name, words }) => {
+          const key = `forget:${app}:${button}`
+          return (
+            <div key={key} className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm">
+              <span className="grid min-w-0 flex-1 leading-tight">
+                <span className="truncate">{apps.length > 1 ? `${DATING_APP_WORDS[app].name}: ${name}` : name}</span>
+                <span className="truncate text-xs text-muted-foreground">"{words}"</span>
+              </span>
+              <Button type="button" variant="outline" size="sm" disabled={acts.busy === key} onClick={() => void acts.act(key, () => forgetAppButton(app, button))}>
+                {acts.busy === key ? <Loader2Icon className="animate-spin" /> : null}
+                Forget
+              </Button>
+            </div>
+          )
+        })}
+      </PickGroup>
+    </div>
   )
 }
 
@@ -502,7 +570,7 @@ function PhoneFacts({ phone, apps }: { phone: PhoneView; apps: AppOnDashboard[] 
     ["Paired", phone.pairedAt ? whenWords(phone.pairedAt) : "Not paired"],
   ]
   return (
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 break-words">
       {rows.map(([label, value]) => (
         <React.Fragment key={label}>
           <dt className="text-muted-foreground">{label}</dt>
@@ -597,17 +665,30 @@ export function SwipingDetails({ data, app }: { data: DatingDashboard; app: AppO
       <p className="text-muted-foreground">
         {app.running
           ? `Running since ${whenWords(app.runningSince)}${app.startedBy === "schedule" ? ", started by the schedule" : ""}. The AI swipes and drafts with the phone in your pocket until ${
-              app.startedBy === "schedule" && rules.scheduleEnd !== null ? `${rules.scheduleEnd}:00, Stop or a limit` : "Stop or a limit"
+              app.startedBy === "schedule" && rules.windows.length ? `its hours end (${swipeWindowWords(rules.windows)}), Stop or a limit` : "Stop or a limit"
             }.`
           : app.stopWhy
-            ? `Stopped${app.stopWhyAt ? ` at ${whenWords(app.stopWhyAt)}` : ""}: ${app.stopWhy}`
+            ? `Stopped${app.stopWhyAt ? ` at ${whenWords(app.stopWhyAt)}` : ""}: ${app.stopWhy}${app.swipesAgain ? " Swiping starts again by itself once the likes are back. Stop swiping calls that off." : ""}`
             : "Start swiping, at the top of the list of leads, lets the AI read cards and like or pass them, at a person's pace, until Stop or a limit."}
       </p>
+      {!app.running && !data.filledIn.lookingFor ? (
+        <p className="text-destructive">
+          {rules.windows.length ? "The schedule can't start swiping" : "Swiping can't start"} while Looking for is empty. It is under You in the ⋮ at the top of the left panel.
+        </p>
+      ) : null}
       <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">
         <dt className="text-muted-foreground">Swipes today</dt>
         <dd className="text-right tabular-nums">
           {hour.swipesToday} of {rules.swipesPerDay}
         </dd>
+        {rules.likesPerDay === null ? null : (
+          <>
+            <dt className="text-muted-foreground">Likes today</dt>
+            <dd className="text-right tabular-nums">
+              {hour.likesToday} of {rules.likesPerDay}
+            </dd>
+          </>
+        )}
         <dt className="text-muted-foreground">Swipes this hour</dt>
         <dd className="text-right tabular-nums">
           {hour.swipes} of {rules.swipesPerHour}
@@ -653,7 +734,7 @@ export function AiDetails({ data }: { data: DatingDashboard }) {
       </dl>
       <p className="text-muted-foreground">
         {data.learningFrom
-          ? `Learning from ${data.learningFrom} of your swipes: the cards where you liked or passed against the AI's score.`
+          ? `Learning from ${data.learningFrom} of your swipes: the cards where you liked or passed against the AI's score, or clicked Wrong call.`
           : "Not learning from your swipes yet. Like or pass a card against the AI's score and it is shown as an example next time."}
       </p>
     </>

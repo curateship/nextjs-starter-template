@@ -37,7 +37,7 @@ These outrank the code. In his picks' words:
 - **Who is signed in** reads the name in Facebook's menu and stops Facebook Dating when the phone is signed in to someone else's Facebook.
 - **The break.** Pause and Resume switch Dating's break on and off in Dating's settings, and read the switch back.
 - **Distance and ages** are set in Dating's settings from the member's, like Tinder's.
-- **Stop screens.** Facebook asking to confirm it's you, the account restricted, disabled or under review, a Dating profile that is not available, an update Facebook insists on, signed out, out of likes, Facebook not installed, a step that left Dating, and buttons missing after an update. Each stops the Facebook profile until Resume; the Tinder profile on the same phone carries on.
+- **Stop screens.** Facebook asking to confirm it's you, the account restricted, disabled or under review, a Dating profile that is not available, an update Facebook insists on, signed out, out of likes, Facebook not installed, a step that left Dating, and buttons missing after an update. Each stops Facebook Dating until Resume, but for out of likes, which ends by itself when Facebook names a wait (`../ai/swiping-and-scoring.md`). Tinder on the same phone carries on.
 - **A frozen Facebook** is closed and opened again once before a walk gives up, never after something was typed.
 - **After an update** a read-only check finds every button before Facebook Dating swipes again.
 - **Compare apps**, a widget on the dashboard's Overview, puts the apps side by side, and suggests moving swiping hours when one does clearly better.

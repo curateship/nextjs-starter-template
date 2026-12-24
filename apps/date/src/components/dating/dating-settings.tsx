@@ -1,19 +1,22 @@
 import * as React from "react"
-import { CalendarPlusIcon, CalendarX2Icon } from "lucide-react"
+import { CalendarPlusIcon, CalendarX2Icon, Loader2Icon, XIcon } from "lucide-react"
 
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { PickGroup, PickMenuRow, PickRow, RowButton } from "@/components/shared/notes/pick-rows"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import { disconnectGoogleCalendar, loadGoogleCalendar, type CalendarConnection } from "@/lib/api/dating/chats"
+import { disconnectGoogleCalendar, dropLearned, loadGoogleCalendar, loadLearnedMessages, type CalendarConnection, type LearnedMessage } from "@/lib/api/dating/chats"
 import { loadDatingSettings, saveDatingRulesNow, saveDatingYouNow, saveSpendCapNow, type DatingSettingsRead } from "@/lib/api/dating/settings"
 import { datingErrorMessage } from "@/lib/dating/errors"
 import { DATING_APP_WORDS, FACEBOOK_PACE, type DatingApp } from "@/lib/dating/options"
@@ -22,13 +25,24 @@ import {
   DATING_STYLE_WORDS,
   datingRulesProblem,
   datingYouProblem,
+  hourWindowsOverlap,
   knownPeopleText,
   MAX_EXAMPLES,
+  MAX_NEVER_WORDS,
+  MAX_USUAL_PLACES,
   parseKnownPeople,
+  parseLines,
+  REPLY_PACE_WORDS,
+  REPLY_PACES,
+  swipeWindows,
+  swipeWindowWords,
+  WEEK_FROM_MONDAY,
+  WEEKDAY_WORDS,
   type DatingRules,
   type DatingStyle,
   type DatingYou,
   type KnownPerson,
+  type ReplyPace,
 } from "@/lib/dating/settings"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -256,6 +270,7 @@ export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
           checked={values.learnFromSends}
           onCheckedChange={(on) => setYou({ learnFromSends: on }, "now")}
         />
+        {values.learnFromSends ? <LearnedFromRow /> : null}
         <PickMenuRow
           label="Style"
           value={DATING_STYLE_WORDS[values.style]}
@@ -263,10 +278,56 @@ export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
           selected={values.style}
           onPick={(style) => setYou({ style: style as DatingStyle }, "now")}
         />
+        <PickRow label="Words the AI never uses" {...shortWords(values.neverWords.join(", "))}>
+          <LinesField
+            id="date-never-words"
+            label="Words the AI never uses"
+            hint={`One a line, ${MAX_NEVER_WORDS} at most, a word or a few together. A draft that still holds one is written again.`}
+            placeholder="haha"
+            lines={values.neverWords}
+            limits={{ max: MAX_NEVER_WORDS, longest: 60, what: "words or phrases" }}
+            onChange={(neverWords) => setYou({ neverWords })}
+            onCommit={commit}
+          />
+        </PickRow>
+      </PickGroup>
+      <PickGroup title="Dates" after={<GroupNote>Once they said yes to a date, the AI offers two of these evenings and a place. That draft always waits for your Send, and only you set the time.</GroupNote>}>
+        <PickRow label="Free evenings" value={eveningWords(values.freeEvenings)} empty={!values.freeEvenings.length}>
+          <fieldset className="grid gap-3">
+            <legend className="mb-3 text-sm font-medium">Evenings you are free</legend>
+            {WEEK_FROM_MONDAY.map((day) => (
+              <Label key={day} htmlFor={`date-evening-${day}`} className="font-normal">
+                <Checkbox
+                  id={`date-evening-${day}`}
+                  checked={values.freeEvenings.includes(day)}
+                  onCheckedChange={(on) => setYou({ freeEvenings: WEEK_FROM_MONDAY.filter((item) => (item === day ? on === true : values.freeEvenings.includes(item))) }, "now")}
+                />
+                {WEEKDAY_WORDS[day]}
+              </Label>
+            ))}
+          </fieldset>
+        </PickRow>
+        <PickRow label="Usual places" {...shortWords(values.usualPlaces.join(", "))}>
+          <LinesField
+            id="date-usual-places"
+            label="Usual places"
+            hint={`One a line, ${MAX_USUAL_PLACES} at most. The AI offers the first, and all of them are there to pick when you set a date's time.`}
+            placeholder="Bar Lucca, Ossington"
+            lines={values.usualPlaces}
+            limits={{ max: MAX_USUAL_PLACES, longest: 120, what: "places" }}
+            onChange={(usualPlaces) => setYou({ usualPlaces })}
+            onCommit={commit}
+          />
+        </PickRow>
       </PickGroup>
       <PickGroup
         title="Who you are looking for"
-        after={<GroupNote>The AI scores each card out of 100 against this. The phone copies the ages and distance into each app's own settings.</GroupNote>}
+        after={
+          <GroupNote>
+            {values.lookingFor.trim() ? null : <span className="text-destructive">Swiping can't start while Looking for is empty. </span>}
+            The AI scores each card out of 100 against this, and a card outside the ages is always passed. The phone copies the ages and distance into each app's own settings.
+          </GroupNote>
+        }
       >
         <PickRow label="Looking for" {...shortWords(values.lookingFor)}>
           <div className="grid gap-2">
@@ -378,23 +439,44 @@ function AppRules({
   commit: () => void
 }) {
   const facebook = app === "facebook"
-  const scheduleOptions = [{ value: "none", label: "No schedule" }, ...HOURS]
-  const pickSchedule = (side: "start" | "end", picked: string) => {
-    if (picked === "none") return set({ scheduleStart: null, scheduleEnd: null }, "now")
+  const windows = swipeWindows(values)
+  /** One hour of the first or the second window. Picking one when its window is empty fills the other. */
+  const pickHour = (slot: 1 | 2, side: "start" | "end", picked: string) => {
+    const keep = (start: number | null, end: number | null) => set(slot === 1 ? { scheduleStart: start, scheduleEnd: end } : { scheduleStart2: start, scheduleEnd2: end }, "now")
+    if (picked === "none") return keep(null, null)
     const hour = Number(picked)
-    // Picking one hour when neither is set fills the other three hours away.
-    set(side === "start" ? { scheduleStart: hour, scheduleEnd: values.scheduleEnd ?? (hour + 3) % 24 } : { scheduleEnd: hour, scheduleStart: values.scheduleStart ?? (hour + 21) % 24 }, "now")
+    const now = windows.find((window) => window.slot === slot)
+    const start = side === "start" ? hour : now?.start
+    const end = side === "end" ? hour : now?.end
+    if (start !== undefined && end !== undefined) return keep(start, end)
+    // Three hours away, or as many as leave the other window alone.
+    const other = windows.find((window) => window.slot !== slot)
+    const lengths = [3, 2, 1].map((hours) => (side === "start" ? { start: hour, end: (hour + hours) % 24 } : { start: (hour + 24 - hours) % 24, end: hour }))
+    const fits = lengths.find((window) => !other || !hourWindowsOverlap(window, other)) ?? lengths[0]
+    keep(fits.start, fits.end)
   }
-  const noSchedule = values.scheduleStart === null || values.scheduleEnd === null
+  const hourRow = (slot: 1 | 2, side: "start" | "end", label: string, none: string) => {
+    const hour = slot === 1 ? (side === "start" ? values.scheduleStart : values.scheduleEnd) : side === "start" ? values.scheduleStart2 : values.scheduleEnd2
+    return (
+      <PickMenuRow
+        label={label}
+        value={hour === null ? none : `${hour}:00`}
+        empty={hour === null}
+        options={[{ value: "none", label: none }, ...HOURS]}
+        selected={hour === null ? "none" : String(hour)}
+        onPick={(picked) => pickHour(slot, side, picked)}
+      />
+    )
+  }
   return (
     <>
       <PickGroup
         title="Swiping"
         after={
           <GroupNote>
-            {noSchedule
-              ? "No schedule: swiping runs when you click Start swiping."
-              : `Swiping starts by itself at ${values.scheduleStart}:00 and stops at ${values.scheduleEnd}:00, on the phone's own clock. Stop inside those hours holds it until the next day.`}
+            {windows.length
+              ? `Swiping runs by itself from ${swipeWindowWords(windows)} every day, on the phone's own clock. Stop inside those hours holds it until they next start.`
+              : "No schedule: swiping runs when you click Start swiping."}
           </GroupNote>
         }
       >
@@ -410,29 +492,19 @@ function AppRules({
             onCommit={commit}
           />
         </PickRow>
-        <PickMenuRow
-          label="Swipe every day from"
-          value={values.scheduleStart === null ? "No schedule" : `${values.scheduleStart}:00`}
-          empty={values.scheduleStart === null}
-          options={scheduleOptions}
-          selected={values.scheduleStart === null ? "none" : String(values.scheduleStart)}
-          onPick={(picked) => pickSchedule("start", picked)}
-        />
-        <PickMenuRow
-          label="Until"
-          value={values.scheduleEnd === null ? "No schedule" : `${values.scheduleEnd}:00`}
-          empty={values.scheduleEnd === null}
-          options={scheduleOptions}
-          selected={values.scheduleEnd === null ? "none" : String(values.scheduleEnd)}
-          onPick={(picked) => pickSchedule("end", picked)}
-        />
+        {hourRow(1, "start", "Swipe every day from", "No schedule")}
+        {hourRow(1, "end", "Until", "No schedule")}
+        {hourRow(2, "start", "And from", "No second time")}
+        {hourRow(2, "end", "Until", "No second time")}
       </PickGroup>
       <PickGroup
         title="Replies"
         after={
           <GroupNote>
             {values.automate
-              ? `The AI sends its replies without waiting for you, ${values.replyDelayMin} to ${values.replyDelayMax} minutes after theirs.`
+              ? values.replyPace === "theirs"
+                ? `The AI sends its replies without waiting for you, about as long after theirs as they take to answer you, and always ${values.replyDelayMin} to ${values.replyDelayMax} minutes after. A new chat gets a random wait between the two.`
+                : `The AI sends its replies without waiting for you, ${values.replyDelayMin} to ${values.replyDelayMax} minutes after theirs.`
               : "You click Send from phone on each reply."}
           </GroupNote>
         }
@@ -443,6 +515,37 @@ function AppRules({
             <NumberField id="date-delay-min" label="Soonest, in minutes" value={values.replyDelayMin} min={0} max={1_440} onChange={(value) => set({ replyDelayMin: value })} onCommit={commit} />
             <NumberField id="date-delay-max" label="Latest, in minutes" value={values.replyDelayMax} min={0} max={1_440} onChange={(value) => set({ replyDelayMax: value })} onCommit={commit} />
           </div>
+        </PickRow>
+        <PickMenuRow
+          label="Reply pace"
+          value={REPLY_PACE_WORDS[values.replyPace]}
+          options={REPLY_PACES.map((pace) => ({ value: pace, label: REPLY_PACE_WORDS[pace] }))}
+          selected={values.replyPace}
+          onPick={(pace) => set({ replyPace: pace as ReplyPace }, "now")}
+        />
+        <PickRow label="Suggest a date after" value={messagesEach(values.dateAfter)}>
+          <NumberField
+            id="date-date-after"
+            label="Suggest a date after this many messages each"
+            hint="From here on the AI suggests meeting when the chat is going well."
+            value={values.dateAfter}
+            min={1}
+            max={30}
+            onChange={(value) => set({ dateAfter: value })}
+            onCommit={commit}
+          />
+        </PickRow>
+        <PickRow label="Ask now at" value={messagesEach(values.dateNowAt)}>
+          <NumberField
+            id="date-date-now"
+            label="Ask now at this many messages each"
+            hint="With no date suggested yet, the AI suggests one in its next message."
+            value={values.dateNowAt}
+            min={1}
+            max={30}
+            onChange={(value) => set({ dateNowAt: value })}
+            onCommit={commit}
+          />
         </PickRow>
       </PickGroup>
       <PickGroup
@@ -480,6 +583,9 @@ function AppRules({
             onChange={(value) => set({ swipesPerDay: value })}
             onCommit={commit}
           />
+        </PickRow>
+        <PickRow label="Likes a day" value={values.likesPerDay === null ? "No limit" : String(values.likesPerDay)} empty={values.likesPerDay === null}>
+          <LikesPerDayField value={values.likesPerDay} onChange={(likesPerDay) => set({ likesPerDay })} onCommit={commit} />
         </PickRow>
         <PickRow label="Messages an hour" value={String(values.messagesPerHour)}>
           <NumberField
@@ -595,6 +701,176 @@ export function GoogleCalendarGroup() {
         }}
       />
     </>
+  )
+}
+
+/** "4 messages each", for the two rows about asking for a date. */
+function messagesEach(count: number): string {
+  return `${count} ${count === 1 ? "message" : "messages"} each`
+}
+
+/** "Thu, Sat", from Monday on. */
+function eveningWords(evenings: readonly number[]): string {
+  if (evenings.length === 7) return "Every evening"
+  return (
+    WEEK_FROM_MONDAY.filter((day) => evenings.includes(day))
+      .map((day) => WEEKDAY_WORDS[day].slice(0, 3))
+      .join(", ") || "None"
+  )
+}
+
+/** Likes a day: a number, or left empty for no limit, which it starts as (Tyler, 24 Dec 2026: "No limit until I set one"). */
+function LikesPerDayField({ value, onChange, onCommit }: { value: number | null; onChange: (value: number | null) => void; onCommit: () => void }) {
+  const [text, setText] = React.useState(value === null ? "" : String(value))
+  const read = (typed: string): number | null | undefined => {
+    if (!typed.trim()) return null
+    const count = Number(typed)
+    return Number.isInteger(count) && count >= 1 && count <= 2_000 ? count : undefined
+  }
+  const wrong = read(text) === undefined
+  return (
+    <div className="grid gap-2">
+      <FieldLabel htmlFor="date-likes-day" hint="Likes and Super Likes since midnight on the phone's own clock. At this number the AI stops swiping until midnight. Your own Like on a card still goes through.">
+        Likes a day
+      </FieldLabel>
+      <Input
+        id="date-likes-day"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={2_000}
+        value={text}
+        placeholder="No limit"
+        aria-invalid={wrong || undefined}
+        onChange={(event) => {
+          setText(event.target.value)
+          const next = read(event.target.value)
+          if (next !== undefined) onChange(next)
+        }}
+        onBlur={() => {
+          if (wrong) showErrorToast("Enter a whole number from 1 to 2000 for Likes a day, or leave it empty for no limit. The last valid value is still in use.")
+          else onCommit()
+        }}
+      />
+    </div>
+  )
+}
+
+/**
+ * The messages the AI learns the member's voice from now, under the switch
+ * that lets it (part 9 of "features/10"): each with who it went to and a × to
+ * drop it. A dropped one stays dropped, and the next message takes its place.
+ */
+function LearnedFromRow() {
+  const [messages, setMessages] = React.useState<LearnedMessage[] | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
+  const [dropping, setDropping] = React.useState<string | null>(null)
+  const read = React.useCallback(
+    () =>
+      loadLearnedMessages().then(
+        (next) => {
+          setMessages(next)
+          setError(null)
+        },
+        (failure: unknown) => setError(datingErrorMessage(failure))
+      ),
+    []
+  )
+  React.useEffect(() => void read(), [read])
+
+  async function drop(id: string) {
+    setDropping(id)
+    dismissErrorToast()
+    try {
+      await dropLearned(id)
+      await read()
+    } catch (failure) {
+      showErrorToast(datingErrorMessage(failure))
+    } finally {
+      setDropping(null)
+    }
+  }
+
+  const count = messages?.length ?? 0
+  return (
+    <PickRow label="Learned from" value={messages ? (count ? `${count} ${count === 1 ? "message" : "messages"}` : "None yet") : error ? "Not read" : "Reading…"} empty={!count}>
+      {error ? (
+        <ErrorRow message={error} onRetry={() => void read()} />
+      ) : !messages ? (
+        <LoadingRow label="Reading your messages" />
+      ) : count ? (
+        <>
+          <p className="text-sm text-muted-foreground">Your own words, sent lately. Drop one that doesn't sound like you, and the next takes its place.</p>
+          <ScrollArea viewportClassName="max-h-80">
+            <ul className="grid divide-y rounded-lg border">
+              {messages.map((message) => (
+                <li key={message.id} className="flex items-start gap-2 py-2 pr-1 pl-3">
+                  <span className="grid min-w-0 flex-1 gap-0.5 text-sm">
+                    <span className="break-words whitespace-pre-line">{message.text}</span>
+                    <span className="text-xs text-muted-foreground">
+                      To {message.theirName} on {DATING_APP_WORDS[message.app].name}
+                    </span>
+                  </span>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`Drop "${message.text}"`} disabled={dropping !== null} onClick={() => void drop(message.id)}>
+                    {dropping === message.id ? <Loader2Icon className="animate-spin" /> : <XIcon />}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </ScrollArea>
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">Messages you type yourself, or change before you send, show here.</p>
+      )}
+    </PickRow>
+  )
+}
+
+/** A box of lines, one entry a line. It keeps what is typed; only a list that reads cleanly is saved, and what is wrong is said when the box is left. */
+function LinesField({
+  id,
+  label,
+  hint,
+  placeholder,
+  lines,
+  limits,
+  onChange,
+  onCommit,
+}: {
+  id: string
+  label: string
+  hint: string
+  placeholder: string
+  lines: string[]
+  limits: Parameters<typeof parseLines>[1]
+  onChange: (lines: string[]) => void
+  onCommit: () => void
+}) {
+  const [text, setText] = React.useState(() => lines.join("\n"))
+  const parsed = parseLines(text, limits)
+  const problem = "problem" in parsed ? parsed.problem : null
+  return (
+    <div className="grid gap-2">
+      <FieldLabel htmlFor={id} hint={hint}>
+        {label}
+      </FieldLabel>
+      <Textarea
+        id={id}
+        rows={4}
+        value={text}
+        aria-invalid={problem ? true : undefined}
+        placeholder={placeholder}
+        onChange={(event) => {
+          setText(event.target.value)
+          const next = parseLines(event.target.value, limits)
+          if ("lines" in next) onChange(next.lines)
+        }}
+        onBlur={() => {
+          if (problem) showErrorToast(problem)
+          else onCommit()
+        }}
+      />
+    </div>
   )
 }
 

@@ -1,13 +1,16 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm"
 
 import { chatTrend, TREND_NEEDS_FROM_THEM, type TrendMessage, type TrendRead } from "@/lib/dating/chat-trend"
+import { capPace, type ChatEnds, type HourNumbers, type LikeLineHint, type PassReasons } from "@/lib/dating/insights"
 import { buildLeads, type LeadListItem } from "@/lib/dating/leads"
+import { openerLean } from "@/lib/dating/opener-lean"
 import {
   DATING_APPS,
   isLike,
   SECOND_LOOK_POINTS,
   type CardFlag,
   type CardSource,
+  type DateOutcome,
   type DatingApp,
   type DraftKind,
   type MatchFlag,
@@ -20,7 +23,7 @@ import {
   type WalkKind,
   type WalkStatus,
 } from "@/lib/dating/options"
-import { DEFAULT_DATING_RULES, type DatingMemberSettings, type DatingRules } from "@/lib/dating/settings"
+import { DEFAULT_DATING_RULES, swipeWindows, type DatingMemberSettings, type DatingRules, type SwipeWindow } from "@/lib/dating/settings"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { phoneView, type PhoneView } from "@/server/phone/link"
 import { datePhones } from "@/server/phone/schema"
@@ -40,8 +43,12 @@ import {
 import { listAccounts, type DatingAccount } from "./accounts"
 import { ALWAYS_PASS, NO_LIKE_COMMENT, overruledCards } from "./ai"
 import { compareApps, type Comparison } from "./compare"
+import { eveningsAnswered } from "./dates"
 import { calendarConnection } from "./google-calendar"
-import { everythingPausedAt, memberIsOwner, type DatingMember } from "./members"
+import { addBands, hourNumbers, likeLineHints, whereChatsEnd, whyPassed } from "./insights"
+import { canBeWrongCall } from "./lead-marks"
+import { openerTally, type OpenerTally } from "./openers"
+import { everythingPaused, memberIsOwner, type DatingMember } from "./members"
 import { DATING_MODEL } from "./model"
 import { ownCard, ownMatch } from "./owned"
 import { ownProfileView, type OwnProfileView } from "./own-profile"
@@ -56,9 +63,6 @@ import { monthMatchCost, monthSpend, type MatchCost, type MonthSpend } from "./s
  * and the spend are the member's; the loop, the limits and the phone come per
  * app (`apps`). Also one card or one conversation in full. Reads only.
  */
-
-/** How many openers of one kind went out, and how many got an answer within three days. */
-export type OpenerTally = { style: OpenerStyle; sent: number; replied: number }
 
 export type WalkView = {
   id: string
@@ -75,8 +79,8 @@ export type WalkView = {
 
 export type DayTally = { day: string; swipes: number; likes: number; matches: number; messages: number; datesProposed: number }
 
-/** How liked cards of one band of scores turned out: matches, and matches that replied. */
-export type ScoreBand = { from: number; to: number; likes: number; matches: number; replied: number }
+/** How liked cards of one band of scores turned out: matches, matches that replied, and dates that went well. */
+export type ScoreBand = { from: number; to: number; likes: number; matches: number; replied: number; datesWell: number }
 
 /** The app's own distance and ages on the phone, as the last `set-discovery` walk left them. */
 export type DiscoveryView =
@@ -98,6 +102,8 @@ export type AppView = {
   app: DatingApp
   /** Paused by itself. Pause everything is `everythingPaused`, a switch of its own. */
   paused: boolean
+  /** The day its pause ends by itself, such as "2099-01-05", or "" for until Resume. */
+  pausedUntil: string
   /** The phone it runs on, one of `phones`. */
   phoneId: string | null
   running: boolean
@@ -106,11 +112,13 @@ export type AppView = {
   startedBy: "member" | "schedule" | null
   stopWhy: string
   stopWhyAt: Date | null
-  /** The screen that stopped it until Resume. */
-  stopped: { reason: StopReason; at: Date | null; words: string; pictureId: string | null } | null
+  /** The screen that stopped it until Resume. Out of likes is looked at again by itself at `lookAgainAt`. */
+  stopped: { reason: StopReason; at: Date | null; words: string; pictureId: string | null; lookAgainAt: Date | null } | null
+  /** It ran out of likes while swiping, and swipes again by itself once they are back. */
+  swipesAgain: boolean
   /** Its Rules, held to the app's own pace. */
-  rules: Pick<DatingRules, "likeAbove" | "automate" | "swipesPerHour" | "swipesPerDay" | "messagesPerHour" | "quietStart" | "quietEnd" | "scheduleStart" | "scheduleEnd"> & { timeZone: string }
-  hour: { swipes: number; messages: number; swipesToday: number }
+  rules: Pick<DatingRules, "likeAbove" | "automate" | "swipesPerHour" | "swipesPerDay" | "messagesPerHour" | "likesPerDay" | "quietStart" | "quietEnd"> & { windows: SwipeWindow[]; timeZone: string }
+  hour: { swipes: number; messages: number; swipesToday: number; likesToday: number }
   discovery: DiscoveryView
   /** The walk on the phone now, and the ones waiting. */
   walks: { current: WalkView | null; waiting: number; recent: WalkView[] }
@@ -123,20 +131,31 @@ export type DatingDashboard = {
   siteId: string
   /** The apps set up, in the apps' own order. */
   apps: AppView[]
-  /** Pause everything is on. */
+  /** Pause everything is on, and the day it ends by itself, or "" for until Resume. */
   everythingPaused: boolean
+  everythingPausedUntil: string
   /** Every phone the member's apps run on, each once. */
   phones: PhoneView[]
   /** Who the member looks for, on every app. */
   filters: Pick<DatingMemberSettings, "maxDistanceKm" | "ageMin" | "ageMax">
+  /** Looking for, which swiping needs, and About me, which it can start without (part 17 of "features/10"). */
+  filledIn: { lookingFor: boolean; aboutMe: boolean }
+  /** The member's usual places, as picks in the window that sets a date's time. */
+  usualPlaces: string[]
   /** This month's AI spend on every app together, against the one cap. */
-  spend: MonthSpend & { capDollars: number }
+  spend: MonthSpend & { capDollars: number; /** Where the month is heading, in words, or empty (part 31 of "features/10"). */ pace: string }
   /** This month's spend over this month's matches and agreed dates. */
   matchCost: MatchCost
   /** How many of the member's overruled cards the AI is shown when it scores, up to 10. */
   learningFrom: number
   /** Liked cards by band of 10 points, best first, with how they turned out. */
   bands: ScoreBand[]
+  /** Each app whose like line sits in a band that matches far less than the one above it, in words. */
+  likeLines: LikeLineHint[]
+  /** Why chats end, why this month's cards were passed, and matches by the hour liked, for Overview's three widgets of 24 Dec 2026. */
+  chatEnds: ChatEnds
+  passReasons: PassReasons
+  hours: HourNumbers[]
   /** Every person on every app: their card, and their chat once they match (`src/lib/dating/leads.ts`). */
   leads: LeadListItem[]
   /** The member's own Tinder profile. */
@@ -145,6 +164,8 @@ export type DatingDashboard = {
   /** Of the member's last 20 sends that started as the AI's draft, how many went unchanged. */
   drafts: { unchanged: number; of: number }
   openers: OpenerTally[]
+  /** The kind of first message the AI leans to now, or null while nothing clearly leads. */
+  openerLean: OpenerStyle | null
   /** Facebook Dating only: passes just under the like line, for the member to like after all. */
   secondLook: SecondLookItem[]
   /** The apps side by side this month, and whether to move hours (parts 23 and 24 of "facebook/01"). */
@@ -186,7 +207,7 @@ async function loadApp(account: DatingAccount, rules: DatingRules, phone: PhoneV
     db.select().from(dateProfiles).where(eq(dateProfiles.accountId, account.id)).orderBy(desc(dateProfiles.readAt)).limit(LEADS_PER_APP),
     db.select().from(dateMatches).where(eq(dateMatches.accountId, account.id)).orderBy(desc(dateMatches.lastMessageAt), desc(dateMatches.matchedAt)).limit(LEADS_PER_APP),
     db.select().from(dateWalks).where(eq(dateWalks.accountId, account.id)).orderBy(desc(dateWalks.createdAt)).limit(20),
-    phone ? hourCounts({ accountId: account.id, timeZone }, db, now) : Promise.resolve({ swipes: 0, messages: 0, swipesToday: 0 }),
+    phone ? hourCounts({ accountId: account.id, timeZone }, db, now) : Promise.resolve({ swipes: 0, messages: 0, swipesToday: 0, likesToday: 0 }),
     phone ? discoveryView(account, db) : Promise.resolve<DiscoveryView>({ state: "never" }),
   ])
   // What the limits really are: on Facebook Dating never over its pace, whatever the Rules say.
@@ -198,23 +219,25 @@ async function loadApp(account: DatingAccount, rules: DatingRules, phone: PhoneV
     view: {
       app: account.app,
       paused: account.pausedAt !== null,
+      pausedUntil: account.pausedUntil,
       phoneId: phone?.id ?? null,
       running: account.running,
       runningSince: account.runningSince,
       startedBy: account.startedBy ?? null,
       stopWhy: account.stopWhy,
       stopWhyAt: account.stopWhyAt,
-      stopped: account.stoppedReason ? { reason: account.stoppedReason, at: account.stoppedAt, words: account.stoppedWords, pictureId: account.stoppedPictureId } : null,
+      stopped: account.stoppedReason ? { reason: account.stoppedReason, at: account.stoppedAt, words: account.stoppedWords, pictureId: account.stoppedPictureId, lookAgainAt: account.lookAgainAt } : null,
+      swipesAgain: account.swipingAtStop,
       rules: {
         likeAbove: rules.likeAbove,
         automate: rules.automate,
         swipesPerHour: limits.perHour,
         swipesPerDay: limits.perDay,
         messagesPerHour: rules.messagesPerHour,
+        likesPerDay: rules.likesPerDay,
         quietStart: rules.quietStart,
         quietEnd: rules.quietEnd,
-        scheduleStart: rules.scheduleStart,
-        scheduleEnd: rules.scheduleEnd,
+        windows: swipeWindows(rules),
         timeZone,
       },
       hour,
@@ -240,11 +263,11 @@ async function joinedRows(pairs: ReadonlyArray<readonly [string, string]>, cards
 }
 
 export async function loadDashboard(member: DatingMember, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<DatingDashboard> {
-  const [accounts, rules, settings, pausedAt, pairs, spend, calendar] = await Promise.all([
+  const [accounts, rules, settings, paused, pairs, spend, calendar] = await Promise.all([
     listAccounts(member, db).then((rows) => [...rows].sort((a, b) => DATING_APPS.indexOf(a.app) - DATING_APPS.indexOf(b.app))),
     rulesByAccount(member, db),
     readMemberSettings(member, db),
-    everythingPausedAt(member, db),
+    everythingPaused(member, db),
     samePairs(member, db),
     monthSpend(member, db, now),
     calendarConnection(member, db),
@@ -265,14 +288,18 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
   const facebook = accounts.find((account) => account.app === "facebook")
   const tinder = accounts.find((account) => account.app === "tinder")
 
-  const [newest, trends, drafts, openers, overruled, bands, tally, matchCost, compare, secondLook, [own]] = await Promise.all([
+  const [newest, answered, trends, drafts, openers, overruled, bandsByApp, chatEnds, passReasons, hours, tally, matchCost, compare, secondLook, [own]] = await Promise.all([
     newestMessages(chats.map((chat) => chat.id), db),
+    eveningsAnswered(chats.filter((chat) => chat.eveningsOfferedAt && !chat.dateAt && !chat.dateOutcome).map((chat) => chat.id), db),
     // A chat with fewer messages from them than a trend needs is too early to tell, so its messages are not read.
     trendsFor(chats.filter((chat) => !chat.unmatchedAt && chat.messagesFromThem >= TREND_NEEDS_FROM_THEM).map((chat) => chat.id), db),
     draftsSentUnchanged(ids, db),
     openerTally(ids, db),
     overruledCards(rules, db),
-    scoreBands(ids, db),
+    Promise.all(ids.map((id) => scoreBands([id], db))),
+    whereChatsEnd(ids, db, now),
+    whyPassed(ids, settings.dealbreakers, db, now),
+    hourNumbers(accounts.map((account) => ({ accountId: account.id, timeZone: phones.find((phone) => phone.id === account.phoneId)?.timeZone ?? "" })), db),
     // One person has one calendar day, their first phone's.
     dailyTally(ids, phones[0]?.timeZone ?? "", db, now),
     monthMatchCost(spend.dollars, ids, db, now),
@@ -287,13 +314,20 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
   return {
     siteId: member.workspaceId,
     apps: loaded.map((app) => app.view),
-    everythingPaused: pausedAt !== null,
+    everythingPaused: paused.at !== null,
+    everythingPausedUntil: paused.until,
     phones,
     filters: { maxDistanceKm: settings.maxDistanceKm, ageMin: settings.ageMin, ageMax: settings.ageMax },
-    spend: { ...spend, capDollars: settings.spendCapDollars },
+    filledIn: { lookingFor: settings.lookingFor.trim() !== "", aboutMe: settings.aboutMe.trim() !== "" },
+    usualPlaces: settings.usualPlaces,
+    spend: { ...spend, capDollars: settings.spendCapDollars, pace: capPace(spend.dollars, settings.spendCapDollars, now) },
     matchCost,
     learningFrom: overruled.length,
-    bands,
+    bands: addBands(bandsByApp),
+    likeLines: likeLineHints(accounts, accounts.map((account) => rulesOf(account.id)), bandsByApp),
+    chatEnds,
+    passReasons,
+    hours,
     leads: buildLeads(
       cards.map((row) => ({
         id: row.id,
@@ -309,6 +343,8 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
         sample: row.sample,
         source: row.source,
         yourCall: row.swipe === "none" && (row.seenOnOutcome === "matched" || row.seenOnOutcome === "chatted"),
+        laterUntil: row.laterUntil,
+        starred: row.starredAt !== null,
       })),
       chats.map((row) => ({
         id: row.id,
@@ -320,8 +356,8 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
         lastMessageAt: row.lastMessageAt,
         matchedAt: row.matchedAt,
         unreadCount: row.unreadCount,
-        hasDraft: row.draft !== "",
-        draftSendsItself: rulesOf(row.accountId).automate && row.draftSendAt !== null,
+        draft: row.draft,
+        draftSendsItself: rulesOf(row.accountId).automate && row.draftSendAt !== null && !row.draftNamesDay,
         flagged: row.flaggedReason,
         messagesFromThem: row.messagesFromThem,
         messagesFromUs: row.messagesFromUs,
@@ -332,13 +368,19 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
         dateAccepted: row.dateAcceptedAt !== null,
         dateAt: row.dateAt,
         datePlace: row.datePlace,
+        dateOutcome: row.dateOutcome,
+        eveningsAnswered: answered.has(row.id),
+        laterUntil: row.laterUntil,
+        starred: row.starredAt !== null,
         trend: trends.get(row.id)?.trend ?? "too_early",
         sample: row.sample,
       })),
-      pairs
+      pairs,
+      now
     ),
     drafts,
     openers,
+    openerLean: openerLean(openers),
     own: own ? await ownProfileView(own, db, now) : null,
     tally,
     secondLook,
@@ -386,8 +428,9 @@ export async function secondLookList(accountId: string, likeAbove: number, db: C
 
 /**
  * What's working (part 9 of "features/02-swiping-and-scoring"): every liked
- * card the AI scored, by band of 10 points, with how many became a match and
- * how many of those matches sent a message. Likes by the member and by the AI
+ * card the AI scored, by band of 10 points, with how many became a match,
+ * how many of those matches sent a message, and how many dates with them the
+ * member said went well. Likes by the member and by the AI
  * both count. A match is tied to its card when the like came back "It's a
  * Match!", or later by name on the chat list. Sample cards are left out.
  */
@@ -400,6 +443,7 @@ export async function scoreBands(accountIds: string[], db: CustomShellDb = defau
       likes: sql<number>`count(distinct ${dateProfiles.id})::int`,
       matches: sql<number>`count(distinct ${dateMatches.profileId})::int`,
       replied: sql<number>`(count(distinct ${dateMatches.profileId}) filter (where ${dateMatches.messagesFromThem} > 0))::int`,
+      datesWell: sql<number>`coalesce(sum(${dateMatches.earlierDatesWell} + case when ${dateMatches.dateOutcome} = 'well' then 1 else 0 end), 0)::int`,
     })
     .from(dateProfiles)
     .leftJoin(dateMatches, and(eq(dateMatches.profileId, dateProfiles.id), eq(dateMatches.sample, false)))
@@ -413,7 +457,7 @@ export async function scoreBands(accountIds: string[], db: CustomShellDb = defau
     )
     .groupBy(band)
     .orderBy(desc(band))
-  return rows.map((row) => ({ from: row.from, to: row.from === 90 ? 100 : row.from + 9, likes: row.likes, matches: row.matches, replied: row.replied }))
+  return rows.map((row) => ({ from: row.from, to: row.from === 90 ? 100 : row.from + 9, likes: row.likes, matches: row.matches, replied: row.replied, datesWell: row.datesWell }))
 }
 
 /** Where the app's own distance and ages stand on the phone. */
@@ -483,43 +527,6 @@ export async function draftsSentUnchanged(accountIds: string[], db: CustomShellD
     .orderBy(desc(dateMessages.sentAt))
     .limit(READY_TO_AUTOMATE_OF)
   return { unchanged: rows.filter((row) => row.text.trim() === row.draftText?.trim()).length, of: rows.length }
-}
-
-/** An opener counts as answered when a message of theirs came within this long. */
-const OPENER_REPLY_WITHIN_MS = 3 * 86_400_000
-
-/** Which kinds of first message got an answer within three days. Sample chats are left out. */
-export async function openerTally(accountIds: string[], db: CustomShellDb = defaultDb): Promise<OpenerTally[]> {
-  const openers = await db
-    .select({ matchId: dateMessages.matchId, style: dateMessages.openerStyle, position: dateMessages.position, sentAt: dateMessages.sentAt })
-    .from(dateMessages)
-    .innerJoin(dateMatches, eq(dateMatches.id, dateMessages.matchId))
-    .where(
-      and(
-        inArray(dateMatches.accountId, accountIds),
-        eq(dateMatches.sample, false),
-        eq(dateMessages.direction, "out"),
-        eq(dateMessages.status, "sent"),
-        isNotNull(dateMessages.openerStyle)
-      )
-    )
-  if (!openers.length) return []
-  const answers = await db
-    .select({ matchId: dateMessages.matchId, position: dateMessages.position, at: dateMessages.createdAt })
-    .from(dateMessages)
-    .where(and(inArray(dateMessages.matchId, [...new Set(openers.map((row) => row.matchId))]), eq(dateMessages.direction, "in")))
-  const tally = new Map<OpenerStyle, OpenerTally>()
-  for (const opener of openers) {
-    const style = opener.style as OpenerStyle
-    const row = tally.get(style) ?? { style, sent: 0, replied: 0 }
-    row.sent += 1
-    const sent = opener.sentAt?.getTime() ?? 0
-    if (answers.some((answer) => answer.matchId === opener.matchId && answer.position > opener.position && answer.at.getTime() - sent <= OPENER_REPLY_WITHIN_MS)) {
-      row.replied += 1
-    }
-    tally.set(style, row)
-  }
-  return [...tally.values()].sort((a, b) => b.sent - a.sent)
 }
 
 /**
@@ -636,6 +643,9 @@ export type ProfileDetail = {
   photosForgotten: boolean
   /** Opus scored it again after Sonnet's first look, and its score counts. */
   checkedTwice: boolean
+  /** The AI liked or passed it by its score, so the member may say that was a wrong call; and whether they did. */
+  canBeWrongCall: boolean
+  wrongCall: boolean
 }
 
 export async function loadProfileDetail(member: DatingMember, profileId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<ProfileDetail> {
@@ -686,6 +696,8 @@ export async function loadProfileDetail(member: DatingMember, profileId: string,
     sample: row.sample,
     pendingSwipe: swipeWalk ? (swipeWalk.kind === "super-like" ? "super" : (swipeWalk.kind as "like" | "pass")) : null,
     photosForgotten: row.photosForgottenAt !== null,
+    canBeWrongCall: canBeWrongCall(row),
+    wrongCall: row.wrongCallAt !== null,
     checkedTwice: row.aiModel === DATING_MODEL && row.aiScore !== null && !row.aiFlags.includes("ai_declined"),
   }
 }
@@ -714,6 +726,8 @@ export type MatchDetail = {
   draftMadeAt: Date | null
   draftSendAt: Date | null
   draftProposesDate: boolean
+  /** The draft names a day or a place, so automate leaves it for the member's Send. */
+  draftHeld: boolean
   flagged: MatchFlag | null
   askQuestion: string
   aiError: string
@@ -743,6 +757,10 @@ export type MatchDetail = {
   datePlace: string
   briefLines: string[]
   briefMadeAt: Date | null
+  /** Why the brief could not be written the last time, in words, or empty. */
+  briefError: string
+  /** How the date went, once the member said. */
+  dateOutcome: DateOutcome | null
   trend: TrendRead
   sample: boolean
   /** The card this match came from, when Date read it. */
@@ -803,6 +821,7 @@ export async function loadMatchDetail(member: DatingMember, matchId: string, db:
     draftMadeAt: row.draftMadeAt,
     draftSendAt: row.draftSendAt,
     draftProposesDate: row.draftProposesDate,
+    draftHeld: row.draftNamesDay,
     flagged: row.flaggedReason,
     askQuestion: row.askQuestion,
     aiError: row.aiError,
@@ -829,6 +848,8 @@ export async function loadMatchDetail(member: DatingMember, matchId: string, db:
     datePlace: row.datePlace,
     briefLines: row.briefLines,
     briefMadeAt: row.briefMadeAt,
+    briefError: row.briefError,
+    dateOutcome: row.dateOutcome,
     trend: chatTrend(
       messages
         .filter((message) => message.direction === "in" || message.status === "sent")

@@ -9,20 +9,22 @@ import { addStepPictures, callPhone, forgetWalkScreenshots, PhoneActionError } f
 import { cancelPhoneActions } from "@/server/phone/link"
 import { keepPicture } from "@/server/phone/pictures"
 import { datePhoneActions, datePhones } from "@/server/phone/schema"
+import { clearMissing, keepMissing, taughtLabels } from "@/server/dating/buttons"
 import { pauseOn } from "@/server/dating/members"
 import { dateAccounts } from "@/server/dating/schema"
 import { readDatingSettings } from "@/server/dating/settings"
+import { noteStop } from "@/server/dating/stops"
 
 import { TINDER_SCREENS, type AppScreens } from "./app-screens"
 import { walkRefusal } from "./limits"
 import { dateMessages, dateWalks } from "./schema"
 import { outOfLikesWait } from "./stop-screens"
 import { readOwnProfile, reorderPhotos, setBio, setPrompt, whoIsSignedIn } from "./walks/account"
-import { readCard, swipe } from "./walks/card"
+import { readCard, readOpenProfile, swipe } from "./walks/card"
 import { checkTinderLabels } from "./walks/check"
 import { setDiscovery } from "./walks/discovery"
-import { readConversation, readMatches, sendMessage, unmatch } from "./walks/chat"
-import { FrozenError, StopScreenError, walkKit, WalkError, type PhoneDriver, type WalkContext, type WalkRunner } from "./walks/kit"
+import { readConversation, readMatches, readMatchProfile, sendMessage, unmatch } from "./walks/chat"
+import { FrozenError, StopScreenError, walkKit, WalkError, type MissingButton, type PhoneDriver, type WalkContext, type WalkRunner } from "./walks/kit"
 
 /**
  * The job list of walks. The dashboard and the AI ask for a walk here and
@@ -49,6 +51,7 @@ const TINDER_WALKS: Record<Exclude<WalkKind, "report" | "set-break">, WalkRunner
   pass: (ctx, kit, input, askedBy) => swipe(ctx, kit, "pass", input, askedBy),
   "read-matches": (ctx, kit) => readMatches(ctx, kit),
   "read-conversation": (ctx, kit, input) => readConversation(ctx, kit, input),
+  "read-match-profile": (ctx, kit, input) => readMatchProfile(ctx, kit, input, readOpenProfile),
   "send-message": (ctx, kit, input) => sendMessage(ctx, kit, input),
   unmatch: (ctx, kit, input) => unmatch(ctx, kit, input),
   "read-own-profile": (ctx, kit) => readOwnProfile(ctx, kit),
@@ -64,6 +67,11 @@ const APPS: Record<DatingApp, { screens: AppScreens | null; walks: Partial<Recor
   tinder: { screens: TINDER_SCREENS, walks: TINDER_WALKS },
   hinge: { screens: null, walks: {} },
   facebook: { screens: FACEBOOK_SCREENS, walks: FACEBOOK_WALKS },
+}
+
+/** How the app's screens look, or null while Date has none for it. */
+export function appScreens(app: DatingApp): AppScreens | null {
+  return APPS[app].screens
 }
 
 /** Whether the app has this walk. */
@@ -96,7 +104,7 @@ export type WalkRequest = {
  * phone.
  */
 export async function checkWalkAllowed(
-  request: Pick<WalkRequest, "userId" | "accountId" | "phoneId" | "kind">,
+  request: Pick<WalkRequest, "userId" | "accountId" | "phoneId" | "kind" | "input">,
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ) {
@@ -125,7 +133,7 @@ export async function checkWalkAllowed(
     throw new Error(`${stopReasonWords(account.stoppedReason, account.app)}. Click Resume in the dashboard's Phone panel once it is sorted.`)
   }
   const settings = await readDatingSettings(request.accountId, db)
-  const refusal = await walkRefusal({ accountId: request.accountId, app: account.app, timeZone: phone.timeZone }, request.kind, settings, db, now)
+  const refusal = await walkRefusal({ accountId: request.accountId, app: account.app, timeZone: phone.timeZone }, request.kind, settings, db, now, messageOf(request.input))
   if (refusal && refusal.limit !== "gap") throw new Error(refusal.words)
   return phone
 }
@@ -168,6 +176,11 @@ export async function queueWalk(request: WalkRequest, db: CustomShellDb = defaul
   return id
 }
 
+/** The message a send was written down as, or empty for any other walk. */
+function messageOf(input: Record<string, unknown> | undefined): string {
+  return typeof input?.messageId === "string" ? input.messageId : ""
+}
+
 type WalkRow = typeof dateWalks.$inferSelect
 
 /**
@@ -196,7 +209,7 @@ export async function claimNextWalk(phoneId: string, db: CustomShellDb = default
         ? { limit: "paused" as const, words: pausedRefusal(paused) }
         : account.stoppedReason
           ? { limit: "stopped" as const, words: `${stopReasonWords(account.stoppedReason, account.app)}, so this was not done.` }
-          : await walkRefusal({ accountId: account.id, app: account.app, timeZone: phone.timeZone }, next.kind, settings, db, now)
+          : await walkRefusal({ accountId: account.id, app: account.app, timeZone: phone.timeZone }, next.kind, settings, db, now, messageOf(next.input))
     if (refusal?.limit === "gap") return null
     if (refusal) {
       await db
@@ -256,7 +269,7 @@ export async function runWalk(walk: WalkRow, db: CustomShellDb = defaultDb, opti
     db.select({ app: dateAccounts.app }).from(dateAccounts).where(eq(dateAccounts.id, walk.accountId)).limit(1),
   ])
   if (!phone || !account) return
-  const screens = APPS[account.app].screens
+  const screens = appScreens(account.app)
   const runner = APPS[account.app].walks[walk.kind]
   if (!screens || !runner) {
     await db
@@ -272,7 +285,7 @@ export async function runWalk(walk: WalkRow, db: CustomShellDb = defaultDb, opti
     await db.update(dateWalks).set({ leaseUntil: new Date(clock().getTime() + LEASE_MS) }).where(eq(dateWalks.id, walk.id))
     return toPhone(kind, payload, limit)
   }
-  const ctx: WalkContext = { phone: walkPhone, app: screens, walkId: walk.id, drive, db, now: clock }
+  const ctx: WalkContext = { phone: walkPhone, app: screens, walkId: walk.id, taught: await taughtLabels(walk.accountId, screens, db), drive, db, now: clock }
   let kit = walkKit(ctx)
 
   try {
@@ -293,15 +306,16 @@ export async function runWalk(walk: WalkRow, db: CustomShellDb = defaultDb, opti
   } catch (error) {
     let words: string
     let shot: Buffer | null = kit.lastSeen?.shot ?? null
+    const missing = error instanceof StopScreenError || error instanceof WalkError ? error.missing : []
     if (error instanceof StopScreenError && error.reason === "left_dating") {
       // Tyler, 22 Oct 2026, "Stop until Resume": a step that left Dating stops everything on the phone,
       // so every app on it stops, each until its own Resume.
-      const onPhone = await db.select({ id: dateAccounts.id, userId: dateAccounts.userId, app: dateAccounts.app }).from(dateAccounts).where(eq(dateAccounts.phoneId, phone.id))
+      const onPhone = await db.select({ id: dateAccounts.id, userId: dateAccounts.userId, workspaceId: dateAccounts.workspaceId, app: dateAccounts.app }).from(dateAccounts).where(eq(dateAccounts.phoneId, phone.id))
       for (const each of onPhone) await stopAppForScreen({ ...each, phoneId: phone.id }, error, db, clock())
       words = `${stopReasonWords(error.reason, account.app)}. Everything on the phone has stopped until you click Resume in the dashboard's Phone panel.`
       shot = null
     } else if (error instanceof StopScreenError) {
-      await stopAppForScreen({ id: walk.accountId, userId: walk.userId, app: account.app, phoneId: phone.id }, error, db, clock())
+      await stopAppForScreen({ id: walk.accountId, userId: walk.userId, workspaceId: walk.workspaceId, app: account.app, phoneId: phone.id }, error, db, clock())
       words = `${stopReasonWords(error.reason, account.app)}. Everything on ${DATING_APP_WORDS[account.app].name} has stopped until you click Resume in the dashboard's Phone panel.`
       shot = null
     } else if (error instanceof FrozenError) {
@@ -325,8 +339,35 @@ export async function runWalk(walk: WalkRow, db: CustomShellDb = defaultDb, opti
     // A send that never reached typing is not sent; one that did stays unsure for the next read of the chat.
     await settleWalkMessage(walk, "failed", words.slice(0, 2_000), db)
     if (shot) await keepFailurePicture(walk, shot, db, clock())
+    if (missing.length) {
+      await keepMissingScreens(walk, missing, db, clock())
+      if (error instanceof WalkError) await checkAfterMissing({ id: walk.accountId, userId: walk.userId, app: account.app }, phone, db, clock())
+    }
   } finally {
     await forgetWalkScreenshots(walk.id, db)
+  }
+}
+
+/**
+ * A walk that failed for a missing button has every button looked for right
+ * after it. The check finds them all and nothing is missing after all, or it
+ * stops the app until the member clicks the right box, so nothing swipes or
+ * sends past a button that moved. In quiet hours the check waits for a click.
+ */
+async function checkAfterMissing(account: { id: string; userId: string; app: DatingApp }, phone: typeof datePhones.$inferSelect, db: CustomShellDb, now: Date): Promise<void> {
+  try {
+    await checkButtons(account, phone, "ai", db, now)
+  } catch (error) {
+    console.error("The check after a missing button could not be asked for", error)
+  }
+}
+
+/** The screens a button could not be found on, kept for the member to click it there. */
+async function keepMissingScreens(walk: WalkRow, missing: MissingButton[], db: CustomShellDb, now: Date): Promise<void> {
+  try {
+    await keepMissing({ accountId: walk.accountId, userId: walk.userId, workspaceId: walk.workspaceId }, missing, db, now)
+  } catch (error) {
+    console.error("The screen of a missing button could not be kept", error)
   }
 }
 
@@ -356,6 +397,7 @@ async function followUp(walk: WalkRow, result: Record<string, unknown>, db: Cust
     const [account] = await db.select({ app: dateAccounts.app }).from(dateAccounts).where(eq(dateAccounts.id, walk.accountId)).limit(1)
     const column = account?.app === "facebook" ? { facebookVersionChecked: result.version } : { tinderVersionChecked: result.version }
     await db.update(datePhones).set(column).where(eq(datePhones.id, walk.phoneId))
+    await clearMissing(walk.accountId, db)
     return
   }
   if (walk.kind === "set-break" && typeof result.breakOn === "boolean") {
@@ -378,9 +420,14 @@ async function followUp(walk: WalkRow, result: Record<string, unknown>, db: Cust
  * switched off, its walks waiting are cancelled, what was waiting on the
  * phone for it is called off, and the screen is kept so the dashboard's Phone
  * panel shows what the app said. Another app on the same phone carries on.
+ *
+ * Out of likes is the one stop that ends by itself (part 20 of
+ * "features/10"): when the app names its wait, the moment it ends is kept, and
+ * whether swiping was running, for `afterOutOfLikes` in the worker. One that
+ * names no wait stays for Resume, like every other stop screen.
  */
 async function stopAppForScreen(
-  account: { id: string; userId: string; app: DatingApp; phoneId: string },
+  account: { id: string; userId: string; workspaceId: string; app: DatingApp; phoneId: string },
   stop: StopScreenError,
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
@@ -394,27 +441,31 @@ async function stopAppForScreen(
     }
   }
   const words = stopReasonWords(stop.reason, account.app)
-  const wait = stop.reason === "out_of_likes" ? outOfLikesWaitWords(stop.words, account.app) : ""
+  const seconds = stop.reason === "out_of_likes" ? outOfLikesWait(stop.words) : null
   await db
     .update(dateAccounts)
     .set({
       stoppedReason: stop.reason,
       stoppedAt: now,
-      stoppedWords: wait || stop.words.slice(0, 600),
+      stoppedWords: seconds === null ? stop.words.slice(0, 600) : outOfLikesWaitWords(seconds, account.app),
       stoppedPictureId: pictureId,
+      lookAgainAt: seconds === null ? null : new Date(now.getTime() + seconds * 1_000 + LOOK_AGAIN_AFTER_MS),
+      swipingAtStop: seconds === null ? false : sql`${dateAccounts.running} or ${dateAccounts.swipingAtStop}`,
       running: false,
       stopWhy: words,
       stopWhyAt: now,
       updatedAt: now,
     })
     .where(eq(dateAccounts.id, account.id))
+  await noteStop(account, words, db, now)
   await cancelAppWalks(account.id, `${words}, so this was not done.`, db, now)
   await cancelPhoneActions(account.phoneId, `${words}.`, db, now)
 }
 
-function outOfLikesWaitWords(words: string, app: DatingApp): string {
-  const seconds = outOfLikesWait(words)
-  if (seconds === null) return ""
+/** A minute after the wait the app named, so its own clock has passed it too. */
+const LOOK_AGAIN_AFTER_MS = 60_000
+
+function outOfLikesWaitWords(seconds: number, app: DatingApp): string {
   const total = Math.max(1, Math.round(seconds / 60))
   const hours = Math.floor(total / 60)
   const minutes = total % 60
@@ -438,12 +489,14 @@ export async function cancelAppWalks(accountId: string, reason: string, db: Cust
  * stops again, with how long the app says is left. A stop for buttons that
  * went missing after an update runs the check again instead (part 7). The
  * app's distance and ages are set again from Date's on the next pass after
- * that.
+ * that. The worker does the same by itself once out of likes has passed, and
+ * only then does swiping start again: the member's Resume starts nothing.
  */
 export async function resumeApp(
   account: { id: string; userId: string; app: DatingApp; phoneId: string | null },
   db: CustomShellDb = defaultDb,
-  now: Date = new Date()
+  now: Date = new Date(),
+  askedBy: "member" | "ai" = "member"
 ): Promise<string> {
   if (!account.phoneId) throw new Error(noPhoneWords(account.app))
   const [before] = await db.select().from(dateAccounts).where(and(eq(dateAccounts.id, account.id), eq(dateAccounts.userId, account.userId))).limit(1)
@@ -452,13 +505,31 @@ export async function resumeApp(
   if (!phone) throw new Error("That phone does not exist.")
   await db
     .update(dateAccounts)
-    .set({ stoppedReason: null, stoppedAt: null, stoppedWords: "", stoppedPictureId: null, discoveryOwed: true, updatedAt: now })
+    .set({
+      stoppedReason: null,
+      stoppedAt: null,
+      stoppedWords: "",
+      stoppedPictureId: null,
+      lookAgainAt: null,
+      ...(askedBy === "member" ? { swipingAtStop: false } : {}),
+      discoveryOwed: true,
+      updatedAt: now,
+    })
     .where(eq(dateAccounts.id, account.id))
-  if (before.stoppedReason === "app_changed") {
-    const version = before.app === "facebook" ? phone.facebookVersion : phone.tinderVersion
-    return queueWalk({ userId: account.userId, accountId: account.id, phoneId: phone.id, kind: "check-labels", input: { version }, askedBy: "member" }, db, now)
-  }
-  return queueWalk({ userId: account.userId, accountId: account.id, phoneId: phone.id, kind: "who-is-signed-in", askedBy: "member" }, db, now)
+  if (before.stoppedReason === "app_changed") return checkButtons(account, phone, askedBy, db, now)
+  return queueWalk({ userId: account.userId, accountId: account.id, phoneId: phone.id, kind: "who-is-signed-in", askedBy }, db, now)
+}
+
+/** Puts the read-only check of the app's buttons on the phone's list, for the version on the phone now. */
+export async function checkButtons(
+  account: { id: string; userId: string; app: DatingApp },
+  phone: Pick<typeof datePhones.$inferSelect, "id" | "facebookVersion" | "tinderVersion">,
+  askedBy: "member" | "ai",
+  db: CustomShellDb = defaultDb,
+  now: Date = new Date()
+): Promise<string> {
+  const version = account.app === "facebook" ? phone.facebookVersion : phone.tinderVersion
+  return queueWalk({ userId: account.userId, accountId: account.id, phoneId: phone.id, kind: "check-labels", input: { version }, askedBy }, db, now)
 }
 
 /**

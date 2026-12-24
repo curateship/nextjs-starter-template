@@ -15,6 +15,7 @@ import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { memberIsOwner, type DatingMember } from "@/server/dating/members"
 import { dateAccounts } from "@/server/dating/schema"
+import { endLoop } from "@/server/dating/stops"
 
 import { deletePictures, keepPicture } from "./pictures"
 import { datePhoneActions, datePhoneNonces, datePhonePairCodes, datePhones } from "./schema"
@@ -519,10 +520,9 @@ export async function cancelPhoneActions(
 
 /** Every app on a phone stops its loop, with the reason, when the phone itself goes or is switched off. */
 async function stopAppsOnPhone(phoneId: string, why: string, db: CustomShellDb, now: Date): Promise<void> {
-  await db
-    .update(dateAccounts)
-    .set({ running: false, stopWhy: why, stopWhyAt: now, updatedAt: now })
-    .where(and(eq(dateAccounts.phoneId, phoneId), eq(dateAccounts.running, true)))
+  // Nor does one that ran out of likes start again by itself on a phone the member took away.
+  const apps = await db.update(dateAccounts).set({ swipingAtStop: false }).where(eq(dateAccounts.phoneId, phoneId)).returning()
+  for (const app of apps) await endLoop(app, why, db, now)
 }
 
 /**

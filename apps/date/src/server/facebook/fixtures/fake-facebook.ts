@@ -33,6 +33,7 @@ type Screen =
   | "match"
   | "matches"
   | "conversation"
+  | "chat-profile"
   | "chat-menu"
   | "report-reasons"
   | "report-submit"
@@ -63,7 +64,7 @@ export type FakeProfile = {
 }
 
 export type FakeLiker = FakeProfile & { comment?: string; commentOn?: "photo" | "answer" }
-export type FakeChat = { name: string; preview: string; isNew: boolean; left?: boolean; bubbles: Array<{ direction: "in" | "out"; text?: string; media?: string }> }
+export type FakeChat = { name: string; preview: string; isNew: boolean; left?: boolean; /** Their Dating profile, opened by their name at the top of the chat. */ profile?: FakeProfile; bubbles: Array<{ direction: "in" | "out"; text?: string; media?: string }> }
 
 export type FakeFacebookSetup = {
   profiles?: FakeProfile[]
@@ -116,7 +117,7 @@ function tabs(selected: "suggested" | "likes" | "matches"): Spec[] {
 }
 
 /** One screenful of a profile: the first, the answer and second photo, then the details. The last has no more under it. */
-export function profilePage(profile: FakeProfile, page: number, chrome: Spec[], renamed: FakeFacebookSetup["renamed"] = []): BuiltScreen {
+export function profilePage(profile: FakeProfile, page: number, chrome: Spec[], renamed: FakeFacebookSetup["renamed"] = [], withButtons = true): BuiltScreen {
   const pages: Spec[][] = [
     [
       { cls: "ImageView", desc: `Photo 1 of ${profile.photos}`, bounds: PHOTO_BOX, tag: "photo:0" },
@@ -154,8 +155,12 @@ export function profilePage(profile: FakeProfile, page: number, chrome: Spec[], 
   return build(FACEBOOK_PACKAGE, [
     ...chrome,
     ...body,
-    { desc: "Pass", cls: "ImageView", click: true, bounds: PASS_BOX, tag: "pass" },
-    { desc: renamed.includes("like") ? "Heart" : "Like", cls: "ImageView", click: true, bounds: LIKE_BOX, tag: "like" },
+    ...(withButtons
+      ? ([
+          { desc: "Pass", cls: "ImageView", click: true, bounds: PASS_BOX, tag: "pass" },
+          { desc: renamed.includes("like") ? "Heart" : "Like", cls: "ImageView", click: true, bounds: LIKE_BOX, tag: "like" },
+        ] as Spec[])
+      : []),
   ])
 }
 
@@ -304,7 +309,7 @@ export class FakeFacebook {
         const chat = this.chats[this.openChat]
         return build(FACEBOOK_PACKAGE, [
           { desc: "Dating conversation", cls: "ImageView", click: true, bounds: [0, 60, 120, 140], tag: "back" },
-          { text: chat.name, bounds: [150, 60, 600, 140] },
+          { text: chat.name, bounds: [150, 60, 600, 140], tag: "chat-name" },
           { desc: "More options", cls: "ImageView", click: true, bounds: [960, 60, 1040, 140], tag: "menu-chat" },
           ...(chat.left ? ([{ text: `${chat.name} is no longer available.`, bounds: [64, 300, 1000, 360] }] as Spec[]) : []),
           ...chat.bubbles.map((bubble, index) => {
@@ -316,6 +321,8 @@ export class FakeFacebook {
           { desc: this.setup.renamed?.includes("send") ? "Arrow" : "Send", cls: "ImageView", click: true, bounds: [920, 2200, 1040, 2320], tag: "send" },
         ])
       }
+      case "chat-profile":
+        return profilePage(this.person as FakeProfile, this.page, [{ desc: "Dating profile", cls: "ImageView", click: true, bounds: [0, 60, 120, 140], tag: "back" }], [], false)
       case "chat-menu":
         return build(FACEBOOK_PACKAGE, [
           { text: "Dating", bounds: [64, 60, 400, 140] },
@@ -518,6 +525,11 @@ export class FakeFacebook {
       this.openChat = this.chats.findIndex((chat) => chat.name === tag.slice(4))
       this.typed = ""
       this.screen = "conversation"
+    } else if (tag === "chat-name") {
+      this.person = this.chats[this.openChat]?.profile ?? null
+      if (!this.person) return
+      this.screen = "chat-profile"
+      this.page = 0
     } else if (tag === "send") {
       const chat = this.chats[this.openChat]
       if (chat && this.typed) {
@@ -556,7 +568,7 @@ export class FakeFacebook {
     else if (this.screen === "like-sheet") this.screen = this.sheetFrom
     else if (this.screen === "match") this.screen = "suggested"
     else if (this.screen === "conversation") this.screen = "matches"
-    else if (this.screen === "chat-menu" || this.screen === "report-reasons" || this.screen === "report-submit" || this.screen === "report-done" || this.screen === "unmatch-confirm") this.screen = "conversation"
+    else if (this.screen === "chat-profile" || this.screen === "chat-menu" || this.screen === "report-reasons" || this.screen === "report-submit" || this.screen === "report-done" || this.screen === "unmatch-confirm") this.screen = "conversation"
     else if (this.screen === "pass-confirm") this.screen = this.passFrom
     else if (this.screen === "settings") this.screen = "suggested"
     else if (this.screen === "weekly") {
@@ -612,7 +624,7 @@ export class FakeFacebook {
           return this.answer({ done: true }, thenRead)
         }
         const up = Number(payload.y2) < Number(payload.y1)
-        if (this.screen === "suggested" || this.screen === "liker" || this.screen === "passed") this.page = up ? Math.min(this.page + 1, PROFILE_PAGES - 1) : Math.max(this.page - 1, 0)
+        if (this.screen === "suggested" || this.screen === "liker" || this.screen === "passed" || this.screen === "chat-profile") this.page = up ? Math.min(this.page + 1, PROFILE_PAGES - 1) : Math.max(this.page - 1, 0)
         return this.answer({ done: true }, thenRead)
       }
       case "type": {

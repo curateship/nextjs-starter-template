@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import type { ButtonLabel, ScreenBoxes } from "@/lib/dating/options"
 import type { Bounds } from "@/server/phone/pictures"
 
 /**
@@ -40,14 +41,16 @@ export const screenReadShape = z.object({
 })
 
 export type ScreenNode = z.infer<typeof screenNodeShape>
-export type ScreenRead = z.infer<typeof screenReadShape>
+/** What the member taught Date a button goes by, for the words in the code it stands in for (part 32 of "features/10"). */
+export type TaughtLabels = ReadonlyMap<NodeMatch, ButtonLabel>
+export type ScreenRead = z.infer<typeof screenReadShape> & { taught?: TaughtLabels }
 
-/** The screen in a phone's answer, or null when the answer carries none. */
-export function screenFromAnswer(answer: Record<string, unknown>): ScreenRead | null {
+/** The screen in a phone's answer, or null when the answer carries none. `taught` goes with it, so every look at it tries those labels first. */
+export function screenFromAnswer(answer: Record<string, unknown>, taught?: TaughtLabels): ScreenRead | null {
   if (!answer.screen) return null
   const parsed = screenReadShape.safeParse(answer.screen)
   if (!parsed.success) throw new Error("The phone sent back a screen in a shape Date does not know.")
-  return parsed.data
+  return taught?.size ? { ...parsed.data, taught } : parsed.data
 }
 
 /**
@@ -80,8 +83,22 @@ export function isVisible(node: ScreenNode, screen: ScreenRead): boolean {
   return right > left && bottom > top && right > 0 && bottom > 0 && left < screen.screenWidth && top < screen.screenHeight
 }
 
-/** The first visible box that matches, in reading order. */
+/** A box's label for a screen reader, or the grey words of an empty box. */
+function spokenLabel(node: ScreenNode): string {
+  return (node.desc || node.hint).trim()
+}
+
+/** The box the member clicked, found again by everything it went by: its words, its label and its name inside the app. */
+function isTaught(node: ScreenNode, label: ButtonLabel): boolean {
+  const same = (value: string, wanted: string) => !wanted || value.trim().toLowerCase() === wanted.toLowerCase()
+  return same(node.text, label.text) && same(spokenLabel(node), label.label) && same(node.res, label.name)
+}
+
+/** The first visible box that matches, in reading order: by the label the member taught for it, then by the words in the code. */
 export function findNode(screen: ScreenRead, match: NodeMatch): ScreenNode | null {
+  const taught = screen.taught?.get(match)
+  const known = taught && screen.nodes.find((node) => isVisible(node, screen) && isTaught(node, taught))
+  if (known) return known
   return screen.nodes.find((node) => isVisible(node, screen) && nodeMatches(node, match)) ?? null
 }
 
@@ -112,4 +129,22 @@ export function allWords(screen: ScreenRead): string {
     .map((node) => [node.text, node.desc].filter(Boolean).join(" "))
     .filter(Boolean)
     .join("\n")
+}
+
+/** At most this many boxes are kept of a screen a button was missing from. */
+const MAX_BOXES = 400
+
+/**
+ * A screen's boxes for the member to click the missing button on. A box typed
+ * into gives its label and never what is in it.
+ */
+export function screenBoxes(screen: ScreenRead): ScreenBoxes {
+  return {
+    width: screen.screenWidth,
+    height: screen.screenHeight,
+    boxes: screen.nodes
+      .filter((node) => isVisible(node, screen) && (node.click || node.edit || node.res || nodeWords(node) || node.hint))
+      .slice(0, MAX_BOXES)
+      .map((node) => ({ text: node.edit ? "" : node.text.trim().slice(0, 200), label: spokenLabel(node).slice(0, 200), name: node.res, bounds: node.bounds })),
+  }
 }

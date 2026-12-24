@@ -1,4 +1,4 @@
-import { ActivityIcon, CalendarRangeIcon, MessageCircleIcon, ScaleIcon, TrendingUpIcon, WalletIcon } from "lucide-react"
+import { ActivityIcon, CalendarRangeIcon, ClockIcon, MessageCircleIcon, MessageCircleOffIcon, ScaleIcon, ThumbsDownIcon, TrendingUpIcon, WalletIcon } from "lucide-react"
 
 import {
   cleanWidgetLayout,
@@ -84,7 +84,7 @@ export function readSectionList(value: unknown): Exclude<LeadTab, "overview">[] 
 
 // ------------------------------------------------------------ Widgets --
 
-export type DatingWidgetId = "today" | "spend" | "week" | "openers" | "working" | "compare"
+export type DatingWidgetId = "today" | "spend" | "week" | "openers" | "working" | "compare" | "ends" | "passes" | "hours"
 
 /** Overview's widgets: what the left panel's stats were, each in the shell's widget card. */
 export const DATING_WIDGETS = [
@@ -94,6 +94,10 @@ export const DATING_WIDGETS = [
   { id: "openers", label: "Openers", icon: MessageCircleIcon },
   { id: "working", label: "What's working", icon: TrendingUpIcon },
   { id: "compare", label: "Compare apps", icon: ScaleIcon },
+  // Since 24 Dec 2026. Offered, never placed by Date (Tyler: "I place them").
+  { id: "ends", label: "Where chats end", icon: MessageCircleOffIcon },
+  { id: "passes", label: "Why cards get passed", icon: ThumbsDownIcon },
+  { id: "hours", label: "Best hours to swipe", icon: ClockIcon },
 ] as const satisfies readonly (WidgetChoice & { id: DatingWidgetId })[]
 
 export const DATING_WIDGET_IDS: readonly DatingWidgetId[] = DATING_WIDGETS.map((widget) => widget.id)
