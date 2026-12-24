@@ -22,12 +22,13 @@ import {
   type TripPlace,
   type TripsOverview as OverviewFigures,
 } from "@/lib/api/travel/trips-dashboard"
+import { loadSavedPlaces, type SavedPlace } from "@/lib/api/travel/saved-places"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { useLoad } from "@/lib/hooks/use-load"
 import { countdown, dateOfDay, formatDayDate, formatTripDates, todayIn, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { formatMoney } from "@/lib/travel/rules"
-import { dayOfTripLine, nextTripOf, tabOf, whereFromAddress } from "@/lib/travel/trips-lists"
+import { dayOfTripLine, nextTripOf, tabOf, wasAt, whereFromAddress } from "@/lib/travel/trips-lists"
 import { findTripsWidget, TRIPS_WIDGET_OFFER, type TripsWidgetId } from "@/lib/travel/trips-widgets"
 
 /** The most rows a list widget shows; the rest are a scroll away in their section. */
@@ -61,6 +62,11 @@ export function TripsOverview({
   const places = useLoad(() => (needsPlaces ? loadTripPlaces() : Promise.resolve(null)), getTravelErrorMessage, {
     keys: [needsPlaces],
     remember: "trips-trip-places",
+  })
+  const needsSaved = wants("countries")
+  const saved = useLoad(() => (needsSaved ? loadSavedPlaces() : Promise.resolve(null)), getTravelErrorMessage, {
+    keys: [needsSaved],
+    remember: "trips-saved-places",
   })
   const nextTrip = React.useMemo(() => nextTripOf(trips), [trips])
   // One reading for both widgets, taken only when one of them shows.
@@ -105,7 +111,7 @@ export function TripsOverview({
       case "best-rated":
         return <BestRatedWidget read={places} />
       case "countries":
-        return <CountriesWidget read={places} trips={trips} />
+        return <CountriesWidget places={places} saved={saved} trips={trips} />
       case "money":
         return <MoneyThisYearWidget read={figures} trips={trips} />
       case "next-money":
@@ -389,20 +395,45 @@ function BestRatedWidget({ read }: { read: Read<TripPlace[]> }) {
 }
 
 /**
- * The countries and cities been to, from the places marked Done. A place with
- * no address that says its country isn't counted, and the widget says how
- * many those are rather than guessing.
+ * The countries and cities been to, from the places marked Done and the saved
+ * places ticked Been here (Travel features 7, part 4). A place with no
+ * address that says its country isn't counted, and the widget says how many
+ * those are rather than guessing.
  */
-function CountriesWidget({ read, trips }: { read: Read<TripPlace[]>; trips: readonly TripListRow[] }) {
+function CountriesWidget({
+  places,
+  saved,
+  trips,
+}: {
+  places: Read<TripPlace[]>
+  saved: Read<SavedPlace[]>
+  trips: readonly TripListRow[]
+}) {
+  // Drawn once both are read, so the count never grows as the second one lands.
+  const read: Read<{ places: TripPlace[]; saved: SavedPlace[] }> = {
+    data: places.data && saved.data ? { places: places.data, saved: saved.data } : null,
+    error: places.error ?? saved.error,
+    retry: () => {
+      places.retry()
+      saved.retry()
+    },
+  }
   return (
     <Loaded read={read}>
-      {(places) => {
+      {({ places, saved }) => {
         const kept = new Set(trips.filter((trip) => tabOf(trip) !== "bin").map((trip) => trip.id))
-        const done = places.filter((place) => place.done && kept.has(place.tripId))
+        const cards = places.filter((place) => place.done && kept.has(place.tripId))
+        const done = [
+          ...cards.map((card) => card.place?.address),
+          // One also visited on a trip adds only an address, so it is never a second place with none.
+          ...saved
+            .filter((place) => place.been && (whereFromAddress(place.place?.address) || !cards.some((card) => wasAt(card, place))))
+            .map((place) => place.place?.address),
+        ]
         const countries = new Map<string, Set<string>>()
         let unknown = 0
-        for (const place of done) {
-          const where = whereFromAddress(place.place?.address)
+        for (const address of done) {
+          const where = whereFromAddress(address)
           if (!where) {
             unknown += 1
             continue
@@ -411,7 +442,7 @@ function CountriesWidget({ read, trips }: { read: Read<TripPlace[]>; trips: read
           if (where.city) cities.add(where.city)
           countries.set(where.country, cities)
         }
-        if (countries.size === 0) return <Quiet>Mark places Done on a trip to count where you've been.</Quiet>
+        if (countries.size === 0) return <Quiet>Mark places Done on a trip, or tick Been here on a saved place, to count where you've been.</Quiet>
         const cityCount = [...countries.values()].reduce((sum, cities) => sum + cities.size, 0)
         return (
           <Scroll>

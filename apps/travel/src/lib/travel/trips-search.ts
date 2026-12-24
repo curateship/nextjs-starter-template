@@ -36,8 +36,8 @@ export const PLACE_TAB_LABELS: Record<PlaceTab, string> = {
   bin: "Bin",
 }
 
-/** How Places folds its rows: by the trip each came from, or by type. */
-export const PLACE_GROUPS = ["trip", "type"] as const
+/** How Places folds its rows: by the trip each came from, by type, or by country with its cities inside. */
+export const PLACE_GROUPS = ["trip", "type", "country"] as const
 export type PlaceGroup = (typeof PLACE_GROUPS)[number]
 
 /** How Places orders its rows; newest first when none is picked. */
@@ -75,24 +75,24 @@ export type TripsSearch = {
   open?: string
 }
 
-/** The address read safely: anything unknown falls back to the default. */
+/**
+ * The address read safely: anything unknown falls back to the default. Every
+ * key is given, as undefined when it is unknown, because the router lays this
+ * over the raw address and keeps the raw value of any key left out:
+ * `?section=overview.` drew Overview with an empty right panel.
+ */
 export function readTripsSearch(search: Record<string, unknown>): TripsSearch {
-  const section = readOneOf(search.section, ["overview", "places"] as const)
-  const show = readOneOf(search.show, ["past", "archived", "bin"] as const)
-  const tab = readOneOf(search.tab, ["again", "been", "bin"] as const)
-  const tag = readSearchText(search.tag)
-  const type = readSearchText(search.type)
   return {
-    ...(section ? { section } : {}),
-    ...(show ? { show } : {}),
-    ...(tab ? { tab } : {}),
-    ...(readSearchText(search.q) ? { q: readSearchText(search.q) } : {}),
-    ...(tag ? { tag } : {}),
-    ...(type ? { type } : {}),
-    ...(readOneOf(search.group, PLACE_GROUPS) ? { group: readOneOf(search.group, PLACE_GROUPS) } : {}),
-    ...(readOneOf(search.sort, PLACE_SORTS) ? { sort: readOneOf(search.sort, PLACE_SORTS) } : {}),
-    ...(readOneOf(search.order, TRIP_ORDERS) ? { order: readOneOf(search.order, TRIP_ORDERS) } : {}),
-    ...(readDirection(search.direction) ? { direction: readDirection(search.direction) } : {}),
+    section: readOneOf(search.section, ["overview", "places"] as const),
+    show: readOneOf(search.show, ["past", "archived", "bin"] as const),
+    tab: readOneOf(search.tab, ["again", "been", "bin"] as const),
+    q: readSearchText(search.q),
+    tag: readSearchText(search.tag),
+    type: readSearchText(search.type),
+    group: readOneOf(search.group, PLACE_GROUPS),
+    sort: readOneOf(search.sort, PLACE_SORTS),
+    order: readOneOf(search.order, TRIP_ORDERS),
+    direction: readDirection(search.direction),
     ...readOpenSearch(search),
   }
 }

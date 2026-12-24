@@ -1,39 +1,46 @@
 import * as React from "react"
-import { BookmarkIcon, MapPinIcon, PlusIcon, Trash2Icon, Undo2Icon } from "lucide-react"
+import { useNavigate } from "@tanstack/react-router"
+import { BookmarkIcon, CalendarPlusIcon, ChevronDownIcon, MapPinIcon, Trash2Icon, Undo2Icon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
-import { Chip, CrmGroupRow, CrmTable, CrmTableRow, MainCell, useFolds } from "@/components/crm/crm-table"
+import { Chip, CrmGroupRow, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
-import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { PanelReopenButton } from "@/components/shared/three-panels"
+import { AddManyToTrip } from "@/components/travel/add-to-trip"
+import { NewPlace } from "@/components/travel/new-place"
 import { RatingValue } from "@/components/travel/stars"
 import { BinGoesLine } from "@/components/travel/local-day"
 import { NoMatchLine } from "@/components/travel/no-match-line"
 import { PlaceRecord } from "@/components/travel/place-record"
 import { PlacesMap, PlaceViewSwitch } from "@/components/travel/places-map"
 import { SectionTabs } from "@/components/travel/section-tabs"
-import { cardRow, placeFacts, rowHolds, rowRating, visitLine, visitRows, type PlaceRow } from "@/lib/travel/trips-lists"
-import { PlaceSearchField } from "@/components/travel/place-search-field"
-import { ActivityTypeIcon, ActivityTypeSelect, TypeChip } from "@/components/travel/type-icon"
+import {
+  beenRows,
+  BEFORE_TRAVEL,
+  cardRow,
+  countryGroupsOf,
+  placeFacts,
+  rowHolds,
+  rowRating,
+  savedRow,
+  visitCount,
+  visitLine,
+  type PlaceRow,
+} from "@/lib/travel/trips-lists"
+import { ActivityTypeIcon, TypeChip } from "@/components/travel/type-icon"
+import { useRememberedFolds } from "@/components/travel/use-remembered-folds"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
-import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
-import { FieldLabel } from "@/components/ui/field-label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { TableCell } from "@/components/ui/table"
-import type { PlaceDetails } from "@/lib/api/travel/services"
-import {
-  changeSavedPlaceList,
-  loadSavedPlaces,
-  makeSavedPlace,
-  type SavedPlace,
-} from "@/lib/api/travel/saved-places"
+import { TableCell, TableGroupRow } from "@/components/ui/table"
+import { changeSavedPlaceList, loadSavedPlaces, type SavedPlace } from "@/lib/api/travel/saved-places"
 import { loadTripPlaces, type TripPlace } from "@/lib/api/travel/trips-dashboard"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { getActivityTypes, type ActivityType } from "@/lib/api/travel/types"
@@ -45,7 +52,7 @@ import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { useRememberedChoice } from "@/lib/remembered-choice"
-import { PLACES_VIEW_KEY } from "@/lib/travel/panel-keys"
+import { PLACES_FOLDS_KEY, PLACES_VIEW_KEY } from "@/lib/travel/panel-keys"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import {
@@ -59,11 +66,17 @@ import {
   type TripsSearch,
 } from "@/lib/travel/trips-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 
 /** "newest" is no column: newest first shows no column as sorted. */
 type PlaceColumn = "name" | "went" | "stars" | "newest"
 
+/** One fold of the list; By country's hold a fold per city, whose rows are also in `rows`. */
+type Fold = { key: string; label: string | null; rows: PlaceRow[]; cities?: Fold[] }
+
+/** By trip's fold for places ticked Been here. */
+const BEFORE = "before"
 const NO_TYPE = "none"
 const ANY = "any"
 
@@ -81,11 +94,13 @@ const NO_MATCH: Record<PlaceTab, string> = {
  *
  * - **Tabs:** Saved (the saved places), Go again (every card ticked Would go
  *   again), Been (one row per place marked Done, with how many visits, since
- *   Travel features 6, part 15) and Bin (saved places deleted in
- *   the last 30 days).
+ *   Travel features 6, part 15, and one per saved place ticked Been here,
+ *   since Travel features 7, part 4) and Bin (saved places deleted in the
+ *   last 30 days).
  * - **Header:** search, Mass select on Saved and the Bin, Filter (one type,
- *   folds by trip or by type, and the order), List or Map, and New place on
- *   Saved.
+ *   folds by trip, by type or by country with its cities inside, and the
+ *   order), List or Map, and New place on Saved. A fold left shut stays shut
+ *   in this browser.
  * - **Map** (Travel features 5, part 2): the same rows as pins, on every tab
  *   but the Bin, remembered in this browser.
  * - **Right:** the place picked (`PlaceRecord`).
@@ -104,6 +119,7 @@ export function PlacesSection({
 }) {
   const setListSearch = useListSearchNavigate()
   const setOpen = useOpenRecord()
+  const navigate = useNavigate()
   const tab: PlaceTab = search.tab ?? "saved"
   const q = search.q ?? ""
   const typeFilter = search.type ?? ""
@@ -112,7 +128,7 @@ export function PlacesSection({
   const fromTrips = tab === "again" || tab === "been"
   const group: PlaceGroup | undefined = search.group === "trip" && !fromTrips ? undefined : search.group
   const sort: PlaceSort | "newest" = fromTrips || search.sort === "name" ? (search.sort ?? "newest") : "newest"
-  const folds = useFolds()
+  const folds = useRememberedFolds(PLACES_FOLDS_KEY)
   const [view, setView] = useRememberedChoice(PLACES_VIEW_KEY, "list", PLACE_VIEWS)
   // The Bin is always a list: its places wait to be put back or deleted, not visited.
   const showMap = view === "map" && tab !== "bin"
@@ -142,21 +158,34 @@ export function PlacesSection({
     if (savedCount !== undefined) onSavedCount(savedCount)
   }, [onSavedCount, savedCount])
 
-  const source = tab === "saved" ? saved : tab === "bin" ? binned : cards
+  const source =
+    tab === "saved"
+      ? saved
+      : tab === "bin"
+        ? binned
+        : tab === "again"
+          ? cards
+          : // Been is made of both.
+            {
+              error: cards.error ?? saved.error,
+              retry: () => {
+                cards.retry()
+                saved.retry()
+              },
+            }
   // Every tab's places, each place once; null while a list is on its way.
   const lists = React.useMemo(() => {
-    const savedRow = (place: SavedPlace): PlaceRow => ({ kind: "saved", id: place.id, saved: place })
     return {
       saved: saved.data?.map(savedRow) ?? null,
       again: cards.data?.filter((card) => card.goAgain).map(cardRow) ?? null,
-      been: cards.data ? visitRows(cards.data.filter((card) => card.done)) : null,
+      been: cards.data && saved.data ? beenRows(cards.data, saved.data) : null,
       bin: binned.data?.map(savedRow) ?? null,
     } satisfies Record<PlaceTab, PlaceRow[] | null>
   }, [binned.data, cards.data, saved.data])
   // Been by trip has a row under each trip a place was on. The tab still counts it once.
   const all: PlaceRow[] | null = React.useMemo(
-    () => (tab === "been" && group === "trip" && cards.data ? visitRows(cards.data.filter((card) => card.done), true) : lists[tab]),
-    [cards.data, group, lists, tab]
+    () => (tab === "been" && group === "trip" && cards.data && saved.data ? beenRows(cards.data, saved.data, true) : lists[tab]),
+    [cards.data, group, lists, saved.data, tab]
   )
 
   const matches = React.useCallback(
@@ -183,22 +212,49 @@ export function PlacesSection({
     })
   }, [all, matches, sort])
 
-  const groups = React.useMemo(() => {
-    if (!group) return [{ key: "all", label: null as string | null, rows }]
-    const byKey = new Map<string, { key: string; label: string; rows: PlaceRow[] }>()
+  const groups = React.useMemo((): Fold[] => {
+    if (!group) return [{ key: "all", label: null, rows }]
+    if (group === "country") {
+      return countryGroupsOf(rows).map(({ country, cities }) => {
+        const key = country === null ? "country" : `country:${country}`
+        return {
+          key,
+          label: country ?? "No country",
+          rows: cities.flatMap((each) => each.rows),
+          // With no country there is no city to fold by.
+          cities:
+            country === null
+              ? undefined
+              : cities.map((each) => ({
+                  key: each.city === null ? `${key}|city` : `${key}|city:${each.city}`,
+                  label: each.city ?? "No city",
+                  rows: each.rows,
+                })),
+        }
+      })
+    }
+    const byKey = new Map<string, Fold>()
     for (const row of rows) {
-      const key = group === "trip" && row.kind === "trip" ? row.card.tripId : (placeFacts(row).typeId ?? NO_TYPE)
-      const label = group === "trip" && row.kind === "trip" ? row.card.tripName : typeName(placeFacts(row).typeId)
+      const [key, label] =
+        group === "type"
+          ? [placeFacts(row).typeId ?? NO_TYPE, typeName(placeFacts(row).typeId)]
+          : row.kind === "trip"
+            ? [row.card.tripId, row.card.tripName]
+            : [BEFORE, BEFORE_TRAVEL]
       const held = byKey.get(key) ?? { key, label, rows: [] }
       held.rows.push(row)
       byKey.set(key, held)
     }
-    return [...byKey.values()]
+    // Before Travel is the earliest there is, so it is last whatever the order.
+    return [...byKey.values()].sort((one, other) => Number(one.key === BEFORE) - Number(other.key === BEFORE))
     // `typeName` reads `typeList`, which is in the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [group, rows, typeList])
 
-  const ids = groups.flatMap((each) => (each.label && folds.folded(each.key) ? [] : each.rows)).map((row) => row.id)
+  /** The rows a fold shows: none while it is shut, and none of a city's that is shut inside it. */
+  const showing = (fold: Fold): PlaceRow[] =>
+    fold.label && folds.folded(fold.key) ? [] : (fold.cities?.flatMap(showing) ?? fold.rows)
+  const ids = groups.flatMap(showing).map((row) => row.id)
   // The visit in the address may be an older one, or under another trip's fold.
   const openRow =
     (all ?? []).find((row) => row.id === search.open) ?? (all ?? []).find((row) => rowHolds(row, search.open)) ?? null
@@ -226,7 +282,9 @@ export function PlacesSection({
   // The map has no rows to tick.
   const canMassSelect = !readOnly && !showMap && (tab === "saved" || tab === "bin")
   useClearSelectionOnListChange(selection.setSelected, `${tab}|${q}|${typeFilter}`)
-  const selectedSaved = (all ?? [])
+  // In the order they are listed, which is the order Add to a trip copies them in.
+  const selectedSaved = groups
+    .flatMap((fold) => fold.rows)
     .filter((row): row is Extract<PlaceRow, { kind: "saved" }> => row.kind === "saved" && selection.selected.has(row.id))
     .map((row) => row.saved)
   const toggleMassSelect = (tickId?: string) => {
@@ -305,10 +363,58 @@ export function PlacesSection({
     ) : tab === "again" ? (
       <EmptyLine>{"Nothing here yet. Tick Would go again on an activity you've done."}</EmptyLine>
     ) : tab === "been" ? (
-      <EmptyLine>{"Nothing here yet. Mark an activity Done on a trip to see it here."}</EmptyLine>
+      <EmptyLine>{"Nothing here yet. Mark an activity Done on a trip, or tick Been here on a saved place, to see it here."}</EmptyLine>
     ) : (
       <EmptyLine>{`The bin is empty. A deleted place waits here for ${TRIP_BIN_DAYS} days.`}</EmptyLine>
     )
+
+  const ticking = massSelect && canMassSelect
+  const columns: React.ComponentProps<typeof CrmTable<PlaceColumn>>["columns"] = [
+    { key: "name", label: "Place", column: "main", className: "min-w-40" },
+    fromTrips
+      ? { key: "went", label: "Trip", column: "preview" }
+      : { key: "where", label: tab === "bin" ? "Deleted" : "Address", column: "preview", sortable: false },
+    { key: "type", label: "Type", column: "preview", className: "hidden md:hidden @xl:table-cell", sortable: false },
+    ...(fromTrips
+      ? [{ key: "stars" as const, label: "Stars", column: "meta" as const, className: "hidden md:hidden @2xl:table-cell" }]
+      : []),
+  ]
+
+  /** The list's middle column: the trip and day on Go again and Been, when it goes on the Bin, else the address. */
+  const secondLine = (row: PlaceRow) => {
+    if (row.kind === "trip") return visitLine(row.card, visitCount(row))
+    if (fromTrips) return BEFORE_TRAVEL
+    if (row.saved.deletedAt) return <BinGoesLine deletedAt={row.saved.deletedAt} />
+    return row.saved.place?.address ?? "No address"
+  }
+
+  const drawRow = (row: PlaceRow) => {
+    const facts = placeFacts(row)
+    const type = facts.typeId ? (typeList.find((one) => one.id === facts.typeId) ?? null) : null
+    return (
+      <CrmTableRow
+        key={row.id}
+        open={row === openRow}
+        label={facts.title}
+        tick={canMassSelect ? { shown: massSelect, ticked: selection.selected.has(row.id), onToggle: () => selection.toggle(row.id) } : null}
+        onOpen={() => pick(row.id)}
+        onRightClick={canMassSelect ? (x, y) => setRightClick({ id: row.id, x, y }) : undefined}
+      >
+        <MainCell name={facts.title} lead={<ActivityTypeIcon type={type} />} />
+        <TableCell column="preview">
+          <span className="block max-w-64 truncate text-muted-foreground">{secondLine(row)}</span>
+        </TableCell>
+        <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
+          {type ? <TypeChip type={type} /> : <Chip muted>{typeName(facts.typeId)}</Chip>}
+        </TableCell>
+        {fromTrips ? (
+          <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
+            <RatingValue rating={rowRating(row)} />
+          </TableCell>
+        ) : null}
+      </CrmTableRow>
+    )
+  }
 
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
@@ -335,7 +441,21 @@ export function PlacesSection({
               count={selectedSaved.length}
               busy={busy}
               onClear={selection.clear}
-              pages={{}}
+              pages={{
+                trip: {
+                  title: "Add to a trip",
+                  content: (menu) => (
+                    <AddManyToTrip
+                      trips={trips}
+                      placeIds={selectedSaved.map((place) => place.id)}
+                      onDone={() => {
+                        menu.close()
+                        selection.clear()
+                      }}
+                    />
+                  ),
+                },
+              }}
               main={(menu) =>
                 tab === "bin" ? (
                   <>
@@ -360,16 +480,22 @@ export function PlacesSection({
                     </SelectedMenuRow>
                   </>
                 ) : (
-                  <SelectedMenuRow
-                    className="text-destructive"
-                    onClick={() => {
-                      menu.close()
-                      void change(selectedSaved, "bin")
-                    }}
-                  >
-                    <Trash2Icon className="size-4" />
-                    Delete
-                  </SelectedMenuRow>
+                  <>
+                    <SelectedMenuRow page="trip" onClick={() => menu.step("trip")}>
+                      <CalendarPlusIcon className="size-4 text-muted-foreground" />
+                      Add to a trip
+                    </SelectedMenuRow>
+                    <SelectedMenuRow
+                      className="text-destructive"
+                      onClick={() => {
+                        menu.close()
+                        void change(selectedSaved, "bin")
+                      }}
+                    >
+                      <Trash2Icon className="size-4" />
+                      Delete
+                    </SelectedMenuRow>
+                  </>
                 )
               }
             />
@@ -428,6 +554,7 @@ export function PlacesSection({
                   <SelectItem value="none">No groups</SelectItem>
                   {fromTrips ? <SelectItem value="trip">By trip</SelectItem> : null}
                   <SelectItem value="type">By type</SelectItem>
+                  <SelectItem value="country">By country</SelectItem>
                 </SelectContent>
               </Select>
             </FilterRow>
@@ -465,10 +592,12 @@ export function PlacesSection({
           tab === "saved" && !readOnly ? (
             <NewPlace
               types={typeList}
-              onMade={(id) => {
+              onAdded={reread}
+              onMade={async (id) => {
                 setAwaiting(id)
                 reread()
-                pick(id)
+                setPressedId(id)
+                await navigate({ to: ".", search: (was: Record<string, unknown>) => ({ ...was, open: id }) })
               }}
             />
           ) : null
@@ -478,16 +607,7 @@ export function PlacesSection({
         <PlacesMap rows={rows} types={typeList} openId={openRow?.id} empty={emptyState} narrowed={Boolean(all?.length)} onPick={pick} />
       ) : (
         <CrmTable<PlaceColumn>
-          columns={[
-            { key: "name", label: "Place", column: "main", className: "min-w-40" },
-            fromTrips
-              ? { key: "went", label: "Trip", column: "preview" }
-              : { key: "where", label: tab === "bin" ? "Deleted" : "Address", column: "preview", sortable: false },
-            { key: "type", label: "Type", column: "preview", className: "hidden md:hidden @xl:table-cell", sortable: false },
-            ...(fromTrips
-              ? [{ key: "stars" as const, label: "Stars", column: "meta" as const, className: "hidden md:hidden @2xl:table-cell" }]
-              : []),
-          ]}
+          columns={columns}
           sort={sort === "stars" ? "stars" : sort === "last" ? "went" : sort === "name" ? "name" : "newest"}
           direction={sort === "name" ? "asc" : "desc"}
           onSort={(column) => {
@@ -497,59 +617,38 @@ export function PlacesSection({
           }}
           actions={false}
           select={
-            massSelect && canMassSelect
+            ticking
               ? { noun: "places", disabled: ids.length === 0, checked: selection.selectAllState(ids), onToggle: () => selection.toggleVisible(ids) }
               : null
           }
           empty={emptyState}
         >
-          {groups.map((each) => (
-            <React.Fragment key={each.key}>
-              {each.label ? (
-                <CrmGroupRow
-                  label={each.label}
-                  count={each.rows.length}
-                  folded={folds.folded(each.key)}
-                  onToggle={() => folds.toggle(each.key)}
-                />
-              ) : null}
-              {each.label && folds.folded(each.key)
-                ? null
-                : each.rows.map((row) => {
-                    const facts = placeFacts(row)
-                    const type = facts.typeId ? (typeList.find((one) => one.id === facts.typeId) ?? null) : null
-                    return (
-                      <CrmTableRow
-                        key={row.id}
-                        open={row === openRow}
-                        label={facts.title}
-                        tick={canMassSelect ? { shown: massSelect, ticked: selection.selected.has(row.id), onToggle: () => selection.toggle(row.id) } : null}
-                        onOpen={() => pick(row.id)}
-                        onRightClick={canMassSelect ? (x, y) => setRightClick({ id: row.id, x, y }) : undefined}
-                      >
-                        <MainCell name={facts.title} lead={<ActivityTypeIcon type={type} />} />
-                        <TableCell column="preview">
-                          <span className="block max-w-64 truncate text-muted-foreground">
-                            {row.kind === "trip"
-                              ? visitLine(row.card, row.visits.length)
-                              : row.saved.deletedAt
-                                ? <BinGoesLine deletedAt={row.saved.deletedAt} />
-                                : (facts.place?.address ?? "No address")}
-                          </span>
-                        </TableCell>
-                        <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
-                          {type ? <TypeChip type={type} /> : <Chip muted>{typeName(facts.typeId)}</Chip>}
-                        </TableCell>
-                        {row.kind === "trip" ? (
-                          <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
-                            <RatingValue rating={rowRating(row)} />
-                          </TableCell>
-                        ) : null}
-                      </CrmTableRow>
-                    )
-                  })}
-            </React.Fragment>
-          ))}
+          {groups.map((each) => {
+            const shut = each.label !== null && folds.folded(each.key)
+            return (
+              <React.Fragment key={each.key}>
+                {each.label ? (
+                  <CrmGroupRow label={each.label} count={each.rows.length} folded={shut} onToggle={() => folds.toggle(each.key)} />
+                ) : null}
+                {shut
+                  ? null
+                  : each.cities
+                    ? each.cities.map((city) => (
+                        <React.Fragment key={city.key}>
+                          <CityRow
+                            label={city.label ?? ""}
+                            count={city.rows.length}
+                            colSpan={columns.length + (ticking ? 1 : 0)}
+                            folded={folds.folded(city.key)}
+                            onToggle={() => folds.toggle(city.key)}
+                          />
+                          {showing(city).map(drawRow)}
+                        </React.Fragment>
+                      ))
+                    : each.rows.map(drawRow)}
+              </React.Fragment>
+            )
+          })}
         </CrmTable>
       )}
       {rightClick ? (
@@ -627,88 +726,38 @@ export function PlacesSection({
   })
 }
 
-/**
- * New place: the usual New dropdown hanging from the button, with the place
- * found on Google (or typed), then its type. Create saved place makes it and
- * opens it on the right, where its picture and notes are added.
- */
-function NewPlace({ types, onMade }: { types: readonly ActivityType[]; onMade: (id: string) => void }) {
-  const [open, setOpen] = React.useState(false)
-  const [details, setDetails] = React.useState<PlaceDetails | null>(null)
-  const [typed, setTyped] = React.useState("")
-  const [typeId, setTypeId] = React.useState<string | null>(null)
-  const [invalid, setInvalid] = React.useState(false)
-  const [run, busy] = useAsyncAction(getTravelErrorMessage)
-  const [round, setRound] = React.useState(0)
-
-  async function create() {
-    const title = (details?.place.name || typed).trim()
-    if (!title) {
-      setInvalid(true)
-      showErrorToast("Give the place a name.")
-      return
-    }
-    let id = ""
-    const ok = await run(async () => {
-      id = (
-        await makeSavedPlace({
-          title,
-          typeId,
-          place: details?.place ?? null,
-          website: details?.website ?? null,
-          phone: details?.phone ?? null,
-        })
-      ).id
-    })
-    if (!ok) return
-    setOpen(false)
-    setDetails(null)
-    setTyped("")
-    setTypeId(null)
-    setRound((count) => count + 1)
-    onMade(id)
-  }
-
+/** A city's heading inside its country's fold: the shell's group heading, one step further in. */
+function CityRow({
+  label,
+  count,
+  colSpan,
+  folded,
+  onToggle,
+}: {
+  label: string
+  count: number
+  colSpan: number
+  folded: boolean
+  onToggle: () => void
+}) {
   return (
-    <NewRecordDropdown
-      label="New place"
-      open={open}
-      onOpenChange={(next) => {
-        if (next) setInvalid(false)
-        setOpen(next)
-      }}
-      submitLabel="Create saved place"
-      busy={busy}
-      onSubmit={() => void create()}
-      trigger={
-        <DashboardToolbarButton type="button">
-          <PlusIcon className="size-4" />
-          <span className="@max-3xl:sr-only">New place</span>
-        </DashboardToolbarButton>
-      }
-    >
-      <div className="grid gap-2">
-        <FieldLabel htmlFor="new-place-name">Place</FieldLabel>
-        <PlaceSearchField
-          key={round}
-          id="new-place-name"
-          // Clicking away keeps the place, so opening it again shows which one (Travel polish 5, part 3).
-          defaultValue={details?.place.name || typed}
-          invalid={invalid}
-          placeholder="Search for a place, or type its name"
-          onPick={(picked) => {
-            setInvalid(false)
-            setTyped(picked.place.name)
-            // A name typed with no Google place comes back with no position, and is kept as a name only.
-            setDetails(picked.place.placeId || picked.place.lat !== null ? picked : null)
-          }}
-        />
-      </div>
-      <div className="grid gap-2">
-        <FieldLabel htmlFor="new-place-type">Type</FieldLabel>
-        <ActivityTypeSelect id="new-place-type" types={types} value={typeId} onChange={setTypeId} />
-      </div>
-    </NewRecordDropdown>
+    <TableGroupRow colSpan={colSpan} inset="2rem" label={label} className="cursor-pointer select-none" onClick={onToggle}>
+      <span className="text-muted-foreground">{count}</span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label={folded ? `Open ${label}` : `Fold ${label}`}
+        aria-expanded={!folded}
+        className="opacity-0 group-hover/table-group:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        onClick={(event) => {
+          event.stopPropagation()
+          onToggle()
+        }}
+      >
+        <ChevronDownIcon className={cn("size-3.5 transition-transform", folded && "-rotate-90")} />
+      </Button>
+    </TableGroupRow>
   )
 }
 

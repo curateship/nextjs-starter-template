@@ -561,6 +561,9 @@ Reference: `MyTasksPanel` in `apps/project/src/components/project/my-tasks-panel
     list as `massSelect={{ on, onToggle, tick }}`, and leaving the List turns
     it off.
   - In a narrow header the words drop and the icons stay, as Filter's do.
+  - On a phone the search box drops to a second line, below the buttons, when
+    one line is too short. Check at 390px that every header button can be
+    clicked, with a row ticked too.
 - **A row's right-click menu** (`TaskRightClickMenu` in `task-right-click.tsx`)
   starts with Mass select ("Hide select" while on), then Duplicate, then
   Delete under a line. Turned on from a row, that row starts ticked: the panel

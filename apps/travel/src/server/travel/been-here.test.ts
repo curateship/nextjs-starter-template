@@ -5,6 +5,7 @@ import { beenHereText } from "@/lib/travel/been-here"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
+import { changeSavedPlaces, createSavedPlace, updateSavedPlace } from "@/server/travel/saved-places"
 import { loadVisitedPins } from "@/server/travel/trip-admin"
 import { binActivities, binTrip, createActivity, createTrip, loadTripPage, updateActivity } from "@/server/travel/trips"
 
@@ -100,5 +101,27 @@ describe("Places I've been on the Trips map (Travel features 3, part 12)", () =>
     expect(await loadVisitedPins(anna.id, database)).toEqual([
       { activityId: ramen, title: "Fuunji", tripId: tokyo, tripName: "Tokyo", rating: 5, lat: fuunji.lat, lng: fuunji.lng },
     ])
+  })
+
+  it("pins a saved place ticked Been here, once, and not from the Bin or another person (Travel features 7, part 4)", async () => {
+    const tokyo = await trip(anna, "Tokyo")
+    await card(anna, tokyo, "Fuunji", { place: fuunji, done: true })
+    const saved = async (user: CustomShellUser, title: string, place: typeof fuunji | null, been = true) => {
+      const { id } = await createSavedPlace(user.id, { title, typeId: null, place, website: null, phone: null }, database)
+      await updateSavedPlace(user.id, { savedPlaceId: id, been }, database)
+      return id
+    }
+    const louvre = { ...fuunji, name: "Louvre", placeId: "g-9", lat: 48.86, lng: 2.33 }
+    await saved(anna, "Ramen", fuunji)
+    await saved(anna, "Typed", null)
+    await saved(anna, "Not yet", { ...louvre, placeId: "g-8" }, false)
+    const id = await saved(anna, "Louvre", louvre)
+    await saved(ben, "Ben's", { ...louvre, placeId: "g-7" })
+    const pins = async () => (await loadVisitedPins(anna.id, database)).slice(1)
+    expect(await pins()).toEqual([{ savedPlaceId: id, title: "Louvre", lat: 48.86, lng: 2.33 }])
+    await changeSavedPlaces(anna.id, { ids: [id], change: "bin" }, database)
+    expect(await pins()).toEqual([])
+    await changeSavedPlaces(anna.id, { ids: [id], change: "restore" }, database)
+    expect(await pins()).toHaveLength(1)
   })
 })

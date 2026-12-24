@@ -1,19 +1,111 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { CalendarPlusIcon } from "lucide-react"
+import { CalendarPlusIcon, Loader2Icon } from "lucide-react"
 
 import { dayLabel } from "@/components/travel/new-activity"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { addManySavedPlaces } from "@/lib/api/travel/saved-places"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { formatTripDates, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
-import { tabOf } from "@/lib/travel/trips-lists"
+import { addedToTripLine, tabOf } from "@/lib/travel/trips-lists"
+import { showErrorToast } from "@/lib/toast/error-toast"
 
 const IDEAS = "ideas"
+
+/** The trip and the day picked for a copy, for one place's Add to a trip and for many ticked on Saved. */
+function useTripAndDay(trips: readonly TripListRow[]) {
+  // Upcoming trips first, soonest first; then the rest. The Bin and archived trips are left out.
+  const choices = React.useMemo(() => {
+    const live = trips.filter((trip) => tabOf(trip) === "upcoming" || tabOf(trip) === "past")
+    const rank = (trip: TripListRow) => (tabOf(trip) === "upcoming" ? 0 : 1)
+    return [...live].sort(
+      (a, b) => rank(a) - rank(b) || (a.startDate ?? "9999").localeCompare(b.startDate ?? "9999") || a.name.localeCompare(b.name)
+    )
+  }, [trips])
+  const [tripId, setTripId] = React.useState("")
+  const [day, setDay] = React.useState(IDEAS)
+  const trip = choices.find((each) => each.id === tripId) ?? choices[0] ?? null
+  return {
+    choices,
+    trip,
+    /** Null is the trip's Ideas. */
+    day: day === IDEAS ? null : Number(day),
+    /** A trip picked, or "" for the first one, starts on its Ideas. */
+    pickTrip: (id: string) => {
+      setTripId(id)
+      setDay(IDEAS)
+    },
+    pickDay: (next: number | null) => setDay(next === null ? IDEAS : String(next)),
+  }
+}
+
+/** The Trip and Day selects and the Add button, or a line when there is no trip yet. */
+function TripAndDay({
+  idBase,
+  picked,
+  busy,
+  none,
+  onAdd,
+}: {
+  idBase: string
+  picked: ReturnType<typeof useTripAndDay>
+  busy: boolean
+  /** What to say with no trip to add to. */
+  none: string
+  onAdd: () => void
+}) {
+  const { choices, trip, day, pickTrip, pickDay } = picked
+  if (!trip) return <p className="text-sm text-muted-foreground">{none}</p>
+  const today = todaysDay(trip)
+  return (
+    <>
+      <div className="grid gap-2">
+        <FieldLabel htmlFor={`${idBase}-trip`}>Trip</FieldLabel>
+        <Select value={trip.id} onValueChange={pickTrip}>
+          <SelectTrigger id={`${idBase}-trip`} className="w-full">
+            {/* The list tells two trips of one name apart by their dates; the picked one keeps its name alone. */}
+            <SelectValue placeholder="Pick a trip">{trip.name}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {choices.map((each) => (
+              <SelectItem key={each.id} value={each.id} textValue={each.name}>
+                <span className="grid min-w-0">
+                  <span className="truncate">{each.name}</span>
+                  <span className="text-xs text-muted-foreground">{formatTripDates(each.startDate, each.days) ?? "No dates"}</span>
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="grid gap-2">
+        <FieldLabel htmlFor={`${idBase}-day`}>Day</FieldLabel>
+        <Select value={day === null ? IDEAS : String(day)} onValueChange={(next) => pickDay(next === IDEAS ? null : Number(next))}>
+          <SelectTrigger id={`${idBase}-day`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={IDEAS}>Ideas</SelectItem>
+            {Array.from({ length: trip.days }, (_, index) => (
+              <SelectItem key={index} value={String(index + 1)}>
+                {dayLabel(index + 1, trip.startDate, today)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <Button type="button" className="justify-self-end" disabled={busy} onClick={onAdd}>
+        {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden /> : null}
+        Add to trip
+      </Button>
+    </>
+  )
+}
 
 /**
  * Add to a trip, from a place on the Trips dashboard (Tyler, 12 Nov 2026):
@@ -32,25 +124,15 @@ export function AddToTrip({
 }) {
   const navigate = useNavigate()
   const [open, setOpen] = React.useState(false)
-  // Upcoming trips first, soonest first; then the rest. The Bin and archived trips are left out.
-  const choices = React.useMemo(() => {
-    const live = trips.filter((trip) => tabOf(trip) === "upcoming" || tabOf(trip) === "past")
-    const rank = (trip: TripListRow) => (tabOf(trip) === "upcoming" ? 0 : 1)
-    return [...live].sort(
-      (a, b) => rank(a) - rank(b) || (a.startDate ?? "9999").localeCompare(b.startDate ?? "9999") || a.name.localeCompare(b.name)
-    )
-  }, [trips])
-  const [tripId, setTripId] = React.useState("")
-  const [day, setDay] = React.useState(IDEAS)
+  const picked = useTripAndDay(trips)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
-  const trip = choices.find((each) => each.id === tripId) ?? choices[0] ?? null
-  const today = trip ? todaysDay(trip) : null
+  const { trip, day } = picked
 
   async function addIt() {
     if (!trip) return
     let made = ""
     const ok = await run(async () => {
-      made = (await add(trip.id, day === IDEAS ? null : Number(day))).id
+      made = (await add(trip.id, day)).id
     })
     if (!ok) return
     setOpen(false)
@@ -62,10 +144,7 @@ export function AddToTrip({
       open={open}
       onOpenChange={(next) => {
         // Each opening starts on the first trip's Ideas.
-        if (next) {
-          setTripId("")
-          setDay(IDEAS)
-        }
+        if (next) picked.pickTrip("")
         setOpen(next)
       }}
     >
@@ -76,59 +155,66 @@ export function AddToTrip({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="grid w-64 gap-4 p-3">
-        {choices.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No trip to add it to yet. Make one with New trip in Trips.</p>
-        ) : (
-        <>
-        <div className="grid gap-2">
-          <FieldLabel htmlFor="add-to-trip-trip">Trip</FieldLabel>
-          <Select
-            value={trip?.id ?? ""}
-            onValueChange={(next) => {
-              setTripId(next)
-              setDay(IDEAS)
-            }}
-          >
-            <SelectTrigger id="add-to-trip-trip" className="w-full">
-              {/* The list tells two trips of one name apart by their dates; the picked one keeps its name alone. */}
-              <SelectValue placeholder="Pick a trip">{trip?.name}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {choices.map((each) => (
-                <SelectItem key={each.id} value={each.id} textValue={each.name}>
-                  <span className="grid min-w-0">
-                    <span className="truncate">{each.name}</span>
-                    <span className="text-xs text-muted-foreground">{formatTripDates(each.startDate, each.days) ?? "No dates"}</span>
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="grid gap-2">
-          <FieldLabel htmlFor="add-to-trip-day">Day</FieldLabel>
-          <Select value={day} onValueChange={setDay}>
-            <SelectTrigger id="add-to-trip-day" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={IDEAS}>Ideas</SelectItem>
-              {trip
-                ? Array.from({ length: trip.days }, (_, index) => (
-                    <SelectItem key={index} value={String(index + 1)}>
-                      {dayLabel(index + 1, trip.startDate, today)}
-                    </SelectItem>
-                  ))
-                : null}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button type="button" className="justify-self-end" disabled={busy} onClick={() => void addIt()}>
-          Add to trip
-        </Button>
-        </>
-        )}
+        <TripAndDay
+          idBase="add-to-trip"
+          picked={picked}
+          busy={busy}
+          none="No trip to add it to yet. Make one with New trip in Trips."
+          onAdd={() => void addIt()}
+        />
       </PopoverContent>
     </Popover>
+  )
+}
+
+/**
+ * Add to a trip in "N selected" on Saved (Travel features 7, part 2): the same
+ * trip and day, for every place ticked, in one request. The trip opens on the
+ * first copy, with a line when some were skipped. With every one already
+ * there nothing is added, the line says so, and Places stays.
+ */
+export function AddManyToTrip({
+  trips,
+  placeIds,
+  onDone,
+}: {
+  trips: readonly TripListRow[]
+  /** The ticked places, in the order they are listed. */
+  placeIds: string[]
+  /** The places are on the trip, which opens next. */
+  onDone: () => void
+}) {
+  const navigate = useNavigate()
+  const picked = useTripAndDay(trips)
+  const [run, busy] = useAsyncAction(getTravelErrorMessage)
+  const { trip, day } = picked
+
+  async function addThem() {
+    if (!trip) return
+    let result: Awaited<ReturnType<typeof addManySavedPlaces>> | null = null
+    await run(async () => {
+      result = await addManySavedPlaces(trip.id, placeIds, day)
+    })
+    const added = result as Awaited<ReturnType<typeof addManySavedPlaces>> | null
+    if (!added) return
+    if (added.firstId) {
+      onDone()
+      await navigate({ to: "/trips/$tripId", params: { tripId: trip.id }, search: { open: added.firstId } })
+    }
+    // Said once the trip is open: a change of address clears an error toast.
+    const line = addedToTripLine(added, trip.name)
+    if (line) showErrorToast(line)
+  }
+
+  return (
+    <div className="grid gap-4 p-2">
+      <TripAndDay
+        idBase="add-many-to-trip"
+        picked={picked}
+        busy={busy}
+        none="No trip to add them to yet. Make one with New trip in Trips."
+        onAdd={() => void addThem()}
+      />
+    </div>
   )
 }

@@ -87,6 +87,11 @@ export function CrmRowMenu({
  *
  * Search is a box that is always there. Typing waits 300ms before the list
  * is asked again, so the caret never jumps.
+ *
+ * On a phone the header takes a second line when one is too short: the tabs
+ * and the buttons first, the buttons always together, then "N selected" and
+ * the search box. On one line the search box lay over Mass select, so it
+ * could not be clicked, and a row of tabs had no room at all.
  */
 export function CrmListHeader({
   tabs,
@@ -134,7 +139,7 @@ export function CrmListHeader({
   }, [text, searchValue])
 
   return (
-    <DashboardCardHeader className="@container gap-2">
+    <DashboardCardHeader className="@container gap-2 max-sm:flex-wrap max-sm:[&>:first-child]:basis-auto max-sm:[&>[data-orientation]]:my-0 max-sm:[&>[data-orientation]]:h-8">
       {tabs}
       {/* A ghost button here (Filter, the view dropdown, the ⋮) takes the
           outline look too, as Search and Mass select have it. The line is
@@ -143,13 +148,13 @@ export function CrmListHeader({
           settings. Let it have its own border and make the border light
           gray", then "reduce the border shade a bit": 60% of that grey).
           The search box takes the same line. */}
-      <div className="ml-auto flex min-w-0 shrink items-center gap-1.5 [&_[data-variant=ghost]]:bg-background [&_[data-variant=ghost]:hover]:bg-muted [&_[data-variant=ghost]]:border-zinc-200/60 [&_[data-variant=outline]]:border-zinc-200/60 [&_input]:border-zinc-200/60 dark:[&_[data-variant=ghost]]:border-zinc-700/60 dark:[&_[data-variant=outline]]:border-zinc-700/60 dark:[&_input]:border-zinc-700/60">
-        {selected}
+      <div className="ml-auto flex min-w-0 shrink items-center gap-1.5 max-sm:contents [&_[data-variant=ghost]]:bg-background [&_[data-variant=ghost]:hover]:bg-muted [&_[data-variant=ghost]]:border-zinc-200/60 [&_[data-variant=outline]]:border-zinc-200/60 [&_input]:border-zinc-200/60 dark:[&_[data-variant=ghost]]:border-zinc-700/60 dark:[&_[data-variant=outline]]:border-zinc-700/60 dark:[&_input]:border-zinc-700/60">
+        {selected ? <span className="inline-flex shrink-0 max-sm:order-1">{selected}</span> : null}
         {/* A search box that is always there (Tyler, 9 Nov 2026: "make the
             search an actual search field"); Escape clears it. */}
         {search ? (
         <DashboardToolbarSearch
-          className="min-w-0 shrink"
+          className="min-w-0 shrink max-sm:order-1 max-sm:basis-40"
           inputClassName="sm:w-40 lg:w-48"
           name={search.name}
           aria-label={search.label}
@@ -161,38 +166,40 @@ export function CrmListHeader({
           }}
         />
         ) : null}
-        {massSelect ? (
-          <DashboardToolbarButton
-            type="button"
-            variant="outline"
-            aria-pressed={massSelect.on}
-            aria-label={massSelect.on ? "Hide select" : "Mass select"}
-            className={cn(massSelect.on && "bg-muted")}
-            onClick={massSelect.onToggle}
-          >
-            <ListChecksIcon className="size-4" />
-            <span className="@max-3xl:sr-only">{massSelect.on ? "Hide select" : "Select"}</span>
-          </DashboardToolbarButton>
-        ) : null}
-        {filter}
-        {view}
-        {primary}
-        {menuItems?.length ? (
-        <FoldingMenu label={menuLabel} fit open={menuOpen} onOpenChange={setMenuOpen}>
-          {menuItems.map((item) => (
-            <MenuAction
-              key={item.label}
-              icon={item.icon}
-              onClick={() => {
-                setMenuOpen(false)
-                item.onClick()
-              }}
+        <div className="flex shrink-0 items-center gap-1.5 empty:hidden max-sm:ml-auto">
+          {massSelect ? (
+            <DashboardToolbarButton
+              type="button"
+              variant="outline"
+              aria-pressed={massSelect.on}
+              aria-label={massSelect.on ? "Hide select" : "Mass select"}
+              className={cn(massSelect.on && "bg-muted")}
+              onClick={massSelect.onToggle}
             >
-              {item.label}
-            </MenuAction>
-          ))}
-        </FoldingMenu>
-        ) : null}
+              <ListChecksIcon className="size-4" />
+              <span className="@max-3xl:sr-only">{massSelect.on ? "Hide select" : "Select"}</span>
+            </DashboardToolbarButton>
+          ) : null}
+          {filter}
+          {view}
+          {primary}
+          {menuItems?.length ? (
+          <FoldingMenu label={menuLabel} fit open={menuOpen} onOpenChange={setMenuOpen}>
+            {menuItems.map((item) => (
+              <MenuAction
+                key={item.label}
+                icon={item.icon}
+                onClick={() => {
+                  setMenuOpen(false)
+                  item.onClick()
+                }}
+              >
+                {item.label}
+              </MenuAction>
+            ))}
+          </FoldingMenu>
+          ) : null}
+        </div>
       </div>
       {/* Outside the buttons above, so the reopen button keeps its plain look. */}
       {end}

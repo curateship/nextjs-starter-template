@@ -169,6 +169,8 @@ export const travelSavedPlaces = pgTable("travel_saved_places", {
   notes: text("notes").notNull(),
   photoUrl: text("photo_url"),
   photoCredit: jsonb("photo_credit").$type<PhotoCredit>(),
+  /** Been here: visited before Travel, so it counts as been to with no trip (`drizzle/0139_travel_saved_place_been.sql`). */
+  been: boolean("been").notNull().default(false),
   /** When the place went into Places' bin, or null (`drizzle/0126_travel_trips_dashboard.sql`). */
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: createdAt(),

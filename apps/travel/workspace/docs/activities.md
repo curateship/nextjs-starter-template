@@ -271,6 +271,11 @@ fields automatically including the cover"; Tyler then picked "On an activity".
 - **Where:** the Google Maps link field in New activity, where the name may
   then be left empty, and at the top of the details' Place row with Fill. A link
   pasted into New activity's Name moves to the link field by itself.
+- **A saved place fills the same way,** from New place on the Trips dashboard
+  and from the Google Maps link box on a saved place already made (Travel
+  features 7). It takes everything but the opening hours, which a saved place
+  doesn't keep. See "Editing a saved place" below and
+  [The Trips dashboard](trips-dashboard.md).
 - **What you typed wins.** In New activity, a name you typed and a type you
   picked stay, and the link fills everything else. Fill, on an activity already
   made, still changes both to the link's.
@@ -336,11 +341,17 @@ fields automatically including the cover"; Tyler then picked "On an activity".
   as a place. Without that, a live link was named "Bevor Sie zu Google
   weitergehen" (23 Dec 2026). Every page is asked for in English, because the
   type is read from Google's English category.
+- **The country is always in the address.** Google leaves it off for a place in
+  the reader's own country, so a server in Canada got "Toronto, ON M5V 3L9" and
+  Places' By country had nothing to fold it by. The page is asked for as if from
+  Liechtenstein, so only places there lose their country (23 Dec 2026).
 - **When it can't:** a link to something else says it isn't a Google Maps
   link; a link with no place in it says to copy the place's own link. From
   New activity the activity is still made, on the day picked with the name
   typed, and opens to be filled by hand; the error toast says why.
-- **The code:** `src/server/travel/maps-link.ts` and `maps-browser.ts`.
+- **The code:** `readMapsLink` in `src/server/travel/maps-link.ts` reads a link,
+  `fillFromMapsLink` writes it on a card and `saved-place-link.ts` on a saved
+  place. The hidden browser is `maps-browser.ts`.
 
 ## Pasting several Maps links
 
@@ -550,12 +561,27 @@ it; on the Trips dashboard it opens in the right panel.
 
 - Its name saves 700ms after the last letter, when it's left, or on Enter. An
   empty name is refused and stays as typed.
+- **Its place** is the search New place has. A place picked from Google brings
+  its website and phone, and replaces the old place whole, stars and price
+  included. A place typed by hand gets no pin. Emptying the box clears the
+  address and the pin, so it moves under "Not on the map" on the Places map.
+- **A place already in Saved places is refused,** by the check that keeps one
+  from being added twice: "Fuunji is already in Saved places." The box goes back
+  to the place it had. One in the Bin doesn't count.
+- **Its website, menu and phone** save when they're left, as an activity's do.
+- **Its Google Maps link box** has Fill, and replaces its name, type and place,
+  and its website and phone when the link has them. It fills the picture only
+  when there is none, so an uploaded one stays.
+- **Been here** marks somewhere visited before Travel ([The Trips
+  dashboard](trips-dashboard.md)).
 - Its type and picture (an upload or Unsplash, with the credit) save the
   moment they're picked, and its notes save themselves like any other note.
 - The notes offer Image, Video and Link blocks but not Place or Map, because a
   saved place belongs to no trip; the server drops any that arrive.
-- The server side is `updateSavedPlace` in `saved-places.ts`, and the view is
-  `saved-place-editor.tsx`.
+- The server side is `updateSavedPlace` in `saved-places.ts` and
+  `fillSavedPlaceFromLink` in `saved-place-link.ts`. The view is
+  `saved-place-editor.tsx`, and the fields it shares with an activity are
+  `place-link-fields.tsx`.
 
 ## Where it lives
 

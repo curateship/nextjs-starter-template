@@ -15,7 +15,7 @@ import {
 } from "@/server/travel/trip-admin"
 import { listNoteBin } from "@/server/travel/trip-notes"
 
-export type { BinEntry, TripPin, VisitedPin } from "@/server/travel/trip-admin"
+export type { BeforePin, BinEntry, TripPin, VisitedPin } from "@/server/travel/trip-admin"
 export type { BinNote } from "@/server/travel/trip-notes"
 
 const archiveFn = createServerFn({ method: "POST" })
@@ -91,7 +91,7 @@ export function purgeActivity(activityId: string) {
 export function loadPins() {
   return pinsFn()
 }
-/** Every place marked Done on the person's trips, for Places I've been (Travel features 3, part 12). */
+/** Every place marked Done on the person's trips, and every saved place ticked Been here, for Places I've been (Travel features 3, part 12). */
 export function loadVisited() {
   return visitedFn()
 }

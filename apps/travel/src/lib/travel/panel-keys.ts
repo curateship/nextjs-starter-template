@@ -38,6 +38,9 @@ export const TRIPS_MAP_PINS_KEY = "travel-trips-map-pins"
 /** Whether Places shows as a list or on a map (Travel features 5, part 2). */
 export const PLACES_VIEW_KEY = "travel-places-view"
 
+/** Places' folds left shut: trips, types, countries and cities. */
+export const PLACES_FOLDS_KEY = "travel-places-folds"
+
 /** Whether a trip's Ideas column is hidden behind its eye. */
 export const hiddenIdeasKey = (tripId: string) => `travel-hidden-ideas-${tripId}`
 

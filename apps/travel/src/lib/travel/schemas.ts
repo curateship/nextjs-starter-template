@@ -29,6 +29,12 @@ export const webAddress = z
   .url("Type a full web address, starting with https://.")
   .refine((value) => /^https?:\/\//i.test(value), "Type a full web address, starting with https://.")
 
+export const phoneNumber = z
+  .string()
+  .trim()
+  .max(40)
+  .regex(/^[0-9+()\-.\s]*$/, "A phone number has only digits, spaces and + ( ) -.")
+
 const name = z
   .string()
   .trim()
@@ -121,13 +127,7 @@ export const updateActivitySchema = z.object({
   openingHours: openingHoursSchema.nullable().optional(),
   website: webAddress.nullable().optional(),
   menuUrl: webAddress.nullable().optional(),
-  phone: z
-    .string()
-    .trim()
-    .max(40)
-    .regex(/^[0-9+()\-.\s]*$/, "A phone number has only digits, spaces and + ( ) -.")
-    .nullable()
-    .optional(),
+  phone: phoneNumber.nullable().optional(),
   /** The editor's own document, as JSON text; the server cleans it (`src/lib/travel/notes.ts`). */
   notes: z.string().max(100_000, "Notes are too long to save.").optional(),
   costCents: money.nullable().optional(),

@@ -75,9 +75,9 @@ Tyler, 6 Nov 2026: "100 a day", then "Travel's App settings tab" for the
 count. Google bills every lookup and anyone can sign up, so each person gets
 100 a day, counted from midnight UTC.
 
-- **What counts as one:** picking a place from the search, in an activity, New
-  place or Paste a booking (Google bills the typing and the pick as one), filling a card from a Maps link (its search,
-  details and photo together), each place a drafted plan, Fill this day, Fill
+- **What counts as one:** picking a place from the search, in an activity, a saved place, New
+  place or Paste a booking (Google bills the typing and the pick as one), filling a card or a saved place from a Maps link (its search,
+  details and photo together, so 15 links in New place are 15), each place a drafted plan, Fill this day, Fill
   every gap or Suggest Ideas looks up, a place's Google photo, and each travel
   time Google is asked for.
 - **What doesn't count:** the typing itself, travel times already saved, and
@@ -90,7 +90,7 @@ count. Google bills every lookup and anyone can sign up, so each person gets
   UTC is 7:00 PM in Toronto in winter and 12:00 AM in London, and it moves an
   hour when the clocks change, so the time is worked out each time it shows
   (`googleCountStartsAt` in `src/lib/travel/google-day.ts`). A paste of Maps
-  links stops there. Places in a drafted
+  links stops there, on a trip and in New place. Places in a drafted
   plan past the limit are made with their name alone, like a place Google
   can't find, and a place's photo is left off.
 - **The count and the check are one statement**, so two lookups at once can't

@@ -432,6 +432,7 @@ describe("editing a saved place (part 11)", () => {
     website: null,
     menuUrl: null,
     phone: null,
+    been: false,
     notes: "",
     photoUrl: null,
     photoCredit: null,

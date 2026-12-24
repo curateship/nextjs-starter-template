@@ -19,7 +19,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { addGoAgain, addSavedPlace, type SavedPlace } from "@/lib/api/travel/saved-places"
-import { placeFacts, visitLine, type PlaceRow } from "@/lib/travel/trips-lists"
+import { BEFORE_TRAVEL, placeFacts, visitCount, visitLine, type PlaceRow } from "@/lib/travel/trips-lists"
+import { sectionSearch } from "@/lib/travel/trips-search"
 import type { TripPlace } from "@/lib/api/travel/trips-dashboard"
 import { saveActivity, type TripListRow } from "@/lib/api/travel/trips"
 import type { ActivityType } from "@/lib/api/travel/types"
@@ -34,11 +35,13 @@ import { cn } from "@/lib/utils"
  * 12 Nov 2026).
  *
  * - **Body:** a small map of it, its address, Google's stars and price, its
- *   website, menu and phone. A saved place's name, type, picture and notes
- *   change here, each saving itself. A place from a trip has its stars and
- *   Would go again here, saved on the trip's card, and a link to the trip.
- *   One visited more than once lists every visit, each opening its card
- *   (Travel features 6, part 15).
+ *   website, menu and phone. On a saved place these are fields, with its
+ *   name, type, picture and notes, each saving itself (Travel features 7,
+ *   part 3); in the Bin or with no signal they only read. A place from a trip
+ *   has its stars and Would go again here, saved on the trip's card, and a
+ *   link to the trip. One visited more than once lists every visit, each
+ *   opening its card (Travel features 6, part 15), with Before Travel last
+ *   when it is also ticked Been here (Travel features 7, part 4).
  * - **Foot:** Open in Google Maps and Add to a trip, then the bin; in the Bin,
  *   Put back and Delete for good. Only a place ticked Would go again can be
  *   added to a trip from Been, as on the trip page.
@@ -73,6 +76,7 @@ export function PlaceRecord({
   const [broken, setBroken] = React.useState<string | null>(null)
   const banner = facts.photoUrl && facts.photoUrl !== broken ? facts.photoUrl : null
   const again = row.kind === "trip" ? row.visits.find((visit) => visit.goAgain) : undefined
+  const editable = row.kind === "saved" && !binned && !readOnly
   const canAdd = !readOnly && !binned && (row.kind === "saved" || again)
   // The panel is one for every place, so each place starts at its top.
   const bodyRef = React.useRef<HTMLDivElement>(null)
@@ -84,18 +88,18 @@ export function PlaceRecord({
     <RecordFrame
       avatar={<ActivityTypeIcon type={type} />}
       title={facts.title}
-      line={row.kind === "trip" ? visitLine(row.card, row.visits.length) : facts.place?.address}
+      line={row.kind === "trip" ? visitLine(row.card, visitCount(row)) : facts.place?.address}
       hideLabel="Hide the place"
       body={
         <div ref={bodyRef} className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {banner ? <BlendedBanner url={banner} onBroken={() => setBroken(banner)} /> : null}
-          <PlaceDetails facts={facts} />
+          <PlaceDetails facts={facts} mapOnly={editable} />
           {row.kind === "trip" ? (
             <>
               <TripCardFields key={row.card.id} card={row.card} readOnly={readOnly} addHint={!again && !readOnly} onChange={onCardChange} />
-              {row.visits.length > 1 ? <Visits visits={row.visits} /> : null}
+              {visitCount(row) > 1 ? <Visits row={row} /> : null}
             </>
-          ) : !binned && !readOnly ? (
+          ) : editable ? (
             <section className="relative grid gap-1.5" aria-label="About the place">
               <PanelHeading>About the place</PanelHeading>
               <SavedPlaceEditor key={row.id} place={row.saved} types={types} onChange={onSavedChange} />
@@ -150,8 +154,8 @@ export function PlaceRecord({
   )
 }
 
-/** The small map, the address, Google's stars and price, and the links. */
-function PlaceDetails({ facts }: { facts: ReturnType<typeof placeFacts> }) {
+/** The small map, then the address, Google's stars and price, and the links, less those with `mapOnly`: the editor has them. */
+function PlaceDetails({ facts, mapOnly }: { facts: ReturnType<typeof placeFacts>; mapOnly: boolean }) {
   const { place } = facts
   const lat = place?.lat ?? null
   const lng = place?.lng ?? null
@@ -162,14 +166,15 @@ function PlaceDetails({ facts }: { facts: ReturnType<typeof placeFacts> }) {
   // A place with no map position hides the map rather than taking it away. It keeps its size, which Google needs to
   // move it to the next pin.
   const mapPin = useLastValue(pin)
-  const google = googleRatingLine(place)
-  const links = [
+  const google = mapOnly ? null : googleRatingLine(place)
+  const links = mapOnly ? [] : [
     facts.website ? { label: "Website", href: facts.website } : null,
     facts.menuUrl ? { label: "Menu", href: facts.menuUrl } : null,
     facts.phone ? { label: facts.phone, href: `tel:${facts.phone.replace(/[^\d+]/g, "")}` } : null,
   ].filter((link): link is { label: string; href: string } => link !== null)
   return (
-    <div className="relative grid gap-2">
+    // With only a map to show and no pin for it, it takes no room.
+    <div className={cn("grid gap-2", mapOnly && !pin ? "absolute inset-x-0 top-0" : "relative")}>
       {mapPin ? (
         <GoogleMap
           className={cn("h-36 overflow-hidden rounded-lg", !pin && "invisible absolute inset-x-0 top-0")}
@@ -178,7 +183,7 @@ function PlaceDetails({ facts }: { facts: ReturnType<typeof placeFacts> }) {
           onPick={() => undefined}
         />
       ) : null}
-      {place?.address ? (
+      {mapOnly ? null : place?.address ? (
         <p className="flex items-start gap-2 px-1 text-sm">
           <MapPinIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           <span className="min-w-0">{place.address}</span>
@@ -282,25 +287,30 @@ function TripCardFields({
   )
 }
 
-/** Every visit to a place, the latest first, each opening its card on its trip. */
-function Visits({ visits }: { visits: readonly TripPlace[] }) {
+const visitRowClassName =
+  "flex min-w-0 items-center gap-2 rounded px-1 py-1 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+
+/** Every visit to a place, the latest first, each opening its card on its trip; Before Travel is last and opens the saved place. */
+function Visits({ row }: { row: Extract<PlaceRow, { kind: "trip" }> }) {
   return (
     <section className="relative grid gap-1.5" aria-label="Visits">
-      <PanelHeading>{`${visits.length} visits`}</PanelHeading>
+      <PanelHeading>{`${visitCount(row)} visits`}</PanelHeading>
       <ul className="grid gap-0.5">
-        {visits.map((visit) => (
+        {row.visits.map((visit) => (
           <li key={visit.id}>
-            <Link
-              to="/trips/$tripId"
-              params={{ tripId: visit.tripId }}
-              search={{ open: visit.id }}
-              className="flex min-w-0 items-center gap-2 rounded px-1 py-1 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
+            <Link to="/trips/$tripId" params={{ tripId: visit.tripId }} search={{ open: visit.id }} className={visitRowClassName}>
               <span className="min-w-0 flex-1 truncate">{visitLine(visit)}</span>
               <RatingValue rating={visit.rating} className="shrink-0 text-xs" />
             </Link>
           </li>
         ))}
+        {row.before ? (
+          <li>
+            <Link to="/trips" search={sectionSearch("places", { open: row.before.id })} className={visitRowClassName}>
+              <span className="min-w-0 flex-1 truncate">{BEFORE_TRAVEL}</span>
+            </Link>
+          </li>
+        ) : null}
       </ul>
     </section>
   )

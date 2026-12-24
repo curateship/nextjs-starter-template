@@ -5,8 +5,18 @@ import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
-import { addSavedPlaceToTrip, changeSavedPlaces, listSavedPlaces, saveActivitiesAsPlaces, saveActivityAsPlace, updateSavedPlace } from "@/server/travel/saved-places"
-import { createActivity, createTrip, loadTripPage } from "@/server/travel/trips"
+import {
+  addSavedPlacesToTrip,
+  addSavedPlaceToTrip,
+  changeSavedPlaces,
+  createSavedPlace,
+  listSavedPlaces,
+  saveActivitiesAsPlaces,
+  saveActivityAsPlace,
+  updateSavedPlace,
+} from "@/server/travel/saved-places"
+import { travelActivities } from "@/server/travel/schema"
+import { blankActivity, createActivity, createTrip, loadTripPage } from "@/server/travel/trips"
 import { listTypes } from "@/server/travel/types"
 
 let client: PGlite
@@ -116,5 +126,98 @@ describe("editing a saved place (Travel features 4, part 11)", () => {
       TRAVEL_ERRORS.typeNotFound
     )
     expect((await saved()).title).toBe("Okutan")
+  })
+})
+
+const fuunji = { name: "Fuunji", address: "2-14-3 Yoyogi, Shibuya, Tokyo, Japan", lat: 35.6866, lng: 139.6983, placeId: "g-1", rating: 4.2 }
+const make = (title: string, place: typeof fuunji | null = null, userId = anna.id) =>
+  createSavedPlace(userId, { title, typeId: null, place, website: null, phone: null }, database).then((made) => made.id)
+
+describe("a saved place's address, links and phone (Travel features 7, part 3)", () => {
+  it("changes each, replaces the old place whole, and clears it", async () => {
+    await updateSavedPlace(anna.id, { savedPlaceId: savedId, place: fuunji }, database)
+    await updateSavedPlace(anna.id, { savedPlaceId: savedId, website: "https://a.example/", menuUrl: "https://b.example/", phone: "+81 3" }, database)
+    expect(await saved()).toMatchObject({ place: fuunji, website: "https://a.example/", menuUrl: "https://b.example/", phone: "+81 3" })
+    const typed = { name: "By the station", address: "By the station", lat: null, lng: null, placeId: null }
+    await updateSavedPlace(anna.id, { savedPlaceId: savedId, place: typed }, database)
+    // Google's stars belonged to the old place.
+    expect((await saved()).place).toEqual(typed)
+    await updateSavedPlace(anna.id, { savedPlaceId: savedId, place: null, phone: null }, database)
+    expect(await saved()).toMatchObject({ place: null, phone: null, website: "https://a.example/" })
+  })
+
+  it("refuses a place already saved, but not its own, and not one in the Bin", async () => {
+    const other = await make("Ramen", fuunji)
+    await expect(updateSavedPlace(anna.id, { savedPlaceId: savedId, place: fuunji }, database)).rejects.toThrow(
+      "Fuunji is already in Saved places."
+    )
+    await updateSavedPlace(anna.id, { savedPlaceId: other, place: { ...fuunji, address: "Yoyogi, Tokyo, Japan" } }, database)
+    await changeSavedPlaces(anna.id, { ids: [other], change: "bin" }, database)
+    await expect(updateSavedPlace(anna.id, { savedPlaceId: other, phone: "1" }, database)).rejects.toThrow(TRAVEL_ERRORS.savedPlaceNotFound)
+    await updateSavedPlace(anna.id, { savedPlaceId: savedId, place: fuunji }, database)
+    expect((await saved()).place?.placeId).toBe("g-1")
+  })
+})
+
+describe("Been here (Travel features 7, part 4)", () => {
+  it("starts off, ticks and unticks, and is nobody else's to tick", async () => {
+    expect((await saved()).been).toBe(false)
+    await updateSavedPlace(anna.id, { savedPlaceId: savedId, been: true }, database)
+    expect((await saved()).been).toBe(true)
+    await expect(updateSavedPlace(ben.id, { savedPlaceId: savedId, been: false }, database)).rejects.toThrow(
+      TRAVEL_ERRORS.savedPlaceNotFound
+    )
+    await updateSavedPlace(anna.id, { savedPlaceId: savedId, been: false }, database)
+    expect((await saved()).been).toBe(false)
+  })
+})
+
+describe("adding many saved places to a trip (Travel features 7, part 2)", () => {
+  let osaka: string
+  beforeEach(async () => {
+    ;({ id: osaka } = await createTrip(anna.id, { name: "Osaka", days: 2, currency: "JPY", startDate: null }, database))
+  })
+  const add = (savedPlaceIds: string[], day: number | null = null, userId = anna.id) =>
+    addSavedPlacesToTrip(userId, { tripId: osaka, savedPlaceIds, day }, database)
+  const onDay = async (day: number | null) =>
+    (await loadTripPage(anna.id, osaka, database)).activities
+      .filter((card) => card.day === day)
+      .sort((a, b) => a.position - b.position)
+      .map((card) => card.title)
+
+  it("puts them at the end of the day, in the order given", async () => {
+    await createActivity(anna.id, { tripId: osaka, day: 2, title: "Breakfast" }, database)
+    const [a, b, c] = [await make("A"), await make("B"), await make("C")]
+    const result = await add([c, a, b], 2)
+    expect(result).toMatchObject({ added: 3, already: 0, gone: 0 })
+    expect(await onDay(2)).toEqual(["Breakfast", "C", "A", "B"])
+    const first = (await loadTripPage(anna.id, osaka, database)).activities.find((card) => card.id === result.firstId)
+    expect(first?.title).toBe("C")
+  })
+
+  it("skips the ones already there and twins among the ones picked, and says when all are", async () => {
+    const [a, twin, b] = [await make("Ramen", fuunji), await make("Noodles", fuunji), await make("B")]
+    await add([b])
+    expect(await add([a, twin, b])).toMatchObject({ added: 1, already: 2 })
+    expect(await onDay(null)).toEqual(["B", "Ramen"])
+    expect(await add([a, b])).toEqual({ firstId: null, added: 0, already: 2, gone: 0 })
+  })
+
+  it("leaves out one in the Bin or someone else's, and refuses someone else's trip or a day it hasn't got", async () => {
+    const [a, binned, bens] = [await make("A"), await make("Binned"), await make("Ben's", null, ben.id)]
+    await changeSavedPlaces(anna.id, { ids: [binned], change: "bin" }, database)
+    expect(await add([a, binned, bens])).toMatchObject({ added: 1, already: 0, gone: 2 })
+    await expect(add([bens], null, ben.id)).rejects.toThrow(TRAVEL_ERRORS.tripNotFound)
+    await expect(add([a], 3)).rejects.toThrow(TRAVEL_ERRORS.dayOutOfRange)
+  })
+
+  it("adds none past the trip's 500 activities", async () => {
+    await database.insert(travelActivities).values(
+      Array.from({ length: 499 }, (_, index) => ({ ...blankActivity(osaka, new Date()), id: `card-${index}`, day: null, position: index, title: `Card ${index}` }))
+    )
+    const [a, b] = [await make("A"), await make("B")]
+    await expect(add([a, b])).rejects.toThrow(TRAVEL_ERRORS.tooManyActivities)
+    expect((await onDay(null)).length).toBe(499)
+    expect(await add([a])).toMatchObject({ added: 1 })
   })
 })

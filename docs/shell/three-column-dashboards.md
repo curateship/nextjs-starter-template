@@ -294,6 +294,12 @@ All of them are in `src/components/shared/`.
   similar on it.
 - **The header's buttons narrow by the header's width.** Give the header
   `@container`; Filter and "New …" drop their words below `@max-3xl`.
+- **On a phone the list header takes a second line** (`CrmListHeader`, under
+  640px, 23 Dec 2026). The tabs and the buttons come first and the buttons stay
+  together. "N selected" and the search box go below them when one line is too
+  short, and a wide row of tabs has the first line to itself. On one line the
+  search box lay over Mass select on Media library, Subscribers and Travel's
+  Places, so it could not be clicked, and Users showed no tabs.
 - **A toast shown from an effect on first load must wait a tick.** On a fresh
   page load the toaster starts listening in the same commit, after the page's
   own effects, and drops a message sent before it. `setTimeout` it, as the

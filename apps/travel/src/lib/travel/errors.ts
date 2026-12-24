@@ -100,6 +100,16 @@ export function isAlreadyOnTrip(message: string) {
   return ALREADY_ON_TRIP.test(message)
 }
 
+/** A saved place made or changed into one already kept is refused, naming it (Travel features 7, parts 1 and 3). */
+export function alreadySavedMessage(title: string) {
+  return `${title.slice(0, 200)} is already in Saved places.`
+}
+
+/** The place named in the message `alreadySavedMessage` writes, or null for any other message. */
+export function alreadySavedName(message: string) {
+  return /^([\s\S]{1,200}) is already in Saved places\.$/.exec(message)?.[1] ?? null
+}
+
 /** What a failure with no sentence of the app's own shows. */
 export const UNKNOWN_ERROR = "Something went wrong. Try again."
 
@@ -115,7 +125,7 @@ export function googleLimitLine(now?: Date) {
 export function getTravelErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : ""
   if (message === TRAVEL_ERRORS.googleLimit) return googleLimitLine()
-  if (KNOWN_MESSAGES.has(message) || isAlreadyOnTrip(message)) return message
+  if (KNOWN_MESSAGES.has(message) || isAlreadyOnTrip(message) || alreadySavedName(message)) return message
   return describeAuthError(message) ?? firstValidationMessage(message) ?? UNKNOWN_ERROR
 }
 

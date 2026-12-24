@@ -236,7 +236,7 @@ describe("the \"/\" blocks in a note (Travel features 3, parts 1 to 3)", () => {
     act(() =>
       root.render(
         withTrip(tripPage(cards), <SavingDocument value="" onSave={async () => undefined} />, {
-          openActivity: (id) => opened.push(id),
+          openActivity: (id) => void opened.push(id),
         })
       )
     )
@@ -302,7 +302,7 @@ describe("a card's photos (Travel features 3, parts 5 and 6)", () => {
   it("puts every photo on the Photos tab under its day, and says how to add one when there are none", () => {
     const opened: string[] = []
     act(() =>
-      root.render(withTrip(tripPage([card], { photos }), <TripPhotosView activities={[card]} />, { openActivity: (id) => opened.push(id) }))
+      root.render(withTrip(tripPage([card], { photos }), <TripPhotosView activities={[card]} />, { openActivity: (id) => void opened.push(id) }))
     )
     expect(host.querySelector("h3")?.textContent).toBe("Day 12")
     press(host.querySelector('button[aria-label="Open Kinkaku-ji"]')!)

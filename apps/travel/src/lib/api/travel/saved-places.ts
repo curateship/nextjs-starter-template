@@ -2,10 +2,11 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { id, MAX_TRIP_DAYS, photoCreditSchema, placeSchema } from "@/lib/travel/rules"
-import { webAddress } from "@/lib/travel/schemas"
+import { phoneNumber, webAddress } from "@/lib/travel/schemas"
 import { userGet, userPost } from "@/server/guards"
 import {
   addGoAgainToTrip,
+  addSavedPlacesToTrip,
   addSavedPlaceToTrip,
   changeSavedPlaces,
   createSavedPlace,
@@ -59,6 +60,11 @@ const updateFn = createServerFn({ method: "POST" })
       savedPlaceId: id,
       title: z.string().trim().min(1, "Give the place a name.").max(200, "A place's name can be at most 200 characters.").optional(),
       typeId: id.nullable().optional(),
+      place: placeSchema.nullable().optional(),
+      website: webAddress.nullable().optional(),
+      menuUrl: webAddress.nullable().optional(),
+      phone: phoneNumber.nullable().optional(),
+      been: z.boolean().optional(),
       notes: z.string().max(100_000, "Notes are too long to save.").optional(),
       photoUrl: z.string().max(1000).nullable().optional(),
       photoCredit: photoCreditSchema.nullable().optional(),
@@ -78,6 +84,11 @@ const addFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ tripId: id, savedPlaceId: id, day }))
   .handler(async ({ data, context }) => addSavedPlaceToTrip(context.user.id, data))
+
+const addManyFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ tripId: id, savedPlaceIds: z.array(id).min(1).max(500), day }))
+  .handler(async ({ data, context }) => addSavedPlacesToTrip(context.user.id, { ...data, day: data.day ?? null }))
 
 const listGoAgainFn = createServerFn({ method: "GET" })
   .middleware([userGet])
@@ -117,7 +128,7 @@ export function saveAsPlace(activityId: string) {
 export function saveManyAsPlaces(activityIds: string[]) {
   return saveManyFn({ data: { activityIds } })
 }
-/** Changes a saved place's name, type, notes or picture (Travel features 4, part 11). */
+/** Changes anything a saved place keeps: only what `patch` holds. */
 export function editSavedPlace(patch: SavedPlacePatch) {
   return updateFn({ data: patch })
 }
@@ -131,4 +142,12 @@ export function changeSavedPlaceList(ids: string[], change: "bin" | "restore" | 
 /** A copy of a saved place on a trip: at the end of `day`, or in its Ideas when left out. */
 export function addSavedPlace(tripId: string, savedPlaceId: string, day?: number | null) {
   return addFn({ data: { tripId, savedPlaceId, day } })
+}
+/**
+ * Copies of many saved places on a trip, in the order given, in one request
+ * (Travel features 7, part 2). Answers with the first copy and how many were
+ * added, already on the trip, and gone.
+ */
+export function addManySavedPlaces(tripId: string, savedPlaceIds: string[], day: number | null) {
+  return addManyFn({ data: { tripId, savedPlaceIds, day } })
 }

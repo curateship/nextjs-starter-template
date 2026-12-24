@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm"
 import type { BuiltinType } from "@/lib/travel/activity-types"
 import { isMapsLink } from "@/lib/travel/maps-links"
 import { getTravelErrorMessage, isAlreadyOnTrip, TRAVEL_ERRORS } from "@/lib/travel/errors"
-import type { Place } from "@/lib/travel/rules"
+import type { OpeningHours, Place } from "@/lib/travel/rules"
+import type { PlaceLike } from "@/lib/travel/same-place"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireActivity } from "@/server/travel/access"
@@ -16,7 +17,8 @@ import { readVenue, type Venue } from "@/server/travel/maps-browser"
 import { builtinTypeId } from "@/server/travel/types"
 
 /**
- * A Google Maps link fills an activity in (task "Misc": "Add ability to add a
+ * A Google Maps link fills an activity in, and since Travel features 7 a
+ * saved place (`saved-place-link.ts`) (task "Misc": "Add ability to add a
  * google map link and the app fills all the fields automatically including
  * the cover"; Tyler then picked "On an activity"). The link is read for the
  * place's name and position, Google finds the place, and the activity gets
@@ -272,20 +274,41 @@ type Kept = { title: boolean; type: boolean }
 
 const KEEP_NONE: Kept = { title: false, type: false }
 
-/** Fills an activity in from a Maps link. Returns what it filled, for the toast. */
-export async function fillFromMapsLink(
+/** What a Maps link says about its place, with nothing written yet but its picture, saved to the media library. */
+export type LinkRead = {
+  title: string
+  /** The person's own type for Google's kind of place, or null when the caller has one or the link says none. */
+  typeId: string | null
+  place: Place
+  /** Left out when nothing read them, so hours already kept stay. */
+  openingHours?: OpeningHours | null
+  website: string | null
+  phone: string | null
+  photoUrl: string | null
+  /** What couldn't be read without a Google key, for `missingLine`. */
+  missing: string[]
+}
+
+type ReadOptions = {
+  /** Throws when the place is one the caller already has. Runs before the picture is fetched, so a skip costs none. */
+  refuseSame: (place: PlaceLike) => Promise<void>
+  wantsType: boolean
+  wantsPicture: boolean
+}
+
+/** Reads a Maps link's place, for a card on a trip or a saved place (Travel features 7, part 1). */
+export async function readMapsLink(
   userId: string,
-  input: { activityId: string; link: string },
-  database: CustomShellDb = db,
-  kept: Kept = KEEP_NONE
-) {
-  const { activity } = await requireActivity(userId, input.activityId, database)
-  if (!isMapsLink(input.link)) throw new Error(TRAVEL_ERRORS.notMapsLink)
-  const full = await fullLink(input.link)
+  link: string,
+  options: ReadOptions,
+  database: CustomShellDb = db
+): Promise<LinkRead> {
+  if (!isMapsLink(link)) throw new Error(TRAVEL_ERRORS.notMapsLink)
+  const full = await fullLink(link)
   const clues = readLinkClues(full)
   const key = process.env.GOOGLE_MAPS_API_KEY?.trim()
   // With no key, the link alone still gives the place's name, its pin and a picture.
-  if (!key) return fillFromClues(userId, activity, full, clues, database, kept)
+  if (!key) return readFromClues(userId, full, clues, options, database)
   // One fill counts as one Google lookup, its search, details and photo together (Travel features 4, part 4).
   await spendGoogleLookup(userId, database)
   const placeId = await findPlaceId(clues, key)
@@ -305,30 +328,104 @@ export async function fillFromMapsLink(
     placeId: details.id ?? placeId,
     ...placeExtras(details),
   }
-  // Checked before the photo is downloaded, so a skipped place costs no picture (More Travel features part 3).
-  await refuseSamePlace(activity.tripId, { title, place }, activity.id, database)
-  const typeId = kept.type ? null : await builtinTypeId(userId, builtinOf(place.kinds ?? []), database)
-  const googleOwn = await googlePhoto(details.photos?.[0]?.name, key)
-  // The hidden browser is only opened when Google's service has no photo.
-  const venue = isPhoto(googleOwn) ? null : await readVenue(full, { name: title, lat: place.lat, lng: place.lng })
-  const picture = await venuePicture(async () => googleOwn, venue, full)
-  const photoUrl = picture ? await savePicture(userId, picture.data, picture.mimeType, title, database) : null
-  const website = details.websiteUri && /^https?:\/\//.test(details.websiteUri) ? details.websiteUri.slice(0, 500) : null
+  await options.refuseSame({ title, place })
+  const typeId = options.wantsType ? await builtinTypeId(userId, builtinOf(place.kinds ?? []), database) : null
+  let photoUrl: string | null = null
+  if (options.wantsPicture) {
+    const googleOwn = await googlePhoto(details.photos?.[0]?.name, key)
+    // The hidden browser is only opened when Google's service has no photo.
+    const venue = isPhoto(googleOwn) ? null : await readVenue(full, { name: title, lat: place.lat, lng: place.lng })
+    const picture = await venuePicture(async () => googleOwn, venue, full)
+    photoUrl = picture ? await savePicture(userId, picture.data, picture.mimeType, title, database) : null
+  }
+  return {
+    title,
+    typeId,
+    place,
+    openingHours: toOpeningHours(details.regularOpeningHours?.periods),
+    website: details.websiteUri && /^https?:\/\//.test(details.websiteUri) ? details.websiteUri.slice(0, 500) : null,
+    phone: details.internationalPhoneNumber?.slice(0, 40) || null,
+    photoUrl,
+    missing: [],
+  }
+}
 
+/**
+ * With no Google key: the venue's panel read in a hidden browser gives the
+ * name, category, address, phone, website and main photo. When no panel
+ * shows (or there's no browser on the server), the link's own name, address
+ * and pin still fill in, with the map snapshot from its preview.
+ */
+async function readFromClues(
+  userId: string,
+  page: URL,
+  clues: LinkClues,
+  options: ReadOptions,
+  database: CustomShellDb
+): Promise<LinkRead> {
+  if (!clues.name) throw new Error(TRAVEL_ERRORS.mapsLinkNoPlace)
+  const [name, ...rest] = clues.name.split(",")
+  const venue = await readVenue(page, { name: name.trim(), lat: clues.lat, lng: clues.lng })
+  const title = (venue?.name || name.trim()).slice(0, 200)
+  const place: Place = {
+    name: title,
+    address: (venue?.address ?? rest.join(",").trim()).slice(0, 400),
+    lat: clues.lat,
+    lng: clues.lng,
+    placeId: clues.placeId,
+  }
+  await options.refuseSame({ title, place })
+  const picture = options.wantsPicture ? await venuePicture(async () => null, venue, page) : null
+  const photoUrl = picture ? await savePicture(userId, picture.data, picture.mimeType, title, database) : null
+  return {
+    title,
+    typeId: venue?.category && options.wantsType ? await builtinTypeId(userId, builtinOfCategory(venue.category), database) : null,
+    place,
+    website: cleanWebsite(venue?.website ?? null),
+    phone: venue?.phone?.replace(/[^0-9+()\-.\s]/g, "").trim().slice(0, 40) || null,
+    photoUrl,
+    // The venue's panel never gives its hours. With no panel read, the website and phone are missing too.
+    missing: [
+      "opening hours",
+      ...(venue ? [] : ["website", "phone"]),
+      ...(options.wantsPicture && !photoUrl ? ["photo"] : []),
+    ],
+  }
+}
+
+/** Fills an activity in from a Maps link. Returns what it filled, for the toast. */
+export async function fillFromMapsLink(
+  userId: string,
+  input: { activityId: string; link: string },
+  database: CustomShellDb = db,
+  kept: Kept = KEEP_NONE
+) {
+  const { activity } = await requireActivity(userId, input.activityId, database)
+  const read = await readMapsLink(
+    userId,
+    input.link,
+    {
+      // A place already on the trip is skipped (More Travel features part 3).
+      refuseSame: (place) => refuseSamePlace(activity.tripId, place, activity.id, database),
+      wantsType: !kept.type,
+      wantsPicture: true,
+    },
+    database
+  )
   await database
     .update(travelActivities)
     .set({
-      ...(kept.title ? {} : { title }),
-      ...(typeId ? { typeId } : {}),
-      place,
-      openingHours: toOpeningHours(details.regularOpeningHours?.periods),
-      ...(website ? { website } : {}),
-      ...(details.internationalPhoneNumber ? { phone: details.internationalPhoneNumber.slice(0, 40) } : {}),
-      ...(photoUrl ? { photoUrl, photoCredit: null } : {}),
+      ...(kept.title ? {} : { title: read.title }),
+      ...(read.typeId ? { typeId: read.typeId } : {}),
+      place: read.place,
+      ...(read.openingHours !== undefined ? { openingHours: read.openingHours } : {}),
+      ...(read.website ? { website: read.website } : {}),
+      ...(read.phone ? { phone: read.phone } : {}),
+      ...(read.photoUrl ? { photoUrl: read.photoUrl, photoCredit: null } : {}),
       updatedAt: now(),
     })
     .where(eq(travelActivities.id, activity.id))
-  return { title: kept.title ? activity.title : title, photo: photoUrl !== null, missing: [] as string[] }
+  return { title: kept.title ? activity.title : read.title, photo: read.photoUrl !== null, missing: read.missing }
 }
 
 /**
@@ -372,51 +469,4 @@ export async function addActivityFromMapsLink(
     await database.delete(travelActivities).where(eq(travelActivities.id, id))
     throw error
   }
-}
-
-/**
- * With no Google key: the venue's panel read in a hidden browser gives the
- * name, category, address, phone, website and main photo. When no panel
- * shows (or there's no browser on the server), the link's own name, address
- * and pin still fill in, with the map snapshot from its preview.
- */
-async function fillFromClues(
-  userId: string,
-  activity: { id: string; tripId: string; title: string },
-  page: URL,
-  clues: LinkClues,
-  database: CustomShellDb,
-  kept: Kept
-) {
-  if (!clues.name) throw new Error(TRAVEL_ERRORS.mapsLinkNoPlace)
-  const [name, ...rest] = clues.name.split(",")
-  const venue = await readVenue(page, { name: name.trim(), lat: clues.lat, lng: clues.lng })
-  const title = (venue?.name || name.trim()).slice(0, 200)
-  const place: Place = {
-    name: title,
-    address: (venue?.address ?? rest.join(",").trim()).slice(0, 400),
-    lat: clues.lat,
-    lng: clues.lng,
-    placeId: clues.placeId,
-  }
-  await refuseSamePlace(activity.tripId, { title, place }, activity.id, database)
-  const picture = await venuePicture(async () => null, venue, page)
-  const photoUrl = picture ? await savePicture(userId, picture.data, picture.mimeType, title, database) : null
-  const typeId = venue?.category && !kept.type ? await builtinTypeId(userId, builtinOfCategory(venue.category), database) : null
-  const website = cleanWebsite(venue?.website ?? null)
-  await database
-    .update(travelActivities)
-    .set({
-      ...(kept.title ? {} : { title }),
-      ...(typeId ? { typeId } : {}),
-      place,
-      ...(website ? { website } : {}),
-      ...(venue?.phone ? { phone: venue.phone.replace(/[^0-9+()\-.\s]/g, "").trim().slice(0, 40) || null } : {}),
-      ...(photoUrl ? { photoUrl, photoCredit: null } : {}),
-      updatedAt: now(),
-    })
-    .where(eq(travelActivities.id, activity.id))
-  // The venue's panel never gives its hours. With no panel read, the website and phone are missing too.
-  const missing = ["opening hours", ...(venue ? [] : ["website", "phone"]), ...(photoUrl ? [] : ["photo"])]
-  return { title: kept.title ? activity.title : title, photo: photoUrl !== null, missing }
 }

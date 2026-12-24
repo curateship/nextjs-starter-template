@@ -59,7 +59,7 @@ export function TripWorkspace({
     (activityId: string) => {
       markClickedOpen(activityId)
       setLandOn({ activityId })
-      void navigate({
+      return navigate({
         to: ".",
         search: (previous: Record<string, unknown>) => ({ ...previous, open: activityId }),
       })

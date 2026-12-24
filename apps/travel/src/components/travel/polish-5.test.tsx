@@ -833,7 +833,7 @@ describe("New place (part 3)", () => {
     typeInto(place(), "")
     await leave(place())
     await click("Create saved place")
-    expect(said()).toBe("Give the place a name.")
+    expect(said()).toBe("Give the place a name, or paste a Google Maps link.")
     expect(makeSavedPlace).not.toHaveBeenCalled()
   })
 })

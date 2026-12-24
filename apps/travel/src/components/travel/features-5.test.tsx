@@ -60,6 +60,7 @@ function saved(id: string, title: string, at: { lat: number; lng: number } | nul
     website: null,
     menuUrl: null,
     phone: null,
+    been: false,
     notes: "",
     photoUrl: null,
     photoCredit: null,
