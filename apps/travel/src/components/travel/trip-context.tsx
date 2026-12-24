@@ -15,7 +15,8 @@ export type TripContextValue = {
   typesById: ReadonlyMap<string, ActivityType>
   /** Reloads the trip after a change was saved. */
   refresh: () => Promise<void>
-  openActivity: (activityId: string) => void
+  /** Settles once it is open. */
+  openActivity: (activityId: string) => void | Promise<void>
   openActivityId: string | undefined
   /** What Board, List and Calendar open on. Only the trip page has them, so the Trips dashboard leaves it out. */
   landOn?: LandOn

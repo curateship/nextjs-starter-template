@@ -1,29 +1,25 @@
 import * as React from "react"
-import { ClockIcon, ExternalLinkIcon, Loader2Icon, MapIcon, PhoneIcon, TriangleAlertIcon } from "lucide-react"
+import { ClockIcon, MapIcon, TriangleAlertIcon } from "lucide-react"
 
 import { useBoardActions } from "@/components/travel/board-actions"
 import { dayLabel } from "@/components/travel/new-activity"
+import { LinkField, MapsLinkField, PhoneField } from "@/components/travel/place-link-fields"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
-import { SavingInput } from "@/components/travel/saving-fields"
 import { useTrip } from "@/components/travel/trip-context"
 import { useSaveActivity } from "@/components/travel/use-save-activity"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { fillActivityFromMapsLink } from "@/lib/api/travel/maps-link"
 import { fillPlacePhoto } from "@/lib/api/travel/services"
 import type { Activity } from "@/lib/api/travel/trips"
-import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { dateOfDay, weekday } from "@/lib/travel/dates"
-import { alreadyOnTripMessage, getTravelErrorMessage } from "@/lib/travel/errors"
+import { alreadyOnTripMessage } from "@/lib/travel/errors"
 import { googleRatingLine } from "@/lib/travel/google-rating"
 import { hoursLines, hoursWarning, nearestOpenDay, nextOpening } from "@/lib/travel/hours"
 import { findSamePlace } from "@/lib/travel/same-place"
 import { MAX_DAY_OPENINGS, type OpeningHours } from "@/lib/travel/rules"
-import { missingLine } from "@/lib/travel/maps-fill"
-import { webAddress } from "@/lib/travel/schemas"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -61,7 +57,14 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
 
   return (
       <div className="grid gap-3">
-        <MapsLinkField activityId={activity.id} />
+        <MapsLinkField
+          id={`${idBase}-maps-link`}
+          fill={async (link) => {
+            const { missing } = await fillActivityFromMapsLink(activity.id, link)
+            await refresh()
+            return missing
+          }}
+        />
         <div className="grid gap-2">
           <Label htmlFor={`${idBase}-place`}>Address</Label>
           <PlaceSearchField
@@ -192,84 +195,8 @@ export function ActivityPlaceFields({ activity }: { activity: Activity }) {
           onSave={(website) => save({ website })}
         />
         <LinkField id={`${idBase}-menu`} label="Menu" value={activity.menuUrl} onSave={(menuUrl) => save({ menuUrl })} />
-        <div className="grid gap-2">
-          <Label htmlFor={`${idBase}-phone`}>Phone</Label>
-          <div className="flex gap-2">
-            <SavingInput
-              id={`${idBase}-phone`}
-              type="tel"
-              value={activity.phone ?? ""}
-              maxLength={40}
-              placeholder="+81 3-1234-5678"
-              onSave={(next) => save({ phone: next.trim() || null })}
-            />
-            {activity.phone ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button asChild type="button" variant="outline" size="icon" aria-label={`Call ${activity.phone}`}>
-                    <a href={`tel:${activity.phone.replace(/[^\d+]/g, "")}`}>
-                      <PhoneIcon className="size-4" />
-                    </a>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Call {activity.phone}</TooltipContent>
-              </Tooltip>
-            ) : null}
-          </div>
-        </div>
+        <PhoneField id={`${idBase}-phone`} value={activity.phone} onSave={(phone) => save({ phone })} />
       </div>
-  )
-}
-
-/** A web address that saves itself, with a button to open it in a new tab. */
-function LinkField({
-  id,
-  label,
-  value,
-  onSave,
-}: {
-  id: string
-  label: string
-  value: string | null
-  onSave: (next: string | null) => Promise<boolean>
-}) {
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="flex gap-2">
-        <SavingInput
-          id={id}
-          type="url"
-          inputMode="url"
-          value={value ?? ""}
-          maxLength={500}
-          placeholder="https://"
-          onSave={async (next) => {
-            const text = next.trim()
-            if (!text) return onSave(null)
-            // A bare "example.com" is read as https://example.com.
-            const full = /^https?:\/\//i.test(text) ? text : `https://${text}`
-            if (!webAddress.safeParse(full).success) {
-              showErrorToast("Type a web address, such as example.com.")
-              return false
-            }
-            return onSave(full)
-          }}
-        />
-        {value ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button asChild type="button" variant="outline" size="icon" aria-label={`Open ${label.toLowerCase()} in a new tab`}>
-                <a href={value} target="_blank" rel="noopener noreferrer">
-                  <ExternalLinkIcon className="size-4" />
-                </a>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Open {label.toLowerCase()} in a new tab</TooltipContent>
-          </Tooltip>
-        ) : null}
-      </div>
-    </div>
   )
 }
 
@@ -456,60 +383,5 @@ function HoursEditor({
         </div>
       ) : null}
     </div>
-  )
-}
-
-/**
- * Paste a Google Maps link and press Fill: the activity's name, type, place,
- * hours, website, phone and picture all come from Google (task "Misc").
- */
-function MapsLinkField({ activityId }: { activityId: string }) {
-  const { refresh } = useTrip()
-  const [link, setLink] = React.useState("")
-  const [run, busy] = useAsyncAction(getTravelErrorMessage)
-  const id = `activity-${activityId}-maps-link`
-
-  async function fill() {
-    if (!link.trim()) {
-      showErrorToast("Paste a Google Maps link first.")
-      return
-    }
-    let result: Awaited<ReturnType<typeof fillActivityFromMapsLink>> | null = null
-    const ok = await run(async () => {
-      result = await fillActivityFromMapsLink(activityId, link)
-      await refresh()
-    })
-    const filled = result as Awaited<ReturnType<typeof fillActivityFromMapsLink>> | null
-    if (!ok || !filled) return
-    setLink("")
-    const line = missingLine(filled.missing)
-    if (line) showErrorToast(line)
-  }
-
-  return (
-    <form
-      className="grid gap-2"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void fill()
-      }}
-    >
-      <Label htmlFor={id}>Google Maps link</Label>
-      <div className="flex gap-2">
-        <Input
-          id={id}
-          type="url"
-          inputMode="url"
-          value={link}
-          maxLength={2000}
-          placeholder="Paste to fill everything in"
-          onChange={(event) => setLink(event.target.value)}
-        />
-        <Button type="submit" variant="outline" disabled={busy}>
-          {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
-          Fill
-        </Button>
-      </div>
-    </form>
   )
 }

@@ -103,13 +103,19 @@ export function isGoogle(url: URL) {
 /** A search for the venue at its pin, which opens its panel when the link itself held no place. */
 export function searchAddress(name: string, lat: number | null, lng: number | null) {
   const at = lat !== null && lng !== null ? `/@${lat},${lng},17z` : ""
-  return `https://www.google.com/maps/search/${encodeURIComponent(name)}${at}?hl=en`
+  return `https://www.google.com/maps/search/${encodeURIComponent(name)}${at}`
 }
 
-/** The same page in English, wherever the server is: a venue's type is read from Google's English category. */
-export function inEnglish(address: string) {
+/**
+ * The same page in English, wherever the server is: a venue's type is read
+ * from Google's English category. Google leaves the country off an address in
+ * the reader's own country ("Toronto, ON M5V 3L9" to a server in Canada), so
+ * it is told the reader is in Liechtenstein, where hardly any place saved is.
+ */
+export function inEnglishWithCountry(address: string) {
   const url = new URL(address)
   url.searchParams.set("hl", "en")
+  url.searchParams.set("gl", "li")
   return url.toString()
 }
 
@@ -122,7 +128,7 @@ const onCookieQuestion = (address: string | URL) => new URL(address).hostname.st
  * (23 Dec 2026).
  */
 async function openPage(page: Page, address: string) {
-  await page.goto(inEnglish(address), { waitUntil: "domcontentloaded", timeout: 20_000 })
+  await page.goto(inEnglishWithCountry(address), { waitUntil: "domcontentloaded", timeout: 20_000 })
   if (!onCookieQuestion(page.url())) return true
   // Told by the form's own field first, since the button's words follow the country's language.
   const reject = page

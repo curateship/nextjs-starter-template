@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { inEnglish, isGoogle, largerPhoto, readVenue, searchAddress } from "@/server/travel/maps-browser"
+import { inEnglishWithCountry, isGoogle, largerPhoto, readVenue, searchAddress } from "@/server/travel/maps-browser"
 
 /** A stand-in for the hidden page: Google's cookie question first, then the venue, once `lets` is true. */
 const fake = vi.hoisted(() => ({ at: "", lets: true, opened: [] as string[] }))
@@ -52,11 +52,11 @@ describe("Google's cookie question", () => {
     expect(await readVenue(link, fallback)).toBeNull()
   })
 
-  it("every page is asked for in English", async () => {
+  it("every page is asked for in English, with the country in its address", async () => {
     fake.lets = true
     await readVenue(link, fallback)
-    expect(fake.opened).toEqual([`${link}?hl=en`])
-    expect(inEnglish("https://www.google.com/maps?q=tea&hl=de")).toBe("https://www.google.com/maps?q=tea&hl=en")
+    expect(fake.opened).toEqual([`${link}?hl=en&gl=li`])
+    expect(inEnglishWithCountry("https://www.google.com/maps?q=tea&hl=de")).toBe("https://www.google.com/maps?q=tea&hl=en&gl=li")
   })
 })
 
@@ -79,8 +79,8 @@ describe("reading a venue in the hidden browser", () => {
 
   it("searches a venue at its pin when the link holds no place", () => {
     expect(searchAddress("Ichiran Shibuya", 35.661, 139.7012)).toBe(
-      "https://www.google.com/maps/search/Ichiran%20Shibuya/@35.661,139.7012,17z?hl=en"
+      "https://www.google.com/maps/search/Ichiran%20Shibuya/@35.661,139.7012,17z"
     )
-    expect(searchAddress("Park Hyatt Tokyo", null, null)).toBe("https://www.google.com/maps/search/Park%20Hyatt%20Tokyo?hl=en")
+    expect(searchAddress("Park Hyatt Tokyo", null, null)).toBe("https://www.google.com/maps/search/Park%20Hyatt%20Tokyo")
   })
 })

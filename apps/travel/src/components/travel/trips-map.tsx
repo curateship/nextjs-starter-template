@@ -9,10 +9,17 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { loadPins, loadVisited, type TripPin, type VisitedPin } from "@/lib/api/travel/trip-admin"
+import { loadPins, loadVisited, type BeforePin, type TripPin, type VisitedPin } from "@/lib/api/travel/trip-admin"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { TRIPS_MAP_PINS_KEY } from "@/lib/travel/panel-keys"
+import { BEFORE_TRAVEL } from "@/lib/travel/trips-lists"
+import { sectionSearch } from "@/lib/travel/trips-search"
+
+type Been = VisitedPin | BeforePin
+
+const beenId = (pin: Been) => ("savedPlaceId" in pin ? pin.savedPlaceId : pin.activityId)
+const beenWhere = (pin: Been) => ("savedPlaceId" in pin ? BEFORE_TRAVEL : pin.tripName)
 
 const MAP_PINS = ["destinations", "visited"] as const
 
@@ -22,14 +29,16 @@ const MAP_PINS = ["destinations", "visited"] as const
  * opens the trip. Places I've been (Travel features 3, part 12; Tyler, 5 Nov
  * 2026: "Small card on the map") pins every card marked Done, and a click
  * shows a small card with the place, its trip and its stars, and a way to
- * open the trip, and makes that pin bigger (Travel polish 6, part 29). The switch sits in the widget's heading and is remembered
+ * open the trip, and makes that pin bigger (Travel polish 6, part 29). A saved
+ * place ticked Been here has a pin too; its card says Before Travel and opens
+ * it in Places (Travel features 7, part 4). The switch sits in the widget's heading and is remembered
  * in this browser. Google Maps loads only while the widget is on Overview.
  */
 export function TripsMap() {
   const navigate = useNavigate()
   const [which, setWhich] = useRememberedChoice(TRIPS_MAP_PINS_KEY, "destinations", MAP_PINS)
   const [pins, setPins] = React.useState<TripPin[] | null>(null)
-  const [visited, setVisited] = React.useState<VisitedPin[] | null>(null)
+  const [visited, setVisited] = React.useState<Been[] | null>(null)
   const [picked, setPicked] = React.useState<string | null>(null)
   // A failed read says so with Try again on both tabs, never "nothing here" (Travel polish part 2).
   const [pinsFailed, setPinsFailed] = React.useState<string | null>(null)
@@ -68,7 +77,7 @@ export function TripsMap() {
     }
   }, [which, visitedAsk])
   const failed = which === "visited" ? visitedFailed : pinsFailed
-  const shownPin = which === "visited" ? visited?.find((pin) => pin.activityId === picked) : undefined
+  const shownPin = which === "visited" ? visited?.find((pin) => beenId(pin) === picked) : undefined
   return (
     <section
       aria-label={which === "visited" ? "Places visited" : "Trip destinations"}
@@ -105,9 +114,9 @@ export function TripsMap() {
       ) : which === "visited" ? (
         <GoogleMap
           className="min-h-48 flex-1"
-          pins={(visited ?? []).map((pin) => ({ id: pin.activityId, lat: pin.lat, lng: pin.lng, title: `${pin.title}, ${pin.tripName}` }))}
-          openId={shownPin?.activityId}
-          emptyText={visited === null ? "Loading the places you've been…" : "Mark a card with a place Done to see it here."}
+          pins={(visited ?? []).map((pin) => ({ id: beenId(pin), lat: pin.lat, lng: pin.lng, title: `${pin.title}, ${beenWhere(pin)}` }))}
+          openId={shownPin && beenId(shownPin)}
+          emptyText={visited === null ? "Loading the places you've been…" : "Mark a card with a place Done, or tick Been here on a saved place, to see it here."}
           onPick={setPicked}
         />
       ) : (
@@ -127,8 +136,8 @@ export function TripsMap() {
                 <XIcon className="size-3.5" />
               </Button>
             </div>
-            <span className="truncate text-sm text-muted-foreground">{shownPin.tripName}</span>
-            {shownPin.rating ? (
+            <span className="truncate text-sm text-muted-foreground">{beenWhere(shownPin)}</span>
+            {"savedPlaceId" in shownPin ? null : shownPin.rating ? (
               <StarRow rating={shownPin.rating} />
             ) : (
               <span className="text-xs text-muted-foreground">{NOT_RATED}</span>
@@ -139,10 +148,12 @@ export function TripsMap() {
               size="sm"
               className="mt-1 justify-self-start"
               onClick={() =>
-                void navigate({ to: "/trips/$tripId", params: { tripId: shownPin.tripId }, search: { open: shownPin.activityId } })
+                void ("savedPlaceId" in shownPin
+                  ? navigate({ to: "/trips", search: sectionSearch("places", { open: shownPin.savedPlaceId }) })
+                  : navigate({ to: "/trips/$tripId", params: { tripId: shownPin.tripId }, search: { open: shownPin.activityId } }))
               }
             >
-              Open trip
+              {"savedPlaceId" in shownPin ? "Open in Places" : "Open trip"}
             </Button>
           </CardContent>
         </Card>

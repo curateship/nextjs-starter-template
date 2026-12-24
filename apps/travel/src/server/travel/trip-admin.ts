@@ -2,11 +2,13 @@ import { and, asc, eq, inArray, isNotNull, isNull, lt, ne } from "drizzle-orm"
 
 import { tripHasEnded } from "@/lib/travel/dates"
 import { TRAVEL_ERRORS } from "@/lib/travel/errors"
+import { findSamePlace } from "@/lib/travel/same-place"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
+import type { Place } from "@/lib/travel/rules"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireActivity, requireTrip } from "@/server/travel/access"
-import { travelActivities, travelTrips } from "@/server/travel/schema"
+import { travelActivities, travelSavedPlaces, travelTrips } from "@/server/travel/schema"
 import { MAX_ACTIVITIES, toActivity, writePositions, type Activity } from "@/server/travel/trips"
 import { copyActivityPhotos } from "@/server/travel/activity-photos"
 import { copiedNotes } from "@/lib/travel/notes"
@@ -224,16 +226,23 @@ export type VisitedPin = {
   lng: number
 }
 
+/** A pin for a saved place ticked Been here, visited before Travel (Travel features 7, part 4). */
+export type BeforePin = { savedPlaceId: string; title: string; lat: number; lng: number }
+
 /** The most pins the map of places been to draws. */
 const VISITED_PINS_MAX = 2000
 
 /**
  * Every card marked Done that has a place on the map, across all the
  * person's trips, for Places I've been on the Trips map (Travel features 3,
- * part 12; Tyler, 5 Nov 2026: "Small card on the map"). Trips and cards in a
- * bin are left out.
+ * part 12; Tyler, 5 Nov 2026: "Small card on the map"), then every saved place
+ * ticked Been here that none of those pins already shows. Trips, cards and
+ * saved places in a bin are left out.
  */
-export async function loadVisitedPins(userId: string, database: Pick<CustomShellDb, "select"> = db): Promise<VisitedPin[]> {
+export async function loadVisitedPins(
+  userId: string,
+  database: Pick<CustomShellDb, "select"> = db
+): Promise<(VisitedPin | BeforePin)[]> {
   const rows = await database
     .select({
       activityId: travelActivities.id,
@@ -254,9 +263,17 @@ export async function loadVisitedPins(userId: string, database: Pick<CustomShell
       )
     )
     .orderBy(asc(travelTrips.name), asc(travelActivities.title))
-  return rows
-    .flatMap(({ place, ...row }) =>
-      typeof place?.lat === "number" && typeof place?.lng === "number" ? [{ ...row, lat: place.lat, lng: place.lng }] : []
-    )
-    .slice(0, VISITED_PINS_MAX)
+  const ticked = await database
+    .select({ savedPlaceId: travelSavedPlaces.id, title: travelSavedPlaces.title, place: travelSavedPlaces.place })
+    .from(travelSavedPlaces)
+    .where(and(eq(travelSavedPlaces.ownerUserId, userId), isNull(travelSavedPlaces.deletedAt), eq(travelSavedPlaces.been, true)))
+    .orderBy(asc(travelSavedPlaces.title))
+  const pinned: { title: string; place: Place }[] = []
+  const pinOf = <T extends { title: string; place: Place | null }>({ place, ...row }: T) => {
+    if (typeof place?.lat !== "number" || typeof place.lng !== "number") return []
+    pinned.push({ title: row.title, place })
+    return [{ ...row, lat: place.lat, lng: place.lng }]
+  }
+  const cards = rows.flatMap(pinOf)
+  return [...cards, ...ticked.flatMap((saved) => (findSamePlace(saved, pinned) ? [] : pinOf(saved)))].slice(0, VISITED_PINS_MAX)
 }

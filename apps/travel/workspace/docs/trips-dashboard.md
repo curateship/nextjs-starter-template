@@ -14,8 +14,15 @@ His words of 12 Nov 2026. They outrank the code.
   bin is no longer goes into the dropdown." Search and Mass select are buttons
   of their own, and the Bin is a tab.
 
-This replaced the rule of 6 Nov 2026 that the Trips table stays a table. The
-table is still there, as the middle of the Trips section.
+His picks of 23 Dec 2026, for Places (Travel features 7):
+
+- **Several Maps links in New place:** "Same box takes many".
+- **What Been here asks about when you went:** "Nothing, just the tick".
+- **Where a place ticked Been here shows:** "Saved and Been".
+- **Country and city in Filter's Group:** "Country, cities inside".
+
+The rules of 12 Nov 2026 replaced the one of 6 Nov 2026 that the Trips table
+stays a table. The table is still there, as the middle of the Trips section.
 
 ## The left panel
 
@@ -64,6 +71,9 @@ spot change it, and so does the left ⋮'s Widgets tab.
   - Destinations pins each trip's destination, and a pin opens the trip.
   - Been pins every card marked Done, and a pin shows a small card with the
     place, its trip, its stars and Open trip. The clicked pin is bigger.
+  - Been also pins every saved place ticked Been here, unless a card's pin is
+    already the same place. Its small card says "Before Travel" and has Open
+    in Places.
   - It needs `GOOGLE_MAPS_BROWSER_KEY` ([Outside services](outside-services.md)),
     and loads Google Maps only while the widget is on Overview.
 - **Year:** the year's months across the top and each dated trip as a bar
@@ -88,9 +98,14 @@ spot change it, and so does the left ⋮'s Widgets tab.
 - **Holidays:** public holidays that fall on the next trip's days.
 - **Best rated:** places given stars on any trip, most stars first.
 - **Countries:** the countries and cities been to, from the places marked
-  Done. The country is the last part of the address and the city the part
-  before it, so "Tokyo 144-0041, Japan" is Japan and Tokyo. A place whose
-  address has no comma is counted as having no address, and the widget says
+  Done and the saved places ticked Been here. The country is the last part of
+  the address and the city the part before it, with its postcode and state
+  dropped, so "Tokyo 144-0041, Japan" is Japan and Tokyo, "75001 Paris, France"
+  is France and Paris, and "Toronto, ON M5V 3L9, Canada" is Canada and Toronto.
+  Google sometimes writes a Japanese address the other way round, "Japan,
+  〒151-0053 Tokyo, Shibuya", and that is Japan and Tokyo too. A place whose
+  address has no comma, or ends at its postcode with no country, is counted as
+  having no address, and the widget says
   how many those are.
 - **Ideas:** cards still in the Ideas column of upcoming trips.
 - **Money this year:** what the trips that started this year came to, one
@@ -290,18 +305,35 @@ switch on the map, until 12 Nov 2026.
     join, so two called "Lunch" stay apart. Grouped by trip, a place shows under
     each trip it was on. Go again still lists each card. The rule is `visitRows`
     in `src/lib/travel/trips-lists.ts`.
+    - **A saved place ticked Been here** has a row too, reading "Before
+      Travel" where a card says its trip. Clicking it opens the saved place.
+    - When the same place was also visited on a trip it stays one row, and the
+      tick counts as one more visit, listed last (`beenRows`).
+    - It has no stars and no date, so "Most stars first" and "Last time you
+      went" put it last. Grouped by trip it is under "Before Travel", the last
+      fold.
   - **Bin:** saved places deleted in the last 30 days.
 - **The header:**
-  - "N selected" on Saved (Delete) and on the Bin (Put back, Delete for good).
+  - "N selected" on Saved (Add to a trip, Delete) and on the Bin (Put back,
+    Delete for good). See "Adding several to a trip" below.
   - Search: the name, the address, or the trip it was on.
   - Mass select, on Saved and the Bin only. Go again and Been are cards on
     trips, changed from the right panel one at a time. The map has no Mass
     select.
   - Filter, with three rows: Type (one activity type, or No type), Group (by
-    trip or by type) and Order (newest first, name, most stars, or the last
-    time you went). Saved and the Bin have no trip or stars, so they offer only
-    by type, newest first and name. A choice made on Go again or Been is still
+    trip, by type or by country) and Order (newest first, name, most stars, or
+    the last time you went). Saved and the Bin have no trip or stars, so they
+    offer only by type, by country, newest first and name. A choice made on Go again or Been is still
     there on going back to it.
+  - **By country** has a fold for each country with its count, and inside it a
+    fold for each city with its own, both A to Z. A place whose address names
+    no country is under "No country", last, and one with a country and no city
+    under "No city", last in that country. Order sorts the rows inside each
+    city. The address is read as the Countries widget reads it
+    (`whereFromAddress`), so the two agree. "Japan" and the same country
+    written in Japanese are two folds.
+  - A fold left shut stays shut after a reload, in this browser
+    (`travel-places-folds`).
   - A search or Type that leaves nothing says so with Clear filters beside it,
     in the list and on the map: "No places have that type." with only a Type
     picked, "No places match that search." once something is typed. The Trips
@@ -313,12 +345,46 @@ switch on the map, until 12 Nov 2026.
   - New place, on Saved.
 - **Pressing a column's heading** sorts by it, and pressing it again goes back
   to newest first.
-- **New place** asks for the place, found on Google or typed, and its type.
-  - Create saved place makes it and opens it on the right, where its picture
-    and notes go.
+- **New place** asks for the place, found on Google or typed, a Google Maps
+  link, and its type. A place or a link is enough.
+  - Create saved place makes it and opens it on the right, where the rest of it
+    goes.
   - A place picked from Google brings its address, website and phone with it.
   - Clicking away keeps the place, and opening New place again shows its name in
     the box. Emptying the box lets it go.
+- **A Google Maps link in New place** fills the name, type, address, pin,
+  website, phone and picture, the way it fills an activity
+  ([Activities](activities.md)). A saved place keeps no opening hours.
+  - A name typed and a type picked win over the link's.
+  - A link pasted into Place moves to the link box.
+  - A place already in Saved places makes nothing: "Fuunji is already in Saved
+    places." A link that can't be read makes nothing and says why. Either way
+    New place stays open with the link in it.
+- **Several links in the same box,** up to 20, one per line or mixed with other
+  text, make one saved place each.
+  - They are read one at a time, and New place says "Reading the Maps links: 6
+    of 15".
+  - A type picked goes on all of them. A name typed is ignored.
+  - When every one is made, New place closes and the first opens on the right.
+  - When some made nothing it says so first: "Added 3 of 5", "Already in Saved
+    places: Fuunji.", and each link that can't be read with why. Done opens the
+    first one made. The links that couldn't be read wait in the box.
+  - Closing New place stops the rest and keeps what was made. The links not
+    tried yet wait in the box. If the link being read then makes nothing, an
+    error toast says why.
+  - Google's 100 lookups a day, the limit on fills and the 500 saved places each
+    stop the rest, and New place says how many links are left.
+- **Adding several to a trip:** tick places on Saved, then "N selected" → Add to
+  a trip. It asks for the trip and the day as the single Add to a trip does.
+  - The copies go to the end of that day, or of Ideas, in the order the places
+    are listed. It is one request (`addSavedPlacesToTrip`).
+  - The trip opens on the first copy. Nothing pops up when all of them went on.
+    A line about skipped ones is said once the trip is open, since a change of
+    address clears an error toast.
+  - A place already on the trip is skipped, and a line says so: "4 added. 2 were
+    already on Tokyo." With every one there already, nothing is added, Places
+    stays, and it says "All 3 are already on Tokyo."
+  - Past the trip's 500 activities none are added, rather than some of them.
 - **On a map** (Tyler, 24 Nov 2026, picked from a round of feature ideas):
   the Map icon shows the tab's places as pins instead of rows.
   - The pins are the rows the list would show, after the search and the Type
@@ -353,15 +419,25 @@ switch on the map, until 12 Nov 2026.
     click through places, not a new load on Google's bill for each. The panel
     starts at its top for each place.
   - Its address, Google's stars and price, and its website, menu and phone.
-- **For a saved place,** its name, type, picture and notes change here, each
-  saving itself.
+- **For a saved place,** everything it keeps changes here, each field saving
+  itself: its name, place, type, website, menu, phone, picture and notes. The
+  fields are described in [Activities](activities.md), "Editing a saved place".
+  In the Bin or with no signal it only reads.
+- **Been here,** a tick on a saved place, is for somewhere visited before
+  Travel. It asks nothing else. It changes on the click and goes back if the
+  save is refused.
+  - The place stays on Saved, with no mark there. It also gets a row on Been, a
+    pin on both Been maps, and its country and city in Countries.
+  - Unticking it, or moving it to the Bin, takes all of those away.
+  - "Been here before" on a trip's cards still reads Done cards only.
 - **For a card from a trip:**
   - Its stars and Would go again are set here, saved on the trip's card the
     moment they change. Both change on the click and go back if the save is
     refused. Pressing the stars given again takes them away.
   - "Open it in Tokyo, 5 days" opens the card on its trip.
   - A place visited more than once lists every visit under them, the latest
-    first with its stars, each opening its card. The stars and Would go again
+    first with its stars, each opening its card. "Before Travel" is last when
+    the place is also ticked Been here, and opens the saved place. The stars and Would go again
     are the latest visit's.
 - **The foot:**
   - Google Maps opens the place in a new tab.
@@ -398,6 +474,9 @@ Go again place to that trip's Ideas. Its bin moves a place to Places' Bin.
   stays empty, with nothing moving, while its layout is read.
 - **Older links still land:** `/trips?show=bin` opens Trips on its Bin.
   `/trips?show=year` opens Trips on Upcoming, since Year is a widget now.
+- **A word the address gets wrong is ignored,** such as `?section=overview.`
+  pasted with its full stop. With nothing else in the address, the dashboard
+  goes back to where it was, as at its bare address.
 
 ## With no signal
 
@@ -416,10 +495,13 @@ signal" line above it ([Working without signal](working-without-signal.md)).
   - Kept in `travel_trips_pages`, one row per person, with the Overview
     layout and the hidden sections (`drizzle/0126_travel_trips_dashboard.sql`).
 - **Trips:** `trips-table-section.tsx` and `trip-record.tsx`.
-- **Places:** `places-section.tsx`, `places-map.tsx`, `place-record.tsx` and
-  `add-to-trip.tsx`.
-  - Saved places' bin is `travel_saved_places.deleted_at`, from the same
-    migration.
+- **Places:** `places-section.tsx`, `new-place.tsx`, `places-map.tsx`,
+  `place-record.tsx`, `saved-place-editor.tsx` and `add-to-trip.tsx`.
+  - Been here is `travel_saved_places.been`
+    (`drizzle/0139_travel_saved_place_been.sql`).
+  - Tests: `features-7.test.tsx` and `trips-lists.test.ts`.
+  - Saved places' bin is `travel_saved_places.deleted_at`
+    (`drizzle/0126_travel_trips_dashboard.sql`).
 - **Overview:** `trips-overview.tsx` and `trips-map.tsx`.
 - **The server:** `src/server/travel/trips-dashboard.ts`, through
   `src/lib/api/travel/trips-dashboard.ts`.

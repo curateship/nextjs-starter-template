@@ -103,7 +103,8 @@ export function useNewActivity() {
     const made = filled as { missing: string[]; failed?: string } | null
     setAnchor(null)
     setTitle("")
-    openActivity(id)
+    // Said once the activity is open: a change of address clears an error toast.
+    await openActivity(id)
     const line = made?.failed ? getTravelErrorMessage(new Error(made.failed)) : missingLine(made?.missing ?? [], name !== "")
     if (line) showErrorToast(line)
   }

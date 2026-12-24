@@ -46,6 +46,10 @@ function typedPlace(text: string): PlaceDetails {
  * match (Travel polish 6, part 3). Escape puts back the place last saved, so a
  * stray letter never replaces it (part 13).
  *
+ * With `onLink`, a Google Maps link in the field is offered to the caller: a
+ * pasted one at once, a typed one when the field is left. Taken, the field
+ * empties (Travel features 7, part 1).
+ *
  * The visible label is the caller's, linked through `id`.
  */
 export function PlaceSearchField({
@@ -56,6 +60,7 @@ export function PlaceSearchField({
   invalid,
   className,
   onPick,
+  onLink,
 }: {
   id?: string
   /** The text shown at first, usually the saved place's name. */
@@ -65,6 +70,8 @@ export function PlaceSearchField({
   invalid?: boolean
   className?: string
   onPick: (details: PlaceDetails) => void
+  /** Hears the field's whole text; true when it held a Maps link and the caller took it. */
+  onLink?: (text: string) => boolean
 }) {
   const { google } = useTravelServices()
   const listId = React.useId()
@@ -134,8 +141,16 @@ export function PlaceSearchField({
     }, DEBOUNCE_MS)
   }
 
+  function handLink(whole: string) {
+    if (!onLink?.(whole)) return false
+    closeList()
+    setText("")
+    committed.current = ""
+    return true
+  }
+
   function commitTyped() {
-    if (text.trim() === committed.current.trim()) return
+    if (text.trim() === committed.current.trim() || handLink(text)) return
     committed.current = text
     onPick(typedPlace(text))
   }
@@ -208,6 +223,13 @@ export function PlaceSearchField({
             onChange={(event) => {
               setText(event.target.value)
               if (google) search(event.target.value)
+            }}
+            // Read off the clipboard, before a long link is cut to a name's length.
+            onPaste={(event) => {
+              const { value, selectionStart, selectionEnd } = event.currentTarget
+              const pasted = event.clipboardData.getData("text")
+              const whole = value.slice(0, selectionStart ?? value.length) + pasted + value.slice(selectionEnd ?? value.length)
+              if (handLink(whole)) event.preventDefault()
             }}
             onBlur={() => {
               closeList()

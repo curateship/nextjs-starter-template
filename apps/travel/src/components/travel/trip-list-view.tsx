@@ -18,6 +18,7 @@ import type { BoardActions } from "@/components/travel/board-actions"
 import { CardMenu, DragCount } from "@/components/travel/board-card"
 import { dayLabel } from "@/components/travel/new-activity"
 import { typeOf, useTrip } from "@/components/travel/trip-context"
+import { useRememberedFolds } from "@/components/travel/use-remembered-folds"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useDoneTick } from "@/components/travel/use-done-tick"
 import { useDropped } from "@/components/travel/use-dropped"
@@ -34,7 +35,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableGroupRow, TableRow } from "@/components/ui/table"
 import type { Activity } from "@/lib/api/travel/trips"
-import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { boardColumns, columnKey, draggedCards, formatWhen, placeCards } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
@@ -110,7 +110,7 @@ export function TripListView({
   const { trip } = page
   const today = todaysDay(trip)
   const { sort, direction, toggleSort } = useTableSort<Column>("order")
-  const folds = useListFolds(listFoldsKey(trip.id))
+  const folds = useRememberedFolds(listFoldsKey(trip.id))
   const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
   const [held, setHeld] = React.useState<{ activity: Activity; group: string[] } | null>(null)
   // Every card on the trip, the rows just dropped already in their new places, as on the board.
@@ -566,37 +566,4 @@ function TypeCellMenu({ activity }: { activity: Activity }) {
       </DropdownMenuContent>
     </DropdownMenu>
   )
-}
-
-/** Which days are folded shut on the List, kept per trip in this browser. */
-function useListFolds(storageKey: string) {
-  const [shut, setShut] = React.useState<ReadonlySet<string>>(() => new Set())
-  // Before the first frame, so a folded day never shows open for a moment and the List opens at the right place.
-  useEffectBeforePaint(() => {
-    try {
-      const stored = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]")
-      setShut(new Set(Array.isArray(stored) ? stored.filter((key): key is string => typeof key === "string") : []))
-    } catch {
-      setShut(new Set())
-    }
-  }, [storageKey])
-  const change = React.useCallback(
-    (edit: (next: Set<string>) => void) =>
-      setShut((was) => {
-        const next = new Set(was)
-        edit(next)
-        try {
-          window.localStorage.setItem(storageKey, JSON.stringify([...next]))
-        } catch {
-          // A browser that won't store it still folds until the page is closed.
-        }
-        return next
-      }),
-    [storageKey]
-  )
-  return {
-    folded: (key: string) => shut.has(key),
-    toggle: (key: string) => change((next) => void (next.delete(key) || next.add(key))),
-    unfold: React.useCallback((key: string) => change((next) => void next.delete(key)), [change]),
-  }
 }

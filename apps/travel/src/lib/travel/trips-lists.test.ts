@@ -1,16 +1,22 @@
 import { describe, expect, it } from "vitest"
 
 import type { TripListRow } from "@/lib/api/travel/trips"
+import type { SavedPlace } from "@/lib/api/travel/saved-places"
 import type { TripPlace } from "@/lib/api/travel/trips-dashboard"
 import {
+  addedToTripLine,
+  beenRows,
+  countryGroupsOf,
   dayOfTripLine,
   monthGroupOf,
   nextTripOf,
   placeFacts,
   rowHolds,
   rowRating,
+  savedRow,
   tabOf,
   usualCurrency,
+  visitCount,
   visitLine,
   visitRows,
   whereFromAddress,
@@ -117,6 +123,28 @@ describe("reading a country from an address", () => {
     expect(whereFromAddress("Rua Augusta, Lisbon, Portugal")).toEqual({ country: "Portugal", city: "Lisbon" })
     expect(whereFromAddress("Okutan")).toBeNull()
     expect(whereFromAddress(null)).toBeNull()
+    // Google leaves the country off for a reader in it.
+    for (const local of ["290 Bremner Blvd, Toronto, ON M5V 3L9", "20 W 34th St., New York, NY 10001", "Pariser Platz, 10117 Berlin"]) {
+      expect(whereFromAddress(local)).toBeNull()
+    }
+    expect(whereFromAddress("Rue de Rivoli, 75001 Paris, France")).toEqual({ country: "France", city: "Paris" })
+  })
+
+  it.each([
+    ["Japan, 〒151-0053 Tokyo, Shibuya, Yoyogi, 2 Chome−14−3 北斗第一ビル １F", "Japan", "Tokyo"],
+    ["1 Kinkakujicho, Kita Ward, Kyoto, 603-8361, Japan", "Japan", "Kyoto"],
+    ["290 Bremner Blvd, Toronto, ON M5V 3L9, Canada", "Canada", "Toronto"],
+    ["20 W 34th St., New York, NY 10001, United States", "United States", "New York"],
+    ["Boston, MA, USA", "USA", "Boston"],
+    ["Westminster, London SW1A 1AA, United Kingdom", "United Kingdom", "London"],
+    ["Bennelong Point, Sydney NSW 2000, Australia", "Australia", "Sydney"],
+    ["Piazza del Colosseo, 1, 00184 Roma RM, Italy", "Italy", "Roma"],
+    ["Museumstraat 1, 1071 XX Amsterdam, Netherlands", "Netherlands", "Amsterdam"],
+    ["Copacabana, Rio de Janeiro - RJ, 22021-001, Brazil", "Brazil", "Rio de Janeiro"],
+    ["10 Bayfront Ave, Singapore 018956", "Singapore", null],
+    ["10 Downing St, SW1A 2AA, UK", "UK", null],
+  ])("reads the country and the town out of %s", (address, country, city) => {
+    expect(whereFromAddress(address)).toEqual({ country, city })
   })
 })
 
@@ -174,4 +202,78 @@ describe("one row per place in Been (Travel features 6, part 15)", () => {
     // The typed visit has no position, so the row takes the one with it.
     expect(rows.map((row) => placeFacts(row).place?.lat)).toEqual([35, 35])
   })
+})
+
+const savedPlace = (title: string, address: string | null, patch: Partial<SavedPlace> = {}): SavedPlace => ({
+  id: title,
+  title,
+  typeId: null,
+  place: address === null ? null : { name: title, address, lat: 1, lng: 2, placeId: null },
+  website: null,
+  menuUrl: null,
+  phone: null,
+  notes: "",
+  photoUrl: null,
+  photoCredit: null,
+  been: true,
+  createdAt: "2099-01-01T00:00:00.000Z",
+  deletedAt: null,
+  ...patch,
+})
+
+describe("Been with places from before Travel (Travel features 7, part 4)", () => {
+  const card = (id: string, title: string, patch: Partial<TripPlace> = {}) =>
+    ({ id, title, typeId: null, place: { name: title, address: "", lat: null, lng: null, placeId: null }, photoUrl: null, website: null, phone: null, menuUrl: null, rating: null, goAgain: false, done: true, tripId: "t", tripName: "Tokyo", tripStart: "2025-01-01", day: 1, ...patch }) as TripPlace
+
+  it("gives a ticked place a row, or joins it to the visits to the same place", () => {
+    const rows = beenRows(
+      [card("1", "Fuunji"), card("2", "Fuunji", { day: 2 }), card("3", "Wish", { done: false })],
+      [savedPlace("Louvre", "Paris, France"), savedPlace("fuunji", "Yoyogi, Tokyo, Japan"), savedPlace("Rome", "Rome, Italy", { been: false })]
+    )
+    expect(rows.map((row) => row.id)).toEqual(["2", "Louvre"])
+    const [fuunji] = rows
+    if (fuunji.kind !== "trip") throw new Error("Fuunji is a trip's row")
+    expect(visitCount(fuunji)).toBe(3)
+    expect(rowHolds(fuunji, "fuunji")).toBe(true)
+    // The visit had no position, so the saved place's is used.
+    expect(placeFacts(fuunji).place?.lat).toBe(1)
+  })
+
+  it("never joins on a name alone with no place, and lists two saved copies of one place once", () => {
+    const rows = beenRows([card("1", "Lunch", { place: null })], [savedPlace("Lunch", null), savedPlace("Louvre", "x"), savedPlace("louvre", "y")])
+    expect(rows.map((row) => row.id)).toEqual(["1", "Lunch", "Louvre"])
+  })
+
+  it("by trip, has a row under its trip and one for Before Travel", () => {
+    expect(beenRows([card("1", "Fuunji")], [savedPlace("Fuunji", "x")], true).map((row) => row.kind)).toEqual(["trip", "saved"])
+  })
+})
+
+describe("Places by country (Travel features 7, part 5)", () => {
+  it("sorts countries and cities A to Z, the unknown ones last, and keeps the rows' order", () => {
+    const rows = [
+      savedPlace("Z", "Ginza, Tokyo 104-0061, Japan"),
+      savedPlace("Typed", null),
+      savedPlace("One word", "Fuunji"),
+      savedPlace("A", "Yoyogi, Tokyo, Japan"),
+      savedPlace("Postcode only", "104-0061, Japan"),
+      savedPlace("Tofu", "Kyoto, Japan"),
+      savedPlace("Louvre", "75001 Paris, France"),
+    ].map(savedRow)
+    expect(
+      countryGroupsOf(rows).map(({ country, cities }) => [country, cities.map((each) => [each.city, each.rows.map((row) => row.id)])])
+    ).toEqual([
+      ["France", [["Paris", ["Louvre"]]]],
+      ["Japan", [["Kyoto", ["Tofu"]], ["Tokyo", ["Z", "A"]], [null, ["Postcode only"]]]],
+      [null, [[null, ["Typed", "One word"]]]],
+    ])
+  })
+})
+
+it("says what adding many to a trip skipped, and nothing when none were (Travel features 7, part 2)", () => {
+  expect(addedToTripLine({ added: 3, already: 0, gone: 0 }, "Tokyo")).toBeNull()
+  expect(addedToTripLine({ added: 4, already: 2, gone: 0 }, "Tokyo")).toBe("4 added. 2 were already on Tokyo.")
+  expect(addedToTripLine({ added: 4, already: 1, gone: 1 }, "Tokyo")).toBe("4 added. 1 was already on Tokyo. 1 is no longer in Saved places.")
+  expect(addedToTripLine({ added: 0, already: 3, gone: 0 }, "Tokyo")).toBe("All 3 are already on Tokyo.")
+  expect(addedToTripLine({ added: 0, already: 1, gone: 0 }, "Tokyo")).toBe("That place is already on Tokyo.")
 })

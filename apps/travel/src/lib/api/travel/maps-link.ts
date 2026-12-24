@@ -6,6 +6,7 @@ import { id, MAX_TRIP_DAYS, TIME_PATTERN } from "@/lib/travel/rules"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { userPost } from "@/server/guards"
 import { addActivityFromMapsLink, fillFromMapsLink } from "@/server/travel/maps-link"
+import { createSavedPlaceFromLink, fillSavedPlaceFromLink } from "@/server/travel/saved-place-link"
 
 const link = z.string().trim().min(1).max(2000)
 
@@ -54,6 +55,23 @@ const makeFromLinkFn = createServerFn({ method: "POST" })
     return addActivityFromMapsLink(context.user.id, data, undefined, { keepOnFailure: true })
   })
 
+// New place with a link, once per link: up to 20 pasted together are 20 fills (Travel features 7, part 1).
+const makeSavedFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ link, title: z.string().trim().max(200), typeId: id.nullable() }))
+  .handler(async ({ data, context }) => {
+    await limitFills(context.user.id)
+    return createSavedPlaceFromLink(context.user.id, data)
+  })
+
+const fillSavedFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ savedPlaceId: id, link }))
+  .handler(async ({ data, context }) => {
+    await limitFills(context.user.id)
+    return fillSavedPlaceFromLink(context.user.id, data)
+  })
+
 /** Fills an activity's name, type, place, hours, website, phone and picture from a Google Maps link. */
 export function fillActivityFromMapsLink(activityId: string, link: string) {
   return fillFn({ data: { activityId, link } })
@@ -79,4 +97,14 @@ export function makeActivityFromLink(input: {
   startTime: string | null
 }) {
   return makeFromLinkFn({ data: input })
+}
+
+/** A new saved place from one Maps link; a name typed and a type picked win. One already saved, or a link that can't be read, makes none. */
+export function makeSavedPlaceFromLink(input: { link: string; title: string; typeId: string | null }) {
+  return makeSavedFn({ data: input })
+}
+
+/** Fills a saved place from a Maps link, its picture only when it has none, and answers with it as saved. */
+export function fillSavedPlace(savedPlaceId: string, link: string) {
+  return fillSavedFn({ data: { savedPlaceId, link } })
 }

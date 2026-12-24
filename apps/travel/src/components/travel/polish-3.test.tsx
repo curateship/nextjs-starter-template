@@ -808,7 +808,7 @@ describe("Places' filters (parts 9 and 17)", () => {
     expect(filter().textContent).not.toContain("2")
     act(() => filter().click())
     await settle()
-    expect(await choices("Group")).toEqual(["No groups", "By type"])
+    expect(await choices("Group")).toEqual(["No groups", "By type", "By country"])
     expect(await choices("Order")).toHaveLength(2)
     places({ tab: "been", group: "trip", sort: "stars" })
     await settle()

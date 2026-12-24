@@ -2,10 +2,10 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt } from "drizz
 
 import type { Place } from "@/lib/travel/rules"
 
-import { TRAVEL_ERRORS } from "@/lib/travel/errors"
+import { alreadySavedMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import { copiedNotes, savedPlaceNotes } from "@/lib/travel/notes"
-import { findSamePlace, type PlaceLike } from "@/lib/travel/same-place"
+import { findSamePlace, samePlace, type PlaceLike } from "@/lib/travel/same-place"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { checkPicture, requireActivity, requireTrip, type ActivityRow } from "@/server/travel/access"
@@ -30,7 +30,7 @@ export type SavedPlace = Omit<typeof travelSavedPlaces.$inferSelect, "ownerUserI
   deletedAt: string | null
 }
 
-function toSavedPlace({ ownerUserId: _owner, createdAt, deletedAt, ...rest }: typeof travelSavedPlaces.$inferSelect): SavedPlace {
+export function toSavedPlace({ ownerUserId: _owner, createdAt, deletedAt, ...rest }: typeof travelSavedPlaces.$inferSelect): SavedPlace {
   return { ...rest, createdAt: createdAt.toISOString(), deletedAt: deletedAt?.toISOString() ?? null }
 }
 
@@ -102,6 +102,48 @@ export async function emptySavedPlacesBin(userId: string, database: CustomShellD
         lt(travelSavedPlaces.deletedAt, cutoff)
       )
     )
+}
+
+/** One of the person's saved places, out of the bin. */
+export async function requireSavedPlace(userId: string, savedPlaceId: string, database: Pick<CustomShellDb, "select">) {
+  const [saved] = await database
+    .select()
+    .from(travelSavedPlaces)
+    .where(
+      and(
+        eq(travelSavedPlaces.id, savedPlaceId),
+        eq(travelSavedPlaces.ownerUserId, userId),
+        isNull(travelSavedPlaces.deletedAt)
+      )
+    )
+    .limit(1)
+  if (!saved) throw new Error(TRAVEL_ERRORS.savedPlaceNotFound)
+  return saved
+}
+
+/**
+ * Refuses a place already in Saved places, naming it (Travel features 7,
+ * parts 1 and 3). `exceptId` is the saved place being changed, which never
+ * counts against itself.
+ */
+export async function refuseAlreadySaved(
+  userId: string,
+  card: PlaceLike,
+  exceptId: string | null,
+  database: Pick<CustomShellDb, "select">
+) {
+  const held = await heldPlaces(userId, database)
+  const same = findSamePlace(card, held.filter((place) => place.id !== exceptId))
+  if (same) throw new Error(alreadySavedMessage(card.place?.name || card.title))
+}
+
+/** Refuses one more saved place past the most a person can keep. */
+export async function checkRoomToSave(userId: string, database: Pick<CustomShellDb, "select">) {
+  const [held] = await database
+    .select({ value: count() })
+    .from(travelSavedPlaces)
+    .where(and(eq(travelSavedPlaces.ownerUserId, userId), isNull(travelSavedPlaces.deletedAt)))
+  if ((held?.value ?? 0) >= MAX_SAVED_PLACES) throw new Error(TRAVEL_ERRORS.tooManySavedPlaces)
 }
 
 /** What a saved place takes from an activity: everything but its day, its time and how it went. */
@@ -176,18 +218,22 @@ export async function saveActivityAsPlace(userId: string, activityId: string, da
 /**
  * A new saved place from the Trips dashboard's New place (12 Nov 2026): its
  * name, type, and the place picked from Google with its website and phone
- * when Google had them.
+ * when Google had them. One made from a Maps link has its picture too
+ * (`saved-place-link.ts`).
  */
 export async function createSavedPlace(
   userId: string,
-  input: { title: string; typeId: string | null; place: Place | null; website: string | null; phone: string | null },
+  input: {
+    title: string
+    typeId: string | null
+    place: Place | null
+    website: string | null
+    phone: string | null
+    photoUrl?: string | null
+  },
   database: CustomShellDb = db
 ) {
-  const [held] = await database
-    .select({ value: count() })
-    .from(travelSavedPlaces)
-    .where(and(eq(travelSavedPlaces.ownerUserId, userId), isNull(travelSavedPlaces.deletedAt)))
-  if ((held?.value ?? 0) >= MAX_SAVED_PLACES) throw new Error(TRAVEL_ERRORS.tooManySavedPlaces)
+  await checkRoomToSave(userId, database)
   await checkTypeId(userId, input.typeId, database)
   const id = uuid()
   await database.insert(travelSavedPlaces).values({
@@ -200,7 +246,7 @@ export async function createSavedPlace(
     menuUrl: null,
     phone: input.phone,
     notes: "",
-    photoUrl: null,
+    photoUrl: input.photoUrl ?? null,
     photoCredit: null,
     createdAt: now(),
   })
@@ -211,6 +257,12 @@ export type SavedPlacePatch = {
   savedPlaceId: string
   title?: string
   typeId?: string | null
+  place?: Place | null
+  website?: string | null
+  menuUrl?: string | null
+  phone?: string | null
+  /** Been here: visited before Travel (Travel features 7, part 4). */
+  been?: boolean
   /** The editor's own document as JSON text; the server cleans it. */
   notes?: string
   photoUrl?: string | null
@@ -219,23 +271,19 @@ export type SavedPlacePatch = {
 
 /**
  * Changes a saved place's name, type, notes or picture (Travel features 4,
- * part 11; Tyler, 6 Nov 2026: "Opens in the window"). Copies already added to
- * a trip are their own and don't change. A saved place belongs to no trip, so
- * its notes keep no Place, Map or Budget block.
+ * part 11; Tyler, 6 Nov 2026: "Opens in the window"), its place, links and
+ * phone (Travel features 7, part 3), or whether it was visited before Travel
+ * (part 4). Changing the place to one already in Saved places is refused.
+ * Copies already added to a trip are their own and don't change. A saved
+ * place belongs to no trip, so its notes keep no Place, Map or Budget block.
  */
 export async function updateSavedPlace(userId: string, input: SavedPlacePatch, database: CustomShellDb = db) {
-  const [saved] = await database
-    .select({ id: travelSavedPlaces.id })
-    .from(travelSavedPlaces)
-    .where(
-      and(
-        eq(travelSavedPlaces.id, input.savedPlaceId),
-        eq(travelSavedPlaces.ownerUserId, userId),
-        isNull(travelSavedPlaces.deletedAt)
-      )
-    )
-    .limit(1)
-  if (!saved) throw new Error(TRAVEL_ERRORS.savedPlaceNotFound)
+  const saved = await requireSavedPlace(userId, input.savedPlaceId, database)
+  if (input.place) {
+    // Only a change of place is checked, so an address can be put right on a place that already has a twin.
+    const next = { title: saved.title, place: input.place }
+    if (!samePlace(saved, next)) await refuseAlreadySaved(userId, next, saved.id, database)
+  }
   if (input.typeId !== undefined) await checkTypeId(userId, input.typeId, database)
   if (input.photoUrl !== undefined) await checkPicture(userId, input.photoUrl, input.photoCredit, database)
   const { savedPlaceId, ...patch } = input
@@ -271,12 +319,18 @@ async function copyIntoTrip(
     .from(travelActivities)
     .where(and(eq(travelActivities.tripId, trip.id), isNull(travelActivities.deletedAt)))
   if (live.length >= MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
-  const id = uuid()
-  await database.insert(travelActivities).values({
-    ...blankActivity(trip.id, now()),
-    id,
+  const card = copiedCard(trip.id, day, live.filter((row) => row.day === day).length, source)
+  await database.insert(travelActivities).values(card)
+  return { id: card.id }
+}
+
+/** The new card a copy makes, at a position in its column. */
+function copiedCard(tripId: string, day: number | null, position: number, source: CopiedPlace) {
+  return {
+    ...blankActivity(tripId, now()),
+    id: uuid(),
     day,
-    position: live.filter((row) => row.day === day).length,
+    position,
     title: source.title,
     typeId: source.typeId,
     place: source.place,
@@ -286,8 +340,7 @@ async function copyIntoTrip(
     notes: copiedNotes(source.notes),
     photoUrl: source.photoUrl,
     photoCredit: source.photoCredit,
-  })
-  return { id }
+  }
 }
 
 /** A copy of a saved place on a trip: at the end of `day`, or of Ideas when it is null or left out. */
@@ -298,19 +351,56 @@ export async function addSavedPlaceToTrip(
 ) {
   // The trip is checked first, so someone else's trip says so whatever is being added.
   const trip = await requireTrip(userId, input.tripId, database)
-  const [saved] = await database
+  const saved = await requireSavedPlace(userId, input.savedPlaceId, database)
+  return copyIntoTrip(trip, input.day ?? null, saved, database)
+}
+
+/**
+ * Copies of many saved places on a trip, in one request and in the order
+ * given (Travel features 7, part 2). A place already on the trip, or twice
+ * among the ones picked, is skipped and counted, where the single Add to a
+ * trip refuses and says where the first one is. Past the trip's limit nothing
+ * is added, rather than some of them. Ids that aren't the person's, or are in
+ * the bin, count as gone.
+ */
+export async function addSavedPlacesToTrip(
+  userId: string,
+  input: { tripId: string; savedPlaceIds: string[]; day: number | null },
+  database: CustomShellDb = db
+): Promise<{ firstId: string | null; added: number; already: number; gone: number }> {
+  const trip = await requireTrip(userId, input.tripId, database)
+  const { day } = input
+  if (day !== null && (day < 1 || day > trip.days)) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
+  const ids = [...new Set(input.savedPlaceIds)]
+  const rows = await database
     .select()
     .from(travelSavedPlaces)
     .where(
-      and(
-        eq(travelSavedPlaces.id, input.savedPlaceId),
-        eq(travelSavedPlaces.ownerUserId, userId),
-        isNull(travelSavedPlaces.deletedAt)
-      )
+      and(inArray(travelSavedPlaces.id, ids), eq(travelSavedPlaces.ownerUserId, userId), isNull(travelSavedPlaces.deletedAt))
     )
-    .limit(1)
-  if (!saved) throw new Error(TRAVEL_ERRORS.savedPlaceNotFound)
-  return copyIntoTrip(trip, input.day ?? null, saved, database)
+  const found = new Map(rows.map((row) => [row.id, row]))
+  const picked = ids.flatMap((id) => found.get(id) ?? [])
+  const live = await database
+    .select({ title: travelActivities.title, place: travelActivities.place, day: travelActivities.day })
+    .from(travelActivities)
+    .where(and(eq(travelActivities.tripId, trip.id), isNull(travelActivities.deletedAt)))
+  const onTrip: PlaceLike[] = [...live]
+  const fresh: CopiedPlace[] = []
+  for (const place of picked) {
+    if (findSamePlace(place, onTrip)) continue
+    onTrip.push(place)
+    fresh.push(place)
+  }
+  if (fresh.length && onTrip.length > MAX_ACTIVITIES) throw new Error(TRAVEL_ERRORS.tooManyActivities)
+  const start = live.filter((row) => row.day === day).length
+  const cards = fresh.map((place, index) => copiedCard(trip.id, day, start + index, place))
+  if (cards.length) await database.insert(travelActivities).values(cards)
+  return {
+    firstId: cards[0]?.id ?? null,
+    added: cards.length,
+    already: picked.length - cards.length,
+    gone: ids.length - picked.length,
+  }
 }
 
 /** One place ticked "Would go again", with the trip and day it was on (More Travel features part 14). */
