@@ -772,6 +772,10 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
 - [Important and throwaway accounts](accounts/important-and-throwaway.md): the
   two groups, marking one important for good, and everything Promo refuses
   that would link them.
+- [Account passwords](accounts/passwords.md): an account's password kept
+  behind an eye, the amber line saying what an account has no copy of,
+  Filter's Missing row, the warning when two accounts have one password, and
+  the parts of the task Claude did not build.
 
 ### The browser
 

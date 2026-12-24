@@ -71,6 +71,9 @@ describe("a network's Voices or Accounts tab in the address", () => {
     })
     const unknown = readProjectSearch({ pane: "messages", show: "board", status: "ok" })
     expect([unknown.pane, unknown.show, unknown.status]).toEqual([undefined, undefined, undefined])
+    // Filter's Missing row (Features/16, Part 10): one of its four choices, and nothing else.
+    expect(readProjectSearch({ pane: "accounts", missing: "seller_password" }).missing).toBe("seller_password")
+    expect(readProjectSearch({ pane: "accounts", missing: "a_house" }).missing).toBeUndefined()
   })
 })
 

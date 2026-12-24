@@ -24,16 +24,22 @@ import {
   accountStatus,
   ACCOUNT_STATUSES,
   ACCOUNT_STATUS_LABELS,
+  detailsLine,
+  missingDetails,
+  passwordKept,
   SIGNED_OUT_WARNING,
   WORKING_DAYS,
   type AccountStatus,
   type AccountStatusView,
+  type MissingDetail,
+  type PasswordKept,
 } from "@/lib/social/account-status"
 import type { ProxyTestResult } from "@/lib/social/options"
 import { MEDIUM_WARM_UP_DAYS } from "@/lib/social/medium/options"
 import { LINKEDIN_SEEN_WORDS, LINKEDIN_WARM_UP_DAYS } from "@/lib/social/linkedin/options"
 import { X_REACH_WORDS, X_WARM_UP_DAYS } from "@/lib/social/x/options"
 
+import { samePasswordNames } from "./account-passwords"
 import { refuseMixedProject, refuseMixedVoice } from "./apart"
 import { moveHeldBack } from "./move-to-phone"
 import type { PausedBy } from "./pause"
@@ -330,6 +336,22 @@ export type RedditAccountRow = {
   paused: PausedBy
   /** True when an authenticator secret is saved. The secret itself never leaves the server. */
   twoFactor: boolean
+  /**
+   * Its password (Features/16, Part 7): where it is kept, and whether one is
+   * saved there. For a YouTube channel that is its Google email's. The
+   * password itself leaves the server only through the eye beside it.
+   */
+  password: { kept: PasswordKept; saved: boolean }
+  /** What it has no copy of (Part 10), for Filter's Missing row. Empty on a retired account. */
+  missing: MissingDetail[]
+  /** The other accounts that have its password, by name (Part 12). Empty when nobody else has it. */
+  samePassword: string[]
+  /**
+   * The amber line beside its status, where "Signed out" shows: the same
+   * password, else what is missing. Null when a more serious line is showing,
+   * and on a retired account.
+   */
+  detailsLine: string | null
   /** The email it is signed up with (Emails task, part 1), or null when none is typed or read yet. */
   email: { id: string; address: string } | null
   /** The phone number bought for it (Numbers task), or null. The Get a number box reads the rest. */
@@ -401,6 +423,9 @@ export async function listRedditAccounts(
       proxyTest: promoProxies.lastTestResult,
       voiceName: promoVoices.name,
       emailAddress: promoEmails.address,
+      // Whether its email keeps a password and an authenticator. Only the answer is read, never either secret.
+      emailHasPassword: sql<boolean>`coalesce(${promoEmails.passwordEncrypted} <> '', false)`,
+      emailHasAuthenticator: sql<boolean>`coalesce(${promoEmails.totpSecretEncrypted} <> '', false)`,
     })
     .from(promoAccounts)
     .leftJoin(promoProjects, eq(promoProjects.id, promoAccounts.projectId))
@@ -432,6 +457,7 @@ export async function listRedditAccounts(
   )
   const slow = await slowReasons(userId, rows.map((row) => row.account), db, now)
   const braked = await brakedApps(userId, db)
+  const samePassword = await samePasswordNames(userId, db)
   const bans = await openBans(userId, rows.flatMap((row) => (row.account.banScreenAt ? [row.account.id] : [])), db)
   const reads = await lastSignInReads(
     userId,
@@ -448,11 +474,27 @@ export async function listRedditAccounts(
 
   return rows.map((row) => {
     const { account } = row
+    const status = statuses.get(account.id) ?? { status: null, byHand: false, warning: null }
+    const kept = passwordKept(account.platform)
+    const linkedEmail = Boolean(account.emailId && row.emailAddress !== null)
+    const passwordSaved = kept === "own" ? Boolean(account.passwordEncrypted) : kept === "email" && linkedEmail && row.emailHasPassword
+    const missing = account.retiredAt
+      ? []
+      : missingDetails({
+          platform: account.platform,
+          hasPassword: passwordSaved,
+          // A YouTube channel's authenticator is its Google account's, which the email's record may hold instead.
+          hasAuthenticator: Boolean(account.totpSecretEncrypted) || (kept === "email" && linkedEmail && row.emailHasAuthenticator),
+          hasEmail: linkedEmail,
+          bought: account.source === "bought",
+          passwordChanged: account.passwordChangedAt !== null,
+        })
+    const sharedWith = samePassword.get(account.id) ?? []
     return {
       id: account.id,
       platform: account.platform,
       handle: account.handle,
-      status: statuses.get(account.id) ?? { status: null, byHand: false, warning: null },
+      status,
       project:
         account.projectId && row.projectName !== null
           ? { id: account.projectId, name: row.projectName }
@@ -518,6 +560,12 @@ export async function listRedditAccounts(
             ? "network"
             : null,
       twoFactor: Boolean(account.totpSecretEncrypted),
+      password: { kept, saved: passwordSaved },
+      missing,
+      samePassword: sharedWith,
+      detailsLine: account.retiredAt
+        ? null
+        : detailsLine(status, { stoppedByBan: Boolean(account.banScreenAt), samePassword: sharedWith, missing }),
       email: account.emailId && row.emailAddress !== null ? { id: account.emailId, address: row.emailAddress } : null,
       numberId: account.phoneNumberId,
       banScreen: account.banScreenAt ? { at: account.banScreenAt, words: account.blockedReason } : null,

@@ -1,6 +1,6 @@
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
-import { ACCOUNT_STATUSES } from "@/lib/social/account-status"
+import { ACCOUNT_STATUSES, MISSING_DETAILS, type MissingDetail } from "@/lib/social/account-status"
 import { NETWORKS, type Network } from "@/lib/social/networks"
 import { RETIRED_REASONS } from "@/lib/bans/options"
 import { readViralDashboardSearch, VIRAL_SECTIONS } from "@/lib/viral/dashboard-search"
@@ -100,6 +100,8 @@ export type ProjectsSearch = Partial<Omit<CommentingSearch, "project" | "open">>
   tag?: string
   /** Accounts' Retired tab: why it was retired. */
   reason?: (typeof REASONS)[number]
+  /** Accounts: one thing the account has no copy of (Features/16, Part 10). */
+  missing?: MissingDetail
   /** Assets: one kind of extra; none is Actors. */
   asset?: ExtraKind
 } & Omit<FlowSearch, "open" | "q" | "project">
@@ -107,7 +109,7 @@ export type ProjectsSearch = Partial<Omit<CommentingSearch, "project" | "open">>
 const ID = /^[A-Za-z0-9-]{1,36}$/
 
 /** Accounts' Filter and its Retired tab, on the Projects dashboard and on a network's Accounts tab. */
-export type AccountsFilter = Pick<ProjectsSearch, "importance" | "tag" | "reason" | "status"> & { show?: "retired" }
+export type AccountsFilter = Pick<ProjectsSearch, "importance" | "tag" | "reason" | "status" | "missing"> & { show?: "retired" }
 
 /**
  * Accounts' Status choices: every status, then "unknown" for an account whose
@@ -129,6 +131,8 @@ export function readAccountsFilter(search: Record<string, unknown>): AccountsFil
   if (tag) out.tag = tag
   const reason = readOneOf(search.reason, REASONS)
   if (reason) out.reason = reason
+  const missing = readOneOf(search.missing, MISSING_DETAILS)
+  if (missing) out.missing = missing
   return out
 }
 

@@ -65,6 +65,7 @@ const LEAVE_PANE: ProjectRouteSearch = {
   importance: undefined,
   tag: undefined,
   reason: undefined,
+  missing: undefined,
 }
 
 /** The middle's name on a phone for each of the project's own tabs. */

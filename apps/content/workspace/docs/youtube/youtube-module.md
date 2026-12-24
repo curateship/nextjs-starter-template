@@ -304,6 +304,15 @@ The rest is the Bans task's, in [Bans](../bans.md).
 A YouTube channel has no warm-up. It is Banned once a ban screen stopped it,
 Working when it uploaded in the last week, and Ready otherwise.
 
+## The channel's password
+
+A channel has no password of its own. Its Password row, in the account's ⋮ on
+the Setup tab, shows its Google email's password behind an eye, read from the
+email's record, with a link to that email. With no email linked the row says
+"Link its Google email first". The channel's amber line counts the email's
+password and authenticator as its own
+([Account passwords](../accounts/passwords.md)).
+
 ## Where the code is
 
 | What | Where |

@@ -251,6 +251,24 @@ export const promoAccounts = pgTable(
      */
     totpSecretEncrypted: text("totp_secret_encrypted").notNull().default(""),
     /**
+     * The account's own password, encrypted with the server's key, or empty
+     * for none. Sent to a page only when the eye beside it is clicked. A
+     * YouTube channel keeps none: it signs in with its Google email's. Added
+     * by `drizzle/0320_content_account_passwords.sql`, as are the two below.
+     */
+    passwordEncrypted: text("password_encrypted").notNull().default(""),
+    /**
+     * When the first password saved for it stopped being the one on record: a
+     * different one was saved over it, or it was removed. Null while that
+     * first one is still there, which on a bought account is the seller's.
+     */
+    passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }),
+    /**
+     * A keyed fingerprint of the password, or empty for none. Two accounts
+     * have the same password when theirs match (`account-passwords.ts`).
+     */
+    passwordFingerprint: varchar("password_fingerprint", { length: 64 }).notNull().default(""),
+    /**
      * 'important' or 'throwaway'. Every account starts as throwaway until a
      * person marks it, and important is one way: an important account only
      * ever runs on a phone, and is never marked throwaway again (Tyler, 14
@@ -422,6 +440,10 @@ export const promoAccounts = pgTable(
     index("ix_promo_accounts_project").on(table.projectId),
     index("ix_promo_accounts_email").on(table.emailId),
     index("ix_promo_accounts_phone_number").on(table.phoneNumberId),
+    /** Finding the accounts that share a password, by its fingerprint. */
+    index("ix_promo_accounts_password_fingerprint")
+      .on(table.userId, table.passwordFingerprint)
+      .where(sql`${table.passwordFingerprint} <> ''`),
     /**
      * One account per network inside a profile. Two Reddit accounts in one
      * browser would be signed in over each other; a Reddit account and an
