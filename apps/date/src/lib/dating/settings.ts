@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { hourWords } from "./phone-clock"
+
 /**
  * The member's Dating settings, in three groups (Tyler, 23 Dec 2026: "You
  * once, Rules per app" and "One cap for everything"):
@@ -169,9 +171,9 @@ export function swipeWindows(rules: Pick<DatingRules, "scheduleStart" | "schedul
   return windows
 }
 
-/** "19:00 to 22:00", or "12:00 to 13:00 and 19:00 to 22:00". */
+/** "7:00 PM to 10:00 PM", or "12:00 PM to 1:00 PM and 7:00 PM to 10:00 PM". */
 export function swipeWindowWords(windows: readonly SwipeWindow[]): string {
-  return windows.map((window) => `${window.start}:00 to ${window.end}:00`).join(" and ")
+  return windows.map((window) => `${hourWords(window.start)} to ${hourWords(window.end)}`).join(" and ")
 }
 
 /** Whether an hour of the day falls in a window from one hour to another, which may run past midnight. */

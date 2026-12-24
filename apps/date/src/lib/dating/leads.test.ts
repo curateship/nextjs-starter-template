@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { describeLeadView } from "./lead-views"
-import { buildLeads, findLead, halfToSwipe, leadAppCounts, leadCard, leadGroupCounts, leadHalves, readLeadView, shownLeads, type LeadCard, type LeadChat } from "./leads"
+import { buildLeads, chatsToMove, findLead, halfToSwipe, leadAppCounts, leadCard, leadGroupCounts, leadHalves, overMatches, readLeadView, shownLeads, type LeadCard, type LeadChat, type LeadListItem } from "./leads"
 
 const day = (n: number) => new Date(Date.UTC(2099, 0, n, 12))
 
@@ -116,14 +116,14 @@ describe("buildLeads", () => {
 
 describe("one person on two apps", () => {
   const cards = [card("t-ruth", { name: "Ruth", swipe: "like", score: 70, readAt: day(1) }), card("f-ruth", { app: "facebook", name: "Ruth", score: 82, readAt: day(5) }), card("t-zoe", { name: "Zoe" }), card("f-mila", { app: "facebook", name: "Mila" })]
-  const chats = [chat("m-ruth", { profileId: "t-ruth", theirName: "Ruth", lastMessageAt: day(3), lastLine: "Both", messagesFromThem: 2, draft: "Hi" })]
+  const chats = [chat("m-ruth", { profileId: "t-ruth", theirName: "Ruth", lastMessageAt: day(3), lastLine: "Both", lastLineOurs: true, messagesFromThem: 2, draft: "Hi" })]
   const joined = buildLeads(cards, chats, [["f-ruth", "t-ruth"]])
   const ruth = joined.find((lead) => lead.name === "Ruth")!
 
   it("stays two rows until the member says they are the same, and is then one", () => {
     expect(buildLeads(cards, chats).map((lead) => lead.name).sort()).toEqual(["Mila", "Ruth", "Ruth", "Zoe"])
     expect(joined.map((lead) => lead.name).sort()).toEqual(["Mila", "Ruth", "Zoe"])
-    expect(ruth).toMatchObject({ apps: ["tinder", "facebook"], matchId: "m-ruth", lastLine: "Both", status: "chatting", waiting: "draft" })
+    expect(ruth).toMatchObject({ apps: ["tinder", "facebook"], matchId: "m-ruth", lastLine: "Both", lastLineOurs: true, status: "chatting", waiting: "draft" })
     expect(leadHalves(ruth).map((half) => half.app).sort()).toEqual(["facebook", "tinder"])
   })
 
@@ -204,6 +204,23 @@ describe("shownLeads", () => {
 
   it("counts each group for the left panel", () => {
     expect(leadGroupCounts(leads)).toMatchObject({ waiting: 1, new: 2, liked: 1, matched: 1, date: 1, over: 1 })
+  })
+})
+
+describe("what the list leaves out", () => {
+  const over = { id: "x", name: "Olga", app: "tinder", apps: ["tinder"], status: "over", matchId: "m1", overWhy: "ended", lastLine: "", halves: [] } as unknown as LeadListItem
+
+  it("counts the leads a search finds only under Over, and none once Over is shown (features/11, part 5)", () => {
+    expect(overMatches([over], { q: "olga" })).toBe(1)
+    expect(overMatches([over], { q: "olga", over: true })).toBe(0)
+    expect(overMatches([over], {})).toBe(0)
+  })
+
+  it("leaves a chat moved to text already, or unmatched, out of Moved to text (part 14)", () => {
+    // Not Over yet: the date is still asked about.
+    const moved = { ...over, id: "y", status: "date", overWhy: null, movedToText: true } as LeadListItem
+    const unmatched = { ...over, id: "z", overWhy: "unmatched-them" } as LeadListItem
+    expect(chatsToMove([over, moved, unmatched])).toEqual([{ id: "x", name: "Olga", matchIds: ["m1"] }])
   })
 })
 

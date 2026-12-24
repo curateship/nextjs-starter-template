@@ -48,6 +48,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { buildLeads, type LeadCard } from "@/lib/dating/leads"
 import type { DatingApp } from "@/lib/dating/options"
+import type { DatingRules } from "@/lib/dating/settings"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -272,8 +273,8 @@ describe("the Phone view's Swiping and the left panel", () => {
     expect(text()).toContain("Smoker3")
     expect(text()).toContain("Passed this month5")
     await draw({ hours: [{ hour: 21, likes: 50, matches: 6 }, { hour: 22, likes: 4, matches: 1 }] }, "hours")
-    expect(text()).toContain("21:0012 per 100 likes")
-    expect(text()).toContain("22:004 likes, not enough yet")
+    expect(text()).toContain("9:00 PM12 per 100 likes")
+    expect(text()).toContain("10:00 PM4 likes, not enough yet")
   })
 
   it("says the AI's lean, the cap's pace and a like line worth raising, which opens that app's Rules (features/10, parts 6, 30 and 31)", async () => {
@@ -292,6 +293,10 @@ describe("the Phone view's Swiping and the left panel", () => {
     const hours = vi.fn()
     await mount(overview(both, ["compare"], { onChangeRules: hours }))
     expect(text()).toContain("Give Facebook Dating more hours?")
+    // A column for each app, a row for each number (features/11, part 19).
+    const cells = [...host.querySelectorAll("tr")].map((row) => [...row.children].map((cell) => cell.textContent))
+    expect(cells[0]).toEqual(["This month", "Tinder", "Facebook Dating"])
+    expect(cells[2]).toEqual(["Matches out of 100 likes", "9", "9"])
     const button = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === "Change hours") as HTMLButtonElement
     await act(async () => button.click())
     expect(hours).toHaveBeenCalledWith("facebook")
@@ -456,7 +461,7 @@ describe("the Dating settings", () => {
   it("takes Likes a day as a number or as no limit (features/10, part 21)", async () => {
     await mount(<RulesTab first="tinder" />)
     expect(text()).toContain("Likes a dayNo limit")
-    expect(text()).toContain("And fromNo second time")
+    expect(text()).toContain("Second swiping hoursNo second time")
     expect(text()).toContain("Suggest a date after4 messages each")
     await opened("Likes a day")
     const box = document.querySelector("#date-likes-day") as HTMLInputElement
@@ -469,6 +474,28 @@ describe("the Dating settings", () => {
     await typeIn(box, "")
     await leave(box)
     expect(saved.at(-1)).toMatchObject(["rules", "tinder", { likesPerDay: null }])
+  })
+
+  it("keeps each swiping window on one row, with Start and End in its box and one click to clear it (features/11, part 26)", async () => {
+    const { loadDatingSettings } = await import("@/lib/api/dating/settings")
+    const read = await loadDatingSettings()
+    const rules = read.rules.tinder as DatingRules
+    const kept = { scheduleStart: rules.scheduleStart, scheduleEnd: rules.scheduleEnd }
+    Object.assign(rules, { scheduleStart: 19, scheduleEnd: 22 })
+    try {
+      await mount(<RulesTab first="tinder" />)
+      expect(text()).toContain("Swiping hours7:00 PM to 10:00 PM")
+      expect(text()).toContain("Second swiping hoursNo second time")
+      await opened("Swiping hours")
+      expect(document.querySelector("#date-hours-1-start")?.textContent).toBe("7:00 PM")
+      expect(document.querySelector("#date-hours-1-end")?.textContent).toBe("10:00 PM")
+      const clear = [...document.querySelectorAll("button")].find((button) => button.textContent === "Clear these hours") as HTMLButtonElement
+      await act(async () => clear.click())
+      expect(saved.at(-1)).toMatchObject(["rules", "tinder", { scheduleStart: null, scheduleEnd: null }])
+      expect(text()).toContain("Swiping hoursNo schedule")
+    } finally {
+      Object.assign(rules, kept)
+    }
   })
 
   it("shows the swipes a day and that there is no schedule on the Rules tab, and each app's own on its own set", async () => {

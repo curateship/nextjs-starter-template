@@ -80,10 +80,14 @@ export type LeadHalf = {
   draft: string
   /** The chat's last line, empty for a card with no chat. */
   lastLine: string
+  /** That line is the member's own or the AI's for them, so the row says "You:". */
+  lastLineOurs: boolean
   /** When the lead last moved: its newest message, the match, the swipe, or the read. */
   changedAt: Date
   unreadCount: number
   trend: ChatTrend
+  /** The chat has moved to text. One whose date is still asked about is not Over yet, so `overWhy` does not say it. */
+  movedToText: boolean
   /** They said yes to a date, and it did not fall through. */
   dateAccepted: boolean
   dateAt: Date | null
@@ -136,6 +140,8 @@ export type LeadChat = {
   theirName: string
   photoId: string | null
   lastLine: string
+  /** False too when Date has only the app's chat list, which does not say who wrote. */
+  lastLineOurs?: boolean
   lastMessageAt: Date | null
   matchedAt: Date
   unreadCount: number
@@ -251,6 +257,8 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
       laterUntil: putOff(chat.laterUntil, now),
       starred: Boolean(chat.starred || card?.starred),
       lastLine: chat.lastLine,
+      lastLineOurs: Boolean(chat.lastLineOurs),
+      movedToText: chat.movedToText,
       changedAt: chat.lastMessageAt ?? chat.matchedAt,
       unreadCount: chat.unreadCount,
       trend: chat.trend,
@@ -286,6 +294,8 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
       laterUntil,
       starred: Boolean(card.starred),
       lastLine: "",
+      lastLineOurs: false,
+      movedToText: false,
       changedAt: card.swipedAt ?? card.readAt,
       unreadCount: 0,
       trend: "too_early",
@@ -354,6 +364,8 @@ function joinHalves(halves: LeadHalf[], readAt: (half: LeadHalf) => number): Lea
     laterUntil: waiting ? null : (halves.find((half) => half.laterUntil)?.laterUntil ?? null),
     starred: halves.some((half) => half.starred),
     lastLine: chat.lastLine,
+    lastLineOurs: chat.lastLineOurs,
+    movedToText: chat.movedToText,
     changedAt: halves[0].changedAt,
     unreadCount: halves.reduce((sum, half) => sum + half.unreadCount, 0),
     trend: chat.trend,
@@ -495,7 +507,7 @@ export function shownLeads(leads: LeadListItem[], view: LeadView): LeadListItem[
     if (view.app && !lead.apps.includes(view.app)) return false
     if (view.tab === "matches" && !lead.matchId) return false
     if (view.tab === "dates" && !lead.dateAccepted) return false
-    if (lead.status === "over" && !view.over && view.group !== "over") return false
+    if (lead.status === "over" && !overAsked(view)) return false
     if (view.group && !inGroup(lead, view.group)) return false
     if (view.by && lead.swipedBy !== view.by) return false
     if (view.score !== undefined && (lead.score === null || lead.score < view.score)) return false
@@ -510,6 +522,28 @@ export function shownLeads(leads: LeadListItem[], view: LeadView): LeadListItem[
   // A card the AI has not scored goes last either way.
   if (sort === "score") return shown.sort((a, b) => (a.score === null ? 1 : 0) - (b.score === null ? 1 : 0) || ((a.score ?? 0) - (b.score ?? 0)) * up)
   return shown.sort((a, b) => Number(b.waiting !== null) - Number(a.waiting !== null) || (a.changedAt.getTime() - b.changedAt.getTime()) * up)
+}
+
+/** How many leads a search finds only among the ones that are over, which the list leaves out until they are asked for. */
+export function overMatches(leads: LeadListItem[], view: LeadView): number {
+  if (!view.q?.trim() || overAsked(view)) return 0
+  return shownLeads(leads, { ...view, over: true }).filter((lead) => lead.status === "over").length
+}
+
+/** Whether the view asks for the leads that are over. */
+export function overAsked(view: LeadView): boolean {
+  return Boolean(view.over) || view.group === "over"
+}
+
+/** The chats Moved to text can move: neither moved already nor unmatched. A person on two apps may have two. */
+export function chatsToMove(leads: LeadListItem[]): Array<{ id: string; name: string; matchIds: string[] }> {
+  return leads
+    .map((lead) => ({
+      id: lead.id,
+      name: lead.name,
+      matchIds: leadHalves(lead).flatMap((half) => (half.matchId && !half.movedToText && half.overWhy !== "unmatched-them" && half.overWhy !== "unmatched-you" ? [half.matchId] : [])),
+    }))
+    .filter((lead) => lead.matchIds.length > 0)
 }
 
 /** How many leads of this view each app's tab shows, and All. A joined person is once in All and once under each of their apps. */

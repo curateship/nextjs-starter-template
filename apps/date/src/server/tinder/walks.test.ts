@@ -550,7 +550,7 @@ describe("Tinder walks", () => {
       // 08:00 UTC is 03:00 in Toronto in January.
       await expect(
         queueWalk({ userId, accountId: account.id, phoneId, kind: "read-card", askedBy: "ai" }, db, new Date("2099-01-01T08:00:00Z"))
-      ).rejects.toThrow("Quiet hours on the phone, 1:00 to 7:00. Allowed again at 07:00.")
+      ).rejects.toThrow("Quiet hours on the phone, 1:00 AM to 7:00 AM. Allowed again at 7:00 AM.")
     })
 
     it("stops at the hourly swipe limit and keeps swipes 4 to 9 seconds apart", async () => {
@@ -562,7 +562,7 @@ describe("Tinder walks", () => {
       await run("read-card")
       const [second] = (await db.select().from(dateProfiles)).filter((row) => row.swipe === "none")
       await expect(queueWalk({ userId, accountId: account.id, phoneId, kind: "like", input: { profileId: second.id }, askedBy: "ai" }, db, clock)).rejects.toThrow(
-        /^1 swipe in the last hour, the most allowed\. The next is allowed at \d\d:\d\d\.$/
+        /^1 swipe in the last hour, the most allowed\. The next is allowed at \d{1,2}:\d\d [AP]M\.$/
       )
 
       // The gap only makes a swipe wait its turn.

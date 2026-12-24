@@ -177,7 +177,7 @@ describe("swiping and scoring", () => {
       await at(22)
       const stopped = await phoneRow()
       expect(stopped.running).toBe(false)
-      expect(stopped.stopWhy).toBe("Schedule: swiping ends at 22:00 on the phone's clock, and starts again at 19:00.")
+      expect(stopped.stopWhy).toBe("Schedule: swiping ends at 10:00 PM on the phone's clock, and starts again at 7:00 PM.")
     })
 
     it("never starts a phone stopped on out of likes", async () => {
@@ -355,7 +355,7 @@ describe("swiping and scoring", () => {
       const [row] = await db.select().from(datePhones)
       const owner = { accountId: account.id, app: account.app, timeZone: row.timeZone }
       const refusal = await walkRefusal(owner, "like", { ...TEST_SETTINGS, quietStart: 0, quietEnd: 0 }, db, clock)
-      expect(refusal).toMatchObject({ limit: "day", words: "150 swipes today, the most allowed. Allowed again at 00:00." })
+      expect(refusal).toMatchObject({ limit: "day", words: "150 swipes today, the most allowed. Allowed again at 12:00 AM." })
       expect(refusal?.until.toISOString()).toBe("2099-01-02T00:00:00.000Z")
       // Yesterday's swipes do not count.
       expect(await walkRefusal(owner, "like", { ...TEST_SETTINGS, quietStart: 0, quietEnd: 0 }, db, new Date("2099-01-02T12:00:00Z"))).toBeNull()

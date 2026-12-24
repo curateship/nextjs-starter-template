@@ -306,7 +306,7 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
   const secondLook = new Set(nearMisses.map((card) => card.id))
   const cards = [...listed, ...nearMisses.filter((card) => !listed.some((row) => row.id === card.id))]
   // Each chat's last line: the newest message kept, or what the chat list showed.
-  const lastLines = new Map(newest.map((message) => [message.matchId, message.text]))
+  const lastLines = new Map(newest.map((message) => [message.matchId, message]))
   const appOf = new Map(accounts.map((account) => [account.id, account.app]))
 
   return {
@@ -351,7 +351,9 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
         profileId: row.profileId,
         theirName: row.theirName,
         photoId: row.photoId,
-        lastLine: lastLines.get(row.id) ?? row.lastPreview,
+        lastLine: lastLines.get(row.id)?.text ?? row.lastPreview,
+        // The chat list never says who wrote its line, so only a kept message can be the member's.
+        lastLineOurs: lastLines.get(row.id)?.direction === "out",
         lastMessageAt: row.lastMessageAt,
         matchedAt: row.matchedAt,
         unreadCount: row.unreadCount,
@@ -729,6 +731,10 @@ export type MatchDetail = {
   draftProposesDate: boolean
   /** The draft names a day or a place, so automate leaves it for the member's Send. */
   draftHeld: boolean
+  /** The member brought this draft back with Undo, so automate leaves it for their Send. */
+  draftWaits: boolean
+  /** The draft before this one, or the one dismissed, can still come back: nothing newer is in the chat. */
+  canUndoDraft: boolean
   flagged: MatchFlag | null
   askQuestion: string
   aiError: string
@@ -756,6 +762,8 @@ export type MatchDetail = {
   theirNumber: string
   dateAt: Date | null
   datePlace: string
+  /** The date has an event in the member's Google Calendar, and clearing the time takes it out. */
+  inGoogleCalendar: boolean
   briefLines: string[]
   briefMadeAt: Date | null
   /** Why the brief could not be written the last time, in words, or empty. */
@@ -788,7 +796,7 @@ async function factsElsewhere(match: ChatRow, db: CustomShellDb): Promise<MatchD
 
 export async function loadMatchDetail(member: DatingMember, matchId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<MatchDetail> {
   const row = await ownMatch(member, matchId, db)
-  const [messages, profile, pending, app, otherFacts] = await Promise.all([
+  const [messages, profile, pending, app, otherFacts, calendar] = await Promise.all([
     db.select().from(dateMessages).where(eq(dateMessages.matchId, row.id)).orderBy(asc(dateMessages.position)),
     row.profileId ? db.select().from(dateProfiles).where(eq(dateProfiles.id, row.profileId)).limit(1) : Promise.resolve([]),
     row.phoneId
@@ -799,6 +807,7 @@ export async function loadMatchDetail(member: DatingMember, matchId: string, db:
       : Promise.resolve([]),
     appOf(row.accountId, db),
     factsElsewhere(row, db),
+    calendarConnection(member, db),
   ])
   const card = profile[0]
   return {
@@ -823,6 +832,8 @@ export async function loadMatchDetail(member: DatingMember, matchId: string, db:
     draftSendAt: row.draftSendAt,
     draftProposesDate: row.draftProposesDate,
     draftHeld: row.draftNamesDay,
+    draftWaits: row.draftWaits,
+    canUndoDraft: row.draftBefore !== null && !row.unmatchedAt && row.draftBefore.newestId === (messages[messages.length - 1]?.id ?? null),
     flagged: row.flaggedReason,
     askQuestion: row.askQuestion,
     aiError: row.aiError,
@@ -847,6 +858,7 @@ export async function loadMatchDetail(member: DatingMember, matchId: string, db:
     theirNumber: row.theirNumber,
     dateAt: row.dateAt,
     datePlace: row.datePlace,
+    inGoogleCalendar: row.googleEventId !== "" && calendar.connected,
     briefLines: row.briefLines,
     briefMadeAt: row.briefMadeAt,
     briefError: row.briefError,

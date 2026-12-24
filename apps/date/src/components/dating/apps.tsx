@@ -12,6 +12,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { addDatingApp } from "@/lib/api/dating/apps"
+import { makePairCode } from "@/lib/api/dating/phone"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { datingErrorMessage } from "@/lib/dating/errors"
 import { leadAppCounts, type LeadView } from "@/lib/dating/leads"
@@ -173,11 +174,12 @@ export function AddAppDialog({
     }
   }
 
-  async function add() {
+  /** Shows the code this makes: the new app's first one, or another once that has expired. */
+  async function show(make: () => Promise<NonNullable<typeof made>>) {
     setBusy(true)
     dismissErrorToast()
     try {
-      setMade({ app, ...(await addDatingApp(app)) })
+      setMade(await make())
       onAdded()
     } catch (error) {
       showErrorToast(datingErrorMessage(error))
@@ -203,7 +205,7 @@ export function AddAppDialog({
           <DialogBody>
             {made ? (
               <div className="text-sm">
-                <PairingSteps code={made} />
+                <PairingSteps code={made} busy={busy} onNew={() => void show(async () => ({ app: made.app, ...(await makePairCode(made.app)) }))} />
               </div>
             ) : (
               <Card size="sm">
@@ -238,7 +240,7 @@ export function AddAppDialog({
                 <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
                   Cancel
                 </Button>
-                <Button type="button" disabled={busy} onClick={() => void add()}>
+                <Button type="button" disabled={busy} onClick={() => void show(async () => ({ app, ...(await addDatingApp(app)) }))}>
                   {busy ? <Loader2Icon className="animate-spin" /> : null}
                   Add app
                 </Button>

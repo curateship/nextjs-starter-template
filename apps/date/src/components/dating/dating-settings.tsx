@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
@@ -20,6 +21,7 @@ import { disconnectGoogleCalendar, dropLearned, loadGoogleCalendar, loadLearnedM
 import { loadDatingSettings, saveDatingRulesNow, saveDatingYouNow, saveSpendCapNow, type DatingSettingsRead } from "@/lib/api/dating/settings"
 import { datingErrorMessage } from "@/lib/dating/errors"
 import { DATING_APP_WORDS, FACEBOOK_PACE, type DatingApp } from "@/lib/dating/options"
+import { hourWords } from "@/lib/dating/phone-clock"
 import {
   DATING_STYLES,
   DATING_STYLE_WORDS,
@@ -66,7 +68,7 @@ import { cn } from "@/lib/utils"
 /** Typing waits this long after the last key, the same as the shell's own Settings. */
 const SAVE_DELAY_MS = 700
 
-const HOURS = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: `${hour}:00` }))
+const HOURS = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: hourWords(hour) }))
 
 /** What is saved by itself: You, the cap, or one app's Rules. */
 type Part = "you" | "cap" | DatingApp
@@ -455,17 +457,40 @@ function AppRules({
     const fits = lengths.find((window) => !other || !hourWindowsOverlap(window, other)) ?? lengths[0]
     keep(fits.start, fits.end)
   }
-  const hourRow = (slot: 1 | 2, side: "start" | "end", label: string, none: string) => {
-    const hour = slot === 1 ? (side === "start" ? values.scheduleStart : values.scheduleEnd) : side === "start" ? values.scheduleStart2 : values.scheduleEnd2
+  /** One window as one row, with its start and end in the box it opens. */
+  const windowRow = (slot: 1 | 2, label: string, none: string) => {
+    const window = windows.find((item) => item.slot === slot)
+    const hour = (side: "start" | "end", name: string) => (
+      <div className="grid gap-2">
+        <Label htmlFor={`date-hours-${slot}-${side}`}>{name}</Label>
+        <Select value={window ? String(window[side]) : ""} onValueChange={(picked) => pickHour(slot, side, picked)}>
+          <SelectTrigger id={`date-hours-${slot}-${side}`} className="w-full">
+            <SelectValue placeholder="Pick an hour" />
+          </SelectTrigger>
+          <SelectContent>
+            {HOURS.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    )
     return (
-      <PickMenuRow
-        label={label}
-        value={hour === null ? none : `${hour}:00`}
-        empty={hour === null}
-        options={[{ value: "none", label: none }, ...HOURS]}
-        selected={hour === null ? "none" : String(hour)}
-        onPick={(picked) => pickHour(slot, side, picked)}
-      />
+      <PickRow label={label} value={window ? swipeWindowWords([window]) : none} empty={!window}>
+        <div className="grid grid-cols-2 gap-3">
+          {hour("start", "Start")}
+          {hour("end", "End")}
+        </div>
+        {window ? (
+          <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => pickHour(slot, "start", "none")}>
+            Clear these hours
+          </Button>
+        ) : (
+          <p className="text-xs text-muted-foreground">Pick one and the other is filled in. The same hours run every day.</p>
+        )}
+      </PickRow>
     )
   }
   return (
@@ -492,10 +517,8 @@ function AppRules({
             onCommit={commit}
           />
         </PickRow>
-        {hourRow(1, "start", "Swipe every day from", "No schedule")}
-        {hourRow(1, "end", "Until", "No schedule")}
-        {hourRow(2, "start", "And from", "No second time")}
-        {hourRow(2, "end", "Until", "No second time")}
+        {windowRow(1, "Swiping hours", "No schedule")}
+        {windowRow(2, "Second swiping hours", "No second time")}
       </PickGroup>
       <PickGroup
         title="Replies"
@@ -554,7 +577,7 @@ function AppRules({
           <GroupNote>
             {values.quietStart === values.quietEnd
               ? "No quiet hours: the phone may work at any hour."
-              : `Nothing happens on the phone from ${values.quietStart}:00 to ${values.quietEnd}:00, on the phone's own clock.`}{" "}
+              : `Nothing happens on the phone from ${hourWords(values.quietStart)} to ${hourWords(values.quietEnd)}, on the phone's own clock.`}{" "}
             {facebook
               ? `On Facebook Dating never more than ${FACEBOOK_PACE.swipesPerDay} swipes a day and ${FACEBOOK_PACE.swipesPerHour} an hour, because a ban there loses the whole Facebook account.`
               : "Swipes are kept 4 to 9 seconds apart."}
@@ -600,14 +623,14 @@ function AppRules({
         </PickRow>
         <PickMenuRow
           label="Quiet from"
-          value={`${values.quietStart}:00`}
+          value={hourWords(values.quietStart)}
           options={HOURS}
           selected={String(values.quietStart)}
           onPick={(hour) => set({ quietStart: Number(hour) }, "now")}
         />
         <PickMenuRow
           label="Quiet until"
-          value={`${values.quietEnd}:00`}
+          value={hourWords(values.quietEnd)}
           options={HOURS}
           selected={String(values.quietEnd)}
           onPick={(hour) => set({ quietEnd: Number(hour) }, "now")}

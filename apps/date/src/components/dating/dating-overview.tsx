@@ -8,12 +8,15 @@ import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
 import { Button } from "@/components/ui/button"
 import { Meter } from "@/components/ui/meter"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { DATING_WIDGET_OFFER, findDatingWidget, type DatingWidgetId } from "@/lib/dating/dating-page"
 import { CHAT_END_WORDS, ENDS_NEEDS_CHATS, HOUR_NEEDS_LIKES, listedEnds, perHundredLikes, suggestionWords } from "@/lib/dating/insights"
 import { BAND_NEEDS_LIKES, DATING_APP_WORDS, OPENER_STYLE_WORDS, type DatingApp } from "@/lib/dating/options"
+import { hourWords } from "@/lib/dating/phone-clock"
+import { cn } from "@/lib/utils"
 
 import { AppPicker } from "./apps"
 import { dollars } from "./words"
@@ -219,9 +222,18 @@ function Working({ data, onChangeRules }: { data: DatingDashboard; onChangeRules
   )
 }
 
+/** A row for each number, null while there is too little behind it. */
+const COMPARED: Array<{ label: string; value: (row: DatingDashboard["compare"]["rows"][number]) => string | number | null }> = [
+  { label: "Likes", value: (row) => row.likes },
+  { label: "Matches out of 100 likes", value: (row) => row.perHundred },
+  { label: "Replied", value: (row) => row.replied },
+  { label: "Dates", value: (row) => row.dates },
+  { label: "Cost of a match", value: (row) => (row.perMatch === null ? null : dollars(row.perMatch)) },
+]
+
 /**
- * Compare apps (parts 23 and 24 of "facebook/01"): each app's month side by
- * side, and the suggestion to move swiping hours when one app clearly does
+ * Compare apps (parts 23 and 24 of "facebook/01"): each app's month in a
+ * column of its own, side by side, and the suggestion to move swiping hours when one app clearly does
  * better. Change hours opens that app's Rules; nothing changes by itself.
  */
 function Compare({ data, onChangeRules }: { data: DatingDashboard; onChangeRules: (app: DatingApp) => void }) {
@@ -229,17 +241,36 @@ function Compare({ data, onChangeRules }: { data: DatingDashboard; onChangeRules
   if (rows.length < 2) return <p className="text-sm text-muted-foreground">Shows once you have two apps.</p>
   return (
     <>
-      <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5 text-sm">
-        {rows.map((row) => (
-          <li key={row.app} className="grid gap-0.5">
-            <span className="truncate font-medium">{DATING_APP_WORDS[row.app].name}</span>
-            <span className="text-muted-foreground tabular-nums">
-              {row.perHundred === null ? `${row.likes} likes, not enough yet` : `${row.perHundred} matches out of 100 likes`}
-              {`, ${row.replied} replied, ${row.dates} ${row.dates === 1 ? "date" : "dates"}, ${row.perMatch === null ? "no matches yet" : `${dollars(row.perMatch)} a match`}`}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {/* The widget has its own padding, and a long app name wraps in its column. */}
+      <Table className="tabular-nums [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:first-child]:pl-0 [&_th:last-child]:pr-0 [&_tbody_tr:first-child:not([data-slot=table-group-row])_td]:pt-2 [&_tbody_tr:last-child:not([data-slot=table-group-row])_td]:pb-0">
+        <TableHeader className="[&_tr]:bg-transparent">
+          <TableRow>
+            <TableHead className="h-auto px-1.5 pb-2 align-bottom">
+              <span className="sr-only">This month</span>
+            </TableHead>
+            {rows.map((row) => (
+              <TableHead key={row.app} className="h-auto px-1.5 pb-2 text-right align-bottom text-xs whitespace-normal">
+                {DATING_APP_WORDS[row.app].name}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {COMPARED.map(({ label, value }) => (
+            <TableRow key={label}>
+              <TableCell className="px-1.5 py-1 text-muted-foreground whitespace-normal">{label}</TableCell>
+              {rows.map((row) => {
+                const shown = value(row)
+                return (
+                  <TableCell key={row.app} className={cn("px-1.5 py-1 text-right whitespace-normal", shown === null && "text-muted-foreground")}>
+                    {shown ?? "Not enough yet"}
+                  </TableCell>
+                )
+              })}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
       {moveHours ? <Hint words={moveHours.words} button="Change hours" onClick={() => onChangeRules(moveHours.to)} /> : null}
       <Note>Likes and matches since the 1st, and what the AI cost. Samples are not counted.</Note>
     </>
@@ -289,7 +320,7 @@ function Hours({ data, onChangeRules }: { data: DatingDashboard; onChangeRules: 
     <>
       {data.hours.length ? (
         <>
-          <Facts rows={data.hours.map(({ hour, likes, matches }) => [`${hour}:00`, likes < HOUR_NEEDS_LIKES ? `${likes} ${likes === 1 ? "like" : "likes"}, not enough yet` : `${perHundredLikes(likes, matches)} per 100 likes`])} />
+          <Facts rows={data.hours.map(({ hour, likes, matches }) => [hourWords(hour), likes < HOUR_NEEDS_LIKES ? `${likes} ${likes === 1 ? "like" : "likes"}, not enough yet` : `${perHundredLikes(likes, matches)} per 100 likes`])} />
           <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => onChangeRules()}>
             Change hours
           </Button>

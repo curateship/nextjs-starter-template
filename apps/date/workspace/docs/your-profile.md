@@ -14,6 +14,7 @@ From the task `../tasks/features/03-your-profile.md`, 18 Oct 2026. They outrank 
 ## The suggestions
 
 - **Photo order, bio and each prompt** are their own block on the panel, each with Before and After.
+- **Every photo opens full size** on a click, with next and previous through the row it is in, so After steps through the AI's order.
 - **Apply** puts one walk on the phone's list (`src/server/dating/own-profile.ts`, `applySuggestion`). While it runs, the block says "Applying on the phone".
 - **Every change is read back.** The walk saves on Tinder, reads the whole profile again, and fails if the profile does not show the change (`src/server/tinder/walks/account.ts`). A failed change says why in its own block, until the profile is read again, and nothing is recorded as applied.
 - **What a change replaces is kept just before the phone presses Done.** So Undo is there even when a walk fails after Tinder saved.

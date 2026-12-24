@@ -75,6 +75,12 @@ export function dateTimeWords(value: Moment, now: Date = new Date()): string {
   return `${weekday} ${dayWords(at, now)}, ${formatClockTime(at)}`
 }
 
+/** What the date window says of a day or time already gone, or null while it is ahead. It still saves: an old date may be written down. */
+export function passedDateWords(at: Date | null, now: Date): string | null {
+  if (!at || at >= now) return null
+  return `${at.toDateString() === now.toDateString() ? "That time" : "That day"} has passed. Date will ask how it went.`
+}
+
 /** A date this near says its weekday; a later one its day and month. */
 const WEEK_MS = 7 * 86_400_000
 

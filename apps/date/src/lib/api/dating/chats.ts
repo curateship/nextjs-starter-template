@@ -8,6 +8,8 @@ import {
   clearDeadMatches,
   deleteFact,
   dismissDraft,
+  restoreDraft,
+  restoreFact,
   saveFact,
   saveNote,
   setAiDrafts,
@@ -90,26 +92,32 @@ export function tidyMyReply(matchId: string, text: string) {
 
 const factFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(matchInput.extend({ factId: id.nullable(), text: z.string().max(1_000), remove: z.boolean() }))
+  .inputValidator(matchInput.extend({ factId: id.nullable(), text: z.string().max(1_000), change: z.enum(["save", "delete", "restore"]) }))
   .handler(async ({ data, context }) =>
     inWords(async () => {
       const member = await requestMember(context.user.id)
-      if (data.remove) {
-        if (!data.factId) throw new Error("That fact is gone.")
-        await deleteFact(member, data.matchId, data.factId)
-      } else {
+      if (data.change === "save") {
         await saveFact(member, data.matchId, data.factId, data.text)
+        return
       }
+      if (!data.factId) throw new Error("That fact is gone.")
+      if (data.change === "delete") await deleteFact(member, data.matchId, data.factId)
+      else await restoreFact(member, data.matchId, data.factId)
     })
   )
 
 /** Adds a fact, or changes one (`factId`). The AI never overwrites a fact the member wrote. */
 export function saveMatchFact(matchId: string, factId: string | null, text: string) {
-  return factFn({ data: { matchId, factId, text, remove: false } })
+  return factFn({ data: { matchId, factId, text, change: "save" } })
 }
 
 export function deleteMatchFact(matchId: string, factId: string) {
-  return factFn({ data: { matchId, factId, text: "", remove: true } })
+  return factFn({ data: { matchId, factId, text: "", change: "delete" } })
+}
+
+/** Undo on a deleted fact. */
+export function restoreMatchFact(matchId: string, factId: string) {
+  return factFn({ data: { matchId, factId, text: "", change: "restore" } })
 }
 
 const noteFn = createServerFn({ method: "POST" })
@@ -152,6 +160,16 @@ const dismissFn = createServerFn({ method: "POST" })
 /** Dismiss on the AI's draft: it goes, and no new one is written for the same message. */
 export function dismissAiDraft(matchId: string) {
   return dismissFn({ data: { matchId } })
+}
+
+const restoreFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchInput)
+  .handler(async ({ data, context }) => inWords(async () => restoreDraft(await requestMember(context.user.id), data.matchId)))
+
+/** Undo after Dismiss, Draft or a tone: the last draft comes back and waits for Send. */
+export function bringDraftBack(matchId: string) {
+  return restoreFn({ data: { matchId } })
 }
 
 const manyMovedFn = createServerFn({ method: "POST" })

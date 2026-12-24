@@ -71,6 +71,9 @@ function match(over: Partial<MatchDetail> = {}): MatchDetail {
     pending: [],
     reportedAt: null,
     canReport: false,
+    draftWaits: false,
+    canUndoDraft: false,
+    inGoogleCalendar: false,
     ...over,
   }
 }
@@ -78,9 +81,10 @@ function match(over: Partial<MatchDetail> = {}): MatchDetail {
 function replyActions(over: Partial<ReplyActions> = {}): ReplyActions {
   return {
     send: vi.fn(async () => true),
-    showThree: vi.fn(),
-    tone: vi.fn(),
-    dismissDraft: vi.fn(),
+    showThree: vi.fn(async () => true),
+    tone: vi.fn(async () => true),
+    dismissDraft: vi.fn(async () => true),
+    undoDraft: vi.fn(),
     tidy: vi.fn(async () => null),
     setAiDrafts: vi.fn(),
     saveNote: vi.fn(async () => true),
@@ -102,6 +106,8 @@ async function mount(element: React.ReactElement) {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+  // Words typed and not sent are kept for the tab, which is one here for every test.
+  window.sessionStorage.clear()
   vi.useRealTimers()
 })
 
@@ -185,7 +191,7 @@ describe("the reply box", () => {
 describe("What they told you", () => {
   it("shuts a tag's box on Escape and keeps the tag as it was (part 31)", async () => {
     const save = vi.fn(async () => true)
-    await mount(<FactTags match={match()} onSave={save} onDelete={vi.fn(async () => true)} />)
+    await mount(<FactTags match={match()} deleted={[]} onSave={save} onDelete={vi.fn(async () => true)} onRestore={vi.fn(async () => true)} />)
     await click(host.querySelector('[aria-label^="Change"]') as HTMLElement)
     const box = host.querySelector("input") as HTMLInputElement
     await type(box, "Something else")
@@ -199,7 +205,7 @@ describe("What they told you", () => {
   it("shows what a joined person said on both apps, and changes a fact in the chat it is from", async () => {
     const save = vi.fn(async () => true)
     const joined = match({ otherFacts: [{ matchId: "m2", app: "facebook", facts: [{ id: "f2", text: "Allergic to cats", edited: false }] }] })
-    await mount(<FactTags match={joined} onSave={save} onDelete={vi.fn(async () => true)} />)
+    await mount(<FactTags match={joined} deleted={[]} onSave={save} onDelete={vi.fn(async () => true)} onRestore={vi.fn(async () => true)} />)
     expect(text()).toContain("Her sourdough starter is called Gerald")
     expect(text()).toContain("Allergic to cats")
     await click(host.querySelector('[aria-label*="Allergic to cats"]') as HTMLElement)
@@ -227,6 +233,8 @@ const vera: LeadListItem = {
   overWhy: null,
   waiting: null,
   lastLine: "",
+  lastLineOurs: false,
+  movedToText: false,
   changedAt: at,
   unreadCount: 0,
   trend: "too_early",
@@ -290,6 +298,55 @@ describe("the lead's header", () => {
     const [narrow, wide] = [...line.children].map((part) => part.textContent ?? "")
     expect(narrow).toBe("Chatting, Facebook Dating")
     expect(wide).toMatch(/^Facebook Dating, matched 22 Oct 2025 /)
+  })
+})
+
+describe("the Chat tab (features/11)", () => {
+  const said = (id: string, over: Partial<MatchDetail["messages"][number]> = {}) => ({ id, direction: "in" as const, sentBy: "them" as const, kind: "text" as const, text: `line ${id}`, status: "sent" as const, error: "", sentAt: at, createdAt: at, ...over })
+  const open = (over: Partial<MatchDetail>) => leadPanel({ match: match({ draft: "", ...over }) })
+
+  it("puts a message that did not go back in the box, keeps what the box held behind Undo, and never offers one that may have gone (part 3)", async () => {
+    await mount(open({ messages: [said("1", { direction: "out", sentBy: "member", text: "see you at seven", status: "unsure" })] }))
+    expect(text()).not.toContain("Put it back in the box")
+    act(() => root.unmount())
+    host.remove()
+    await mount(open({ messages: [said("1", { direction: "out", sentBy: "member", text: "see you at seven", status: "failed", error: "The phone went away." })] }))
+    const box = host.querySelector("textarea") as HTMLTextAreaElement
+    await type(box, "something else")
+    await click(button("Put it back in the box"))
+    expect(box.value).toBe("see you at seven")
+    await click(button("Undo"))
+    expect(box.value).toBe("something else")
+  })
+
+  it("leaves somebody reading older messages where they are, with New message to go down (part 13)", async () => {
+    const draw = (messages: MatchDetail["messages"]) => act(async () => root.render(<TooltipProvider>{open({ messages })}</TooltipProvider>))
+    await mount(open({ messages: [said("1"), said("2")] }))
+    const scroller = host.querySelector('[aria-label="Chat"]')?.closest("[data-slot=scroll-area-viewport]") as HTMLElement
+    Object.defineProperties(scroller, { scrollHeight: { value: 1_000, configurable: true }, clientHeight: { value: 300, configurable: true } })
+    const scrollTo = (top: number) =>
+      act(async () => {
+        scroller.scrollTop = top
+        scroller.dispatchEvent(new Event("scroll"))
+      })
+    const offered = () => text().includes("New message")
+
+    await scrollTo(700)
+    await draw([said("1"), said("2"), said("3")])
+    expect(scroller.scrollTop).toBe(1_000)
+
+    await scrollTo(100)
+    expect(offered()).toBe(false)
+    await draw([said("1"), said("2"), said("3"), said("4")])
+    expect(scroller.scrollTop).toBe(100)
+    expect(offered()).toBe(true)
+    await scrollTo(700)
+    expect(offered()).toBe(false)
+
+    // The member's own Send always goes down.
+    await scrollTo(100)
+    await draw([said("1"), said("5", { direction: "out", sentBy: "member" })])
+    expect(scroller.scrollTop).toBe(1_000)
   })
 })
 

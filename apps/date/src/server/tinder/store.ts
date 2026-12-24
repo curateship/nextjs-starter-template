@@ -15,6 +15,7 @@ import {
   datePhotoTests,
   dateProfiles,
   dateSamePeople,
+  type DraftBefore,
   type OwnProfileChange,
   type ProfileHandles,
   type ProfileSection,
@@ -552,10 +553,28 @@ export const NO_DRAFT = {
   draftSendAt: null,
   draftProposesDate: false,
   draftNamesDay: false,
+  draftWaits: false,
+  draftBefore: null,
   draftChoices: [],
   draftKind: "reply",
   draftOpenerStyle: null,
 } satisfies Partial<typeof dateMatches.$inferInsert>
+
+/** A chat's waiting draft as Undo keeps it, or what Undo had already when there is none. */
+export function draftToBringBack(match: typeof dateMatches.$inferSelect, newestId: string | null): DraftBefore | null {
+  if (!match.draft) return match.draftBefore
+  return {
+    draft: match.draft,
+    choices: match.draftChoices,
+    kind: match.draftKind,
+    openerStyle: match.draftOpenerStyle,
+    proposesDate: match.draftProposesDate,
+    namesDay: match.draftNamesDay,
+    madeAt: match.draftMadeAt?.toISOString() ?? null,
+    forMessageId: match.draftForMessageId,
+    newestId,
+  }
+}
 
 /** What a message of ours carries from the draft it came from. */
 export type OutgoingDetails = {

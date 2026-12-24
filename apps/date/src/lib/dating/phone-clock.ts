@@ -55,6 +55,15 @@ export function phoneMoment(timeZone: string, day: string, hour: number): Date {
   return new Date(wanted - aheadOfUtc(timeZone, new Date(guess)))
 }
 
+/**
+ * An hour of the phone's clock in words, "7:00 PM", the one way Date writes a
+ * time. Midnight is 12:00 AM and noon 12:00 PM. Hours are kept as whole
+ * numbers from 0 to 23.
+ */
+export function hourWords(hour: number, minutes = 0): string {
+  return `${hour % 12 || 12}:${String(minutes).padStart(2, "0")} ${hour % 24 < 12 ? "AM" : "PM"}`
+}
+
 /** "Mon 5 Jan" for a day such as "2099-01-05". */
 export function dayWords(day: string): string {
   return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)).replace(",", "")

@@ -4,7 +4,7 @@ import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { queueWalk } from "@/server/tinder/jobs"
 import { dateMatches, type MatchFact } from "@/server/tinder/schema"
-import { NO_DRAFT } from "@/server/tinder/store"
+import { draftToBringBack, NO_DRAFT } from "@/server/tinder/store"
 
 import { newestMessages } from "./dashboard"
 import { memberIsOwner, type DatingMember } from "./members"
@@ -56,6 +56,15 @@ export async function deleteFact(member: DatingMember, matchId: string, factId: 
   await db.update(dateMatches).set({ facts, updatedAt: now }).where(eq(dateMatches.id, match.id))
 }
 
+/** Undo on a deleted fact: the same words come back, and the AI reads them again. */
+export async function restoreFact(member: DatingMember, matchId: string, factId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const match = await ownMatch(member, matchId, db)
+  if (!match.facts.some((fact) => fact.id === factId)) throw new Error("That fact is gone.")
+  if (match.facts.filter((fact) => !fact.deleted && fact.id !== factId).length >= 40) throw new Error("A chat keeps 40 facts at most. Delete one first.")
+  const facts = match.facts.map((fact) => (fact.id === factId ? { id: fact.id, text: fact.text, edited: fact.edited } : fact))
+  await db.update(dateMatches).set({ facts, updatedAt: now }).where(eq(dateMatches.id, match.id))
+}
+
 /** The member's note to the AI about this chat only. Empty clears it. */
 export async function saveNote(member: DatingMember, matchId: string, note: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
   const words = note.trim()
@@ -96,7 +105,38 @@ export async function dismissDraft(member: DatingMember, matchId: string, db: Cu
   const [newest] = await newestMessages([match.id], db)
   await db
     .update(dateMatches)
-    .set({ ...NO_DRAFT, draftDismissedFor: newest?.id ?? "opener", updatedAt: now })
+    .set({ ...NO_DRAFT, draftBefore: draftToBringBack(match, newest?.id ?? null), draftDismissedFor: newest?.id ?? "opener", updatedAt: now })
+    .where(eq(dateMatches.id, match.id))
+}
+
+/**
+ * Undo after Dismiss, Draft or a tone (part 22 of "features/11"): the last
+ * draft comes back with its other choices, unless a newer message moved the
+ * chat on. It never sends itself, even with automate on: it waits for the
+ * member's Send (`draftWaits`).
+ */
+export async function restoreDraft(member: DatingMember, matchId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const match = await ownMatch(member, matchId, db)
+  const [newest] = await newestMessages([match.id], db)
+  const before = match.draftBefore
+  if (!before || match.unmatchedAt || before.newestId !== (newest?.id ?? null)) throw new Error("The chat has moved on, so that draft can't come back.")
+  await db
+    .update(dateMatches)
+    .set({
+      draft: before.draft,
+      draftChoices: before.choices,
+      draftKind: before.kind,
+      draftOpenerStyle: before.openerStyle,
+      draftProposesDate: before.proposesDate,
+      draftNamesDay: before.namesDay,
+      draftMadeAt: before.madeAt ? new Date(before.madeAt) : now,
+      draftForMessageId: before.forMessageId,
+      draftSendAt: null,
+      draftWaits: true,
+      draftBefore: null,
+      draftDismissedFor: null,
+      updatedAt: now,
+    })
     .where(eq(dateMatches.id, match.id))
 }
 
@@ -154,7 +194,7 @@ export async function setDatePlan(
   const rewrite = moved && match.draftKind === "confirm" && match.draft !== ""
   await db
     .update(dateMatches)
-    .set({ dateAt: plan.dateAt, datePlace: plan.dateAt ? place : "", ...(rewrite ? { ...NO_DRAFT, confirmDay: "" } : {}), updatedAt: now })
+    .set({ dateAt: plan.dateAt, datePlace: plan.dateAt ? place : "", ...(moved && match.draftBefore?.kind === "confirm" ? { draftBefore: null } : {}), ...(rewrite ? { ...NO_DRAFT, confirmDay: "" } : {}), updatedAt: now })
     .where(eq(dateMatches.id, match.id))
 }
 

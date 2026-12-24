@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm"
 
 import { DATING_APP_WORDS, LIKE_COMMENT_OVER, MATCHED_SOURCES, noPhoneWords, pausedRefusal, WALK_WORDS } from "@/lib/dating/options"
-import { phoneDay } from "@/lib/dating/phone-clock"
+import { hourWords, phoneDay } from "@/lib/dating/phone-clock"
 import { inHourWindow, swipeWindows, type DatingSettings, type SwipeWindow } from "@/lib/dating/settings"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { cancelAbandonedActions } from "@/server/phone/actions"
@@ -279,7 +279,8 @@ function aiWork(account: DatingAccount, phone: Phone, db: CustomShellDb, now: Da
  * written down as the AI's message and a send walk is put on the list. A draft
  * made while the switch was off is given its time now. Switching automate off
  * stops new sends; a send already on the list still goes. A draft that names a
- * day never goes out here: it waits for the member's Send.
+ * day, or that the member brought back with Undo, never goes out here: it
+ * waits for the member's Send.
  */
 async function sendDueDrafts(account: DatingAccount, phone: Phone, settings: DatingSettings, db: CustomShellDb, now: Date): Promise<void> {
   if (!settings.automate || account.stoppedReason || !phone.inControl) return
@@ -296,6 +297,7 @@ async function sendDueDrafts(account: DatingAccount, phone: Phone, settings: Dat
         isNull(dateMatches.movedToTextAt),
         eq(dateMatches.aiOff, false),
         eq(dateMatches.draftNamesDay, false),
+        eq(dateMatches.draftWaits, false),
         or(isNull(dateMatches.dateOutcome), ne(dateMatches.dateOutcome, "no_spark")),
         ne(dateMatches.draft, "")
       )
@@ -479,7 +481,7 @@ async function scheduleStep(account: DatingAccount, phone: Phone, settings: Dati
     // The window that closed last, and the one that opens next.
     const ended = Math.min(...windows.map((window) => (hour - window.end + 24) % 24))
     const next = Math.min(...windows.map((window) => (window.start - hour + 24) % 24))
-    const why = `Schedule: swiping ends at ${(hour - ended + 24) % 24}:00 on the phone's clock, and starts again at ${(hour + next) % 24}:00.`
+    const why = `Schedule: swiping ends at ${hourWords((hour - ended + 24) % 24)} on the phone's clock, and starts again at ${hourWords((hour + next) % 24)}.`
     await endLoop(account, why, db, now)
     await cancelLoopWalks(account.id, why, db, now)
     return { ...account, running: false }

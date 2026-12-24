@@ -45,7 +45,7 @@ A window asks which app, offering only the ones not set up. **Add app** sets it 
 
 ## Pause
 
-- **Pause asks until when**, on an app's row and for everything: **Until I resume**, or a day picked on a calendar. At 00:00 on that day on the phone's clock the pause ends by itself, the way Resume ends it, so Facebook Dating's break goes off with it and nothing starts swiping. The app's row in the ⋮ says "Paused until Mon 5 Jan" (`drizzle/0162_date_pause_until.sql`, `endDuePauses` in `src/server/dating/accounts.ts`).
+- **Pause asks until when**, on an app's row and for everything: **Until I resume**, or a day picked on a calendar. At 12:00 AM on that day on the phone's clock the pause ends by itself, the way Resume ends it, so Facebook Dating's break goes off with it and nothing starts swiping. The app's row in the ⋮ says "Paused until Mon 5 Jan" (`drizzle/0162_date_pause_until.sql`, `endDuePauses` in `src/server/dating/accounts.ts`).
 - **Pause on an app's row** stops that app's loop and calls off its walks waiting on the phone. The background pass skips it: no swipes, no automatic sends, no AI calls. The other app carries on.
 - **Pause everything**, in the left header's ⋮, stops them all. It is a switch of its own beside each app's, so **Resume everything** leaves an app that was paused by itself still paused, and Resume on one app does not get round Pause everything.
 - **While everything is paused** each app's row says "Paused", and a line under them says "Everything is paused.", with the day it ends when there is one. **Resume everything** is in the same tab.
@@ -68,7 +68,7 @@ Date notices when a card's name and first photo match somebody on your other app
 
 ## Two apps on one phone
 
-The phone runs one app at a time, so saving swiping hours that share an hour with either window of the other app on that phone is refused: "Tinder swipes on this phone from 19:00 to 22:00. Pick hours that don't overlap it." **Use Pixel 8a** refuses the same way. **Start swiping** is refused while the other app swipes: "Facebook Dating is swiping on Pixel 8a now. Stop it first; the phone runs one app at a time."
+The phone runs one app at a time, so saving swiping hours that share an hour with either window of the other app on that phone is refused: "Tinder swipes on this phone from 7:00 PM to 10:00 PM. Pick hours that don't overlap it." **Use Pixel 8a** refuses the same way. **Start swiping** is refused while the other app swipes: "Facebook Dating is swiping on Pixel 8a now. Stop it first; the phone runs one app at a time."
 
 Each app has its own loop: running or not, the schedule's day, when a limit allows it again, its distance and ages owed, and a stop screen. A stop screen on Facebook leaves Tinder running, and Resume clears only its own app. The limits count each app's own swipes, likes and messages. While one app swipes, the other's chats wait to be read until it ends.
 

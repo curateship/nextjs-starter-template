@@ -13,7 +13,7 @@ The server half is copied from Promo's rack link and trimmed to one phone talkin
 
 ## Pairing
 
-- **Pair a phone** in the dashboard's phone panel shows a six-digit code that works once, for ten minutes. Only its hash is kept. The code is made for one app, and the phone it pairs becomes that app's phone (`../profiles.md`). Add an app shows one too.
+- **Pair a phone** in the dashboard's phone panel shows a six-digit code that works once, for ten minutes. Only its hash is kept. The code is made for one app, and the phone it pairs becomes that app's phone (`../profiles.md`). Add an app shows one too. Once the ten minutes are up the code goes, and "This code has expired." stands there with **New code**, which makes another for the same app and phone.
 - **The phone posts the code** to `/api/phone/pair` and gets its key back once. The key is kept encrypted with the server's key.
 - **Ten tries per address per fifteen minutes**, so a code cannot be guessed.
 - **Unpair** stops the key at once, cancels everything waiting and stops every app's loop on it. The phone's record and history stay; Pair it again gives a new key.

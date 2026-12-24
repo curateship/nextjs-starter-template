@@ -12,6 +12,7 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { widgetsShown } from "@/lib/admin-dashboard/overview-widgets"
 import {
+  bringDraftBack,
   clearDeadMatchesNow,
   deleteMatchFact,
   dismissAiDraft,
@@ -19,6 +20,7 @@ import {
   markMovedToText,
   markNotOver,
   redraftWithTone,
+  restoreMatchFact,
   saveDateOutcome,
   saveDatePlan,
   saveMatchFact,
@@ -94,6 +96,7 @@ import {
   type GoogleReturn,
   type PauseOf,
 } from "@/lib/dating/options"
+import { pageGutter } from "@/lib/layout/shell-gutter"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import type { StoredPage } from "@/lib/notes/page-body"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -110,8 +113,9 @@ import { LeadPanel, type LeadActions } from "./lead-panel"
 import { MyProfilePanel } from "./my-profile-panel"
 import { appsToAdd, phoneOf } from "./phone-apps"
 import { PhonePanel } from "./phone-panel"
-import { PictureDialog } from "./picture-dialog"
-import { NoAboutMeDialog, PauseDialog, SendDraftsDialog } from "./swiping-dialogs"
+import { PictureDialog, type OpenPicture } from "./picture-dialog"
+import { StoppedLines } from "./stopped-lines"
+import { MoveToTextDialog, NoAboutMeDialog, PauseDialog, SendDraftsDialog } from "./swiping-dialogs"
 import { useVisiblePolling } from "./use-visible-polling"
 
 export type DatingSearch = LeadView & {
@@ -206,19 +210,23 @@ export function DatingWorkspace({
   const [profile, setProfile] = React.useState<Loaded<ProfileDetail> | null>(null)
   const [match, setMatch] = React.useState<Loaded<MatchDetail> | null>(null)
   const [busy, setBusy] = React.useState<string | null>(null)
-  const [picture, setPicture] = React.useState<{ id: string; title: string; description?: string } | null>(null)
+  const [picture, setPicture] = React.useState<OpenPicture | null>(null)
   const [planning, setPlanning] = React.useState<DatePlanTarget | null>(null)
   const [clearing, setClearing] = React.useState<LeadListItem[] | null>(null)
   const [unmatching, setUnmatching] = React.useState<LeadListItem | null>(null)
   const [adding, setAdding] = React.useState(false)
   const [sending, setSending] = React.useState<LeadListItem[] | null>(null)
+  const [moving, setMoving] = React.useState<{ ticked: LeadListItem[]; onMoved: () => void } | null>(null)
   const [pausing, setPausing] = React.useState<PauseOf | null>(null)
   // The app Start swiping was clicked for with an empty About me.
   const [starting, setStarting] = React.useState<DatingApp | null>(null)
   // The lead Send went on to, whose reply box takes the cursor.
   const [sentOnTo, setSentOnTo] = React.useState<string | null>(null)
-  // Goes up when the ⋮ asks for the view already open, so a narrow screen switches to it from the page.
-  const [askedAgain, setAskedAgain] = React.useState(0)
+  // How often what is already open on the right was asked for again, from its row or the ⋮, so a narrow
+  // screen switches to it. Gone once something else opens, or a lead opened quietly on arrival would jump there too.
+  const [askedAgain, setAskedAgain] = React.useState<{ id: string; times: number } | null>(null)
+  if (askedAgain && askedAgain.id !== search.open) setAskedAgain(null)
+  const askAgain = (id: string) => setAskedAgain((now) => ({ id, times: (now?.id === id ? now.times : 0) + 1 }))
   const [deleting, setDeleting] = React.useState<{ app: DatingApp; leads: number; chats: number } | null>(null)
   // The app whose Rules the ⋮ shows: the one asked for last, else the tab's.
   const [rulesPick, setRulesPick] = React.useState<DatingApp | undefined>(undefined)
@@ -516,15 +524,17 @@ export function DatingWorkspace({
   // arrows walk the rows as the list shows them.
   const order = rowIds ?? shown.map((item) => item.id)
   const openId = lead?.id ?? search.open
-  const keys = React.useRef({ order, open: openId, canSwipe, swipe, openLead, overview })
+  const pictureOpen = picture !== null
+  const keys = React.useRef({ order, open: openId, canSwipe, swipe, openLead, overview, pictureOpen })
   React.useEffect(() => {
-    keys.current = { order, open: openId, canSwipe, swipe, openLead, overview }
+    keys.current = { order, open: openId, canSwipe, swipe, openLead, overview, pictureOpen }
   })
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || typing(event.target)) return
-      const { order: list, open, canSwipe: swipeable, swipe: doSwipe, openLead: go, overview: onOverview } = keys.current
-      if (onOverview) return
+      const { order: list, open, canSwipe: swipeable, swipe: doSwipe, openLead: go, overview: onOverview, pictureOpen: onPicture } = keys.current
+      // The left and right keys, and the rest, are the full size photo's while it is open.
+      if (onOverview || onPicture) return
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         if (!list.length) return
         const at = list.indexOf(open ?? "")
@@ -533,6 +543,7 @@ export function DatingWorkspace({
         if (!target || target === open) return
         event.preventDefault()
         go(target, true)
+        showRow(target, list[0] === target)
       } else if ((event.key === "l" || event.key === "p") && swipeable) {
         event.preventDefault()
         doSwipe(event.key === "l" ? "like" : "pass")
@@ -596,7 +607,7 @@ export function DatingWorkspace({
   }
 
   const menuActions: DatingMenuActions = {
-    onOpen: (id) => (panelView === id && !overview ? setAskedAgain((count) => count + 1) : openLead(id)),
+    onOpen: (id) => (panelView === id && !overview ? askAgain(id) : openLead(id)),
     onAddApp: () => setAdding(true),
     onDeleteApp: (which) =>
       void fetchIt("counts", () => loadAppCounts(which)).then((counts) => {
@@ -612,6 +623,7 @@ export function DatingWorkspace({
   }
   const rulesOf = (which: DatingApp | undefined) => data.apps.find((item) => item.app === which)?.rules
 
+  const resumeApp = (which: DatingApp) => void act(`resume:${which}`, () => resume(which))
   const startLoop = (which: DatingApp) => void act("loop", () => startSwiping(which))
   // Part 17 of "features/10": nothing swipes with Looking for empty, so the
   // click opens the ⋮ at You, where it is typed. An empty About me only warns.
@@ -657,12 +669,14 @@ export function DatingWorkspace({
     movedToText: (moved) => void act("moved", () => markMovedToText(matchValue?.id ?? "", moved)),
     notOver: () => void act("not-over", () => markNotOver(matchValue?.id ?? "")),
     send,
-    showThree: () => !onSample && void act("three", () => showThreeDrafts(matchValue?.id ?? "")),
-    tone: (tone, draft) => !onSample && void act(`tone:${tone}`, () => redraftWithTone(matchValue?.id ?? "", tone, draft)),
-    dismissDraft: () => void act("dismiss", () => dismissAiDraft(matchValue?.id ?? "")),
+    showThree: async () => !onSample && act("three", () => showThreeDrafts(matchValue?.id ?? "")),
+    tone: async (tone, draft) => !onSample && act(`tone:${tone}`, () => redraftWithTone(matchValue?.id ?? "", tone, draft)),
+    dismissDraft: () => act("dismiss", () => dismissAiDraft(matchValue?.id ?? "")),
+    undoDraft: () => void act("undo-draft", () => bringDraftBack(matchValue?.id ?? "")),
     tidy: async (text) => (onSample ? null : ((await fetchIt("tidy", () => tidyMyReply(matchValue?.id ?? "", text)))?.text ?? null)),
     saveFact: (matchId, factId, text) => act("fact", () => saveMatchFact(matchId, factId, text)),
     deleteFact: (matchId, factId) => act("fact", () => deleteMatchFact(matchId, factId)),
+    restoreFact: (matchId, factId) => act("fact", () => restoreMatchFact(matchId, factId)),
     setAiDrafts: (on) => void act("ai-drafts", () => setAiDraftsHere(matchValue?.id ?? "", on)),
     saveNote: async (note) => {
       try {
@@ -682,6 +696,7 @@ export function DatingWorkspace({
         datePlace: matchValue.datePlace,
         sample: matchValue.sample,
         calendarConnected: data.calendarConnected,
+        inGoogleCalendar: matchValue.inGoogleCalendar,
         usualPlaces: data.usualPlaces,
       }),
     outcome: (outcome) =>
@@ -719,15 +734,18 @@ export function DatingWorkspace({
   let middle: React.ReactNode
   if (overview) {
     middle = widgets.layout ? (
-      <DatingOverview
-        data={data}
-        layout={widgets.layout}
-        busy={busy}
-        onChange={widgets.change}
-        onReadCard={(which) => needsPhone(which, () => void act("read-card", () => readCardInFront(which)))}
-        onReadChats={(which) => needsPhone(which, () => void act("read-matches", () => readMatchesNow(which)))}
-        onChangeRules={openRules}
-      />
+      <>
+        <StoppedLines data={data} apps={data.apps} busy={busy} gap={pageGutter} className="shrink-0 rounded-lg border" onResume={resumeApp} onOpenPicture={setPicture} />
+        <DatingOverview
+          data={data}
+          layout={widgets.layout}
+          busy={busy}
+          onChange={widgets.change}
+          onReadCard={(which) => needsPhone(which, () => void act("read-card", () => readCardInFront(which)))}
+          onReadChats={(which) => needsPhone(which, () => void act("read-matches", () => readMatchesNow(which)))}
+          onChangeRules={openRules}
+        />
+      </>
     ) : widgets.error ? (
       <ErrorRow message={widgets.error} onRetry={widgets.retry} />
     ) : null
@@ -749,17 +767,12 @@ export function DatingWorkspace({
         headingRow={<AppTabsRow data={data} view={view} onPick={pickApp} />}
         headingEnd={<PanelReopenButton side="right" label={rightShowLabel} />}
         onView={setView}
-        onOpen={(id) => openLead(id)}
+        onOpen={(id) => (id === search.open ? askAgain(id) : openLead(id))}
         onRows={reportRows}
         onPrefetch={prefetch}
-        onResume={(which) => void act(`resume:${which}`, () => resume(which))}
+        onResume={resumeApp}
         onOpenPicture={setPicture}
-        onMovedToText={async (ids) => {
-          const result = await fetchIt("mass", () => markManyMovedToText(ids))
-          if (!result) return false
-          await reload().catch(() => {})
-          return true
-        }}
+        onMovedToText={(ticked, onMoved) => setMoving({ ticked, onMoved })}
         onClearDead={(ticked) => setClearing(ticked)}
         onSendDrafts={(ticked) => setSending(ticked)}
         onRowAction={rowAction}
@@ -793,7 +806,7 @@ export function DatingWorkspace({
             section: scope,
           }}
           showMiddleFor={`${scope}|${view.group ?? ""}`}
-          showRightFor={overview ? undefined : panelView && askedAgain ? `${panelView}:${askedAgain}` : search.open}
+          showRightFor={overview ? undefined : askedAgain ? `${askedAgain.id}:${askedAgain.times}` : search.open}
           reopenInHeader={!overview}
           left={{
             label: "Page",
@@ -843,6 +856,7 @@ export function DatingWorkspace({
                       <MyProfilePanel
                         own={data.own}
                         busy={busy}
+                        onOpenPicture={setPicture}
                         onReadAgain={() => void act("read-own", readMyProfile)}
                         onReviewAgain={() => void act("review", reviewMyProfile)}
                         onApply={(what) => void act(`apply:${changeKey(what)}`, () => applyProfileSuggestion(what))}
@@ -904,6 +918,18 @@ export function DatingWorkspace({
                 // Said only when something the window listed did not go: "6 sent to the phone, 2 left: 20 messages an hour."
                 if (result.left || result.skipped) showErrorToast(result.words)
                 await reload().catch(() => {})
+              })
+            }
+          />
+          <MoveToTextDialog
+            ticked={moving?.ticked ?? null}
+            busy={busy === "mass"}
+            onClose={() => setMoving(null)}
+            onMove={(matchIds) =>
+              void act("mass", () => markManyMovedToText(matchIds)).then((ok) => {
+                if (!ok) return
+                moving?.onMoved()
+                setMoving(null)
               })
             }
           />
@@ -1007,6 +1033,26 @@ function recordsOf(lead: LeadListItem) {
 
 function countWords(count: number, one: string): string {
   return `${count} ${count === 1 ? one : `${one}s`}`
+}
+
+/**
+ * Scrolls the list just enough to show a lead's row after an arrow key, clear
+ * of the column headings, which stay at the top. The first row brings its
+ * status heading with it. A click never moves the list.
+ */
+function showRow(leadId: string, first: boolean) {
+  const row = document.querySelector(`[data-lead-id="${CSS.escape(leadId)}"]`)?.closest("tr")
+  const list = row?.closest<HTMLElement>("[data-slot=scroll-area-viewport]")
+  if (!row || !list) return
+  if (first) {
+    list.scrollTop = 0
+    return
+  }
+  const at = row.getBoundingClientRect()
+  const box = list.getBoundingClientRect()
+  const top = box.top + (list.querySelector("thead")?.getBoundingClientRect().height ?? 0)
+  if (at.top < top) list.scrollTop -= top - at.top
+  else if (at.bottom > box.bottom) list.scrollTop += at.bottom - box.bottom
 }
 
 /** A key pressed while typing belongs to the box, not to the list. */

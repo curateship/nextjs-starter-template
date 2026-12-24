@@ -99,7 +99,7 @@ async function stopForPause(account: DatingAccount, why: string, db: CustomShell
 /** The day a pause ends by itself, checked against the phone's clock. "" is until Resume. */
 function pauseEnd(paused: boolean, until: string, timeZone: string, now: Date): string {
   if (!paused || !until) return ""
-  if (until <= phoneDay(timeZone, now)) throw new Error("A pause ends at 00:00 on the day you pick, so pick tomorrow or later.")
+  if (until <= phoneDay(timeZone, now)) throw new Error("A pause ends at 12:00 AM on the day you pick, so pick tomorrow or later.")
   return until
 }
 

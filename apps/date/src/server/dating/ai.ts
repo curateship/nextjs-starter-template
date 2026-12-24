@@ -27,7 +27,7 @@ import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { pictureBytes } from "@/server/phone/pictures"
 import { dateMatches, dateMessages, dateOwnProfiles, dateProfiles, type OwnProfileReview } from "@/server/tinder/schema"
 import { dateAccounts } from "@/server/dating/schema"
-import { NO_DRAFT, plainName } from "@/server/tinder/store"
+import { draftToBringBack, NO_DRAFT, plainName } from "@/server/tinder/store"
 import { promptsOf } from "@/server/tinder/walks/parse"
 
 import { askClaude, type ClaudeAnswer, type ClaudeQuestion } from "./claude"
@@ -666,6 +666,8 @@ export async function draftReply(
   const conversation = await conversationFor(match, db)
   const { messages } = conversation
   const newest = messages[messages.length - 1]
+  // For Undo: the newest message of any kind, also one of ours that never went.
+  const [latest] = await db.select({ id: dateMessages.id }).from(dateMessages).where(eq(dateMessages.matchId, match.id)).orderBy(desc(dateMessages.position)).limit(1)
   const mode = options.mode ?? (messages.length ? "reply" : "opener")
   if (mode === "reply" && !options.anyTurn && (!newest || newest.direction !== "in")) {
     await release({})
@@ -737,6 +739,8 @@ export async function draftReply(
       draftForMessageId: newest?.id ?? null,
       draftProposesDate: answer.proposesDate,
       draftNamesDay: held,
+      draftWaits: false,
+      draftBefore: draftToBringBack(match, latest?.id ?? null),
       draftSendAt: settings.automate && !held ? sendAt : null,
       ...(mode === "nudge" ? { nudgedAt: now } : {}),
       flaggedReason: null,
