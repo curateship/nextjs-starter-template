@@ -197,7 +197,7 @@ const BY_APP: Record<string, () => Promise<unknown>> = {
 /** What takes no id and no app: it can only ever be about the member signed in. */
 const THEIR_OWN = [
   "loadDatingDashboard", "loadGoogleCalendar", "disconnectGoogleCalendar", "askDate", "loadPhoneScreen", "addSampleData", "removeSampleData",
-  "pauseEverything", "loadDatingSettings", "saveDatingYouNow", "saveSpendCapNow", "loadLearnedMessages", "sayLooked",
+  "pauseEverything", "loadDatingSettings", "saveDatingYouNow", "saveSpendCapNow", "loadLearnedMessages",
 ]
 
 /** What takes a list and skips what is not the member's, rather than refusing, or adds a new app of their own. */

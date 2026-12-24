@@ -480,7 +480,7 @@ describe("the member's apps", () => {
       expect(still.aiStartedAt).toBeNull()
 
       // Clicked by hand too: nothing reaches the AI or spends while paused.
-      const words = "Tinder is paused. Click Resume on its row in the Apps block first."
+      const words = "Tinder is paused. Click Resume on its row in the Dating settings first."
       const match = await chat(tinder)
       await expect(tidyReply(match, "hey want to get a drink", db, T0, { ask })).resolves.toMatchObject({ words })
       expect(asked).toEqual([])

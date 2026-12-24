@@ -20,7 +20,7 @@ import { appZone, memberZone } from "./zone"
 
 /**
  * The apps a member set up: at most one account per app (Tyler, 23 Dec 2026:
- * "One account per app"), all of them on one dashboard. The Apps block adds
+ * "One account per app"), all of them on one dashboard. The left panel's ⋮ adds
  * one, pauses it and deletes it. A server function that acts on an app is
  * told which, and finds the member's own account for it here (`ownApp`).
  */

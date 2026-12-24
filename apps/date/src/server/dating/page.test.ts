@@ -1,10 +1,9 @@
 import type { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { DATING_BLOCK_NODES, DATING_SECTIONS_NODE, DEFAULT_DATING_WIDGET_LAYOUT } from "@/lib/dating/dating-page"
+import { DATING_LEADS_NODE, DATING_SECTIONS_NODE, DEFAULT_DATING_WIDGET_LAYOUT } from "@/lib/dating/dating-page"
 import type { CustomShellDb } from "@/server/db"
 import { createTestDatabase, insertUser, insertWorkspace } from "@/server/test-support"
-import { insertAccount } from "@/server/tinder/fixtures/accounts"
 
 import type { DatingMember } from "./members"
 import {
@@ -19,6 +18,7 @@ import {
   setDatingPageCover,
   setDatingPageLock,
 } from "./page"
+import { datePages } from "./schema"
 
 const T0 = new Date("2099-01-01T12:00:00Z")
 
@@ -43,17 +43,18 @@ describe("the Dating dashboard's page", () => {
     await client.close()
   })
 
-  it("starts a page nobody wrote on with the blocks of the apps set up, and leaves out one whose app is not", async () => {
-    await insertAccount(db, member)
-    const onTinder = blockTypes((await getDatingPage(member, db)).body)
-    expect(onTinder[0]).toBe(DATING_SECTIONS_NODE)
-    for (const block of [DATING_BLOCK_NODES.needsYou, DATING_BLOCK_NODES.phone, DATING_BLOCK_NODES.apps, DATING_BLOCK_NODES.leads, DATING_BLOCK_NODES.myProfile]) expect(onTinder).toContain(block)
-    expect(onTinder).not.toContain(DATING_BLOCK_NODES.secondLook)
+  it("starts a page nobody wrote on with Dashboards and Leads", async () => {
+    expect(blockTypes((await getDatingPage(member, db)).body)).toEqual([DATING_SECTIONS_NODE, DATING_LEADS_NODE, "paragraph"])
+  })
 
-    await insertAccount(db, { ...member, app: "facebook" })
-    const onBoth = blockTypes((await getDatingPage(member, db)).body)
-    expect(onBoth).toContain(DATING_BLOCK_NODES.secondLook)
-    expect(onBoth).toContain(DATING_BLOCK_NODES.myProfile)
+  it("drops the blocks that went on 24 Dec 2026 from a page saved with them, and keeps the rest", async () => {
+    const gone = ["noteDatingNeedsYou", "noteDatingPhone", "noteDatingApps", "noteDatingSecondLook", "noteDatingMyProfile"]
+    const words = { type: "paragraph", content: [{ type: "text", text: "My notes" }] }
+    const body = JSON.stringify({ type: "doc", content: [{ type: DATING_SECTIONS_NODE }, ...gone.map((type) => ({ type })), { type: DATING_LEADS_NODE }, words] })
+    await db.insert(datePages).values({ userId: member.userId, workspaceId: member.workspaceId, body, updatedAt: T0 })
+    const page = (await getDatingPage(member, db)).body
+    expect(blockTypes(page)).toEqual([DATING_SECTIONS_NODE, DATING_LEADS_NODE, "paragraph"])
+    expect(page).toContain("My notes")
   })
 
   it("keeps the page to one member on one site", async () => {
@@ -74,10 +75,10 @@ describe("the Dating dashboard's page", () => {
   })
 
   it("puts the Dashboards block back on a page saved without it", async () => {
-    await saveDatingPageBody(member, JSON.stringify({ type: "doc", content: [{ type: DATING_BLOCK_NODES.phone }] }), db, T0)
+    await saveDatingPageBody(member, JSON.stringify({ type: "doc", content: [{ type: DATING_LEADS_NODE }] }), db, T0)
     const types = blockTypes((await getDatingPage(member, db)).body)
     expect(types.filter((type) => type === DATING_SECTIONS_NODE)).toHaveLength(1)
-    expect(types).toContain(DATING_BLOCK_NODES.phone)
+    expect(types).toContain(DATING_LEADS_NODE)
   })
 
   it("refuses to save a locked page, and saves again once it is unlocked", async () => {

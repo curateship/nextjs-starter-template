@@ -4,7 +4,7 @@ The ⋮ in the Dating dashboard's left header holds these, as tabs of the design
 
 "You once, Rules per app" and "One cap for everything" (Tyler, 23 Dec 2026). What is under You, and the cap, is typed once and used on every app; each app has a set of Rules of its own (`profiles.md`). Until then every setting belonged to one profile.
 
-- **General**: Cover photo (the page's) and **Google Calendar**; then **Add an app**, **Pause everything** or **Resume everything**, and **Lock blocks** at the foot.
+- **General**: **Phone and profile**, which open on the right; **Apps**, each with Pause and Delete (`profiles.md`); Cover photo (the page's) and **Google Calendar**; then **Add an app**, **Pause everything** or **Resume everything**, and **Lock blocks** at the foot.
 - **You**: About you (About me, Example messages, Learn from my last 10 sends, Learned from, Style, Words the AI never uses), Dates (Free evenings, Usual places) and Who you are looking for (Looking for, Dealbreakers, Ages, Furthest away, People I know).
 - **Rules**: AI spend (Monthly cap) at the top, for every app. Then, with two apps, a tab for each, and under it that app's Swiping (Like at, Swipe every day from, Until, And from, Until), Replies (The AI sends replies by itself, Reply after, Reply pace, Suggest a date after, Ask now at) and Limits (Swipes an hour, Swipes a day, Likes a day, Messages an hour, Quiet from, Quiet until). It opens on the app the list is narrowed to, or the one looked at last.
 - **Widgets**: Overview's rows and spots (`dating-dashboard.md`).

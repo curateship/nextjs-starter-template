@@ -114,20 +114,6 @@ export function lastedWords(from: Moment, to: Moment | null, now: Date = new Dat
   return to ? `for ${took}` : `${took} so far`
 }
 
-/**
- * What came while the member was away, such as "Since Tue 9:40 PM: 2 matches,
- * 3 replies, 1 yes to a date." (part 26 of "features/10"). A count of nothing
- * is left out.
- */
-export function newsWords(news: { since: Moment; matches: number; replies: number; dates: number }, now: Date = new Date()): string {
-  const parts = [
-    news.matches ? `${news.matches} ${news.matches === 1 ? "match" : "matches"}` : "",
-    news.replies ? `${news.replies} ${news.replies === 1 ? "reply" : "replies"}` : "",
-    news.dates ? `${news.dates} ${news.dates === 1 ? "yes" : "yeses"} to a date` : "",
-  ].filter(Boolean)
-  return `Since ${lastWeekWords(news.since, now)}: ${parts.join(", ")}.`
-}
-
 /** The button that sets a date's time: it only names the calendar once Google Calendar is connected. */
 export function planDateWords(calendarConnected: boolean): string {
   return calendarConnected ? "Add to calendar" : "Set the time and place"

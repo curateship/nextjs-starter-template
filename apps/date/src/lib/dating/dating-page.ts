@@ -7,7 +7,6 @@ import {
   type WidgetOffer,
 } from "@/lib/admin-dashboard/overview-widgets"
 import { LEAD_TABS, type LeadTab } from "@/lib/dating/leads"
-import type { DatingApp } from "@/lib/dating/options"
 import { withFixedBlock } from "@/lib/notes/fixed-block"
 import type { NoteNode } from "@/lib/notes/note-blocks"
 
@@ -21,49 +20,20 @@ import type { NoteNode } from "@/lib/notes/note-blocks"
  */
 export const DATING_SECTIONS_NODE = "noteDatingSections"
 
-/** Date's own "/" blocks, each a node name kept in the page's document. */
-export const DATING_BLOCK_NODES = {
-  needsYou: "noteDatingNeedsYou",
-  phone: "noteDatingPhone",
-  apps: "noteDatingApps",
-  leads: "noteDatingLeads",
-  secondLook: "noteDatingSecondLook",
-  myProfile: "noteDatingMyProfile",
-} as const
+/** Date's own "/" block, Leads: the statuses with their counts. Its node name is kept in the page's document. */
+export const DATING_LEADS_NODE = "noteDatingLeads"
 
 /**
  * Every block node the page may hold beyond the shell's basic ones. The
  * editor and the server both clean a page with it, so a block missing here
- * is dropped on save.
+ * is dropped from a page kept before it went.
  */
-export function datingPageBlockTypes(): readonly string[] {
-  return [DATING_SECTIONS_NODE, ...Object.values(DATING_BLOCK_NODES)]
-}
+export const DATING_PAGE_BLOCK_TYPES: readonly string[] = [DATING_SECTIONS_NODE, DATING_LEADS_NODE]
 
-/** The apps a block is about, for the ones that are about one app only: Second Look is Facebook Dating's, and My Tinder profile Tinder's. */
-const DATING_BLOCK_APP: Partial<Record<string, DatingApp>> = {
-  [DATING_BLOCK_NODES.secondLook]: "facebook",
-  [DATING_BLOCK_NODES.myProfile]: "tinder",
-}
-
-/** A page nobody has written on: the standard blocks, for the apps set up. */
-export function defaultDatingPage(apps: readonly DatingApp[]): NoteNode {
-  const blocks = [
-    DATING_SECTIONS_NODE,
-    DATING_BLOCK_NODES.needsYou,
-    DATING_BLOCK_NODES.phone,
-    DATING_BLOCK_NODES.apps,
-    DATING_BLOCK_NODES.leads,
-    DATING_BLOCK_NODES.secondLook,
-    DATING_BLOCK_NODES.myProfile,
-  ].filter((type) => blockIsForApps(type, apps))
-  return { type: "doc", content: [...blocks.map((type) => ({ type })), { type: "paragraph" }] }
-}
-
-/** Whether a block has an app to be about: always, for one that is about every app. */
-export function blockIsForApps(type: string, apps: readonly DatingApp[]): boolean {
-  const app = DATING_BLOCK_APP[type]
-  return !app || apps.includes(app)
+/** A page nobody has written on: Dashboards, then Leads. */
+export const DEFAULT_DATING_PAGE: NoteNode = {
+  type: "doc",
+  content: [{ type: DATING_SECTIONS_NODE }, { type: DATING_LEADS_NODE }, { type: "paragraph" }],
 }
 
 /** The page with its one Dashboards block (`withFixedBlock`). */

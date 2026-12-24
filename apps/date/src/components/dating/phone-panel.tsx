@@ -61,7 +61,7 @@ export type PhoneActs = {
 
 /**
  * The phones, in the Dating dashboard's right panel (`?open=phone`), opened
- * from the Phone block on the left page. It was the Phone screen until
+ * from the left panel's ⋮. It was the Phone screen until
  * Tyler's "We dont need 4 seperate pages. Condense them all into the 3 col
  * dashboard" (20 Oct 2026). In the shell's record frame since task
  * "features/07-three-panel-design".

@@ -43,12 +43,14 @@ export const LEAD_OVER_WORDS: Record<LeadOverWhy, string> = {
 /**
  * What a lead waits on the member for: a flag to look at, the AI's question,
  * how a date went ("after"), a date's time once they answered his free
- * evenings ("time"), a draft to send, or a card the member decides because
+ * evenings ("time"), a draft to send, a card the member decides because
  * they met this person on another app and matched or chatted there (part 15 of
- * "facebook/01", "Matched or chatted there means Tyler decides"). The most
- * urgent first, which is the one a joined person's row shows.
+ * "facebook/01", "Matched or chatted there means Tyler decides"), or a card on
+ * Facebook Dating's Second Look, which the AI passed by a few points (Tyler,
+ * 24 Dec 2026: "it can just be a part of the "waiting on you" status"). The
+ * most urgent first, which is the one a joined person's row shows.
  */
-const WAITING_BY_URGENCY = ["flag", "question", "after", "time", "draft", "decide"] as const
+const WAITING_BY_URGENCY = ["flag", "question", "after", "time", "draft", "decide", "second-look"] as const
 export type LeadWaiting = (typeof WAITING_BY_URGENCY)[number]
 
 /** A person on one app. */
@@ -72,6 +74,8 @@ export type LeadHalf = {
   starred: boolean
   /** Later may put it off: it waits on the member and is not flagged as a scam. */
   canPutOff: boolean
+  /** Its card is on Second Look, so it can still be liked there. It stays so while Later puts the lead off. */
+  secondLook: boolean
   /** The AI's draft waiting in the chat, for Send drafts. Empty when there is none, or the chat is over or flagged. */
   draft: string
   /** The chat's last line, empty for a card with no chat. */
@@ -118,6 +122,8 @@ export type LeadCard = {
   source?: CardSource
   /** Met on another app and matched or chatted there: the member likes or passes it. */
   yourCall?: boolean
+  /** On Facebook Dating's Second Look (`onSecondLook`). */
+  secondLook?: boolean
   laterUntil?: Date | null
   starred?: boolean
 }
@@ -240,6 +246,7 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
       overWhy,
       waiting,
       canPutOff: waiting !== null && chat.flagged !== "scam",
+      secondLook: false,
       draft: status === "over" || chat.flagged ? "" : chat.draft,
       laterUntil: putOff(chat.laterUntil, now),
       starred: Boolean(chat.starred || card?.starred),
@@ -256,7 +263,9 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
   }
   for (const card of cards) {
     if (chatted.has(card.id)) continue
-    const decides = Boolean(card.yourCall) && card.swipe === "none" && !putOff(card.laterUntil, now)
+    const laterUntil = putOff(card.laterUntil, now)
+    const secondLook = Boolean(card.secondLook)
+    const waiting: LeadWaiting | null = laterUntil ? null : card.yourCall && card.swipe === "none" ? "decide" : secondLook ? "second-look" : null
     leads.push({
       app: card.app,
       id: card.id,
@@ -270,10 +279,11 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
       swipedBy: card.swipedBy,
       status: cardStatus(card),
       overWhy: null,
-      waiting: decides ? "decide" : null,
-      canPutOff: decides,
+      waiting,
+      canPutOff: waiting !== null,
+      secondLook,
       draft: "",
-      laterUntil: putOff(card.laterUntil, now),
+      laterUntil,
       starred: Boolean(card.starred),
       lastLine: "",
       changedAt: card.swipedAt ?? card.readAt,
@@ -318,7 +328,9 @@ function joinHalves(halves: LeadHalf[], readAt: (half: LeadHalf) => number): Lea
   const newer = halves.reduce((best, half) => (readAt(half) > readAt(best) ? half : best))
   const chat = halves.find((half) => half.matchId) ?? halves[0]
   const furthest = halves.reduce((best, half) => (STATUS_BY_PROGRESS.indexOf(half.status) < STATUS_BY_PROGRESS.indexOf(best.status) ? half : best))
-  const waiting = WAITING_BY_URGENCY.find((need) => halves.some((half) => half.waiting === need)) ?? null
+  // Somebody with a chat on one app does not wait because the AI passed them on the other: the chat says what they need.
+  const chatted = halves.some((half) => half.matchId)
+  const waiting = WAITING_BY_URGENCY.find((need) => halves.some((half) => half.waiting === need) && !(need === "second-look" && chatted)) ?? null
   const withDate = halves.find((half) => half.dateAccepted && half.dateAt) ?? halves.find((half) => half.dateAccepted)
   return {
     app: chat.app,
@@ -337,6 +349,7 @@ function joinHalves(halves: LeadHalf[], readAt: (half: LeadHalf) => number): Lea
     overWhy: furthest.overWhy,
     waiting,
     canPutOff: waiting !== null && halves.every((half) => half.waiting === null || half.canPutOff),
+    secondLook: halves.some((half) => half.secondLook),
     draft: chat.draft,
     laterUntil: waiting ? null : (halves.find((half) => half.laterUntil)?.laterUntil ?? null),
     starred: halves.some((half) => half.starred),
@@ -381,9 +394,15 @@ export function halfToSwipe(lead: LeadListItem): LeadHalf | undefined {
   return leadHalves(lead).find((half) => half.profileId !== null && half.matchId === null && half.swipe === "none" && !(half.source && MATCHED_SOURCES.includes(half.source)))
 }
 
-/** The card the right panel opens: the one still to like or pass, or the newer of the two. */
+/**
+ * The card the right panel opens: the one still to like or pass, the one on
+ * Second Look, or the newer of the two. A lead that waits because of Second
+ * Look opens that card, since its Like is only at that card's foot.
+ */
 export function leadCard(lead: LeadListItem): string | null {
-  return halfToSwipe(lead)?.profileId ?? lead.profileId
+  const onSecondLook = leadHalves(lead).find((half) => half.secondLook)
+  const toSwipe = halfToSwipe(lead)
+  return (lead.waiting === "second-look" ? onSecondLook : (toSwipe ?? onSecondLook))?.profileId ?? lead.profileId
 }
 
 /** The lead an address names, by its own id or either half's card or chat. */
@@ -423,7 +442,7 @@ export const LEAD_SCORE_FLOORS = [50, 60, 70, 80, 90] as const
 /** What the address can hold about the list, every one optional. The defaults stay out. */
 export type LeadView = {
   tab?: Exclude<LeadTab, "all">
-  /** One app's leads: the middle header's tab, and a row of the Apps block. All of them when left out. */
+  /** One app's leads: the middle header's tab. All of them when left out. */
   app?: DatingApp
   q?: string
   group?: LeadGroup

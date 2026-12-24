@@ -25,8 +25,8 @@ import { PairingSteps } from "./phone-panel"
 /**
  * The member's apps on the Dating dashboard (Tyler, 23 Dec 2026, who picked
  * one dashboard for every app): the left panel's title, the middle header's
- * tabs, an app's small mark, the menu a button drops when it has to be told
- * which app, and Add an app.
+ * tabs, the menu a button drops when it has to be told which app, and Add an
+ * app.
  */
 
 /** The left panel header's title: Dating, and the apps set up under it (Tyler, 23 Dec 2026: "\"Dating\" and the apps"). */
@@ -35,16 +35,6 @@ export function DatingTitle({ data }: { data: DatingDashboard }) {
     <span className="grid min-w-0 px-1 leading-tight">
       <span className="truncate text-[0.891rem] font-medium">Dating</span>
       <span className="truncate text-xs text-muted-foreground">{appNames(data.apps.map((item) => item.app)) || "No app yet"}</span>
-    </span>
-  )
-}
-
-/** An app's letter, small and grey, where its name has no room. No box around it: at the left panel's narrowest that cut "Your call" short. */
-export function AppMark({ app }: { app: DatingApp }) {
-  return (
-    <span className="shrink-0 text-center text-[0.625rem] leading-none font-medium text-muted-foreground">
-      <span aria-hidden>{DATING_APP_WORDS[app].letter}</span>
-      <span className="sr-only">{DATING_APP_WORDS[app].name}</span>
     </span>
   )
 }

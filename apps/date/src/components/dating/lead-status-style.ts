@@ -32,25 +32,21 @@ export const LEAD_PILL: Record<LeadStatus, string> = {
   over: "text-muted-foreground",
 }
 
-/**
- * What the lead needs from the member, as the mock's "Needs" column has it,
- * or null. `short` is the same need in a word or two, for the Needs you block:
- * the left panel opens too narrow for the full words, where "Reply yourself"
- * and "Review draft" were both cut to "Re…".
- */
-export function needsWords(lead: LeadListItem): { words: string; short: string; urgent: boolean } | null {
-  if (lead.waiting === "draft") return { words: "Review draft", short: "Draft", urgent: false }
-  if (lead.waiting === "flag") return { words: "Reply yourself", short: "Reply", urgent: true }
-  if (lead.waiting === "question") return { words: "Answer the AI", short: "Answer", urgent: true }
-  if (lead.waiting === "after") return { words: "How did it go?", short: "Date?", urgent: true }
-  if (lead.waiting === "time") return { words: "Set the time", short: "Set time", urgent: true }
+/** What the lead needs from the member, as the mock's "Needs" column has it, or null. */
+export function needsWords(lead: LeadListItem): { words: string; urgent: boolean } | null {
+  if (lead.waiting === "draft") return { words: "Review draft", urgent: false }
+  if (lead.waiting === "flag") return { words: "Reply yourself", urgent: true }
+  if (lead.waiting === "question") return { words: "Answer the AI", urgent: true }
+  if (lead.waiting === "after") return { words: "How did it go?", urgent: true }
+  if (lead.waiting === "time") return { words: "Set the time", urgent: true }
   // Met on another app and matched or chatted there: Like or Pass is the member's (part 15 of "facebook/01").
-  if (lead.waiting === "decide") return { words: "Your call", short: "Your call", urgent: true }
+  if (lead.waiting === "decide") return { words: "Your call", urgent: true }
+  // Passed by the AI by a few points, on Facebook Dating. Nothing is liked until the member clicks Like.
+  if (lead.waiting === "second-look") return { words: "Second look", urgent: false }
   if (lead.status === "date" && lead.dateAt) {
     // "Date Tue 7:00 PM", short enough for the column; the right panel has the full day.
-    const words = dateDayWords(lead.dateAt)
-    return { words, short: words, urgent: false }
+    return { words: dateDayWords(lead.dateAt), urgent: false }
   }
-  if (lead.status === "date") return { words: "Set the time", short: "Set time", urgent: false }
+  if (lead.status === "date") return { words: "Set the time", urgent: false }
   return null
 }

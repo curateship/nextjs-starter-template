@@ -1,7 +1,7 @@
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import {
-  datingPageBlockTypes,
-  defaultDatingPage,
+  DATING_PAGE_BLOCK_TYPES,
+  DEFAULT_DATING_PAGE,
   readDatingWidgetLayout,
   readSectionList,
   withDatingSectionsBlock,
@@ -10,7 +10,6 @@ import {
 import { PAGE_MAX_LENGTH, storedPageBody, type StoredPage } from "@/lib/notes/page-body"
 import { readCoverImages } from "@/lib/notes/page-cover"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import { listAccounts } from "@/server/dating/accounts"
 import { memberIsOwner, type DatingMember } from "@/server/dating/members"
 import { datePages } from "@/server/dating/schema"
 
@@ -30,7 +29,7 @@ const EMPTY_PAGE = JSON.stringify({ type: "doc", content: [{ type: "paragraph" }
 
 /** A page's words cleaned to what it may hold, its Dashboards block kept. */
 function cleanPage(text: string) {
-  const stored = storedPageBody(text, datingPageBlockTypes()) || EMPTY_PAGE
+  const stored = storedPageBody(text, DATING_PAGE_BLOCK_TYPES) || EMPTY_PAGE
   return JSON.stringify(withDatingSectionsBlock(JSON.parse(stored)))
 }
 
@@ -41,8 +40,8 @@ async function readRow(member: DatingMember, db: CustomShellDb) {
 
 export async function getDatingPage(member: DatingMember, db: CustomShellDb = defaultDb): Promise<StoredPage> {
   const row = await readRow(member, db)
-  // Only a page never saved starts with the standard blocks, for the apps set up now.
-  const body = row?.body ? cleanPage(row.body) : JSON.stringify(defaultDatingPage((await listAccounts(member, db)).map((account) => account.app)))
+  // Only a page never saved starts with the standard blocks.
+  const body = row?.body ? cleanPage(row.body) : JSON.stringify(DEFAULT_DATING_PAGE)
   return {
     body,
     locked: row?.locked ?? false,

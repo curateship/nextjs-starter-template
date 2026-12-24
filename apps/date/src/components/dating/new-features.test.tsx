@@ -222,6 +222,7 @@ function lead(over: Partial<LeadListItem>): LeadListItem {
     laterUntil: null,
     starred: false,
     canPutOff: true,
+    secondLook: false,
     draft: "",
     ...over,
   }

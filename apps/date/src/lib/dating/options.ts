@@ -327,10 +327,10 @@ export const GOOGLE_RETURNS = Object.keys(GOOGLE_RETURN_WORDS) as GoogleReturn[]
  */
 export const DATING_APPS = ["tinder", "hinge", "facebook"] as const
 export type DatingApp = (typeof DATING_APPS)[number]
-export const DATING_APP_WORDS: Record<DatingApp, { name: string; letter: string; ready: boolean }> = {
-  tinder: { name: "Tinder", letter: "T", ready: true },
-  hinge: { name: "Hinge", letter: "H", ready: false },
-  facebook: { name: "Facebook Dating", letter: "F", ready: true },
+export const DATING_APP_WORDS: Record<DatingApp, { name: string; ready: boolean }> = {
+  tinder: { name: "Tinder", ready: true },
+  hinge: { name: "Hinge", ready: false },
+  facebook: { name: "Facebook Dating", ready: true },
 }
 
 /**
@@ -346,7 +346,7 @@ export const LIKE_COMMENT_OVER = 10
 /** This many mutual friends or more on a card means the AI passes, like People I know ("Pass at 3 or more"). */
 export const MUTUAL_FRIENDS_PASS = 3
 
-/** Second Look lists cards the AI passed this many points or fewer under the like line ("You decide"). */
+/** Second Look holds cards the AI passed this many points or fewer under the like line ("You decide"). */
 export const SECOND_LOOK_POINTS = 5
 
 /** Where a card came from: the cards in front, Facebook's Likes you list, Facebook's weekly surprise match, or the profile opened from a chat. */
@@ -404,7 +404,7 @@ export function pausedWords(paused: PauseOf, until = ""): string {
 export function pausedRefusal(paused: PauseOf): string {
   return paused === "everything"
     ? `${pausedWords(paused)} Click Resume everything in the Dating settings first.`
-    : `${pausedWords(paused)} Click Resume on its row in the Apps block first.`
+    : `${pausedWords(paused)} Click Resume on its row in the Dating settings first.`
 }
 
 /** An app the member has not set up, or no longer has. */

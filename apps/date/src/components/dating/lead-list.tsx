@@ -618,6 +618,7 @@ function secondLine(lead: LeadListItem): string {
   if (lead.status === "date") return lead.datePlace || lead.lastLine || "Said yes to a date"
   if (lead.matchId) return lead.lastLine || (lead.source === "weekly" ? "Weekly surprise match" : "No messages yet")
   if (lead.waiting === "decide") return "Met on another app"
+  if (lead.waiting === "second-look") return "Passed by the AI, just under your line"
   if (lead.status === "new") return lead.source === "likes_you" ? "Liked you first" : "Not swiped yet"
   return `Read ${whenWords(lead.changedAt)}`
 }

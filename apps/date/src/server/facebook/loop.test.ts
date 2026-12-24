@@ -25,7 +25,7 @@ import type { DatingSettings } from "@/lib/dating/settings"
 import { addApp, setAppPaused, type DatingAccount } from "@/server/dating/accounts"
 import { decideSwipe, draftReply, readChatNotes, scoreCard, type AiAsk } from "@/server/dating/ai"
 import { compareApps } from "@/server/dating/compare"
-import { loadDashboard, secondLookList } from "@/server/dating/dashboard"
+import { loadDashboard, secondLookCards } from "@/server/dating/dashboard"
 import { addSamplesToApps } from "@/server/dating/samples"
 import { dateAccounts } from "@/server/dating/schema"
 import { runDatingPass, startLoop } from "@/server/dating/worker"
@@ -429,10 +429,19 @@ describe("Facebook Dating in the loop", () => {
       for (const name of ["Ruth", "Noor"]) {
         expect(cards.find((card) => card.name === name)).toMatchObject({ seenOnOutcome: "chatted", seenOnAccountId: tinder.id, seenOnProfileId: onTinder.find((card) => card.name === name)?.id })
       }
-      expect((await secondLookList(facebook.id, 70, db, clock)).map((card) => card.name)).toEqual(["Lena"])
+      expect((await secondLookCards(facebook.id, 70, db, clock)).map((card) => card.name)).toEqual(["Lena"])
+      const lena = async () => (await loadDashboard({ userId, workspaceId }, db, clock)).leads.filter((lead) => lead.name === "Lena")
+      expect(await lena()).toMatchObject([{ status: "passed", waiting: "second-look", secondLook: true }])
+      // Read before 300 newer cards, she waits all the same, once.
+      const [kept] = cards.filter((card) => card.name === "Lena")
+      const newer = Array.from({ length: 300 }, (_, at) => ({ ...kept, id: `newer-${at}`, name: `Newer ${at}`, aiScore: 10, readAt: new Date(kept.readAt.getTime() + 86_400_000) }))
+      await db.insert(dateProfiles).values(newer)
+      expect(await lena()).toMatchObject([{ waiting: "second-look" }])
+      await db.delete(dateProfiles).where(eq(dateProfiles.aiScore, 10))
       // A near miss that a rule passes, here 3 mutual friends, is never offered.
       await db.update(dateProfiles).set({ aiFlags: ["mutual_friends"] }).where(eq(dateProfiles.name, "Lena"))
-      expect(await secondLookList(facebook.id, 70, db, clock)).toEqual([])
+      expect(await secondLookCards(facebook.id, 70, db, clock)).toEqual([])
+      expect(await lena()).toMatchObject([{ waiting: null, secondLook: false }])
       const dashboard = await loadDashboard({ userId, workspaceId }, db, clock)
       expect(dashboard.leads.find((lead) => lead.name === "Noor" && lead.apps.includes("facebook"))?.waiting).toBe("decide")
       expect(dashboard.leads.find((lead) => lead.name === "Rosa")?.waiting).toBe("flag")

@@ -238,6 +238,7 @@ const vera: LeadListItem = {
   laterUntil: null,
   starred: false,
   canPutOff: true,
+  secondLook: false,
   draft: "",
 }
 
@@ -263,6 +264,24 @@ function leadPanel(over: Partial<React.ComponentProps<typeof LeadPanel>> = {}) {
     />
   )
 }
+
+describe("a Second Look card's foot", () => {
+  const lena: LeadListItem = { ...vera, app: "facebook", apps: ["facebook"], name: "Lena", matchId: null, profileId: "m1", status: "passed", waiting: "second-look", secondLook: true }
+  const like = () => [...host.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Like")
+
+  it("likes them on Facebook's Second Look", async () => {
+    const likeFromSecondLook = vi.fn()
+    await mount(leadPanel({ lead: lena, secondLook: true, actions: { likeFromSecondLook } as unknown as LeadActions }))
+    expect(host.textContent).toContain("Passed by the AI, score -")
+    await click(like() as HTMLElement)
+    expect(likeFromSecondLook).toHaveBeenCalled()
+  })
+
+  it("is gone once the card is off Second Look", async () => {
+    await mount(leadPanel({ lead: { ...lena, waiting: null, secondLook: false } }))
+    expect(like()).toBeUndefined()
+  })
+})
 
 describe("the lead's header", () => {
   it("says the status before the app in a narrow panel, where a long app name would cut it off, and keeps a month's capital", async () => {

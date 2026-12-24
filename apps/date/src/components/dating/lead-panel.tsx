@@ -191,7 +191,7 @@ export function LeadPanel({
   // Inside a sentence, so "yesterday"; a month keeps its capital.
   const line = `${profile ? "read" : "matched"} ${whenWords(profile ? profile.readAt : lead.changedAt).replace("Yesterday", "yesterday")}`
   // Beside a chat, which has its reply box there, the foot is the other tabs' and names its app.
-  const footer = (swipeable || (secondLook && !match)) && !(match && shownTab === "chat")
+  const footer = (swipeable || secondLook) && !(match && shownTab === "chat")
   const chats = lead.halves.filter((half) => half.matchId)
   return (
     <div className="@container/lead relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
@@ -313,7 +313,7 @@ export function LeadPanel({
                   {lead.sample
                     ? SAMPLE_LINE
                     : !swipeable
-                      ? `Passed by the AI, score ${profile?.score ?? "-"}`
+                      ? `Passed by the AI${lead.halves.length && profile ? ` on ${DATING_APP_WORDS[profile.app].name}` : ""}, score ${profile?.score ?? "-"}`
                       : lead.halves.length && profile
                         ? `Not swiped on ${DATING_APP_WORDS[profile.app].name}`
                         : LEAD_STATUS_WORDS[lead.status]}
@@ -329,8 +329,8 @@ export function LeadPanel({
                   </Button>
                 </>
               ) : (
-                <Button type="button" size="sm" disabled={busy === `second-look:${lead.id}`} onClick={actions.likeFromSecondLook}>
-                  {busy === `second-look:${lead.id}` ? <Loader2Icon className="animate-spin" /> : <HeartIcon />} Like
+                <Button type="button" size="sm" disabled={busy === `second-look:${profile?.id}`} onClick={actions.likeFromSecondLook}>
+                  {busy === `second-look:${profile?.id}` ? <Loader2Icon className="animate-spin" /> : <HeartIcon />} Like
                 </Button>
               )}
             </div>

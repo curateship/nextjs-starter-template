@@ -21,7 +21,7 @@ import { setDatePlan } from "./chats"
 import { confirmDueAt, setDateOutcome } from "./dates"
 import { loadDashboard, loadMatchDetail, scoreBands } from "./dashboard"
 import { DAY, datingTest, draft, HOUR, MINUTE, NO_NOTES, T0 } from "./fixtures/dating-test"
-import { lookedNow, putLeadOff, starLead } from "./lead-marks"
+import { putLeadOff, starLead } from "./lead-marks"
 import { sendTickedDrafts } from "./send"
 import { saveDatingYou } from "./settings"
 import { dropLearnedMessage, learnedMessages } from "./voice"
@@ -369,15 +369,5 @@ describe("dates, drafts and lead marks", () => {
     expect((await lead(id)).starred).toBe(true)
     await starLead(t.account, records, false, t.db, t.clock)
     expect((await lead(id)).starred).toBe(false)
-  })
-
-  it("part 26, says what came while the member was away, once", async () => {
-    expect(await lookedNow(t.account, t.db, T0)).toEqual({ away: false, news: null })
-    const later = new Date(T0.getTime() + HOUR)
-    t.clock = new Date(T0.getTime() + 40 * MINUTE)
-    await t.chat([["in", "Hey"]], { matchedAt: t.clock })
-    expect(await lookedNow(t.account, t.db, later)).toEqual({ away: true, news: { since: T0, matches: 1, replies: 1, dates: 0 } })
-    expect(await lookedNow(t.account, t.db, new Date(later.getTime() + 5 * MINUTE))).toEqual({ away: false, news: null })
-    expect(await lookedNow(t.account, t.db, new Date(later.getTime() + 2 * HOUR))).toEqual({ away: true, news: null })
   })
 })
