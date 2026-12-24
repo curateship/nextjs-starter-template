@@ -302,7 +302,7 @@ delete").
     was last saved. While an export runs it reads "Exporting".
   - **Make a thumbnail** (video), which opens the Thumbnail editor with this
     video as its For video. In the editor the last edit is saved first.
-  - **Another language** (video), which opens Tools → Another language in
+  - **Another language** (video), which opens Tools → Languages in
     the editor, as the Tools panel's tile does (a window on a phone). From
     the Content tab or the Editors block it opens the editor on it
     (`?panel=translate`), since it works on the open timeline. It belongs to

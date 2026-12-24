@@ -12,11 +12,11 @@ Opus 5. Each one needs its own provider's key in Settings → AI.
 | Polish selected text | Carousel editor, the header's ⋮ | Carousel text help (`carousel_text_help`) |
 | Check a script | Video editor → Sounds → Voices → + → Read a script with AI → Check it | Script check (`script_check`) |
 
-- **Where the choice is made:** the "Who rewrites it" dropdown in the Another
-  language window. It is saved the moment it is picked, in
+- **Where the choice is made:** the "Who rewrites it" dropdown in the
+  Languages tool. It is saved the moment it is picked, in
   `video_settings.ai_defaults.writer`, and every tool above uses it from then on.
 - **The carousel and the script check have no dropdown:** they use whatever
-  was last picked in Another language. Before Claude was added the carousel
+  was last picked in Languages. Before Claude was added the carousel
   always used Gemini. The Read a script with AI window names the writer in its price line.
 - **Hook is gone:** the tool that rewrote the opening line three ways was
   removed on 5 Nov 2026 (Tyler: "Remove the rewrite opening in 3 ways ai
@@ -83,6 +83,6 @@ provider and model beside it. The prices come from `src/lib/ai/ai-models.ts`.
   writer. Usage rows from before that date still say 2.5 and are priced at its
   old rate.
 - **A refused request** costs nothing and is recorded as a failed row.
-- **Before the press:** Another language says what the chosen writer will
+- **Before the press:** Languages says what the chosen writer will
   cost, under the panel's heading, and it changes when another is picked
   ([price-before-you-press.md](price-before-you-press.md)).

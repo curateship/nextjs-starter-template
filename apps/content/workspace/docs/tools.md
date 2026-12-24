@@ -209,7 +209,9 @@ Both draw `TrackerProjects`, so a change to one is a change to both.
 
 `?tool=yt-channel&project=<id>`, or `project=none` for No project. The
 header starts with an arrow, "Back to projects", which goes back to the
-table with this project picked, then the project's name. The list had a
+table with this project picked, then two tabs, **Channels** and **New videos**
+([below](#new-videos)). The project's name was between them until Tyler, 24 Dec
+2026: "remove label". The list had a
 project dropdown until 2 Dec 2026; the Projects table took its place. The
 rest of this section is that list: a row per saved tally, with its long videos, Shorts, money
 and last run, and the long and Shorts views on a wide middle. Each channel's
@@ -294,6 +296,64 @@ it on the right, a double click opens it (`one-click-two-clicks.md`).
   without a YouTube key (`src/server/content-app/channel-tracker/sample.ts`).
   It has two runs a week apart and CPMs of $4 and $0.05. It never runs again,
   and once deleted it stays deleted.
+
+## New videos
+
+Tyler, 24 Dec 2026: "Add 2 tabs here first one is "Channels" sencond is "New
+videos" new videos is a tab that list newest videos from all channels", "Add a
+function here to get all newest videos for all channels" and "Add a setting
+here to automatically get newest videos for all channels at a certain time each
+day". The two "here"s without a picture were read as this same page.
+
+A project's channels page has two tabs: **Channels**, the list above, and **New
+videos** (`&feed=new`). Under a 672px header they are one dropdown, as a
+tally's tabs are. Only YT Channel Tracker has them.
+
+- **The list** is every video of the project's saved channels, newest first,
+  long videos, Shorts and streams together, as a grid or a list. Each one says
+  its channel. The sample's made-up videos and a channel not saved yet are left
+  out. It shows 60, and Load more adds 60 up to 1,200. Search is by title.
+- **One click** shows a video on the right, with its player, its numbers, Open
+  on YouTube and Open tally. The first one opens by itself.
+- **A video read without a key** may only have a rough date ("About Mar 2021"),
+  and is placed by it.
+- **Get new videos,** in the ⋮ on both tabs, asks for every channel in the
+  project at once and returns. The worker reads them in the background, 3 a
+  pass with the key, or without one two at a time as any read without a key is.
+  The menu stays open and its row counts down, "Reading 5 channels…", and each list reads again as a
+  channel finishes. It is the same read as Run again's Get new videos: it stops
+  at the first video the tally has, and older videos keep their last numbers.
+- **New videos every day,** the row above it in the ⋮, switches on a read each day and holds its time, on
+  the clock of the browser it was set in. The switch and the time save as they
+  change. Each project has its own, and so does No project. If the server was
+  off at that time, it reads once when it is back. On the night the clocks go
+  forward, a time that night skips runs an hour early. The weekly run goes on as
+  before.
+- **Neither waits for `VIRAL_WATCH_ENABLED`,** which holds back reads nobody
+  asked for. Somebody asked for these. The read with the key still leaves the
+  1,000 units kept for searches, and goes without the key below that.
+- **A channel that cannot be read** never holds up the rest. Once the others
+  are done, a line under the header names it, and its tally says why.
+
+`src/server/content-app/channel-tracker/new-videos.ts` marks the channels
+(`new_videos_wanted_at`) and keeps the daily times
+(`content_channel_daily_reads`). `wantedNewVideosTick` in `tallies.ts` reads
+them. The ticker job is `content-channel-tracker-new-videos`.
+
+Both were buttons in the header at first. Tyler, the same day: "get new video
+button should be in the 3 dotted dropdown". The ⋮ also holds Select on Channels,
+and has no tabs (Tyler: "we dont need tabs in the 3 dotted dropdown").
+
+## Watch in a popup
+
+Tyler, 24 Dec 2026, of a video's card: "Add an icon here on hover over that
+opens the video in a popup modal". The play icon at the top right of the
+picture shows while the card is pointed at or reached with the keyboard, and
+always on a touch screen. It plays the video over the darkened page, upright
+for a Short, with nothing around the player (Tyler: "it should just only show
+the youtube player"). A click beside it or Escape closes it. It leaves the video on the right as it was. In the list layout
+the same icon is at the end of the row. A tally's Videos and a project's New
+videos both have it (`video-player.tsx`, `video-card.tsx`).
 
 ## Pins
 
@@ -582,8 +642,8 @@ worker. It is not behind `VIRAL_WATCH_ENABLED`: a pasted channel or Run again
 reads whether or not background reads are on.
 
 - **Waiting for the worker.** Pasting a channel or pressing Run again answers
-  at once and sets `read_wanted_at`. The tally says "Reading the channel
-  without a YouTube key" in the middle, Run again says "Running…", and the
+  at once and sets `read_wanted_at`. The tally says "Reading the channel"
+  in the middle, Run again says "Running…", and the
   list says "Reading now". The open tally asks again every 3 seconds until
   the read is in. The worker goes round every 15 seconds, so a read starts
   within 15 seconds and takes from a few seconds to a minute.
@@ -914,7 +974,8 @@ presses Refresh everything. A tally being read is claimed first, so two
 ticks never read it twice. A tally whose read
 would dip into the 1,000 units kept for searches somebody presses, or that
 has no key to read with, reads without one instead. It runs only with
-`VIRAL_WATCH_ENABLED=1`, like every background YouTube read in the app. A run
+`VIRAL_WATCH_ENABLED=1`, like every background YouTube read nobody asked for; a
+project's [daily read](#new-videos) is asked for, so it runs without. A run
 that fails is tried again half an hour later.
 
 ## Research and the tracker
@@ -958,4 +1019,6 @@ them; `detail` is `exact`, `waiting` to be read in full, `rough`, `month`
 when the finder placed it, or `skipped` when YouTube would not show it) and
 `content_channel_sample_made`. `0317` adds `pinned_at` and `notes` to each tally
 and `content_channel_tally_pins`, applied locally and owed live with the deploy
-that ships Pins and Notes.
+that ships Pins and Notes. `0321` adds `new_videos_wanted_at` to each tally and
+`content_channel_daily_reads`. It is applied locally as the dev server starts,
+and owed live with the deploy that ships New videos.

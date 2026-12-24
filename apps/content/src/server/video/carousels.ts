@@ -15,9 +15,9 @@ import {
 import { relayoutSlides } from "@/lib/video/carousel-layout"
 import { applyCarouselLook, captionWithFooter, readCarouselLook } from "@/lib/video/carousel-look"
 import { CAROUSEL_PROJECT_NOT_FOUND_MESSAGE } from "@/lib/video/carousel-projects"
-import { type VideoSort, type VideoStatus } from "@/lib/video/project-videos"
+import { type PieceGroupCounts, type VideoSort, type VideoStatus } from "@/lib/video/project-videos"
 import { REFUSED_COPY_SUFFIX } from "@/lib/video/projects"
-import { carouselStatusSql, statusRank } from "@/server/content-app/draft-status"
+import { carouselStatusSql, pieceGroupCounts, pieceGroupSql, statusRank } from "@/server/content-app/draft-status"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { serializeMedia } from "@/server/media/library"
@@ -74,6 +74,8 @@ export type CarouselListResponse = {
   page: number
   page_size: number
   total_pages: number
+  /** How many are in each group, when the list is asked for in the tab's order. */
+  group_counts?: PieceGroupCounts
 }
 
 export function cleanCarouselName(value: string) {
@@ -244,7 +246,7 @@ export async function listProjectCarousels({
   ]
   if (status) filters.push(sql`(${carouselStatusSql()}) = ${status}`)
   const where = and(...filters)
-  const [rows, [totals]] = await Promise.all([
+  const [rows, [totals], groups] = await Promise.all([
     database
       .select({ ...getTableColumns(videoCarousels), status: carouselStatusSql() })
       .from(videoCarousels)
@@ -253,6 +255,14 @@ export async function listProjectCarousels({
       .limit(safePageSize)
       .offset((safePage - 1) * safePageSize),
     database.select({ total: count() }).from(videoCarousels).where(where),
+    // How many are under each of the tab's headings, on every page of the list (Misc 10).
+    draftsFirst
+      ? database
+          .select({ group: pieceGroupSql(videoCarousels.pinnedAt, carouselStatusSql()), total: sql<number>`count(*)::int` })
+          .from(videoCarousels)
+          .where(where)
+          .groupBy(sql`1`)
+      : null,
   ])
   const total = totals?.total ?? 0
   return {
@@ -261,6 +271,7 @@ export async function listProjectCarousels({
     page: safePage,
     page_size: safePageSize,
     total_pages: Math.max(1, Math.ceil(total / safePageSize)),
+    ...(groups ? { group_counts: pieceGroupCounts(groups) } : {}),
   }
 }
 

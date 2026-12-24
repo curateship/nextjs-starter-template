@@ -23,11 +23,19 @@ Description ([draft-panel.md](draft-panel.md)). They are still typed only in
 Tools.
 
 - **The layout** follows Tyler's picture of 20 Dec 2026 ("revamp discription
-  tool ui"), top to bottom: Write with AI in the heading, then one outlined
-  box, then a small line saying it saves as you type and what Insert does.
-  The box holds the words, their count ("74 / 5,000"), and a bar with the
-  Template dropdown on the left and Insert and Copy on the right. In a narrow
-  panel the bar wraps onto more rows.
+  tool ui"), top to bottom: the heading, Write with AI, then one outlined
+  box, then a small line saying it saves as you type and what the clock does.
+  The box holds the words and their count ("74 / 5,000").
+- **Template, Insert and Copy are icons at the heading's right end.** They were
+  a bar at the box's foot until 24 Dec 2026, which a long description pushed
+  out of sight (Tyler: "Move all these here", with an arrow to the heading's top
+  right). With their words the three do not fit beside "Description", so
+  each is an icon named on hover, as Subtitles' are. Insert keeps its time
+  beside the clock once there is room, and the template icon has a dot while
+  one is picked. At the panel's narrowest they are a size smaller and
+  "Description" gives way to them.
+- **Write with AI has a row of its own under the heading,** at every width,
+  since the icons have its old place.
 - **The words** are typed in that box, which grows with them, so only the panel
   scrolls, saved 700ms after the last letter, when the box is
   left, and when the panel shuts. The words are kept per video in
@@ -57,7 +65,7 @@ Tools.
 
 ## Insert time at the cursor
 
-The box's bar has a button named after the playhead's time, such as "Insert 2:15".
+The clock in the heading is named after the playhead's time, such as "Insert 2:15".
 It puts "2:15" where the cursor is and leaves the cursor after it.
 
 ## Templates
@@ -77,7 +85,7 @@ Timestamps section, since timestamps are typed.
   back to the Description shows the same template and its Write with AI, and
   never asks to replace the words just to get them back
   ([coming-back.md](coming-back.md)).
-- **Write with AI,** in the heading with its price on the line under it, fills
+- **Write with AI,** under the heading with its price on the line below it, fills
   each "[Name]" line still in the words from what is said in the video. It
   shows while the picked template has an "AI writes it" section, and what is
   typed while it writes is kept. Tyler: "Write with AI

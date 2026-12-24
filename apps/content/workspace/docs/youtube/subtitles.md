@@ -17,7 +17,7 @@ From the Archive item the upload was made from
    language is the item's own; a video never given one is taken to be in
    English (`ORIGINAL_LANGUAGE`). That language is also the one Studio is
    told is the video's own, whether or not it has subtitles.
-2. **One track for each language copy** made with Another language
+2. **One track for each language copy** made with Languages
    ([another-language.md](../another-language.md)). A copy is its own Archive
    item with the same group key, its subtitles in its own language. In the
    order the copies were made; a language made twice sends the newest copy.

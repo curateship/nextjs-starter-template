@@ -46,7 +46,7 @@ One line per part, in this order:
   0:00 to 1:02".
 - **Moving clips**, one line per video model, the same way: "Video clip at
   0:12 made by AI (Omni Flash)".
-- **A translation** read aloud by Another language: "Translated into another
+- **A translation** read aloud by Languages: "Translated into another
   language by AI".
 
 Models are named the way the app names them everywhere else (Nano Banana,
@@ -78,7 +78,7 @@ Each clip is matched in one of two ways:
 - **By its recipe.** A clip the AI made remembers how
   (`regenerate-a-scene.md`): a first frame or a brief's picture, a shot or a
   picture made to move, a voice line read with AI, written by Hook in an older
-  project, or made by Another language or a brief.
+  project, or made by Languages or a brief.
 - **By its file, when it has no recipe.** A first frame or shot dragged in
   from Media, a voiceover laid again from the Voices panel, or anything laid
   down before 20 Oct 2026 carries no recipe. Its file is looked up in the

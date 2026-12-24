@@ -404,6 +404,12 @@ export const appServerOptions: AppServerOptions = {
         name: "content-channel-tracker-weekly",
         tick: () => import("@/server/content-app/channel-tracker/tallies").then((tallies) => tallies.weeklyTallyTick()),
       },
+      // Reads the new videos of every channel in a project, asked for with Get new videos or at the time picked for
+      // each day. Not behind VIRAL_WATCH_ENABLED: somebody asked for these (`workspace/docs/tools.md`).
+      {
+        name: "content-channel-tracker-new-videos",
+        tick: () => import("@/server/content-app/channel-tracker/new-videos").then((news) => news.newVideosTick()),
+      },
       // Reads YT Channel Tracker tallies without a YouTube key, through yt-dlp: the quick read, then the newest
       // 200 videos one a pass (`workspace/docs/tools.md`). Not behind VIRAL_WATCH_ENABLED: these are pressed.
       {

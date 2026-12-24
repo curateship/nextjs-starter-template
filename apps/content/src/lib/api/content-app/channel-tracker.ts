@@ -21,11 +21,21 @@ import {
   type TallyRun,
   type TallyView,
 } from "@/server/content-app/channel-tracker/tallies"
+import {
+  getNewVideosOfProject,
+  listNewVideos,
+  newVideosState,
+  setDailyNewVideos,
+  type NewVideo,
+  type NewVideosPage,
+  type NewVideosState,
+} from "@/server/content-app/channel-tracker/new-videos"
+import { NEW_VIDEOS_MOST } from "@/lib/content-app/channel-tracker/new-videos"
 import { VIRAL_PROJECT_NOTES_MAX } from "@/lib/viral/viral"
 import { adminGet, adminPost } from "@/server/guards"
 import { getTallyRatingMode, saveTallyRatingMode } from "@/server/viral/settings"
 
-export type { TallyListRow, TallyRun, TallyView }
+export type { NewVideo, NewVideosPage, NewVideosState, TallyListRow, TallyRun, TallyView }
 
 /**
  * YT Channel Tracker's doors (`workspace/docs/tools.md`). Each one is the
@@ -144,6 +154,49 @@ const againFn = createServerFn({ method: "POST" })
 /** Run again: the channel's new videos only (`newOnly`), or every video read again. */
 export function runAgain(id: string, { newOnly }: { newOnly: boolean }) {
   return againFn({ data: { id, newOnly } })
+}
+
+/** A project's channels, or with null the ones filed under none. */
+const PROJECT = z.object({ projectId: ID.nullable() })
+
+const newStateFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(PROJECT)
+  .handler(async ({ context, data }): Promise<NewVideosState> => newVideosState(context.user.id, data.projectId))
+
+/** How many of the project's channels are still being read, and its time each day. */
+export function loadNewVideosState(projectId: string | null) {
+  return newStateFn({ data: { projectId } })
+}
+
+const newListFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(PROJECT.extend({ q: z.string().max(200), limit: z.number().int().min(1).max(NEW_VIDEOS_MOST) }))
+  .handler(async ({ context, data }): Promise<NewVideosPage> => listNewVideos(context.user.id, data.projectId, data))
+
+/** The newest videos of every channel in the project, as many as asked for. */
+export function loadNewVideos(projectId: string | null, page: { q: string; limit: number }) {
+  return newListFn({ data: { projectId, ...page } })
+}
+
+const newNowFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(PROJECT)
+  .handler(async ({ context, data }): Promise<NewVideosState> => getNewVideosOfProject(context.user.id, data.projectId))
+
+/** Asks for the new videos of every channel in the project. They are read in the background. */
+export function getAllNewVideos(projectId: string | null) {
+  return newNowFn({ data: { projectId } })
+}
+
+const dailyFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(PROJECT.extend({ daily: z.object({ minuteOfDay: z.number().int().min(0).max(1439), timeZone: z.string().min(1).max(64) }).nullable() }))
+  .handler(async ({ context, data }): Promise<NewVideosState> => setDailyNewVideos(context.user.id, data.projectId, data.daily))
+
+/** The time each day the project's channels get their new videos, or null for none. */
+export function saveDailyNewVideos(projectId: string | null, daily: { minuteOfDay: number; timeZone: string } | null) {
+  return dailyFn({ data: { projectId, daily } })
 }
 
 const deleteFn = createServerFn({ method: "POST" })

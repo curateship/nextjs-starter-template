@@ -9,7 +9,7 @@ under the TikTok caption or the Reels like button.
 - **Pick a platform** in the caption look's "Keep clear of", on Settings,
   Captions or in Tools → Captions ([caption-look.md](caption-look.md)).
 - **New captions land inside that platform's box** when the Captions, Voice or
-  Another language tool writes them, or a voiceover or Brief to video scene
+  Languages tool writes them, or a voiceover or Brief to video scene
   lays them. Tyler chose on 21 Oct 2026 that captions move when they are
   written, not at each export.
 - **Captions already on a project stay where they are.** Picking another

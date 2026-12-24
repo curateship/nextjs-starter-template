@@ -1,6 +1,6 @@
-import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm"
+import { and, eq, inArray, or, sql, type SQL, type SQLWrapper } from "drizzle-orm"
 
-import type { VideoStatus } from "@/lib/video/project-videos"
+import type { PieceGroup, PieceGroupCounts, VideoStatus } from "@/lib/video/project-videos"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { promoArchiveItems } from "@/server/archive/schema"
 import { videoCarousels, videoProjectVideos, videoRenderJobs } from "@/server/video/schema"
@@ -61,6 +61,16 @@ export const carouselStatusSql = () => statusSql("carousel_id", '"video_carousel
  */
 export function statusRank(status: SQL): SQL {
   return sql`case (${status}) when 'draft' then 0 when 'exported' then 1 when 'posted' then 2 else 3 end`
+}
+
+/** A row's group in a list ordered by `statusRank`: pinned ones sit above every status, whatever theirs is. */
+export function pieceGroupSql(pinnedAt: SQLWrapper, status: SQL): SQL<PieceGroup> {
+  return sql<PieceGroup>`(case when ${pinnedAt} is not null then 'pinned' else (${status}) end)`
+}
+
+/** Rows of a group and its size as one record. */
+export function pieceGroupCounts(rows: { group: PieceGroup; total: number }[]): PieceGroupCounts {
+  return Object.fromEntries(rows.map((row) => [row.group, row.total]))
 }
 
 /** These videos' statuses by id, for answers that read their rows another way. */

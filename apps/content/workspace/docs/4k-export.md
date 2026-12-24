@@ -29,8 +29,16 @@ where it goes, and "Raise the limit" for the time it may take.
 - **The Video card says it too.** Its Size line reads 4K's frame,
   3840 × 2160 for a wide video, from the same check
   ([draft-panel.md](draft-panel.md)).
-- **Best stays the default.** Picking 4K lasts while the window is open. If
-  the last 4K clip leaves the timeline, the pick goes back to Best.
+- **4K is the default** when the row shows (Tyler, 24 Dec 2026: "Make the
+  default export to 4k"). Until then Best was. A video with no 4K clip starts
+  on Best, since 4K would only make a bigger file with nothing more in it.
+- **Content's own Export**, from a draft's ⋮, has the row too since 24 Dec
+  2026. It never offered 4K before.
+- **A quality picked for a video stays with that video**
+  ([coming-back.md](coming-back.md)), so one where Best was picked before
+  24 Dec 2026 still opens on Best. If the last 4K clip leaves the timeline,
+  the window goes back to Best.
+- **A language copy is still made at Best** ([another-language.md](another-language.md)).
 
 ## The file it makes
 

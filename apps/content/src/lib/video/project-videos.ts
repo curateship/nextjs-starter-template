@@ -49,6 +49,11 @@ export function archiveItemStatus({ source, posted }: { source: ArchiveSource; p
   return source === "upload" ? "uploaded" : "exported"
 }
 
+/** A group of the editor's Videos and Carousels lists: the pinned ones, which stay on top, then one per status. */
+export type PieceGroup = "pinned" | VideoStatus
+/** How many of the whole list are in each group, with no entry for an empty one. */
+export type PieceGroupCounts = Partial<Record<PieceGroup, number>>
+
 /** The orders the Videos tab can list a project's videos in. */
 export const VIDEO_SORTS = ["edited", "newest", "name"] as const
 export type VideoSort = (typeof VIDEO_SORTS)[number]

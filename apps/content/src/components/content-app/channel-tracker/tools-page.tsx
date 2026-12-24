@@ -57,7 +57,7 @@ export function ToolsPage({
     : search.tally
       ? `tally:${search.tally}`
       : search.tool !== "ig-research" && search.project
-        ? `project:${search.project}`
+        ? `project:${search.project}${search.feed ? ":new" : ""}`
         : "list"
   const { place, frame, setRightSpot } = useCrmFrame<string>(view)
   const label = TOOL_LABELS[search.tool]

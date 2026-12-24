@@ -113,6 +113,7 @@ describe("a carousel project", () => {
     expect(await names({ sort: "name" })).toEqual(["Pricing 100%", "Hooks", "Tips"])
     // The Carousels tab's order: pinned first, then drafts before exported.
     expect(await names({ draftsFirst: true })).toEqual(["Pricing 100%", "Tips", "Hooks"])
+    expect((await listProjectCarousels({ userId: user.id, projectId: project.id, database, draftsFirst: true })).group_counts).toEqual({ pinned: 1, draft: 1, exported: 1 })
   })
 
   it("archives carousels, takes their pin off, and brings them back", async () => {

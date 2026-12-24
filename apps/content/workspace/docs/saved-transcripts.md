@@ -32,7 +32,7 @@ a clip that was already transcribed costs nothing."
   listening for quiet, which never needed words or money.
 - **The Transcript (Tools panel):** the clip's stretch, with each word placed where it
   plays on the timeline.
-- **Another language:** through Captions, so a translation after captions
+- **Languages:** through Captions, so a translation after captions
   pays for the translation only.
 
 ## Whisper and Gemini

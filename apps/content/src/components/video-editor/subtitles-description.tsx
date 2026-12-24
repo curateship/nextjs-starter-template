@@ -1,15 +1,16 @@
 import * as React from "react"
 import { isString, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
-import { ClockIcon, Loader2Icon, SparklesIcon } from "lucide-react"
+import { CheckIcon, ClockIcon, CopyIcon, LayoutTemplateIcon, Loader2Icon, SparklesIcon } from "lucide-react"
 
-import { CopyLabel } from "@/components/content-app/copy-label"
 import { useCopiedFlash } from "@/components/content-app/use-copied-flash"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { ToolBody, ToolPanelFrame, ToolRunButton } from "@/components/video-editor/tool-panel-frame"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
+import { Hint } from "@/components/video-assets/hint"
+import { SetDot } from "@/components/video-assets/set-dot"
 import { useEditorDurationMs, useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { WordsToAvoidNote } from "@/components/video-editor/words-to-avoid-note"
@@ -200,8 +201,10 @@ type Typing = {
 
 /**
  * The tool as Tyler drew it (20 Dec 2026, "revamp discription tool ui"): Write
- * with AI in the heading, then one box holding the words, how long they are,
- * and a bar with the template, Insert and Copy.
+ * with AI in the heading, then one box holding the words and how long they are.
+ * The template, Insert and Copy were a bar at the box's foot until 24 Dec
+ * 2026, when he moved them to the top right of the heading ("Move all these
+ * here"). They are icons there, named on hover, as Subtitles' are.
  */
 function DescriptionLayout({
   back,
@@ -214,7 +217,7 @@ function DescriptionLayout({
 }: Typing & {
   mainAction?: React.ReactNode
   mainNote?: React.ReactNode
-  /** The Template dropdown, at the left of the box's bar. */
+  /** The Template icon and its menu, first of the heading's icons. */
   template?: React.ReactNode
 }) {
   const { clock } = useEditorRuntime()
@@ -226,7 +229,34 @@ function DescriptionLayout({
   const { copied, flash } = useCopiedFlash()
 
   return (
-    <ToolPanelFrame back={back} title="Description" longName mainAction={mainAction} mainNote={mainNote}>
+    <ToolPanelFrame
+      back={back}
+      title="Description"
+      action={
+        <div className="flex shrink-0 items-center">
+          {template}
+          <InsertTimeButton clock={clock} box={box} words={words} onWords={onWords} />
+          {/* Nothing to copy until something is typed (Polish/08 Part 16). */}
+          {words.trim() ? (
+            <Hint label={copied ? "Copied" : "Copy"}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={copied ? "Copied" : "Copy"}
+                className={NARROW_ICON}
+                onClick={() => void copyDescription(words.trim()).then((done) => done && flash())}
+              >
+                {copied ? <CheckIcon /> : <CopyIcon />}
+              </Button>
+            </Hint>
+          ) : null}
+        </div>
+      }
+      mainBelow
+      mainAction={mainAction}
+      mainNote={mainNote}
+    >
       <ToolBody>
         <div className="min-w-0 rounded-xl border bg-card has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-ring/50">
           <Textarea
@@ -254,23 +284,11 @@ function DescriptionLayout({
               ? descriptionCountWords(count)
               : `${count.characters.toLocaleString("en-US")} / ${count.max.toLocaleString("en-US")}`}
           </p>
-          <div className="flex flex-wrap items-center gap-1 border-t p-1.5">
-            {template}
-            <div className="ml-auto flex flex-wrap items-center">
-              <InsertTimeButton clock={clock} box={box} words={words} onWords={onWords} />
-              {/* Nothing to copy until something is typed (Polish/08 Part 16). */}
-              {words.trim() ? (
-                <Button type="button" variant="ghost" className="text-left" onClick={() => void copyDescription(words.trim()).then((done) => done && flash())}>
-                  <CopyLabel label="Copy" copied={copied} />
-                </Button>
-              ) : null}
-            </div>
-          </div>
         </div>
         {problems.length ? <TimestampProblems problems={problems} onSeek={(ms) => clock.seek(ms)} /> : null}
         <WordsToAvoidNote text={words} />
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Saves as you type. Insert adds the playhead's time where you're typing.
+          Saves as you type. The clock adds the playhead's time where you're typing.
         </p>
       </ToolBody>
     </ToolPanelFrame>
@@ -354,7 +372,10 @@ function useDescriptionSave(videoId: string, words: string) {
   return { flush: send }
 }
 
-/** "Insert 2:15": the playhead's time where the cursor is, the cursor left after it (Part 17). */
+/** The heading's icons a size smaller at the panel's narrowest, as Subtitles' are, so all three fit beside the arrow. */
+const NARROW_ICON = "@max-[14rem]/tool-heading:size-7"
+
+/** "Insert 2:15": the playhead's time where the cursor is, the cursor left after it (Part 17). Its icon alone in a narrow panel. */
 function InsertTimeButton({
   clock,
   box,
@@ -368,26 +389,29 @@ function InsertTimeButton({
 }) {
   const time = React.useSyncExternalStore(clock.subscribe, () => chapterTime(clock.getTime()), () => "0:00")
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      className="tabular-nums"
-      // Pressed with the mouse, the box keeps its cursor.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={() => {
-        const element = box.current
-        const start = element?.selectionStart ?? words.length
-        const end = element?.selectionEnd ?? words.length
-        onWords(`${words.slice(0, start)}${time}${words.slice(end)}`)
-        requestAnimationFrame(() => {
-          element?.focus()
-          element?.setSelectionRange(start + time.length, start + time.length)
-        })
-      }}
-    >
-      <ClockIcon />
-      Insert {time}
-    </Button>
+    <Hint label={`Insert ${time}`}>
+      <Button
+        type="button"
+        variant="ghost"
+        aria-label={`Insert ${time}`}
+        className="px-2 tabular-nums @max-[14rem]/tool-heading:h-7 @max-[14rem]/tool-heading:px-1.5"
+        // Pressed with the mouse, the box keeps its cursor.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          const element = box.current
+          const start = element?.selectionStart ?? words.length
+          const end = element?.selectionEnd ?? words.length
+          onWords(`${words.slice(0, start)}${time}${words.slice(end)}`)
+          requestAnimationFrame(() => {
+            element?.focus()
+            element?.setSelectionRange(start + time.length, start + time.length)
+          })
+        }}
+      >
+        <ClockIcon />
+        <span className="hidden @[17rem]/tool-heading:inline">{time}</span>
+      </Button>
+    </Hint>
   )
 }
 
@@ -429,9 +453,19 @@ function WithTemplates({ videoId, ...typing }: Typing & { videoId: string }) {
       ? writerCostCents(writer, 1_200 + saidChars + aiSections.reduce((sum, section) => sum + section.text.length, 0), 400 * aiSections.length)
       : null
 
-  function use(template: YoutubeTemplateRow) {
+  function layOut(template: YoutubeTemplateRow) {
     setPickedId(template.id)
     onWords(layOutTemplate(template.sections))
+  }
+
+  function pick(id: string) {
+    if (id === (picked?.id ?? NO_TEMPLATE)) return
+    if (id === NO_TEMPLATE) return setPickedId(NO_TEMPLATE)
+    const template = templates.find((one) => one.id === id)
+    if (!template) return
+    // Words already typed are asked about before they go.
+    if (words.trim()) setAsking(template)
+    else layOut(template)
   }
 
   async function write() {
@@ -469,29 +503,35 @@ function WithTemplates({ videoId, ...typing }: Typing & { videoId: string }) {
         mainNote={aiSections.length && cents !== null ? formatAiEstimate(cents) : null}
         template={
           templates.length ? (
-            <Select
-              value={picked?.id ?? NO_TEMPLATE}
-              onValueChange={(next) => {
-                if (next === NO_TEMPLATE) return setPickedId(NO_TEMPLATE)
-                const template = templates.find((one) => one.id === next)
-                if (!template) return
-                // Words already typed are asked about before they go.
-                if (words.trim()) setAsking(template)
-                else use(template)
-              }}
-            >
-              <SelectTrigger aria-label="Template" className="max-w-full min-w-0 border-transparent bg-muted font-medium hover:bg-muted/80 dark:bg-muted dark:hover:bg-muted/80">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_TEMPLATE}>No template</SelectItem>
-                {templates.map((template) => (
-                  <SelectItem key={template.id} value={template.id}>
-                    {template.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <DropdownMenu>
+              <Hint label={picked ? `Template: ${picked.name}` : "Template"}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Template: ${picked?.name ?? "No template"}`}
+                    className={cn("relative", NARROW_ICON)}
+                  >
+                    <LayoutTemplateIcon />
+                    {picked ? <SetDot /> : null}
+                  </Button>
+                </DropdownMenuTrigger>
+              </Hint>
+              {/* studio-root brings the editor's accent into the portal. */}
+              <DropdownMenuContent align="end" className="studio-root max-w-72 min-w-48">
+                {[{ id: NO_TEMPLATE, name: "No template" }, ...templates].map((one) => {
+                  const on = one.id === (picked?.id ?? NO_TEMPLATE)
+                  return (
+                    <DropdownMenuItem key={one.id} onSelect={() => pick(one.id)}>
+                      <span className="min-w-0 flex-1 truncate">{one.name}</span>
+                      <CheckIcon aria-hidden className={on ? undefined : "opacity-0"} />
+                      {on ? <span className="sr-only">, picked</span> : null}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null
         }
       />
@@ -505,7 +545,7 @@ function WithTemplates({ videoId, ...typing }: Typing & { videoId: string }) {
         confirmLabel="Replace"
         destructive
         onConfirm={() => {
-          if (asking) use(asking)
+          if (asking) layOut(asking)
           setAsking(null)
         }}
       />

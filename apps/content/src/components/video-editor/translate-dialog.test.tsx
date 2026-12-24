@@ -208,7 +208,7 @@ async function openTab(language: string) {
   await settle()
 }
 
-describe("Another language", () => {
+describe("Languages", () => {
   it("works on this video as before when one language is picked", async () => {
     await openWindow()
     await translate(/^Translate/)
@@ -294,7 +294,7 @@ describe("Another language", () => {
   })
 })
 
-describe("Another language in the Tools panel", () => {
+describe("Languages in the Tools panel", () => {
   const openPanel = (onDone = vi.fn()) =>
     openWindow(
       <TranslateTool

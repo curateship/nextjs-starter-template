@@ -108,7 +108,7 @@ written out by hand.
 - **Read a script with AI.** Its captions take the saved look. The window offers the
   entrance only.
 - **A saved voiceover** laid from the Voices panel, **a translation** from the
-  Another language tool, and **Brief to video's scenes** take the saved look as
+  Languages tool, and **Brief to video's scenes** take the saved look as
   it is. Brief to video's worker reads it from the database when it lays
   scenes with nobody editing.
 - **A guest sent from Project** has no AI tools, so nothing lays captions for

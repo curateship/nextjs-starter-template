@@ -202,6 +202,13 @@ describe("a project holds many videos", () => {
     expect(await list({ ...base, sort: "name", draftsFirst: true })).toEqual(["Tips", "Pricing 100%", "Hooks"])
     expect(await list({ ...base, sort: "newest", draftsFirst: true })).toEqual(["Tips", "Pricing 100%", "Hooks"])
     expect(pricing.status).toBe("draft")
+
+    // How many are under each heading: a pinned one counts once, under Pinned, and a page of one still counts all.
+    const counts = (options: Partial<Parameters<typeof listProjectVideos>[0]>) =>
+      listProjectVideos({ ...base, ...options }).then((answer) => answer.group_counts)
+    expect(await counts({ draftsFirst: true, pageSize: 1 })).toEqual({ pinned: 1, draft: 1, exported: 1 })
+    expect(await counts({ draftsFirst: true, status: "exported" })).toEqual({ exported: 1 })
+    expect(await counts({})).toBeUndefined()
   })
 
   it("archives videos, takes their pin off, and brings them back", async () => {

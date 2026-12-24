@@ -15,8 +15,9 @@ import { pinRowButton } from "@/components/content-app/pin-button"
 import { PinnedMark } from "@/components/content-app/pinned-mark"
 import { usePinMenu } from "@/components/content-app/use-pin-menu"
 import { dollarsText, effortPill, postedWords, RatingBadge, SideMoney, totalDollars, videoMoneyText } from "@/components/content-app/channel-tracker/tally-parts"
+import { VideoCard, VideoRowPicture } from "@/components/content-app/channel-tracker/video-card"
+import { useVideoPopup, watchRowButton } from "@/components/content-app/channel-tracker/video-player"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
-import { CARD_NAME, SHAPED_CARD } from "@/components/content-app/content-layout"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -24,7 +25,6 @@ import { SortableTableHeader } from "@/components/shared/sortable-table-header"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
-import { CoverImage } from "@/components/viral/cover-image"
 import type { TallyRun, TallyView } from "@/lib/api/content-app/channel-tracker"
 import {
   averageViews,
@@ -94,7 +94,7 @@ export const NOT_READ_YET = "Not read yet. Run again reads the channel now, or t
  */
 export function notReadLine(tally: Pick<TallyView, "runs" | "reading" | "readError">): string | null {
   if (tally.runs.length) return null
-  if (tally.reading) return "Reading the channel without a YouTube key. This takes under a minute, longer for a big channel."
+  if (tally.reading) return "Reading the channel. This takes under a minute, longer for a big channel."
   return tally.readError ?? NOT_READ_YET
 }
 
@@ -370,6 +370,7 @@ const LATE_COLUMN = cn(TIGHT_COLUMN, "hidden md:hidden @4xl:table-cell")
 /** Videos: every video of one side in the time window, sorted and searched in the header (Parts 9 to 12, 14). */
 export function VideosPane({
   videos,
+  sample,
   efforts,
   kind,
   layout,
@@ -386,6 +387,8 @@ export function VideosPane({
 }: {
   /** Already narrowed to the side, the window and the search, sorted, and the pinned ones first. */
   videos: TallyVideo[]
+  /** Its videos are made up, so the popup says there is nothing to play. */
+  sample: boolean
   /** Each long video's Effort (`videoEffort`); null on Shorts and streams, which have none. */
   efforts: Map<string, EffortScore | null> | null
   /** Each video's views against its side's usual (`videoOutlierTimes`). */
@@ -406,6 +409,7 @@ export function VideosPane({
   onPin: (id: string, pinned: boolean) => void
 }) {
   const { openMenu, menu } = usePinMenu(pins, onPin)
+  const { watch, popup } = useVideoPopup(sample)
   const empty = notRead ?? (searching ? "No titles match that search." : `No ${VIDEO_KIND_LABELS[kind].toLowerCase()} in this time.`)
   if (layout === "grid") {
     // One side's videos share one shape, so the cards stretch to fill the middle's whole width (Misc 3:
@@ -421,32 +425,16 @@ export function VideosPane({
               const money = videoMoneyText(moneyMap.get(video.id))
               const outlier = outlierMark(outliers.get(video.id))
               return (
-                <button
+                <VideoCard
                   key={video.id}
-                  type="button"
-                  aria-pressed={video.id === openId}
-                  onClick={() => onOpen(video.id)}
-                  onContextMenu={(event) => {
-                    event.preventDefault()
-                    openMenu(video.id, event.clientX, event.clientY)
-                  }}
-                  className={cn(SHAPED_CARD, "w-full text-left", focusRing, video.id === openId ? "bg-accent" : "hover:bg-accent/60")}
+                  video={video}
+                  upright={kind === "short"}
+                  open={video.id === openId}
+                  pinned={pins.has(video.id)}
+                  onOpen={() => onOpen(video.id)}
+                  onWatch={() => watch(video)}
+                  onRightClick={(x, y) => openMenu(video.id, x, y)}
                 >
-                  <span className={cn("relative flex w-full items-center justify-center overflow-hidden rounded-md bg-muted", kind === "short" ? "aspect-[9/16]" : "aspect-video")}>
-                    <CoverImage src={video.thumbnailUrl} className="size-full object-cover" fallback={<FilmIcon className="size-6 text-muted-foreground" />} />
-                    {/* The length on the picture's corner, as YouTube draws it (Tyler, 29 Nov 2026: "put the video time
-                        here just like yt"), the same badge as Research's grid (`video-grid.tsx`). A Short read without a
-                        key has no length yet, so none. */}
-                    {video.durationSeconds > 0 ? (
-                      <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-[11px] text-white tabular-nums">
-                        {formatDuration(video.durationSeconds)}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="flex min-w-0 items-start gap-1">
-                    {pins.has(video.id) ? <PinnedMark className="mt-0.5" /> : null}
-                    <span className={cn("min-w-0", CARD_NAME)}>{video.title}</span>
-                  </span>
                   {/* An outlier's figure as IG Account Tracker's cards mark one, a small chip in green. */}
                   {outlier ? (
                     <span className="flex">
@@ -467,7 +455,7 @@ export function VideosPane({
                   {/* When it went up, on a line of its own (Tyler, 29 Nov 2026: "add date and time the video was added
                       here"): the day and time once read in full, else as much as is known ("Mar 2021", "About 2021"). */}
                   <span className="text-xs text-muted-foreground">{postedWords(video)}</span>
-                </button>
+                </VideoCard>
               )
             })}
           </div>
@@ -475,6 +463,7 @@ export function VideosPane({
           <p className="p-4 pl-6 text-sm text-muted-foreground">{empty}</p>
         )}
         {menu}
+        {popup}
       </ScrollArea>
     )
   }
@@ -510,25 +499,16 @@ export function VideosPane({
               label={video.title}
               onOpen={() => onOpen(video.id)}
               cog={false}
-              buttons={[pinRowButton(video.title, pins.has(video.id), () => onPin(video.id, !pins.has(video.id)))]}
+              buttons={[
+                watchRowButton(video.title, () => watch(video)),
+                pinRowButton(video.title, pins.has(video.id), () => onPin(video.id, !pins.has(video.id))),
+              ]}
               onRightClick={(x, y) => openMenu(video.id, x, y)}
             >
               <MainCell
                 name={video.title}
                 line={outlierMark(outliers.get(video.id)) ?? undefined}
-                lead={
-                  <span className="size-7 shrink-0 overflow-hidden rounded-md bg-muted">
-                    <CoverImage
-                      src={video.thumbnailUrl}
-                      className="size-full object-cover"
-                      fallback={
-                        <span className="grid size-full place-items-center">
-                          <FilmIcon className="size-3.5 text-muted-foreground" />
-                        </span>
-                      }
-                    />
-                  </span>
-                }
+                lead={<VideoRowPicture url={video.thumbnailUrl} />}
               >
                 {pins.has(video.id) ? <PinnedMark /> : null}
                 <SortedFigure order={order} video={video} money={money?.text ?? null} effort={efforts?.get(video.id) ?? null} />
@@ -558,6 +538,7 @@ export function VideosPane({
         })}
       </CrmTable>
       {menu}
+      {popup}
     </>
   )
 }

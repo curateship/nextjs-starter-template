@@ -125,14 +125,15 @@ export function ExportPopover({
    */
   checks?: React.ReactNode
 }) {
-  // The quality and switches picked for this video come back (coming-back.md); a new video starts on Best.
+  // The quality and switches picked for this video come back (coming-back.md); a new video starts on 4K, which is Best when no clip was
+  // filmed in 4K (Tyler, 24 Dec 2026: "Make the default export to 4k").
   const owner = useKeptOwner()
   const [picked, setQuality] = useKept<RenderQuality>(
     keptKey("export-quality", owner, videoId),
-    DEFAULT_RENDER_QUALITY,
+    "4k",
     oneOf(RENDER_QUALITY_IDS)
   )
-  // 4K picked, then the only 4K clip taken off the timeline, is Best again.
+  // 4K with no 4K clip on the timeline, or its size not read yet, is Best.
   // Once an original is deleted, Best or 4K picked is Good.
   const fullSizeGone = (id: RenderQuality) => originalsDeleted && (id === "high" || id === "4k")
   const quality = fullSizeGone(picked) ? "medium" : picked === "4k" && !offer4k ? DEFAULT_RENDER_QUALITY : picked

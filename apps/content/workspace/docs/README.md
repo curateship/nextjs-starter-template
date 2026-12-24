@@ -53,7 +53,8 @@ apps' docs, listed below under the app each came from. Where one of them says
   first tool, YT Channel Tracker: the Projects table it opens on (channels,
   Avg views, Median views), counting a channel's long videos, Shorts and
   live streams and their views, saving, the time dropdown, the money after
-  YouTube's bar, the weekly run, Compare, Research's Creators folded in, and
+  YouTube's bar, the weekly run, a project's New videos tab with its read of
+  every channel at once or each day, the popup a video plays in, Compare, Research's Creators folded in, and
   the Pins and Notes every tracker shares.
 - [ig-research.md](ig-research.md) — IG Research, called IG Keyword Tracker on screen, the second tool: Research
   out of a project's page and reading Instagram alone, its own research
@@ -223,7 +224,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   are kept apart, Transcribe again, the pieces a long recording is sent in,
   and what deleting removes.
 - [price-before-you-press.md](price-before-you-press.md) — the price on the
-  Captions, Another language and Transcript buttons: what each one
+  Captions, Languages and Transcript buttons: what each one
   counts, how it is worked out from the shell's price list, and how it
   compared with the meter.
 - [another-language.md](another-language.md) — translating what is said into

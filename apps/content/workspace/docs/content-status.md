@@ -49,7 +49,10 @@ copy's version, and an upload's.
   17 Dec 2026: "put the status into chip ui. draft with yellow bg. exported
   with green bg."). `StatusChip` is in `src/components/video-assets/status-chip.tsx`, its
   colours, `STATUS_CHIP_COLOURS`, in `src/lib/video/status-chip-colours.ts`.
-  The list's Filter has Status: All statuses, Draft,
+  The rows sit under a heading per status with how many it has
+  ([project-videos.md](project-videos.md)), `StatusHeading` in
+  `src/components/video-assets/status-heading.tsx`, which Content's grid uses
+  too. The list's Filter has Status: All statuses, Draft,
   Exported, Posted, Archived. The Carousels list does the same, without
   Archived. The open video's row
   changes from Draft to Exported the moment its export finishes: the list

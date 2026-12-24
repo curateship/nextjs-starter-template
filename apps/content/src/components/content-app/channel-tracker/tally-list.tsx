@@ -27,6 +27,8 @@ import { ListHeader } from "@/components/content-app/list-header"
 import { SettingsWords } from "@/components/content-app/settings-words"
 import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
 import { ChannelAvatar, dollarsText, effortPill, ProjectSelect, RatingBadge, sideLine, SideMoney, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
+import { NewVideos, ProjectHeading } from "@/components/content-app/channel-tracker/new-videos"
+import { ProjectReadsMenu, ReadsNote, useProjectReads, type ProjectReads } from "@/components/content-app/channel-tracker/project-reads"
 import { TrackerListHeading, TrackerProjects } from "@/components/content-app/channel-tracker/tracker-projects"
 import { useTallyRating } from "@/components/content-app/channel-tracker/use-tally-rating"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
@@ -137,32 +139,48 @@ export function TallyList({
   const read = useLoad(loadTallies, getTrackerErrorMessage, { remember: LIST_READ })
   const goToTally = (id: string) => void navigate({ to: "/admin/projects", search: { tool: search.tool, tally: id } })
   const newTally = <NewTally projects={projects} projectHere={search.project} onMade={goToTally} />
+  const heading = search.project ? <ProjectHeading search={search} /> : <TrackerListHeading tool="yt-channel" search={search} projects={projects} />
   const projectTallies = React.useMemo(() => read.data?.map(ytProjectTally) ?? [], [read.data])
+  const inProject = search.project
   if (!read.data) {
     return frame({
       ids: [],
       middle: (
         <>
-          <ListHeader tabs={<TrackerListHeading tool="yt-channel" search={search} projects={projects} />} search={null} massSelect={null} menuLabel="More for tallies" />
+          <ListHeader tabs={heading} search={null} massSelect={null} menuLabel="More for tallies" />
           {read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : <LoadingRow label="Reading your tallies" />}
         </>
       ),
       right: { label: "Tally", showLabel: "Show the tally", content: <EmptyRecord title="Tally" icon={null} line="" loading hideLabel="Hide the tally" /> },
     })
   }
-  if (!search.project) return <TrackerProjects tool="yt-channel" tallies={projectTallies} projects={projects} search={search} frame={frame} newTally={newTally} />
+  if (!inProject) return <TrackerProjects tool="yt-channel" tallies={projectTallies} projects={projects} search={search} frame={frame} newTally={newTally} />
   return (
-    <SavedTallies
+    <OpenProject
+      key={inProject}
       tallies={read.data}
       setTallies={read.setData}
+      reload={read.retry}
       search={search}
-      project={search.project}
-      projects={projects}
+      project={inProject}
       frame={frame}
       goToTally={goToTally}
       newTally={newTally}
     />
   )
+}
+
+/** One project's page: its Channels tab or its New videos tab, and the reading of all its channels, which both show. */
+function OpenProject({ reload, ...page }: Omit<React.ComponentProps<typeof SavedTallies>, "reads"> & { /** Reads the saved tallies again. */ reload: () => void }) {
+  const { search, project, frame, newTally } = page
+  const projectId = project === NO_PROJECT ? null : project
+  const [version, setVersion] = React.useState(0)
+  const reads = useProjectReads(projectId, () => {
+    reload()
+    setVersion((count) => count + 1)
+  })
+  if (search.feed === "new") return <NewVideos search={search} projectId={projectId} frame={frame} reads={reads} version={version} newTally={newTally} />
+  return <SavedTallies {...page} reads={reads} />
 }
 
 /** One project's channels, at `?project=<id>` or `none`. */
@@ -171,20 +189,21 @@ function SavedTallies({
   setTallies,
   search,
   project,
-  projects,
   frame,
   goToTally,
   newTally,
+  reads,
 }: {
   tallies: TallyListRow[]
   setTallies: React.Dispatch<React.SetStateAction<TallyListRow[] | null>>
   search: ToolSearch
   /** The project open: its id, or `NO_PROJECT`. */
   project: string
-  projects: ProjectRow[]
   frame: CrmFrame
   goToTally: (id: string) => void
   newTally: React.ReactNode
+  /** Reading every channel here for new videos (`project-reads.tsx`). */
+  reads: ProjectReads
 }) {
   const navigate = useNavigate()
   const setListSearch = useListSearchNavigate()
@@ -312,7 +331,7 @@ function SavedTallies({
   const middle = (
     <>
       <ListHeader
-        tabs={<TrackerListHeading tool="yt-channel" search={search} projects={projects} />}
+        tabs={<ProjectHeading search={search} />}
         end={<PanelReopenButton side="right" label="Show the tally" />}
         selected={
           massSelect && selected.length ? (
@@ -355,9 +374,16 @@ function SavedTallies({
           value: q,
           onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
         }}
-        massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
-        primary={newTally}
+        // Select is in the project's own ⋮, with the reading of its channels.
+        massSelect={null}
+        primary={
+          <>
+            {newTally}
+            <ProjectReadsMenu reads={reads} massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }} />
+          </>
+        }
       />
+      <ReadsNote reads={reads} />
       {/* The box whose width says whether any column shows; it takes no room of its own. */}
       <div ref={listBox} aria-hidden className="h-0 w-full shrink-0" />
       <EnterOnDoubleClick onEnter={goToTally}>

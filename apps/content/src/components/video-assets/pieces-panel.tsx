@@ -19,7 +19,9 @@ import { CrmRowMenu } from "@/components/crm/crm-row"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { LoadMoreButton } from "@/components/shared/load-more-button"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
+import { SetDot } from "@/components/video-assets/set-dot"
 import { StatusChip } from "@/components/video-assets/status-chip"
+import { groupLabel, StatusHeading } from "@/components/video-assets/status-heading"
 import { WholeOrHidden } from "@/components/video-editor/editor-panel-header"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -62,6 +64,8 @@ import {
   VIDEO_SORT_LABELS,
   VIDEO_SORTS,
   VIDEO_STATUS_LABELS,
+  type PieceGroup,
+  type PieceGroupCounts,
   type VideoSort,
   type VideoStatus,
 } from "@/lib/video/project-videos"
@@ -120,7 +124,14 @@ export type PiecesAdapter<T extends PieceItem> = {
    * again, so its row stops saying Draft at once (Polish/13 Part 1). Absent where nothing needs it.
    */
   readAgain?: number
-  list: (query: PieceQuery) => Promise<{ items: T[]; total: number; page: number; total_pages: number }>
+  list: (query: PieceQuery) => Promise<{
+    items: T[]
+    total: number
+    page: number
+    total_pages: number
+    /** How many are under each heading, on every page. */
+    group_counts?: PieceGroupCounts
+  }>
   /** Opens one in the editor; `inProject` when it moved to another project. */
   open: (id: string, inProject?: string) => Promise<void>
   /** Shows one whose status is Archived, which has no files left to edit (archived-videos.md). Absent where there is no such status. */
@@ -183,11 +194,24 @@ type Remembered = {
   filters: Filters
   items: unknown[]
   total: number
+  counts: PieceGroupCounts
   page: number
   pages: number
   scrollTop: number
 }
 const remembered = new Map<string, Remembered>()
+
+/** The rows under their headings, in the order the list came in: pinned, then a group per status. */
+function groupPieces<T extends PieceItem>(items: T[]): [PieceGroup, T[]][] {
+  const groups = new Map<PieceGroup, T[]>()
+  for (const item of items) {
+    const group = item.pinned ? "pinned" : item.status
+    const rows = groups.get(group)
+    if (rows) rows.push(item)
+    else groups.set(group, [item])
+  }
+  return [...groups]
+}
 
 export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesAdapter<T> }) {
   const { projectId, openId, one, many, title, canChange } = adapter
@@ -197,6 +221,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
   const [filterOpen, setFilterOpen] = React.useState(false)
   const [items, setItems] = React.useState<T[] | null>((kept?.items as T[] | undefined) ?? null)
   const [total, setTotal] = React.useState(kept?.total ?? 0)
+  const [counts, setCounts] = React.useState<PieceGroupCounts>(kept?.counts ?? {})
   const [page, setPage] = React.useState(kept?.page ?? 1)
   const [pages, setPages] = React.useState(kept?.pages ?? 1)
   const [loadError, setLoadError] = React.useState<string | null>(null)
@@ -238,11 +263,12 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
       filters,
       items,
       total,
+      counts,
       page,
       pages,
       scrollTop: scrollTop.current,
     })
-  }, [memoryKey, filters, items, total, page, pages])
+  }, [memoryKey, filters, items, total, counts, page, pages])
 
   const query = React.useMemo(
     () => ({
@@ -262,6 +288,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
         if (!active) return
         setItems(loaded.items)
         setTotal(loaded.total)
+        setCounts(loaded.group_counts ?? {})
         setPage(1)
         setPages(loaded.total_pages)
         setLoadError(null)
@@ -289,6 +316,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
     try {
       const next = await adapter.list({ ...query, page: page + 1 })
       setItems((current) => [...(current ?? []), ...next.items])
+      setCounts(next.group_counts ?? {})
       setPage(next.page)
       setPages(next.total_pages)
     } catch (error) {
@@ -525,38 +553,43 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                 />
               ) : null}
 
-              <ul className="grid gap-1">
-                {items.map((item) => (
-                  <PieceRow
-                    key={item.id}
-                    item={item}
-                    one={one}
-                    details={adapter.row(item)}
-                    name={item.id === openId ? adapter.openName : item.name}
-                    current={item.id === openId}
-                    canChange={canChange}
-                    busy={busyId === item.id}
-                    selecting={selecting}
-                    ticked={selection.selected.has(item.id)}
-                    renaming={renamingId === item.id}
-                    extraMenu={adapter.extraMenu?.(item, reload)}
-                    onTick={() => selection.toggle(item.id)}
-                    onOpen={() => void open(item)}
-                    onRename={() => setRenamingId(item.id)}
-                    onRenamed={(name) => {
-                      setRenamingId(null)
-                      if (!name || name === item.name) return
-                      void run(item.id, () => adapter.rename(item.id, name))
-                    }}
-                    onDuplicate={() => void run(item.id, () => adapter.duplicate(item.id))}
-                    onPin={() => void run(item.id, () => adapter.pin(item.id, !item.pinned))}
-                    onArchive={() => void archive([item.id], !item.archived)}
-                    onMove={adapter.move ? () => setMoving([item.id]) : undefined}
-                    onDelete={() => setDeleting([item.id])}
-                    onRightClick={(x, y) => setRowMenu({ id: item.id, x, y })}
-                  />
-                ))}
-              </ul>
+              {groupPieces(items).map(([group, rows]) => (
+                <section key={group} aria-label={groupLabel(group)} className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+                  <StatusHeading group={group} count={counts[group] ?? rows.length} />
+                  <ul className="grid gap-1">
+                    {rows.map((item) => (
+                      <PieceRow
+                        key={item.id}
+                        item={item}
+                        one={one}
+                        details={adapter.row(item)}
+                        name={item.id === openId ? adapter.openName : item.name}
+                        current={item.id === openId}
+                        canChange={canChange}
+                        busy={busyId === item.id}
+                        selecting={selecting}
+                        ticked={selection.selected.has(item.id)}
+                        renaming={renamingId === item.id}
+                        extraMenu={adapter.extraMenu?.(item, reload)}
+                        onTick={() => selection.toggle(item.id)}
+                        onOpen={() => void open(item)}
+                        onRename={() => setRenamingId(item.id)}
+                        onRenamed={(name) => {
+                          setRenamingId(null)
+                          if (!name || name === item.name) return
+                          void run(item.id, () => adapter.rename(item.id, name))
+                        }}
+                        onDuplicate={() => void run(item.id, () => adapter.duplicate(item.id))}
+                        onPin={() => void run(item.id, () => adapter.pin(item.id, !item.pinned))}
+                        onArchive={() => void archive([item.id], !item.archived)}
+                        onMove={adapter.move ? () => setMoving([item.id]) : undefined}
+                        onDelete={() => setDeleting([item.id])}
+                        onRightClick={(x, y) => setRowMenu({ id: item.id, x, y })}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))}
               {page < pages ? (
                 <LoadMoreButton
                   loading={loadingMore}
@@ -612,13 +645,6 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
         }}
       />
     </div>
-  )
-}
-
-/** The small dot on a header icon that says a filter is set. */
-function SetDot() {
-  return (
-    <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-(--acc) ring-2 ring-background" />
   )
 }
 

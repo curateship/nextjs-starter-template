@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CheckIcon, ChevronDownIcon } from "lucide-react"
+import { CheckIcon, FunnelIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -12,16 +12,23 @@ import { describeMediaPick, MEDIA_TYPE_LABELS, THIS_VIDEO } from "@/lib/video/me
 import { MEDIA_ORDER_LABELS, MEDIA_ORDERS } from "@/lib/video/media-layout"
 import type { MediaOrder } from "@/lib/api/video/media"
 import { MEDIA_TYPES, type MediaFilterValue, type MediaType } from "@/lib/video/media-saved-views"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { SetDot } from "@/components/video-assets/set-dot"
 import { cn } from "@/lib/utils"
 
 /**
- * The Media panel's one dropdown, in its header (Tyler, 5 Dec 2026: "it
+ * The Media panel's filter icon, in its header, and the one menu it opens (Tyler, 5 Dec 2026: "it
  * should all be in a multi-select "All media" dropdown. I can select by
  * collection in the bottom of the dropdown and at the footer of the dropdown
  * add a "Add collection""). Types tick any number, none being every type; one
  * Show row is picked: This video, All files, Uncollected or a
  * collection. A guest has no collections, so only the first two. The search
  * box is at its top since 20 Dec 2026, when the header lost its magnifier.
+ *
+ * It was a grey dropdown reading "This video" until 24 Dec 2026 (Tyler:
+ * "Replace this dropdown with a filter icon instead"). The same words are its
+ * tooltip, and it has a dot while it shows anything but This video, which is
+ * what a video opens on.
  */
 export function MediaPicker({
   value,
@@ -54,8 +61,10 @@ export function MediaPicker({
   onNew: () => void
 }) {
   const [open, setOpen] = React.useState(false)
-  // The words searched for show on the button too, so a short list says why.
+  // The words searched for are named too, so a short list says why.
   const label = describeMediaPick(value, collections) + (search.trim() ? ` · “${search.trim()}”` : "")
+
+  const filtered = value.collection !== THIS_VIDEO || value.types.length > 0 || search.trim() !== ""
 
   function toggleType(type: MediaType, on: boolean) {
     const next = new Set(value.types)
@@ -68,17 +77,23 @@ export function MediaPicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="secondary"
-          aria-label={`Showing ${label}`}
-          className={cn("w-full min-w-0 justify-between gap-1 px-2.5", open && "bg-foreground/10")}
-        >
-          <span className="truncate">{label}</span>
-          <ChevronDownIcon className="text-muted-foreground" />
-        </Button>
-      </PopoverTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`Showing ${label}`}
+              className={cn("relative shrink-0", open && "bg-accent")}
+            >
+              <FunnelIcon />
+              {filtered ? <SetDot /> : null}
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>Showing {label}</TooltipContent>
+      </Tooltip>
       {/* studio-root brings the editor's accent into the portal. */}
       <PopoverContent
         align="start"

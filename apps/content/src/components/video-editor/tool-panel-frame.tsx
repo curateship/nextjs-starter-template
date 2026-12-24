@@ -17,8 +17,9 @@ import { formatClock } from "@/lib/video/timeline-utils"
  * consistent"; tools-panel.md). The heading is the arrow back to the list and
  * the tool's name, and at most one thing at its right end that fits at the
  * panel's narrowest: Trim clips' count and Clip preview's Play (Tyler, 19 Dec
- * 2026, from his pictures of the two). The main step of Captions, Tighten, Ads, Another language and
- * Description is there too, with its words (`mainAction`; Tyler, 20 Dec 2026, from his pictures of them). Any other
+ * 2026, from his pictures of the two). Subtitles and Description have icons there instead, each named on hover. The
+ * main step of Captions, Tighten, Ads, Languages and Description is in the heading too, with its words (`mainAction`;
+ * Tyler, 20 Dec 2026, from his pictures of them); Description's is under its icons. Any other
  * tool's main step is a `ToolRunButton` at the foot of its card, never a footer (Tyler, 8 Dec 2026: "There's still footer
  * buttons that should be icons in the panel headers instead", then "the
  * icons in header need text too. also if it doesnt belong in the header then
@@ -33,13 +34,14 @@ export function ToolPanelFrame({
   mainAction,
   mainNote,
   longName = false,
+  mainBelow = false,
   children,
 }: {
   title: React.ReactNode
   back: { label: string; onClick: () => void }
   /** A count in a pill at the heading's right end, left out while there is no room for it. */
   count?: React.ReactNode
-  /** One button at the heading's right end. It shows its icon alone until `@[17rem]/tool-heading`. */
+  /** One button at the heading's right end, its icon alone until `@[17rem]/tool-heading`, or a few icons. */
   action?: React.ReactNode
   /**
    * The tool's main step with its words, at the heading's right end. While the panel is too narrow for both it and
@@ -54,6 +56,8 @@ export function ToolPanelFrame({
    * 20rem instead of 18rem, and its note keeps its own line at every width.
    */
   longName?: boolean
+  /** The heading's right end holds icons (`action`), so the main step has its own row under it at every width. */
+  mainBelow?: boolean
   children: React.ReactNode
 }) {
   return (
@@ -73,9 +77,10 @@ export function ToolPanelFrame({
             // Over the heading's right end: 12px in from its edges, as the heading's own buttons are.
             className={cn(
               "px-3.75 pt-3.75",
-              longName
-                ? "@[20rem]/tool-heading:absolute @[20rem]/tool-heading:top-3 @[20rem]/tool-heading:right-3 @[20rem]/tool-heading:p-0"
-                : "@[18rem]/tool-heading:absolute @[18rem]/tool-heading:top-3 @[18rem]/tool-heading:right-3 @[18rem]/tool-heading:p-0"
+              !mainBelow &&
+                (longName
+                  ? "@[20rem]/tool-heading:absolute @[20rem]/tool-heading:top-3 @[20rem]/tool-heading:right-3 @[20rem]/tool-heading:p-0"
+                  : "@[18rem]/tool-heading:absolute @[18rem]/tool-heading:top-3 @[18rem]/tool-heading:right-3 @[18rem]/tool-heading:p-0")
             )}
           >
             {mainAction}
@@ -85,9 +90,10 @@ export function ToolPanelFrame({
           <p
             className={cn(
               "px-3.75 pt-1.5 text-center text-xs text-muted-foreground",
-              longName
-                ? "@[20rem]/tool-heading:text-right"
-                : "@[18rem]/tool-heading:text-right @[21rem]/tool-heading:hidden"
+              !mainBelow &&
+                (longName
+                  ? "@[20rem]/tool-heading:text-right"
+                  : "@[18rem]/tool-heading:text-right @[21rem]/tool-heading:hidden")
             )}
           >
             {mainNote}
@@ -169,7 +175,7 @@ export const OUTLINED_CARD_X = "px-3 @[16rem]/tool-body:px-4"
 /**
  * A white card with an outline: its name with something at its right end, and
  * a line under them. Drawn from Tyler's pictures of Clip preview (19 Dec 2026),
- * Captions, Ads and Tighten (20 Dec 2026; Another language follows them), so it has no icon and doesn't fold
+ * Captions, Ads and Tighten (20 Dec 2026; Languages follows them), so it has no icon and doesn't fold
  * as a `ToolCard` does. The outline is the shared Card's, so Settings → Styling →
  * Spacing & borders sets it. Its contents bring their own space at the sides
  * (`OUTLINED_CARD_X`).
