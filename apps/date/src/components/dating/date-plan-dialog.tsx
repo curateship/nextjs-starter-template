@@ -11,9 +11,10 @@ import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { mapLink, placeParts } from "@/lib/dating/chat-words"
+import type { DatePick } from "@/lib/dating/date-slots"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
-import { dateTimeWords, passedDateWords, planDateWords } from "./words"
+import { dateTimeWords, dayKey, passedDateWords, planDateWords } from "./words"
 
 export type DatePlanTarget = {
   matchId: string
@@ -22,6 +23,10 @@ export type DatePlanTarget = {
   saidYes: string
   /** What they wrote when they want another day than the one set, or empty. */
   otherDay: string
+  /** The time they picked, which the window opens with. */
+  pick: DatePick | null
+  /** The days the member marked as not free. */
+  daysOff: string[]
   dateAt: Date | null
   datePlace: string
   /** The map link typed for the place. Empty, Date makes one from the place. */
@@ -35,16 +40,31 @@ export type DatePlanTarget = {
   usualPlaces: string[]
 }
 
+/** A day as the calendar here has it. `new Date("2099-01-08")` is midnight in London, still the 7th in Toronto. */
+function localDay(day: string): Date {
+  const [year, month, date] = day.split("-").map(Number)
+  return new Date(year, month - 1, date)
+}
+
+/** What the window opens with: the time they picked, or else the one that is set. */
+function openingPlan({ pick, dateAt, datePlace, dateMap }: DatePlanTarget): { day: Date | undefined; time: string; place: string; map: string } {
+  if (!pick) return { day: dateAt ?? undefined, time: timeOf(dateAt), place: datePlace, map: dateMap }
+  const place = pick.place || datePlace
+  return { day: localDay(pick.day), time: pick.time, place, map: place === datePlace ? dateMap : "" }
+}
+
 function timeOf(at: Date | null): string {
   if (!at) return "19:00"
   return `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`
 }
 
 /**
- * The date's day, time and place, typed by the member. The AI never sets
- * these (Tyler's rule, 17 Oct 2026: a firm time and place wait for him), so
- * the line they said yes with stands at the top to read the evening off.
- * The usual places typed under You are picks under Place. The map link
+ * The date's day, time and place. The AI never sets these (Tyler's rule, 17
+ * Oct 2026: a firm time and place wait for him), so the line they said yes
+ * with stands at the top. When they picked a time, that line is the one that
+ * says so, and the window opens with their day, the time and the place filled
+ * in (Tyler, 25 Dec 2026: "Answer fills the date"). Nothing is set until the
+ * member saves it, and closing it as it opened changes nothing. The usual places typed under You are picks under Place. The map link
  * shows under it, to open and check first: the draft that confirms the date
  * in a chat app ends with it (part 51 of "features/12"). Saving also writes
  * it to Google Calendar when that is connected, and only then does the
@@ -78,10 +98,11 @@ function PlanWindow({
   onClose: () => void
   onSave: (plan: { dateAt: Date | null; place: string; map: string }) => Promise<boolean>
 }) {
-  const [day, setDay] = React.useState<Date | undefined>(target.dateAt ?? undefined)
-  const [time, setTime] = React.useState(timeOf(target.dateAt))
-  const [place, setPlace] = React.useState(target.datePlace)
-  const [map, setMap] = React.useState(target.dateMap)
+  const [opened] = React.useState(() => openingPlan(target))
+  const [day, setDay] = React.useState(opened.day)
+  const [time, setTime] = React.useState(opened.time)
+  const [place, setPlace] = React.useState(opened.place)
+  const [map, setMap] = React.useState(opened.map)
   const [dayInvalid, setDayInvalid] = React.useState(false)
   const [clearing, setClearing] = React.useState(false)
   const dayId = React.useId()
@@ -89,7 +110,7 @@ function PlanWindow({
   const placeId = React.useId()
   const mapId = React.useId()
   const link = map.trim() || (place.trim() ? mapLink(place) : "")
-  const dirty = (day?.toDateString() ?? "") !== (target.dateAt?.toDateString() ?? "") || time !== timeOf(target.dateAt) || place !== target.datePlace || map !== target.dateMap
+  const dirty = day?.toDateString() !== opened.day?.toDateString() || time !== opened.time || place !== opened.place || map !== opened.map
 
   /** Another place has another spot on the map, so a link typed for the last one goes. */
   function pickPlace(next: string) {
@@ -106,6 +127,7 @@ function PlanWindow({
     return at
   }
   const passed = passedDateWords(typedAt(), new Date())
+  const notFree = day && target.daysOff.includes(dayKey(day)) ? "You marked this day not free." : ""
 
   function save() {
     const at = typedAt()
@@ -133,8 +155,15 @@ function PlanWindow({
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="grid gap-6">
-              {/* Their own words, to read the evening off. Nothing is filled in from them. */}
-              {target.saidYes || target.otherDay ? (
+              {target.pick ? (
+                <div className="grid gap-1 text-sm leading-relaxed">
+                  <p className="wrap-anywhere">
+                    {target.theirName} picked a time: &ldquo;{target.pick.line}&rdquo;
+                  </p>
+                  <p className="text-muted-foreground">It is filled in below. Nothing is set until you save it.</p>
+                </div>
+              ) : target.saidYes || target.otherDay ? (
+                // Their own words, to read the evening off.
                 <p className="text-sm leading-relaxed wrap-anywhere">
                   {target.theirName} {target.otherDay ? "wants another day" : "said yes"}: &ldquo;{target.otherDay || target.saidYes}&rdquo;
                 </p>
@@ -163,7 +192,7 @@ function PlanWindow({
                       <Input id={timeId} type="time" value={time} onChange={(event) => setTime(event.target.value)} />
                     </div>
                     <p className="-mt-2 text-sm text-muted-foreground empty:hidden sm:col-span-2" aria-live="polite">
-                      {passed}
+                      {[passed, notFree].filter(Boolean).join(" ")}
                     </p>
                   </div>
                   <div className="grid gap-2">

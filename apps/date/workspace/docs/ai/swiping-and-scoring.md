@@ -1,15 +1,15 @@
 # Swiping and scoring
 
-How the score learns from the member, what it costs, when swiping runs, and what it is getting him. Tyler's decisions of 18 Oct 2026 are at the top of `../../tasks/features/02-swiping-and-scoring.md`, and of 24 Dec 2026 at the top of `../../tasks/features/10-thirty-four-new-features.md`. They outrank this file and the code.
+How the score learns from the member, what it costs, when swiping runs, and what it is getting him. Tyler's decisions of 18 Oct 2026 are at the top of `../../tasks/features/02-swiping-and-scoring.md`, of 24 Dec 2026 at the top of `../../tasks/features/10-thirty-four-new-features.md`, and of 25 Dec 2026 at the top of `../../tasks/features/14-seven-date-and-swiping-features.md`. They outrank this file and the code.
 
 Two of his older rules changed on 24 Dec 2026, and he picked each change knowing it. "One window, every day" became two windows ("Same two every day"). "It never resumes a stop screen" gained one exception, out of likes.
 
 ## Learning from the member's swipes
 
 - **An overruled card** is one the member liked when the rule would pass it, or passed when it would like it. The like line its app has now decides, so moving the line changes which cards count. Swipes on every app count, because the taste is one person's.
-- **Wrong call**, in the lead's ⋮, marks a card the AI liked or passed as the wrong way round. It counts as an overruled card from then on, the opposite of what the AI did. The swipe on the app stays as it was. **Right after all** takes the mark back. It is only there where the AI's score decided the card, so never on one a rule passed or the member swiped.
+- **Wrong call**, in the lead's ⋮, marks a card the AI liked or passed as the wrong way round. It counts as an overruled card from then on, the opposite of what the AI did. The swipe on the app stays as it was. **Right after all** takes the mark back. It is only there where the AI's score decided the card, so never on one a rule passed or the member swiped, and on a card the AI swiped as it was swiped before (below).
 - **The AI sees the last 10** each time it scores a card, as their short read, their score and "the member liked it" or "passed it". No photos, to keep the cost down, about a cent a card more (`overruledCards` in `src/server/dating/ai.ts`).
-- **Left out**: cards the AI swiped that nobody marked, cards it would not read, cards a rule passed, and samples.
+- **Left out**: cards the AI swiped that nobody marked, cards it would not read, cards a rule passed, cards swiped as they were before, and samples.
 - **The AI card of the dashboard's phone panel says** "Learning from 7 of your swipes".
 
 ## Two looks at a card
@@ -32,6 +32,20 @@ A card whose age is under the youngest or over the oldest is passed without an A
 - **Cards read before 24 Dec 2026** keep their score and stay as they were.
 - **A match's card is read whatever its age**, because there is nothing left to pass and the chat needs the read.
 
+## Somebody you already swiped here
+
+The same person coming round again on the same app is swiped the way they were the last time, with no AI call (Tyler, 25 Dec 2026: "Always" for a pass, "Like them again" for a like with no match). The newest swipe decides, whoever made it.
+
+- **Passed** is passed again. The card says "You passed them here on December 3. Passed again."
+- **Liked, with no match,** is liked again with the score they had, whatever the like line is now. "You liked them here on December 3. Liked again." It counts toward Likes a day, is never the day's Super Like, and on Facebook Dating carries no comment, since that is a paid call.
+- **Matched before** is yours to decide, as for somebody met on another app: the loop waits, and Needs says "Your call".
+- **The same person** is the same name, age and first photo, or the same name, a first photo that looks the same, and an age that is equal or one more. Somebody who came back with other photos is a new card. The look of a photo stays on the card when its photos are deleted after 30 days, so "Always" goes on working.
+- **The free rules run first**: People I know, your ages, mutual friends, passed on another app. A like never gets past them. A pass only such a rule made is not yours, so once it passes them no more they are read as new. Widening your ages works.
+- **Wrong call** on such a card ends the repeating: the AI reads them as new the next time. When the AI made the first swipe, that first card is marked too, and is the only one the AI learns from. **Right after all** takes both back. **Have the AI read the card again** reads this one now.
+- **A repeat is left out** of What's working, Why cards get passed, Second Look and what the AI learns from.
+
+The look for an earlier card is `src/server/tinder/swiped-before.ts`, asked each time a card is saved. The columns are in `drizzle/0174_date_offers_and_repeats.sql`, and the tests in `src/server/dating/swiped-before.test.ts`.
+
 ## Super Likes
 
 - **A card scoring 95 or more gets a Super Like** instead of a Like, at most one a day on the phone's clock. It is stored as the swipe "super" and counts as a like everywhere else.
@@ -41,12 +55,23 @@ A card whose age is under the youngest or over the oldest is passed without an A
 
 One or two windows for each app, the same every day, set under its Rules in the Dating settings as "Swipe every day from" and "Until", then "And from" and "Until", on the phone's own clock. Empty means no schedule. The two may not share an hour, and neither may share one with the other app's on the same phone.
 
-- **Inside a window the schedule starts the loop once**, when the phone is here, paired, in control, not stopped on one of the app's screens, the cap has room and Looking for is filled in. The Swiping card says "started by the schedule".
+- **Inside a window the schedule starts the loop once**, 0 to 20 minutes in, at another minute each day and for each window, when the phone is here, paired, in control, not stopped on one of the app's screens, the cap has room and Looking for is filled in. The Swiping card says "Swiping starts at 7:13 PM" before it, and "started by the schedule" after.
 - **It never resumes a stop screen.** A ban and the rest still need Resume. Out of likes is the one exception, below.
-- **An hour's swipes running out** ends the loop as before, and the schedule starts it again once the limit allows, inside the window. A phone that went away gets it started again once it is back.
+- **An hour's swipes running out** ends the loop as before, and the schedule starts it again once the limit allows, inside the window. A phone that went away gets it started again once it is back. Neither waits the 20 minutes again.
 - **Anything else that ends it holds until the next window**: Stop clicked inside the window, a failed walk, Tinder having nobody new, the daily limit, the cap.
-- **At a window's end** the schedule stops any loop that started inside it, by the schedule or by hand, saying "Schedule: swiping ends at 10:00 PM on the phone's clock, and starts again at 12:00 PM." A loop started by hand outside the windows is left alone.
+- **At a window's end** the schedule stops any loop that started inside it, by the schedule or by hand, saying "Schedule: swiping ends at 10:00 PM on the phone's clock." A loop started by hand outside the windows is left alone.
 - The state is on the app's row, `date_accounts`: who started the loop, the window the schedule last started or Stop held, and when a limit allows it again (`scheduleStep` in `src/server/dating/worker.ts`).
+
+## Breaks
+
+Every hour of swiping has two breaks of 2 to 5 minutes, at another minute each hour (Tyler, 25 Dec 2026: "2 to 5 min, twice an hour"). The first begins between minute 5 and 25 and the second between 35 and 55, so they never touch. The Swiping card says "On a break until 8:12 PM."
+
+- **No new card is taken.** The card in hand is swiped first, and chats are still read and answered.
+- **Always on, with no setting**, and so is the late start. With both, a window of one hour keeps at least 30 minutes of swiping.
+- **Start swiping, clicked by hand,** begins at once with no late start, and skips a break that had already begun. Later breaks apply to it.
+- **The minutes are worked out**, not rolled, from the app, the day and the hour on the phone's own clock, so every pass names the same ones (`src/server/dating/swipe-times.ts`, tests in `swiping-times.test.ts`).
+
+Swiping also holds while your number of leads wait on you, **Pause swiping at** (`../tinder/stop-screens-and-limits.md`).
 
 ## Out of likes ends by itself
 

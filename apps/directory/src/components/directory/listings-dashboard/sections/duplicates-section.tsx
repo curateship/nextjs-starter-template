@@ -8,7 +8,7 @@ import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingThumbnail } from "@/components/directory/listings-dashboard/listing-thumbnail"
-import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
+import { ListPager, NO_MATCH_LINE, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
@@ -255,7 +255,7 @@ function SideCard({ side, label, busy, onKeep }: { side: DuplicateSide; label: s
           <DetailRow label="Status" value={status} />
           <DetailRow label="Address" value={side.address || "None"} />
           <DetailRow label="Phone" value={side.phone || "None"} />
-          <DetailRow label="Website" value={side.website || "None"} />
+          <DetailRow label="Website" value={side.website ? <ProofLink url={side.website} /> : "None"} />
           <DetailRow label="Owner" value={side.owner ?? "Nobody yet"} />
           <DetailRow label="Saves" value={side.saves.toLocaleString()} />
           <DetailRow label="Events" value={side.events.toLocaleString()} />
@@ -265,7 +265,8 @@ function SideCard({ side, label, busy, onKeep }: { side: DuplicateSide; label: s
           <DetailRow label="Added" value={formatDate(side.createdAt)} />
         </DetailRows>
         <div>
-          <Button type="button" size="sm" disabled={busy} onClick={onKeep}>
+          {/* The two read the same on screen, each under its own name. Read aloud, they have only their words. */}
+          <Button type="button" size="sm" disabled={busy} aria-label={`Keep ${side.title}, the ${label.toLowerCase()} one`} onClick={onKeep}>
             Keep this one
           </Button>
         </div>

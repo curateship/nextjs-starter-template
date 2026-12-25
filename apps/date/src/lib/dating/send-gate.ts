@@ -19,6 +19,7 @@ type GateLead = {
   starredAt: Date | null
   dateAt: Date | null
   dateOutcome: string | null
+  otherDayAt: Date | null
   draftKind: string
   draftNamesDay: boolean
   draftWaits: boolean
@@ -41,9 +42,13 @@ export type GateFacts = {
 /** Goes now, waits until a time, or is held until the member does something. */
 export type Gate = { go: true } | { go: false; until: Date | null; why: string }
 
-/** From the date's time until the member says how it went, nothing at all goes to that lead by itself (Tyler, 24 Dec 2026). */
-export function awaitsOutcome(lead: Pick<GateLead, "dateAt" | "dateOutcome">, now: Date): boolean {
-  return lead.dateAt !== null && lead.dateOutcome === null && lead.dateAt <= now
+/**
+ * From the date's time until the member says how it went, nothing at all goes
+ * to that lead by itself (Tyler, 24 Dec 2026). A date they could not make did
+ * not happen, so its time passing asks nothing.
+ */
+export function awaitsOutcome(lead: Pick<GateLead, "dateAt" | "dateOutcome" | "otherDayAt">, now: Date): boolean {
+  return lead.dateAt !== null && lead.dateOutcome === null && lead.otherDayAt === null && lead.dateAt <= now
 }
 
 export function outcomeWords(theirName: string): string {

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { PlusIcon, XIcon } from "lucide-react"
 
+import { FieldProblem } from "@/components/directory/public/field-problem"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
 import { CharacterCount } from "@/components/shared/character-count"
@@ -177,21 +178,13 @@ function SimpleFieldControl({
 
     case "number":
       return (
-        <div className="grid gap-2 sm:max-w-40">
-          {label}
-          <Input
-            id={id}
-            inputMode="decimal"
-            value={typeof value === "number" ? String(value) : ""}
-            disabled={disabled}
-            onChange={(event) => {
-              const text = event.target.value.trim()
-              if (!text) return onChange(null)
-              const next = Number(text)
-              onChange(Number.isFinite(next) ? next : null)
-            }}
-          />
-        </div>
+        <NumberField
+          id={id}
+          label={label}
+          value={typeof value === "number" ? value : null}
+          disabled={disabled}
+          onChange={onChange}
+        />
       )
 
     case "select":
@@ -266,6 +259,71 @@ function SimpleFieldControl({
         </div>
       )
   }
+}
+
+/** "1.5", "-3", ".5" and "1,500" as numbers, and null for anything else. */
+function readNumber(text: string): number | null {
+  if (!/^-?(\d{1,3}(,\d{3})+|\d+)?(\.\d*)?$/.test(text) || !/\d/.test(text)) return null
+  const number = Number(text.replaceAll(",", ""))
+  return Number.isFinite(number) ? number : null
+}
+
+/** Whether more letters could still make it a number: "-", "." and "1,5" on the way to "1,500". */
+function couldBecomeNumber(text: string): boolean {
+  return /^-?(\d{1,3}(,\d{3})*,\d{0,2}|\.?)$/.test(text)
+}
+
+/**
+ * A number, kept as it was typed. The text lives here because a number can't
+ * hold "1." or "-": turning each letter into one as it was typed made 1.5 save
+ * as 15 and -3 as 3. Text that is no number hands back what the box held when
+ * it was opened, so nothing half-typed is ever saved.
+ */
+function NumberField({
+  id,
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  id: string
+  label: React.ReactNode
+  value: number | null
+  disabled: boolean
+  onChange: (value: number | null) => void
+}) {
+  const shownAs = (number: number | null) => (number === null ? "" : String(number))
+  const [box, setBox] = React.useState({ text: shownAs(value), handed: value, before: value, left: false })
+  // The number changed somewhere other than in this box.
+  if (value !== box.handed) setBox({ text: shownAs(value), handed: value, before: value, left: false })
+
+  const text = box.text.trim()
+  const wrong = text !== "" && box.text !== shownAs(box.handed) && readNumber(text) === null
+  const problem = wrong && (box.left || !couldBecomeNumber(text)) ? "That isn't a number." : null
+
+  return (
+    <div className="relative grid gap-2 sm:max-w-40">
+      {label}
+      <Input
+        id={id}
+        inputMode="decimal"
+        value={box.text}
+        disabled={disabled}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? `${id}-problem` : undefined}
+        onFocus={() => setBox((was) => ({ ...was, before: was.handed }))}
+        onBlur={() => setBox((was) => ({ ...was, left: true }))}
+        onChange={(event) => {
+          const typed = event.target.value.trim()
+          const number = readNumber(typed)
+          const next = typed ? (number ?? box.before) : null
+          setBox({ ...box, text: event.target.value, handed: next, left: box.left && typed !== "" && number === null })
+          if (next !== box.handed) onChange(next)
+        }}
+      />
+      <FieldProblem id={id} problem={problem} />
+    </div>
+  )
 }
 
 /**

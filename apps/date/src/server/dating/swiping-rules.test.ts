@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest"
 
 // R2, in memory: a like looks at the photos that were read, to be sure of the card.
 const r2 = vi.hoisted(() => new Map<string, Uint8Array>())
+// Swiping starts on the hour here, with no breaks. When it does is `swiping-times.test.ts`'s to test.
+vi.mock("@/server/dating/draw", () => import("@/server/dating/fixtures/no-draw"))
 vi.mock("@/server/media/storage", () => ({
   R2StorageNotConfiguredError: class extends Error {},
   uploadToR2: vi.fn(async (key: string, data: Uint8Array) => {

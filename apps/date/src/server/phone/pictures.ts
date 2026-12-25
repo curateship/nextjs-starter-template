@@ -202,6 +202,9 @@ export async function averageHash(jpeg: Buffer): Promise<string> {
   return BigInt(`0b${bits}`).toString(16).padStart(16, "0")
 }
 
+/** How many of 64 bits two pictures of one person may differ by: a chat picture, or a first photo on two cards. */
+export const SAME_FACE_BITS = 12
+
 /** How many of 64 bits differ between two fingerprints. */
 export function hashDistance(a: string, b: string): number {
   let diff = BigInt(`0x${a}`) ^ BigInt(`0x${b}`)

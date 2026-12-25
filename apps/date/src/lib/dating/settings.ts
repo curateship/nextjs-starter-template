@@ -76,6 +76,13 @@ export const busyTimeShape = z.object({
 })
 export type BusyTime = z.infer<typeof busyTimeShape>
 
+/** A time of day as its box holds it, "19:30", or empty. */
+const clockTime = z.string().regex(/^(?:(?:[01]\d|2[0-3]):[0-5]\d)?$/)
+
+/** A date that starts from this hour on takes the evening, and an earlier one the afternoon. */
+export const EVENING_FROM = 16
+const inTheEvening = (time: string) => Number(time.slice(0, 2)) >= EVENING_FROM
+
 /** You: the member's own, used on every app. */
 export const datingYouShape = z.object({
   /** Facts about the member the AI may use. It never makes one up. */
@@ -97,6 +104,11 @@ export const datingYouShape = z.object({
   neverWords: z.array(z.string().trim().min(1).max(60)).max(MAX_NEVER_WORDS).default([]),
   /** The evenings the member is free, as days of the week. Offered only after a yes (Tyler, 24 Dec 2026). */
   freeEvenings: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+  /** The afternoons the member is free, as days of the week. The settings offer the weekend (Tyler, 25 Dec 2026). */
+  freeAfternoons: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+  /** When a date usually starts, "19:30", said with the day that is offered. Empty, only the day is. One each (Tyler, 25 Dec 2026). */
+  usualEveningTime: clockTime.default(""),
+  usualAfternoonTime: clockTime.default(""),
   /** Places the member likes for a date, offered beside the evenings and as picks when they set the time. */
   usualPlaces: z.array(z.string().trim().min(1).max(120)).max(MAX_USUAL_PLACES).default([]),
   /** When the member is busy, such as Monday to Friday, 9 to 5. Inside them an automatic reply waits twice as long (Tyler, 24 Dec 2026). */
@@ -120,9 +132,21 @@ export const chatAppOrderShape = z
 /** Under this score the AI does not suggest moving to a chat app. */
 export const moveAtScoreShape = z.number().int().min(0).max(100)
 
-/** What is kept once for the member: You, the cap, and how leads move to a chat app. */
+/** Days the member is not free, "2099-01-05", marked on the Dates month (Tyler, 25 Dec 2026). The AI offers none of them. */
+export const daysOffShape = z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(400)
+
+/** Swiping holds, on every app, while this many leads wait on the member. Null is no limit, which it starts as (Tyler, 25 Dec 2026: "One for all apps"). */
+export const pauseSwipingShape = z.number().int().min(1).max(500).nullable()
+
+/**
+ * What is kept once for the member: You, the cap, how leads move to a chat
+ * app, and the days off. The days off are not part of You: they are marked on
+ * the month, and You is saved whole from settings that may have been open since before.
+ */
 export const datingMemberShape = datingYouShape.extend({
   spendCapDollars: spendCapShape.default(20),
+  pauseSwipingAt: pauseSwipingShape.default(null),
+  daysOff: daysOffShape.default([]),
   chatAppOrder: chatAppOrderShape.default([...CHAT_APPS]),
   moveAtScore: moveAtScoreShape.default(80),
 })
@@ -193,7 +217,10 @@ export const DEFAULT_CHAT_RULES: DatingRules = chatRulesShape.parse({})
 
 /** What is wrong with You as a whole, in words, or null. */
 export function datingYouProblem(you: DatingYou): string | null {
-  return you.ageMin > you.ageMax ? "The youngest age is above the oldest. Swap them round." : null
+  if (you.ageMin > you.ageMax) return "The youngest age is above the oldest. Swap them round."
+  if (you.usualEveningTime && !inTheEvening(you.usualEveningTime)) return "A usual evening time starts at 4:00 PM or later. An earlier one goes under Usual afternoon time."
+  if (you.usualAfternoonTime && inTheEvening(you.usualAfternoonTime)) return "A usual afternoon time is before 4:00 PM. A later one goes under Usual evening time."
+  return null
 }
 
 /** What is wrong with a set of Rules as a whole, in words, or null. */

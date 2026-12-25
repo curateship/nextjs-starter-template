@@ -4,6 +4,7 @@ import {
   Loader2Icon,
 } from "lucide-react"
 
+import { FieldProblem } from "@/components/directory/public/field-problem"
 import { CharacterCount } from "@/components/shared/character-count"
 import { LISTING_ROW_CLASS } from "@/components/directory/public/listing-contact-links"
 import { Button } from "@/components/ui/button"
@@ -49,6 +50,7 @@ import {
   PROMOTION_REPORT_REASONS,
   PROPERTY_REPORT_REASONS,
   REPORT_REASON_LABELS,
+  reportProblems,
   type EventReportReason,
   type JobReportReason,
   type ListingReportReason,
@@ -57,6 +59,7 @@ import {
   type ReportKind,
   type ReportReason,
 } from "@/lib/directory/report-reasons"
+import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -204,6 +207,9 @@ function ReportProblemDialog({
   const [note, setNote] = React.useState("")
   const [email, setEmail] = React.useState("")
   const [sending, setSending] = React.useState(false)
+  const boxes = useLeftBoxes<"note" | "email">()
+  const wrong = reportProblems({ reason, note, email })
+  const problems = boxes.shown(wrong)
 
   // Emptied as the window opens rather than in an effect, so a second report
   // never starts with the first one's words still in it.
@@ -214,12 +220,20 @@ function ReportProblemDialog({
     setReason(form.first)
     setNote("")
     setEmail("")
+    boxes.startAgain()
   }
 
   const dirty = Boolean(note.trim() || email.trim())
 
   async function send() {
     dismissErrorToast()
+    boxes.checkAll()
+    // The reason is under the box, so the cursor goes there rather than a toast.
+    const first = Object.keys(wrong)[0]
+    if (first) {
+      document.getElementById(`report-${first}`)?.focus()
+      return
+    }
     setSending(true)
     try {
       if (kind === "property") {
@@ -293,7 +307,8 @@ function ReportProblemDialog({
                   here.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="grid gap-4">
+              {/* The 4px gives the last box's message its full height above the card's edge. */}
+              <CardContent className="grid gap-4 pb-1">
                 <div className="grid gap-2">
                   <FieldLabel htmlFor="report-reason">The problem</FieldLabel>
                   <Select
@@ -316,7 +331,7 @@ function ReportProblemDialog({
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="grid gap-2">
+                <div className="relative grid gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <FieldLabel
                       htmlFor="report-note"
@@ -336,8 +351,12 @@ function ReportProblemDialog({
                     placeholder={form.example}
                     value={note}
                     disabled={sending}
+                    aria-invalid={Boolean(problems.note)}
+                    aria-describedby={problems.note ? "report-note-problem" : undefined}
+                    onBlur={() => boxes.leave("note")}
                     onChange={(event) => setNote(event.target.value)}
                   />
+                  <FieldProblem id="report-note" problem={problems.note ?? null} />
                 </div>
               </CardContent>
             </Card>
@@ -350,8 +369,8 @@ function ReportProblemDialog({
                   shown on the site.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="grid gap-4">
-                <div className="grid gap-2">
+              <CardContent className="grid gap-4 pb-1">
+                <div className="relative grid gap-2">
                   <FieldLabel htmlFor="report-email">Your email</FieldLabel>
                   <Input
                     id="report-email"
@@ -363,8 +382,12 @@ function ReportProblemDialog({
                     maxLength={255}
                     value={email}
                     disabled={sending}
+                    aria-invalid={Boolean(problems.email)}
+                    aria-describedby={problems.email ? "report-email-problem" : undefined}
+                    onBlur={() => boxes.leave("email")}
                     onChange={(event) => setEmail(event.target.value)}
                   />
+                  <FieldProblem id="report-email" problem={problems.email ?? null} />
                 </div>
               </CardContent>
             </Card>
@@ -379,8 +402,8 @@ function ReportProblemDialog({
             >
               Cancel
             </Button>
-            {/* Kept enabled: the server says what is wrong in a sentence, and a
-                button that greys itself out never says why. */}
+            {/* Kept enabled: the boxes say what is wrong when it is clicked, and
+                a button that greys itself out never says why. */}
             <Button
               type="button"
               disabled={sending}

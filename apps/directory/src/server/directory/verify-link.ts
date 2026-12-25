@@ -28,6 +28,9 @@ import { confirmPostedRealEstate, manageUrlFor } from "@/server/real-estate/subm
  * JavaScript and no session. `plain-page.ts` draws it.
  */
 
+/** For one an admin has already answered: it is no longer waiting. */
+const ALREADY_CONFIRMED = "Your email address was confirmed the first time you opened this link. There is nothing more to do."
+
 export async function handleDirectoryVerifyRequest(
   request: Request
 ): Promise<Response> {
@@ -61,7 +64,7 @@ export async function handleDirectoryVerifyRequest(
       case "already":
         return page(
           "That is already confirmed",
-          "There is nothing more to do. Your listing is waiting to be looked at.",
+          result.waiting ? "There is nothing more to do. Your listing is waiting to be looked at." : ALREADY_CONFIRMED,
           200
         )
       case "expired":
@@ -103,7 +106,7 @@ export async function handleDirectoryVerifyRequest(
     case "already":
       return page(
         "That is already confirmed",
-        "There is nothing more to do. Your request is waiting to be looked at.",
+        result.waiting ? "There is nothing more to do. Your request is waiting to be looked at." : ALREADY_CONFIRMED,
         200
       )
     case "expired":
@@ -186,12 +189,27 @@ async function voteLinkPage(token: string): Promise<Response> {
         { label: "See the results", href: `/awards/${result.awardSlug}` }
       )
     case "already":
-      return page("That is already counted", "There is nothing more to do. Results show when voting closes.", 200)
+      return page(
+        "That is already counted",
+        result.award?.open
+          ? "There is nothing more to do. Results show when voting closes."
+          : "Your vote was counted the first time you opened this link. There is nothing more to do.",
+        200,
+        result.award
+          ? {
+              label: result.award.open ? `Back to ${result.award.title}` : "See the results",
+              href: `/awards/${result.award.slug}`,
+            }
+          : undefined
+      )
     case "expired":
       return page(
         "That link has run out",
-        "Links last three days. Vote again from the page and we will email you a fresh one.",
-        410
+        result.award
+          ? "Links last three days. Vote again from the page and we will email you a fresh one."
+          : "Links last three days, and this award is not on the site right now.",
+        410,
+        result.award ? { label: `Vote again in ${result.award.title}`, href: `/awards/${result.award.slug}` } : undefined
       )
     case "unknown":
       return page(

@@ -1,0 +1,220 @@
+// @vitest-environment jsdom
+
+import { act } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+
+const api = vi.hoisted(() => ({ loadAwardForEdit: vi.fn(), saveAward: vi.fn(), showErrorToast: vi.fn() }))
+vi.mock("@/lib/api/directory/awards", () => ({ ...api, getAwardErrorMessage: () => "It was not saved." }))
+vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: api.showErrorToast, dismissErrorToast: vi.fn() }))
+vi.mock("@/components/directory/listings-dashboard/listings-tabs", () => ({ ListingsTabs: () => null }))
+vi.mock("@/components/shared/record-preview-link", () => ({ RecordPreviewLink: () => null }))
+vi.mock("@/lib/nav/list-search", async (original) => ({
+  ...(await original<object>()),
+  useListSearchNavigate: () => vi.fn(),
+  useListSort: () => vi.fn(),
+  useOpenRecord: () => vi.fn(),
+}))
+
+import type * as React from "react"
+
+import { VotesSection } from "@/components/directory/listings-dashboard/sections/votes-section"
+import { TooltipProvider } from "@/components/ui/tooltip"
+import type { AwardForEdit } from "@/lib/api/directory/awards"
+
+/** The open award asks before voting ends, and before it is published half done (task polish/21, Parts 1 and 10). */
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+Element.prototype.scrollIntoView = vi.fn()
+Element.prototype.hasPointerCapture = () => false
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+const PATIOS = { id: "patios", name: "Patios", slug: "patios", parentId: null, displayOrder: 0, listingCount: 3 }
+
+function record(changes: Partial<AwardForEdit["award"]> = {}, more: Partial<AwardForEdit> = {}): AwardForEdit {
+  return {
+    award: {
+      id: "a1",
+      title: "Best of Toronto",
+      slug: "best",
+      intro: "",
+      status: "published",
+      opensDate: "2026-12-01",
+      opensTime: "09:00",
+      closesDate: "2026-12-31",
+      closesTime: "20:00",
+      publishedAt: new Date("2026-11-20T12:00:00Z"),
+      resultsAt: null,
+      createdAt: new Date("2026-11-20T12:00:00Z"),
+      updatedAt: new Date("2026-11-20T12:00:00Z"),
+      ...changes,
+    },
+    stage: "open",
+    timeZone: "America/Toronto",
+    started: true,
+    questions: [{ id: "q1", title: "Best patio", categoryId: "patios", categoryName: "Patios", ballot: 3 }],
+    results: null,
+    voters: null,
+    ...more,
+  }
+}
+
+let root: Root
+let host: HTMLDivElement
+beforeEach(() => {
+  // Noon in Toronto on 10 December, while voting is open.
+  vi.useFakeTimers({ now: new Date("2026-12-10T17:00:00Z") })
+  vi.clearAllMocks()
+  window.localStorage.clear()
+  api.saveAward.mockResolvedValue({})
+  host = document.createElement("div")
+  document.body.append(host)
+  root = createRoot(host)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  document.body.innerHTML = ""
+  vi.useRealTimers()
+})
+
+let opened = 0
+async function open(award: AwardForEdit) {
+  // The panel keeps each award it has read, so every test opens its own.
+  const id = `award-${++opened}`
+  api.loadAwardForEdit.mockResolvedValue(award)
+  await act(async () =>
+    root.render(
+      <TooltipProvider>
+        <VotesSection
+          data={{ awards: [], total: 0, page: 1, pageSize: 50 }}
+          categories={[PATIOS] as unknown as React.ComponentProps<typeof VotesSection>["categories"]}
+          search={{ open: id } as React.ComponentProps<typeof VotesSection>["search"]}
+          frame={(panels) => (
+            <>
+              {panels.right?.content}
+              {panels.windows}
+            </>
+          )}
+          onChanged={async () => undefined}
+        />
+      </TooltipProvider>
+    )
+  )
+}
+
+const box = (id: string) => document.getElementById(id) as HTMLInputElement
+const type = (id: string, value: string) =>
+  act(async () => {
+    box(id).focus()
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box(id), value)
+    box(id).dispatchEvent(new Event("input", { bubbles: true }))
+  })
+const leave = (id: string) => act(async () => box(id).blur())
+const pause = () => act(async () => vi.advanceTimersByTimeAsync(1000))
+const button = (name: string) =>
+  [...document.querySelectorAll("button")].filter((each) => each.textContent?.trim() === name).at(-1)!
+const click = (name: string) => act(async () => button(name).click())
+const lastSave = () => api.saveAward.mock.lastCall?.[0]
+
+it("saves a later closing time with no question", async () => {
+  await open(record())
+  await type("vote-closes-time", "21:00")
+  await leave("vote-closes-time")
+  await pause()
+  expect(document.querySelector("[role=dialog]")).toBeNull()
+  expect(lastSave()).toMatchObject({ closesTime: "21:00", endsVotingAt: null })
+})
+
+it("holds a closing time that has gone until it is confirmed", async () => {
+  await open(record({ closesDate: "2026-12-10" }))
+  // 20:00 to 10:30, by way of 01:00.
+  for (const passing of ["01:00", "10:00", "10:30"]) {
+    await type("vote-closes-time", passing)
+    await pause()
+  }
+  expect(api.saveAward).not.toHaveBeenCalled()
+  expect(document.querySelector("[role=dialog]")).toBeNull()
+
+  await leave("vote-closes-time")
+  expect(document.querySelector("[role=dialog]")!.textContent).toContain("End voting in Best of Toronto now?")
+  expect(document.querySelector("[role=dialog]")!.textContent).toContain("10:30 AM on Thursday, December 10, 2026 has already gone")
+  await pause()
+  expect(api.saveAward).not.toHaveBeenCalled()
+
+  await click("Cancel")
+  expect(box("vote-closes-time").value).toBe("20:00")
+  await pause()
+  expect(api.saveAward).not.toHaveBeenCalled()
+
+  await type("vote-closes-time", "10:30")
+  await leave("vote-closes-time")
+  api.loadAwardForEdit.mockResolvedValue(record({ resultsAt: new Date() }, { stage: "closed", results: [], voters: 0 }))
+  await click("End voting")
+  await pause()
+  expect(lastSave()).toMatchObject({ closesDate: "2026-12-10", closesTime: "10:30", endsVotingAt: "2026-12-10T10:30" })
+  // Read again, so the panel says voting closed and its closing time locks.
+  expect(document.body.textContent).toContain("Closed")
+  expect(box("vote-closes-time").disabled).toBe(true)
+})
+
+it("asks before Unpublish while voting is open, and not before or after", async () => {
+  await open(record())
+  await click("Unpublish")
+  expect(document.querySelector("[role=dialog]")!.textContent).toContain("Unpublish Best of Toronto?")
+  await click("Cancel")
+  await pause()
+  expect(api.saveAward).not.toHaveBeenCalled()
+  await click("Unpublish")
+  await click("Unpublish")
+  await pause()
+  expect(lastSave()).toMatchObject({ status: "draft" })
+
+  await open(record({ opensDate: "2026-12-20" }, { stage: "upcoming", started: false }))
+  await click("Unpublish")
+  expect(document.querySelector("[role=dialog]")).toBeNull()
+})
+
+it("names each question with no category and marks its box", async () => {
+  const questions = [
+    { id: "q1", title: "Best patio", categoryId: "patios", categoryName: "Patios", ballot: 3 },
+    { id: "q2", title: "Best brunch", categoryId: null, categoryName: null, ballot: 0 },
+  ]
+  await open(record({ status: "draft", opensDate: "2026-12-20" }, { stage: "upcoming", started: false, questions }))
+  expect(document.body.textContent).not.toContain("until it has a category")
+  await click("Publish")
+  expect(api.showErrorToast).toHaveBeenCalledWith("Pick a category for Best brunch before publishing.")
+  const marked = document.querySelector("[aria-label='Category for question 2']")!
+  expect(marked.getAttribute("aria-invalid")).toBe("true")
+  expect(document.getElementById(marked.getAttribute("aria-describedby")!)!.textContent).toBe("Pick a category")
+  await pause()
+  expect(api.saveAward).not.toHaveBeenCalled()
+
+  // One published that way before still opens, says so, and saves.
+  await open(record({ opensDate: "2026-12-20" }, { stage: "upcoming", started: false, questions }))
+  expect(document.body.textContent).toContain("Left off the award's page until it has a category.")
+  await type("vote-title", "Best of the year")
+  await pause()
+  expect(lastSave()).toMatchObject({ title: "Best of the year", status: "published" })
+})
+
+it("publishes an award taken down mid-vote with one question that has a category", async () => {
+  await open(
+    record(
+      { status: "draft" },
+      {
+        questions: [
+          { id: "q1", title: "Best patio", categoryId: "patios", categoryName: "Patios", ballot: 3 },
+          { id: "q2", title: "Best brunch", categoryId: null, categoryName: null, ballot: 0 },
+        ],
+      }
+    )
+  )
+  await click("Publish")
+  await pause()
+  expect(api.showErrorToast).not.toHaveBeenCalled()
+  expect(lastSave()).toMatchObject({ status: "published" })
+})

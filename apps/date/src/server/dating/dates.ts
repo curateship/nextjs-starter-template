@@ -56,7 +56,9 @@ export async function dayOfDates(matchIds: string[], timeZone: string, db: Custo
         eq(dateMatches.sample, false),
         isNotNull(dateMatches.dateAcceptedAt),
         isNull(dateMatches.dateOutcome),
-        gt(dateMatches.dateAt, now)
+        gt(dateMatches.dateAt, now),
+        // One that wants another day is not briefed or confirmed for the old one (part 46 of "features/12").
+        isNull(dateMatches.otherDayAt)
       )
     )
   const written = new Set<string>()
@@ -80,8 +82,7 @@ export async function dayOfDates(matchIds: string[], timeZone: string, db: Custo
       }
     }
 
-    // One that wants another day is not confirmed for the old one (part 46 of "features/12").
-    if (match.confirmDay === day || match.flaggedReason || match.endedAt || match.movedToTextAt || match.aiOff || match.otherDayAt || match.wantsMoveAt) continue
+    if (match.confirmDay === day || match.flaggedReason || match.endedAt || match.movedToTextAt || match.aiOff || match.wantsMoveAt) continue
     // Claimed before the AI is asked, so a second pass never writes a second one.
     const [claimed] = await db
       .update(dateMatches)

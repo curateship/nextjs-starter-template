@@ -2,6 +2,8 @@ import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
+import { FieldProblem } from "@/components/directory/public/field-problem"
+import { CharacterCount } from "@/components/shared/character-count"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -11,7 +13,6 @@ import {
   signUp,
   type SignUpAnswer,
 } from "@/lib/api/events/sign-ups"
-import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import { formatWallClock } from "@/lib/events/event-time"
 import {
   placeInQueue,
@@ -19,8 +20,9 @@ import {
   SIGN_UP_EMAIL_MAX,
   SIGN_UP_NAME_MAX,
   SIGN_UP_TRAP,
-  signUpProblem,
+  signUpProblems,
 } from "@/lib/events/sign-up-fields"
+import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /** "12 of 20 seats left", "1 of 20 seats left", or null with no limit. */
@@ -65,28 +67,33 @@ export function SignUpBox({
   const [email, setEmail] = React.useState("")
   const [answerText, setAnswerText] = React.useState("")
   const [trap, setTrap] = React.useState("")
-  const [touched, setTouched] = React.useState({
-    name: false,
-    email: false,
-    answer: false,
-  })
+  const boxes = useLeftBoxes<"name" | "email" | "answer">()
   const [sending, setSending] = React.useState(false)
   /** The server's answer, kept so the box can say what it did. */
   const [answer, setAnswer] = React.useState<SignUpAnswer | null>(null)
 
-  const nameWrong = touched.name && !name.trim()
-  const emailWrong = touched.email && !looksLikeEmail(email)
-  const answerMissing = box.questionRequired && !answerText.trim()
-  const answerWrong = touched.answer && answerMissing
+  const wrong = {
+    ...signUpProblems({ name, email }),
+    ...(box.questionRequired && !answerText.trim()
+      ? { answer: "Answer this to sign up." }
+      : {}),
+  }
+  const problems = boxes.shown(wrong)
+  const said = (field: keyof typeof problems) => ({
+    "aria-invalid": Boolean(problems[field]),
+    "aria-describedby": problems[field]
+      ? `sign-up-${field}-problem`
+      : undefined,
+    onBlur: () => boxes.leave(field),
+  })
 
   async function send() {
     dismissErrorToast()
-    setTouched({ name: true, email: true, answer: true })
-    const problem =
-      signUpProblem({ name, email }) ??
-      (answerMissing ? `Answer "${box.question}" to sign up.` : null)
-    if (problem) {
-      showErrorToast(problem)
+    boxes.checkAll()
+    // The reason is under the box, so the cursor goes there rather than a toast.
+    const first = Object.keys(wrong)[0]
+    if (first) {
+      document.getElementById(`sign-up-${first}`)?.focus()
       return
     }
     setSending(true)
@@ -170,7 +177,7 @@ export function SignUpBox({
               onChange={(event) => setTrap(event.target.value)}
             />
           </div>
-          <div className="grid gap-2">
+          <div className="relative grid gap-2">
             <FieldLabel htmlFor="sign-up-name">Name</FieldLabel>
             <Input
               id="sign-up-name"
@@ -178,12 +185,12 @@ export function SignUpBox({
               maxLength={SIGN_UP_NAME_MAX}
               value={name}
               disabled={sending}
-              aria-invalid={nameWrong}
-              onBlur={() => setTouched((was) => ({ ...was, name: true }))}
+              {...said("name")}
               onChange={(event) => setName(event.target.value)}
             />
+            <FieldProblem id="sign-up-name" problem={problems.name ?? null} />
           </div>
-          <div className="grid gap-2">
+          <div className="relative grid gap-2">
             <FieldLabel htmlFor="sign-up-email">Email</FieldLabel>
             <Input
               id="sign-up-email"
@@ -192,26 +199,36 @@ export function SignUpBox({
               maxLength={SIGN_UP_EMAIL_MAX}
               value={email}
               disabled={sending}
-              aria-invalid={emailWrong}
-              onBlur={() => setTouched((was) => ({ ...was, email: true }))}
+              {...said("email")}
               onChange={(event) => setEmail(event.target.value)}
             />
+            <FieldProblem id="sign-up-email" problem={problems.email ?? null} />
           </div>
           {box.question ? (
-            <div className="grid gap-2 sm:col-span-2">
-              <FieldLabel htmlFor="sign-up-answer">
-                {box.questionRequired
-                  ? box.question
-                  : `${box.question} (optional)`}
-              </FieldLabel>
+            <div className="relative grid gap-2 sm:col-span-2">
+              <div className="flex items-center justify-between gap-2">
+                <FieldLabel htmlFor="sign-up-answer">
+                  {box.questionRequired
+                    ? box.question
+                    : `${box.question} (optional)`}
+                </FieldLabel>
+                <CharacterCount
+                  value={answerText}
+                  max={SIGN_UP_ANSWER_MAX}
+                  className="shrink-0"
+                />
+              </div>
               <Input
                 id="sign-up-answer"
                 maxLength={SIGN_UP_ANSWER_MAX}
                 value={answerText}
                 disabled={sending}
-                aria-invalid={answerWrong}
-                onBlur={() => setTouched((was) => ({ ...was, answer: true }))}
+                {...said("answer")}
                 onChange={(event) => setAnswerText(event.target.value)}
+              />
+              <FieldProblem
+                id="sign-up-answer"
+                problem={problems.answer ?? null}
               />
             </div>
           ) : null}

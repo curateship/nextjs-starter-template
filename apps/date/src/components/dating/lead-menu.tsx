@@ -6,12 +6,14 @@ import { MenuFooterButton, TabbedMenu } from "@/components/shared/notes/tabbed-m
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import type { MatchDetail, ProfileDetail } from "@/lib/api/dating/dashboard"
+import type { ForgottenToo } from "@/lib/api/dating/leads"
 import { chatLink, OPENS_ON_COMPUTER } from "@/lib/dating/chat-address"
 import { asksHowItWent, LEAD_STATUS_WORDS, leadApps, type LeadListItem } from "@/lib/dating/leads"
-import { appName, DATE_OUTCOME_WORDS, DATE_OUTCOMES, isChatApp, type ChatApp, type DateOutcome } from "@/lib/dating/options"
+import { appName, DATE_OUTCOME_WORDS, DATE_OUTCOMES, isChatApp, isRepeat, type ChatApp, type DateOutcome } from "@/lib/dating/options"
 import { ZONE_CHOICES, ZONE_FROM_WORDS, zoneCity } from "@/lib/dating/their-zone"
 
 import { BlockDialog } from "./block-dialog"
+import { ForgetDialog } from "./forget-dialog"
 import { datingChatOf, type ChatView } from "./lead-chat"
 import type { LeadActions } from "./lead-panel"
 import { canMove } from "./move-dialog"
@@ -26,7 +28,14 @@ function clockThere(zone: string): string {
 /** In the time zone row, the pick that lets Date work it out again. */
 const WORKED_OUT = "auto"
 
-type Confirming = "unmatch" | "forget" | ChatApp
+type Confirming = "unmatch" | ChatApp
+
+/** What Wrong call, or taking it back, does to what the AI does next. */
+function wrongCallWords({ flags, swipe, wrongCall }: ProfileDetail): string {
+  if (isRepeat({ aiFlags: flags })) return wrongCall ? "The AI reads them as new the next time." : "The AI stops repeating this, and reads them as new the next time. The swipe stays."
+  if (wrongCall) return `The AI learns that this ${swipe === "pass" ? "pass" : "like"} was wrong.`
+  return `The AI learns that you would have ${swipe === "pass" ? "liked" : "passed"}. The swipe stays.`
+}
 
 /**
  * The lead's ⋮, the design's tabbed menu (20.4rem): the lead's facts as
@@ -52,6 +61,7 @@ export function LeadMenu({
 }) {
   const [open, setOpen] = React.useState(false)
   const [confirming, setConfirming] = React.useState<Confirming | null>(null)
+  const [forgetting, setForgetting] = React.useState<ForgottenToo[] | null>(null)
   const own = match ? datingChatOf(match) : undefined
   const live = Boolean(own?.open)
   const outcome = match?.dateOutcome ?? null
@@ -149,9 +159,7 @@ export function LeadMenu({
                         {profile.wrongCall ? "Right after all" : "Wrong call"}
                       </MenuFooterButton>
                       <MenuLine>
-                        {profile.wrongCall
-                          ? `The AI learns that this ${profile.swipe === "pass" ? "pass" : "like"} was wrong.`
-                          : `The AI learns that you would have ${profile.swipe === "pass" ? "liked" : "passed"}. The swipe stays.`}
+                        {wrongCallWords(profile)}
                       </MenuLine>
                     </>
                   ) : null}
@@ -185,7 +193,7 @@ export function LeadMenu({
                     Block on {appName(app)}
                   </RedButton>
                 ))}
-                <RedButton icon={<EraserIcon />} onClick={() => run(() => setConfirming("forget"))}>
+                <RedButton icon={<EraserIcon />} onClick={() => run(() => void actions.forgottenToo().then((others) => others && setForgetting(others)))}>
                   Forget this person
                 </RedButton>
               </div>
@@ -207,15 +215,7 @@ export function LeadMenu({
       {toBlock.map((app) => (
         <BlockDialog key={app} name={name} app={app} sample={lead.sample} open={confirming === app} loading={busy === "block"} onClose={closed} onBlock={() => actions.block(app)} />
       ))}
-      <ConfirmDialog
-        open={confirming === "forget"}
-        onOpenChange={(next) => !next && closed()}
-        title={`Forget ${name}?`}
-        description={`Date deletes everything it has about ${name}: photos, number, every chat kept here, facts, jokes, a date you set and its calendar event, and the contact Date saved on the phone. It does not unmatch or block them, and the chats on the phone stay. This can't be undone.`}
-        confirmLabel="Forget this person"
-        loading={busy === "forget"}
-        onConfirm={() => void actions.forget().then((ok) => ok && closed())}
-      />
+      <ForgetDialog name={name} others={forgetting ?? []} open={forgetting !== null} loading={busy === "forget"} onClose={() => setForgetting(null)} onForget={actions.forget} />
     </>
   )
 }

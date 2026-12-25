@@ -6,6 +6,13 @@ warns when it crosses either distance in use for its wallet. Leaving both
 account boxes blank switches off the default, but a wallet can still set its
 own warning.
 
+The two account boxes save themselves, 700ms after the last edit, or at once on
+Enter and on leaving the box. A wrong number turns its box red and is not sent.
+When one box is wrong and the other is good, the good one still saves, beside
+the last saved number of the wrong one. A save that fails keeps what was typed
+and says why. Leaving the page sends an edit that was still waiting. Saves go
+one at a time, so the last number typed is the one that stays.
+
 ## Each wallet's distances
 
 Wallet settings has two optional fields under Warn before liquidation. Each

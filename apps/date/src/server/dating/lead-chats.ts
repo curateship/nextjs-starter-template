@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm"
 
+import { wantsOtherDay } from "@/lib/dating/date-slots"
 import type { LeadChat } from "@/lib/dating/leads"
 import { appName, type AnyApp, type ChatApp, type StopReason, type WalkStatus } from "@/lib/dating/options"
 import type { DatingRules } from "@/lib/dating/settings"
@@ -125,10 +126,44 @@ export async function strangerViews(member: DatingMember, accounts: ChatAccount[
   })
 }
 
+/** The newest message in every chat of each of these leads, one query for all of them. */
+export async function newestPerChat(matchIds: string[], db: CustomShellDb = defaultDb) {
+  if (!matchIds.length) return []
+  return db
+    .selectDistinctOn([dateMessages.matchId, dateMessages.chatId], {
+      matchId: dateMessages.matchId,
+      chatId: dateMessages.chatId,
+      id: dateMessages.id,
+      direction: dateMessages.direction,
+      status: dateMessages.status,
+      kind: dateMessages.kind,
+      text: dateMessages.text,
+      error: dateMessages.error,
+      sendAt: dateMessages.sendAt,
+      heldAt: dateMessages.heldAt,
+      position: dateMessages.position,
+      sentAt: dateMessages.sentAt,
+      createdAt: dateMessages.createdAt,
+    })
+    .from(dateMessages)
+    .where(inArray(dateMessages.matchId, matchIds))
+    .orderBy(dateMessages.matchId, dateMessages.chatId, desc(dateMessages.position))
+}
+
+/** Each lead's newest message, whichever chat it is in: the latest of its chats' own newest. */
+export function newestOfLeads<M extends Pick<Awaited<ReturnType<typeof newestPerChat>>[number], "matchId" | "sentAt" | "createdAt">>(perChat: M[]): Map<string, M> {
+  const newest = new Map<string, M>()
+  for (const message of perChat) {
+    const other = newest.get(message.matchId)
+    if (!other || saidAt(message) > saidAt(other)) newest.set(message.matchId, message)
+  }
+  return newest
+}
+
 /** The newest message of each of a lead's chats, as `newestPerChat` reads them. */
 type NewestInChat = { matchId: string; chatId: string | null; sentAt: Date | null; createdAt: Date }
 
-export type LeadChatFacts = Pick<LeadChat, "places" | "blocked" | "stranger" | "held" | "wantsMove" | "otherDay" | "askedOut" | "unreachable" | "askMove" | "draftSendsItself" | "unreadCount">
+export type LeadChatFacts = Pick<LeadChat, "places" | "blocked" | "stranger" | "held" | "wantsMove" | "otherDay" | "dateOff" | "askedOut" | "unreachable" | "askMove" | "draftSendsItself" | "unreadCount">
 
 /**
  * Each lead's chats and what they make it wait for. `accounts` is every app of
@@ -196,7 +231,8 @@ export async function leadChatFacts(
           stranger: known.strangers.some((stranger) => stranger.couldBe[0].matchId === match.id),
           held: held.some((row) => row.matchId === match.id),
           wantsMove: match.wantsMoveAt !== null,
-          otherDay: match.otherDayAt !== null,
+          otherDay: wantsOtherDay(match),
+          dateOff: match.otherDayAt !== null,
           askedOut: match.askedOutAt !== null,
           unreachable: isUnreachable(theirs),
           askMove: ready && asksToMove(match, theirs.length, known.scoreOf(match)),

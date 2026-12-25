@@ -27,6 +27,7 @@ import {
 } from "lucide-react"
 
 import { ListingPicker } from "@/components/directory/listing-picker"
+import { FieldProblem } from "@/components/directory/public/field-problem"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -35,7 +36,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { ListingChoice } from "@/lib/api/posts/posts"
+import { LINK_ADDRESS_PROBLEM, linkAddress } from "@/lib/posts/link-address"
 import {
   cleanPostBody,
   LISTING_CARD_NODE,
@@ -297,32 +300,47 @@ function ToolbarButton({
   children: React.ReactNode
 }) {
   return (
-    <Button
-      type="button"
-      variant={active ? "secondary" : "ghost"}
-      size="icon-sm"
-      aria-label={label}
-      title={label}
-      // Keeps the selection alive while the button is pressed.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
-    >
-      {children}
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant={active ? "secondary" : "ghost"}
+          size="icon-sm"
+          aria-label={label}
+          // Keeps the selection alive while the button is pressed.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onClick}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }
 
+/**
+ * The Link box. It adds the https:// or mailto: that is missing, and says so
+ * under the box when what was typed is no address, because a post drops a
+ * link it cannot keep without a word (polish/21, Part 12).
+ */
 function LinkPopover({ editor, active }: { editor: Editor; active?: boolean }) {
   const [open, setOpen] = React.useState(false)
   const [url, setUrl] = React.useState("")
+  const [refused, setRefused] = React.useState(false)
+  const problem = refused && linkAddress(url) === null ? LINK_ADDRESS_PROBLEM : null
 
   const apply = () => {
-    if (!url.trim()) return
+    const href = linkAddress(url)
+    if (href === null) {
+      setRefused(true)
+      return
+    }
     editor
       .chain()
       .focus()
       .extendMarkRange("link")
-      .setLink({ href: url.trim() })
+      .setLink({ href })
       .run()
     setOpen(false)
   }
@@ -332,50 +350,58 @@ function LinkPopover({ editor, active }: { editor: Editor; active?: boolean }) {
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (next) setUrl((editor.getAttributes("link").href as string) ?? "")
+        if (!next) return
+        setUrl((editor.getAttributes("link").href as string) ?? "")
+        setRefused(false)
       }}
     >
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant={active ? "secondary" : "ghost"}
-          size="icon-sm"
-          aria-label="Link"
-          title="Link"
-        >
-          <LinkIcon className="size-4" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-72 p-3" align="start">
-        <div className="grid gap-2">
-          <Label htmlFor="post-link-url">Link</Label>
-          <Input
-            id="post-link-url"
-            value={url}
-            placeholder="https://example.com"
-            onChange={(event) => setUrl(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") apply()
-            }}
-          />
-          <div className="flex justify-end gap-2">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
             <Button
               type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                editor.chain().focus().unsetLink().run()
-                setOpen(false)
-              }}
+              variant={active ? "secondary" : "ghost"}
+              size="icon-sm"
+              aria-label="Link"
             >
-              Remove
+              <LinkIcon className="size-4" />
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={!url.trim()}
-              onClick={apply}
-            >
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>Link</TooltipContent>
+      </Tooltip>
+      <PopoverContent className="w-72 p-3" align="start">
+        <div className="grid gap-4">
+          <div className="relative grid gap-2">
+            <Label htmlFor="post-link-url">Link</Label>
+            <Input
+              id="post-link-url"
+              value={url}
+              placeholder="https://example.com"
+              aria-invalid={Boolean(problem)}
+              aria-describedby={problem ? "post-link-url-problem" : undefined}
+              onChange={(event) => setUrl(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") apply()
+              }}
+            />
+            <FieldProblem id="post-link-url" problem={problem} />
+          </div>
+          <div className="flex justify-end gap-2">
+            {active ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  editor.chain().focus().extendMarkRange("link").unsetLink().run()
+                  setOpen(false)
+                }}
+              >
+                Remove
+              </Button>
+            ) : null}
+            <Button type="button" size="sm" onClick={apply}>
               Set link
             </Button>
           </div>

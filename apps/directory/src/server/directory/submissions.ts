@@ -183,8 +183,9 @@ export async function createSubmission(
  * Somebody clicked the link in the email.
  *
  * The token is looked up by its hash across every site: a link in an inbox
- * carries no host, and the row itself says which site it belongs to. Consuming
- * it clears the hash, so the same link cannot be replayed.
+ * carries no host, and the row itself says which site it belongs to. The hash
+ * stays after the first use, so a second click can say it is already confirmed;
+ * the status is what stops the link from working twice.
  *
  * The three ways this fails are told apart on purpose — an expired link should
  * offer to send another, and an unknown one should not.
@@ -196,7 +197,8 @@ export async function verifySubmission(
   | { outcome: "verified"; workspaceId: string; businessName: string }
   | { outcome: "expired" }
   | { outcome: "unknown" }
-  | { outcome: "already" }
+  /** `waiting` is whether it is still in the queue. */
+  | { outcome: "already"; waiting: boolean }
 > {
   const [row] = await database
     .select()
@@ -205,23 +207,24 @@ export async function verifySubmission(
     .limit(1)
 
   if (!row) return { outcome: "unknown" }
-  if (row.status !== "pending_verification") return { outcome: "already" }
+  if (row.status !== "pending_verification") return { outcome: "already", waiting: row.status === "pending_review" }
   if (!row.verifyExpiresAt || row.verifyExpiresAt <= now()) {
     return { outcome: "expired" }
   }
 
   const at = now()
-  await database
+  // Two clicks at the same moment: only one of them confirms it.
+  const [confirmed] = await database
     .update(directorySubmissions)
     .set({
       status: "pending_review",
       verifiedAt: at,
-      // Consumed. The link is not a password to keep.
-      verifyTokenHash: null,
       verifyExpiresAt: null,
       updatedAt: at,
     })
-    .where(eq(directorySubmissions.id, row.id))
+    .where(and(eq(directorySubmissions.id, row.id), eq(directorySubmissions.status, "pending_verification")))
+    .returning({ id: directorySubmissions.id })
+  if (!confirmed) return { outcome: "already", waiting: true }
 
   // Now it is in the review queue. Never throws: a flow that cannot start
   // must not stand between the sender and "thanks, we have it".

@@ -67,7 +67,7 @@ import {
   type MatchDetail,
   type ProfileDetail,
 } from "@/lib/api/dating/dashboard"
-import { forgetLead, putOffLead, searchEveryMessage, sendDraftsNow, setLeadStar, setWrongCall } from "@/lib/api/dating/leads"
+import { forgetLead, loadForgottenToo, putOffLead, searchEveryMessage, sendDraftsNow, setLeadStar, setWrongCall } from "@/lib/api/dating/leads"
 import {
   addLeadByHand,
   answerStranger,
@@ -91,6 +91,7 @@ import {
   type DatingPageRead,
 } from "@/lib/api/dating/page"
 import { addSampleData, resume } from "@/lib/api/dating/phone"
+import { markDaysOffNow } from "@/lib/api/dating/settings"
 import type { SavedView } from "@/lib/api/saved-views"
 import { DATING_WIDGET_OFFER, type DatingSections } from "@/lib/dating/dating-page"
 import { datingErrorMessage } from "@/lib/dating/errors"
@@ -151,6 +152,7 @@ import { SendingLine, type SentJustNow } from "./sending-line"
 import { StoppedLines } from "./stopped-lines"
 import { DeadChatsDialog, NoAboutMeDialog, PauseDialog, SendDraftsDialog } from "./swiping-dialogs"
 import { useVisiblePolling } from "./use-visible-polling"
+import { dayKey } from "./words"
 
 export type DatingSearch = LeadView & {
   /**
@@ -786,6 +788,7 @@ export function DatingWorkspace({
     refresh: () => !onSample && void act("refresh", () => refreshConversation(matchId, shownChatId)),
     unmatch: async () => onSample || act("unmatch", () => unmatchOnPhone(matchId)),
     block: async (which) => onSample || act("block", () => blockLead(matchId, which)),
+    forgottenToo: async () => (lead ? fetchIt("forgotten-too", () => loadForgottenToo(recordsOf(lead))) : null),
     forget: async () => {
       if (!lead) return false
       const done = await fetchIt("forget", () => forgetLead(recordsOf(lead)))
@@ -859,6 +862,9 @@ export function DatingWorkspace({
         // Somebody who wants another day said so after their yes.
         saidYes: matchValue.otherDay === null ? matchValue.dateAcceptedLine : "",
         otherDay: matchValue.otherDay ?? "",
+        // A day that came and went is no answer any more.
+        pick: matchValue.datePick && matchValue.datePick.day >= dayKey(new Date()) ? matchValue.datePick : null,
+        daysOff: data.daysOff,
         dateAt: matchValue.dateAt,
         datePlace: matchValue.datePlace,
         dateMap: matchValue.dateMap,
@@ -948,6 +954,7 @@ export function DatingWorkspace({
         found={found}
         searching={searching}
         dateSet={dateSet}
+        onMarkDays={(days, off) => void act("days-off", () => markDaysOffNow(days, off))}
         view={view}
         views={views}
         openId={lead?.id ?? search.open}

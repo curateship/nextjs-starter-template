@@ -33,7 +33,8 @@ the social side: no subscription and no coin.
   so a wallet's first read of months of old history tells nobody anything.
 - The Following page (`/following`, and the Following row in the settings cog)
   lists everybody the member follows, with each trader's 30-day figure and the
-  state of any copy.
+  state of any copy. When nobody is followed yet, it says how to start and has
+  an Open traders button.
 - Copying somebody follows them too. Unfollowing is refused while a copy runs,
   because the copy has to stop first.
 

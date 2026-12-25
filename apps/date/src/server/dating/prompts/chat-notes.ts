@@ -11,7 +11,9 @@ import { z } from "zod"
  * Since 24 Dec 2026 (task "features/12") the same call notices more: that they
  * want to move to another app, suggest meeting or want another day, the jokes
  * the two share, what they have coming up, where they live, and what their new
- * messages say in English.
+ * messages say in English. Since 25 Dec 2026 (task "features/14") also which
+ * of the offered times they picked. It answers with that time's number, and
+ * Date works out the day itself.
  */
 
 export const chatNotesAnswer = z.object({
@@ -30,6 +32,11 @@ export const chatNotesAnswer = z.object({
   memberSaidYes: z.boolean().default(false),
   wantsOtherDay: z.boolean().default(false),
   wantsOtherDayLine: z.string().max(1_000).default(""),
+  /** The number of the offered time they picked, 0 for none, or the weekday they named that was not offered. */
+  pickedNumber: z.number().int().default(0),
+  pickedDay: z.string().max(20).default(""),
+  pickedTime: z.string().max(10).default(""),
+  pickedLine: z.string().max(1_000).default(""),
   jokes: z.array(z.string().max(200)).max(5).default([]),
   comingUp: z.array(z.object({ what: z.string().max(120), day: z.string().max(10) })).max(5).default([]),
   livesInZone: z.string().max(64).default(""),
@@ -54,6 +61,10 @@ export const chatNotesJsonSchema = {
     "memberSaidYes",
     "wantsOtherDay",
     "wantsOtherDayLine",
+    "pickedNumber",
+    "pickedDay",
+    "pickedTime",
+    "pickedLine",
     "jokes",
     "comingUp",
     "livesInZone",
@@ -83,8 +94,15 @@ export const chatNotesJsonSchema = {
     suggestedMeeting: { type: "boolean", description: "True when their new messages suggest meeting the member and want an answer. \"We should hang out sometime\" with nothing asked is not." },
     suggestedMeetingLine: { type: "string", description: "That line of theirs, word for word. Otherwise empty." },
     memberSaidYes: { type: "boolean", description: "True when they suggested meeting and the member has clearly said yes to it." },
-    wantsOtherDay: { type: "boolean", description: "True when a date is set and their new messages say they can't make it or want another day or time." },
+    wantsOtherDay: {
+      type: "boolean",
+      description: "True when a date is set and their new messages say they can't make it or want another day or time, or when times were offered and they can do none of them, such as \"I can't do either of those\". Picking one of the offered times is not.",
+    },
     wantsOtherDayLine: { type: "string", description: "That line of theirs, word for word. Otherwise empty." },
+    pickedNumber: { type: "integer", description: "The number of the one offered time their new messages say yes to. 0 when they picked none, are not sure, or say any of them is fine." },
+    pickedDay: { type: "string", description: "When they named one day for the date that was not offered, its weekday in English, such as Friday. Otherwise empty. A maybe is not a day." },
+    pickedTime: { type: "string", description: "The time of day they wrote for the date themselves, as HH:MM on a 24-hour clock. Empty when they wrote none." },
+    pickedLine: { type: "string", description: "Their line that picks the time or names the day, word for word. Otherwise empty." },
     jokes: { type: "array", items: { type: "string" }, description: "Jokes the two share and both played along with, not already on the list, one short line each. Usually empty." },
     comingUp: {
       type: "array",
@@ -109,6 +127,7 @@ export const CHAT_NOTES_SYSTEM = [
   "- A call: whether their newest messages ask the member for a video or voice call, such as \"want to FaceTime tonight?\". A joke that only mentions calling is not an ask.",
   "- Another app: whether their new messages send a number or a username, ask for the member's, or suggest carrying on elsewhere.",
   "- Meeting: whether they themselves suggest it and wait for an answer, and whether the member said yes. With a date set, whether they now can't make it or want another day.",
+  "- Which one of the offered times they picked, or the one other day they named. A maybe, or \"either is fine\", picks nothing.",
   "- Jokes the two share, and anything of theirs on a clear day soon. Only what is in the chat, never a guess.",
   "- What each numbered message says in English, when it is in another language.",
 ].join("\n")
@@ -124,6 +143,8 @@ export function chatNotesText(chat: {
   jokes?: string[]
   /** A date is set for later. */
   dateSet?: boolean
+  /** The times the member's last offer named, in the order the AI numbers them from 1: "Thursday around 7:30 PM (2099-01-08)". */
+  offered?: string[]
   /** How the last date went, and how many of `messages` came before that answer. A yes before it is an old one. */
   lastDate: { went: "well" | "missed"; messages: number } | null
 }): string {
@@ -137,6 +158,7 @@ export function chatNotesText(chat: {
     chat.facts.length ? `Facts already on the list:\n${chat.facts.map((fact) => `- ${fact}`).join("\n")}` : "No facts on the list yet.",
     chat.dateProposed ? "The member has offered a date." : "Date has not seen the member offer a date; say in memberOffered whether they did in their own words.",
     chat.dateSet ? "A date with a day and a time is set, and has not happened yet." : "",
+    chat.offered?.length ? `The member offered these times:\n${chat.offered.map((time, index) => `${index + 1}. ${time}`).join("\n")}` : "",
     chat.jokes?.length ? `Jokes already on the list:\n${chat.jokes.map((joke) => `- ${joke}`).join("\n")}` : "",
     chat.today ? `Today is ${chat.today}.` : "",
     ...lines,

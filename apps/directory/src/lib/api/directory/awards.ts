@@ -152,6 +152,7 @@ const updateAwardFn = createServerFn({ method: "POST" })
       opensTime: clockInput.optional(),
       closesDate: dayInput.optional(),
       closesTime: clockInput.optional(),
+      endsVotingAt: z.string().max(16).nullish(),
       questions: z
         .array(
           z.object({
@@ -179,6 +180,8 @@ export function saveAward(input: {
   opensTime?: string
   closesDate?: string
   closesTime?: string
+  /** The closing moment confirmed as ending voting now (`updateAward`). */
+  endsVotingAt?: string | null
   questions?: { id?: string; title: string; categoryId: string | null }[]
 }) {
   return updateAwardFn({ data: input })

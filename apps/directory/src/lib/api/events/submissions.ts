@@ -316,19 +316,19 @@ const changeOwnerEventFn = createServerFn({ method: "POST" })
       if (result.outcome === "refused") {
         return { sent: false, problem: result.problem }
       }
-      // A waiting one changed in place is already in the queue; only a
-      // change to a published event is news to the admins.
+      // A waiting one changed in place is already in the queue. A change to
+      // a published event, and one fixed after a no, are news to the admins.
       if (
         result.outcome === "sent" &&
         result.workspaceId &&
-        result.submission.changes
+        (result.submission.changes || result.fixed)
       ) {
         await tellAdminsAboutEventSubmission(
           result.workspaceId,
           result.submission.title,
           result.listingTitle,
           undefined,
-          true
+          Boolean(result.submission.changes)
         )
       }
       return { sent: true }
@@ -338,7 +338,8 @@ const changeOwnerEventFn = createServerFn({ method: "POST" })
 /**
  * An owner changing one of their own events from My listings. A waiting one
  * changes in the queue; a published one waits for an admin to approve the
- * change, and stays as it is until then.
+ * change, and stays as it is until then; one that was not approved goes back
+ * in the queue.
  */
 export function changeMyListingEvent(input: {
   id: string

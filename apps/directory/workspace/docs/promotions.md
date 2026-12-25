@@ -259,6 +259,9 @@ refused.
   button, and tapping it asks the server for the code, which then appears
   with a Copy button beside it. The code can't be found in the page source
   before the tap. "Views and Show code taps" below says what the tap counts.
+  A code from Claim this deal has the same Copy button (`CopyCodeButton`). It
+  reads "Copied" for two seconds, and a browser that refuses says to select
+  the code and copy it by hand.
 - **An ended deal's page still opens.** It says "This deal has ended" and has
   no Show code button, and the server refuses the code if somebody asks for it
   anyway. `shownCodeAt` in `src/server/promotions/deal-view.ts` is that one
@@ -621,7 +624,18 @@ listing, the address part and the status.
 - **The queue shows a change side by side**: only the lines that differ, the
   live wording beside the new, and one sentence naming what stays.
 - **One change waits at a time.** A second one is refused until the first has
-  been read, and the Change button says why it is off.
+  been read, and Change is left off while one waits. The row says "Change
+  waiting for approval".
+- **Withdraw** takes back a deal the admin has not answered, and **Withdraw
+  change** takes back a change to a live one. Both ask first, naming the deal.
+  Withdrawing a change leaves the live deal as it is. If the admin answered
+  first, the owner is told and the card shows the answer.
+- **Fix** on a deal that was not approved opens the same window, filled in
+  with what was sent and with the admin's note still on the row. Sending it
+  puts the same deal back in the queue, as Fix does for a job
+  (`jobs.md`), so no refused copy stays behind. It counts as
+  sent now, for its place in the queue and for the twenty an hour. A change to
+  a live deal that was turned down has no Fix: Change starts it again.
 - **"End now"** asks first, then the deal is off every public list at once and
   its page says "This deal has ended". A waiting change is closed with a note.
   The admin's window says the deal was ended early and has "Start it again".

@@ -6,6 +6,7 @@ Date's AI is Claude Opus 5.5, with Claude Sonnet 5.5 taking the first look at ea
 
 - **A score out of 100** for fit with what the member wrote they want, three lines in plain words, and red flags. Sonnet scores first and Opus again when Sonnet is within 10 of the like line; the AI is also shown the member's last 10 overruled cards (`swiping-and-scoring.md`).
 - **Someone on the People I know list, or outside the member's ages,** is passed without an AI call (`swiping-and-scoring.md`).
+- **Someone already swiped on the same app** is swiped the same way again, also without one (`swiping-and-scoring.md`).
 - **It sees the photos**, shrunk to 768 pixels on their long side, and every line read off the card. On Facebook Dating it also sees the Instagram pictures the card shows, after the photos, and is told which are which, plus the mutual friends and shared groups (part 12 of `../../tasks/facebook/01-facebook-dating.md`). More pictures per card cost more per card, which the AI spend shows.
 - **Flags the card shows by itself**: no bio, one photo, outside the ages, and on Facebook Dating 3 or more mutual friends and someone the member passed on another app. **Flags only the AI can see**: photos that look generated, photos heavily filtered, further than the member wants (only when the member names a distance), and each dealbreaker it hits.
 - **It never invents a fact** that is not on the card.
@@ -13,7 +14,7 @@ Date's AI is Claude Opus 5.5, with Claude Sonnet 5.5 taking the first look at ea
 
 ## The swipe rule
 
-No AI call. A score at or above the member's number is a like, below it a pass, and a card that hits a dealbreaker, is on the People I know list or is outside the member's ages is always a pass. A like scoring 95 or more is a Super Like, at most one a day, on Tinder only.
+No AI call. A score at or above the member's number is a like, below it a pass, and a card that hits a dealbreaker, is on the People I know list, was passed here before or is outside the member's ages is always a pass. Somebody liked here before is liked again. A like scoring 95 or more is a Super Like, at most one a day, on Tinder only.
 
 Facebook Dating adds three rules, Tyler's of 22 Oct 2026:
 

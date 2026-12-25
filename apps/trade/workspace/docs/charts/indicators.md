@@ -27,6 +27,7 @@ switched on in a round count.
 - Every setting explains itself through the info icon beside its label.
   **Reset to defaults** resets the open indicator's draft. **Cancel** throws the
   draft away, and **Save changes** applies it to the chart and remembers it.
+  Enter in a box does the same as **Save changes**.
 - **Reset all** at the bottom of the dropdown switches every indicator off and
   puts every setting back at its default.
 - **Which indicators are on is remembered against the account**, not the market

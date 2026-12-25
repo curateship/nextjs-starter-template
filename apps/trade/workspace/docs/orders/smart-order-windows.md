@@ -494,11 +494,22 @@ did not change, because renaming a saved field breaks records already saved.
   Percent.
 - **Order settings starts both boxes from the order's exit:** switching to
   Price shows the exit the order already has as a price, so nothing is lost.
+- **Order settings says why a box is red:** a stop or an exit that cannot be
+  saved gives its reason under the box as it is typed, in the same words the
+  error uses on Save changes. An empty box still says "No stop set." or "No
+  exit set."
 - **DCA window:** the Exit menu's percent field is Exit %. It has no Price
   choice, because the average-price exit moves after every fill.
 - **Stop and exit window (Brackets):** its rows read Exit 1, Exit 2 and Exit 3,
   each with a price and a dollar size. Whether it also gets a Percent choice is
   still open.
+
+## Enter saves
+
+In Order settings and in Stop and exit, Enter in a box does what Save changes
+does, with the same checks and the same refusals. Nothing is sent while a save
+is still running, so Enter twice sends one change. Close position is left out on
+purpose, because it sells what is held.
 
 ## Floating window width
 

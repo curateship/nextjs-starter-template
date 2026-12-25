@@ -8,7 +8,7 @@ import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-tabl
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
-import { QueueStatusFilter, useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
+import { QueueStatusFilter, useAskFirst, useKeptNotes, WaitedChip, type AnswerProps } from "@/components/directory/listings-dashboard/queue-parts"
 import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { SubmissionDetail as Detail } from "@/components/directory/submission-parts"
 import { CharacterCount } from "@/components/shared/character-count"
@@ -69,6 +69,7 @@ export function DealRequestsSection({ data, search, frame, onChanged }: SectionP
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [refusing, setRefusing] = React.useState<PromotionRequest[] | null>(null)
+  const notes = useKeptNotes()
   const [run, busy] = useAsyncAction(getPromotionRequestErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -219,7 +220,15 @@ export function DealRequestsSection({ data, search, frame, onChanged }: SectionP
       label: "Deal from an owner",
       showLabel: "Show the request",
       content: openRow ? (
-        <DealRequestRecord key={openRow.id} request={openRow} onDecided={() => void onChanged()} />
+        <DealRequestRecord
+          key={openRow.id}
+          request={openRow}
+          {...notes.noteFor(openRow.id)}
+          onDecided={() => {
+            notes.drop([openRow.id])
+            void onChanged()
+          }}
+        />
       ) : (
         <EmptyRecord
           title="Deal from an owner"
@@ -267,6 +276,8 @@ export function DealRequestsSection({ data, search, frame, onChanged }: SectionP
             }
             setRefusing(null)
             selection.setSelected(new Set(kept.map((request) => request.id)))
+            // The kept ones keep their note too.
+            notes.drop(refusing.filter((asked) => !kept.includes(asked)).map((asked) => asked.id))
             await onChanged()
             if (notEmailed) toast.warning(`${notEmailed} ${plural(notEmailed, "owner was", "owners were")} not reached by email. The rejections still hold.`)
             if (kept.length) {
@@ -282,9 +293,8 @@ export function DealRequestsSection({ data, search, frame, onChanged }: SectionP
 }
 
 /** One owner's request on the right: what they sent, who they are, a note back, and the two answers. */
-function DealRequestRecord({ request, onDecided }: { request: PromotionRequest; onDecided: () => void }) {
+function DealRequestRecord({ request, note, setNote, onDecided }: { request: PromotionRequest } & AnswerProps) {
   const navigate = useNavigate()
-  const [note, setNote] = React.useState("")
   const [run, busy] = useAsyncAction(getPromotionRequestErrorMessage)
   const decided = request.status !== "pending"
   const isChange = request.kind === "change"

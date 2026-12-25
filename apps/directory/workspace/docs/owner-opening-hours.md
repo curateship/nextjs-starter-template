@@ -37,9 +37,18 @@ them. Tyler picked "Owners set opening hours" on 23 Dec 2026.
   time box is marked red until it is filled in, and what the owner typed stays.
 - **An owner may switch every day off.** A place that opens by appointment has
   no hours to give. The admin sees the request and can turn it down.
-- **Sending again replaces the change already waiting**, as the card says.
-  An owner who sent hours, reloads the page and then sends a new name loses
-  the waiting hours. Every field an owner can change behaves that way.
+- **The boxes show the change that is waiting**, laid over what is on the
+  page. An owner who sent hours, reloads the page and then sends a new name
+  sends both. Until 25 Dec 2026 the boxes went back to the page's own values
+  and the hours were lost. Every field an owner can change behaves that way.
+- **Sending with nothing new is refused** in a sentence, and so is putting
+  every box back to what the page says: that one points at Withdraw change.
+- **Withdraw change** takes the waiting change back, and asks first. It shows
+  only while a change waits. If the admin answered it a moment earlier, the
+  card says it is not waiting any more and shows the answer.
+- **A change that was turned down says so on the card**: "Your last change was
+  not made. The admin said: …", with the admin's note. It goes when the owner
+  sends another.
 
 ## What the admin sees
 
@@ -71,7 +80,8 @@ reads is what would go live.
 - `src/components/shared/weekday-hours-fields.tsx`: the week of boxes, shared
   with the admin's record and a deal's times.
 - `src/server/directory/claims.ts`: `requestOwnerEdit` cleans and stores the
-  week, and `listingsOwnedBy` hands the owner's form the listing's hours.
+  week, `listingsOwnedBy` hands the owner's form the listing's hours and the
+  change that waits, and `withdrawOwnerEdit` takes that change back.
 - `src/lib/directory/review-status.ts`: `OWNER_EDITABLE_FIELDS` names the
   fields an owner may change.
 - `src/components/directory/edit-request-parts.tsx`: `ChangedValue` draws the
@@ -93,3 +103,6 @@ reads is what would go live.
    shows Monday 9 AM–5 PM.
 5. Rub out one of a ticked day's times and click the button. The error names
    the day and nothing is sent.
+6. Send new hours, reload the page, change the name and send again. The owner
+   change in the admin holds both. Click Withdraw change on My listings and
+   confirm: the badge goes, and so does the row in the admin.

@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "dr
 import { chatTrend, TREND_NEEDS_FROM_THEM, type TrendMessage, type TrendRead } from "@/lib/dating/chat-trend"
 import { capPace, type ChatEnds, type HourNumbers, type LikeLineHint, type MovedNumbers, type PassReasons } from "@/lib/dating/insights"
 import { goesNow } from "@/lib/dating/chat-words"
-import { buildLeads, type LeadChat, type LeadListItem } from "@/lib/dating/leads"
+import { buildLeads, countWaiting, type LeadChat, type LeadListItem } from "@/lib/dating/leads"
 import { openerLean } from "@/lib/dating/opener-lean"
 import {
   CHAT_APPS,
@@ -35,17 +35,16 @@ import {
   type ProfileSection,
   type SeenOutcome,
 } from "@/server/tinder/schema"
-import { inTimeOrder, saidAt } from "@/server/tinder/store"
+import { inTimeOrder } from "@/server/tinder/store"
 
 import { listAccounts, listChatAccounts, type DatingAccount } from "./accounts"
-import { ALWAYS_PASS, NO_LIKE_COMMENT, overruledCards } from "./ai"
+import { ALWAYS_PASS, membersCall, NO_LIKE_COMMENT, overruledCards } from "./ai"
 import { compareApps, type Comparison } from "./compare"
-import { eveningsAnswered } from "./dates"
 import { calendarConnection } from "./google-calendar"
 import { addBands, afterTheMove, hourNumbers, likeLineHints, whereChatsEnd, whyPassed } from "./insights"
 import { canBeWrongCall } from "./lead-marks"
 import { openerTally, type OpenerTally } from "./openers"
-import { chatAppViews, leadChatFacts, stopOf, strangerViews, type AppStop, type ChatAppView, type LeadChatFacts, type StrangerView } from "./lead-chats"
+import { chatAppViews, leadChatFacts, newestOfLeads, newestPerChat, stopOf, strangerViews, type AppStop, type ChatAppView, type LeadChatFacts, type StrangerView } from "./lead-chats"
 import { everythingPaused, type DatingMember } from "./members"
 import { DATING_MODEL } from "./model"
 import { ownCard } from "./owned"
@@ -54,6 +53,8 @@ import { samePairs } from "./same-people"
 import { dateAccounts } from "./schema"
 import { readMemberSettings, rulesByAccount } from "./settings"
 import { matchedOnApp, monthMatchCost, monthSpend, type MatchCost, type MonthSpend } from "./spend"
+import { breakEnds, nextStart } from "./swipe-times"
+import { leadChatOf, timesAnswered } from "./waiting-leads"
 
 /**
  * What the Dating dashboard draws: every app of the member's on one list
@@ -116,6 +117,10 @@ export type AppView = {
   stopWhyAt: Date | null
   /** The screen that stopped it until Resume. Out of likes is looked at again by itself at `lookAgainAt`. */
   stopped: AppStop | null
+  /** Why the running loop takes no new card now: the member's number of leads wait on them, or it is on a break (parts 6 and 7 of "features/14"). */
+  hold: { why: "leads"; leads: number; goesOnAt: number } | { why: "break"; until: Date } | null
+  /** When the schedule starts it next, or null while it runs or can't start. */
+  startsAt: Date | null
   /** It ran out of likes while swiping, and swipes again by itself once they are back. */
   swipesAgain: boolean
   /** Its Rules, held to the app's own pace. */
@@ -153,6 +158,8 @@ export type DatingDashboard = {
   filledIn: { lookingFor: boolean; aboutMe: boolean }
   /** The member's usual places, as picks in the window that sets a date's time. */
   usualPlaces: string[]
+  /** The days marked as not free on the Dates month, "2099-01-05". */
+  daysOff: string[]
   /** This month's AI spend on every app together, against the one cap. */
   spend: MonthSpend & { capDollars: number; /** Where the month is heading, in words, or empty (part 31 of "features/10"). */ pace: string }
   /** This month's spend over this month's matches and agreed dates. */
@@ -224,6 +231,8 @@ async function loadApp(account: DatingAccount, rules: DatingRules, phone: PhoneV
   // What the limits really are: on Facebook Dating never over its pace, whatever the Rules say.
   const limits = swipeLimits(account.app, rules)
   const current = walks.find((walk) => walk.status === "running")
+  const breakUntil = account.running && account.runningSince ? breakEnds(account.id, timeZone, account.runningSince, now) : null
+  const mayStart = !account.running && phone?.inControl && !account.pausedAt && !account.stoppedReason
   return {
     cards,
     chats,
@@ -238,6 +247,8 @@ async function loadApp(account: DatingAccount, rules: DatingRules, phone: PhoneV
       stopWhy: account.stopWhy,
       stopWhyAt: account.stopWhyAt,
       stopped: stopOf(account),
+      hold: breakUntil ? { why: "break", until: breakUntil } : null,
+      startsAt: mayStart ? nextStart(account, rules, timeZone, now) : null,
       swipesAgain: account.swipingAtStop,
       rules: {
         likeAbove: rules.likeAbove,
@@ -334,7 +345,7 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
 
   const [perChat, answered, trends, drafts, openers, overruled, bandsByApp, chatEnds, passReasons, hours, tally, matchCost, compare, nearMisses, [own], strangers, afterMove, reads] = await Promise.all([
     newestPerChat(chats.map((chat) => chat.id), db),
-    eveningsAnswered(chats.filter((chat) => chat.eveningsOfferedAt && !chat.dateAt && !chat.dateOutcome).map((chat) => chat.id), db),
+    timesAnswered(chats, db),
     // A chat with fewer messages from them than a trend needs is too early to tell, so its messages are not read.
     trendsFor(chats.filter((chat) => !chat.unmatchedAt && chat.messagesFromThem >= TREND_NEEDS_FROM_THEM).map((chat) => chat.id), db),
     draftsSentUnchanged(ids, db),
@@ -367,9 +378,47 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
     leadChatFacts(member, chats, { accounts: everyAccount, rulesOf, newest: perChat, strangers, appOf: cameFrom, scoreOf: (match) => (match.profileId ? (scores.get(match.profileId) ?? null) : null) }, db, now),
   ])
 
+  const leads = buildLeads(
+    cards.map((row) => ({
+      id: row.id,
+      app: cameFrom(row),
+      name: row.name,
+      age: row.age,
+      photoId: row.photoIds[0] ?? null,
+      score: row.aiScore,
+      swipe: row.swipe,
+      swipedBy: row.swipedBy ?? null,
+      swipedAt: row.swipedAt,
+      readAt: row.readAt,
+      sample: row.sample,
+      source: row.source,
+      yourCall: row.swipe === "none" && membersCall(row),
+      secondLook: secondLook.has(row.id),
+      laterUntil: row.laterUntil,
+      starred: row.starredAt !== null,
+    })),
+    chats.map((row) => ({
+      ...leadChatOf(row, facts.get(row.id) as LeadChatFacts, answered),
+      app: cameFrom(row),
+      // The chat list never says who wrote its line, so only a kept message can be the member's.
+      ...lastLineOf(lastLines.get(row.id), row.lastPreview, now),
+      trend: trends.get(row.id)?.trend ?? "too_early",
+    })),
+    pairs,
+    now
+  )
+  const waiting = countWaiting(leads)
+  const heldAt = settings.pauseSwipingAt !== null && waiting >= settings.pauseSwipingAt ? settings.pauseSwipingAt : null
+  // What keeps the schedule from starting any app (`scheduleStep`), so no start is promised.
+  const mayStart = paused.at === null && settings.lookingFor.trim() !== "" && spend.dollars < settings.spendCapDollars
+
   return {
     siteId: member.workspaceId,
-    apps: loaded.map((app) => app.view),
+    apps: loaded.map(({ view }) => ({
+      ...view,
+      hold: view.running && heldAt !== null ? { why: "leads" as const, leads: waiting, goesOnAt: heldAt - 1 } : view.hold,
+      startsAt: mayStart ? view.startsAt : null,
+    })),
     chatApps,
     reads,
     strangers,
@@ -381,6 +430,7 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
     filters: { maxDistanceKm: settings.maxDistanceKm, ageMin: settings.ageMin, ageMax: settings.ageMax },
     filledIn: { lookingFor: settings.lookingFor.trim() !== "", aboutMe: settings.aboutMe.trim() !== "" },
     usualPlaces: settings.usualPlaces,
+    daysOff: settings.daysOff,
     spend: { ...spend, capDollars: settings.spendCapDollars, pace: capPace(spend.dollars, settings.spendCapDollars, now) },
     matchCost,
     learningFrom: overruled.length,
@@ -390,58 +440,7 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
     passReasons,
     hours,
     afterMove,
-    leads: buildLeads(
-      cards.map((row) => ({
-        id: row.id,
-        app: cameFrom(row),
-        name: row.name,
-        age: row.age,
-        photoId: row.photoIds[0] ?? null,
-        score: row.aiScore,
-        swipe: row.swipe,
-        swipedBy: row.swipedBy ?? null,
-        swipedAt: row.swipedAt,
-        readAt: row.readAt,
-        sample: row.sample,
-        source: row.source,
-        yourCall: row.swipe === "none" && (row.seenOnOutcome === "matched" || row.seenOnOutcome === "chatted"),
-        secondLook: secondLook.has(row.id),
-        laterUntil: row.laterUntil,
-        starred: row.starredAt !== null,
-      })),
-      chats.map((row) => ({
-        id: row.id,
-        app: cameFrom(row),
-        profileId: row.profileId,
-        theirName: row.theirName,
-        photoId: row.photoId,
-        // The chat list never says who wrote its line, so only a kept message can be the member's.
-        ...lastLineOf(lastLines.get(row.id), row.lastPreview, now),
-        lastMessageAt: row.lastMessageAt,
-        matchedAt: row.matchedAt,
-        ...(facts.get(row.id) as LeadChatFacts),
-        draft: row.draft,
-        draftChatId: row.draftChatId,
-        flagged: row.flaggedReason,
-        messagesFromThem: row.messagesFromThem,
-        messagesFromUs: row.messagesFromUs,
-        unmatchedBy: row.unmatchedAt ? (row.unmatchedBy ?? "member") : null,
-        ended: row.endedAt !== null,
-        movedToText: row.movedToTextAt !== null,
-        aiOff: row.aiOff,
-        dateAccepted: row.dateAcceptedAt !== null,
-        dateAt: row.dateAt,
-        datePlace: row.datePlace,
-        dateOutcome: row.dateOutcome,
-        eveningsAnswered: answered.has(row.id),
-        laterUntil: row.laterUntil,
-        starred: row.starredAt !== null,
-        trend: trends.get(row.id)?.trend ?? "too_early",
-        sample: row.sample,
-      })),
-      pairs,
-      now
-    ),
+    leads,
     drafts,
     openers,
     openerLean: openerLean(openers),
@@ -518,7 +517,9 @@ export async function scoreBands(accountIds: string[], db: CustomShellDb = defau
         inArray(dateProfiles.accountId, accountIds),
         eq(dateProfiles.sample, false),
         inArray(dateProfiles.swipe, ["like", "super"]),
-        isNotNull(dateProfiles.aiScore)
+        isNotNull(dateProfiles.aiScore),
+        // Liked again for the like before it, not for a score of its own.
+        sql`not (${dateProfiles.aiFlags} ? 'liked_here')`
       )
     )
     .groupBy(band)
@@ -717,6 +718,8 @@ export type ProfileDetail = {
   /** The AI liked or passed it by its score, so the member may say that was a wrong call; and whether they did. */
   canBeWrongCall: boolean
   wrongCall: boolean
+  /** What came of this person here the last time, and when; null for somebody new. */
+  before: { outcome: SeenOutcome; at: Date } | null
 }
 
 export async function loadProfileDetail(member: DatingMember, profileId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<ProfileDetail> {
@@ -769,6 +772,7 @@ export async function loadProfileDetail(member: DatingMember, profileId: string,
     photosForgotten: row.photosForgottenAt !== null,
     canBeWrongCall: canBeWrongCall(row),
     wrongCall: row.wrongCallAt !== null,
+    before: row.swipedBefore && row.swipedBeforeAt ? { outcome: row.swipedBefore, at: row.swipedBeforeAt } : null,
     checkedTwice: row.aiModel === DATING_MODEL && row.aiScore !== null && !row.aiFlags.includes("ai_declined"),
   }
 }
@@ -792,40 +796,6 @@ function lastLineOf(message: NewestMessage | undefined, preview: string, now: Da
     lastLineOurs: message.direction === "out",
     lastLineUnsent: unsent ? { why: waits ? "waiting" : "failed", at: waits && !stuck ? sendAt : null } : null,
   }
-}
-
-/** The newest message in every chat of each of these leads, one query for all of them. */
-export async function newestPerChat(matchIds: string[], db: CustomShellDb = defaultDb) {
-  if (!matchIds.length) return []
-  return db
-    .selectDistinctOn([dateMessages.matchId, dateMessages.chatId], {
-      matchId: dateMessages.matchId,
-      chatId: dateMessages.chatId,
-      id: dateMessages.id,
-      direction: dateMessages.direction,
-      status: dateMessages.status,
-      kind: dateMessages.kind,
-      text: dateMessages.text,
-      error: dateMessages.error,
-      sendAt: dateMessages.sendAt,
-      heldAt: dateMessages.heldAt,
-      position: dateMessages.position,
-      sentAt: dateMessages.sentAt,
-      createdAt: dateMessages.createdAt,
-    })
-    .from(dateMessages)
-    .where(inArray(dateMessages.matchId, matchIds))
-    .orderBy(dateMessages.matchId, dateMessages.chatId, desc(dateMessages.position))
-}
-
-/** Each lead's newest message, whichever chat it is in: the latest of its chats' own newest. */
-export function newestOfLeads<M extends Pick<Awaited<ReturnType<typeof newestPerChat>>[number], "matchId" | "sentAt" | "createdAt">>(perChat: M[]): Map<string, M> {
-  const newest = new Map<string, M>()
-  for (const message of perChat) {
-    const other = newest.get(message.matchId)
-    if (!other || saidAt(message) > saidAt(other)) newest.set(message.matchId, message)
-  }
-  return newest
 }
 
 /** The newest message of each of these leads, across their chats. */

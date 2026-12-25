@@ -9,6 +9,7 @@ import {
   type PostBody,
 } from "@/lib/posts/post-body"
 import type { ListingViewRange } from "@/lib/directory/listing-sort"
+import { MAX_POST_SUMMARY, MAX_POST_TITLE } from "@/lib/posts/post-limits"
 import type { PostSortColumn } from "@/lib/posts/post-sort"
 import { readMinutes } from "@/lib/posts/read-time"
 import {
@@ -52,9 +53,6 @@ import { POST_PATH_PREFIX, postViewTotals } from "@/server/posts/views"
  * Saving or deleting a post clears the public page cache, because /posts,
  * the category pages and the feed all show posts.
  */
-
-export const MAX_POST_TITLE = 200
-export const MAX_POST_SUMMARY = 300
 
 export type PostStatus = "draft" | "published"
 

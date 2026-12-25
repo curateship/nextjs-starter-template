@@ -189,6 +189,11 @@ type PreviewDrag = {
 
 const DRAG_SLOP = 3
 
+/** How far an arrow key moves a focused handle, the same step a grid takes. */
+function keyStep(event: React.KeyboardEvent) {
+  return event.key === "ArrowUp" ? -8 : event.key === "ArrowDown" ? 8 : null
+}
+
 /** A movable ladder shape, either in the placement preview or still untouched. */
 function PreviewLines({
   preview,
@@ -282,6 +287,64 @@ function PreviewLines({
     })
   }, [dragging, preview.exitGapPct, shownAnchorPx, shownRungs])
 
+  /**
+   * Sends one finished move, by mouse or by key. A price the ladder cannot take
+   * is dropped here. A good one stays on screen until the save answers, and
+   * nothing else can be sent while it waits.
+   */
+  const drop = (
+    kind: PreviewDrag["kind"],
+    rungIndex: number,
+    px: number | null
+  ) => {
+    if (px === null || !(px > 0)) {
+      setDragging(null)
+      return
+    }
+    setDragging({ kind, rungIndex, pointerPx: px })
+    let result: void | Promise<boolean>
+    if (kind === "stop") {
+      if (
+        !preview.onMoveStop ||
+        lastRungStopPct(preview.rungs, px) === null
+      ) {
+        setDragging(null)
+        return
+      }
+      result = preview.onMoveStop(px)
+    } else if (kind === "exit") {
+      if (
+        !preview.onMoveExit ||
+        exitLadderGapPctForPrice(
+          { anchorPx: preview.anchorPx, rungs: preview.rungs },
+          rungIndex,
+          px
+        ) === null
+      ) {
+        setDragging(null)
+        return
+      }
+      result = preview.onMoveExit(rungIndex, px)
+    } else if (kind === "resize") {
+      if (!(px < preview.anchorPx)) {
+        setDragging(null)
+        return
+      }
+      result = preview.onResize(px)
+    } else {
+      const grabbed = preview.rungs[rungIndex]
+      if (!grabbed || !(grabbed.px > 0)) {
+        setDragging(null)
+        return
+      }
+      const anchorPx = preview.anchorPx * (px / grabbed.px)
+      result = preview.onMove(anchorPx)
+    }
+    void Promise.resolve(result).finally(() => {
+      setDragging(null)
+    })
+  }
+
   const startDrag =
     (kind: PreviewDrag["kind"], rungIndex: number) =>
     (event: React.PointerEvent) => {
@@ -336,53 +399,7 @@ function PreviewLines({
           setDragging(null)
           return
         }
-        const px = readPx(up.clientY)
-        if (px === null || !(px > 0)) {
-          setDragging(null)
-          return
-        }
-        setDragging({ kind, rungIndex, pointerPx: px })
-        let result: void | Promise<boolean>
-        if (kind === "stop") {
-          if (
-            !preview.onMoveStop ||
-            lastRungStopPct(preview.rungs, px) === null
-          ) {
-            setDragging(null)
-            return
-          }
-          result = preview.onMoveStop(px)
-        } else if (kind === "exit") {
-          if (
-            !preview.onMoveExit ||
-            exitLadderGapPctForPrice(
-              { anchorPx: preview.anchorPx, rungs: preview.rungs },
-              rungIndex,
-              px
-            ) === null
-          ) {
-            setDragging(null)
-            return
-          }
-          result = preview.onMoveExit(rungIndex, px)
-        } else if (kind === "resize") {
-          if (!(px < preview.anchorPx)) {
-            setDragging(null)
-            return
-          }
-          result = preview.onResize(px)
-        } else {
-          const grabbed = preview.rungs[rungIndex]
-          if (!grabbed || !(grabbed.px > 0)) {
-            setDragging(null)
-            return
-          }
-          const anchorPx = preview.anchorPx * (px / grabbed.px)
-          result = preview.onMove(anchorPx)
-        }
-        void Promise.resolve(result).finally(() => {
-          setDragging(null)
-        })
+        drop(kind, rungIndex, readPx(up.clientY))
       }
 
       window.addEventListener("pointermove", onMove)
@@ -407,6 +424,27 @@ function PreviewLines({
         )
   const stopY = stopPx === null ? null : yFor(stopPx)
   const deepestIndex = shownRungs.length - 1
+
+  /** A focused handle moves one small screen step with the arrow keys. */
+  const moveFromKey =
+    (kind: PreviewDrag["kind"], rungIndex: number) =>
+    (event: React.KeyboardEvent) => {
+      const step = keyStep(event)
+      if (step === null || tool) return
+      event.preventDefault()
+      if (dragging) return
+      const from =
+        kind === "stop"
+          ? stopPx
+          : kind === "exit"
+            ? shownExitLevels[rungIndex]
+            : shownRungs[rungIndex]?.px
+      const y = from == null ? null : yFor(from)
+      const top = measureTop()
+      if (y === null || top === null) return
+      drop(kind, rungIndex, priceFrom(top + y + step, top))
+    }
+
   const summaryY =
     summary && chartHeight !== undefined
       ? ladderSummaryY(
@@ -450,10 +488,14 @@ function PreviewLines({
             >
               <button
                 type="button"
-                className="flex cursor-ns-resize items-center gap-0.5 rounded focus-visible:outline-none"
+                className={cn(
+                  "flex cursor-ns-resize items-center gap-0.5 rounded",
+                  focusRing
+                )}
                 aria-label={`Move the whole DCA ladder from rung ${index + 1}`}
                 title="Drag to move the whole DCA ladder"
                 onPointerDown={startDrag("move", index)}
+                onKeyDown={moveFromKey("move", index)}
               >
                 <GripVerticalIcon className="size-3" />
                 Rung {index + 1} · {formatUsdRounded(rung.dollars)}
@@ -461,10 +503,14 @@ function PreviewLines({
               {index === deepestIndex ? (
                 <button
                   type="button"
-                  className="cursor-ns-resize rounded p-0.5 hover:bg-current/15 focus-visible:bg-current/15 focus-visible:outline-none"
+                  className={cn(
+                    "cursor-ns-resize rounded p-0.5 hover:bg-current/15",
+                    focusRing
+                  )}
                   aria-label="Expand or contract the DCA ladder"
                   title="Drag to spread the rungs apart or bring them closer"
                   onPointerDown={startDrag("resize", index)}
+                  onKeyDown={moveFromKey("resize", index)}
                 >
                   <ArrowUpDownIcon className="size-3" />
                 </button>
@@ -511,6 +557,7 @@ function PreviewLines({
               aria-label="Move DCA stop loss"
               title={`Combined loss if every rung fills, before fees. Stop at ${formatPrice(stopPx!)}. Drag to move the stop.`}
               onPointerDown={startDrag("stop", deepestIndex)}
+              onKeyDown={moveFromKey("stop", deepestIndex)}
             >
               <GripVerticalIcon className="size-3" />
               Stop loss · {formatSignedUsd(stopPnl)}
@@ -581,10 +628,14 @@ function PreviewLines({
             >
               <button
                 type="button"
-                className="flex cursor-ns-resize items-center gap-0.5 rounded focus-visible:outline-none"
+                className={cn(
+                  "flex cursor-ns-resize items-center gap-0.5 rounded",
+                  focusRing
+                )}
                 aria-label={`Move the whole exit ladder from rung ${sourceRungIndex + 1}'s exit`}
                 title="Drag to move every exit and change the gap above the buys"
                 onPointerDown={startDrag("exit", index)}
+                onKeyDown={moveFromKey("exit", index)}
               >
                 <GripVerticalIcon className="size-3" />
                 Exit rung {sourceRungIndex + 1} for profit at{" "}
@@ -606,6 +657,18 @@ function PreviewLines({
               event.target.closest("[data-dca-ladder-move]")
             ) {
               startDrag("move", 0)(event)
+            }
+          }}
+          onKeyDown={(event) => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest("[data-dca-ladder-move]")
+            ) {
+              // Rung 1 can be off the top of the chart while the summary shows.
+              const onScreen = shownRungs.findIndex(
+                (rung) => yFor(rung.px) !== null
+              )
+              moveFromKey("move", onScreen)(event)
             }
           }}
         >
@@ -700,7 +763,10 @@ function LadderLines({
       {shapeMoves ? (
         <button
           type="button"
-          className="flex cursor-ns-resize items-center gap-0.5 rounded focus-visible:outline-none"
+          className={cn(
+            "flex cursor-ns-resize items-center gap-0.5 rounded",
+            focusRing
+          )}
           aria-label="Move the whole DCA ladder from summary"
           title="Drag to move the whole DCA ladder"
           data-dca-ladder-move
@@ -1126,6 +1192,36 @@ function ExitLadderLines({
     [levels, movingScale]
   )
 
+  const validPx = (exitIndex: number, px: number | null) =>
+    px !== null && exitLadderGapPctForPrice(ladder.plan, exitIndex, px) !== null
+      ? px
+      : null
+
+  /** Sends one finished move, by mouse or by key. */
+  const drop = (exitIndex: number, px: number | null) => {
+    const startingPx = levels[exitIndex]
+    if (px === null || !(startingPx > 0)) {
+      setMovingScale(null)
+      return
+    }
+    setMovingScale(px / startingPx)
+    void Promise.resolve(onMove(exitIndex, px)).finally(() =>
+      setMovingScale(null)
+    )
+  }
+
+  /** A focused exit moves one small screen step with the arrow keys. */
+  const moveFromKey = (exitIndex: number) => (event: React.KeyboardEvent) => {
+    const step = keyStep(event)
+    if (step === null || !movable) return
+    event.preventDefault()
+    if (movingScale !== null) return
+    const y = yFor(levels[exitIndex])
+    const top = measureTop()
+    if (y === null || top === null) return
+    drop(exitIndex, validPx(exitIndex, priceFrom(top + y + step, top)))
+  }
+
   const startDrag =
     (exitIndex: number) => (event: React.PointerEvent<HTMLButtonElement>) => {
       if (!movable || movingScale !== null || event.button !== 0) return
@@ -1139,13 +1235,8 @@ function ExitLadderLines({
       const fromY = event.clientY
       let frame = 0
       let lastY = event.clientY
-      const readValidPx = (clientY: number) => {
-        const px = priceFrom(clientY, top)
-        return px !== null &&
-          exitLadderGapPctForPrice(ladder.plan, exitIndex, px) !== null
-          ? px
-          : null
-      }
+      const readValidPx = (clientY: number) =>
+        validPx(exitIndex, priceFrom(clientY, top))
       const update = () => {
         frame = 0
         const px = readValidPx(lastY)
@@ -1172,15 +1263,7 @@ function ExitLadderLines({
           setMovingScale(null)
           return
         }
-        const px = readValidPx(up.clientY)
-        if (px === null) {
-          setMovingScale(null)
-          return
-        }
-        setMovingScale(px / startingPx)
-        void Promise.resolve(onMove(exitIndex, px)).finally(() =>
-          setMovingScale(null)
-        )
+        drop(exitIndex, readValidPx(up.clientY))
       }
 
       window.addEventListener("pointermove", onPointerMove)
@@ -1231,9 +1314,13 @@ function ExitLadderLines({
           {movable ? (
             <button
               type="button"
-              className="flex cursor-ns-resize items-center gap-0.5 rounded focus-visible:outline-none"
+              className={cn(
+                "flex cursor-ns-resize items-center gap-0.5 rounded",
+                focusRing
+              )}
               aria-label={`Move the whole exit ladder from rung ${sourceRungIndex + 1}'s exit`}
               onPointerDown={startDrag(index)}
+              onKeyDown={moveFromKey(index)}
             >
               <GripVerticalIcon className="size-3" />
               {label}

@@ -27,9 +27,10 @@ featured properties, the other half of the same slice.
 - **Only a property that is up can be saved.** Anything else answers "That
   property is not available to save." Taking a property out of a list works
   for an ended one too.
-- **The button on a property's page says Save until its menu has been opened
-  once.** The lists are read when the menu opens, as they are for a listing,
-  and the button then says Saved for a property that is in one.
+- **The bookmark is an outline until the property is saved, and filled from
+  then on.** The button on a property's page says Save, then Saved. Both ask
+  once the page has drawn, the way a listing's bookmark does
+  (`directory-page-layout.md`). The lists are still read when the menu opens.
 - **The menu says what saving means:** "We'll email you if its price drops or
   it sells. Every email has a stop link." The line shows while the property is
   in a list and those emails are on.

@@ -1,9 +1,9 @@
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm"
 
 import { burstsOf } from "@/lib/dating/chat-words"
-import { appName, LIKE_COMMENT_OVER, MATCHED_SOURCES, noPhoneWords, pausedRefusal, WALK_WORDS } from "@/lib/dating/options"
-import { hourWords, phoneDay } from "@/lib/dating/phone-clock"
-import { inHourWindow, swipeWindows, type DatingSettings, type SwipeWindow } from "@/lib/dating/settings"
+import { appName, isRepeat, LIKE_COMMENT_OVER, MATCHED_SOURCES, noPhoneWords, pausedRefusal, WALK_WORDS } from "@/lib/dating/options"
+import { hourWords } from "@/lib/dating/phone-clock"
+import { swipeWindows, type DatingSettings, type SwipeWindow } from "@/lib/dating/settings"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { cancelAbandonedActions } from "@/server/phone/actions"
 import { tidyOldPictures } from "@/server/phone/pictures"
@@ -17,6 +17,7 @@ import { endDuePauses, isChatAccount, isDatingAccount, type AppAccount, type Dat
 
 import {
   decideSwipe,
+  membersCall,
   draftReply,
   makeDateBrief,
   NO_LIKE_COMMENT,
@@ -34,7 +35,7 @@ import { dayOfDates } from "./dates"
 import { forgetPassedPhotos } from "./forget-photos"
 import { automaticGates } from "./gate"
 import { photoTestStep } from "./own-profile"
-import { newestOfLeads, newestPerChat } from "./dashboard"
+import { newestOfLeads, newestPerChat } from "./lead-chats"
 import { accountsMember, pauseOn } from "./members"
 import { dropOldStrangers, moveAfterYes } from "./moves"
 import { chatsOf, replyPlaces } from "./places"
@@ -43,7 +44,9 @@ import { readDatingSettings } from "./settings"
 import { dateAccounts, dateMembers } from "./schema"
 import { aiSpendStopped, type SpendOwner } from "./spend"
 import { endLoop, forgetOldStops, noteStart } from "./stops"
+import { breakEnds, isUsed, openWindow, startIn, windowDay } from "./swipe-times"
 import { afterDateIsDue, unaskedDraft } from "./unasked"
+import { waitingLeads } from "./waiting-leads"
 
 /**
  * Date's one background job, run on every pass of the shell's 15-second loop
@@ -66,9 +69,11 @@ import { afterDateIsDue, unaskedDraft } from "./unasked"
  * What ends the loop, in Tyler's words of 17 Oct 2026: Stop, a hit limit, a
  * stop screen, the spend cap, or the phone going away. Quiet hours pause it.
  * With a swiping schedule (18 Oct 2026), the schedule starts it at a
- * window's first hour and stops it at its end; see `scheduleStep`. Since 24
+ * window's first minutes and stops it at its end; see `scheduleStep`. Since 24
  * Dec 2026 a day may have two windows, the AI may be held to a number of likes
  * a day, and an app that ran out of likes is looked at again by itself.
+ * Since 25 Dec 2026 it takes no new card on two short breaks an hour, nor
+ * while the member's number of leads wait on them (task "features/14").
  *
  * An app that is not swiping still has its chats read every 30 minutes, and a
  * match with no card has its profile read from the chat.
@@ -439,12 +444,6 @@ async function otherAppSwiping(account: AppAccount, phone: Phone, db: CustomShel
   return other?.app ?? null
 }
 
-/** The swiping window that is open on the phone's clock now, or null. */
-function openWindow(settings: DatingSettings, phone: Phone, at: Date): SwipeWindow | null {
-  const hour = phoneHour(phone.timeZone, at)
-  return swipeWindows(settings).find((window) => inHourWindow(window.start, window.end, hour)) ?? null
-}
-
 /** The mark that a window's start has been used for the day it opened, by the schedule, a Start or a Stop inside it. */
 function windowUsed(window: SwipeWindow, phone: Phone, now: Date): { scheduleDay: string } | { scheduleDay2: string } {
   const day = windowDay(window.start, phone.timeZone, now)
@@ -457,7 +456,7 @@ function windowUsed(window: SwipeWindow, phone: Phone, now: Date): { scheduleDay
  * or not, it counts as that window's start.
  */
 async function beginLoop(account: DatingAccount, phone: Phone, startedBy: "member" | "schedule", settings: DatingSettings, db: CustomShellDb, now: Date): Promise<DatingAccount | null> {
-  const window = openWindow(settings, phone, now)
+  const window = openWindow(settings, phone.timeZone, now)
   const [started] = await db
     .update(dateAccounts)
     .set({
@@ -516,21 +515,12 @@ async function checkNewVersion(account: AppAccount, phone: Phone, db: CustomShel
 }
 
 /**
- * The phone-clock day a swiping window opened, such as "2099-01-01", for a
- * moment inside it. A time zone the server does not know counts as UTC, the
- * same as `phoneHour`, so one odd phone never stops its own pass.
- */
-function windowDay(start: number, timeZone: string, now: Date): string {
-  const hoursIn = (phoneHour(timeZone, now) - start + 24) % 24
-  return phoneDay(timeZone, new Date(now.getTime() - hoursIn * 3_600_000))
-}
-
-/**
  * The swiping schedule, Tyler's choice of 18 Oct 2026: a window every day,
  * such as 19:00 to 22:00 on the phone's clock, and since 24 Dec 2026 a second
  * one if he likes ("Same two every day"). Each is started and held by itself.
  *
- * - Inside a window the schedule starts the loop once, when the phone is
+ * - Inside a window the schedule starts the loop once, up to 20 minutes in
+ *   (`swipe-times.ts`), when the phone is
  *   here, paired, in control and not stopped on one of the app's screens, the
  *   spend cap has room and Looking for is filled in. It never resumes a stop
  *   screen: that needs Resume, but for out of likes (`afterOutOfLikes`).
@@ -548,16 +538,15 @@ function windowDay(start: number, timeZone: string, now: Date): string {
 async function scheduleStep(account: DatingAccount, phone: Phone, settings: DatingSettings, db: CustomShellDb, now: Date): Promise<DatingAccount> {
   const windows = swipeWindows(settings)
   if (!windows.length) return account
-  const open = openWindow(settings, phone, now)
+  const open = openWindow(settings, phone.timeZone, now)
 
   if (!open) {
-    const startedInWindow = account.runningSince !== null && now.getTime() - account.runningSince.getTime() < 24 * 3_600_000 && openWindow(settings, phone, account.runningSince) !== null
+    const startedInWindow = account.runningSince !== null && now.getTime() - account.runningSince.getTime() < 24 * 3_600_000 && openWindow(settings, phone.timeZone, account.runningSince) !== null
     if (!account.running || (account.startedBy !== "schedule" && !startedInWindow)) return account
     const hour = phoneHour(phone.timeZone, now)
-    // The window that closed last, and the one that opens next.
+    // The window that closed last.
     const ended = Math.min(...windows.map((window) => (hour - window.end + 24) % 24))
-    const next = Math.min(...windows.map((window) => (window.start - hour + 24) % 24))
-    const why = `Schedule: swiping ends at ${hourWords((hour - ended + 24) % 24)} on the phone's clock, and starts again at ${hourWords((hour + next) % 24)}.`
+    const why = `Schedule: swiping ends at ${hourWords((hour - ended + 24) % 24)} on the phone's clock.`
     await endLoop(account, why, db, now)
     await cancelLoopWalks(account.id, why, db, now)
     return { ...account, running: false }
@@ -566,7 +555,9 @@ async function scheduleStep(account: DatingAccount, phone: Phone, settings: Dati
   if (account.running) return account
   const day = windowDay(open.start, phone.timeZone, now)
   const limitPassed = account.resumeAt !== null && account.resumeAt <= now
-  if ((open.slot === 1 ? account.scheduleDay : account.scheduleDay2) === day && !limitPassed) return account
+  if (isUsed(account, open, day)) {
+    if (!limitPassed) return account
+  } else if (now < startIn(account.id, open, day, phone.timeZone)) return account
   if (!phoneIsReady(phone, now) || account.stoppedReason) return account
   if (!settings.lookingFor.trim() || (await aiSpendStopped(spendOwner(account), settings.spendCapDollars, db, now))) return account
   // While another app on the phone swipes, such as one started by hand outside
@@ -810,12 +801,15 @@ async function loopStep(
     .orderBy(desc(dateProfiles.readAt))
     .limit(1)
   if (!waiting) {
+    // Held, not ended: it goes on by itself, and the end of its hours still ends it.
+    if (breakEnds(account.id, phone.timeZone, runningSince, now)) return
+    if (settings.pauseSwipingAt !== null && (await waitingLeads(account, db, now)) >= settings.pauseSwipingAt) return
     const likesYou = account.app === "facebook" && (await likesYouDue(account, db, now))
     await queueWalk({ userId: phone.userId, accountId: account.id, phoneId: phone.id, kind: "read-card", ...(likesYou ? { input: { likesYou: true } } : {}), askedBy: "ai" }, db, now)
     return
   }
-  // Met on another app and matched or chatted there: the member decides (part 15). The loop waits on them.
-  if (waiting.seenOnOutcome === "matched" || waiting.seenOnOutcome === "chatted") return
+  // Matched with before, here or on another app: the member decides (part 15). The loop waits on them.
+  if (membersCall(waiting)) return
   if (waiting.aiError) {
     await endLoop(account, `The AI could not read ${waiting.name}'s card: ${waiting.aiError}`, db, now)
     return
@@ -826,10 +820,12 @@ async function loopStep(
     work.push(...aiWork(account, phone, db, now, deps))
     return
   }
-  // A Facebook like 10 or more over the line carries a comment the AI writes first (part 10).
+  // A Facebook like 10 or more over the line carries a comment the AI writes first (part 10). A like made again costs no call and is no Super Like.
+  const again = isRepeat(waiting)
   if (
     account.app === "facebook" &&
     decision === "like" &&
+    !again &&
     (waiting.aiScore ?? 0) >= settings.likeAbove + LIKE_COMMENT_OVER &&
     !waiting.likeComment &&
     waiting.likeCommentOn !== NO_LIKE_COMMENT
@@ -837,7 +833,7 @@ async function loopStep(
     work.push(...detached(`comment:${waiting.id}`, () => writeLikeComment(waiting.id, db, now, deps)))
     return
   }
-  const kind = decision === "like" && (await superLikeDue(account, phone, waiting.aiScore, db, now)) ? "super-like" : decision
+  const kind = decision === "like" && !again && (await superLikeDue(account, phone, waiting.aiScore, db, now)) ? "super-like" : decision
   const refusal = await walkRefusal(limitOwner(account, phone), kind, settings, db, now)
   if (refusal?.limit === "gap") return
   if (refusal) {
@@ -901,7 +897,7 @@ export async function stopLoopByHand(account: DatingAccount, db: CustomShellDb =
   const phone = await accountPhone(account, db)
   await endLoop(account, "Stopped by you.", db, now)
   // Inside a swiping window, Stop holds until the next one. An app waiting for likes stays stopped once they are back.
-  const open = openWindow(await readDatingSettings(account.id, db), phone, now)
+  const open = openWindow(await readDatingSettings(account.id, db), phone.timeZone, now)
   await db
     .update(dateAccounts)
     .set({ swipingAtStop: false, ...(open ? { ...windowUsed(open, phone, now), resumeAt: null } : {}) })

@@ -91,13 +91,22 @@ describe("a submission is invisible until the address is confirmed", () => {
     expect(await pendingSubmissionCount(alpha, database)).toBe(1)
   })
 
-  it("refuses the same link a second time", async () => {
-    const { token } = await send(alpha)
+  it("says a link opened a second time is already confirmed", async () => {
+    const { submission, token } = await send(alpha)
     await verifySubmission(token, database)
 
-    expect(await verifySubmission(token, database)).toEqual({
-      outcome: "unknown",
-    })
+    expect(await verifySubmission(token, database)).toEqual({ outcome: "already", waiting: true })
+    expect((await listSubmissions(alpha, {}, database)).submissions).toHaveLength(1)
+
+    // Once it has an answer it is no longer waiting.
+    await reviewSubmission(alpha, submission.id, { decision: "reject", reviewerId: admin }, database)
+    expect(await verifySubmission(token, database)).toEqual({ outcome: "already", waiting: false })
+  })
+
+  it("confirms once when the link is opened twice at the same moment", async () => {
+    const { token } = await send(alpha)
+    const both = await Promise.all([verifySubmission(token, database), verifySubmission(token, database)])
+    expect(both.map((result) => result.outcome).sort()).toEqual(["already", "verified"])
   })
 
   it("tells an expired link apart from one it has never seen", async () => {

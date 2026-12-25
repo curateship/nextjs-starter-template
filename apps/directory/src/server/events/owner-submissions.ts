@@ -180,21 +180,8 @@ export async function sendOwnerEvent(
   if (!checked.ok) return { outcome: "refused", problem: checked.problem }
   const { values, coverImage } = checked
 
-  try {
-    await enforceRateLimit(
-      `event-owner-submit:${userId}`,
-      { maxAttempts: OWNER_EVENTS_PER_HOUR, windowSeconds: 60 * 60 },
-      database
-    )
-  } catch (error) {
-    if (error instanceof RateLimitError) {
-      return {
-        outcome: "refused",
-        problem: `You have sent ${OWNER_EVENTS_PER_HOUR} events in the last hour. Please send the rest in an hour.`,
-      }
-    }
-    throw error
-  }
+  const limited = await tooManySends(userId, "events", database)
+  if (limited) return { outcome: "refused", problem: limited }
 
   // One line, because the title goes into email subjects.
   const title = values.title.replace(/\s+/g, " ").trim()
@@ -263,6 +250,22 @@ async function ownersOwnEvent(
 }
 
 const NOT_YOURS = "That is not one of your events any more."
+const DEALT_WITH = "An admin has just looked at this one. Open My listings again."
+
+/** Counts one send, and says so in words once there have been too many this hour. */
+async function tooManySends(userId: string, what: string, database: CustomShellDb): Promise<string | null> {
+  try {
+    await enforceRateLimit(
+      `event-owner-submit:${userId}`,
+      { maxAttempts: OWNER_EVENTS_PER_HOUR, windowSeconds: 60 * 60 },
+      database
+    )
+    return null
+  } catch (error) {
+    if (!(error instanceof RateLimitError)) throw error
+    return `You have sent ${OWNER_EVENTS_PER_HOUR} ${what} in the last hour. Please send the rest in an hour.`
+  }
+}
 
 /**
  * An owner changing an event they sent (task events/37, Part 3).
@@ -273,7 +276,9 @@ const NOT_YOURS = "That is not one of your events any more."
  *   because every owner's event is reviewed (`events.md`). The event stays as
  *   it is until an admin approves the change. A second change while the first
  *   is waiting replaces it, so the admin reads one.
- * - **Turned down:** refused. The owner sends it again as a new event.
+ * - **Turned down:** "Fix". The same request goes back in the queue with the
+ *   new answers and the old note cleared (polish/21, Part 3). It counts as
+ *   sent now, because the queue reads newest first.
  */
 export async function changeOwnerEvent(
   userId: string,
@@ -281,16 +286,10 @@ export async function changeOwnerEvent(
   input: OwnerEventInput,
   database: CustomShellDb = db,
   at: Date = new Date()
-): Promise<EventSubmissionOutcome & { workspaceId?: string; listingTitle?: string }> {
+): Promise<EventSubmissionOutcome & { workspaceId?: string; listingTitle?: string; fixed?: boolean }> {
   const found = await ownersOwnEvent(userId, submissionId, database)
   if (!found) return { outcome: "refused", problem: NOT_YOURS }
   const { row, claim } = found
-  if (row.status === "rejected") {
-    return {
-      outcome: "refused",
-      problem: "This one was turned down. Send it again as a new event.",
-    }
-  }
   const checked = await checkOwnerInput(userId, claim, input, database, at)
   if (!checked.ok) return { outcome: "refused", problem: checked.problem }
   const { values, coverImage } = checked
@@ -315,17 +314,43 @@ export async function changeOwnerEvent(
         )
       )
       .returning()
-    if (!changed) {
-      return {
-        outcome: "refused",
-        problem: "An admin has just looked at this one. Open My listings again.",
-      }
-    }
+    if (!changed) return { outcome: "refused", problem: DEALT_WITH }
     return {
       outcome: "sent",
       submission: await toSubmission(changed),
       workspaceId: claim.workspaceId,
       listingTitle: claim.listingTitle,
+    }
+  }
+
+  if (row.status === "rejected") {
+    const limited = await tooManySends(userId, "events and changes", database)
+    if (limited) return { outcome: "refused", problem: limited }
+    if (await hasPendingTwin(row.workspaceId, row.submitterEmail, asked.title, asked.updatedAt, database)) {
+      return { outcome: "refused", problem: "You have already sent an event with that name, and it is waiting for the admin." }
+    }
+    const [fixed] = await database
+      .update(eventSubmissions)
+      .set({
+        ...asked,
+        placeName: values.placeName,
+        placeAddress: values.placeAddress,
+        status: "pending",
+        reviewNote: "",
+        reviewedAt: null,
+        reviewedByUserId: null,
+        createdAt: asked.updatedAt,
+      })
+      // Still turned down in the same write, so two sends at once put it back once.
+      .where(and(eq(eventSubmissions.id, row.id), eq(eventSubmissions.status, "rejected")))
+      .returning()
+    if (!fixed) return { outcome: "refused", problem: DEALT_WITH }
+    return {
+      outcome: "sent",
+      submission: await toSubmission(fixed),
+      workspaceId: claim.workspaceId,
+      listingTitle: claim.listingTitle,
+      fixed: true,
     }
   }
 
@@ -337,21 +362,8 @@ export async function changeOwnerEvent(
       problem: "This event is withdrawn, so it is not on the site. Ask the site's admin to publish it again first.",
     }
   }
-  try {
-    await enforceRateLimit(
-      `event-owner-submit:${userId}`,
-      { maxAttempts: OWNER_EVENTS_PER_HOUR, windowSeconds: 60 * 60 },
-      database
-    )
-  } catch (error) {
-    if (error instanceof RateLimitError) {
-      return {
-        outcome: "refused",
-        problem: `You have sent ${OWNER_EVENTS_PER_HOUR} events and changes in the last hour. Please send the rest in an hour.`,
-      }
-    }
-    throw error
-  }
+  const limited = await tooManySends(userId, "events and changes", database)
+  if (limited) return { outcome: "refused", problem: limited }
   const [waiting] = await database
     .select({ id: eventSubmissions.id })
     .from(eventSubmissions)
@@ -418,7 +430,7 @@ export async function withdrawOwnerEvent(
   if (!found) return { withdrawn: false, problem: NOT_YOURS }
   const { row } = found
   if (row.status === "pending") {
-    await database
+    const deleted = await database
       .delete(eventSubmissions)
       .where(
         and(
@@ -426,7 +438,9 @@ export async function withdrawOwnerEvent(
           eq(eventSubmissions.status, "pending")
         )
       )
-    return { withdrawn: true }
+      .returning({ id: eventSubmissions.id })
+    // Answered between the look and the delete, so nothing was taken back.
+    return deleted.length ? { withdrawn: true } : { withdrawn: false, problem: DEALT_WITH }
   }
   if (row.status !== "approved" || !row.eventId) {
     return {

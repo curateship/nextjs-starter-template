@@ -66,7 +66,7 @@ function quietWords(match: MatchDetail): string | null {
   if (match.dateOutcome === "no_spark") return "No spark after the date, so the AI writes nothing here."
   if (match.endedAt) return "The AI read this chat as over, so it writes nothing here."
   // Tyler, 24 Dec 2026: "Nothing should ever goes out to that lead at all after the date until I record how the date went".
-  if (awaitsOutcome({ dateAt: match.dateAt ? new Date(match.dateAt) : null, dateOutcome: match.dateOutcome }, new Date())) return outcomeWords(match.theirName)
+  if (awaitsOutcome({ dateAt: match.dateAt ? new Date(match.dateAt) : null, dateOutcome: match.dateOutcome, otherDayAt: match.otherDayAt }, new Date())) return outcomeWords(match.theirName)
   return null
 }
 

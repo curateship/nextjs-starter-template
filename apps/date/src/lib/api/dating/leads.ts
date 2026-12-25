@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { forgetPerson } from "@/server/dating/forget-person"
+import { forgetPerson, forgottenToo, type ForgottenToo } from "@/server/dating/forget-person"
 import { markWrongCall, putLeadOff, starLead, type LeadRecord } from "@/server/dating/lead-marks"
 import { requestMember } from "@/server/dating/members"
 import { searchMessages, type FoundMessage } from "@/server/dating/search-messages"
@@ -16,7 +16,7 @@ import { userGet, userPost } from "@/server/guards"
  * each card and chat named from the browser is proved to be the member's.
  */
 
-export type { FoundMessage, LeadRecord, SentDrafts }
+export type { ForgottenToo, FoundMessage, LeadRecord, SentDrafts }
 
 const id = z.string().min(1).max(40)
 const records = z.array(z.object({ cardId: id.nullable(), matchId: id.nullable() })).min(1).max(6)
@@ -69,6 +69,16 @@ const searchFn = createServerFn({ method: "GET" })
 /** Every lead with these words in one of their messages, and the newest message that has them. */
 export function searchEveryMessage(words: string) {
   return searchFn({ data: { words } })
+}
+
+const forgottenTooFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ records }))
+  .handler(async ({ data, context }) => inWords(async () => forgottenToo(await requestMember(context.user.id), data.records)))
+
+/** The person's other cards, for the confirm of Forget this person to show. */
+export function loadForgottenToo(lead: LeadRecord[]) {
+  return forgottenTooFn({ data: { records: lead } })
 }
 
 const forgetFn = createServerFn({ method: "POST" })

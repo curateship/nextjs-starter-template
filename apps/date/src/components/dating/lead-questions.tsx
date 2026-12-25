@@ -87,7 +87,12 @@ export function LeadQuestions({
         />
       ) : null}
       {match.otherDay !== null ? (
-        <Question title={`${name} wants another day`} line={match.otherDay} words="The AI never agrees a new time. Set it here and it writes the confirmation." actions={[{ label: "Set a new time", onClick: actions.planDate }]} />
+        <Question
+          title={`${name} wants another day`}
+          line={match.otherDay}
+          words={`${match.draft && match.draftHeld ? "The draft offers other times and waits for your Send. " : ""}The AI never agrees a new time. Set it here and it writes the confirmation.`}
+          actions={[{ label: "Set a new time", onClick: actions.planDate }]}
+        />
       ) : null}
     </>
   )

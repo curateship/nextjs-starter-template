@@ -18,6 +18,7 @@ import type {
   WalkKind,
   WalkStatus,
 } from "@/lib/dating/options"
+import type { DatePick, DateSlot } from "@/lib/dating/date-slots"
 import type { ShownThere } from "@/lib/dating/move-check"
 import { dateAccounts } from "@/server/dating/schema"
 import { datePhones } from "@/server/phone/schema"
@@ -35,7 +36,8 @@ import { customShellUsers, customShellWorkspaces } from "@/server/schema"
  * `drizzle/0122`, and what task "features/10" added `drizzle/0155` to
  * `drizzle/0168`, named beside each field, as is `drizzle/0170` of "features/11".
  * A lead's chats outside the dating app are `drizzle/0171` on (task
- * "features/12"). Stored fields are never renamed.
+ * "features/12"), and the times offered, what they picked and a person swiped
+ * before are `drizzle/0174` ("features/14"). Stored fields are never renamed.
  */
 
 /** One section of a profile as Tinder lays it out, such as "About me" or "Interests". */
@@ -71,6 +73,8 @@ export type DraftBefore = {
   chatId?: string | null
   english?: string
   why?: string
+  /** The times it offers. Not there in one kept before 0174. */
+  slots?: DateSlot[] | null
   newestId: string | null
 }
 
@@ -177,6 +181,10 @@ export const dateProfiles = pgTable(
     seenOnAccountId: varchar("seen_on_account_id", { length: 36 }),
     seenOnProfileId: varchar("seen_on_profile_id", { length: 36 }).references((): AnyPgColumn => dateProfiles.id, { onDelete: "set null" }),
     seenOnOutcome: varchar("seen_on_outcome", { length: 10 }).$type<SeenOutcome>(),
+    /** This person was swiped on this app before: the card it was, what came of it, and when (0174, part 5 of "features/14"). */
+    swipedBeforeId: varchar("swiped_before_id", { length: 36 }).references((): AnyPgColumn => dateProfiles.id, { onDelete: "set null" }),
+    swipedBefore: varchar("swiped_before", { length: 10 }).$type<SeenOutcome>(),
+    swipedBeforeAt: timestamp("swiped_before_at", { withTimezone: true }),
     /** The dating app the card came from, once that app was deleted here and its chat went on in a chat app (0171). */
     fromApp: varchar("from_app", { length: 10 }).$type<DatingApp>(),
     /** The member said the AI's swipe on this card was the wrong call (0168). The swipe on the app stays as it was. */
@@ -263,11 +271,13 @@ export const dateMatches = pgTable(
     draftProposesDate: boolean("draft_proposes_date").notNull().default(false),
     /** The draft names a day, so it waits for the member's Send whatever automate says (0156). */
     draftNamesDay: boolean("draft_names_day").notNull().default(false),
+    /** The times the AI was given to offer in the draft (0174). */
+    draftSlots: jsonb("draft_slots").$type<DateSlot[]>(),
     /** The member brought this draft back with Undo, so it waits for their Send whatever automate says (0170). */
     draftWaits: boolean("draft_waits").notNull().default(false),
     /** What Dismiss, Draft or a tone took away last, for Undo (0170). */
     draftBefore: jsonb("draft_before").$type<DraftBefore>(),
-    /** When a message offering the member's free evenings went out. They are offered once for a yes (0156). */
+    /** When a message offering the member's free times last went out. They are offered once for a yes (0156), and again when they can't make the day. */
     eveningsOfferedAt: timestamp("evenings_offered_at", { withTimezone: true }),
     /** With the automate switch on: when the AI's draft goes out, 10 to 90 minutes after theirs. */
     draftSendAt: timestamp("draft_send_at", { withTimezone: true }),
@@ -374,6 +384,11 @@ export const dateMatches = pgTable(
     askedOutLine: text("asked_out_line").notNull().default(""),
     otherDayAt: timestamp("other_day_at", { withTimezone: true }),
     otherDayLine: text("other_day_line").notNull().default(""),
+    /** Another day was offered since they last said so, and how many times one was for this yes (0174). Read through `otherDayState`. */
+    otherDayOfferedAt: timestamp("other_day_offered_at", { withTimezone: true }),
+    otherDayRounds: integer("other_day_rounds").notNull().default(0),
+    /** The time they picked, read off their own line, for the window where the member sets it (0174). */
+    datePick: jsonb("date_pick").$type<DatePick>(),
     /** When the AI last started a message nobody asked for. There is one at most between two of theirs. */
     unaskedAt: timestamp("unasked_at", { withTimezone: true }),
     /** The date's day the one warm note before it was written for, and what was written after a date that went well. */
@@ -486,6 +501,8 @@ export const dateMessages = pgTable(
     proposesDate: boolean("proposes_date").notNull().default(false),
     /** It offers the member's free evenings (0156). */
     namesDay: boolean("names_day").notNull().default(false),
+    /** The times it offers. An answer in short messages has all of them on the one with the mark (0174). */
+    slots: jsonb("slots").$type<DateSlot[]>(),
     /** The member's × on Learned from: never an example of their voice (0159). */
     voiceDropped: boolean("voice_dropped").notNull().default(false),
     /** Its place in its own chat; larger is later. Two chats of one lead are put together by time, never by this. */

@@ -45,7 +45,10 @@ sees only their own wallets, orders and widgets there —
   button turns gray only under the pointer or while its menu is open. The
   timeframes sit in the pill tabs' grey track, the chosen one on a white pill
   and the arrow inside the same track (Tyler, 8 Nov 2026: "change the
-  timeframe ui to this"). Every control in that row is 32px high. The full-screen button sits inside the plot's
+  timeframe ui to this"). Every control in that row is 32px high. When the
+  header is too narrow for its tabs, the tab row slides sideways, with the
+  app's thin scrollbar under the pointer. The timeframes never scroll and never
+  show a scrollbar. The full-screen button sits inside the plot's
   bottom-right corner, immediately left of the price numbers. Pressing it, or F
   from outside a field, leaves the chart and its own header on screen and hides
   the rest of the workspace and page chrome. Escape returns to the exact panel

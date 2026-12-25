@@ -71,8 +71,9 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
  * pays to put it at the top of the Events page until it ends.
  *
  * Each event the owner sent can be changed or withdrawn (task events/37,
- * Part 3), and a published one taking sign-ups lists who is coming, names
- * and emails (Part 7).
+ * Part 3), one that was not approved has Fix (polish/21, Part 3), and a
+ * published one taking sign-ups lists who is coming, names and emails
+ * (Part 7).
  */
 export function OwnerEventsCard({
   listing,
@@ -135,7 +136,7 @@ export function OwnerEventsCard({
                     event.eventId !== null &&
                     event.startDate >= (site?.today ?? "")
                   }
-                  canChange={eventsOn && event.status !== "rejected"}
+                  canChange={eventsOn}
                   canWithdraw={
                     event.status === "pending" ||
                     (event.status === "approved" && !event.withdrawn)
@@ -276,15 +277,16 @@ function OwnerEventRow({
             <FeaturedPlansPopover
               featuredNow={event.featured}
               noun="event"
+              of={event.title}
               size="sm"
               load={() => loadEventFeaturedPurchase(eventId)}
               start={(planId) => startEventFeaturedCheckout(eventId, planId)}
             />
           ) : null}
           {canChange ? (
-            <Button type="button" variant="outline" size="sm" aria-label={`Change ${event.title}`} onClick={onChange}>
+            <Button type="button" variant="outline" size="sm" aria-label={`${event.status === "rejected" ? "Fix" : "Change"} ${event.title}`} onClick={onChange}>
               <SettingsIcon />
-              Change
+              {event.status === "rejected" ? "Fix" : "Change"}
             </Button>
           ) : null}
           {canWithdraw ? (
@@ -372,7 +374,7 @@ function OwnerEventDialog({
   open: boolean
   listing: OwnedListing
   today: string
-  /** The event being changed, or null to add a new one. */
+  /** The event being changed or fixed, or null to add a new one. */
   editing: OwnerEvent | null
   onClose: () => void
 }) {
@@ -461,7 +463,7 @@ function OwnerEventDialog({
         <DialogContent variant="admin" className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {editing ? `Change ${editing.title}` : "Add an event"}
+              {editing ? `${editing.status === "rejected" ? "Fix" : "Change"} ${editing.title}` : "Add an event"}
             </DialogTitle>
             <DialogDescription>
               {editing?.status === "approved"
@@ -572,7 +574,7 @@ function OwnerEventDialog({
               {busy ? <Loader2Icon className="animate-spin" /> : null}
               {editing?.status === "approved"
                 ? "Send the change"
-                : editing
+                : editing?.status === "pending"
                   ? "Save changes"
                   : "Send for approval"}
             </Button>

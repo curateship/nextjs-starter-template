@@ -1,13 +1,11 @@
 import * as React from "react"
-import { CheckIcon, CopyIcon, Loader2Icon } from "lucide-react"
+import { Loader2Icon } from "lucide-react"
 
+import { CopyCodeButton } from "@/components/promotions/public/copy-code-button"
 import { JoinToUnlock } from "@/components/promotions/public/members-only"
 import { Button } from "@/components/ui/button"
 import { showDealCode } from "@/lib/api/promotions/public"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
-
-/** How long the Copy button says "Copied" before it reads Copy again. */
-const COPIED_MS = 2_000
 
 /**
  * The deal's code, behind a Show code button. The page never carries the
@@ -19,13 +17,6 @@ export function ShowCode({ slug }: { slug: string }) {
   // A members-only deal whose member's plan ran out while the page was open.
   const [join, setJoin] = React.useState(false)
   const [asking, setAsking] = React.useState(false)
-  const [copied, setCopied] = React.useState(false)
-
-  React.useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), COPIED_MS)
-    return () => window.clearTimeout(timer)
-  }, [copied])
 
   async function reveal() {
     dismissErrorToast()
@@ -39,16 +30,6 @@ export function ShowCode({ slug }: { slug: string }) {
       showErrorToast("The code could not be shown. Please try again.")
     } finally {
       setAsking(false)
-    }
-  }
-
-  async function copy() {
-    if (!code) return
-    try {
-      await navigator.clipboard.writeText(code)
-      setCopied(true)
-    } catch {
-      showErrorToast("The code could not be copied. Select it and copy it by hand.")
     }
   }
 
@@ -73,10 +54,7 @@ export function ShowCode({ slug }: { slug: string }) {
           {code}
         </span>
       </div>
-      <Button type="button" variant="outline" onClick={() => void copy()}>
-        {copied ? <CheckIcon /> : <CopyIcon />}
-        {copied ? "Copied" : "Copy"}
-      </Button>
+      <CopyCodeButton code={code} />
     </div>
   )
 }

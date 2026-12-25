@@ -32,7 +32,7 @@ import {
 import { datingErrorMessage } from "@/lib/dating/errors"
 import { ACTION_STATUS_WORDS, ACTION_WORDS, appName, FACEBOOK_PACE, isChatApp, PAIR_CODE_MINUTES, stopReasonWords, WALK_WORDS, type AnyApp, type DatingApp, type WalkKind } from "@/lib/dating/options"
 import { swipeWindowWords } from "@/lib/dating/settings"
-import { formatDuration } from "@/lib/format/format-time"
+import { formatClockTime, formatDuration } from "@/lib/format/format-time"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -232,7 +232,7 @@ export function PhonePanel({ data, onChanged, onAddApp, onFillIn }: { data: Dati
                   <PanelCard
                     storageId={`date-phone-swiping-${app.app}`}
                     title={withPhone.length > 1 ? `Swiping on ${appName(app.app)}` : "Swiping"}
-                    meta={app.running ? "running" : "stopped"}
+                    meta={app.running ? (app.hold ? (app.hold.why === "leads" ? "waiting" : "on a break") : "running") : "stopped"}
                   >
                     <SwipingDetails data={data} app={app} onFillIn={onFillIn} />
                   </PanelCard>
@@ -689,6 +689,12 @@ export function PairingSteps({ code, busy, onNew }: { code: PairCode; busy: bool
   )
 }
 
+/** "Swiping starts at 7:13 PM", or tomorrow at it, in the reader's own time zone. */
+function startWords(at: Date | string): string {
+  const starts = new Date(at)
+  return `Swiping starts ${starts.toDateString() === new Date().toDateString() ? "" : "tomorrow "}at ${formatClockTime(starts)}.`
+}
+
 function discoveryWords({ discovery, app: which }: AppOnDashboard, filters: DatingDashboard["filters"]): string {
   const app = appName(which)
   const wanted = `${filters.maxDistanceKm} km, ages ${filters.ageMin} to ${filters.ageMax}`
@@ -749,6 +755,14 @@ export function SwipingDetails({ data, app, onFillIn }: { data: DatingDashboard;
             ? `Stopped${app.stopWhyAt ? ` at ${whenWords(app.stopWhyAt)}` : ""}: ${app.stopWhy}${app.swipesAgain ? " Swiping starts again by itself once the likes are back. Stop swiping calls that off." : ""}`
             : "Start swiping, at the top of the list of leads, lets the AI read cards and like or pass them, at a person's pace, until Stop or a limit."}
       </p>
+      {app.hold ? (
+        <p>
+          {app.hold.why === "break"
+            ? `On a break until ${formatClockTime(app.hold.until)}.`
+            : `Waiting: ${app.hold.leads === 1 ? "1 lead needs" : `${app.hold.leads} leads need`} you. Swiping goes on at ${app.hold.goesOnAt}.`}
+        </p>
+      ) : null}
+      {app.startsAt ? <p>{startWords(app.startsAt)}</p> : null}
       {!app.running && !data.filledIn.lookingFor ? (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-destructive">{rules.windows.length ? "The schedule can't start swiping" : "Swiping can't start"} while Looking for is empty.</p>

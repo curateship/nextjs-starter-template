@@ -80,6 +80,8 @@ export async function automaticGates(member: DatingMember, questions: GateQuesti
           eq(dateMatches.sample, false),
           lte(dateMatches.dateAt, now),
           gt(dateMatches.dateAt, new Date(now.getTime() - ON_A_DATE_MS)),
+          // They couldn't make it, so the member is on no date.
+          isNull(dateMatches.otherDayAt),
           or(isNull(dateMatches.dateOutcome), ne(dateMatches.dateOutcome, "missed"))
         )
       ),

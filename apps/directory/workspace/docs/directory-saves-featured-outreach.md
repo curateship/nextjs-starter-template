@@ -10,6 +10,10 @@
   the list's "View profile". A listing unpublished or deleted since it was
   saved drops out of the list. Each site's name is an h2 under the page's
   own heading.
+- An empty Saved listings page, and an empty My listings page, have a Browse
+  the directory button. It shows only where the address belongs to a site whose
+  Directory page is not off. My listings names the button to look for there:
+  "Is this your business?"
 - A list also holds saved properties, and the Saved Listings page shows them
   under its listings with a Real estate emails card for each site.
   `real-estate-saves-and-alerts.md` covers those. The admin's Saved lists
@@ -29,6 +33,8 @@
 - Outreach respects permanent email opt-outs and will not send the same
   listing invitation to the same address twice. There are two invitations, to
   claim the listing and to post properties, and each is counted on its own.
+- Send invitation asks first, naming the listing and the address it goes to.
+  A send of more than 50 says how far it has got in the same window.
 - Navigation uses in-app routing, so moving between pages does not reload the
   whole document.
 

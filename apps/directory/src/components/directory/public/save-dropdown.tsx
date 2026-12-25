@@ -18,6 +18,7 @@ import {
   setSaved,
   type SaveCollectionState,
 } from "@/lib/api/directory/saves"
+import { setSavedMark, useSavedMark } from "@/lib/directory/saved-marks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -37,7 +38,7 @@ export type SaveMenuState = {
   note?: string
 }
 
-/** A listing's save button. Loads only when opened, so personal saves never hold up a public page. */
+/** A listing's save button. Its lists load only when opened, so personal saves never hold up a public page. */
 export function SaveDropdown({
   listingId,
   listingTitle,
@@ -52,6 +53,7 @@ export function SaveDropdown({
 }) {
   return (
     <SaveMenu
+      id={listingId}
       title={listingTitle}
       overlay={overlay}
       className={className}
@@ -71,10 +73,15 @@ export function SaveDropdown({
 /**
  * The save button and its menu of the visitor's lists, for a listing or a
  * property (task real-estate/01, Part 39). What is saved decides the three
- * calls; the lists themselves are the same ones. Nothing is read until the
+ * calls; the lists themselves are the same ones. The lists are read when the
  * menu is opened, and somebody signed out is sent to sign in.
+ *
+ * The bookmark is an outline until the thing is in one of the lists, and
+ * filled from then on (task polish/21, Part 16). `useSavedMark` asks which it
+ * is once the page has drawn.
  */
 export function SaveMenu({
+  id,
   title,
   load: loadState,
   set,
@@ -83,6 +90,8 @@ export function SaveMenu({
   className,
   words = false,
 }: {
+  /** The listing or property being saved. */
+  id: string
   /** Named in the button, so a screen reader can tell one card's from the next. */
   title: string
   load: () => Promise<SaveMenuState>
@@ -94,7 +103,8 @@ export function SaveMenu({
   words?: boolean
 }) {
   const [open, setOpen] = React.useState(false)
-  const [state, setState] = React.useState<SaveMenuState | null>(null)
+  const [state, setLoaded] = React.useState<SaveMenuState | null>(null)
+  const isSaved = useSavedMark(id)
   const collections = state?.lists ?? null
   const [loading, setLoading] = React.useState(false)
   const [loadError, setLoadError] = React.useState(false)
@@ -102,6 +112,11 @@ export function SaveMenu({
   const [name, setName] = React.useState("")
   const [creating, setCreating] = React.useState(false)
   const [createAttempted, setCreateAttempted] = React.useState(false)
+
+  function setState(next: SaveMenuState) {
+    setLoaded(next)
+    setSavedMark(id, next.lists.some((list) => list.saved))
+  }
 
   function load() {
     setLoading(true)
@@ -165,7 +180,7 @@ export function SaveMenu({
     (left, right) => Number(right.saved) - Number(left.saved)
   )
   const changingCollection = busyId !== null
-  const isSaved = sortedCollections.some((collection) => collection.saved)
+  const buttonName = `${isSaved ? "Saved" : "Save"} ${title}`
 
   return (
     <DropdownMenu modal={false} open={open} onOpenChange={changeOpen}>
@@ -174,7 +189,7 @@ export function SaveMenu({
           <Button
             type="button"
             variant="outline"
-            aria-label={`${isSaved ? "Saved" : "Save"} ${title}`}
+            aria-label={buttonName}
             className={className}
           >
             <BookmarkIcon className={cn(isSaved && "fill-current")} />
@@ -185,14 +200,20 @@ export function SaveMenu({
             type="button"
             size="icon"
             variant="ghost"
-            aria-label={`Save ${title}`}
+            aria-label={buttonName}
+            // Read by a card that shows its bookmark on hover alone: a saved one stays.
+            data-saved={isSaved || undefined}
             className={cn(
               "z-10 bg-transparent shadow-none hover:bg-transparent",
-              overlay && "text-white drop-shadow-sm hover:text-white",
+              // The line around the icon is what keeps an empty bookmark in
+              // sight on a photo of its own colour.
+              overlay
+                ? "text-white [filter:drop-shadow(0_0_1px_rgb(0_0_0/0.9))_drop-shadow(0_1px_2px_rgb(0_0_0/0.5))] hover:text-white"
+                : "[filter:drop-shadow(0_0_1px_var(--card))_drop-shadow(0_0_2px_var(--card))]",
               className
             )}
           >
-            <BookmarkIcon className="size-7 fill-current" />
+            <BookmarkIcon className={cn("size-7", isSaved && "fill-current")} />
           </Button>
         )}
       </DropdownMenuTrigger>

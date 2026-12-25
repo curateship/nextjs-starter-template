@@ -5,6 +5,7 @@ import {
   LISTING_STATUS_FILTERS,
   type ListingViewRange,
 } from "@/lib/directory/listing-sort"
+import { MAX_POST_SUMMARY, MAX_POST_TITLE } from "@/lib/posts/post-limits"
 import { POST_SORT_COLUMNS, type PostSortColumn } from "@/lib/posts/post-sort"
 import {
   bulkIdsInput,
@@ -29,8 +30,6 @@ import {
   findPost,
   listingChoicesForBody,
   listPosts,
-  MAX_POST_SUMMARY,
-  MAX_POST_TITLE,
   searchListingChoices,
   setPostsStatus,
   updatePost,

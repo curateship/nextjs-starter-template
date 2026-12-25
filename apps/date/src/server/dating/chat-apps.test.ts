@@ -3,6 +3,8 @@ import sharp from "sharp"
 import { describe, expect, it, vi } from "vitest"
 
 const stored = vi.hoisted(() => new Map<string, Buffer>())
+// Swiping starts on the hour here, with no breaks. When it does is `swiping-times.test.ts`'s to test.
+vi.mock("@/server/dating/draw", () => import("@/server/dating/fixtures/no-draw"))
 vi.mock("@/server/media/storage", () => ({
   R2StorageNotConfiguredError: class extends Error {},
   uploadToR2: vi.fn(async (key: string, body: Buffer) => void stored.set(key, body)),
@@ -16,15 +18,16 @@ import { uuid } from "@/server/auth/security"
 import { datePhones, datePictures } from "@/server/phone/schema"
 import { cancelAppWalks, claimNextWalk, queueWalk } from "@/server/tinder/jobs"
 import { recentMessages } from "@/server/tinder/limits"
-import { dateChats, dateForgotten, dateMatches, dateMessages, dateProfiles, dateStrangers, dateWalks } from "@/server/tinder/schema"
+import { dateChats, dateForgotten, dateMatches, dateMessages, dateProfiles, dateSamePeople, dateStrangers, dateWalks } from "@/server/tinder/schema"
 import { addToConversation, endDatingChat, saveChatList } from "@/server/tinder/store"
 
 import { deleteApp, setAppPaused, setEverythingPaused, type ChatAccount } from "./accounts"
 import { draftReply, readChatNotes } from "./ai"
 import { setDateOutcome } from "./dates"
 import { datingTest, DAY, draft, HOUR, MINUTE, NO_NOTES, T0 } from "./fixtures/dating-test"
-import { forgetPerson } from "./forget-person"
+import { forgetPerson, forgottenToo } from "./forget-person"
 import { afterTheMove } from "./insights"
+import { pairOf } from "./same-people"
 import { dailyTally, loadDashboard } from "./dashboard"
 import { strangerViews } from "./lead-chats"
 import { loadMatchDetail } from "./lead-detail"
@@ -820,6 +823,64 @@ describe("chats outside the dating app", () => {
       await expect(forgetPerson(t.account, [{ cardId: null, matchId: id }], t.db, t.clock)).rejects.toThrow("The phone is busy with this lead now")
       expect(await t.matchRow(id)).toBeDefined()
     })
+
+    describe("somebody who came round again", () => {
+      const names = async () => (await t.db.select({ id: dateProfiles.id }).from(dateProfiles)).map((row) => row.id)
+      const again = (first: string, over: Partial<typeof dateProfiles.$inferInsert> = {}) => t.card({ swipedBeforeId: first, swipedBefore: "passed", swipedBeforeAt: t.clock, ...over })
+
+      it("deletes every card of them, whichever one it is asked on, and nobody else's", async () => {
+        const stays = await t.card({ faceHash: "0000000000000000" })
+        for (const asked of [0, 1, 2]) {
+          const first = await t.card({ swipe: "pass", swipedAt: new Date(t.clock.getTime() - 9 * DAY) })
+          // Both repeats name the first card, so they meet only there.
+          const all = [first, await again(first, { swipe: "pass", swipedAt: new Date(t.clock.getTime() - DAY) }), await again(first, { swipe: "none", swipedAt: null })]
+          const records = [{ cardId: all[asked], matchId: null }]
+          expect((await forgottenToo(t.account, records, t.db)).map((card) => card.cardId).sort()).toEqual(all.filter((id) => id !== all[asked]).sort())
+          expect(await forgetPerson(t.account, records, t.db, t.clock)).toEqual({ left: [] })
+          expect(await names()).toEqual([stays])
+        }
+        expect(await forgottenToo(t.account, [{ cardId: stays, matchId: null }], t.db)).toEqual([])
+      })
+
+      it("takes the match, the chats, the photos and the contact of the other card too, and says so first", async () => {
+        await t.db.update(datePhones).set({ can: ["open-link", "contacts"] }).where(eq(datePhones.id, t.phoneId))
+        const whatsapp = await t.chatApp()
+        const face = await picture("earlier face")
+        // Both apps' messages, as the app keeps them on the match.
+        const { id, chatId } = await moved(whatsapp, "Noor", { avatarHash: "0f0f0f0f0f0f0f0f", messagesFromThem: 2, messagesFromUs: 2 })
+        const { profileId, matchedAt } = await t.matchRow(id)
+        await t.db.update(dateProfiles).set({ photoIds: [face], age: 26 }).where(eq(dateProfiles.id, profileId!))
+        await t.db.update(dateChats).set({ contactName: "Noor Date" }).where(eq(dateChats.id, chatId))
+        const card = await again(profileId!, { name: "Noor", swipe: "none", swipedAt: null })
+
+        expect(await forgottenToo(t.account, [{ cardId: card, matchId: null }], t.db)).toEqual([{ cardId: profileId, app: "tinder", name: "Noor", age: 26, photoId: face, photosForgotten: false, swipe: "like", matched: true, messages: 4, at: matchedAt }])
+        expect(await forgetPerson(t.account, [{ cardId: card, matchId: null }], t.db, t.clock)).toEqual({ left: [] })
+        expect(await names()).toEqual([])
+        expect(await t.matchRow(id)).toBeUndefined()
+        expect(await t.db.select().from(dateMessages)).toEqual([])
+        expect(await t.db.select().from(dateChats)).toEqual([])
+        expect(await t.db.select().from(datePictures)).toEqual([])
+        expect(await t.walksOf(whatsapp, "delete-contact")).toMatchObject([{ input: { name: "Noor Date" } }])
+        expect(await t.db.select().from(dateForgotten)).toMatchObject([{ app: "tinder", pictureMark: "0f0f0f0f0f0f0f0f" }])
+      })
+
+      it("takes the card the member joined to the other one, and leaves one they only might be", async () => {
+        const [first, joined, maybe] = [await t.card(), await t.card(), await t.card()]
+        await t.db.insert(dateSamePeople).values({ ...pairOf(first, joined), userId: t.userId, workspaceId: t.workspaceId, same: true })
+        await t.db.update(dateProfiles).set({ seenOnProfileId: first, seenOnOutcome: "passed" }).where(eq(dateProfiles.id, maybe))
+        await forgetPerson(t.account, [{ cardId: await again(first), matchId: null }], t.db, t.clock)
+        expect(await names()).toEqual([maybe])
+      })
+
+      it("deletes nothing while the phone is on a job with the other card", async () => {
+        const first = await t.card()
+        const card = await again(first)
+        await queueWalk({ userId: t.userId, accountId: t.account.id, phoneId: t.phoneId, kind: "like", input: { profileId: first }, askedBy: "member" }, t.db, t.clock)
+        await t.db.update(dateWalks).set({ status: "running" })
+        await expect(forgetPerson(t.account, [{ cardId: card, matchId: null }], t.db, t.clock)).rejects.toThrow("The phone is busy with this lead now")
+        expect((await names()).sort()).toEqual([first, card].sort())
+      })
+    })
   })
 
   it("part 55, finds a lead by the words in any of their chats, their newest message with them", async () => {
@@ -946,6 +1007,10 @@ describe("chats outside the dating app", () => {
     const named = (name: string) => samples.find((match) => match.theirName === name)!
     expect(await t.db.select().from(dateChats)).toMatchObject([{ matchId: named("Sofia").id, app: "whatsapp", messagesFromThem: 2 }])
     expect(named("Maya").wantsMoveLine).toContain("Are you on WhatsApp?")
+    // The Thursday after the clock's own Thursday, and a card that came round again (features/14).
+    expect(named("Noor").datePick).toEqual({ day: "2099-01-08", time: "19:00", place: "Basecamp", line: "Thursday works! Meet at Basecamp at 7?" })
+    const elle = await t.db.select().from(dateProfiles).where(eq(dateProfiles.name, "Elle"))
+    expect(elle).toMatchObject([{ swipe: "pass", swipedBefore: "passed", swipedBeforeAt: new Date(T0.getTime() - 21 * 24 * HOUR) }])
     const asked = await strangerViews(t.account, [whatsapp], t.db, t.clock)
     expect(asked).toMatchObject([{ app: "whatsapp", sender: "~Noor", couldBe: [{ matchId: named("Noor").id, name: "Noor", from: "Tinder" }] }])
     // Nothing a sample holds goes to the phone, and a chat app set up is not a move of anybody's.

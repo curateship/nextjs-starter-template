@@ -4,6 +4,7 @@ import { AwardIcon, CalendarClockIcon, CopyIcon, ListOrderedIcon, PlusIcon, Tras
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
 import {
@@ -50,7 +51,10 @@ import {
 import type { Category } from "@/lib/api/directory/categories"
 import {
   AWARD_SORT_COLUMNS,
+  awardMoment,
+  awardPublishProblem,
   awardSortDirection,
+  awardStage,
   isAwardClock,
   isAwardDay,
   MAX_AWARD_INTRO,
@@ -63,12 +67,13 @@ import {
 } from "@/lib/directory/awards"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
 import { slugFromTitle } from "@/lib/directory/slugs"
-import { formatEventShortDay, timeZoneLabel } from "@/lib/events/event-time"
+import { formatEventClock, formatEventDay, formatEventShortDay, timeZoneLabel } from "@/lib/events/event-time"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
@@ -437,7 +442,9 @@ function VoteRecord({
       />
     )
   }
-  return <VoteForm key={awardId} record={record} categories={categories} actions={actions} busy={busy} onSaved={onSaved} />
+  return (
+    <VoteForm key={awardId} record={record} categories={categories} actions={actions} busy={busy} onSaved={onSaved} onMoved={read.retry} />
+  )
 }
 
 type QuestionDraft = { id: string; title: string; categoryId: string | null }
@@ -453,19 +460,27 @@ function categoryNames(categories: Category[]) {
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** One vote on the right: its words, days and questions, saving by themselves; its status in the ⋮ and the footer. */
+/**
+ * One vote on the right: its words, days and questions, saving by themselves;
+ * its status in the ⋮ and the footer. While voting is open, a closing time
+ * that has already gone and Unpublish both ask first. Until the answer, a past
+ * closing time stays out of what saves by itself (task polish/21, Part 1).
+ */
 function VoteForm({
   record,
   categories,
   actions,
   busy,
   onSaved,
+  onMoved,
 }: {
   record: ForEdit
   categories: Category[]
   actions: RowMenuItem[]
   busy: boolean
   onSaved: () => void
+  /** Its status or closing time was saved, so where voting stands is read again. */
+  onMoved: () => void
 }) {
   const award = record.award
   const started = record.started
@@ -479,6 +494,13 @@ function VoteForm({
   const [opensTime, setOpensTime] = React.useState(award.opensTime)
   const [closesDate, setClosesDate] = React.useState(award.closesDate)
   const [closesTime, setClosesTime] = React.useState(award.closesTime)
+  /** The two closing boxes as they show, which can hold a time that has not been confirmed. */
+  const [closing, setClosing] = React.useState({ date: award.closesDate, time: award.closesTime })
+  const [endsVotingAt, setEndsVotingAt] = React.useState<string | null>(null)
+  const [asking, setAsking] = React.useState<"close" | "unpublish" | null>(null)
+  const asked = useLastValue(asking)
+  const [askCategories, setAskCategories] = React.useState(false)
+  const savedStanding = React.useRef(`${award.status}|${award.closesDate}|${award.closesTime}`)
   const [questions, setQuestions] = React.useState<QuestionDraft[]>(
     record.questions.map((question) => ({ id: question.id, title: question.title, categoryId: question.categoryId }))
   )
@@ -490,25 +512,52 @@ function VoteForm({
   const ready = title.trim().length > 0 && daysReady && questionsReady
   const why = !title.trim() ? "Give it a title to save" : !daysReady ? "Pick both days and times to save" : "Give every question a title to save"
   const auto = useAutoSave({
-    value: { title, slug: savedSlug, intro, status, opensDate, opensTime, closesDate, closesTime, questions },
+    value: { title, slug: savedSlug, intro, status, opensDate, opensTime, closesDate, closesTime, endsVotingAt, questions },
     ready,
     message: getAwardErrorMessage,
     save: async (next) => {
       await saveAward({ id: award.id, ...next })
       onSaved()
+      const standing = `${next.status}|${next.closesDate}|${next.closesTime}`
+      if (standing === savedStanding.current) return
+      savedStanding.current = standing
+      onMoved()
     },
   })
 
   const publish = () => {
-    if (!questions.some((question) => question.categoryId)) {
-      showErrorToast("Add at least one question with a category before publishing.")
+    const problem = awardPublishProblem(questions, started)
+    if (problem) {
+      setAskCategories(true)
+      showErrorToast(problem)
       return
     }
+    setAskCategories(false)
     setStatus("published")
+  }
+  const votingIsOpen = () =>
+    status === "published" && awardStage({ opensDate, opensTime, closesDate, closesTime }, record.timeZone, new Date()) === "open"
+  const unpublish = () => (votingIsOpen() ? setAsking("unpublish") : setStatus("draft"))
+  /** Whether this closing time has already gone while voting is open, so saving it would end the vote. */
+  const endsVoting = (next: { date: string; time: string }) =>
+    isAwardDay(next.date) &&
+    isAwardClock(next.time) &&
+    awardMoment(next.date, next.time) > awardMoment(opensDate, opensTime) &&
+    votingIsOpen() &&
+    awardStage({ opensDate, opensTime, closesDate: next.date, closesTime: next.time }, record.timeZone, new Date()) === "closed"
+  const moveClosing = (next: { date: string; time: string }) => {
+    setClosing(next)
+    if (endsVoting(next)) return true
+    setClosesDate(next.date)
+    setClosesTime(next.time)
+    return false
   }
   const setQuestion = (id: string, patch: Partial<QuestionDraft>) =>
     setQuestions((was) => was.map((question) => (question.id === id ? { ...question, ...patch } : question)))
   const zone = timeZoneLabel(record.timeZone)
+  const closingWords = useLastValue(
+    asking === "close" ? `${formatEventClock(closing.time)} on ${formatEventDay(closing.date)}` : null
+  )
   const stageLine = status === "draft" ? STATUS_LABELS.draft : STAGE_LABELS[record.stage]
 
   return (
@@ -532,7 +581,7 @@ function VoteForm({
                     { value: "published", label: "Published" },
                   ]}
                   selected={status}
-                  onPick={(value) => (value === "published" ? publish() : setStatus("draft"))}
+                  onPick={(value) => (value === "published" ? publish() : unpublish())}
                 />
               </PickGroup>
             }
@@ -651,23 +700,38 @@ function VoteForm({
                   <DatePicker
                     id="vote-closes-day"
                     short
-                    value={dayForPicker(closesDate)}
+                    value={dayForPicker(closing.date)}
                     disabled={counted}
-                    aria-invalid={!isAwardDay(closesDate)}
-                    onChange={(date) => setClosesDate(dayFromPicker(date))}
+                    aria-invalid={!isAwardDay(closing.date)}
+                    onChange={(date) => {
+                      if (moveClosing({ ...closing, date: dayFromPicker(date) })) setAsking("close")
+                    }}
                   />
                 </div>
                 <div className="grid gap-2">
                   <FieldLabel htmlFor="vote-closes-time">At</FieldLabel>
-                  <Input id="vote-closes-time" type="time" value={closesTime} disabled={counted} onChange={(event) => setClosesTime(event.target.value)} />
+                  {/* Typing 10:30 over 20:00 passes through 01:00, so the question waits until the box is left. */}
+                  <Input
+                    id="vote-closes-time"
+                    type="time"
+                    value={closing.time}
+                    disabled={counted}
+                    onChange={(event) => moveClosing({ ...closing, time: event.target.value })}
+                    onBlur={() => {
+                      if (endsVoting(closing)) setAsking("close")
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur()
+                    }}
+                  />
                 </div>
               </div>
               {started && !counted ? (
-                <p className="text-sm text-muted-foreground">Voting has started, so it opened when it opened. Closing can still move.</p>
+                <p className="text-sm text-muted-foreground">Voting has started, so the opening time is fixed. Closing can still move.</p>
               ) : null}
             </div>
           </PanelCard>
-          <PanelCard storageId="vote-questions" icon={<ListOrderedIcon />} title="Questions" meta={questions.length || undefined} openWhen={!questionsReady}>
+          <PanelCard storageId="vote-questions" icon={<ListOrderedIcon />} title="Questions" meta={questions.length || undefined} openWhen={!questionsReady || askCategories}>
             <div className="grid gap-4">
               <p className="text-sm text-muted-foreground">
                 {started
@@ -678,6 +742,7 @@ function VoteForm({
               <ol className="grid gap-4">
                 {questions.map((question, index) => {
                   const ballot = ballots.get(question.id)
+                  const needsCategory = askCategories && !started && !question.categoryId
                   return (
                     <li key={question.id} className="grid gap-2">
                       <div className="flex items-center justify-between gap-2">
@@ -707,7 +772,12 @@ function VoteForm({
                         disabled={started}
                         onValueChange={(value) => setQuestion(question.id, { categoryId: value || null })}
                       >
-                        <SelectTrigger aria-label={`Category for question ${index + 1}`} className="w-full">
+                        <SelectTrigger
+                          aria-label={`Category for question ${index + 1}`}
+                          aria-invalid={needsCategory || undefined}
+                          aria-describedby={question.categoryId || !(needsCategory || status === "published") ? undefined : `vote-question-${question.id}-category`}
+                          className="w-full"
+                        >
                           <SelectValue placeholder="Pick a category" />
                         </SelectTrigger>
                         <SelectContent>
@@ -718,7 +788,16 @@ function VoteForm({
                           ))}
                         </SelectContent>
                       </Select>
-                      {ballot !== undefined && question.categoryId === record.questions.find((row) => row.id === question.id)?.categoryId ? (
+                      {question.categoryId ? null : needsCategory ? (
+                        <p id={`vote-question-${question.id}-category`} className="text-xs text-destructive">
+                          Pick a category
+                        </p>
+                      ) : status === "published" ? (
+                        <p id={`vote-question-${question.id}-category`} className="text-xs text-muted-foreground">
+                          {started ? "It has no category, so it is left off the award's page." : "Left off the award's page until it has a category."}
+                        </p>
+                      ) : null}
+                      {question.categoryId && ballot !== undefined && question.categoryId === record.questions.find((row) => row.id === question.id)?.categoryId ? (
                         <p className="text-xs text-muted-foreground">
                           {ballot === 1 ? "1 place on the ballot now" : `${ballot} places on the ballot now`}
                         </p>
@@ -751,7 +830,7 @@ function VoteForm({
             </span>
           </FooterState>
           {status === "published" ? (
-            <Button type="button" variant="outline" onClick={() => setStatus("draft")}>
+            <Button type="button" variant="outline" onClick={unpublish}>
               Unpublish
             </Button>
           ) : (
@@ -759,6 +838,36 @@ function VoteForm({
               Publish
             </Button>
           )}
+          <ConfirmDialog
+            open={asking !== null}
+            onOpenChange={(open) => {
+              if (open) return
+              // Cancel puts back the closing time that is saved.
+              setClosing({ date: closesDate, time: closesTime })
+              setAsking(null)
+            }}
+            title={
+              <WrappedTitle>
+                {asked === "unpublish" ? `Unpublish ${title.trim() || "this award"}?` : `End voting in ${title.trim() || "this award"} now?`}
+              </WrappedTitle>
+            }
+            description={
+              asked === "unpublish"
+                ? "Voting is open. The award's page goes, and vote links people have not opened yet stop working. Votes already counted stay."
+                : `${closingWords} has already gone, so voting ends now. The winners are picked and their owners are emailed, and the closing time can't be moved after that.`
+            }
+            confirmLabel={asked === "unpublish" ? "Unpublish" : "End voting"}
+            onConfirm={() => {
+              if (asking === "unpublish") {
+                setStatus("draft")
+              } else {
+                setClosesDate(closing.date)
+                setClosesTime(closing.time)
+                setEndsVotingAt(awardMoment(closing.date, closing.time))
+              }
+              setAsking(null)
+            }}
+          />
         </>
       }
     />

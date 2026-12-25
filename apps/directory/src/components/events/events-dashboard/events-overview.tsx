@@ -1,6 +1,7 @@
 import type * as React from "react"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 
+import { OverviewFigure } from "@/components/directory/overview-figure"
 import { WidgetCard } from "@/components/shared/widgets/widget-card"
 import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
 import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
@@ -18,9 +19,11 @@ import { useLoad } from "@/lib/hooks/use-load"
  * widgets in the shell's grid, straight on the dashboard beside the left
  * page, as the Listings dashboard's Overview is. Three figures (coming up
  * this week, sign-ups this week, suggestions waiting) and two lists (most
- * viewed in 30 days, events filling up). A row opens its event.
+ * viewed in 30 days, events filling up). A row opens its event, and a figure
+ * the list it counts (polish/21, Part 17).
  */
 export function EventsOverview({ layout, onChange }: { layout: WidgetLayout; onChange: (layout: WidgetLayout) => void }) {
+  const navigate = useNavigate()
   const read = useLoad(loadEventsOverview, getEventsDashboardErrorMessage, { remember: "directory-events-overview" })
 
   const draw = (id: EventsWidgetId) => {
@@ -29,17 +32,28 @@ export function EventsOverview({ layout, onChange }: { layout: WidgetLayout; onC
     const data = read.data
     switch (id) {
       case "coming-this-week":
-        return <Figure value={data.comingThisWeek.toLocaleString()} line="Published events today or in the next six days" />
+        return (
+          <OverviewFigure
+            value={data.comingThisWeek}
+            line="Published events today or in the next six days"
+            onPress={() => void navigate({ to: "/admin/events", search: {} })}
+          />
+        )
       case "signups-this-week":
-        return <Figure value={data.signUpsThisWeek.toLocaleString()} line="People who signed up in the last seven days" />
+        return (
+          <OverviewFigure
+            value={data.signUpsThisWeek}
+            line="People who signed up in the last seven days"
+            onPress={() => void navigate({ to: "/admin/events", search: { section: "signups" } })}
+          />
+        )
       case "waiting-suggestions":
         return (
-          <div className="grid gap-1 p-3">
-            <span className="text-3xl font-semibold tabular-nums">{data.waitingSuggestions.toLocaleString()}</span>
-            <Link to="/admin/event-submissions" className="w-fit text-sm text-muted-foreground underline-offset-4 hover:underline">
-              {data.waitingSuggestions ? "Open Event suggestions" : "Nothing waiting in Event suggestions"}
-            </Link>
-          </div>
+          <OverviewFigure
+            value={data.waitingSuggestions}
+            line={data.waitingSuggestions ? "Waiting in Event suggestions" : "Nothing waiting in Event suggestions"}
+            onPress={() => void navigate({ to: "/admin/event-submissions" })}
+          />
         )
       case "most-viewed":
         return <MostViewed data={data} />
@@ -77,15 +91,6 @@ function Scroll({ children }: { children: React.ReactNode }) {
 
 function Quiet({ children }: { children: React.ReactNode }) {
   return <p className="p-3 text-sm text-muted-foreground">{children}</p>
-}
-
-function Figure({ value, line }: { value: string; line: string }) {
-  return (
-    <div className="grid gap-1 p-3">
-      <span className="text-3xl font-semibold tabular-nums">{value}</span>
-      <span className="text-sm text-muted-foreground">{line}</span>
-    </div>
-  )
 }
 
 function Row({ title, line, value, onPress }: { title: string; line?: string; value?: string; onPress: () => void }) {

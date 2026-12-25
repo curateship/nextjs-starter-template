@@ -197,7 +197,9 @@ export async function setDatePlan(
       dateAt: plan.dateAt,
       datePlace: plan.dateAt ? place : "",
       dateMap: plan.dateAt ? map : "",
-      ...(newTime ? { otherDayAt: null, otherDayLine: "", warmDay: "" } : {}),
+      // The rounds stay counted: two belong to one yes, however often the time moves (part 3 of "features/14").
+      ...(newTime ? { otherDayAt: null, otherDayLine: "", otherDayOfferedAt: null, warmDay: "" } : {}),
+      datePick: null,
       ...(moved && match.draftBefore?.kind === "confirm" ? { draftBefore: null } : {}),
       // One being written just now is for the old time as well.
       ...(moved ? { aiStartedAt: null } : {}),

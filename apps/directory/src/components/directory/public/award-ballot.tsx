@@ -1,6 +1,7 @@
 import * as React from "react"
 import { CheckIcon, Loader2Icon, MapPinIcon, SearchIcon } from "lucide-react"
 
+import { FieldProblem } from "@/components/directory/public/field-problem"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -18,6 +19,7 @@ import {
 import { BALLOT_FIRST_PLACES, listOfWords } from "@/lib/directory/awards"
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import { SIGN_UP_EMAIL_MAX, SIGN_UP_TRAP } from "@/lib/events/sign-up-fields"
+import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { pageGutter } from "@/lib/layout/shell-gutter"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
@@ -38,7 +40,8 @@ import { cn } from "@/lib/utils"
  * no ability to unselect"); answering a question is optional. The last card
  * asks for the email, says in plain words how the vote is proved, holds the
  * newsletter box (unticked) and sends. Nothing counts until the link emailed
- * is tapped.
+ * is tapped. The card after sending can send the same picks again, or go back
+ * to the ballot with everything kept to use another email.
  *
  * An owner's "Vote for us" link arrives with their place already picked, and
  * a line above the ballot says so.
@@ -58,11 +61,13 @@ export function AwardBallot({
   const [email, setEmail] = React.useState("")
   const [newsletter, setNewsletter] = React.useState(false)
   const [trap, setTrap] = React.useState("")
-  const [emailTouched, setEmailTouched] = React.useState(false)
+  const boxes = useLeftBoxes<"email">()
   const [sending, setSending] = React.useState(false)
-  const [sent, setSent] = React.useState<{ email: string; votes: number } | null>(null)
+  const [sent, setSent] = React.useState<{ email: string; votes: number; again: boolean } | null>(null)
+  /** Back from "Use another email", so the cursor starts in the email box. */
+  const [changingEmail, setChangingEmail] = React.useState(false)
 
-  const emailWrong = emailTouched && !looksLikeEmail(email)
+  const emailProblem = boxes.shown(looksLikeEmail(email) ? {} : { email: "Enter a valid email address." }).email ?? null
   const chosen = questions.filter((question) => picks[question.id])
 
   // The owner's link picks one place, in every question it is on the ballot for.
@@ -71,15 +76,17 @@ export function AwardBallot({
 
   async function send() {
     dismissErrorToast()
-    setEmailTouched(true)
+    boxes.checkAll()
     if (chosen.length === 0) {
       showErrorToast("Pick a place in at least one category.")
       return
     }
     if (!looksLikeEmail(email)) {
-      showErrorToast("Enter a valid email address.")
+      document.getElementById("ballot-email")?.focus()
       return
     }
+    // The line from the last "Send it again" goes while this one is on its way.
+    setSent((was) => was && { ...was, again: false })
     setSending(true)
     try {
       const result = await sendBallot({
@@ -89,7 +96,7 @@ export function AwardBallot({
         newsletter,
         trap,
       })
-      if (result.sent) setSent({ email: result.email, votes: chosen.length })
+      if (result.sent) setSent((was) => ({ email: result.email, votes: chosen.length, again: was !== null }))
       else showErrorToast(result.problem)
     } catch (error) {
       showErrorToast(getBallotErrorMessage(error))
@@ -108,6 +115,27 @@ export function AwardBallot({
             The winners show on this page when voting closes.
           </CardDescription>
         </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" disabled={sending} onClick={() => void send()}>
+            {sending ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
+            Send it again
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={sending}
+            onClick={() => {
+              dismissErrorToast()
+              setChangingEmail(true)
+              setSent(null)
+            }}
+          >
+            Use another email
+          </Button>
+          {sent.again ? (
+            <p className="basis-full text-sm text-muted-foreground">Sent again to {sent.email}. Either link works.</p>
+          ) : null}
+        </CardContent>
       </Card>
     )
   }
@@ -183,7 +211,7 @@ export function AwardBallot({
           {/* The same columns as the places above, so the box lines up with
               them instead of running the whole width of the page. */}
           <div className={placeColumns}>
-            <div className="grid gap-2">
+            <div className="relative grid gap-2">
               <FieldLabel htmlFor="ballot-email">Your email</FieldLabel>
               <Input
                 id="ballot-email"
@@ -191,11 +219,14 @@ export function AwardBallot({
                 autoComplete="email"
                 maxLength={SIGN_UP_EMAIL_MAX}
                 value={email}
+                autoFocus={changingEmail}
                 disabled={sending}
-                aria-invalid={emailWrong}
-                onBlur={() => setEmailTouched(true)}
+                aria-invalid={Boolean(emailProblem)}
+                aria-describedby={emailProblem ? "ballot-email-problem" : undefined}
+                onBlur={() => boxes.leave("email")}
                 onChange={(event) => setEmail(event.target.value)}
               />
+              <FieldProblem id="ballot-email" problem={emailProblem} />
             </div>
           </div>
           <div className="flex items-start gap-2">

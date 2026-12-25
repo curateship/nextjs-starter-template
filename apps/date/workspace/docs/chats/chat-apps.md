@@ -149,6 +149,9 @@ They go by username. Instagram starts from the one on their card when there is o
 In red at the foot of the lead's ⋮. The confirm says what goes: photos, number, every chat kept in Date, facts, jokes, the date with its calendar event, and the contact Date made.
 
 - **It does not unmatch or block them**, and the chats on the phone stay.
+- **Every card Date knows is theirs goes.** Somebody who came round again on one app has a card for each time (`ai/swiping-and-scoring.md`), and those go together, each with its match, its chats and its photos. So does a card on another app that you joined to one of them. One that only looks like them, with no answer from you, stays. So do two cards that were both read before Date kept that link (0174), and one read as new after Wrong call. Tyler, 25 Dec 2026, asked whether it should forget both: "do it".
+- **The confirm shows the other cards first**, each with its photo, age, what came of them that time and when. A pass older than 30 days has no photo any more, and its row says so. Date tells that two cards are one person by the name, the age and the first photo, so it can be wrong. When one is somebody else, click Cancel.
+- **They can come round again as somebody new.** With every card gone, nothing says you passed them, so the AI reads them afresh and may like them.
 - **A mark stays behind**, a scrambled form of their name and picture that nobody can read, so the next read of Tinder's list does not bring them back.
 - **What could not be deleted**, such as a calendar event Google refused, is said in words, to delete by hand. A contact whose delete failed or was called off is said later, in the Phone panel under What the phone did. One you renamed or deleted yourself is left alone, and nothing is said.
 
@@ -165,5 +168,5 @@ In red at the foot of the lead's ⋮. The confirm says what goes: photos, number
 - **Moves**: `src/server/dating/moves.ts`. Which chat the AI answers in: `places.ts`. What one draft is told: `conversation.ts` and `draft-plan.ts`. What the AI starts by itself: `unasked.ts`.
 - **When it may go**: `src/lib/dating/send-gate.ts`, fed by `src/server/dating/gate.ts`. Sending: `src/server/dating/send.ts`.
 - **On the phone**: `src/server/chat-apps/walks.ts`, with each app's words and links in `screen-words.ts` beside it and `src/lib/dating/chat-address.ts`. What the phone tells: `src/server/dating/phone-side.ts`.
-- **On screen**: `chat-apps-tab.tsx`, `move-dialog.tsx`, `lead-questions.tsx`, `lead-chat.tsx`, `lead-menu.tsx`, `draft-box.tsx` and `reply-box.tsx` in `src/components/dating/`.
+- **On screen**: `chat-apps-tab.tsx`, `move-dialog.tsx`, `lead-questions.tsx`, `lead-chat.tsx`, `lead-menu.tsx`, `forget-dialog.tsx`, `draft-box.tsx` and `reply-box.tsx` in `src/components/dating/`.
 - **Tests**: `src/server/dating/chat-apps.test.ts`, `src/server/dating/what-the-ai-starts.test.ts`, `src/lib/dating/send-gate.test.ts`, `src/server/chat-apps/walks.test.ts`, and `chat-apps.test.tsx`, `twenty-six-fixes.test.tsx` and `dating-workspace.test.tsx` in `src/components/dating/`.

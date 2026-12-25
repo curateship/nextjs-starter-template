@@ -231,7 +231,7 @@ describe("the line for a stopped app", () => {
 })
 
 describe("the date window", () => {
-  const target = { matchId: "m1", calendarConnected: true, usualPlaces: [], theirName: "Sofia", saidYes: "", otherDay: "", dateAt: new Date(2099, 0, 14, 19, 0), datePlace: "Bar Luce", dateMap: "", sample: false, inGoogleCalendar: true }
+  const target = { matchId: "m1", calendarConnected: true, usualPlaces: [], theirName: "Sofia", saidYes: "", otherDay: "", pick: null, daysOff: [], dateAt: new Date(2099, 0, 14, 19, 0), datePlace: "Bar Luce", dateMap: "", sample: false, inGoogleCalendar: true }
 
   it("asks before Clear the time, naming the calendar's event only when there is one (part 15)", async () => {
     const save = vi.fn(async () => true)
@@ -246,6 +246,24 @@ describe("the date window", () => {
     await draw(drawn({ inGoogleCalendar: false }))
     await click("Clear the time")
     expect(text()).not.toContain("Its event in your Google Calendar")
+  })
+
+  it("opens with the time they picked, over the one that is set, and saves it as it stands (features/14, part 4)", async () => {
+    const save = vi.fn(async () => true)
+    const close = vi.fn()
+    const pick = { day: "2099-01-08", time: "20:00", place: "Snakes & Lattes", line: "Thursday, but 8?" }
+    const filled = <DatePlanDialog target={{ ...target, saidYes: "Sure", pick, daysOff: ["2099-01-08"], dateMap: "https://maps.app.goo.gl/x" }} busy={false} onSave={save} onClose={close} />
+    await mount(filled)
+    expect(text()).toContain("Sofia picked a time: “Thursday, but 8?”It is filled in below. Nothing is set until you save it.")
+    expect(text()).toContain("You marked this day not free.")
+    expect((document.querySelector('input[type="time"]') as HTMLInputElement).value).toBe("20:00")
+    // Closed as it opened, it asks nothing.
+    await click("Cancel")
+    expect(close).toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+    await click("Save changes")
+    // The link was the other place's.
+    expect(save).toHaveBeenCalledWith({ dateAt: new Date(2099, 0, 8, 20, 0), place: "Snakes & Lattes", map: "" })
   })
 
   it("says a day or a time has passed (part 25)", () => {

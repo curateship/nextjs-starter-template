@@ -9,7 +9,7 @@ import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-tabl
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { ChangedValue } from "@/components/directory/edit-request-parts"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
-import { QueueStatusFilter, useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
+import { QueueStatusFilter, useAskFirst, useKeptNotes, WaitedChip, type AnswerProps } from "@/components/directory/listings-dashboard/queue-parts"
 import { NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
@@ -62,6 +62,7 @@ export function ChangesSection({ data, search, frame, onChanged }: SectionProps<
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [refusing, setRefusing] = React.useState<Change[] | null>(null)
+  const notes = useKeptNotes()
   const [run, busy] = useAsyncAction(getClaimErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -215,7 +216,15 @@ export function ChangesSection({ data, search, frame, onChanged }: SectionProps<
       label: "Owner change",
       showLabel: "Show the change",
       content: openRow ? (
-        <ChangeRecord key={openRow.id} change={openRow} onDecided={() => void onChanged()} />
+        <ChangeRecord
+          key={openRow.id}
+          change={openRow}
+          {...notes.noteFor(openRow.id)}
+          onDecided={() => {
+            notes.drop([openRow.id])
+            void onChanged()
+          }}
+        />
       ) : (
         <EmptyRecord
           title="Owner change"
@@ -261,6 +270,8 @@ export function ChangesSection({ data, search, frame, onChanged }: SectionProps<
             }
             setRefusing(null)
             selection.setSelected(new Set(refused.map(({ row }) => row.id)))
+            // The kept ones keep their note too.
+            notes.drop(refusing.filter((asked) => !refused.some(({ row }) => row.id === asked.id)).map((asked) => asked.id))
             await onChanged()
             const problem = batchOutcome({ asked: refusing, refused, verb: "turned down", nameOf: (row) => row.listingTitle })
             if (problem) throw problem
@@ -273,9 +284,8 @@ export function ChangesSection({ data, search, frame, onChanged }: SectionProps<
 }
 
 /** One owner change on the right: each touched field, now and asked for, then a note back. */
-function ChangeRecord({ change, onDecided }: { change: Change; onDecided: () => void }) {
+function ChangeRecord({ change, note, setNote, onDecided }: { change: Change } & AnswerProps) {
   const navigate = useNavigate()
-  const [note, setNote] = React.useState("")
   const [run, busy] = useAsyncAction(getClaimErrorMessage)
   const decided = change.status !== "pending"
   // What the listing says now, for the before line of each field.

@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 
 import { FeaturedPlansPopover } from "@/components/directory/featured-plans-popover"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import {
   DealClaimsCard,
   DealMembersCard,
@@ -33,7 +34,6 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { DisabledReason } from "@/components/ui/disabled-reason"
 import {
   Dialog,
   DialogBody,
@@ -58,9 +58,12 @@ import {
   loadMyListingHours,
   sendChangeToMyDeal,
   sendDealForMyListing,
+  sendMyDealAgain,
+  withdrawMyDeal,
   type OwnerDeal,
   type OwnerDeals,
 } from "@/lib/api/promotions/owner"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import {
   blankDealContent,
   dealContentFrom,
@@ -82,7 +85,8 @@ import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
  * site's admin, and approving is what puts them on the Deals page. "End now"
  * is the one thing that works at once, because taking a deal down is never
  * the risky direction. A live deal can also be featured, paid for through
- * Stripe the same way as the listing.
+ * Stripe the same way as the listing. Whatever still waits can be withdrawn,
+ * and a deal that was not approved has Fix, as an owner's job does.
  */
 export function OwnerDealsCard({
   listing,
@@ -91,9 +95,14 @@ export function OwnerDealsCard({
   listing: OwnedListing
   owner: OwnerDeals
 }) {
-  /** The deal being changed, "new" for a new one, or null while closed. */
+  /** The deal being changed or fixed, "new" for a new one, or null while closed. */
   const [editing, setEditing] = React.useState<OwnerDeal | "new" | null>(null)
   const [ending, setEnding] = React.useState<OwnerDeal | null>(null)
+  const [withdrawing, setWithdrawing] = React.useState<OwnerDeal | null>(null)
+  // Held through each window's closing fade, so its title never loses the name.
+  const lastEnding = useLastValue(ending)
+  const lastWithdrawing = useLastValue(withdrawing)
+  const [withdrawBusy, setWithdrawBusy] = React.useState(false)
   const [claimsOf, setClaimsOf] = React.useState<OwnerDeal | null>(null)
   const [endBusy, setEndBusy] = React.useState(false)
   const router = useRouter()
@@ -117,6 +126,22 @@ export function OwnerDealsCard({
       showErrorToast(getOwnerDealErrorMessage(error))
     } finally {
       setEndBusy(false)
+    }
+  }
+
+  async function withdraw(deal: OwnerDeal) {
+    dismissErrorToast()
+    setWithdrawBusy(true)
+    try {
+      const result = await withdrawMyDeal(deal.requestId)
+      // Already answered by the admin: the card is read again so it shows how.
+      await router.invalidate()
+      setWithdrawing(null)
+      if (!result.withdrawn) showErrorToast(result.problem)
+    } catch (error) {
+      showErrorToast(getOwnerDealErrorMessage(error))
+    } finally {
+      setWithdrawBusy(false)
     }
   }
 
@@ -157,6 +182,7 @@ export function OwnerDealsCard({
                   canAct={dealsOn}
                   onChange={() => setEditing(deal)}
                   onEnd={() => setEnding(deal)}
+                  onWithdraw={() => setWithdrawing(deal)}
                   onClaims={() => setClaimsOf(deal)}
                 />
               ))}
@@ -185,11 +211,34 @@ export function OwnerDealsCard({
         onOpenChange={(next) => {
           if (!next) setEnding(null)
         }}
-        title="End this deal now?"
-        description={`${ending?.live?.content.title ?? "The deal"} disappears from the Deals page straight away, and its page says it has ended.${ending?.live?.featured ? " It stops being featured too, and a paid featured spot is not refunded." : ""} Only the admin can start it again.`}
+        title={<WrappedTitle>End {lastEnding?.live?.content.title ?? "this deal"} now?</WrappedTitle>}
+        description={`It disappears from the Deals page straight away, and its page says it has ended.${lastEnding?.live?.featured ? " It stops being featured too, and a paid featured spot is not refunded." : ""} Only the admin can start it again.`}
         confirmLabel="End now"
         loading={endBusy}
         onConfirm={() => void endNow()}
+      />
+      <ConfirmDialog
+        open={withdrawing !== null}
+        onOpenChange={(next) => {
+          if (!next) setWithdrawing(null)
+        }}
+        title={
+          <WrappedTitle>
+            {lastWithdrawing?.live
+              ? `Withdraw your change to ${lastWithdrawing.title}?`
+              : `Withdraw ${lastWithdrawing?.title ?? "this deal"}?`}
+          </WrappedTitle>
+        }
+        description={
+          lastWithdrawing?.live
+            ? "The change is dropped, and the live deal stays exactly as it is."
+            : "It is taken out of the queue, and the admin never sees it."
+        }
+        confirmLabel="Withdraw"
+        loading={withdrawBusy}
+        onConfirm={() => {
+          if (withdrawing) void withdraw(withdrawing)
+        }}
       />
     </Card>
   )
@@ -207,17 +256,23 @@ function OwnerDealRow({
   canAct,
   onChange,
   onEnd,
+  onWithdraw,
   onClaims,
 }: {
   deal: OwnerDeal
   siteUrl: string
+  /** The site's Deals page is on, so there is somewhere for a deal to go. */
   canAct: boolean
+  /** Opens the window: a change to a live deal, or a fix to one that was not approved. */
   onChange: () => void
   onEnd: () => void
+  onWithdraw: () => void
   onClaims: () => void
 }) {
   const live = deal.live
   const ended = live?.stage === "ended"
+  const canFix = canAct && deal.sent !== null
+  const canWithdraw = deal.status === "pending" || Boolean(live?.changeWaiting)
   return (
     <li className="grid gap-1 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -243,6 +298,7 @@ function OwnerDealRow({
             href={`${siteUrl}/deals/${live.slug}`}
             target="_blank"
             rel="noreferrer"
+            aria-label={`See the page for ${deal.title}`}
             className={`rounded-sm text-sm underline-offset-4 hover:underline ${focusRing}`}
           >
             See its page
@@ -273,39 +329,54 @@ function OwnerDealRow({
           The admin has removed this deal.
         </p>
       ) : null}
-      {live && !ended && canAct ? (
+      {(live && !ended && canAct) || canFix || canWithdraw ? (
         <div className="flex flex-wrap gap-2 pt-1">
-          <FeaturedPlansPopover
-            featuredNow={live.featured}
-            noun="deal"
-            size="sm"
-            load={() => loadDealFeaturedPurchase(live.id)}
-            start={(planId) => startDealFeaturedCheckout(live.id, planId)}
-          />
-          <DisabledReason
-            disabled={live.changeWaiting}
-            reason="Your last change is still waiting for the admin. You can send another once it has been read."
-          >
+          {live && !ended && canAct ? (
+            <>
+              <FeaturedPlansPopover
+                featuredNow={live.featured}
+                noun="deal"
+                of={deal.title}
+                size="sm"
+                load={() => loadDealFeaturedPurchase(live.id)}
+                start={(planId) => startDealFeaturedCheckout(live.id, planId)}
+              />
+              {/* While a change waits, Change is left off: the badge already says why. */}
+              {live.changeWaiting ? null : (
+                <Button type="button" variant="outline" size="sm" aria-label={`Change ${deal.title}`} onClick={onChange}>
+                  <SettingsIcon />
+                  Change
+                </Button>
+              )}
+              {/* Ghost with a bin, the same as an event's Withdraw beside it on
+                  this page: both take the thing off the site. */}
+              <Button type="button" variant="ghost" size="sm" aria-label={`End ${deal.title} now`} onClick={onEnd}>
+                <Trash2Icon />
+                End now
+              </Button>
+              {live.content.takesClaims ? (
+                <Button type="button" variant="ghost" size="sm" aria-label={`At the counter for ${deal.title}`} onClick={onClaims}>
+                  At the counter
+                </Button>
+              ) : null}
+            </>
+          ) : null}
+          {canFix ? (
+            <Button type="button" variant="outline" size="sm" aria-label={`Fix ${deal.title}`} onClick={onChange}>
+              <SettingsIcon />
+              Fix
+            </Button>
+          ) : null}
+          {canWithdraw ? (
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
-              disabled={live.changeWaiting}
-              onClick={onChange}
+              aria-label={live ? `Withdraw your change to ${deal.title}` : `Withdraw ${deal.title}`}
+              onClick={onWithdraw}
             >
-              <SettingsIcon />
-              Change
-            </Button>
-          </DisabledReason>
-          {/* Ghost with a bin, the same as an event's Withdraw beside it on
-              this page: both take the thing off the site. */}
-          <Button type="button" variant="ghost" size="sm" onClick={onEnd}>
-            <Trash2Icon />
-            End now
-          </Button>
-          {live.content.takesClaims ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onClaims}>
-              At the counter
+              <Trash2Icon />
+              {live ? "Withdraw change" : "Withdraw"}
             </Button>
           ) : null}
         </div>
@@ -315,9 +386,10 @@ function OwnerDealRow({
 }
 
 /**
- * The owner's window for a new deal or a change to a live one. The same boxes
- * as the admin's window, less the listing, the address and the status: the
- * listing is always theirs, and nothing is published until the admin says so.
+ * The owner's window for a new deal, a change to a live one, or a deal that
+ * was not approved, filled in with what was sent. The same boxes as the
+ * admin's window, less the listing, the address and the status: the listing
+ * is always theirs, and nothing is published until the admin says so.
  */
 function OwnerDealDialog({
   open,
@@ -328,7 +400,7 @@ function OwnerDealDialog({
 }: {
   open: boolean
   listing: OwnedListing
-  /** The deal being changed, or null for a new one. */
+  /** The deal being changed or fixed, or null for a new one. */
   deal: OwnerDeal | null
   /** The site sells a paid plan, so the "Members only" tick shows. */
   sellsMemberships: boolean
@@ -336,9 +408,10 @@ function OwnerDealDialog({
 }) {
   const router = useRouter()
   const live = deal?.live ?? null
+  const sent = live?.content ?? deal?.sent ?? null
   const startWith = React.useMemo(
-    () => (live ? dealContentFrom(live.content) : blankDealContent()),
-    [live]
+    () => (sent ? dealContentFrom(sent) : blankDealContent()),
+    [sent]
   )
   const [fields, setFields] = React.useState<DealContentFields>(startWith)
   const [tried, setTried] = React.useState(false)
@@ -346,7 +419,7 @@ function OwnerDealDialog({
   const [copying, setCopying] = React.useState(false)
 
   // Filled afresh each time the window opens, so a second deal starts clean.
-  const openKey = open ? (live?.id ?? "new") : null
+  const openKey = open ? (deal?.requestId ?? "new") : null
   const [openedFor, setOpenedFor] = React.useState<string | null>(null)
   if (openedFor !== openKey) {
     setOpenedFor(openKey)
@@ -386,7 +459,9 @@ function OwnerDealDialog({
       const input = dealContentInput(fields)
       const result = live
         ? await sendChangeToMyDeal({ ...input, promotionId: live.id })
-        : await sendDealForMyListing({ ...input, claimId: listing.claimId })
+        : deal
+          ? await sendMyDealAgain({ ...input, requestId: deal.requestId })
+          : await sendDealForMyListing({ ...input, claimId: listing.claimId })
       if (!result.sent) {
         setTried(true)
         showErrorToast(result.problem)
@@ -407,7 +482,7 @@ function OwnerDealDialog({
       {(requestClose) => (
         <DialogContent variant="admin">
           <DialogHeader>
-            <DialogTitle>{live ? "Change this deal" : "Add a deal"}</DialogTitle>
+            <DialogTitle>{deal ? `${live ? "Change" : "Fix"} ${deal.title}` : "Add a deal"}</DialogTitle>
             <DialogDescription>
               {live
                 ? `It goes to ${listing.siteName}'s admin. The deal stays as it is until the change is approved.`
@@ -496,9 +571,9 @@ function OwnerDealDialog({
               disabled={busy}
               tried={tried}
             />
-            {/* Hidden while the site sells no paid plan, unless the live
-                deal is already kept for members. */}
-            {sellsMemberships || live?.content.membersOnly ? (
+            {/* Hidden while the site sells no paid plan, unless the deal is
+                already kept for members, so the tick can come off. */}
+            {sellsMemberships || sent?.membersOnly ? (
               <DealMembersCard
                 idPrefix="owner-deal"
                 fields={fields}

@@ -24,7 +24,7 @@ import {
   MORTGAGE_RATE_MIN_BPS,
   type RealEstateSettings,
 } from "@/lib/real-estate/real-estate-settings"
-import { useLeftBoxes } from "@/lib/real-estate/use-left-boxes"
+import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 
 const errorMessage = (error: unknown) =>
   describeAuthError(error instanceof Error ? error.message : "") ?? "The Real estate settings could not be saved. Please try again."
