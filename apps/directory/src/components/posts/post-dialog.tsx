@@ -2,6 +2,7 @@ import * as React from "react"
 import { Loader2Icon } from "lucide-react"
 
 import { CategoryCombobox } from "@/components/directory/category-combobox"
+import { FieldProblem } from "@/components/directory/public/field-problem"
 import { RecordPreviewLink } from "@/components/shared/record-preview-link"
 import { PostEditor } from "@/components/posts/post-editor"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
@@ -41,14 +42,12 @@ import {
 import { categoryTreeOrder } from "@/lib/directory/category-tree"
 import { slugFromTitle } from "@/lib/directory/slugs"
 import { emptyPostBody, type PostBody } from "@/lib/posts/post-body"
+import { MAX_POST_SUMMARY, MAX_POST_TITLE } from "@/lib/posts/post-limits"
 import {
   collapseStorageKey,
   useRememberedCollapse,
 } from "@/lib/remembered-choice"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
-
-/** Longest summary a post may have, matching the column. */
-const SUMMARY_MAX = 300
 
 type PostFields = {
   title: string
@@ -126,6 +125,8 @@ export function PostDialog({
     () => new Map()
   )
   const [saving, setSaving] = React.useState(false)
+  /** A save was tried with no title, so the box says so until it has one. */
+  const [untitled, setUntitled] = React.useState(false)
   const [basicsOpen, setBasicsOpen, basicsNoFlash] = useRememberedCollapse(
     collapseStorageKey.settingsCard("post-basics")
   )
@@ -143,6 +144,7 @@ export function PostDialog({
       setLoaded(null)
       setCreatedId(null)
       setSlugEdited(false)
+      setUntitled(false)
     }
   }
 
@@ -220,8 +222,17 @@ export function PostDialog({
     [fields.categoryIds]
   )
 
+  const titleProblem = untitled && !fields.title.trim() ? "Give the post a title first." : null
+
   async function save() {
     dismissErrorToast()
+    if (!fields.title.trim()) {
+      setUntitled(true)
+      setBasicsOpen(true)
+      // After the card has opened, which is when its boxes are there.
+      requestAnimationFrame(() => document.getElementById("post-title")?.focus())
+      return
+    }
     setSaving(true)
     try {
       let id = postId ?? createdId
@@ -304,12 +315,18 @@ export function PostDialog({
                   contentClassName="grid gap-4"
                 >
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                    <div className="grid gap-2 sm:flex-1">
-                      <FieldLabel htmlFor="post-title">Title</FieldLabel>
+                    <div className="relative grid gap-2 sm:flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <FieldLabel htmlFor="post-title">Title</FieldLabel>
+                        <CharacterCount value={fields.title} max={MAX_POST_TITLE} />
+                      </div>
                       <Input
                         id="post-title"
+                        maxLength={MAX_POST_TITLE}
                         value={fields.title}
                         disabled={saving}
+                        aria-invalid={Boolean(titleProblem)}
+                        aria-describedby={titleProblem ? "post-title-problem" : undefined}
                         onChange={(event) => {
                           const next = event.target.value
                           setFields((current) => ({
@@ -324,6 +341,7 @@ export function PostDialog({
                           }))
                         }}
                       />
+                      <FieldProblem id="post-title" problem={titleProblem} />
                     </div>
                     <div className="grid gap-2 sm:flex-1">
                       <FieldLabel
@@ -334,6 +352,7 @@ export function PostDialog({
                       </FieldLabel>
                       <Input
                         id="post-slug"
+                        maxLength={160}
                         value={fields.slug}
                         placeholder={
                           creating ? "best-bakeries-in-toronto" : undefined
@@ -362,13 +381,13 @@ export function PostDialog({
                       </FieldLabel>
                       <CharacterCount
                         value={fields.summary}
-                        max={SUMMARY_MAX}
+                        max={MAX_POST_SUMMARY}
                       />
                     </div>
                     <Textarea
                       id="post-summary"
                       rows={1}
-                      maxLength={SUMMARY_MAX}
+                      maxLength={MAX_POST_SUMMARY}
                       value={fields.summary}
                       disabled={saving}
                       onChange={(event) =>

@@ -22,6 +22,10 @@ import {
   SortableTableHeader,
   type SortableColumn,
 } from "@/components/shared/sortable-table-header"
+import {
+  EmptyTableWords,
+  ScreenWideTable,
+} from "@/components/trade/screen-wide-table"
 import { useTradeSettingsBootstrap } from "@/components/trade/trade-settings-context"
 import { TradingRuleBuilder } from "@/components/trade/trading-rule-builder"
 import { useTradingRules } from "@/components/trade/use-trading-rules"
@@ -244,145 +248,152 @@ function TradingRulesTable({ initial }: { initial: TradingRules }) {
 
   return (
     <>
-      <DashboardTable
-        title="Trading rules"
-        icon={<ShieldCheckIcon />}
-        count={rules.list.length}
-        selectedCount={selectedIds.length}
-        onClearSelection={selection.clear}
-        controls={
-          <>
-            {/* Tyler, 31 Oct 2026: the card over the chart when the left
-                panel is shut is "an option to show or not". */}
-            <div className="flex h-8 items-center gap-2 px-1">
-              <Switch
-                id="rules-chart-card"
-                checked={showsRulesChartCard(rules)}
-                onCheckedChange={setChartCard}
-              />
-              <Label htmlFor="rules-chart-card" className="text-sm font-normal">
-                Card on chart
-              </Label>
-            </div>
-            {selectedIds.length > 0 ? (
-              <DashboardToolbarButton
-                type="button"
-                variant="destructive"
-                onClick={() => setDeleteIds(selectedIds)}
+      <ScreenWideTable>
+        <DashboardTable
+          title="Trading rules"
+          icon={<ShieldCheckIcon />}
+          count={rules.list.length}
+          selectedCount={selectedIds.length}
+          onClearSelection={selection.clear}
+          controls={
+            <>
+              {/* Tyler, 31 Oct 2026: the card over the chart when the left
+                  panel is shut is "an option to show or not". */}
+              <div className="flex h-8 items-center gap-2 px-1">
+                <Switch
+                  id="rules-chart-card"
+                  checked={showsRulesChartCard(rules)}
+                  onCheckedChange={setChartCard}
+                />
+                <Label htmlFor="rules-chart-card" className="text-sm font-normal">
+                  Card on chart
+                </Label>
+              </div>
+              {selectedIds.length > 0 ? (
+                <DashboardToolbarButton
+                  type="button"
+                  variant="destructive"
+                  onClick={() => setDeleteIds(selectedIds)}
+                >
+                  <Trash2Icon className="size-4" />
+                  Delete ({selectedIds.length})
+                </DashboardToolbarButton>
+              ) : null}
+              <DisabledReason
+                disabled={full}
+                reason={`You can keep up to ${MAX_TRADING_RULES} rules.`}
               >
-                <Trash2Icon className="size-4" />
-                Delete ({selectedIds.length})
-              </DashboardToolbarButton>
-            ) : null}
-            <DisabledReason
-              disabled={full}
-              reason={`You can keep up to ${MAX_TRADING_RULES} rules.`}
+                <DashboardToolbarButton
+                  type="button"
+                  disabled={full}
+                  onClick={() => {
+                    const rule = addRule()
+                    if (rule) setOpenId(rule.id)
+                  }}
+                >
+                  <PlusIcon className="size-4" />
+                  New rule
+                </DashboardToolbarButton>
+              </DisabledReason>
+            </>
+          }
+          header={
+            <SortableTableHeader
+              columns={RULE_COLUMNS}
+              sort={sort}
+              direction={direction}
+              onSort={toggleSort}
+              leading={
+                <SelectAllTableHead
+                  noun="rules"
+                  checked={selection.selectAllState(visibleIds)}
+                  onCheckedChange={() => selection.toggleVisible(visibleIds)}
+                />
+              }
+              trailing={<TableHead column="meta">Actions</TableHead>}
+            />
+          }
+          isEmpty={rules.list.length === 0}
+          emptyText={
+            <EmptyTableWords>
+              No rules yet. A rule checks your real-money entries before they go
+              out, and warns or blocks when its conditions are not met.
+            </EmptyTableWords>
+          }
+          emptyColSpan={6}
+          footer={{ type: "summary", count: rules.list.length, label: "rules" }}
+        >
+          {sorted.map((rule) => (
+            <TableRow
+              key={rule.id}
+              className="group"
+              rowAction={() => setOpenId(rule.id)}
             >
-              <DashboardToolbarButton
-                type="button"
-                disabled={full}
-                onClick={() => {
-                  const rule = addRule()
-                  if (rule) setOpenId(rule.id)
-                }}
-              >
-                <PlusIcon className="size-4" />
-                New rule
-              </DashboardToolbarButton>
-            </DisabledReason>
-          </>
-        }
-        header={
-          <SortableTableHeader
-            columns={RULE_COLUMNS}
-            sort={sort}
-            direction={direction}
-            onSort={toggleSort}
-            leading={
-              <SelectAllTableHead
-                noun="rules"
-                checked={selection.selectAllState(visibleIds)}
-                onCheckedChange={() => selection.toggleVisible(visibleIds)}
-              />
-            }
-            trailing={<TableHead column="meta">Actions</TableHead>}
-          />
-        }
-        isEmpty={rules.list.length === 0}
-        emptyText="No rules yet. A rule checks your real-money entries before they go out, and warns or blocks when its conditions are not met."
-        emptyColSpan={6}
-        footer={{ type: "summary", count: rules.list.length, label: "rules" }}
-      >
-        {sorted.map((rule) => (
-          <TableRow
-            key={rule.id}
-            className="group"
-            rowAction={() => setOpenId(rule.id)}
-          >
-            <TableCell column="select">
-              <Checkbox
-                checked={selection.selected.has(rule.id)}
-                onCheckedChange={() => selection.toggle(rule.id)}
-                aria-label={`Select ${rule.name}`}
-              />
-            </TableCell>
-            <TableCell column="main" className="min-w-0 md:min-w-80">
-              <button
-                type="button"
-                className="block max-w-36 truncate text-left text-sm font-medium group-hover:underline sm:max-w-none"
-                onClick={() => setOpenId(rule.id)}
-              >
-                {rule.name}
-              </button>
-              <span className="line-clamp-2 max-w-36 text-xs whitespace-normal text-muted-foreground sm:max-w-none">
-                {describeConditions(rule)}
-              </span>
-            </TableCell>
-            <TableCell column="preview">{describeRuleCovers(rule)}</TableCell>
-            <TableCell column="preview">
-              <Badge variant={rule.then === "block" ? "destructive" : "outline"}>
-                {rule.then === "block" ? "Blocks" : "Warns"}
-              </Badge>
-            </TableCell>
-            <TableCell column="preview">
-              <Switch
-                checked={rule.on}
-                aria-label={`${rule.name} is ${rule.on ? "on" : "off"}`}
-                onCheckedChange={(on) =>
-                  updateRule(rule.id, (current) => ({ ...current, on }))
-                }
-              />
-            </TableCell>
-            <TableCell column="actions">
-              <RowButton
-                label={`Copy ${rule.name}`}
-                tip="Make a copy"
-                disabled={full}
-                onClick={() => {
-                  const copy = duplicateRule(rule.id)
-                  if (copy) setOpenId(copy.id)
-                }}
-              >
-                <CopyIcon className="size-4" />
-              </RowButton>
-              <RowButton
-                label={`Edit ${rule.name}`}
-                tip="Rule settings"
-                onClick={() => setOpenId(rule.id)}
-              >
-                <SettingsIcon className="size-4" />
-              </RowButton>
-              <RowButton
-                label={`Delete ${rule.name}`}
-                tip="Delete rule"
-                onClick={() => setDeleteIds([rule.id])}
-              >
-                <Trash2Icon className="size-4" />
-              </RowButton>
-            </TableCell>
-          </TableRow>
-        ))}
-      </DashboardTable>
+              <TableCell column="select">
+                <Checkbox
+                  checked={selection.selected.has(rule.id)}
+                  onCheckedChange={() => selection.toggle(rule.id)}
+                  aria-label={`Select ${rule.name}`}
+                />
+              </TableCell>
+              <TableCell column="main" className="min-w-0 md:min-w-80">
+                <button
+                  type="button"
+                  className="block max-w-36 truncate text-left text-sm font-medium group-hover:underline sm:max-w-none"
+                  onClick={() => setOpenId(rule.id)}
+                >
+                  {rule.name}
+                </button>
+                <span className="line-clamp-2 max-w-36 text-xs whitespace-normal text-muted-foreground sm:max-w-none">
+                  {describeConditions(rule)}
+                </span>
+              </TableCell>
+              <TableCell column="preview">{describeRuleCovers(rule)}</TableCell>
+              <TableCell column="preview">
+                <Badge variant={rule.then === "block" ? "destructive" : "outline"}>
+                  {rule.then === "block" ? "Blocks" : "Warns"}
+                </Badge>
+              </TableCell>
+              <TableCell column="preview">
+                <Switch
+                  checked={rule.on}
+                  aria-label={`${rule.name} is ${rule.on ? "on" : "off"}`}
+                  onCheckedChange={(on) =>
+                    updateRule(rule.id, (current) => ({ ...current, on }))
+                  }
+                />
+              </TableCell>
+              <TableCell column="actions">
+                <RowButton
+                  label={`Copy ${rule.name}`}
+                  tip="Make a copy"
+                  disabled={full}
+                  onClick={() => {
+                    const copy = duplicateRule(rule.id)
+                    if (copy) setOpenId(copy.id)
+                  }}
+                >
+                  <CopyIcon className="size-4" />
+                </RowButton>
+                <RowButton
+                  label={`Edit ${rule.name}`}
+                  tip="Rule settings"
+                  onClick={() => setOpenId(rule.id)}
+                >
+                  <SettingsIcon className="size-4" />
+                </RowButton>
+                <RowButton
+                  label={`Delete ${rule.name}`}
+                  tip="Delete rule"
+                  onClick={() => setDeleteIds([rule.id])}
+                >
+                  <Trash2Icon className="size-4" />
+                </RowButton>
+              </TableCell>
+            </TableRow>
+          ))}
+        </DashboardTable>
+      </ScreenWideTable>
 
       <TradingRuleDialog
         key={openId ?? "closed"}

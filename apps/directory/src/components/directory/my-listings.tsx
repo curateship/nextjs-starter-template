@@ -1,14 +1,16 @@
 import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
-import { CopyIcon, PrinterIcon, StoreIcon } from "lucide-react"
+import { CopyIcon, Loader2Icon, PrinterIcon, StoreIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
   MenuLinksFields,
   SocialLinksFields,
 } from "@/components/directory/contact-links-fields"
+import { BrowseDirectoryButton } from "@/components/directory/browse-directory-button"
 import { FeaturedPlansPopover } from "@/components/directory/featured-plans-popover"
 import { ListingViewsPanel } from "@/components/directory/listing-views-panel"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { rankSentence } from "@/lib/directory/listing-rank"
 import { hasNoHours, hasNoPhoto } from "@/lib/directory/needs-work"
 import { OwnerEventsCard } from "@/components/events/owner-events"
@@ -44,6 +46,7 @@ import {
 import {
   getClaimErrorMessage,
   proposeListingChange,
+  withdrawMyListingChange,
   type OwnedListing,
 } from "@/lib/api/directory/claims"
 import type { OwnerEvents } from "@/lib/api/events/submissions"
@@ -87,6 +90,7 @@ export function MyListings({
   ownerDeals,
   ownerJobs,
   ownerProperties,
+  directoryOn,
   checkout,
 }: {
   listings: OwnedListing[]
@@ -98,6 +102,8 @@ export function MyListings({
   ownerJobs: OwnerJobs
   /** The properties this account posted at its listings, and which listings may post. */
   ownerProperties: OwnerProperties
+  /** This address has a directory to look in, so the empty page can link to it. */
+  directoryOn: boolean
   checkout?: {
     featured_session?: string
     featured_checkout?: "cancelled"
@@ -139,10 +145,11 @@ export function MyListings({
         <CardHeader>
           <CardTitle>You do not look after any listings yet</CardTitle>
           <CardDescription>
-            Find your business in a directory and press the claim button on its
-            page. Once that is approved, it appears here.
+            Find your business in the directory and click &quot;Is this your
+            business?&quot; on its page. Once that is approved, it appears here.
           </CardDescription>
         </CardHeader>
+        {directoryOn ? <BrowseDirectoryButton /> : null}
       </Card>
     )
   }
@@ -207,40 +214,51 @@ export function MyListings({
 
 export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
   const router = useRouter()
-  const [title, setTitle] = React.useState(listing.title)
+  // The change already waiting, laid over the published values, so sending
+  // again carries both. The server keeps one change at a time and drops the
+  // one before it.
+  const start = { ...listing, ...listing.pendingChanges }
+  const [title, setTitle] = React.useState(start.title)
   const [metaDescription, setMetaDescription] = React.useState(
-    listing.metaDescription
+    start.metaDescription
   )
-  const [featuredImage, setFeaturedImage] = React.useState(listing.featuredImage)
+  const [featuredImage, setFeaturedImage] = React.useState(start.featuredImage)
   const [contactLinks, setContactLinks] = React.useState<ContactLinks>(
-    listing.contactLinks
+    start.contactLinks
   )
-  const [hours, setHours] = React.useState<ListingHours>(listing.hours)
+  const [hours, setHours] = React.useState<ListingHours>(start.hours)
   // The day a send was refused for, marked until its missing time is filled in.
   const [refusedDay, setRefusedDay] = React.useState<ListingWeekday>()
   const [send, sending] = useAsyncAction(getClaimErrorMessage)
+  const [asking, setAsking] = React.useState(false)
+  const [withdraw, withdrawing] = useAsyncAction(getClaimErrorMessage)
 
   // Back to what the listing actually says whenever the record underneath
   // changes — an admin editing the page while the owner has this open would
   // otherwise leave them typing over values that no longer exist, and
   // `whatChanged()` comparing against the new ones would report differences
   // they never made. Same reset the edit windows elsewhere in this app use.
-  const stamp = `${listing.listingId}:${listing.title}:${listing.metaDescription}:${listing.featuredImage}:${JSON.stringify(listing.hours)}`
+  // The change that waits counts too: once it is answered or withdrawn, the
+  // boxes stop showing it.
+  const boxes = JSON.stringify([start.title, start.metaDescription, start.featuredImage, start.contactLinks, start.hours])
+  const stamp = `${listing.listingId}:${listing.pendingRequestId}:${boxes}`
   const [loadedFrom, setLoadedFrom] = React.useState(stamp)
   if (loadedFrom !== stamp) {
     setLoadedFrom(stamp)
-    setTitle(listing.title)
-    setMetaDescription(listing.metaDescription)
-    setFeaturedImage(listing.featuredImage)
-    setContactLinks(listing.contactLinks)
-    setHours(listing.hours)
+    setTitle(start.title)
+    setMetaDescription(start.metaDescription)
+    setFeaturedImage(start.featuredImage)
+    setContactLinks(start.contactLinks)
+    setHours(start.hours)
     setRefusedDay(undefined)
   }
 
   const waiting = Boolean(listing.pendingRequestId)
 
   /**
-   * Only what they actually changed.
+   * Only what they actually changed, against the published listing and never
+   * against a change still waiting: this replaces that one, so it has to say
+   * everything that differs from the page.
    *
    * Sending every field each time would be simpler here and wrong on the
    * admin's screen: a request that lists every field makes them hunt for
@@ -294,9 +312,16 @@ export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
         </div>
         <CardDescription>
           {waiting
-            ? "Sending another change replaces the one already waiting."
+            ? "The boxes show the change you sent. Send again, and the new one replaces it."
             : "Changes here go to the site's admin before they appear on the page."}
         </CardDescription>
+        {/* The words an owner's deal and job use for the same thing. */}
+        {listing.changeRefused !== null ? (
+          <p className="text-sm whitespace-pre-wrap text-muted-foreground">
+            Your last change was not made.
+            {listing.changeRefused ? ` The admin said: ${listing.changeRefused}` : ""}
+          </p>
+        ) : null}
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="grid gap-2">
@@ -340,7 +365,7 @@ export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
             or it wraps. */}
         <div className="grid gap-2">
           {/* One of the two gaps an owner can fill from here (Tyler, 24 Nov 2026: "Only gaps they can fix"). */}
-          {hasNoPhoto(listing) ? (
+          {hasNoPhoto(start) ? (
             <p className="text-sm text-muted-foreground">
               Your listing has no photo yet. Add one here, then send the change for approval.
             </p>
@@ -362,7 +387,7 @@ export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
             <span id={`owner-hours-${listing.claimId}-label`}>Opening hours</span>
           </Label>
           {/* The other gap an owner can fill from here, in the photo line's words. */}
-          {hasNoHours(listing) ? (
+          {hasNoHours(start) ? (
             <p className="text-sm text-muted-foreground">
               Your listing has no opening hours yet. Add them here, then send the change for approval.
             </p>
@@ -412,7 +437,7 @@ export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
           }
         />
 
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button
             type="button"
             disabled={sending}
@@ -422,21 +447,58 @@ export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
                 if (halfFilledDay) {
                   throw new Error(`${LISTING_WEEKDAY_LABELS[halfFilledDay]} needs both an opening and a closing time.`)
                 }
+                const changes = whatChanged()
+                if (waiting && Object.keys(changes).length === 0) {
+                  throw new Error("Everything is back to what is on your page. To take your change back, click Withdraw change.")
+                }
+                if (waiting && JSON.stringify([title, metaDescription, featuredImage, contactLinks, hours]) === boxes) {
+                  throw new Error("Nothing has changed since you sent it.")
+                }
                 // The server refuses an empty one with a sentence, which is
                 // the right answer for "you pressed send without changing
                 // anything" — better than a button that greys itself out and
                 // never says why.
                 await proposeListingChange({
                   claimId: listing.claimId,
-                  ...whatChanged(),
+                  ...changes,
                 })
                 await router.invalidate()
               })
             }
           >
+            {sending ? <Loader2Icon className="animate-spin" /> : null}
             Send these changes for approval
           </Button>
+          {waiting ? (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={sending}
+              aria-label={`Withdraw your change to ${listing.title}`}
+              onClick={() => setAsking(true)}
+            >
+              <Trash2Icon />
+              Withdraw change
+            </Button>
+          ) : null}
         </div>
+        <ConfirmDialog
+          open={asking}
+          onOpenChange={setAsking}
+          title={<WrappedTitle>Withdraw your change to {listing.title}?</WrappedTitle>}
+          description="The change is dropped, and your page stays exactly as it is. The boxes go back to what is on it."
+          confirmLabel="Withdraw"
+          loading={withdrawing}
+          onConfirm={() =>
+            void withdraw(async () => {
+              const result = await withdrawMyListingChange(listing.pendingRequestId ?? "")
+              // Already answered by the admin: the card is read again so it shows how.
+              await router.invalidate()
+              setAsking(false)
+              if (!result.withdrawn) throw new Error(result.problem)
+            })
+          }
+        />
 
         <OwnerVotes listing={listing} />
         <FeaturedPurchase

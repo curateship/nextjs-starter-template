@@ -94,6 +94,22 @@ export function awardWhenProblem(when: AwardWhen): string | null {
 }
 
 /**
+ * What stops an award from being published, or null. Before voting starts,
+ * every question needs a category, because the page leaves out one without
+ * and voting then fixes it that way. Once voting has started nobody can give
+ * a question a category any more, so one question that has one is enough, or
+ * an award taken down mid-vote could never go back up.
+ */
+export function awardPublishProblem(questions: { title: string; categoryId: string | null }[], started: boolean): string | null {
+  if (!questions.some((question) => question.categoryId)) return "Add at least one question with a category before publishing."
+  if (started) return null
+  const missing = questions.flatMap((question, index) =>
+    question.categoryId ? [] : [question.title.trim() || `Question ${index + 1}`]
+  )
+  return missing.length ? `Pick a category for ${listOfWords(missing)} before publishing.` : null
+}
+
+/**
  * The year a badge names: the year voting opened. "Best of Toronto 2026"
  * voted in December 2026 and closing in January still reads 2026.
  */

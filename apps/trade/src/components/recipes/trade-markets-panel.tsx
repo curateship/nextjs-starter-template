@@ -970,7 +970,7 @@ export default function TradeMarketsFields({
               {/* Said whenever the ceiling is in play, so nobody hunts for the
                   coins that would not go in. */}
               {!wallet && full && !over
-                ? ` That is as many as fit at ${interval} over ${windowLength.toLocaleString()} ${plural(windowLength, "day", "days")} . Shorten the window to hold more.`
+                ? ` That is as many as fit at ${interval} over ${windowLength.toLocaleString()} ${plural(windowLength, "day", "days")}. Shorten the window to hold more.`
                 : ""}
               {tradeable || !wallet
                 ? ""

@@ -212,6 +212,36 @@ export async function saveStateOf(
   return rows
 }
 
+/**
+ * Which of these listings and properties are in any of this account's lists on
+ * this site. For the bookmarks on a public page, which ask once it has drawn.
+ */
+export async function savedAmong(
+  workspaceId: string,
+  userId: string,
+  ids: string[],
+  database: CustomShellDb = db
+): Promise<string[]> {
+  if (!ids.length) return []
+  const rows = await database
+    .select({
+      listingId: directorySaveItems.listingId,
+      propertyId: directorySaveItems.propertyId,
+    })
+    .from(directorySaveItems)
+    .where(
+      and(
+        eq(directorySaveItems.workspaceId, workspaceId),
+        eq(directorySaveItems.userId, userId),
+        or(
+          inArray(directorySaveItems.listingId, ids),
+          inArray(directorySaveItems.propertyId, ids)
+        )
+      )
+    )
+  return [...new Set(rows.map((row) => row.listingId ?? row.propertyId!))]
+}
+
 /** Add or remove one listing. Every id is checked against the account and site. */
 export async function setListingSaved(
   workspaceId: string,

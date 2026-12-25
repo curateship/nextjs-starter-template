@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react"
+import type * as React from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -14,15 +15,19 @@ const invalidate = vi.fn(async () => undefined)
 vi.mock("@tanstack/react-router", async (actual) => ({
   ...(await actual<typeof import("@tanstack/react-router")>()),
   useRouter: () => ({ invalidate }),
+  useNavigate: () => vi.fn(),
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }))
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
 vi.mock("@/lib/api/directory/claims", async (actual) => ({
   ...(await actual<typeof import("@/lib/api/directory/claims")>()),
   proposeListingChange: vi.fn(),
+  withdrawMyListingChange: vi.fn(),
 }))
-import { proposeListingChange, type OwnedListing } from "@/lib/api/directory/claims"
+import { proposeListingChange, withdrawMyListingChange, type OwnedListing } from "@/lib/api/directory/claims"
 import { cancelFeaturedMonthly, loadFeaturedPurchase } from "@/lib/api/directory/featured"
-import { FeaturedPurchase, OwnedListingCard } from "@/components/directory/my-listings"
+import { FeaturedPurchase, MyListings, OwnedListingCard } from "@/components/directory/my-listings"
+import { SavedListings } from "@/components/directory/saved-listings"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { blankListingHours, type ListingHours } from "@/lib/directory/listing-details"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -35,6 +40,22 @@ afterEach(async () => {
   await act(async () => root.unmount())
   root = createRoot(host)
   vi.resetAllMocks()
+})
+
+describe("an empty page of somebody's own", () => {
+  const link = () => host.querySelector('a[href="/directory"]')?.textContent
+  const nothing = { listings: [], ownerEvents: {}, ownerDeals: {}, ownerJobs: {}, ownerProperties: {} } as unknown as React.ComponentProps<typeof MyListings>
+
+  it.each([
+    ["Saved listings", (on: boolean) => <SavedListings initial={[]} mail={[]} directoryOn={on} />, "click its bookmark"],
+    ["My listings", (on: boolean) => <MyListings {...nothing} directoryOn={on} />, 'click "Is this your business?" on its page'],
+  ] as const)("leads from %s to the directory, only where there is one", async (_name, page, words) => {
+    await act(async () => root.render(page(true)))
+    expect(link()).toBe("Browse the directory")
+    expect(host.textContent).toContain(words)
+    await act(async () => root.render(page(false)))
+    expect(link()).toBeUndefined()
+  })
 })
 
 describe("owner featured status", () => {
@@ -125,6 +146,8 @@ describe("an owner's opening hours", () => {
       siteUrl: "http://alpha.test",
       badgesEnabled: false,
       pendingRequestId: null,
+      pendingChanges: null,
+      changeRefused: null,
       rank: null,
       awards: { open: [], badges: [] },
     }
@@ -218,5 +241,69 @@ describe("an owner's opening hours", () => {
     await draw(owned({ tuesday: { open: "10:00", close: "18:00" } }))
     expect(box("tuesday-open").value).toBe("10:00")
     expect(box("tuesday-close").value).toBe("18:00")
+  })
+
+  /** The change already waiting (polish/21, Part 2). */
+  const waiting = (over: Partial<OwnedListing> = {}): OwnedListing => ({
+    ...owned({ tuesday: nineToFive }),
+    pendingRequestId: "request-1",
+    pendingChanges: { hours: { ...blankListingHours(), tuesday: { open: "09:00", close: "21:00" } } },
+    ...over,
+  })
+  const field = (id: string) => host.querySelector<HTMLInputElement>(`#owner-${id}-claim`)!
+
+  it("opens with the change that waits, and sending again carries both", async () => {
+    vi.mocked(proposeListingChange).mockResolvedValue({ id: "request-2" })
+    await draw(waiting())
+    expect(host.textContent).toContain("A change is waiting to be read")
+    expect(box("tuesday-close").value).toBe("21:00")
+    await send()
+    expect(showErrorToast).toHaveBeenCalledWith("Nothing has changed since you sent it.")
+    expect(proposeListingChange).not.toHaveBeenCalled()
+
+    await typeInto(field("title"), "Joe's Cafe")
+    await send()
+    expect(proposeListingChange).toHaveBeenCalledWith({
+      claimId: "claim",
+      title: "Joe's Cafe",
+      hours: { ...blankListingHours(), tuesday: { open: "09:00", close: "21:00" } },
+    })
+  })
+
+  it("points to Withdraw change once every box is back to what is on the page", async () => {
+    await draw(waiting())
+    await typeInto(box("tuesday-close"), "17:00")
+    await send()
+    expect(proposeListingChange).not.toHaveBeenCalled()
+    expect(showErrorToast).toHaveBeenCalledWith("Everything is back to what is on your page. To take your change back, click Withdraw change.")
+  })
+
+  it("withdraws the change only after asking, and the boxes go back", async () => {
+    const button = (within: ParentNode, name: string) => Array.from(within.querySelectorAll("button")).find((each) => each.textContent === name)!
+    vi.mocked(withdrawMyListingChange).mockResolvedValue({ withdrawn: true })
+    await draw(waiting())
+    await act(async () => button(host, "Withdraw change").click())
+    expect(withdrawMyListingChange).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain("Withdraw your change to Joe's Diner?")
+    await act(async () => button(document.querySelector("[role=alertdialog], [role=dialog]")!, "Withdraw").click())
+    expect(withdrawMyListingChange).toHaveBeenCalledWith("request-1")
+    expect(invalidate).toHaveBeenCalled()
+    await draw(owned({ tuesday: nineToFive }))
+    expect(box("tuesday-close").value).toBe("17:00")
+    expect(button(host, "Withdraw change")).toBeUndefined()
+  })
+
+  it("says when the last change was not made, with the admin's note", async () => {
+    await draw({ ...owned(), changeRefused: "Send a photo of the sign." })
+    expect(host.textContent).toContain("Your last change was not made. The admin said: Send a photo of the sign.")
+    await draw({ ...owned(), changeRefused: "" })
+    expect(host.textContent).toContain("Your last change was not made.")
+    expect(host.textContent).not.toContain("The admin said")
+  })
+
+  it("brings a new address set by the admin to an open page", async () => {
+    await draw(owned())
+    await draw({ ...owned(), contactLinks: { address: "9 Low Road", menuLinks: [], socialLinks: [] } })
+    expect(field("address").value).toBe("9 Low Road")
   })
 })

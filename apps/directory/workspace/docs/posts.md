@@ -47,6 +47,16 @@ visitors read them at `/posts`, with each post at `/posts/<address>`.
   covers the Views column.
 - **The window:** title, address, summary, status, the Featured switch, cover
   image, categories and the body. "Featured posts" below covers the switch.
+- **A post needs a title.** Saving without one says "Give the post a title
+  first." under the box, opens the card if it was folded, and puts the cursor
+  there. Nothing is sent. The title counts its letters up to 200, the number
+  the server checks (`src/lib/posts/post-limits.ts`).
+- **A link typed without https:// is given it.** "example.com" becomes
+  `https://example.com`, and "joe@diner.com" becomes an email link. Anything
+  else says "That isn't a web address." under the box, where the editor used
+  to throw it away and say nothing. Remove shows only while the cursor is on a
+  link. `linkAddress` in `src/lib/posts/link-address.ts` holds the rule. An
+  event's body uses the same editor, so it behaves the same.
 - **Formatting:** select words and the floating bar offers bold, italic,
   headings 2 to 4, lists, quote and link. This bar is a copy of the shell's,
   in `src/components/posts/post-editor.tsx`, so a later change to the shell's

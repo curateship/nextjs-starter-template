@@ -68,6 +68,7 @@ describe("the Lighter catalogue", () => {
     // Lighter states no kind, so no row claims one and no tabs appear.
     expect(row.category).toBe("other")
     expect(catalog.picker.categories).toBe("crypto-only")
+    expect(catalog.picker.marketKinds).toBe(false)
     expect(row.sizeDecimals).toBe(5)
     expect(row.minOrderSize).toBe(0.0001)
     expect(row.priceTick).toBe(0.1)

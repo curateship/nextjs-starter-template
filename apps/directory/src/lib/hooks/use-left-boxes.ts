@@ -2,8 +2,8 @@ import * as React from "react"
 
 /**
  * When a form says what is wrong with a box: once it was left, and for every
- * box once Send was clicked (`workspace/docs/public-forms.md`). The three
- * forms on a property's page each hold one.
+ * box once Send was clicked (`workspace/docs/public-forms.md`). Each form
+ * holds one of its own.
  */
 export function useLeftBoxes<Box extends string>() {
   const [tried, setTried] = React.useState(false)

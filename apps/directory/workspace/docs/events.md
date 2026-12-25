@@ -1374,6 +1374,10 @@ about each new suggestion.
   out. It used to shift them, and a press that started on the Day picker landed
   somewhere else by the time it was let go, so the first press on it did
   nothing at all.
+- **It starts empty each time it opens,** on the Events page. Until
+  25 Dec 2026 a form thrown away with "Discard changes" was still filled in.
+- **Cancel on the page asks first** once anything has been typed: "Leave this
+  form?", saying a picked photo goes too. An empty form just leaves.
 - **After Send:** "Thank you", naming the event and the email the answer goes
   to, with "Suggest another event", which keeps the name and email. The page
   adds "Back to events"; the window has "Done", which closes it.
@@ -1507,8 +1511,13 @@ They go into the same queue, and every one is read by an admin.
 - **Only their own.** An owner sees the events their own account sent, never
   another owner's. A listing that changes hands shows its new owner none of
   the old owner's events.
-- **Change:** every event the owner sent that was not turned down has a
-  Change button, which opens the same window filled in with what they sent.
+- **Fix:** an event that was not approved has a Fix button in place of
+  Change. It opens the same window filled in with what they sent, and sending
+  it puts the same event back in the queue without the note, so no refused
+  copy stays behind. It counts as sent now, for its place in the queue and
+  for the twenty an hour, and the admins are emailed.
+- **Change:** every other event the owner sent has a Change button, which
+  opens the same window filled in with what they sent.
   A waiting one is changed where it is and keeps its place in the queue. A
   published one becomes a change request in the same queue, because every
   owner's event is reviewed: the event stays as it is, the row says "Change
@@ -1792,6 +1801,9 @@ read on every visit, after the page cache, so the count is never stale.
   An answer up to 500 characters is kept on one line.
 - **An early closing time** shows as "Sign-ups close Thu, Nov 20, 2:00 PM."
   under the seats line while the box is still taking names.
+- **A box with a problem says what is wrong under itself** and Sign up moves
+  the cursor there, with no error message (`public-forms.md`). The answer
+  counts its letters.
 - **An event a listing's owner sent** says "The host sees your name and
   email." under the button, because that owner sees the list.
 

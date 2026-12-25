@@ -27,7 +27,7 @@ import {
   isOneEmail,
 } from "@/lib/real-estate/enquiry-fields"
 import { viewingDays, type PublicViewingTime } from "@/lib/real-estate/real-estate-times"
-import { useLeftBoxes } from "@/lib/real-estate/use-left-boxes"
+import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 const EMPTY = { name: "", email: "" }

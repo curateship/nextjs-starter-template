@@ -127,7 +127,9 @@ exchange's page, the dashboard's left panel (`dashboard-blocks.md`).
   hidden market still shows in Manual orders, in every named folder, in the market
   picker, in backtests and in recipes: only the All markets row leaves it
   out, and its count leaves it out too. This is a different thing from the
-  volume cutoff. The cutoff is one number in Settings and a market comes back
+  volume cutoff. The cutoff is one number in Settings, Markets, which saves
+  itself 700ms after the last edit, or at once on Enter and on leaving the box.
+  A wrong number turns the box red and is not sent. A market comes back
   the moment its volume rises; a market hidden by hand stays hidden until the
   folder cog's Hidden markets card shows it again (`market-folders.md`). Each
   exchange and network keeps its own list, capped at 200 markets with a plain

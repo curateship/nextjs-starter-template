@@ -6,6 +6,8 @@
  * server's own code into the page.
  */
 
+import { looksLikeEmail } from "@/lib/directory/submission-fields"
+
 /** A listing with no owner, a draft, another site's, or the switch off. */
 export const OWNER_MESSAGES_CLOSED = "This listing is not taking messages."
 
@@ -21,6 +23,24 @@ export const OWNER_MESSAGE_VISITOR_BUSY =
   "You have sent a lot of messages in the last hour. Please wait an hour and try again."
 export const OWNER_MESSAGE_LISTING_BUSY =
   "This listing has had a lot of messages in the last hour. Please try again later."
+
+/**
+ * What is wrong with each box, checked by the window before it asks the
+ * server. Short, because two of the boxes sit side by side and a message has
+ * one line under its box.
+ */
+export function ownerMessageProblems(input: { name: string; email: string; message: string }) {
+  const problems: { name?: string; email?: string; message?: string } = {}
+  if (!input.name.trim()) problems.name = "Enter your name."
+  if (!isOneOwnerMessageEmail(input.email.trim())) problems.email = "Enter a valid email address."
+  if (!input.message.trim()) problems.message = OWNER_MESSAGE_NEEDS_TEXT
+  return problems
+}
+
+/** One address the owner can reply to, with nothing in it that could name a second. */
+export function isOneOwnerMessageEmail(email: string): boolean {
+  return looksLikeEmail(email) && !/[,;<>"]/.test(email)
+}
 
 /** The same form on a job's page, "Ask about this job" (task jobs/01, Part 15). */
 export const JOB_QUESTIONS_CLOSED = "This job is not taking questions any more."

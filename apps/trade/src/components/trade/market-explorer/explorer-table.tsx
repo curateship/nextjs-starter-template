@@ -41,6 +41,7 @@ import {
 } from "@/lib/trade/market-explorer"
 import { moneyTone } from "@/lib/trade/money-tone"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { ExplorerStar } from "./explorer-star"
 import type { useExplorerFolders } from "./use-explorer-folders"
 import {
@@ -308,7 +309,16 @@ export function ExplorerTable({
     ordered.length,
     start + Math.ceil(scroll.height / ROW_HEIGHT) + 17
   )
-  const columns = view.columns
+  // A phone shows the price straight after the market, where it fits beside
+  // the name. The order the account saved is left as it is.
+  const isMobile = useIsMobile()
+  const columns =
+    isMobile && view.columns.includes("price")
+      ? [
+          "price" as const,
+          ...view.columns.filter((column) => column !== "price"),
+        ]
+      : view.columns
   const lowPriority = (column: ExplorerColumn) =>
     [
       "fundingHourly",
@@ -422,7 +432,7 @@ export function ExplorerTable({
           >
             <TableHeader>
               <TableRow>
-                <TableHead className="sticky top-0 z-10 w-14 bg-muted px-5">
+                <TableHead className="sticky top-0 z-10 w-14 bg-muted px-5 max-md:w-10 max-md:pr-0 max-md:pl-3">
                   <Checkbox
                     aria-label="Select visible markets"
                     checked={selection.selectAllState(
@@ -439,10 +449,10 @@ export function ExplorerTable({
                     }
                   />
                 </TableHead>
-                <TableHead className="sticky top-0 z-10 w-28 bg-muted px-5 text-muted-foreground lg:w-40">
+                <TableHead className="sticky top-0 z-10 w-28 bg-muted px-5 text-muted-foreground max-md:w-24 max-md:px-2 lg:w-40">
                   Exchange
                 </TableHead>
-                <TableHead className="sticky top-0 z-10 w-56 bg-muted px-5 text-muted-foreground lg:w-80">
+                <TableHead className="sticky top-0 z-10 w-56 bg-muted px-5 text-muted-foreground max-md:w-32 max-md:px-2 lg:w-80">
                   <ExplorerSortButton
                     key={`${view.sort}:${view.direction}`}
                     column="market"
@@ -455,7 +465,7 @@ export function ExplorerTable({
                 {columns.map((column) => (
                   <TableHead
                     key={column}
-                    className={`sticky top-0 z-10 ${column === "maxLeverage" ? "w-28" : "w-36"} bg-muted px-5 text-right text-muted-foreground ${lowPriority(column)}`}
+                    className={`sticky top-0 z-10 ${column === "maxLeverage" ? "w-28" : "w-36"} bg-muted px-5 text-right text-muted-foreground ${column === "price" ? "max-md:w-28 max-md:px-2" : ""} ${lowPriority(column)}`}
                   >
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -531,7 +541,10 @@ export function ExplorerTable({
                             : undefined
                         }
                       >
-                        <TableCell column="actions" className="px-5 py-2">
+                        <TableCell
+                          column="actions"
+                          className="px-5 py-2 max-md:pr-0 max-md:pl-3"
+                        >
                           {!child && (
                             <Checkbox
                               aria-label={`Select ${row.symbol} on ${row.venue.protocolLabel}`}
@@ -542,10 +555,12 @@ export function ExplorerTable({
                             />
                           )}
                         </TableCell>
-                        <TableCell className="truncate px-5 py-2 text-muted-foreground">
+                        {/* On a phone a long name takes a second line, because
+                            there is no hover to read the rest of it. */}
+                        <TableCell className="truncate px-5 py-2 text-muted-foreground max-md:px-2 max-md:leading-4 max-md:whitespace-normal">
                           {row.venue.protocolLabel}
                         </TableCell>
-                        <TableCell className="px-5 py-2">
+                        <TableCell className="px-5 py-2 max-md:px-2 max-md:py-1">
                           <div className="flex items-center gap-2 whitespace-nowrap">
                             {row.children.length > 0 && !child && (
                               <Button
@@ -566,13 +581,13 @@ export function ExplorerTable({
                               </Button>
                             )}
                             <div
-                              className={`flex min-w-0 items-center gap-2 ${child ? "pl-4" : ""}`}
+                              className={`flex min-w-0 items-center gap-2 max-md:flex-col max-md:items-start max-md:gap-0 ${child ? "pl-4" : ""}`}
                             >
                               {href ? (
                                 <a
                                   data-market-index={start + offset}
                                   title={`${row.subExchange ?? ""} ${row.symbol}`.trim()}
-                                  className="block truncate font-semibold hover:underline"
+                                  className="block max-w-full truncate font-semibold hover:underline"
                                   href={href}
                                 >
                                   {row.subExchange && !row.symbol.includes(":")
@@ -582,14 +597,17 @@ export function ExplorerTable({
                                 </a>
                               ) : (
                                 <span
-                                  className="block truncate font-semibold"
+                                  className="block max-w-full truncate font-semibold"
                                   title="This exchange has no chart page yet."
                                 >
                                   {row.symbol}
                                 </span>
                               )}
-                              <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                                <span>{row.category}</span>
+                              <div className="flex items-center gap-1 text-xs text-muted-foreground max-md:max-w-full max-md:overflow-hidden">
+                                {row.venue.catalog?.picker.marketKinds ===
+                                false ? null : (
+                                  <span>{row.category}</span>
+                                )}
                                 {!row.venue.orders && (
                                   <TradeBadge>Test only</TradeBadge>
                                 )}
@@ -643,7 +661,7 @@ export function ExplorerTable({
                         {columns.map((column) => (
                           <TableCell
                             key={column}
-                            className={`px-5 py-2 text-right font-mono whitespace-nowrap tabular-nums ${lowPriority(column)}`}
+                            className={`px-5 py-2 text-right font-mono whitespace-nowrap tabular-nums ${column === "price" ? "max-md:px-2" : ""} ${lowPriority(column)}`}
                           >
                             <Figure row={row} column={column} />
                           </TableCell>

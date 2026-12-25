@@ -11,8 +11,10 @@ import {
   MAX_AWARD_QUESTIONS,
   MAX_AWARD_TITLE,
   awardPagePath,
+  awardMoment,
   awardPlaceLabel,
   awardPosterPath,
+  awardPublishProblem,
   awardStage,
   awardWhenProblem,
   awardYear,
@@ -534,6 +536,11 @@ export type AwardPatch = {
   opensTime?: string
   closesDate?: string
   closesTime?: string
+  /**
+   * The closing moment somebody said may end voting now, "2026-12-10T10:30".
+   * A closing time that has already gone is refused without it.
+   */
+  endsVotingAt?: string | null
   /** The whole list, in the vote's new order. */
   questions?: AwardQuestionInput[]
 }
@@ -545,6 +552,8 @@ const STARTED_ADDRESS = "Voting has started, so the award's address stays as it 
 const STARTED_OPENING = "Voting has started, so the time it opened stays as it is."
 const STARTED_QUESTIONS =
   "Voting has started, so questions can be renamed or moved but not added, taken away or pointed at another category."
+const ENDS_VOTING =
+  "That closing time has already gone, and saving it would end voting now. Open the award again and confirm it there."
 const COUNTED_CLOSING = "Voting has closed and the results are in, so the time it closed stays as it is."
 
 /**
@@ -591,6 +600,9 @@ export async function updateAward(
   if (opensMoved || closesMoved) {
     const problem = awardWhenProblem(when)
     if (problem) throw new Error(problem)
+    const endsVoting =
+      row.status === "published" && awardStage(row, timeZone, at) === "open" && awardStage(when, timeZone, at) === "closed"
+    if (endsVoting && patch.endsVotingAt !== awardMoment(when.closesDate, when.closesTime)) throw new Error(ENDS_VOTING)
     Object.assign(values, when)
   }
 
@@ -642,10 +654,8 @@ export async function updateAward(
 
   if (patch.status !== undefined && patch.status !== row.status) {
     if (patch.status === "published") {
-      const list = questions ?? existing
-      if (!list.some((question) => question.categoryId)) {
-        throw new Error("Add at least one question with a category before publishing.")
-      }
+      const problem = awardPublishProblem(questions ?? existing, started)
+      if (problem) throw new Error(problem)
       values.publishedAt = row.publishedAt ?? at
     }
     values.status = patch.status
@@ -1185,15 +1195,16 @@ export type ConfirmOutcome =
       gone: string[]
     }
   | { outcome: "closed"; awardTitle: string; awardSlug: string }
-  | { outcome: "already" }
-  | { outcome: "expired" }
+  /** The award the link belongs to, or null while it is not published. */
+  | { outcome: "already" | "expired"; award: { title: string; slug: string; open: boolean } | null }
   | { outcome: "unknown" }
 
 /**
  * The link in a ballot's email. It counts every pick on the ballot while
  * voting is open, except in a question this email has already voted in,
  * where the first confirmed vote stands. A ticked newsletter box adds the
- * contact now, never before.
+ * contact now, never before. The link's record stays after its first use, so a
+ * second click can say the vote is already counted.
  */
 export async function confirmBallot(
   token: string,
@@ -1206,18 +1217,18 @@ export async function confirmBallot(
     .where(eq(directoryAwardBallots.tokenHash, hashToken(token)))
     .limit(1)
   if (!ballot) return { outcome: "unknown" }
-  if (ballot.confirmedAt) return { outcome: "already" }
-  if (ballot.expiresAt <= at) return { outcome: "expired" }
 
   const [award] = await database
     .select()
     .from(directoryAwards)
     .where(and(publishedOnSite(ballot.workspaceId), eq(directoryAwards.id, ballot.awardId)))
     .limit(1)
+  const open = award ? awardStage(award, await siteTimeZone(ballot.workspaceId, database), at) === "open" : false
+  const named = award ? { title: award.title, slug: award.slug, open } : null
+  if (ballot.confirmedAt) return { outcome: "already", award: named }
+  if (award && !open) return { outcome: "closed", awardTitle: award.title, awardSlug: award.slug }
+  if (ballot.expiresAt <= at) return { outcome: "expired", award: named }
   if (!award) return { outcome: "unknown" }
-  if (awardStage(award, await siteTimeZone(ballot.workspaceId, database), at) !== "open") {
-    return { outcome: "closed", awardTitle: award.title, awardSlug: award.slug }
-  }
 
   const questions = await questionsOf(ballot.workspaceId, award.id, database)
   const byId = new Map(questions.map((question) => [question.id, question]))
@@ -1225,7 +1236,7 @@ export async function confirmBallot(
   const result = await database.transaction(async (tx) => {
     const [claimed] = await tx
       .update(directoryAwardBallots)
-      .set({ confirmedAt: at, tokenHash: null })
+      .set({ confirmedAt: at })
       .where(and(eq(directoryAwardBallots.id, ballot.id), isNull(directoryAwardBallots.confirmedAt)))
       .returning({ id: directoryAwardBallots.id })
     if (!claimed) return null
@@ -1259,7 +1270,7 @@ export async function confirmBallot(
     }
     return { counted, already, gone }
   })
-  if (!result) return { outcome: "already" }
+  if (!result) return { outcome: "already", award: named }
 
   if (ballot.newsletter) {
     await upsertWorkspaceContact(ballot.workspaceId, { email: ballot.email, source: AWARD_CONTACT_SOURCE }, database)

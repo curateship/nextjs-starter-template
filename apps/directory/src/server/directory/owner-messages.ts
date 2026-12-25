@@ -13,8 +13,8 @@ import {
   OWNER_MESSAGE_NEEDS_TEXT,
   OWNER_MESSAGE_VISITOR_BUSY,
   OWNER_MESSAGES_CLOSED,
+  isOneOwnerMessageEmail,
 } from "@/lib/directory/owner-message-sentences"
-import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import { now, uuid } from "@/server/auth/security"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { db, type CustomShellDb } from "@/server/db"
@@ -77,7 +77,7 @@ export function cleanOwnerMessageInput(
   const email = input.email.trim().toLowerCase().slice(0, 255)
   // One address and nothing else: it becomes the reply-to and the copy's
   // recipient, where a comma or a bracket could name a second person.
-  if (!looksLikeEmail(email) || /[,;<>"]/.test(email)) {
+  if (!isOneOwnerMessageEmail(email)) {
     throw new Error(OWNER_MESSAGE_BAD_EMAIL)
   }
 

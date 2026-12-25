@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils"
  * never saw it at all.
  */
 const SAVE_SHOWS_ON_HOVER =
-  "transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/card:opacity-100 [@media(hover:hover)]:group-hover/card:opacity-100"
+  "transition-opacity data-saved:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/card:opacity-100 [@media(hover:hover)]:group-hover/card:opacity-100"
 
 export function ListingGrid({
   listings,

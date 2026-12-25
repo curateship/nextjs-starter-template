@@ -364,9 +364,29 @@ of the site"). Filters turns bold while anything in it is on.
   on a screen with a mouse and is always there on a touch screen, an iPad
   included. Until 24 Nov 2026 it hid from 768px wide up, so an iPad, which is
   that wide with no hover, never showed it.
-- **The bookmark is named after its listing**, "Save Archeo", so a screen
-  reader going through the cards hears which one each is. Its menu calls a
-  list a "saved list", the word the Saved listings page uses.
+- **The bookmark shows what you saved.** It is an outline until the listing is
+  in one of your lists, and filled from then on. A filled one shows without
+  hovering. It changes as soon as a list is ticked, on every card for that
+  listing.
+  - **The page asks after it has drawn.** The page is kept ready-made for
+    everybody, so nobody's saves are ever part of it. Bookmarks that appear
+    together ask in one go, up to 50 at a time, and ones added later by paging
+    or a map's pin ask when they appear.
+  - **Somebody signed out** gets one short answer that never touches the
+    database, and those bookmarks ask nothing more. The sign-in cookie is
+    hidden from the page, so only the server can say. The menu at the top asks
+    the same thing for its account picture, but it is a shell file and keeps
+    the answer to itself.
+  - **A thin edge round the icon** keeps an outline in sight on a photo of its
+    own colour: dark round the white one on a photo, and the card's own colour
+    round the others.
+  - `src/lib/directory/saved-marks.ts` does the asking, for listings and
+    properties alike, and `savedAmong` in `src/server/directory/saves.ts`
+    answers with this account's saves on this site only.
+- **The bookmark is named after its listing**, "Save Archeo", and "Saved
+  Archeo" once it is saved, so a screen reader going through the cards hears
+  which one each is. Its menu calls a list a "saved list", the word the Saved
+  listings page uses.
 - **The photo is offered in three widths.** A phone downloads the 400-pixel
   copy rather than the full-size upload, through the same resizing route the
   media library uses.

@@ -36,11 +36,16 @@ import { customShellUsers } from "@/server/schema"
  * The listing always comes from the owner's approved claim, looked up by the
  * claim **and** the account, so an id from somebody else's claim is simply not
  * found. A deal can be changed or ended only by the account that sent it, and
- * only while that account still looks after the listing.
+ * only while that account still looks after the listing. What still waits can
+ * be withdrawn, and a deal that was not approved can be fixed and sent again,
+ * the same as a job (polish/21, Part 3).
  */
 
 /** How many deals and changes one owner may send in an hour. */
 export const OWNER_DEALS_PER_HOUR = 20
+
+const NOT_YOURS = "That deal is not one of yours."
+const DEALT_WITH = "Somebody has already dealt with this one."
 
 export type OwnerSendOutcome =
   | {
@@ -104,6 +109,24 @@ async function ownersDeal(
   if (!deal) return null
   const claim = await ownerClaim(userId, { listingId: deal.listingId }, database)
   return claim && claim.workspaceId === deal.workspaceId ? { deal, claim } : null
+}
+
+/** One deal this owner sent, as the row that asked for it, while they still look after its listing. */
+async function ownersRequest(userId: string, requestId: string, database: CustomShellDb) {
+  const [request] = await database
+    .select()
+    .from(promotionRequests)
+    .where(
+      and(
+        eq(promotionRequests.id, requestId),
+        eq(promotionRequests.ownerUserId, userId),
+        eq(promotionRequests.kind, "new")
+      )
+    )
+    .limit(1)
+  if (!request) return null
+  const claim = await ownerClaim(userId, { listingId: request.listingId }, database)
+  return claim && claim.workspaceId === request.workspaceId ? { request, claim } : null
 }
 
 /** The refusals every owner send shares: the switch, the words, the photo, the limit. */
@@ -238,7 +261,7 @@ export async function sendOwnerDealChange(
 ): Promise<OwnerSendOutcome> {
   const found = await ownersDeal(userId, promotionId, database)
   if (!found) {
-    return { outcome: "refused", problem: "That deal is not one of yours." }
+    return { outcome: "refused", problem: NOT_YOURS }
   }
   const { deal, claim } = found
   const clock = wallClockAt(await siteTimeZone(deal.workspaceId, database), at)
@@ -297,6 +320,85 @@ export async function sendOwnerDealChange(
 }
 
 /**
+ * "Fix": a deal that was not approved, sent again with new wording. The same
+ * request goes back in the queue with the old note cleared, so the admin and
+ * the owner each see one deal and not two. It counts as sent now, because the
+ * queue reads newest first.
+ */
+export async function sendOwnerDealAgain(
+  userId: string,
+  requestId: string,
+  input: DealContentInput,
+  database: CustomShellDb = db,
+  at: Date = new Date()
+): Promise<OwnerSendOutcome> {
+  const found = await ownersRequest(userId, requestId, database)
+  if (!found) return { outcome: "refused", problem: NOT_YOURS }
+  const { request, claim } = found
+  if (request.status !== "rejected") return { outcome: "refused", problem: DEALT_WITH }
+  const checked = await checkOwnerSend(
+    userId,
+    claim.workspaceId,
+    input,
+    { cover: "", membersOnly: false },
+    database,
+    at
+  )
+  if (!checked.ok) return { outcome: "refused", problem: checked.problem }
+
+  const sent = now()
+  const [row] = await database
+    .update(promotionRequests)
+    .set({
+      ...checked.content,
+      status: "pending",
+      reviewNote: "",
+      reviewedAt: null,
+      reviewedByUserId: null,
+      createdAt: sent,
+      updatedAt: sent,
+    })
+    // Still not approved in the same write, so two sends at once put it back once.
+    .where(and(eq(promotionRequests.id, request.id), eq(promotionRequests.status, "rejected")))
+    .returning({ id: promotionRequests.id })
+  return row
+    ? {
+        outcome: "sent",
+        workspaceId: claim.workspaceId,
+        listingTitle: claim.listingTitle,
+        title: checked.content.title,
+      }
+    : { outcome: "refused", problem: DEALT_WITH }
+}
+
+/**
+ * "Withdraw" and "Withdraw change": the owner takes back what still waits for
+ * the admin. A new deal that waits is deleted. A change that waits beside a
+ * live deal is deleted, and the deal stays as it was. Anything the admin has
+ * already answered is not touched, so an approval and a withdraw at the same
+ * moment never both happen.
+ */
+export async function withdrawOwnerDeal(
+  userId: string,
+  requestId: string,
+  database: CustomShellDb = db
+): Promise<{ withdrawn: true } | { withdrawn: false; problem: string }> {
+  const found = await ownersRequest(userId, requestId, database)
+  if (!found) return { withdrawn: false, problem: NOT_YOURS }
+  const { request } = found
+  const waiting = and(eq(promotionRequests.status, "pending"), eq(promotionRequests.ownerUserId, userId))
+  const deleted = await database
+    .delete(promotionRequests)
+    .where(
+      request.promotionId
+        ? and(eq(promotionRequests.promotionId, request.promotionId), eq(promotionRequests.kind, "change"), waiting)
+        : and(eq(promotionRequests.id, request.id), waiting)
+    )
+    .returning({ id: promotionRequests.id })
+  return deleted.length ? { withdrawn: true } : { withdrawn: false, problem: DEALT_WITH }
+}
+
+/**
  * "End now": the owner's deal is over from this moment, on every public page
  * at once, and a paid featured spot on it ends with it, with no refund. A
  * change still waiting has nothing left to change, so it is closed with a
@@ -308,7 +410,7 @@ export async function endOwnerDeal(
   database: CustomShellDb = db
 ): Promise<{ ended: true } | { ended: false; problem: string }> {
   const found = await ownersDeal(userId, promotionId, database)
-  if (!found) return { ended: false, problem: "That deal is not one of yours." }
+  if (!found) return { ended: false, problem: NOT_YOURS }
   const at = now()
   await database.transaction(async (tx) => {
     await tx
@@ -377,6 +479,8 @@ export type OwnerDeal = {
   endDate: string | null
   /** The admin's note on a deal that was not approved. */
   reviewNote: string
+  /** A deal that was not approved, as it was sent, so Fix opens filled in. Null on any other. */
+  sent: OwnerDealContent | null
   /** The deal approving it made, while it exists. */
   live: {
     id: string
@@ -528,6 +632,7 @@ export async function ownerDealsFor(
       startDate: deal?.startDate ?? row.startDate,
       endDate: deal ? deal.endDate : row.endDate,
       reviewNote: row.status === "rejected" ? row.reviewNote : "",
+      sent: row.status === "rejected" ? contentOf(row) : null,
       live:
         deal && times
           ? {
@@ -545,22 +650,7 @@ export async function ownerDealsFor(
                 change?.status === "rejected" ? change.reviewNote || "" : null,
               views: counts.get(deal.id)?.views ?? 0,
               codeTaps: shownCodeTaps(deal, counts.get(deal.id)?.codeTaps ?? 0),
-              content: {
-                title: deal.title,
-                description: deal.description,
-                coverImage: deal.coverImage,
-                startDate: deal.startDate,
-                endDate: deal.endDate,
-                code: deal.code,
-                smallPrint: deal.smallPrint,
-                dealType: deal.dealType ?? "",
-                amount: deal.amount,
-                headline: deal.headline,
-                times,
-                takesClaims: deal.takesClaims,
-                claimLimit: deal.claimLimit,
-                membersOnly: deal.membersOnly,
-              },
+              content: contentOf(deal),
             }
           : null,
     })

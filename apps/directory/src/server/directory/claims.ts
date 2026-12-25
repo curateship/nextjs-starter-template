@@ -336,7 +336,8 @@ export async function verifyClaim(
   | { outcome: "verified"; workspaceId: string; listingId: string }
   | { outcome: "expired" }
   | { outcome: "unknown" }
-  | { outcome: "already" }
+  /** `waiting` is whether it is still in the queue. */
+  | { outcome: "already"; waiting: boolean }
 > {
   const [row] = await database
     .select()
@@ -345,22 +346,24 @@ export async function verifyClaim(
     .limit(1)
 
   if (!row) return { outcome: "unknown" }
-  if (row.status !== "pending_verification") return { outcome: "already" }
+  if (row.status !== "pending_verification") return { outcome: "already", waiting: row.status === "pending_review" }
   if (!row.verifyExpiresAt || row.verifyExpiresAt <= now()) {
     return { outcome: "expired" }
   }
 
   const at = now()
-  await database
+  // Two clicks at the same moment: only one of them confirms it.
+  const [confirmed] = await database
     .update(directoryClaims)
     .set({
       status: "pending_review",
       verifiedAt: at,
-      verifyTokenHash: null,
       verifyExpiresAt: null,
       updatedAt: at,
     })
-    .where(eq(directoryClaims.id, row.id))
+    .where(and(eq(directoryClaims.id, row.id), eq(directoryClaims.status, "pending_verification")))
+    .returning({ id: directoryClaims.id })
+  if (!confirmed) return { outcome: "already", waiting: true }
 
   return {
     outcome: "verified",
@@ -594,6 +597,10 @@ export type OwnedListing = {
   badgesEnabled: boolean
   /** The change they have already asked for, if one is waiting. */
   pendingRequestId: string | null
+  /** What that change asks for, so the boxes open with it rather than without it. */
+  pendingChanges: OwnerChanges | null
+  /** The admin's note on their newest change when it was not made, "" with no note. Null otherwise. */
+  changeRefused: string | null
   /** Where it stands in its category this month, when it is in the top ten (`lib/directory/listing-rank.ts`). */
   rank: ListingRank | null
   /** Readers' choice votes it is on the ballot for now, and the badges it has won. */
@@ -657,22 +664,25 @@ export async function listingsOwnedBy(
 
   if (rows.length === 0) return []
 
-  const pending = await database
-    .select({
+  // The newest change per claim decides what the card says: still waiting, or
+  // not made and why. Only these claims', so never another owner's request.
+  const newest = await database
+    .selectDistinctOn([directoryOwnerEditRequests.claimId], {
       id: directoryOwnerEditRequests.id,
       claimId: directoryOwnerEditRequests.claimId,
+      status: directoryOwnerEditRequests.status,
+      changes: directoryOwnerEditRequests.changes,
+      reviewNote: directoryOwnerEditRequests.reviewNote,
     })
     .from(directoryOwnerEditRequests)
     .where(
-      and(
-        eq(directoryOwnerEditRequests.status, "pending"),
-        inArray(
-          directoryOwnerEditRequests.claimId,
-          rows.map((row) => row.claimId)
-        )
+      inArray(
+        directoryOwnerEditRequests.claimId,
+        rows.map((row) => row.claimId)
       )
     )
-  const waiting = new Map(pending.map((row) => [row.claimId, row.id]))
+    .orderBy(directoryOwnerEditRequests.claimId, desc(directoryOwnerEditRequests.createdAt))
+  const newestChange = new Map(newest.map((row) => [row.claimId, row]))
   // The owner's own monthly spots still running, for the Cancel renewal line.
   // Only the person paying sees it, so another owner of the same listing is
   // never offered a button for somebody else's card.
@@ -727,30 +737,47 @@ export async function listingsOwnedBy(
     database
   )
 
-  return rows.map((row, index) => ({
-    claimId: row.claimId,
-    listingId: row.listing.id,
-    title: row.listing.title,
-    slug: row.listing.slug,
-    metaDescription: row.listing.metaDescription,
-    featuredImage: row.listing.featuredImage,
-    status: row.listing.status,
-    featured: {
-      active: row.featuredEndsAt !== null,
-      endsAt: row.featuredEndsAt,
-      monthly: monthly.get(row.listing.id) ?? null,
-    },
-    contactLinks: cleanContactLinks(row.listing.contactLinks),
-    body: cleanWrittenPageBody(row.listing.body),
-    hours: cleanListingHours(row.listing.hours),
-    siteName: row.siteName,
-    siteId: row.listing.workspaceId,
-    siteUrl: siteUrlOf(row),
-    badgesEnabled: row.badgesEnabled ?? false,
-    pendingRequestId: waiting.get(row.claimId) ?? null,
-    rank: ranks[index] ?? null,
-    awards: awards.get(row.listing.id) ?? { open: [], badges: [] },
-  }))
+  return rows.map((row, index) => {
+    const change = newestChange.get(row.claimId)
+    return {
+      claimId: row.claimId,
+      listingId: row.listing.id,
+      title: row.listing.title,
+      slug: row.listing.slug,
+      metaDescription: row.listing.metaDescription,
+      featuredImage: row.listing.featuredImage,
+      status: row.listing.status,
+      featured: {
+        active: row.featuredEndsAt !== null,
+        endsAt: row.featuredEndsAt,
+        monthly: monthly.get(row.listing.id) ?? null,
+      },
+      contactLinks: cleanContactLinks(row.listing.contactLinks),
+      body: cleanWrittenPageBody(row.listing.body),
+      hours: cleanListingHours(row.listing.hours),
+      siteName: row.siteName,
+      siteId: row.listing.workspaceId,
+      siteUrl: siteUrlOf(row),
+      badgesEnabled: row.badgesEnabled ?? false,
+      pendingRequestId: change?.status === "pending" ? change.id : null,
+      pendingChanges: change?.status === "pending" ? readChanges(change.changes) : null,
+      changeRefused: change?.status === "rejected" ? change.reviewNote : null,
+      rank: ranks[index] ?? null,
+      awards: awards.get(row.listing.id) ?? { open: [], badges: [] },
+    }
+  })
+}
+
+/**
+ * A stored change read back for its owner's boxes. The trees go through their
+ * cleaners again because the database hands their keys back in an order of
+ * its own, and the card compares them with the listing's as text.
+ */
+function readChanges(stored: unknown): OwnerChanges {
+  const changes = { ...(stored as OwnerChanges | null) }
+  if (changes.contactLinks) changes.contactLinks = cleanContactLinks(changes.contactLinks)
+  if (changes.hours) changes.hours = cleanListingHours(changes.hours)
+  return changes
 }
 
 /**
@@ -873,6 +900,37 @@ export async function requestOwnerEdit(
     listingTitle: claim.listingTitle,
     workspaceId: claim.claim.workspaceId,
   }
+}
+
+/**
+ * "Withdraw change": the owner takes back what still waits for the admin, and
+ * the listing stays as it is. The delete itself checks that the change still
+ * waits and that this account still looks after the listing, so an approval
+ * and a withdraw at the same moment never both happen, and the id of
+ * somebody else's change deletes nothing.
+ */
+export async function withdrawOwnerEdit(
+  userId: string,
+  requestId: string,
+  database: CustomShellDb = db
+): Promise<{ withdrawn: true } | { withdrawn: false; problem: string }> {
+  const deleted = await database
+    .delete(directoryOwnerEditRequests)
+    .where(
+      and(
+        eq(directoryOwnerEditRequests.id, requestId),
+        eq(directoryOwnerEditRequests.status, "pending"),
+        inArray(
+          directoryOwnerEditRequests.claimId,
+          database
+            .select({ id: directoryClaims.id })
+            .from(directoryClaims)
+            .where(and(eq(directoryClaims.userId, userId), eq(directoryClaims.status, "approved")))
+        )
+      )
+    )
+    .returning({ id: directoryOwnerEditRequests.id })
+  return deleted.length ? { withdrawn: true } : { withdrawn: false, problem: "That change is not waiting any more." }
 }
 
 export type EditRequestSummary = {
@@ -1004,7 +1062,7 @@ export async function reviewEditRequest(
   const at = now()
 
   if (input.decision === "reject") {
-    await database
+    const [updated] = await database
       .update(directoryOwnerEditRequests)
       .set({
         status: "rejected",
@@ -1013,7 +1071,15 @@ export async function reviewEditRequest(
         reviewNote: (input.note ?? "").trim().slice(0, 500),
         updatedAt: at,
       })
-      .where(eq(directoryOwnerEditRequests.id, found.request.id))
+      .where(
+        and(
+          eq(directoryOwnerEditRequests.id, found.request.id),
+          eq(directoryOwnerEditRequests.status, "pending")
+        )
+      )
+      .returning({ id: directoryOwnerEditRequests.id })
+    // Withdrawn by its owner since it was read, so nobody is emailed about it.
+    if (!updated) throw new Error("Somebody has already dealt with this one.")
 
     return {
       listingId: found.request.listingId,

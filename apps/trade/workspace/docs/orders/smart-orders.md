@@ -323,6 +323,14 @@ header says "DCA ladder" and the free cash, never the wallet's name. The
 button says "Place 4 longs": the ladder's entries are longs, the way a short
 grid's entries are shorts.
 
+**Every handle a mouse can drag also takes the up and down arrow keys.** That is
+each rung, the deepest rung's spread handle, the stop, every exit and the
+summary's grip. One arrow moves the line 8 pixels, the same step a grid takes,
+and goes through the same checks as a drag. A handle the keyboard is on has a
+ring around it. A placed ladder sends one move at a time, so a held key waits
+for the exchange to answer before it can move the ladder again. The arrows do
+nothing while a paint tool is held, or on a chart that only shows the ladder.
+
 The one place a resting rung still exists is inside a backtest. The replay's own
 book models a watched level as an order the bar's wick fills, so crash-day
 results stay comparable with everything measured before. On a real book there
@@ -465,12 +473,12 @@ cycling after a sale is future work.
 Extra gap moves the complete exit shape farther above the buys. A zero gap is
 the direct mirror. The percentage steps between exits still come from the buy
 steps, so changing the gap never stretches one exit away from the others.
-Dragging any exit line changes this same value and moves all exit lines
-together. If a funded live exit is resting, the app cancels it before saving
-the new gap and placing its replacement. A refused cancellation leaves that
-sell and the saved gap alone. If another sell in the same change was already
-cancelled, the app records the missing order and the next engine pass restores
-it at the old gap.
+Dragging any exit line, or moving it with the arrow keys, changes this same
+value and moves all exit lines together. If a funded live exit is resting, the
+app cancels it before saving the new gap and placing its replacement. A refused
+cancellation leaves that sell and the saved gap alone. If another sell in the
+same change was already cancelled, the app records the missing order and the
+next engine pass restores it at the old gap.
 
 A backtest places these exit sells after the bar that filled the buys. A bounce
 inside that same bar therefore cannot fill the mirrored exit until a later bar,

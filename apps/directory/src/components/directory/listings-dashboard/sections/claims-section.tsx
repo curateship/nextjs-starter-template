@@ -8,7 +8,7 @@ import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
-import { QueueStatusFilter, useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
+import { QueueStatusFilter, useAskFirst, useKeptNotes, WaitedChip, type AnswerProps } from "@/components/directory/listings-dashboard/queue-parts"
 import { ListPager, NO_MATCH_LINE, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
@@ -59,6 +59,7 @@ export function ClaimsSection({ data, search, frame, onChanged }: SectionProps<C
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [rejecting, setRejecting] = React.useState<Claim[] | null>(null)
+  const notes = useKeptNotes()
   const [run, busy] = useAsyncAction(getClaimErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -208,7 +209,15 @@ export function ClaimsSection({ data, search, frame, onChanged }: SectionProps<C
       label: "Claim",
       showLabel: "Show the claim",
       content: openRow ? (
-        <ClaimRecord key={openRow.id} claim={openRow} onDecided={() => void onChanged()} />
+        <ClaimRecord
+          key={openRow.id}
+          claim={openRow}
+          {...notes.noteFor(openRow.id)}
+          onDecided={() => {
+            notes.drop([openRow.id])
+            void onChanged()
+          }}
+        />
       ) : (
         <EmptyRecord
           title="Claim"
@@ -254,6 +263,8 @@ export function ClaimsSection({ data, search, frame, onChanged }: SectionProps<C
             }
             setRejecting(null)
             selection.setSelected(new Set(refused.map(({ row }) => row.id)))
+            // The kept ones keep their note too.
+            notes.drop(rejecting.filter((asked) => !refused.some(({ row }) => row.id === asked.id)).map((asked) => asked.id))
             await onChanged()
             const problem = batchOutcome({ asked: rejecting, refused, verb: "rejected", nameOf: (row) => row.listingTitle })
             if (problem) throw problem
@@ -270,9 +281,8 @@ export function ClaimsSection({ data, search, frame, onChanged }: SectionProps<C
  * the fastest way to a yes; a mismatch is stated as a fact, not a warning,
  * since plenty of real owners use a Gmail address.
  */
-function ClaimRecord({ claim, onDecided }: { claim: Claim; onDecided: () => void }) {
+function ClaimRecord({ claim, note, setNote, onDecided }: { claim: Claim } & AnswerProps) {
   const navigate = useNavigate()
-  const [note, setNote] = React.useState("")
   const [run, busy] = useAsyncAction(getClaimErrorMessage)
   const decided = claim.status !== "pending_review"
   const decide = (decision: "approve" | "reject") =>

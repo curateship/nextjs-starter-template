@@ -70,6 +70,30 @@ export function QueueStatusFilter({
 }
 
 /**
+ * The notes back being written, kept by request for as long as the list is
+ * open (polish/21, Part 13). The right panel starts afresh for each row, and
+ * a half-written note used to go with it. Kept by the request's own id, so a
+ * note never shows on another person's, and dropped once that request is
+ * answered.
+ */
+export function useKeptNotes() {
+  const [notes, setNotes] = React.useState<ReadonlyMap<string, string>>(() => new Map())
+  return {
+    /** One request's note and how to change it, for its record on the right. */
+    noteFor: (id: string) => ({
+      note: notes.get(id) ?? "",
+      setNote: (note: string) => setNotes((was) => new Map(was).set(id, note)),
+    }),
+    drop: (ids: string[]) => setNotes((was) => new Map([...was].filter(([id]) => !ids.includes(id)))),
+  }
+}
+
+type KeptNote = ReturnType<ReturnType<typeof useKeptNotes>["noteFor"]>
+
+/** What a queue's record takes: its request's kept note, and what to do once it is answered. */
+export type AnswerProps = KeptNote & { onDecided: () => void }
+
+/**
  * A single Reject, Turn down or Dismiss on a record asks first, the way the
  * same action on ticked rows always did. Each one sends an email or closes
  * something for good, and a press on the wrong record used to go straight

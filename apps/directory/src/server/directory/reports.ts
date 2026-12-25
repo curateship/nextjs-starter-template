@@ -12,7 +12,6 @@ import {
 
 import { LISTING_REPORT_NOTE_MAX } from "@/lib/directory/field-lengths"
 import { LISTING_PAGE_STATUSES } from "@/lib/directory/listing-status"
-import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import {
   EVENT_REPORT_REASONS,
   JOB_REPORT_REASONS,
@@ -22,6 +21,7 @@ import {
   type ReportKind,
   type ReportReason,
   type ListingReportStatus,
+  reportProblems,
 } from "@/lib/directory/report-reasons"
 import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { now, uuid } from "@/server/auth/security"
@@ -150,18 +150,11 @@ export function cleanReportInput(input: ReportInput): {
   // The same number the counter beside the box shows, read from the one file
   // that holds it. A literal here is how the two quietly start disagreeing.
   const note = (input.note ?? "").trim().slice(0, LISTING_REPORT_NOTE_MAX)
-  // "Something else" with nothing else said gives the admin nothing to act on,
-  // so it is refused at the door rather than filed and puzzled over later.
-  if (reason === "other" && !note) {
-    throw new Error("Tell us in a line or two what is wrong.")
-  }
-
   const email = (input.reporterEmail ?? "").trim().toLowerCase().slice(0, 255)
-  // Optional, but a typed address that is not an address is worth saying so
-  // about — it is the only way the admin could have come back to them.
-  if (email && !looksLikeEmail(email)) {
-    throw new Error("That does not look like an email address.")
-  }
+  // The same check the window runs, for a report that never came from it.
+  const problems = reportProblems({ reason, note, email })
+  const problem = problems.note ?? problems.email
+  if (problem) throw new Error(problem)
 
   return { reason: reason as ReportReason, note, email }
 }

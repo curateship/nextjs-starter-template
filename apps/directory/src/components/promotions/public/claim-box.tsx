@@ -2,6 +2,8 @@ import * as React from "react"
 import { Link, useRouter } from "@tanstack/react-router"
 import { Loader2Icon } from "lucide-react"
 
+import { FieldProblem } from "@/components/directory/public/field-problem"
+import { CopyCodeButton } from "@/components/promotions/public/copy-code-button"
 import { JoinToUnlock } from "@/components/promotions/public/members-only"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -12,14 +14,14 @@ import {
   type ClaimAnswer,
 } from "@/lib/api/promotions/claims"
 import type { ClaimBox as ClaimBoxState } from "@/lib/api/promotions/public"
-import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import { focusRing } from "@/lib/layout/focus-ring"
 import {
   SIGN_UP_EMAIL_MAX,
   SIGN_UP_NAME_MAX,
   SIGN_UP_TRAP,
-  signUpProblem,
+  signUpProblems,
 } from "@/lib/events/sign-up-fields"
+import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { claimsLeftText } from "@/lib/promotions/claim-fields"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
@@ -46,19 +48,20 @@ export function ClaimBox({
   const [name, setName] = React.useState("")
   const [email, setEmail] = React.useState("")
   const [trap, setTrap] = React.useState("")
-  const [touched, setTouched] = React.useState({ name: false, email: false })
+  const boxes = useLeftBoxes<"name" | "email">()
   const [sending, setSending] = React.useState(false)
   const [done, setDone] = React.useState<Extract<ClaimAnswer, { done: true }> | null>(null)
 
-  const nameWrong = touched.name && !name.trim()
-  const emailWrong = touched.email && !looksLikeEmail(email)
+  const wrong = signUpProblems({ name, email })
+  const problems = boxes.shown(wrong)
 
   async function send() {
     dismissErrorToast()
-    setTouched({ name: true, email: true })
-    const problem = signUpProblem({ name, email })
-    if (problem) {
-      showErrorToast(problem)
+    boxes.checkAll()
+    // The reason is under the box, so the cursor goes there rather than a toast.
+    const first = Object.keys(wrong)[0]
+    if (first) {
+      document.getElementById(`deal-claim-${first}`)?.focus()
       return
     }
     setSending(true)
@@ -109,11 +112,15 @@ export function ClaimBox({
 
       {done?.code ? (
         <div className="grid w-fit max-w-full gap-2">
-          <div className="grid gap-1 rounded-md border px-4 py-3">
-            <span className="text-xs text-muted-foreground">Your code</span>
-            <span className="font-mono text-lg font-semibold break-all select-all">
-              {done.code}
-            </span>
+          {/* The same box Show code draws, with the same Copy button. */}
+          <div className="flex flex-wrap items-center gap-3 rounded-md border px-4 py-3">
+            <div className="grid min-w-0 gap-1">
+              <span className="text-xs text-muted-foreground">Your code</span>
+              <span className="font-mono text-lg font-semibold break-all select-all">
+                {done.code}
+              </span>
+            </div>
+            <CopyCodeButton code={done.code} />
           </div>
           {/* The same page the email links to: the code with a QR for the
               counter to scan. The link holds the code and nothing else. */}
@@ -156,7 +163,7 @@ export function ClaimBox({
               onChange={(event) => setTrap(event.target.value)}
             />
           </div>
-          <div className="grid gap-2">
+          <div className="relative grid gap-2">
             <FieldLabel htmlFor="deal-claim-name">Name</FieldLabel>
             <Input
               id="deal-claim-name"
@@ -164,12 +171,14 @@ export function ClaimBox({
               maxLength={SIGN_UP_NAME_MAX}
               value={name}
               disabled={sending}
-              aria-invalid={nameWrong}
-              onBlur={() => setTouched((was) => ({ ...was, name: true }))}
+              aria-invalid={Boolean(problems.name)}
+              aria-describedby={problems.name ? "deal-claim-name-problem" : undefined}
+              onBlur={() => boxes.leave("name")}
               onChange={(event) => setName(event.target.value)}
             />
+            <FieldProblem id="deal-claim-name" problem={problems.name ?? null} />
           </div>
-          <div className="grid gap-2">
+          <div className="relative grid gap-2">
             <FieldLabel htmlFor="deal-claim-email">Email</FieldLabel>
             <Input
               id="deal-claim-email"
@@ -178,10 +187,12 @@ export function ClaimBox({
               maxLength={SIGN_UP_EMAIL_MAX}
               value={email}
               disabled={sending}
-              aria-invalid={emailWrong}
-              onBlur={() => setTouched((was) => ({ ...was, email: true }))}
+              aria-invalid={Boolean(problems.email)}
+              aria-describedby={problems.email ? "deal-claim-email-problem" : undefined}
+              onBlur={() => boxes.leave("email")}
               onChange={(event) => setEmail(event.target.value)}
             />
+            <FieldProblem id="deal-claim-email" problem={problems.email ?? null} />
           </div>
           <Button type="submit" disabled={sending} className="w-fit">
             {sending ? <Loader2Icon className="size-4 animate-spin" /> : null}

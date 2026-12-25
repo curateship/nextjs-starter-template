@@ -12,7 +12,7 @@ import {
   retainMarketHistory,
   startLiveMarketData,
 } from "@/lib/trade/live-market"
-import type { ExplorerPrefs } from "@/lib/trade/market-explorer"
+import { withoutSearch, type ExplorerPrefs } from "@/lib/trade/market-explorer"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 export function useExplorerVenues(
@@ -158,10 +158,14 @@ export function useExplorerLive(
   return catalogs
 }
 
+/**
+ * The account's Markets settings. `prefs.current.search` is what is in the
+ * search box right now. It starts empty and is never saved.
+ */
 export function useExplorerPrefs(initial: ExplorerPrefs, trackVisit = false) {
   const [openedAt] = React.useState(() => Date.now())
-  const [prefs, setPrefs] = React.useState(initial)
-  const saved = React.useRef(initial)
+  const [prefs, setPrefs] = React.useState(() => withoutSearch(initial))
+  const saved = React.useRef(prefs)
   const queue = React.useRef(Promise.resolve())
   const revision = React.useRef(0)
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -169,7 +173,7 @@ export function useExplorerPrefs(initial: ExplorerPrefs, trackVisit = false) {
     if (!trackVisit) return
     queue.current = queue.current.then(async () => {
       try {
-        const next = { ...initial, lastVisit: openedAt }
+        const next = { ...withoutSearch(initial), lastVisit: openedAt }
         await saveMarketExplorer(next)
         saved.current = next
       } catch {
@@ -179,9 +183,16 @@ export function useExplorerPrefs(initial: ExplorerPrefs, trackVisit = false) {
       }
     })
   }, [initial, openedAt, trackVisit])
-  function change(next: ExplorerPrefs) {
-    if (trackVisit) next = { ...next, lastVisit: openedAt }
-    setPrefs(next)
+  function keepSearch(kept: ExplorerPrefs, search: string) {
+    return { ...kept, current: { ...kept.current, search } }
+  }
+  function setSearch(search: string) {
+    setPrefs((current) => keepSearch(current, search))
+  }
+  function change(changed: ExplorerPrefs) {
+    const next = withoutSearch(changed)
+    if (trackVisit) next.lastVisit = openedAt
+    setPrefs(keepSearch(next, changed.current.search))
     const currentRevision = ++revision.current
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => {
@@ -191,7 +202,9 @@ export function useExplorerPrefs(initial: ExplorerPrefs, trackVisit = false) {
           saved.current = next
         } catch {
           if (revision.current === currentRevision) {
-            setPrefs(saved.current)
+            setPrefs((current) =>
+              keepSearch(saved.current, current.current.search)
+            )
             showErrorToast(
               "Your Markets view could not be saved. The last saved view has been restored."
             )
@@ -205,7 +218,7 @@ export function useExplorerPrefs(initial: ExplorerPrefs, trackVisit = false) {
     }, 400)
   }
   // A pending save is allowed to finish when the chart opens from a row.
-  return { prefs, change }
+  return { prefs, change, setSearch }
 }
 
 export function useExplorerClock() {

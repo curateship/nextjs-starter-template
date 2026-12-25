@@ -2,6 +2,7 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { AtSignIcon, HomeIcon, MailIcon, SendIcon, StoreIcon } from "lucide-react"
 
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
@@ -18,8 +19,8 @@ import { TableCell } from "@/components/ui/table"
 import { getListingsDashboardErrorMessage, loadListingSends } from "@/lib/api/directory/listings-dashboard"
 import { getOutreachErrorMessage, sendOutreach, type loadOutreach, type OutreachKind } from "@/lib/api/directory/outreach"
 import { formatDate } from "@/lib/format/format-time"
-import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
@@ -40,9 +41,13 @@ function readyFor(row: Row, kind: OutreachKind) {
   return kind === "claim" ? row.status === "ready" : row.property !== null && row.property.sendStatus === null
 }
 
-const KIND_WORDS: Record<OutreachKind, { one: string; ask: string }> = {
-  claim: { one: "Send invitation", ask: "asking them to claim their listing" },
-  property: { one: "Invite to post properties", ask: "asking them to claim their listing and post their properties" },
+const KIND_WORDS: Record<OutreachKind, { one: string; title: (name: string) => string; ask: string }> = {
+  claim: { one: "Send invitation", title: (name) => `Invite ${name}?`, ask: "asking them to claim their listing" },
+  property: {
+    one: "Invite to post properties",
+    title: (name) => `Invite ${name} to post properties?`,
+    ask: "asking them to claim their listing and post their properties",
+  },
 }
 
 function stateOf(row: Row) {
@@ -63,8 +68,8 @@ function stateOf(row: Row) {
  *   away from unaware.
  * - **Sending more than 50:** split into groups of 50 by itself (Tyler's
  *   polish pick, 18 Nov 2026: "Sending to more than 50 owners splits into
- *   groups of 50 by itself instead of greying out Send"), with the count of
- *   how far it got.
+ *   groups of 50 by itself instead of greying out Send"). The window that
+ *   asked stays up and shows how far it has got.
  * - **Right:** the listing's owner email, its last invitation and every
  *   one sent, and Send invitation in the footer (Tyler's polish pick: "An
  *   Outreach row opens the listing on the right").
@@ -83,7 +88,9 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [sending, setSending] = React.useState<{ ids: string[]; kind: OutreachKind } | null>(null)
-  const [progress, setProgress] = React.useState<string | null>(null)
+  // Held through the window's closing fade, so its title never empties.
+  const asked = useLastValue(sending)
+  const [progress, setProgress] = React.useState("")
   const [run, busy] = useAsyncAction(getOutreachErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
   const ready = rows.filter((row) => readyFor(row, "claim") || readyFor(row, "property")).map((row) => row.id)
@@ -111,7 +118,7 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
       try {
         for (let start = 0; start < list.length; start += SEND_GROUP) {
           const group = list.slice(start, start + SEND_GROUP)
-          setProgress(list.length > SEND_GROUP ? `Sending ${Math.min(start + group.length, list.length)} of ${list.length}` : "Sending")
+          setProgress(`Sending ${start + group.length} of ${list.length}`)
           await sendOutreach(group, kind)
           sent += group.length
         }
@@ -121,7 +128,7 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
         }
         throw error
       } finally {
-        setProgress(null)
+        setProgress("")
         setSending(null)
         // The ones not sent stay ticked, with any ticked for the other kind only.
         const done = new Set(list.slice(0, sent))
@@ -147,44 +154,38 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
         end={<PanelReopenButton side="right" label="Show the listing" />}
         selected={
           massSelect && ticked.length ? (
-            progress ? (
-              <span className="text-sm text-muted-foreground" role="status">
-                {progress}
-              </span>
-            ) : (
-              <SelectedMenu
-                count={ticked.length}
-                busy={busy}
-                onClear={selection.clear}
-                pages={{}}
-                main={(menu) => (
-                  <>
-                    {tickedFor("claim").length ? (
-                      <SelectedMenuRow
-                        onClick={() => {
-                          menu.close()
-                          setSending({ ids: tickedFor("claim"), kind: "claim" })
-                        }}
-                      >
-                        <MailIcon className="size-4" />
-                        Send invitations
-                      </SelectedMenuRow>
-                    ) : null}
-                    {tickedFor("property").length ? (
-                      <SelectedMenuRow
-                        onClick={() => {
-                          menu.close()
-                          setSending({ ids: tickedFor("property"), kind: "property" })
-                        }}
-                      >
-                        <HomeIcon className="size-4" />
-                        Invite to post properties
-                      </SelectedMenuRow>
-                    ) : null}
-                  </>
-                )}
-              />
-            )
+            <SelectedMenu
+              count={ticked.length}
+              busy={busy}
+              onClear={selection.clear}
+              pages={{}}
+              main={(menu) => (
+                <>
+                  {tickedFor("claim").length ? (
+                    <SelectedMenuRow
+                      onClick={() => {
+                        menu.close()
+                        setSending({ ids: tickedFor("claim"), kind: "claim" })
+                      }}
+                    >
+                      <MailIcon className="size-4" />
+                      Send invitations
+                    </SelectedMenuRow>
+                  ) : null}
+                  {tickedFor("property").length ? (
+                    <SelectedMenuRow
+                      onClick={() => {
+                        menu.close()
+                        setSending({ ids: tickedFor("property"), kind: "property" })
+                      }}
+                    >
+                      <HomeIcon className="size-4" />
+                      Invite to post properties
+                    </SelectedMenuRow>
+                  ) : null}
+                </>
+              )}
+            />
           ) : null
         }
         menuLabel="More for outreach"
@@ -260,6 +261,10 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
     </div>
   )
 
+  const oneRow = asked?.ids.length === 1 ? seen.get(asked.ids[0]!) : undefined
+  /** The listing the window asks about, when it asks about one. */
+  const one = asked && oneRow ? { row: oneRow, kind: asked.kind } : null
+
   return frame({
     ids,
     showMiddleFor: `${q}|${data.page}`,
@@ -290,21 +295,36 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
         onOpenChange={(open) => {
           if (!open && !busy) setSending(null)
         }}
-        title={sending && sending.ids.length > 1 ? `Send ${sending.ids.length} invitations?` : "Send this invitation?"}
-        description={
-          sending
-            ? sending.ids.length > SEND_GROUP
-              ? `Each owner gets one email ${KIND_WORDS[sending.kind].ask}. ${sending.ids.length} go out in groups of ${SEND_GROUP}, one after the other.`
-              : `Each owner gets one email ${KIND_WORDS[sending.kind].ask}, so ${sending.ids.length} ${plural(sending.ids.length, "email goes", "emails go")} out.`
-            : null
+        title={
+          one ? <WrappedTitle>{KIND_WORDS[one.kind].title(one.row.title)}</WrappedTitle> : `Send ${asked?.ids.length ?? 0} invitations?`
         }
-        confirmLabel={sending && sending.ids.length > 1 ? `Send ${sending.ids.length}` : "Send invitation"}
+        description={
+          one ? (
+            <span className="wrap-anywhere">
+              {one.row.email} gets one email, {KIND_WORDS[one.kind].ask}. It can't be taken back.
+            </span>
+          ) : asked ? (
+            asked.ids.length > SEND_GROUP ? (
+              `Each owner gets one email ${KIND_WORDS[asked.kind].ask}. ${asked.ids.length} go out in groups of ${SEND_GROUP}, one after the other, and can't be taken back.`
+            ) : (
+              `Each owner gets one email ${KIND_WORDS[asked.kind].ask}, so ${asked.ids.length} emails go out. They can't be taken back.`
+            )
+          ) : null
+        }
+        confirmLabel={one ? "Send invitation" : `Send ${asked?.ids.length ?? 0}`}
         destructive={false}
         loading={busy}
         onConfirm={() => {
           if (sending) send(sending.ids, sending.kind)
         }}
-      />
+      >
+        {/* Its line is there before the send starts, so the window never grows under the buttons. */}
+        {asked && asked.ids.length > SEND_GROUP ? (
+          <p role="status" className="min-h-5 text-sm font-medium tabular-nums">
+            {progress}
+          </p>
+        ) : null}
+      </ConfirmDialog>
     ),
   })
 }

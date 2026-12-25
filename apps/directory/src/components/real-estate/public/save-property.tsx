@@ -37,6 +37,7 @@ export function SaveProperty({
 }) {
   return (
     <SaveMenu
+      id={propertyId}
       title={title}
       words={words}
       overlay={overlay}

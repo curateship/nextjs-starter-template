@@ -22,7 +22,9 @@ widgets, Sign-ups, Featured events", besides Events itself):
 
 - **Overview:** widgets, no right panel. Coming up this week, Sign-ups this
   week and Waiting suggestions on top; Most viewed in 30 days and Filling up
-  under them. Its pill counts the widgets shown. A Most viewed row opens its
+  under them. Each big number opens its list: Events on Upcoming, Sign-ups and
+  Event suggestions. The first two open the whole list, because neither can be
+  narrowed to a week. The pill counts the widgets shown. A Most viewed row opens its
   event on the tab that lists it, so a past event opens under Past and a
   draft under Draft.
 - **Events:** every event, a repeating one once, behind Upcoming, Past and

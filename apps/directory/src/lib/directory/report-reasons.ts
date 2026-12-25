@@ -1,3 +1,5 @@
+import { looksLikeEmail } from "@/lib/directory/submission-fields"
+
 /**
  * What a visitor can say is wrong with a listing or an event, and what a
  * report's status is called.
@@ -141,6 +143,18 @@ export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
   ...PROMOTION_REPORT_REASON_LABELS,
   ...JOB_REPORT_REASON_LABELS,
   ...PROPERTY_REPORT_REASON_LABELS,
+}
+
+/**
+ * What is wrong with each box of a report, checked by the window and by the
+ * server. "Something else" with nothing said gives the admin nothing to act
+ * on, and an email is optional but has to be one.
+ */
+export function reportProblems(input: { reason: string; note: string; email: string }): { note?: string; email?: string } {
+  const problems: { note?: string; email?: string } = {}
+  if (input.reason === "other" && !input.note.trim()) problems.note = "Tell us in a line or two what is wrong."
+  if (input.email.trim() && !looksLikeEmail(input.email)) problems.email = "That does not look like an email address."
+  return problems
 }
 
 export const LISTING_REPORT_STATUSES = ["open", "fixed", "dismissed"] as const

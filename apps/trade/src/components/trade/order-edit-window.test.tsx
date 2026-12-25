@@ -270,3 +270,84 @@ describe("the order settings exit", () => {
     ).toBe("true")
   })
 })
+
+const note = (id: string) => {
+  const input = document.querySelector<HTMLInputElement>(id)!
+  return document.getElementById(input.getAttribute("aria-describedby")!)!
+    .textContent
+}
+
+describe("why the order settings will not save", () => {
+  it("says what is wrong under the stop as it is typed, and nothing when it is empty", async () => {
+    await open(order)
+    expect(note("#order-stop")).toBe("No stop set.")
+    await type("#order-stop", "150")
+    expect(note("#order-stop")).toBe(
+      "Stop loss is how far the price moves against you, in percent. Leave the box empty for no stop loss."
+    )
+    await type("#order-stop", "")
+    expect(note("#order-stop")).toBe("No stop set.")
+  })
+
+  it.each([
+    ["buy", "above", "95"],
+    ["sell", "below", "105"],
+  ] as const)(
+    "says which side of a %s order its exit goes",
+    async (side, word, price) => {
+      await open({ ...order, side })
+      await type("#order-target", "-5")
+      expect(note("#order-target")).toBe(
+        "Exit is how far the price moves your way, in percent. Leave the box empty for no exit."
+      )
+      await pickExitUnit("Price")
+      expect(note("#order-target")).toBe("No exit set.")
+      await type("#order-target", price)
+      expect(note("#order-target")).toContain(
+        `Exit price has to be ${word} the order at`
+      )
+    }
+  )
+})
+
+describe("saving the order settings from the keyboard", () => {
+  // jsdom does not turn Enter into a submit, so this sends the submit itself.
+  const enter = () =>
+    act(async () =>
+      document
+        .querySelector<HTMLInputElement>("#order-size")!
+        .form!.requestSubmit()
+    )
+
+  it("saves like the button, refuses a wrong number, and sends nothing while one is saving", async () => {
+    const onSave = await open(order)
+    await type("#order-size", "")
+    await enter()
+    expect(onSave).not.toHaveBeenCalled()
+
+    await type("#order-size", "2")
+    await enter()
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(
+      "paper-1",
+      "watch-1",
+      expect.objectContaining({ sz: 2 })
+    )
+
+    await act(async () =>
+      root.render(
+        <TooltipProvider>
+          <OrderEditWindow
+            order={order}
+            wallet="Practice"
+            wide
+            busy
+            onSave={onSave}
+            onClose={() => {}}
+          />
+        </TooltipProvider>
+      )
+    )
+    await enter()
+    expect(onSave).toHaveBeenCalledOnce()
+  })
+})
