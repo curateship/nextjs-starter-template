@@ -28,14 +28,14 @@ import {
   setDailyNewVideos,
   type NewVideo,
   type NewVideosPage,
-  type NewVideosState,
 } from "@/server/content-app/channel-tracker/new-videos"
-import { NEW_VIDEOS_MOST } from "@/lib/content-app/channel-tracker/new-videos"
+import { DAILY_TIME } from "@/lib/content-app/channel-tracker/daily-time"
+import { NEW_VIDEOS_MOST, type DailyTime, type ProjectReadsState } from "@/lib/content-app/channel-tracker/new-videos"
 import { VIRAL_PROJECT_NOTES_MAX } from "@/lib/viral/viral"
 import { adminGet, adminPost } from "@/server/guards"
 import { getTallyRatingMode, saveTallyRatingMode } from "@/server/viral/settings"
 
-export type { NewVideo, NewVideosPage, NewVideosState, TallyListRow, TallyRun, TallyView }
+export type { NewVideo, NewVideosPage, TallyListRow, TallyRun, TallyView }
 
 /**
  * YT Channel Tracker's doors (`workspace/docs/tools.md`). Each one is the
@@ -162,7 +162,7 @@ const PROJECT = z.object({ projectId: ID.nullable() })
 const newStateFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(PROJECT)
-  .handler(async ({ context, data }): Promise<NewVideosState> => newVideosState(context.user.id, data.projectId))
+  .handler(async ({ context, data }): Promise<ProjectReadsState> => newVideosState(context.user.id, data.projectId))
 
 /** How many of the project's channels are still being read, and its time each day. */
 export function loadNewVideosState(projectId: string | null) {
@@ -182,7 +182,7 @@ export function loadNewVideos(projectId: string | null, page: { q: string; limit
 const newNowFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(PROJECT)
-  .handler(async ({ context, data }): Promise<NewVideosState> => getNewVideosOfProject(context.user.id, data.projectId))
+  .handler(async ({ context, data }): Promise<ProjectReadsState> => getNewVideosOfProject(context.user.id, data.projectId))
 
 /** Asks for the new videos of every channel in the project. They are read in the background. */
 export function getAllNewVideos(projectId: string | null) {
@@ -191,11 +191,11 @@ export function getAllNewVideos(projectId: string | null) {
 
 const dailyFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(PROJECT.extend({ daily: z.object({ minuteOfDay: z.number().int().min(0).max(1439), timeZone: z.string().min(1).max(64) }).nullable() }))
-  .handler(async ({ context, data }): Promise<NewVideosState> => setDailyNewVideos(context.user.id, data.projectId, data.daily))
+  .inputValidator(PROJECT.extend({ daily: DAILY_TIME.nullable() }))
+  .handler(async ({ context, data }): Promise<ProjectReadsState> => setDailyNewVideos(context.user.id, data.projectId, data.daily))
 
 /** The time each day the project's channels get their new videos, or null for none. */
-export function saveDailyNewVideos(projectId: string | null, daily: { minuteOfDay: number; timeZone: string } | null) {
+export function saveDailyNewVideos(projectId: string | null, daily: DailyTime | null) {
   return dailyFn({ data: { projectId, daily } })
 }
 

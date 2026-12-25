@@ -54,6 +54,9 @@ export const AD_CLEAR_END_MS = 30_000
 // Tyler, 4 Nov 2026: "Bottom, 8 seconds".
 export const TEXT_AD_MS = 8_000
 const TEXT_AD_Y = 0.86
+/** What the Paid tick on an ad means, on the shelf and on the Ad card. */
+export const PAID_AD_HINT =
+  "Somebody pays you for this ad. New post on YouTube then starts with Paid promotion ticked."
 /** The short fade at each end of every ad. */
 export const AD_FADE_MS = 500
 /** Faster than this and a read sounds rushed, so fitting trims instead. */
@@ -211,11 +214,13 @@ export function textAdTemplate({
   text,
   look,
   shelfId,
+  paid,
   safeBox,
 }: {
   text: string
   look: TextAdLook
   shelfId?: string
+  paid?: boolean
   safeBox: SafeBox | null
 }): AdTemplate {
   const words = text.trim().slice(0, TEXT_AD_MAX)
@@ -242,7 +247,7 @@ export function textAdTemplate({
     ...place,
     pictureFadeInMs: AD_FADE_MS,
     pictureFadeOutMs: AD_FADE_MS,
-    ad: { mode: "over", ...(shelfId ? { shelfId } : {}) },
+    ad: { mode: "over", ...(shelfId ? { shelfId } : {}), ...(paid ? { paid } : {}) },
   }
 }
 
@@ -255,6 +260,7 @@ export function clipAdTemplate({
   fileType,
   durationMs,
   mode = "pause",
+  paid,
   volume,
 }: {
   shelfId: string
@@ -264,6 +270,7 @@ export function clipAdTemplate({
   fileType: "video" | "audio"
   durationMs: number
   mode?: AdMode
+  paid?: boolean
   /** From matchedVolume; absent plays it as recorded. */
   volume?: number
 }): AdTemplate {
@@ -281,7 +288,7 @@ export function clipAdTemplate({
       ? { pictureFadeInMs: AD_FADE_MS, pictureFadeOutMs: AD_FADE_MS }
       : {}),
     ...(volume !== undefined && volume < MAX_CLIP_VOLUME ? { volume } : {}),
-    ad: { mode, shelfId },
+    ad: { mode, shelfId, ...(paid ? { paid } : {}) },
   }
 }
 
@@ -881,6 +888,24 @@ export function swapAds(
   return current
 }
 
+/** The ads `which` picks, marked as paid for or not. Nothing moves. */
+export function markAdsPaid(
+  tracks: Track[],
+  which: (clip: Clip & { ad: NonNullable<Clip["ad"]> }) => boolean,
+  paid: boolean
+): Track[] {
+  return tracks.map((track) =>
+    track.clips.some((clip) => isAd(clip) && which(clip))
+      ? {
+          ...track,
+          clips: track.clips.map((clip) =>
+            isAd(clip) && which(clip) ? { ...clip, ad: { ...clip.ad, paid: paid || undefined } } : clip
+          ),
+        }
+      : track
+  )
+}
+
 // -------------------------------------------------------------- length ---
 
 /**
@@ -987,8 +1012,12 @@ export function adBreakStarts(tracks: Track[]) {
   return breakAds(tracks).map(({ clip }) => clip.startMs)
 }
 
-/** What an export keeps about its ads, for the marks on its viewer curve. */
-export type ExportAd = { startMs: number; endMs: number; name: string }
+/**
+ * What an export keeps about its ads: for the marks on its viewer curve, and
+ * whether each was paid for, which New post on YouTube starts from. An export
+ * from before 25 Dec 2026 has no `paid`.
+ */
+export type ExportAd = { startMs: number; endMs: number; name: string; paid?: boolean }
 
 /**
  * How many out of 100 viewers were still watching just before an ad starts
@@ -1023,5 +1052,6 @@ export function adsOfTimeline(tracks: Track[], lengthMs: number): ExportAd[] {
       startMs: clip.startMs,
       endMs: Math.min(lengthMs, clip.startMs + clip.durationMs),
       name: clip.name,
+      paid: clip.ad.paid === true,
     }))
 }

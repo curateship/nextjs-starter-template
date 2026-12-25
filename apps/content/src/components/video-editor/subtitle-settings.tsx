@@ -24,6 +24,7 @@ function draftOf(check: SubtitleCheck): Draft {
     charsPerLine: String(check.charsPerLine),
     linesPerSubtitle: String(check.linesPerSubtitle),
     charsPerSecond: String(check.charsPerSecond),
+    secondsAfterOpening: String(check.secondsAfterOpening),
   }
 }
 
@@ -32,6 +33,8 @@ function checkOf(draft: Draft): SubtitleCheck | null {
     charsPerLine: Number(draft.charsPerLine),
     linesPerSubtitle: Number(draft.linesPerSubtitle),
     charsPerSecond: Number(draft.charsPerSecond),
+    // An empty box is not 0, which switches the check off.
+    secondsAfterOpening: draft.secondsAfterOpening.trim() ? Number(draft.secondsAfterOpening) : NaN,
   })
   return parsed.success ? parsed.data : null
 }
@@ -57,11 +60,16 @@ const FIELDS: { key: keyof SubtitleCheck; label: string; hint: string }[] = [
     label: "Characters a second",
     hint: "How fast a viewer can read. At 20, a 60 character subtitle needs 3 seconds on screen.",
   },
+  {
+    key: "secondsAfterOpening",
+    label: "Seconds after the opening",
+    hint: "How long the first subtitle waits after the Turn on CC text and the Subscribe button are gone, and how long the button waits after the text comes in. 0 switches this off.",
+  },
 ]
 
 /**
  * Settings → App settings → Subtitles (`workspace/docs/subtitles.md`, Part 10):
- * the three numbers the subtitle check marks lines against. One set for the
+ * the numbers the subtitle check marks lines against. One set for the
  * whole install. Saves itself as you type.
  */
 export default function SubtitleSettings() {
@@ -96,7 +104,7 @@ export default function SubtitleSettings() {
     if (!check) {
       setInvalid(true)
       if (sayProblem) {
-        showErrorToast("Characters a line is 10 to 200, lines a subtitle 1 to 5, and characters a second 5 to 100.")
+        showErrorToast("Characters a line is 10 to 200, lines a subtitle 1 to 5, characters a second 5 to 100, and seconds after the opening 0 to 10.")
       }
       return
     }
@@ -121,7 +129,7 @@ export default function SubtitleSettings() {
       <CollapsibleSettingsCard
         storageId="video-subtitle-check"
         title="Subtitle check"
-        description="When a subtitle line is marked as too long or too fast to read. The check only warns; a download never waits for it."
+        description="When a subtitle line is marked as too long, too fast to read or too soon after the opening. The check only warns; a download never waits for it."
       >
         {loadError ? (
           <ErrorRow
@@ -134,7 +142,7 @@ export default function SubtitleSettings() {
         ) : !draft ? (
           <LoadingRow label="Reading the subtitle check" />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             {FIELDS.map((field) => (
               <div key={field.key} className="grid gap-2">
                 <FieldLabel htmlFor={`subtitle-check-${field.key}`} hint={field.hint}>

@@ -16,6 +16,7 @@ takes away every clip that is picked, not just the last one.
   follows, then: Split at scene changes on a video clip
   ([scene-splits.md](scene-splits.md)), Make a Short on a video clip of a wide
   video ([shorts-from-a-walk.md](shorts-from-a-walk.md)), Copy look and Paste look ([copy-a-clips-look.md](copy-a-clips-look.md)),
+  Match others to this on a video or picture of a file ([match-colour.md](match-colour.md)),
   Blur a spot ([blur.md](blur.md)), Remove reflection and Remove an object
   ([picture-clean-up.md](picture-clean-up.md)), Match the lips
   ([lip-sync.md](lip-sync.md)), Make it move ([animate-a-still.md](animate-a-still.md))

@@ -862,6 +862,8 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
                   dispatch({ type: "ADD_TURN_ON_CC", atMs: TURN_ON_CC_START_MS })
                   clock.seek(TURN_ON_CC_START_MS)
                 }}
+                onMoveSubtitles={(move) => dispatch({ type: "SET_SUBTITLES", subtitles: move.subtitles })}
+                onMoveSticker={(clipId, to) => dispatch({ type: "MOVE_CLIP", clipId, toTrackId: to.trackId, startMs: to.toMs })}
                 onOpenReview={() => {
                   setExportOpen(false)
                   onOpenReview()

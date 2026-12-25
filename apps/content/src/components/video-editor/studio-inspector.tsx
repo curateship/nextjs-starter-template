@@ -113,9 +113,11 @@ import {
   MAX_CLIP_BRIGHTNESS,
   MAX_CLIP_CONTRAST,
   MAX_CLIP_SATURATION,
+  MAX_CLIP_WARMTH,
   MIN_CLIP_BRIGHTNESS,
   MIN_CLIP_CONTRAST,
   MIN_CLIP_SATURATION,
+  MIN_CLIP_WARMTH,
   UNTOUCHED_COLOUR,
   type ClipColour,
 } from "@/lib/video/clip-colour"
@@ -1097,7 +1099,8 @@ function MotionSection({ clip }: { clip: EditorClip }) {
   )
 }
 
-function formatBrightness(value: number) {
+/** -50 to +50 for brightness, -100 to +100 for warmth. */
+function formatSigned(value: number) {
   const amount = Math.round(value * 100)
   return amount > 0 ? `+${amount}` : String(amount)
 }
@@ -1107,12 +1110,12 @@ function formatPercent(value: number) {
 }
 
 /**
- * Brightness, contrast and saturation on a clip with a picture. The preview
- * and the export use the same three numbers, so what is set here is what the
+ * Brightness, contrast, saturation and warmth on a clip with a picture. The
+ * preview and the export use the same four numbers, so what is set here is what the
  * finished film shows.
  *
  * Each slider is one undo step per drag, like volume. The reset clears all
- * three in one step, so one undo brings all three back.
+ * four in one step, so one undo brings all four back.
  */
 function ColourSection({ clip }: { clip: EditorClip }) {
   const { dispatch } = useEditorRuntime()
@@ -1141,6 +1144,7 @@ function ColourSection({ clip }: { clip: EditorClip }) {
         brightness: undefined,
         contrast: undefined,
         saturation: undefined,
+        warmth: undefined,
       },
     })
   }
@@ -1149,7 +1153,7 @@ function ColourSection({ clip }: { clip: EditorClip }) {
     <InspectorCard
       icon={<PaletteIcon />}
       title="Colour"
-      description="A film look, then lift a dark shot or make the colours stronger or softer."
+      description="A film look, then lift a dark shot, make the colours stronger or softer, or warm a blue one."
     >
       <ColourLookField clip={clip} />
       <FractionSliderField
@@ -1159,7 +1163,7 @@ function ColourSection({ clip }: { clip: EditorClip }) {
         min={MIN_CLIP_BRIGHTNESS}
         max={MAX_CLIP_BRIGHTNESS}
         step={CLIP_COLOUR_STEP}
-        format={formatBrightness}
+        format={formatSigned}
         onChange={(value, first) => set("brightness", value, first)}
       />
       <FractionSliderField
@@ -1181,6 +1185,16 @@ function ColourSection({ clip }: { clip: EditorClip }) {
         step={CLIP_COLOUR_STEP}
         format={formatPercent}
         onChange={(value, first) => set("saturation", value, first)}
+      />
+      <FractionSliderField
+        id="clip-warmth"
+        label="Warmth"
+        value={colour.warmth}
+        min={MIN_CLIP_WARMTH}
+        max={MAX_CLIP_WARMTH}
+        step={CLIP_COLOUR_STEP}
+        format={formatSigned}
+        onChange={(value, first) => set("warmth", value, first)}
       />
       <Button
         type="button"

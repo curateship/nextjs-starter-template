@@ -417,8 +417,8 @@ export const appServerOptions: AppServerOptions = {
         tick: () => import("@/server/content-app/channel-tracker/tallies").then((tallies) => tallies.keylessTallyTick()),
       },
       // Queues IG Account Tracker's reads, one account at a time for each person: accounts pasted together first, then
-      // daily checks, weekly runs and older posts, those three only with VIRAL_WATCH_ENABLED=1
-      // (`workspace/docs/ig-account-tracker.md`). A read with no Instagram account runs here, one at a time and not
+      // a project's asked for with Get new posts, then daily checks, weekly runs and older posts, those three only with
+      // VIRAL_WATCH_ENABLED=1 (`workspace/docs/ig-account-tracker.md`). A read with no Instagram account runs here, one at a time and not
       // waited for; what Instagram won't show that way runs on the browser program, on a reading account.
       {
         name: "content-ig-account-tracker",

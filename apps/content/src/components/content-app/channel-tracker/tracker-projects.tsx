@@ -23,7 +23,6 @@ import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-d
 import { ListHeader } from "@/components/content-app/list-header"
 import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
 import { ChannelAvatar, dollarsText } from "@/components/content-app/channel-tracker/tally-parts"
-import { BackToList } from "@/components/content-app/channel-tracker/tally-screen"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -33,7 +32,7 @@ import { Button } from "@/components/ui/button"
 import { TableCell } from "@/components/ui/table"
 import { getTrackerErrorMessage, loadProjectMedians } from "@/lib/api/content-app/channel-tracker"
 import { getIgTrackerErrorMessage, loadIgProjectMedians } from "@/lib/api/content-app/ig-tracker"
-import { NO_PROJECT_NAME, projectSums, type ProjectChannel, type ProjectMedian, type ProjectSum, type ProjectTally } from "@/lib/content-app/channel-tracker/project-sums"
+import { projectSums, type ProjectChannel, type ProjectMedian, type ProjectSum, type ProjectTally } from "@/lib/content-app/channel-tracker/project-sums"
 import { NO_PROJECT, TOOL_LABELS, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { useHiddenColumns } from "@/lib/content-app/hidden-columns"
 import { useRememberedTableSort } from "@/lib/content-app/remembered-sort"
@@ -237,7 +236,7 @@ export function TrackerProjects({
   const middle = (
     <>
       <ListHeader
-        tabs={<TrackerListHeading tool={tool} search={search} projects={[]} />}
+        tabs={<TrackerListHeading tool={tool} />}
         end={<PanelReopenButton side="right" label="Show the project" />}
         menuLabel="More for projects"
         search={{
@@ -360,19 +359,9 @@ export function TrackerProjects({
   })
 }
 
-/** A project's name, or No project. A project deleted since reads as "Project". */
-function projectName(id: string, projects: readonly { id: string; name: string }[]) {
-  return id === NO_PROJECT ? NO_PROJECT_NAME : (projects.find((project) => project.id === id)?.name ?? "Project")
-}
-
-/**
- * A tracker list's heading: the tool's name on the Projects table, and inside
- * a project the way back to the table, with that project picked on it, then
- * the project's name.
- */
-export function TrackerListHeading({ tool, search, projects }: { tool: TrackerKey; search: ToolSearch; projects: readonly { id: string; name: string }[] }) {
-  if (!search.project) return <MiddleHeading icon={TRACKERS[tool].icon} label={TOOL_LABELS[tool]} />
-  return <BackToList search={search} open={search.project} title={projectName(search.project, projects)} />
+/** The Projects table's heading, the tool's name. A project opened from it has its own (`project-heading.tsx`). */
+export function TrackerListHeading({ tool }: { tool: TrackerKey }) {
+  return <MiddleHeading icon={TRACKERS[tool].icon} label={TOOL_LABELS[tool]} />
 }
 
 /**

@@ -42,6 +42,25 @@ export const MEDIA_ORDER_LABELS: Record<(typeof MEDIA_ORDERS)[number], string> =
 }
 
 /**
+ * Files in the Filmed order, for a drag of several (media-panel.md, "Dragging
+ * several files"). The server sorts its pages by the same rule
+ * (`mediaOrder` in media-list.ts), and a test there holds the two together:
+ * the moment the camera wrote, or its day, earliest first, a tie by name, and
+ * files with no date last.
+ */
+export function inFilmedOrder<T extends Pick<VideoMediaItem, "recorded_on" | "recorded_at" | "original_name" | "created_at">>(files: T[]): T[] {
+  const filmedMs = (file: T) => {
+    const written = file.recorded_at ?? (file.recorded_on ? `${file.recorded_on}T00:00:00Z` : null)
+    return written ? Date.parse(written) : Infinity
+  }
+  return [...files].sort((a, b) => {
+    const [first, second] = [filmedMs(a), filmedMs(b)]
+    if (first !== second) return first < second ? -1 : 1
+    return a.original_name.localeCompare(b.original_name, "en") || Date.parse(b.created_at) - Date.parse(a.created_at)
+  })
+}
+
+/**
  * "4:12 · 1.42 GB": a video's or sound's length before its size, when the
  * worker has read it (Polish/14 Part 26). Just the size otherwise.
  */

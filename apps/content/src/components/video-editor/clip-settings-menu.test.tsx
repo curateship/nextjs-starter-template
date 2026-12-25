@@ -13,8 +13,14 @@ vi.mock("@tanstack/react-router", () => ({
 }))
 vi.mock("@/server/video/stock-sound-files", () => ({ STOCK_SOUND_MISSING_MESSAGE: "", requireStockSoundFile: () => "" }))
 vi.mock("@/server/video/text-font-files", () => ({ FONT_MISSING_MESSAGE: "", requireTextFontFiles: () => ({}) }))
-// The steadied copies are asked of the server; here none is being made.
-vi.mock("@/components/video-editor/steady-copy-store", () => ({ useSteadyCopies: () => new Map(), retrySteadyCopy: () => undefined, clipSteadyKey: () => "" }))
+// The copies are asked of the server; here each test says where they stand.
+const server = vi.hoisted(() => ({ asked: [] as unknown[], state: { status: "preparing" } as unknown }))
+vi.mock("@/lib/api/video/steady-copies", () => ({
+  requestSteadyCopy: async (_mediaId: string, _span: unknown, kind: unknown, retry: boolean) => {
+    server.asked.push([kind, retry])
+    return server.state
+  },
+}))
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
@@ -59,12 +65,13 @@ function clipOf(kind: "video" | "image" | "audio", extra: Partial<EditorClip> = 
   } as EditorClip
 }
 
-async function drawInspector(clip: EditorClip) {
+async function drawInspector(clip: EditorClip, others: EditorClip[] = []) {
   const store = createEditorStore(
-    createInitialEditorState({ aspect: "9:16", tracks: [{ id: "lane", muted: false, clips: [clip] }] }),
+    createInitialEditorState({ aspect: "9:16", tracks: [{ id: "lane", muted: false, clips: [clip, ...others] }] }),
     "My Short"
   )
-  store.dispatch({ type: "SELECT_CLIP", clipId: clip.id })
+  if (others.length) store.dispatch({ type: "SELECT_CLIPS", clipIds: [...others.map((other) => other.id), clip.id] })
+  else store.dispatch({ type: "SELECT_CLIP", clipId: clip.id })
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
@@ -167,5 +174,67 @@ describe("a clip's ⋮ and its frame card", () => {
     const menu = document.querySelector("[data-slot=popover-content]")!
     expect(menu.textContent).toContain("Footage")
     expect(menu.textContent).not.toContain("Playback")
+  })
+
+  const grainRow = () =>
+    [...document.querySelectorAll<HTMLButtonElement>("[data-slot=popover-content] button")].find((row) => row.textContent?.startsWith("Clean up grain"))
+  async function pickGrain(label: string) {
+    await act(async () => {
+      grainRow()!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }))
+    })
+    const option = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((item) => item.textContent === label)!
+    await act(async () => option.click())
+  }
+
+  it("cleans up a video's grain: Off, Light, Medium or Strong, and never a picture's or a sound's", async () => {
+    const store = await drawInspector(clipOf("video"))
+    await openMenu()
+    expect(grainRow()!.textContent).toBe("Clean up grainOff")
+    await pickGrain("Medium")
+    expect(clipNow(store).grain).toBe("medium")
+    expect(grainRow()!.textContent).toBe("Clean up grainMedium")
+    expect(document.body.textContent).toContain("Making a cleaned copy for the preview")
+    await pickGrain("Off")
+    expect(clipNow(store).grain).toBeUndefined()
+    act(() => root?.unmount())
+    await drawInspector(clipOf("audio"))
+    await openMenu()
+    expect(grainRow()).toBeUndefined()
+  })
+
+  it("puts a strength on every video clip picked, as one Undo", async () => {
+    const others = [1, 2].map((index) => clipOf("video", { id: `clip-${index}`, startMs: index * 5000 }))
+    const picture = clipOf("image", { id: "picture", startMs: 20_000 })
+    const store = await drawInspector(clipOf("video"), [...others, picture])
+    await openMenu()
+    expect(document.body.textContent).toContain("Clean up grain: on 3 picked clips.")
+    await pickGrain("Strong")
+    const grains = () => store.getSnapshot().state.tracks[0].clips.map((clip) => clip.grain)
+    expect(grains()).toEqual(["strong", "strong", "strong", undefined])
+    await act(async () => store.dispatch({ type: "UNDO" }))
+    expect(grains()).toEqual([undefined, undefined, undefined, undefined])
+  })
+
+  it("says why a cleaned copy failed, and Try again asks for the same one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    server.state = { status: "failed", error: "it ran out of time after 30 minutes" }
+    server.asked = []
+    await drawInspector(clipOf("video", { mediaId: "media-failed", grain: "light", steady: true }))
+    await openMenu()
+    await act(async () => vi.advanceTimersByTimeAsync(1500))
+    vi.useRealTimers()
+    expect(server.asked).toEqual([
+      [{ steady: true, grain: null }, false],
+      [{ steady: true, grain: "light" }, false],
+    ])
+    expect(document.body.textContent).toContain(
+      "The cleaned copy for the preview could not be made. It ran out of time after 30 minutes. An export still cleans the grain."
+    )
+    server.asked = []
+    const again = [...document.querySelectorAll("button")].filter((button) => button.textContent === "Try again")
+    expect(again.length).toBe(2)
+    await act(async () => again[1].click())
+    expect(server.asked).toEqual([[{ steady: true, grain: "light" }, true]])
+    server.state = { status: "preparing" }
   })
 })

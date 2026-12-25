@@ -27,7 +27,8 @@ import { ListHeader } from "@/components/content-app/list-header"
 import { SettingsWords } from "@/components/content-app/settings-words"
 import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
 import { ChannelAvatar, dollarsText, effortPill, ProjectSelect, RatingBadge, sideLine, SideMoney, totalDollars } from "@/components/content-app/channel-tracker/tally-parts"
-import { NewVideos, ProjectHeading } from "@/components/content-app/channel-tracker/new-videos"
+import { NewVideos } from "@/components/content-app/channel-tracker/new-videos"
+import { ProjectHeading } from "@/components/content-app/channel-tracker/project-heading"
 import { ProjectReadsMenu, ReadsNote, useProjectReads, type ProjectReads } from "@/components/content-app/channel-tracker/project-reads"
 import { TrackerListHeading, TrackerProjects } from "@/components/content-app/channel-tracker/tracker-projects"
 import { useTallyRating } from "@/components/content-app/channel-tracker/use-tally-rating"
@@ -158,7 +159,7 @@ export function TallyList({
   }, [reading, setTallies])
   const goToTally = (id: string) => void navigate({ to: "/admin/projects", search: { tool: search.tool, tally: id } })
   const newTally = <NewTally projects={projects} projectHere={search.project} onMade={goToTally} />
-  const heading = search.project ? <ProjectHeading search={search} /> : <TrackerListHeading tool="yt-channel" search={search} projects={projects} />
+  const heading = search.project ? <ProjectHeading search={search} /> : <TrackerListHeading tool="yt-channel" />
   const projectTallies = React.useMemo(() => read.data?.map(ytProjectTally) ?? [], [read.data])
   const inProject = search.project
   if (!read.data) {
@@ -194,7 +195,7 @@ function OpenProject({ reload, ...page }: Omit<React.ComponentProps<typeof Saved
   const { search, project, frame, newTally } = page
   const projectId = project === NO_PROJECT ? null : project
   const [version, setVersion] = React.useState(0)
-  const reads = useProjectReads(projectId, () => {
+  const reads = useProjectReads(search.tool, projectId, () => {
     reload()
     setVersion((count) => count + 1)
   })

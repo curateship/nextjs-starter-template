@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   saveDailyNewVideos: vi.fn(),
 }))
 vi.mock("@/lib/api/content-app/channel-tracker", () => ({ ...api, getTrackerErrorMessage: (error: Error) => error.message }))
+vi.mock("@/lib/api/content-app/ig-tracker", () => ({ getIgTrackerErrorMessage: (error: Error) => error.message }))
 const go = vi.hoisted(() => ({ navigate: vi.fn(), setListSearch: vi.fn(), setOpen: vi.fn() }))
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => go.navigate }))
 vi.mock("@/lib/nav/list-search", async (original) => ({ ...(await original<object>()), useListSearchNavigate: () => go.setListSearch, useOpenRecord: () => go.setOpen }))
@@ -81,7 +82,7 @@ const video = (id: string, title: string, channel: string, kind = "long") => ({
 })
 
 function Page({ open, q, onRead = () => undefined }: { open?: string; q?: string; onRead?: () => void }) {
-  const reads = useProjectReads("walks", onRead)
+  const reads = useProjectReads("yt-channel", "walks", onRead)
   return (
     <NewVideos
       search={{ tool: "yt-channel", project: "walks", feed: "new", open, q }}

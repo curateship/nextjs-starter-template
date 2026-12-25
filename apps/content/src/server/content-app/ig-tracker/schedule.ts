@@ -1,7 +1,8 @@
 import { and, asc, eq, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm"
 
-import type { IgReadKind, TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
+import { dailyChecksRoom, type IgReadKind, type TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
 import { now } from "@/server/auth/security"
+import { dailyNewPostsTick } from "@/server/content-app/ig-tracker/new-posts"
 import { FAILED_WAIT_MS } from "@/server/content-app/ig-tracker/read"
 import { claimSignedOutRead, instagramFetch, readSignedOut } from "@/server/content-app/ig-tracker/signed-out"
 import { trackerDay } from "@/server/content-app/ig-tracker/signed-out-way"
@@ -22,12 +23,14 @@ import { backgroundReadsEnabled } from "@/server/viral/watch-switch"
  * 1. **Accounts pasted several at once** and not read yet (Part 15). These
  *    were pressed, so like a pasted YT channel they read whether or not
  *    background reads are on.
- * 2. **Daily checks** due, a day after the last run (Part 16).
- * 3. **Weekly runs** due, a week after the last (Part 7).
- * 4. **Filling in** older posts (Part 3), oldest tally first, a few pages at
+ * 2. **A project's new posts,** asked for with Get new posts or at its time
+ *    each day (`new-posts.ts`). Somebody asked for these too.
+ * 3. **Daily checks** due, a day after the last run (Part 16).
+ * 4. **Weekly runs** due, a week after the last (Part 7).
+ * 5. **Filling in** older posts (Part 3), oldest tally first, a few pages at
  *    a time, until the oldest post is read.
  *
- * Steps 2 to 4 run only with `VIRAL_WATCH_ENABLED=1`, like every background
+ * Steps 3 to 5 run only with `VIRAL_WATCH_ENABLED=1`, like every background
  * read in the app, so a developer's machine never reads on its own. A tally
  * whose last read failed waits an hour before the tick tries it again, and a
  * week after Instagram said there is no such account or it is private
@@ -40,6 +43,7 @@ const WEEK_MS = 7 * DAY_MS
 /** `reading` is the read this pass started, handed back inside an object so that nobody waits for it by awaiting the pass. */
 export async function igTrackerTick(at: Date = now(), database: CustomShellDb = defaultDb, fetcher: typeof instagramFetch = instagramFetch): Promise<{ reading: Promise<void> | null }> {
   await settleEndedReads(at, database)
+  await dailyNewPostsTick("instagram", at, database)
   const owners = await database
     .selectDistinct({ ownerId: contentIgTallies.ownerId })
     .from(contentIgTallies)
@@ -93,35 +97,61 @@ async function tickOwner(ownerId: string, background: boolean, at: Date, databas
   if (waiting) return
   const { left } = await trackerDay(ownerId, database, at)
   if (left <= 0) return
-  const next = await nextRead(ownerId, background, at, database)
+  // An account wanted along with its project waits for tomorrow rather than be read by halves (`new-posts.ts`).
+  const next = await nextRead(ownerId, background, at, database, "instagram", dailyChecksRoom(left) > 0)
   if (next) await queueIgRead(next.tally, next.kind, database, at, false)
+}
+
+type NextRead = { tally: ContentIgTallyRow; kind: IgReadKind }
+
+/** The person's saved accounts with no read waiting or running. */
+function free(ownerId: string, network: TrackerNetwork) {
+  return and(
+    eq(contentIgTallies.ownerId, ownerId),
+    eq(contentIgTallies.network, network),
+    isNotNull(contentIgTallies.savedAt),
+    eq(contentIgTallies.isSample, false),
+    isNull(contentIgTallies.readJobId),
+    isNull(contentIgTallies.readKind)
+  )
+}
+
+/**
+ * The account whose project wants its new posts and has waited longest, read
+ * as a daily check does. One that never had a read takes its first instead.
+ */
+export async function wantedRead(ownerId: string, network: TrackerNetwork, database: CustomShellDb = defaultDb): Promise<NextRead | null> {
+  const [tally] = await database
+    .select()
+    .from(contentIgTallies)
+    .where(and(free(ownerId, network), isNotNull(contentIgTallies.newPostsWantedAt)))
+    .orderBy(asc(contentIgTallies.newPostsWantedAt), sql`${contentIgTallies.lastRunAt} asc nulls first`, asc(contentIgTallies.createdAt))
+    .limit(1)
+  return tally ? { tally, kind: tally.lastRunAt ? "daily" : "first" } : null
 }
 
 /**
  * The read this person's tracker does next on the network, in the day's
  * order, or null. TikTok Account Tracker's tick asks it too (`tiktok-read.ts`).
+ * `roomForWanted` is false when the day has too few posts left for one more
+ * account of a project.
  */
 export async function nextRead(
   ownerId: string,
   background: boolean,
   at: Date,
   database: CustomShellDb = defaultDb,
-  network: TrackerNetwork = "instagram"
-): Promise<{ tally: ContentIgTallyRow; kind: IgReadKind } | null> {
-  const mine = and(
-    eq(contentIgTallies.ownerId, ownerId),
-    eq(contentIgTallies.network, network),
-    isNotNull(contentIgTallies.savedAt),
-    eq(contentIgTallies.isSample, false),
-    isNull(contentIgTallies.readJobId),
-    isNull(contentIgTallies.readKind),
-    or(isNull(contentIgTallies.readWaitUntil), lt(contentIgTallies.readWaitUntil, at))
-  )
+  network: TrackerNetwork = "instagram",
+  roomForWanted = true
+): Promise<NextRead | null> {
+  const mine = and(free(ownerId, network), or(isNull(contentIgTallies.readWaitUntil), lt(contentIgTallies.readWaitUntil, at)))
   const first = async (where: ReturnType<typeof and>, order: ReturnType<typeof asc> | ReturnType<typeof sql>) =>
     (await database.select().from(contentIgTallies).where(and(mine, where)).orderBy(order).limit(1))[0] ?? null
 
   const unread = await first(isNull(contentIgTallies.lastRunAt), asc(contentIgTallies.createdAt))
   if (unread) return { tally: unread, kind: "first" }
+  const wanted = roomForWanted ? await wantedRead(ownerId, network, database) : null
+  if (wanted) return wanted
   if (!background) return null
   const daily = await first(
     and(eq(contentIgTallies.dailyCheck, true), lt(contentIgTallies.lastRunAt, new Date(at.getTime() - DAY_MS))),

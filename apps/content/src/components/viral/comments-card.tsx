@@ -97,11 +97,11 @@ export function TopCommentsCard({ postKey, load, read }: { postKey: string; load
           }}
         />
       ) : result.answer.state === "unread" ? (
-        <div className="grid justify-items-start gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-2">
           <p className="text-sm text-muted-foreground">Not read yet. Reading the 20 most-liked comments counts as one post of a reading account's day.</p>
-          <Button type="button" variant="outline" size="sm" disabled={asking} onClick={() => void readComments()}>
+          <Button type="button" variant="outline" size="sm" className="max-w-full" disabled={asking} onClick={() => void readComments()}>
             <MessageSquareIcon />
-            Read comments
+            <span className="truncate">Read comments</span>
           </Button>
         </div>
       ) : result.answer.state === "reading" ? (

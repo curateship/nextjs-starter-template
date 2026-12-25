@@ -174,6 +174,8 @@ export const appGuardedDeeper: Record<string, string> = {
   // guarded the way the entries above are, and was never written down.
   "video/fix-a-word.ts:sayAgainFn":
     "editorPost lets in a signed-in admin or a guest sent from Project, then signedInActor refuses a guest, requireVideoBudget looks the video up as the signed-in person's own, and the clip's file is read only from their own library.",
+  "video/match-colour.ts:matchFn":
+    "editorPost lets in a signed-in admin or a guest sent from Project, then actorForMedia checks both files are in the guest's project, and matchColours only reads media rows whose user_id is that project's owner.",
   "video/steady-copies.ts:requestSteadyCopyFn":
     "editorPost lets in a signed-in admin or a guest sent from Project, then actorForMedia checks the file is in the guest's project, and requestOwnedSteadyCopy only reads a media row whose user_id is that project's owner.",
   // From Promo: the Archive, comments and a project's guest pages.

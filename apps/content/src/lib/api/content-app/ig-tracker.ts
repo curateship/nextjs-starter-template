@@ -3,9 +3,20 @@ import { z } from "zod"
 
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-sums"
+import { DAILY_TIME } from "@/lib/content-app/channel-tracker/daily-time"
+import { NEW_VIDEOS_MOST, type DailyTime, type ProjectReadsState } from "@/lib/content-app/channel-tracker/new-videos"
 import { TOP_TO_VAULT, TRACKER_NETWORKS, type IgFormats, type IgPostRead, type IgTallyListRow, type IgTallyView, type TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
 import { VIRAL_PROJECT_NOTES_MAX, type ViralVideo } from "@/lib/viral/viral"
 import { adminGet, adminPost } from "@/server/guards"
+import {
+  getNewPostsOfProject,
+  listNewPosts,
+  newPostsState,
+  newPostTimes,
+  setDailyNewPosts,
+  type NewPost,
+  type NewPostsPage,
+} from "@/server/content-app/ig-tracker/new-posts"
 import { findIgFormats, igPostAsVideo, loadFormatsPrice, saveIgFormat, saveIgTopToVault } from "@/server/content-app/ig-tracker/ideas"
 import {
   deleteIgTallies,
@@ -25,6 +36,8 @@ import {
   trackIgAccount,
 } from "@/server/content-app/ig-tracker/tallies"
 import { loadVideoComments, queueVideoComments, type ViralComments } from "@/server/viral/comments"
+
+export type { NewPost, NewPostsPage }
 
 /**
  * IG Account Tracker's doors (`workspace/docs/ig-account-tracker.md`). Each
@@ -165,7 +178,59 @@ export function removeIgTallies(ids: string[]) {
   return deleteFn({ data: { ids } })
 }
 
+const PROJECT = z.object({ network: NETWORK, projectId: ID.nullable() })
+
+const newStateFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(PROJECT)
+  .handler(async ({ context, data }): Promise<ProjectReadsState> => newPostsState(context.user.id, data.network, data.projectId))
+
+/** How many of the project's accounts are still being read, and its time each day. */
+export function loadNewPostsState(network: TrackerNetwork, projectId: string | null) {
+  return newStateFn({ data: { network, projectId } })
+}
+
+const newListFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(PROJECT.extend({ q: z.string().max(200), limit: z.number().int().min(1).max(NEW_VIDEOS_MOST) }))
+  .handler(async ({ context, data }): Promise<NewPostsPage> => listNewPosts(context.user.id, data.network, data.projectId, data))
+
+/** The newest posts of every account in the project, as many as asked for. */
+export function loadNewPosts(network: TrackerNetwork, projectId: string | null, page: { q: string; limit: number }) {
+  return newListFn({ data: { network, projectId, ...page } })
+}
+
+const newNowFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(PROJECT)
+  .handler(async ({ context, data }): Promise<ProjectReadsState> => getNewPostsOfProject(context.user.id, data.network, data.projectId))
+
+/** Asks for the new posts of every account in the project. They are read in the background. */
+export function getAllNewPosts(network: TrackerNetwork, projectId: string | null) {
+  return newNowFn({ data: { network, projectId } })
+}
+
+const newDailyFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(PROJECT.extend({ daily: DAILY_TIME.nullable() }))
+  .handler(async ({ context, data }): Promise<ProjectReadsState> => setDailyNewPosts(context.user.id, data.network, data.projectId, data.daily))
+
+/** The time each day the project's accounts get their new posts, or null for none. */
+export function saveDailyNewPosts(network: TrackerNetwork, projectId: string | null, daily: DailyTime | null) {
+  return newDailyFn({ data: { network, projectId, daily } })
+}
+
 const postRef = z.object({ tallyId: ID, code: CODE })
+
+const timesFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(postRef)
+  .handler(async ({ context, data }): Promise<number | null> => newPostTimes(context.user.id, data.tallyId, data.code))
+
+/** A post against its account's usual, for the New posts tab, which does not hold the account's other posts. */
+export function loadIgPostTimes(tallyId: string, code: string) {
+  return timesFn({ data: { tallyId, code } })
+}
 
 const readsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])

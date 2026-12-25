@@ -42,7 +42,7 @@ vi.mock("@/components/video-editor/translate-dialog", () => ({ TranslateTool: St
 vi.mock("@/components/video-editor/studio-ads-panel", () => ({ AdsPanel: PanelStandIn("ads") }))
 vi.mock("@/components/video-editor/studio-subtitles-panel", () => ({ SubtitlesPanel: PanelStandIn("subtitles") }))
 vi.mock("@/components/video-editor/use-review-rows", () => ({ useReviewRows: () => ({ rows: [], files: [] }) }))
-vi.mock("@/lib/api/video/subtitles", () => ({ loadSubtitleCheck: async () => ({ charsPerLine: 42, linesPerSubtitle: 2, charsPerSecond: 20 }) }))
+vi.mock("@/lib/api/video/subtitles", () => ({ loadSubtitleCheck: async () => ({ charsPerLine: 42, linesPerSubtitle: 2, charsPerSecond: 20, secondsAfterOpening: 2 }) }))
 vi.mock("@/components/video-editor/clip-preview-tool", () => ({
   ClipPreviewTool: () => <div data-testid="clip-preview-tool" />,
 }))

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm"
 import { bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
 
 import type { EffortFacts } from "@/lib/content-app/channel-tracker/effort"
+import type { DailyTracker } from "@/lib/content-app/channel-tracker/new-videos"
 import { DEFAULT_LONG_CPM, DEFAULT_SHORTS_CPM, type KindTotals, type TallyReadBy, type TallyVideoDetail, type VideoKind } from "@/lib/content-app/channel-tracker/tally"
 import type { IgFormats, IgKindTotals, IgProfile, IgReadKind, IgRunKind, PostKind, TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
 import type { ViewDayNetwork } from "@/lib/content-app/post-view-days"
@@ -96,7 +97,7 @@ export const contentChannelTallies = pgTable(
 
 export type ContentChannelTallyRow = typeof contentChannelTallies.$inferSelect
 
-/** The time each day a project's channels get their new videos (`drizzle/0321`, `channel-tracker/new-videos.ts`), a row per project that has one. */
+/** The time each day a project is read for what is new (`drizzle/0321`, `channel-tracker/daily-reads.ts`), a row per project that has one in each tracker. */
 export const contentChannelDailyReads = pgTable(
   "content_channel_daily_reads",
   {
@@ -104,7 +105,9 @@ export const contentChannelDailyReads = pgTable(
     ownerId: varchar("owner_id", { length: 36 })
       .notNull()
       .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    /** Empty for the channels filed under no project. */
+    /** YT Channel Tracker's time, or the account trackers' (`drizzle/0325`). */
+    tracker: varchar("tracker", { length: 20 }).$type<DailyTracker>().notNull().default("youtube"),
+    /** Empty for the channels or accounts filed under no project. */
     projectId: varchar("project_id", { length: 36 }).references(() => promoProjects.id, { onDelete: "cascade" }),
     /** Minutes past midnight on `timeZone`'s clock. */
     minuteOfDay: integer("minute_of_day").notNull(),
@@ -113,9 +116,10 @@ export const contentChannelDailyReads = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => [
-    uniqueIndex("content_channel_daily_reads_project_idx").on(table.ownerId, sql`COALESCE(${table.projectId}, '')`),
+    uniqueIndex("content_channel_daily_reads_tracker_project_idx").on(table.ownerId, table.tracker, sql`COALESCE(${table.projectId}, '')`),
     index("content_channel_daily_reads_next_idx").on(table.nextRunAt),
     check("content_channel_daily_reads_minute_check", sql`${table.minuteOfDay} BETWEEN 0 AND 1439`),
+    check("content_channel_daily_reads_tracker_check", sql`${table.tracker} IN ('youtube', 'instagram', 'tiktok')`),
   ]
 )
 
@@ -324,6 +328,10 @@ export const contentIgTallies = pgTable(
     readErrorAt: timestamp("read_error_at", { withTimezone: true }),
     /** The tick leaves the tally alone until then: an hour after a failed read, a week after "no such account" or "private". */
     readWaitUntil: timestamp("read_wait_until", { withTimezone: true }),
+    /** Its new posts were asked for along with the rest of its project's (`drizzle/0325`, `new-posts.ts`); empty once a read that finds them is queued. */
+    newPostsWantedAt: timestamp("new_posts_wanted_at", { withTimezone: true }),
+    /** TikTok: the last read was a phone's, which sees no new video. */
+    phoneRead: boolean("phone_read").notNull().default(false),
     formats: jsonb("formats").$type<IgFormats>(),
     formatsAt: timestamp("formats_at", { withTimezone: true }),
     /** Pinned to the top of the list, and the notes typed about it (`drizzle/0317`). No run writes either. */
@@ -334,6 +342,7 @@ export const contentIgTallies = pgTable(
   },
   (table) => [
     index("content_ig_tallies_owner_idx").on(table.ownerId),
+    index("content_ig_tallies_new_posts_wanted_idx").on(table.newPostsWantedAt).where(sql`${table.newPostsWantedAt} IS NOT NULL`),
     check("content_ig_tallies_network_check", sql`${table.network} IN ('instagram', 'tiktok')`),
     check("content_ig_tallies_read_kind_check", sql`${table.readKind} IS NULL OR ${table.readKind} IN ('first', 'again', 'weekly', 'daily', 'fill')`),
   ]
@@ -455,3 +464,16 @@ export const contentPostViewDays = pgTable(
   },
   (table) => [primaryKey({ columns: [table.network, table.postId, table.day] })]
 )
+
+/**
+ * Claude's key (`workspace/docs/claude-key.md`): one per admin, for reading
+ * and saving that admin's drafts from outside the app. Only the hash is kept.
+ */
+export const contentClaudeKeys = pgTable("content_claude_keys", {
+  userId: varchar("user_id", { length: 36 })
+    .primaryKey()
+    .references(() => customShellUsers.id, { onDelete: "cascade" }),
+  keyHash: varchar("key_hash", { length: 64 }).notNull().unique(),
+  madeAt: timestamp("made_at", { withTimezone: true }).notNull(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+})

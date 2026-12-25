@@ -2,7 +2,17 @@ import * as React from "react"
 
 import { describeAuthError } from "@/lib/api/error-message"
 import { requestSteadyCopy, type SteadyCopyState } from "@/lib/api/video/steady-copies"
-import { steadyCopyCovers, steadyCopyKey, steadySpan, type SteadySpan } from "@/lib/video/steady-span"
+import type { GrainStrength } from "@/lib/video/grain-clean"
+import {
+  copyKindsFor,
+  sameKind,
+  STEADY_ONLY,
+  steadyCopyCovers,
+  steadyCopyKey,
+  steadySpan,
+  type CopyKind,
+  type SteadySpan,
+} from "@/lib/video/steady-span"
 
 /**
  * What the editor knows about each steadied copy (steady-shaky-footage.md),
@@ -11,17 +21,21 @@ import { steadyCopyCovers, steadyCopyKey, steadySpan, type SteadySpan } from "@/
  * clip plays (steady-span.ts), so the answers are kept by file and part. A
  * copy still being made is asked about again every few seconds until it is
  * ready or gives up, the same way a cleaned sound is (sound-tool-store.ts).
+ *
+ * The preview's copies with their grain cleaned up (clean-up-grain.md) are kept
+ * here too, each under what was done to it.
  */
 
 const POLL_MS = 4000
 // Half an hour of asking; a part of a clip is made in well under that.
 const MAX_POLLS = 450
-const TOO_LONG_MESSAGE = "Steadying the video is taking too long"
 // A part is asked for once its clip has stopped changing for this long, so
 // dragging a trim handle does not queue a copy at every step it passes.
 const SETTLE_MS = 1000
 
-type Wanted = { key: string; mediaId: string; span: SteadySpan | null }
+type Wanted = { key: string; mediaId: string; span: SteadySpan | null; kind: CopyKind }
+
+const workOf = (kind: CopyKind) => (kind.grain ? "Cleaning up the grain" : "Steadying the video")
 
 const listeners = new Set<() => void>()
 const states = new Map<string, SteadyCopyState>()
@@ -29,27 +43,47 @@ const wantedByKey = new Map<string, Wanted>()
 const polls = new Map<string, number>()
 const asking = new Set<string>()
 
-/** A part back from its key, "file id:from-to", or the file's id alone for the whole file. */
+/** A copy back from its key (`steadyCopyKey`): the file, its part unless it is the whole file, and what was done to it. */
 function wantedFromKey(key: string): Wanted {
-  const [mediaId, part] = key.split(":")
+  const [place, done] = key.split("~")
+  const [mediaId, part] = place.split(":")
   const [fromMs, toMs] = (part ?? "").split("-").map(Number)
-  return { key, mediaId, span: part ? { fromMs, toMs } : null }
+  return {
+    key,
+    mediaId,
+    span: part ? { fromMs, toMs } : null,
+    kind: done ? { steady: done.startsWith("steady-"), grain: done.replace("steady-", "") as GrainStrength } : STEADY_ONLY,
+  }
 }
 
+type KeyClip = Parameters<typeof steadySpan>[0] & { mediaId?: string; steady?: boolean; grain?: GrainStrength }
+
 /** The key a clip's steadied copy is kept under: its file and the part it plays. */
-export function clipSteadyKey(clip: Parameters<typeof steadySpan>[0] & { mediaId?: string }) {
+export function clipSteadyKey(clip: KeyClip) {
   return steadyCopyKey(clip.mediaId ?? "", steadySpan(clip))
+}
+
+/** The key of the copy with its grain cleaned up, steadied too when the clip is. */
+export function clipGrainKey(clip: KeyClip) {
+  return steadyCopyKey(clip.mediaId ?? "", steadySpan(clip), { steady: !!clip.steady, grain: clip.grain ?? null })
+}
+
+/** The finished copy the preview plays for a clip: the one with everything its switches ask for, else the steadied one, else none. */
+export function playedCopy<T>(clip: KeyClip, ready: Map<string, T>): T | undefined {
+  if (!clip.mediaId) return undefined
+  return (clip.grain && ready.get(clipGrainKey(clip))) || (clip.steady && ready.get(clipSteadyKey(clip))) || undefined
 }
 
 /**
  * A part's answer: its own, or a finished copy of the same file already
  * known to hold it, such as after a trim made the clip shorter.
  */
-function stateFor({ key, mediaId, span }: Wanted): SteadyCopyState | undefined {
+function stateFor({ key, mediaId, span, kind }: Wanted): SteadyCopyState | undefined {
   const own = states.get(key)
   if (own?.status === "ready") return own
   for (const [otherKey, state] of states) {
-    if (state.status !== "ready" || wantedByKey.get(otherKey)?.mediaId !== mediaId) continue
+    const other = wantedByKey.get(otherKey)
+    if (state.status !== "ready" || other?.mediaId !== mediaId || !sameKind(other.kind, kind)) continue
     if (steadyCopyCovers(state, span)) return state
   }
   return own
@@ -70,18 +104,18 @@ function subscribe(listener: () => void) {
 }
 
 async function ask(wanted: Wanted, retry = false) {
-  const { key, mediaId, span } = wanted
+  const { key, mediaId, span, kind } = wanted
   if (asking.has(key)) return
   asking.add(key)
   const before = signature(states.get(key))
   try {
-    states.set(key, await requestSteadyCopy(mediaId, span, retry))
+    states.set(key, await requestSteadyCopy(mediaId, span, kind, retry))
   } catch (error) {
     const message = error instanceof Error ? error.message : ""
     states.set(key, {
       status: "failed",
       // A sign-in that ran out reads as a sentence, never its code ("AUTH_REQUIRED").
-      error: describeAuthError(message) ?? (message || "Steadying the video failed"),
+      error: describeAuthError(message) ?? (message || `${workOf(kind)} failed`),
     })
   } finally {
     asking.delete(key)
@@ -93,15 +127,15 @@ async function ask(wanted: Wanted, retry = false) {
   if (count < MAX_POLLS) {
     setTimeout(() => void ask(wanted), POLL_MS)
   } else {
-    states.set(key, { status: "failed", error: TOO_LONG_MESSAGE })
+    states.set(key, { status: "failed", error: `${workOf(kind)} is taking too long` })
     changed()
   }
 }
 
 /** Put a copy that failed back in the worker's queue. */
-export function retrySteadyCopy(clip: Parameters<typeof steadySpan>[0] & { mediaId: string }) {
+export function retrySteadyCopy(clip: Parameters<typeof steadySpan>[0] & { mediaId: string }, kind: CopyKind = STEADY_ONLY) {
   const span = steadySpan(clip)
-  const wanted = { key: steadyCopyKey(clip.mediaId, span), mediaId: clip.mediaId, span }
+  const wanted = { key: steadyCopyKey(clip.mediaId, span, kind), mediaId: clip.mediaId, span, kind }
   wantedByKey.set(wanted.key, wanted)
   states.set(wanted.key, { status: "preparing" })
   polls.delete(wanted.key)
@@ -109,20 +143,22 @@ export function retrySteadyCopy(clip: Parameters<typeof steadySpan>[0] & { media
   void ask(wanted, true)
 }
 
-type SteadyClip = Parameters<typeof steadySpan>[0] & { kind: string; mediaId?: string; steady?: boolean }
+type SteadyClip = KeyClip & { kind: string }
 
 /**
- * Where the steadied copy of every part these clips steady stands, by
- * `clipSteadyKey`. Until a part has an answer it reads as being made.
+ * Where every copy these clips need stands, by `clipSteadyKey` and
+ * `clipGrainKey`. Until a part has an answer it reads as being made.
  */
 export function useSteadyCopies(clips: SteadyClip[]) {
   const wanted = React.useMemo(() => {
     const byKey = new Map<string, Wanted>()
     for (const clip of clips) {
-      if (clip.kind !== "video" || !clip.steady || !clip.mediaId) continue
-      const span = steadySpan(clip)
-      const key = steadyCopyKey(clip.mediaId, span)
-      byKey.set(key, { key, mediaId: clip.mediaId, span })
+      if (clip.kind !== "video" || !clip.mediaId) continue
+      for (const kind of copyKindsFor(clip)) {
+        const span = steadySpan(clip)
+        const key = steadyCopyKey(clip.mediaId, span, kind)
+        byKey.set(key, { key, mediaId: clip.mediaId, span, kind })
+      }
     }
     return [...byKey.values()]
   }, [clips])

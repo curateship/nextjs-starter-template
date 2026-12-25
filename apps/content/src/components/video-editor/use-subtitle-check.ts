@@ -3,6 +3,7 @@ import * as React from "react"
 import { useEditorSelector } from "@/components/video-editor/editor-store"
 import { useWordsToAvoid } from "@/components/video-editor/use-words-to-avoid"
 import { loadSubtitleCheck } from "@/lib/api/video/subtitles"
+import { checkOpening, type OpeningCheck } from "@/lib/video/opening-check"
 import { DEFAULT_SUBTITLE_CHECK, subtitleProblems, type SubtitleCheck } from "@/lib/video/subtitle-check"
 
 /**
@@ -45,10 +46,20 @@ function useSubtitleCheck(): SubtitleCheck {
   return check
 }
 
+/** Whether the open video's subtitles and Subscribe button wait long enough after its "Turn on CC" text (opening-check.ts). */
+export function useOpeningCheck(): OpeningCheck {
+  const tracks = useEditorSelector((state) => state.tracks)
+  const aspect = useEditorSelector((state) => state.aspect)
+  const subtitles = useEditorSelector((state) => state.subtitles)
+  const { secondsAfterOpening } = useSubtitleCheck()
+  return React.useMemo(() => checkOpening({ tracks, aspect, subtitles }, secondsAfterOpening), [tracks, aspect, subtitles, secondsAfterOpening])
+}
+
 /** The open video's subtitle lines that need a look: one answer for the Subtitles panel and the count on its tile. */
 export function useSubtitleProblems(): Map<string, string[]> {
   const lines = useEditorSelector((state) => state.subtitles)
   const check = useSubtitleCheck()
   const avoid = useWordsToAvoid()
-  return React.useMemo(() => subtitleProblems(lines, check, avoid), [lines, check, avoid])
+  const { earlyIds } = useOpeningCheck()
+  return React.useMemo(() => subtitleProblems(lines, check, avoid, earlyIds), [lines, check, avoid, earlyIds])
 }

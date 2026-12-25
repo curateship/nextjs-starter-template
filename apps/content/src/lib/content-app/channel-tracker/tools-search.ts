@@ -1,5 +1,5 @@
 import { readIgSearch, type IgSearch } from "@/lib/content-app/ig-research"
-import { POST_ORDERS, type PostOrder, type TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
+import { POST_ORDERS, TRACKER_WORDS, type PostOrder, type TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
 import { readDay, TALLY_WINDOWS, VIDEO_ORDERS, type TallyRange, type TallyWindow, type VideoOrder } from "@/lib/content-app/channel-tracker/tally"
 
@@ -82,9 +82,15 @@ export const EFFORT_GAP_LABELS: Record<EffortGap | "all", string> = { all: "Ever
 /** The saved list's project dropdown: one project's tallies, or the ones in none. */
 export const NO_PROJECT = "none"
 
-/** A YT project's two tabs: its channels, the first, with no value in the address, and their newest videos together (`?feed=new`). */
+/** A tracker project's two tabs: its channels or accounts, the first, with no value in the address, and their newest videos or posts together (`?feed=new`). */
 export type ProjectFeed = "channels" | "new"
-export const PROJECT_FEED_LABELS: Record<ProjectFeed, string> = { channels: "Channels", new: "New videos" }
+
+/** What a tracker calls what it follows, and what those put up, on a project's tabs and in its ⋮. */
+export type FollowedWords = { one: string; many: string; posts: string }
+
+export function followedWords(tool: ToolKey): FollowedWords {
+  return isAccountTool(tool) ? { one: "account", many: "accounts", posts: TRACKER_WORDS[networkOfTool(tool)].posts } : { one: "channel", many: "channels", posts: "videos" }
+}
 
 export type ToolSearch = Omit<IgSearch, "open" | "q" | "project"> & {
   tool: ToolKey
@@ -111,7 +117,7 @@ export type ToolSearch = Omit<IgSearch, "open" | "q" | "project"> & {
   open?: string
   /** The saved list's project dropdown: one project's id, or `none`. */
   project?: string
-  /** A project's New videos tab, none being Channels. */
+  /** A project's New videos or New posts tab, none being Channels or Accounts. */
   feed?: "new"
   /** The tallies compared side by side, ids joined by commas (Part 24). */
   compare?: string
@@ -178,7 +184,7 @@ export function readToolSearch(search: Record<string, unknown>): ToolSearch | nu
   return out
 }
 
-/** What opens on the right of an IG tally: a post's code, or a sound's id on Sounds (`original:<handle>` for an account's own audio). */
+/** What opens on the right of an IG tally: a post's code, or a sound's id on Sounds (`original:<handle>` for an account's own audio). On New posts, a tally's id and a post's code. */
 const IG_OPEN = /^[A-Za-z0-9_:.@-]{1,120}$/
 
 /** An account tracker's keys: the YT tracker's shared ones, and its own tab, kind and sort. */
@@ -191,6 +197,7 @@ function readIgAccountSearch(tool: AccountTool, search: Record<string, unknown>)
   if (typeof search.open === "string" && IG_OPEN.test(search.open)) out.open = search.open
   const project = search.project === NO_PROJECT ? NO_PROJECT : id(search.project)
   if (project) out.project = project
+  if (project && search.feed === "new") out.feed = "new"
   const tab = readOneOf(search.igtab, IG_TALLY_TABS)
   if (tab) out.igtab = tab
   // TikTok's posts are videos alone, so it has no Carousels or Photos.

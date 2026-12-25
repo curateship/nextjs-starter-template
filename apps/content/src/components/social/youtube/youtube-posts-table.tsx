@@ -200,6 +200,9 @@ export function YoutubePostsTable({
                     <span className="hidden shrink-0 text-xs text-amber-600 @2xl:inline dark:text-amber-400">Thumbnail not set</span>
                   </Hint>
                 ) : null}
+                {row.paidPromotion && row.status === "posted" ? (
+                  <span className="hidden shrink-0 text-xs text-muted-foreground @2xl:inline">Paid promotion</span>
+                ) : null}
                 <SubtitlesNote tracks={row.subtitleTracks} />
                 {/* What the browser could not set after the upload (Features/08 Parts 4 and 7). */}
                 {row.relatedVideoNote ? <NotSetNote what="Related video" note={row.relatedVideoNote} /> : null}

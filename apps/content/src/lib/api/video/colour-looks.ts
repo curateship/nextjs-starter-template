@@ -35,6 +35,7 @@ const saveFn = createServerFn({ method: "POST" })
       brightness: z.number().finite(),
       contrast: z.number().finite(),
       saturation: z.number().finite(),
+      warmth: z.number().finite(),
     })
   )
   .handler(({ data, context }) => saveColourLook(context.user.id, data))

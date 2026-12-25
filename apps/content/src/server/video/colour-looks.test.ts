@@ -26,7 +26,7 @@ afterEach(async () => {
   await client.close()
 })
 
-const look = { look: "warm" as const, brightness: 0.1, contrast: 1.2, saturation: 0.9 }
+const look = { look: "warm" as const, brightness: 0.1, contrast: 1.2, saturation: 0.9, warmth: 0.3 }
 
 describe("your own looks", () => {
   it("are saved under a name and listed in name order, yours only", async () => {
@@ -37,7 +37,7 @@ describe("your own looks", () => {
 
     const mine = await listColourLooks(me.id, database)
     expect(mine.map((one) => one.name)).toEqual(["Beach", "Kitchen evening"])
-    expect(mine[1]).toMatchObject({ look: "warm", brightness: 0.1, contrast: 1.2, saturation: 0.9 })
+    expect(mine[1]).toMatchObject({ look: "warm", brightness: 0.1, contrast: 1.2, saturation: 0.9, warmth: 0.3 })
     expect(mine[0].look).toBeNull()
   })
 
@@ -52,13 +52,21 @@ describe("your own looks", () => {
   it("keep the sliders inside their limits, and need a name", async () => {
     const saved = await saveColourLook(
       me.id,
-      { name: "Wild", look: null, brightness: 9, contrast: -1, saturation: 5 },
+      { name: "Wild", look: null, brightness: 9, contrast: -1, saturation: 5, warmth: -4 },
       database
     )
-    expect(saved).toMatchObject({ brightness: 0.5, contrast: 0.5, saturation: 2 })
+    expect(saved).toMatchObject({ brightness: 0.5, contrast: 0.5, saturation: 2, warmth: -1 })
     await expect(saveColourLook(me.id, { name: "   ", ...look }, database)).rejects.toThrow(
       COLOUR_LOOK_NAME_MESSAGE
     )
+  })
+
+  it("read one saved before Warmth existed as 0", async () => {
+    await client.query(
+      "insert into video_colour_looks (id, user_id, name, brightness, contrast, saturation, created_at, updated_at) values ('old', $1, 'Old', 0.1, 1, 1, now(), now())",
+      [me.id]
+    )
+    expect(await listColourLooks(me.id, database)).toMatchObject([{ name: "Old", brightness: 0.1, warmth: 0 }])
   })
 
   it(`stop at ${MAX_COLOUR_LOOKS}`, async () => {

@@ -136,6 +136,7 @@ ROUTINE_TIMEOUT_SECONDS = {
     # person's pace and waits for YouTube to say the file is in; the app
     # waits 42 minutes and the job's claim lasts 60 (`jobs.ts`).
     "youtube.upload": 2400,
+    "youtube.upload_paid": 2400,
     # The daily reading opens the channel and up to 20 videos with their
     # comments; the app waits 630 seconds.
     "youtube.health": 600,

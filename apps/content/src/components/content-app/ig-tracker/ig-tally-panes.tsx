@@ -2,14 +2,11 @@ import * as React from "react"
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 import {
   CopyPlusIcon,
-  FilmIcon,
-  GalleryHorizontalIcon,
   ImageIcon,
   Loader2Icon,
   MusicIcon,
   PinIcon,
   SparklesIcon,
-  type LucideIcon,
   CalendarIcon,
   ClockIcon,
   HandshakeIcon,
@@ -26,7 +23,7 @@ import { pinRowButton } from "@/components/content-app/pin-button"
 import { PinnedMark } from "@/components/content-app/pinned-mark"
 import { usePinMenu } from "@/components/content-app/use-pin-menu"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
-import { CARD_NAME, SHAPED_CARD } from "@/components/content-app/content-layout"
+import { PostCard, PostRowPicture, SQUARE_GRID, UPRIGHT_GRID } from "@/components/content-app/ig-tracker/post-card"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
@@ -35,7 +32,6 @@ import { Button } from "@/components/ui/button"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
-import { CoverImage } from "@/components/viral/cover-image"
 import { findIgFormatsFn, getIgTrackerErrorMessage, loadIgFormatsPriceFn, saveIgFormatFn } from "@/lib/api/content-app/ig-tracker"
 import { monthTicks } from "@/lib/content-app/channel-tracker/month-ticks"
 import {
@@ -101,24 +97,6 @@ import { formatShortDay } from "@/lib/viral/viral-view"
  * Months, Runs and Sounds, and the account's summary on the right. Each draws
  * from the posts the time dropdown leaves in, as YT Channel Tracker's tabs do.
  */
-
-export const KIND_ICONS: Record<PostKind, LucideIcon> = { reel: FilmIcon, carousel: GalleryHorizontalIcon, photo: ImageIcon }
-
-/** A post's picture, or its kind's icon when it has none or it will not load. */
-function PostPicture({ post, className, iconClassName }: { post: Pick<IgPost, "thumbnailUrl" | "kind">; className?: string; iconClassName?: string }) {
-  const Icon = KIND_ICONS[post.kind]
-  return (
-    <CoverImage
-      src={post.thumbnailUrl}
-      className={cn("size-full object-cover", className)}
-      fallback={
-        <span className="grid size-full place-items-center">
-          <Icon className={cn("size-4 text-muted-foreground", iconClassName)} />
-        </span>
-      }
-    />
-  )
-}
 
 // ---- The summary --------------------------------------------------------------------------------------------
 
@@ -520,7 +498,7 @@ export function PostsPane({
   const reels = kind === "reel"
   if (layout === "grid") {
     // Reels are upright, carousels and photos square, each kind's cards stretching to fill the middle, as a YT tally's do.
-    const columns = reels ? "grid-cols-[repeat(auto-fill,minmax(10.4rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]"
+    const columns = reels ? UPRIGHT_GRID : SQUARE_GRID
     return (
       <ScrollArea className="min-h-0 flex-1">
         {posts.length ? (
@@ -528,30 +506,15 @@ export function PostsPane({
             {posts.map((post) => {
               const number = measureOf(post)
               return (
-                <button
+                <PostCard
                   key={post.code}
-                  type="button"
-                  aria-pressed={post.code === openId}
-                  onClick={() => onOpen(post.code)}
-                  onContextMenu={(event) => {
-                    event.preventDefault()
-                    openMenu(post.code, event.clientX, event.clientY)
-                  }}
-                  className={cn(SHAPED_CARD, "w-full text-left", focusRing, post.code === openId ? "bg-accent" : "hover:bg-accent/60")}
+                  post={post}
+                  upright={reels}
+                  open={post.code === openId}
+                  pinned={pins.has(post.code)}
+                  onOpen={() => onOpen(post.code)}
+                  onRightClick={(x, y) => openMenu(post.code, x, y)}
                 >
-                  <span className={cn("relative flex w-full items-center justify-center overflow-hidden rounded-md bg-muted", reels ? "aspect-[9/16]" : "aspect-square")}>
-                    <PostPicture post={post} iconClassName="size-6" />
-                    {post.durationSeconds > 0 ? (
-                      <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-[11px] text-white tabular-nums">{formatDuration(post.durationSeconds)}</span>
-                    ) : null}
-                    {post.kind === "carousel" && post.slides.length > 1 ? (
-                      <span className="absolute top-1 right-1 rounded bg-black/75 px-1 text-[11px] text-white tabular-nums">{post.slides.length} slides</span>
-                    ) : null}
-                  </span>
-                  <span className="flex min-w-0 items-start gap-1">
-                    {pins.has(post.code) ? <PinnedMark className="mt-0.5" /> : null}
-                    <span className={cn("min-w-0", CARD_NAME)}>{post.title}</span>
-                  </span>
                   <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground tabular-nums">
                     <span>
                       {formatCount(number)} {MEASURE_WORD[post.kind]}
@@ -563,7 +526,7 @@ export function PostsPane({
                   </span>
                   <PostMarks post={post} times={outliers.get(post.code)} />
                   <span className="text-xs text-muted-foreground">{formatDate(post.postedAt)}</span>
-                </button>
+                </PostCard>
               )
             })}
           </div>
@@ -607,11 +570,7 @@ export function PostsPane({
             <MainCell
               name={post.title}
               line={postMarks(post, outliers.get(post.code)).join(" · ") || undefined}
-              lead={
-                <span className="size-7 shrink-0 overflow-hidden rounded-md bg-muted">
-                  <PostPicture post={post} iconClassName="size-3.5" />
-                </span>
-              }
+              lead={<PostRowPicture post={post} />}
             >
               {pins.has(post.code) ? <PinnedMark /> : null}
             </MainCell>

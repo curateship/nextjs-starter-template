@@ -2,7 +2,6 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle
 
 import {
   accountEngagement,
-  dailyChecksRoom,
   fillDays,
   followerChange,
   igKindTotals,
@@ -21,6 +20,7 @@ import { keptNotes } from "@/lib/viral/notes"
 import { viralSays } from "@/lib/viral/viral"
 import { now, uuid } from "@/server/auth/security"
 import { listIgReaders, NO_IG_READER_MESSAGE } from "@/server/content-app/ig-research/readers"
+import { NO_POSTS_A_DAY, roomForDaily, whereReadDaily } from "@/server/content-app/ig-tracker/daily-room"
 import { FAILED_WAIT_MS } from "@/server/content-app/ig-tracker/read"
 import { ensureSampleIgTally } from "@/server/content-app/ig-tracker/sample"
 import { clickedReserve, noReaderWords, signedOutWay, trackerDay } from "@/server/content-app/ig-tracker/signed-out-way"
@@ -74,7 +74,7 @@ async function ownedTally(ownerId: string, id: string, database: CustomShellDb) 
 }
 
 /** A project id the person owns, or a refusal; null stays null. */
-async function ownedProjectId(ownerId: string, projectId: string | null, database: CustomShellDb) {
+export async function ownedProjectId(ownerId: string, projectId: string | null, database: CustomShellDb) {
   if (!projectId) return null
   const [project] = await database
     .select({ id: promoProjects.id })
@@ -143,11 +143,14 @@ export async function queueIgRead(
   return refused
 }
 
+/** A read that finds new posts answers its project's Get new posts too (`new-posts.ts`); filling in older ones does not. */
+const answersWanted = (kind: IgReadKind) => (kind === "fill" ? {} : { newPostsWantedAt: null })
+
 /** Leaves the read on the tally for the worker; one already waiting or running is left to finish. */
 async function waitForWorker(id: string, kind: IgReadKind, database: CustomShellDb, at: Date): Promise<void> {
   await database
     .update(contentIgTallies)
-    .set({ readKind: kind, readError: null, readErrorAt: null, readWaitUntil: null, updatedAt: at })
+    .set({ readKind: kind, readError: null, readErrorAt: null, readWaitUntil: null, updatedAt: at, ...answersWanted(kind) })
     .where(and(eq(contentIgTallies.id, id), isNull(contentIgTallies.readKind)))
 }
 
@@ -168,7 +171,7 @@ async function queueReaderJob(
     const jobId = await queueJob(tally.ownerId, "ig_account", { tallyId: tally.id, kind }, database)
     await database
       .update(contentIgTallies)
-      .set({ readJobId: jobId, readKind: kind, readError: null, readErrorAt: null, readWaitUntil: null, updatedAt: at })
+      .set({ readJobId: jobId, readKind: kind, readError: null, readErrorAt: null, readWaitUntil: null, updatedAt: at, ...answersWanted(kind) })
       .where(eq(contentIgTallies.id, tally.id))
     return null
   } catch (error) {
@@ -177,7 +180,7 @@ async function queueReaderJob(
     const message = noReader && why ? noReaderWords(why) : said
     await database
       .update(contentIgTallies)
-      .set({ readJobId: null, readKind: null, readError: message, readErrorAt: at, readWaitUntil: new Date(at.getTime() + (noReader ? noReaderWaitMs : FAILED_WAIT_MS)), updatedAt: at })
+      .set({ readJobId: null, readKind: null, readError: message, readErrorAt: at, readWaitUntil: new Date(at.getTime() + (noReader ? noReaderWaitMs : FAILED_WAIT_MS)), updatedAt: at, ...answersWanted(kind) })
       .where(eq(contentIgTallies.id, tally.id))
     return message
   }
@@ -345,27 +348,19 @@ export async function setIgTallyNotes(ownerId: string, id: string, notes: string
 }
 
 /**
- * The Daily check switch (Part 16). Refused when the daily checks would need
- * more than the tracker's number each day: 12 posts a check, so 100 holds 8.
+ * The Daily check switch (Part 16). Refused when the accounts read every day
+ * would need more than the tracker's number: 12 posts each, so 100 holds 8.
  */
 export async function setIgDailyCheck(ownerId: string, id: string, on: boolean, database: CustomShellDb = db, at: Date = now()) {
   const row = await ownedTally(ownerId, id, database)
   if (row.isSample) throw viralSays("This is a sample, so it is never read. Tally a real account to check it daily.")
   // TikTok is read by the worker, out of no reading account's day, so its daily checks have no number to fit in.
   if (on && !row.dailyCheck && row.network === "instagram") {
-    const [{ checks }] = await database
-      .select({ checks: sql<number>`count(*)::int` })
-      .from(contentIgTallies)
-      .where(
-        and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.network, "instagram"), eq(contentIgTallies.dailyCheck, true), isNotNull(contentIgTallies.savedAt))
-      )
-    const { perDay } = await trackerDay(ownerId, database, at)
-    const room = dailyChecksRoom(perDay)
-    if (checks + 1 > room) {
+    const { fits, room, perDay } = await roomForDaily(ownerId, eq(contentIgTallies.id, id), database, at)
+    if (!room) throw viralSays(NO_POSTS_A_DAY)
+    if (!fits) {
       throw viralSays(
-        room
-          ? `The tracker reads ${perDay} posts a day, which holds ${room} daily ${room === 1 ? "check" : "checks"} of 12 posts. Switch one off, or raise "Posts a day read with no account" under Instagram in Settings → Behaviour.`
-          : "The tracker has no posts a day to check with. Raise \"Posts a day read with no account\", or add a reading account, under Instagram in Settings → Behaviour."
+        `The tracker reads ${perDay} posts a day, which holds ${room} daily ${room === 1 ? "check" : "checks"} of 12 posts. Switch one off, or raise "Posts a day read with no account" under Instagram in Settings → Behaviour.`
       )
     }
   }
@@ -525,7 +520,7 @@ export async function projectIgMedianViews(ownerId: string, database: CustomShel
 
 // ---- One tally ----------------------------------------------------------------------------------------------
 
-function postFromRow(row: ContentIgTallyPostRow, network: TrackerNetwork): IgPost {
+export function postFromRow(row: ContentIgTallyPostRow, network: TrackerNetwork): IgPost {
   return {
     code: row.code,
     kind: row.kind,
@@ -561,7 +556,7 @@ async function fillOf(row: ContentIgTallyRow, read: number, database: CustomShel
   // TikTok's older videos are read a page a pass by the worker, with no reading account's day to wait for.
   if (row.network === "tiktok") return { read, total, done: false, days: null }
   const saved = await database
-    .select({ id: contentIgTallies.id, mediaCount: contentIgTallies.mediaCount, dailyCheck: contentIgTallies.dailyCheck, fillDone: contentIgTallies.fillDone, createdAt: contentIgTallies.createdAt })
+    .select({ id: contentIgTallies.id, mediaCount: contentIgTallies.mediaCount, readDaily: sql<boolean>`${await whereReadDaily(row.ownerId, database)}`, fillDone: contentIgTallies.fillDone, createdAt: contentIgTallies.createdAt })
     .from(contentIgTallies)
     .where(and(eq(contentIgTallies.ownerId, row.ownerId), eq(contentIgTallies.network, "instagram"), isNotNull(contentIgTallies.savedAt), eq(contentIgTallies.isSample, false)))
   const ahead = saved.filter((other) => other.id !== row.id && !other.fillDone && other.createdAt < row.createdAt)
@@ -576,7 +571,7 @@ async function fillOf(row: ContentIgTallyRow, read: number, database: CustomShel
   const day = await trackerDay(row.ownerId, database, at)
   const readersPerDay = day.perDay - day.signedOutPerDay
   const perDay = row.hiddenUntil && row.hiddenUntil > at ? readersPerDay : day.signedOutPerDay - clickedReserve(day.signedOutPerDay) || readersPerDay
-  const fillPerDay = perDay - trackerDailyNeed(saved.length, saved.filter((other) => other.dailyCheck).length)
+  const fillPerDay = perDay - trackerDailyNeed(saved.length, saved.filter((other) => other.readDaily).length)
   return { read, total, done: false, days: total === null ? null : fillDays(total - read, postsAhead, fillPerDay) }
 }
 

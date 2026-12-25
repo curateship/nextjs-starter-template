@@ -25,6 +25,9 @@ in `src/server/video/projects.ts`.
   hour from when it was made.
 - **Before restoring.** Restoring always keeps what you had first, so a
   restore can be undone (see below).
+- **Before Claude's save.** Every timeline save that comes in with Claude's key
+  ([claude-key.md](claude-key.md)) keeps the version it replaces first, even one
+  saved seconds ago. If that version can't be kept, the save doesn't happen.
 - **Never an empty one.** A timeline with no clips is never kept by the first
   two rules. There is nothing in it worth getting back.
 - **Twenty per project.** After a version is kept, anything past the newest
@@ -48,7 +51,8 @@ How a save does this:
 - **A failed keep never stops the save.** Keeping a version runs in a
   savepoint of its own. If it fails, the failure goes to the server log and
   the save still lands. A missing version costs less than work that never
-  saved. Restore is the exception (below).
+  saved. Restore and Claude's saves are the exceptions, because there the kept
+  version is the only way back.
 
 A version stores the timeline, the shape, how many clips it had, how long it
 ran, who saved it, when that timeline was saved and why it was kept
@@ -60,6 +64,7 @@ Sam via Project". The project keeps the name of whoever made its last save
 (`last_edited_by`), and a version kept from that timeline copies it
 (`edited_by`, migration `0127`). The owner's own saves carry no name, and the
 owner's next save clears it. See [Guests sent from Project](video-project-guests.md).
+A save with Claude's key is named the same way, "Saved by Claude".
 
 The 30 minutes is a choice made while building this, not a number Tyler gave.
 It is `BREAK_MS` in `src/lib/video/project-versions.ts`.

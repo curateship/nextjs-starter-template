@@ -52,12 +52,16 @@ export function findTurnOnCc(tracks: Track[]): Clip | null {
   return null
 }
 
+/** Wider than it is tall. The text and its rules are for wide videos (Tyler, 23 Dec 2026: "Wide videos only"). */
+export function isWide(aspect: AspectRatio) {
+  const [across, down] = aspect.split(":").map(Number)
+  return across > down
+}
+
 /**
  * Whether the Export window says the text is missing: a wide video with at
- * least one subtitle line and no "Turn on CC" text. A Short never gets the
- * note (Tyler, 23 Dec 2026: "Wide videos only").
+ * least one subtitle line and no "Turn on CC" text.
  */
 export function lacksTurnOnCc({ aspect, subtitles, tracks }: { aspect: AspectRatio; subtitles: readonly unknown[]; tracks: Track[] }) {
-  const [across, down] = aspect.split(":").map(Number)
-  return across > down && subtitles.length > 0 && !findTurnOnCc(tracks)
+  return isWide(aspect) && subtitles.length > 0 && !findTurnOnCc(tracks)
 }

@@ -15,16 +15,17 @@ film looks, then your own saved looks. Tyler picked "Film looks + your own" on
 - **Bleach bypass:** silvery, low colour, hard contrast.
 - **Vivid:** punchy colour for the feed.
 
-A look goes on first and the brightness, contrast and saturation sliders after
-it, so the sliders adjust the look. Reset colour takes off the look and the
+A look goes on first and the brightness, contrast, saturation and warmth sliders
+after it, so the sliders adjust the look. Reset colour takes off the look and the
 sliders in one Undo.
 
 ## Your own looks
 
-"Save as a look" keeps the clip's look and its three sliders under a name, such
+"Save as a look" keeps the clip's look and its four sliders under a name, such
 as "Kitchen, evening". Your looks are listed after the film looks as "Yours:
 Kitchen, evening" in every project, and picking one sets the look and all
-three sliders in one Undo. Saving a name you already have replaces it. Each
+four sliders in one Undo. A look saved before Warmth existed has it at 0
+(drizzle/0323). Saving a name you already have replaces it. Each
 person keeps up to 50. The Save popover lists them with a delete each, which
 asks first. Clips that used a deleted look keep their colour.
 

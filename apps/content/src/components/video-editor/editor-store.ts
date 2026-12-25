@@ -139,6 +139,9 @@ export type EditorHistoryEntry = {
 export type EditorAction =
   | { type: "ADD_CLIP"; clip: EditorClip; atMs: number; trackId?: string }
   | { type: "ADD_CLIP_TO_NEW_TRACK"; clip: EditorClip; atMs: number }
+  // Several files dragged out of Media together (lay-files.ts works the
+  // tracks out, so it can say why when it cannot), as one undo step.
+  | { type: "LAY_FILES"; tracks: EditorTrack[]; clipIds: string[] }
   // Words or a sticker from the Elements panel. Unlike ADD_CLIP it never lands
   // under a picture that would hide it.
   | { type: "ADD_OVERLAY"; clip: EditorClip; atMs: number }
@@ -362,6 +365,8 @@ export type EditorAction =
       words: NewWords
     }
   | { type: "PASTE_LOOK"; clipIds: string[] }
+  // Match others to this (match-colour.md): each clip's own numbers, one Undo step for all.
+  | { type: "SET_CLIP_COLOURS"; colours: { clipId: string; patch: Partial<EditorClip> }[] }
   // An earlier version from History, put on screen as one edit. Undo takes
   // back the clips; the shape, like SET_ASPECT, is not part of undo.
   | { type: "RESTORE_TIMELINE"; timeline: ProjectTimeline }
@@ -1177,6 +1182,13 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
     case "ADD_CLIP_TO_NEW_TRACK":
       return placeClipInNewTrack(state, action.clip, action.atMs)
 
+    case "LAY_FILES":
+      return {
+        ...pushUndo(state, action.tracks),
+        selectedClipId: action.clipIds.at(-1) ?? null,
+        selectedClipIds: action.clipIds,
+      }
+
     case "ADD_OVERLAY":
       return placeOverlay(state, action.clip, action.atMs)
 
@@ -1542,6 +1554,8 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         origin: undefined,
         // A zoom is kept in the old file's time, which means nothing in the new one.
         punchIns: undefined,
+        // Speckle belongs to the footage it was set for, and a picture or a sound has no switch to turn it off.
+        grain: fileType === "video" ? found.clip.grain : undefined,
         // The levelling was worked out for the old file's loudness.
         levelDb: undefined,
         // A starter sound swapped for a file is that file from now on.
@@ -1557,6 +1571,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
               brightness: undefined,
               contrast: undefined,
               saturation: undefined,
+              warmth: undefined,
             }
           : {}),
         trimStartMs: 0,
@@ -2026,6 +2041,18 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         }
       }
       return tracks === state.tracks ? state : pushUndo(state, tracks)
+    }
+
+    case "SET_CLIP_COLOURS": {
+      const patches = new Map(action.colours.map((one) => [one.clipId, one.patch]))
+      if (!state.tracks.some((track) => track.clips.some((clip) => patches.has(clip.id)))) return state
+      return pushUndo(
+        state,
+        state.tracks.map((track) => ({
+          ...track,
+          clips: track.clips.map((clip) => (patches.has(clip.id) ? { ...clip, ...patches.get(clip.id) } : clip)),
+        }))
+      )
     }
 
     case "RESTORE_TIMELINE":

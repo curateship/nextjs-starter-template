@@ -1,67 +1,28 @@
-import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { FilmIcon, FolderOpenIcon, ListVideoIcon, TvMinimalPlayIcon } from "lucide-react"
+import { FilmIcon, FolderOpenIcon } from "lucide-react"
 
+import { NewestHeader, useNewest } from "@/components/content-app/channel-tracker/newest-list"
 import type { ProjectReads } from "@/components/content-app/channel-tracker/project-reads"
-import { ProjectReadsMenu, ReadsNote } from "@/components/content-app/channel-tracker/project-reads"
 import { ChannelAvatar, Figures, postedWords } from "@/components/content-app/channel-tracker/tally-parts"
-import { BackToList } from "@/components/content-app/channel-tracker/tally-screen"
 import { NewChip, VideoCard, VideoRowPicture } from "@/components/content-app/channel-tracker/video-card"
 import { useVideoPopup, VideoPlayer, watchRowButton } from "@/components/content-app/channel-tracker/video-player"
-import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
-import { ContentLayoutSwitch, useContentLayout } from "@/components/content-app/content-layout"
-import { ListHeader } from "@/components/content-app/list-header"
-import { NoMatches } from "@/components/content-app/no-matches"
-import { ProjectTabs } from "@/components/content-app/project-tabs"
+import { useContentLayout } from "@/components/content-app/content-layout"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, RecordFrame } from "@/components/crm/record-frame"
-import { LoadMoreButton } from "@/components/shared/load-more-button"
-import { PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { TableCell } from "@/components/ui/table"
+import { FOOT_BUTTON } from "@/components/viral/send-to-video"
 import { getTrackerErrorMessage, loadNewVideos, type NewVideo } from "@/lib/api/content-app/channel-tracker"
-import { NEW_VIDEOS_MOST, NEW_VIDEOS_PAGE, newAtLastRead } from "@/lib/content-app/channel-tracker/new-videos"
+import { newAtLastRead } from "@/lib/content-app/channel-tracker/new-videos"
 import { lengthWords, videoUrl } from "@/lib/content-app/channel-tracker/tally"
-import { PROJECT_FEED_LABELS, type ProjectFeed, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
-import { useLoad } from "@/lib/hooks/use-load"
-import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
+import type { ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { cn } from "@/lib/utils"
 import { formatCount, formatDuration } from "@/lib/viral/creators"
-
-const FEEDS: ReadonlyArray<{ value: ProjectFeed; label: string; icon: typeof FilmIcon }> = [
-  { value: "channels", label: PROJECT_FEED_LABELS.channels, icon: TvMinimalPlayIcon },
-  { value: "new", label: PROJECT_FEED_LABELS.new, icon: ListVideoIcon },
-]
-
-/**
- * A YT project's heading: the way back, then its two tabs, Channels and New
- * videos (Tyler, 24 Dec 2026: "Add 2 tabs here"). The project's name was
- * between them until he asked for it to go the same day ("remove label"). In a
- * narrow header the tabs are one dropdown, as a tally's are.
- */
-export function ProjectHeading({ search }: { search: ToolSearch }) {
-  const navigate = useNavigate()
-  const feed: ProjectFeed = search.feed ?? "channels"
-  // Each tab has its own rows and its own search, so neither's comes along.
-  const pick = (next: string) =>
-    void navigate({ to: "/admin/projects", search: { tool: search.tool, project: search.project, ...(next === "new" ? { feed: "new" as const } : {}) } })
-  return (
-    <span className="flex min-w-0 items-center gap-3 self-stretch">
-      <BackToList search={search} open={search.project} />
-      <span className="hidden shrink-0 self-stretch @2xl:flex">
-        <ProjectTabs value={feed} onValueChange={pick} choices={FEEDS.map(({ value, label }) => ({ value, label }))} />
-      </span>
-      <span className="flex min-w-0 shrink-0 @2xl:hidden">
-        <IconChoiceMenu wordsAlone label="Which tab" value={feed} onPick={pick} choices={[...FEEDS]} />
-      </span>
-    </span>
-  )
-}
 
 type Column = "title" | "views" | "length" | "posted"
 
@@ -84,75 +45,36 @@ export function NewVideos({
   newTally: React.ReactNode
 }) {
   const navigate = useNavigate()
-  const setListSearch = useListSearchNavigate()
-  const setOpen = useOpenRecord()
-  const q = search.q ?? ""
   const [layout, setLayout] = useContentLayout("content-new-videos-layout")
-  // Read again whole with each Load more, so a video that arrives meanwhile never shows twice or pushes one out.
-  const [shown, setShown] = React.useState({ q, limit: NEW_VIDEOS_PAGE })
-  const limit = shown.q === q ? shown.limit : NEW_VIDEOS_PAGE
-  const read = useLoad(async () => ({ ...(await loadNewVideos(projectId, { q, limit })), q }), getTrackerErrorMessage, { keys: [projectId, q, limit, version] })
+  const { items: videos, openItem: openVideo, error, retry, pick, empty, foot, panels, opening } = useNewest({
+    search,
+    load: async (page) => {
+      const { videos: items, total } = await loadNewVideos(projectId, page)
+      return { items, total }
+    },
+    idOf: (video) => video.id,
+    errorMessage: getTrackerErrorMessage,
+    keys: [projectId, version],
+    searched: "titles",
+  })
   const { watch, popup } = useVideoPopup(false)
-
-  const videos = read.data?.videos
-  const total = read.data?.total ?? 0
   const daily = Boolean(reads.state?.daily)
   const isNew = (video: NewVideo) => newAtLastRead(video.postedAt, video.channel, daily)
-  const more = Math.min(total, NEW_VIDEOS_MOST) > (videos?.length ?? 0)
-  const openVideo = videos?.find((video) => video.id === search.open) ?? null
-
-  // The right panel is never empty: the first video opens while none of the list's is.
-  const firstId = videos?.[0]?.id
-  const openInList = openVideo !== null
-  React.useEffect(() => {
-    if (firstId && !openInList) setListSearch({ open: firstId })
-  }, [firstId, openInList, setListSearch])
-  const [pressedId, setPressedId] = React.useState<string>()
-  const pick = (id: string) => {
-    setPressedId(id)
-    setOpen(id)
-  }
-
-  // Nothing is said while another search's answer is still the one held.
-  const empty = read.data?.q !== q ? null : q ? (
-    <NoMatches words={q} noun="titles" clearLabel="Clear search" onClear={() => setListSearch({ q: undefined })} />
-  ) : (
-    "No videos yet. Add a channel with Tally a channel, and its videos list here."
-  )
-  const foot = more ? (
-    <div className="flex justify-center p-3">
-      <LoadMoreButton loading={!read.error && (videos?.length ?? 0) < Math.min(limit, total)} onClick={() => setShown({ q, limit: Math.min(limit + NEW_VIDEOS_PAGE, NEW_VIDEOS_MOST) })} />
-    </div>
-  ) : total > NEW_VIDEOS_MOST ? (
-    <p className="p-3 text-center text-xs text-muted-foreground">The newest {NEW_VIDEOS_MOST.toLocaleString("en-US")} videos. Open a channel for its older ones.</p>
-  ) : null
 
   const middle = (
     <>
-      <ListHeader
-        tabs={<ProjectHeading search={search} />}
-        end={<PanelReopenButton side="right" label="Show the video" />}
-        choices={<ContentLayoutSwitch layout={layout} onChange={setLayout} />}
-        menuLabel="More for this project"
-        search={{
-          name: "new-videos-search",
-          label: "Search new videos by title",
-          placeholder: "Search titles",
-          value: q,
-          onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
-        }}
-        massSelect={null}
-        primary={
-          <>
-            {newTally}
-            <ProjectReadsMenu reads={reads} />
-          </>
-        }
+      <NewestHeader
+        search={search}
+        reads={reads}
+        newTally={newTally}
+        layout={layout}
+        onLayout={setLayout}
+        showLabel="Show the video"
+        searchBox={{ name: "new-videos-search", label: "Search new videos by title", placeholder: "Search titles" }}
       />
-      <ReadsNote reads={reads} />
-      {read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : null}
+      {error ? <ErrorRow message={error} onRetry={retry} className="p-4" /> : null}
       {!videos ? (
-        read.error ? null : (
+        error ? null : (
           <LoadingRow label="Finding the newest videos" />
         )
       ) : layout === "grid" ? (
@@ -223,9 +145,7 @@ export function NewVideos({
   )
 
   return frame({
-    ids: videos?.map((video) => video.id) ?? [],
-    showMiddleFor: `${q}|new`,
-    showRightFor: pressedId && pressedId === search.open ? pressedId : undefined,
+    ...panels,
     middle,
     right: {
       label: "Video",
@@ -241,7 +161,7 @@ export function NewVideos({
           title="Video"
           icon={<FilmIcon aria-hidden />}
           line={videos?.length ? "Click a video to see it here." : "New videos show here."}
-          loading={!videos || Boolean(firstId)}
+          loading={opening}
           hideLabel="Hide the video"
         />
       ),
@@ -272,14 +192,14 @@ function NewVideoRecord({ video, onOpenTally }: { video: NewVideo; onOpenTally: 
       }
       footer={
         <>
-          <Button type="button" variant="outline" asChild>
+          <Button type="button" variant="outline" className={FOOT_BUTTON} asChild>
             <a href={videoUrl(video)} target="_blank" rel="noreferrer noopener">
-              Open on YouTube
+              <span className="truncate">Open on YouTube</span>
             </a>
           </Button>
-          <Button type="button" onClick={onOpenTally}>
+          <Button type="button" className={FOOT_BUTTON} onClick={onOpenTally}>
             <FolderOpenIcon />
-            Open tally
+            <span className="truncate">Open tally</span>
           </Button>
         </>
       }

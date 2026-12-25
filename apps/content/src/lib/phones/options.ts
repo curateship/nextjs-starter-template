@@ -208,6 +208,7 @@ const APP_STEP_WORDS: Record<string, string> = {
   "youtube/quick_state": "Read who YouTube is signed in as",
   "youtube/health": "Read a YouTube channel's numbers",
   "youtube/upload": "Upload a video to YouTube",
+  "youtube/upload_paid": "Upload a video with a paid promotion to YouTube",
   "youtube/inbox": "Read the comments under YouTube videos",
   "youtube/reply": "Answer a comment on YouTube",
   "linkedin/enter_code": "typing an emailed code",
@@ -320,6 +321,7 @@ export const PHONE_APP_ROUTINES = [
   "youtube/quick_state",
   "youtube/health",
   "youtube/upload",
+  "youtube/upload_paid",
   "youtube/inbox",
   "youtube/reply",
 ] as const

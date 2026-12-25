@@ -3,13 +3,13 @@ import { Loader2Icon, MusicIcon, Replace, RotateCcw } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
-import { PickGroup, PickRow } from "@/components/shared/notes/pick-rows"
+import { PickGroup, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { TabbedMenu } from "@/components/shared/notes/tabbed-menu"
-import { useEditorRuntime, type EditorClip } from "@/components/video-editor/editor-store"
+import { useEditorRuntime, useEditorSelector, type EditorClip, type EditorState } from "@/components/video-editor/editor-store"
 import { FractionSliderField, ReadOnlyRows } from "@/components/video-editor/inspector-fraction-field"
 import { ReplaceMediaDialog } from "@/components/video-editor/replace-media-dialog"
-import { clipSteadyKey, retrySteadyCopy, useSteadyCopies } from "@/components/video-editor/steady-copy-store"
+import { clipGrainKey, clipSteadyKey, retrySteadyCopy, useSteadyCopies } from "@/components/video-editor/steady-copy-store"
 import {
   CLIP_SPEED_STEP,
   clipSpeed,
@@ -19,6 +19,7 @@ import {
   sourceSpanMs,
 } from "@/lib/video/clip-playback"
 import { asSentence } from "@/lib/video/as-sentence"
+import { GRAIN_OPTIONS, type GrainStrength } from "@/lib/video/grain-clean"
 import { formatClipLength, MIN_CLIP_MS } from "@/lib/video/timeline-utils"
 
 /**
@@ -36,6 +37,8 @@ import { formatClipLength, MIN_CLIP_MS } from "@/lib/video/timeline-utils"
  * - **Loop** (a file whose length is known) and **Steady** (a video from
  *   Media) are switches on their rows. Steady's progress or failure shows
  *   under the list.
+ * - **Clean up grain** (a video from Media) is Off, Light, Medium or Strong,
+ *   on every video clip picked (clean-up-grain.md).
  *
  * A video, picture or sound clip has the ⋮; a picture's holds Footage only.
  * Text, shapes and the other kinds have none.
@@ -116,11 +119,13 @@ function FootageGroup({ clip, onReplace }: { clip: EditorClip; onReplace: () => 
 }
 
 function PlaybackGroup({ clip }: { clip: EditorClip }) {
-  const { dispatch } = useEditorRuntime()
-  const steadyStates = useSteadyCopies(React.useMemo(() => [clip], [clip]))
+  const { store, dispatch } = useEditorRuntime()
+  const copies = useSteadyCopies(React.useMemo(() => [clip], [clip]))
   const canLoop = Boolean(clip.sourceDurationMs)
   const canSteady = clip.kind === "video" && Boolean(clip.mediaId)
-  const steady = canSteady && clip.steady && clip.mediaId ? steadyStates.get(clipSteadyKey(clip)) : undefined
+  const steady = canSteady && clip.steady && clip.mediaId ? copies.get(clipSteadyKey(clip)) : undefined
+  const cleaned = canSteady && clip.grain ? copies.get(clipGrainKey(clip)) : undefined
+  const grainClips = useEditorSelector((state) => grainClipIds(state).length)
   const speed = clipSpeed(clip)
 
   function setLoop(on: boolean) {
@@ -138,24 +143,43 @@ function PlaybackGroup({ clip }: { clip: EditorClip }) {
     })
   }
 
+  function setGrain(value: string) {
+    const grain = value === "off" ? undefined : (value as GrainStrength)
+    dispatch({
+      type: "UPDATE_CLIPS",
+      patches: grainClipIds(store.getSnapshot().state).map((clipId) => ({ clipId, patch: { grain } })),
+    })
+  }
+
   return (
     <PickGroup
       title="Playback"
       after={
-        steady?.status === "preparing" ? (
-          <p className="flex items-center gap-2 px-0.5 text-sm text-muted-foreground" role="status">
-            <Loader2Icon className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden />
-            Making the steadied copy of this clip. It plays as shot until the copy is ready, and an export waits for it.
-          </p>
-        ) : steady?.status === "failed" && clip.mediaId ? (
-          <div className="grid gap-2 px-0.5" role="status">
-            <p className="text-sm text-muted-foreground">The steadied copy could not be made. {asSentence(steady.error)} The clip plays as shot.</p>
-            <Button type="button" variant="outline" className="w-full" onClick={() => retrySteadyCopy({ ...clip, mediaId: clip.mediaId! })}>
-              <RotateCcw />
-              Try again
-            </Button>
-          </div>
-        ) : null
+        <>
+          {grainClips > 1 && canSteady ? (
+            <p className="px-0.5 text-sm text-muted-foreground">Clean up grain: on {grainClips} picked clips.</p>
+          ) : null}
+          {steady?.status === "preparing" ? (
+            <CopyBeingMade>
+              Making the steadied copy of this clip. It plays as shot until the copy is ready, and an export waits for it.
+            </CopyBeingMade>
+          ) : steady?.status === "failed" ? (
+            <CopyFailed onRetry={() => retrySteadyCopy({ ...clip, mediaId: clip.mediaId! })}>
+              The steadied copy could not be made. {asSentence(steady.error)} The clip plays as shot.
+            </CopyFailed>
+          ) : null}
+          {cleaned?.status === "preparing" ? (
+            <CopyBeingMade>
+              Making a cleaned copy for the preview, which shows the grain until it is ready. An export does not wait for it.
+            </CopyBeingMade>
+          ) : cleaned?.status === "failed" ? (
+            <CopyFailed
+              onRetry={() => retrySteadyCopy({ ...clip, mediaId: clip.mediaId! }, { steady: !!clip.steady, grain: clip.grain! })}
+            >
+              The cleaned copy for the preview could not be made. {asSentence(cleaned.error)} An export still cleans the grain.
+            </CopyFailed>
+          ) : null}
+        </>
       }
     >
       <PickRow label="Speed" value={formatSpeed(speed)}>
@@ -193,7 +217,46 @@ function PlaybackGroup({ clip }: { clip: EditorClip }) {
           onChange={(on) => dispatch({ type: "UPDATE_CLIP", clipId: clip.id, patch: { steady: on || undefined } })}
         />
       ) : null}
+      {canSteady ? (
+        <PickMenuRow
+          label="Clean up grain"
+          value={GRAIN_OPTIONS.find((option) => option.id === clip.grain)?.label ?? "Off"}
+          empty={!clip.grain}
+          options={[{ value: "off", label: "Off" }, ...GRAIN_OPTIONS.map((option) => ({ value: option.id, label: option.label }))]}
+          selected={clip.grain ?? "off"}
+          onPick={setGrain}
+        />
+      ) : null}
     </PickGroup>
+  )
+}
+
+/** The picked clips Clean up grain goes on: every video of a file. */
+function grainClipIds(state: EditorState) {
+  return state.tracks
+    .flatMap((track) => track.clips)
+    .filter((clip) => clip.kind === "video" && clip.mediaId && state.selectedClipIds.includes(clip.id))
+    .map((clip) => clip.id)
+}
+
+function CopyBeingMade({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-center gap-2 px-0.5 text-sm text-muted-foreground" role="status">
+      <Loader2Icon className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden />
+      <span>{children}</span>
+    </p>
+  )
+}
+
+function CopyFailed({ onRetry, children }: { onRetry: () => void; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-2 px-0.5" role="status">
+      <p className="text-sm text-muted-foreground">{children}</p>
+      <Button type="button" variant="outline" className="w-full" onClick={onRetry}>
+        <RotateCcw />
+        Try again
+      </Button>
+    </div>
   )
 }
 

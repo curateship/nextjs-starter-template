@@ -9,6 +9,7 @@ import {
   FolderSearchIcon,
   Loader2Icon,
   MicIcon,
+  PaletteIcon,
   RotateCwIcon,
   ScissorsIcon,
   SmartphoneIcon,
@@ -23,6 +24,7 @@ import { toast } from "sonner"
 
 import { InspectorCard } from "@/components/broadcasts/inspector-fields"
 import { copyLook, takesLook } from "@/lib/video/copied-look"
+import { canMatchColour, matchPlan, NOTHING_TO_MATCH_MESSAGE } from "@/lib/video/match-colour"
 import {
   CONTEXT_MENU_CONTENT_CLASS,
   CONTEXT_MENU_DESTRUCTIVE_ITEM_CLASS,
@@ -66,6 +68,7 @@ import { useMovingStills } from "@/components/video-editor/moving-stills-context
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { useProjectSettings } from "@/components/video-editor/project-settings-context"
 import { canSplitAtScenes, splitAtScenes, useFindingScenes } from "@/components/video-editor/scene-splits"
+import { matchOthersTo, useMatchingColour } from "@/components/video-editor/match-colour"
 import { useClipClipboard } from "@/components/video-editor/use-clip-clipboard"
 import { revealInMedia } from "@/components/video-editor/media-reveal"
 import { useWideScreen } from "@/lib/layout/wide-screen"
@@ -764,6 +767,12 @@ export function ClipContextMenu({
   const mediaType = clip.kind === "video" || clip.kind === "image" || clip.kind === "audio" ? clip.kind : null
   const canShowInMedia = !readOnly && wide && !!clip.mediaId && mediaType !== null
   const making = useMakingShort()
+  // Match others to this (match-colour.md): a video or picture from a file, on the timeline and not an ad.
+  const canMatch = !readOnly && canMatchColour(clip)
+  const matching = useMatchingColour()
+  const [nothingToMatch, setNothingToMatch] = React.useState(false)
+  const matchRow = React.useRef<HTMLDivElement>(null)
+  const matched = React.useRef(false)
   // Why the picked clips can't make a Short, worked out as the menu opens and said under its row, not in a toast.
   const [shortWhyNot, setShortWhyNot] = React.useState<string | null>(null)
   const navigate = useNavigate()
@@ -826,6 +835,10 @@ export function ClipContextMenu({
     <ContextMenuPrimitive.Root
       onOpenChange={(open) => {
         if (open && canShort) setShortWhyNot(shortRefusalNow())
+        if (open && canMatch) {
+          const { tracks, selectedClipIds } = store.getSnapshot().state
+          setNothingToMatch(!matchPlan(tracks, clip.id, selectedClipIds))
+        }
       }}
     >
       <ContextMenuPrimitive.Trigger asChild>{children}</ContextMenuPrimitive.Trigger>
@@ -879,7 +892,7 @@ export function ClipContextMenu({
                 <Trash2Icon />
                 Delete
               </ContextMenuPrimitive.Item>
-              {canScenes || canShort || canLook || canBlur || canClean || canMatchLips || canMove || canRemake || failed ? (
+              {canScenes || canShort || canLook || canMatch || canBlur || canClean || canMatchLips || canMove || canRemake || failed ? (
                 <ContextMenuPrimitive.Separator className="-mx-1 my-1 h-px bg-border" />
               ) : null}
             </>
@@ -934,6 +947,39 @@ export function ClipContextMenu({
                   <ClipboardPasteIcon />
                   Paste look
                 </ContextMenuPrimitive.Item>
+              ) : null}
+            </>
+          ) : null}
+          {canMatch ? (
+            <>
+              <ContextMenuPrimitive.Item
+                ref={matchRow}
+                className={CONTEXT_MENU_ITEM_CLASS}
+                disabled={matching}
+                onSelect={(event) => {
+                  // The second time round is the row clicking itself, which is how the menu is closed.
+                  if (matched.current) {
+                    matched.current = false
+                    return
+                  }
+                  event.preventDefault()
+                  if (nothingToMatch) return
+                  void matchOthersTo(clip.id, { dispatch, store }).then((done) => {
+                    if (!done || !matchRow.current) return
+                    matched.current = true
+                    // Once the row is on again: a click on one that is off does nothing.
+                    requestAnimationFrame(() => {
+                      matchRow.current?.click()
+                      matched.current = false
+                    })
+                  })
+                }}
+              >
+                {matching ? <Loader2Icon className="animate-spin" /> : <PaletteIcon />}
+                {matching ? "Matching…" : "Match others to this"}
+              </ContextMenuPrimitive.Item>
+              {nothingToMatch && !matching ? (
+                <p className="max-w-64 px-2 pb-1.5 pl-8 text-xs text-muted-foreground">{NOTHING_TO_MATCH_MESSAGE}</p>
               ) : null}
             </>
           ) : null}

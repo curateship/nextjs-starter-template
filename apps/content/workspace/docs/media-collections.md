@@ -62,6 +62,9 @@ it.
   the same menu creates it and puts the ticked files in, in one go.
 - **Taking many out:** while a collection is picked in the filter, the same menu
   offers **Remove from “Hooks”**.
+- **Onto the timeline:** dragging any ticked file takes every ticked one, in the
+  order they were filmed ([media-panel.md](media-panel.md), "Dragging several
+  files").
 - **Deleting many at once:** **Delete** under Add to collection deletes the
   ticked files after one window, which says how many clips in this video use
   them ("5 clips in this video use them."), or nothing about clips when none

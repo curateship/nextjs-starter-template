@@ -74,6 +74,7 @@ export function ColourLookField({ clip }: { clip: EditorClip }) {
           brightness: storedPlaybackValue(own.brightness, UNTOUCHED_COLOUR.brightness),
           contrast: storedPlaybackValue(own.contrast, UNTOUCHED_COLOUR.contrast),
           saturation: storedPlaybackValue(own.saturation, UNTOUCHED_COLOUR.saturation),
+          warmth: storedPlaybackValue(own.warmth, UNTOUCHED_COLOUR.warmth),
         },
       })
       return
@@ -191,7 +192,7 @@ function SaveLook({
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-              Keeps this clip's look and its three sliders. The same name replaces the old one.
+              Keeps this clip's look and its four sliders. The same name replaces the old one.
             </p>
           </form>
           {saved.length ? (

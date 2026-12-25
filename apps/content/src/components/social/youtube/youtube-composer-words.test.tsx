@@ -11,6 +11,7 @@ const items = vi.hoisted(() => ({
 vi.mock("@/lib/api/social/youtube", () => ({
   getYoutubeErrorMessage: () => "failed",
   loadMainThumbnailFor: async () => "",
+  loadPaidAdIn: vi.fn(async () => false),
   loadRelatedVideo: async () => ({ post: null }),
   sendYoutubeUpload: vi.fn(),
   writeYoutubeUploadWords: vi.fn(),
@@ -32,7 +33,7 @@ vi.mock("@/components/social/youtube/media-slot", () => ({
 }))
 
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { writeYoutubeUploadWords } from "@/lib/api/social/youtube"
+import { loadPaidAdIn, sendYoutubeUpload, writeYoutubeUploadWords } from "@/lib/api/social/youtube"
 
 import { YoutubeComposer } from "./youtube-composer"
 
@@ -145,6 +146,49 @@ describe("YouTube's New post keeps words per video", () => {
     await press("Undo rewrite")
     expect([box("description").value, box("tags").value]).toEqual(["My own words", "toronto, dusk"])
     expect(undo()).toBeUndefined()
+  })
+
+  it("starts Paid promotion from the picked video's export, until it is ticked by hand (Features 18, Part 6)", async () => {
+    const paidIn = vi.mocked(loadPaidAdIn)
+    paidIn.mockImplementation(async (id) => id === "a")
+    const tick = () => host.querySelector<HTMLElement>("#youtube-paid-promotion")!
+    const on = () => tick().getAttribute("aria-checked") === "true"
+    const says = () => host.textContent!.includes("This video has a paid ad in it.")
+    await open(null, { id: "c1", handle: "walks", profileName: "Walks" })
+    expect([on(), says()]).toEqual([false, false])
+    await press("Pick a")
+    expect([on(), says()]).toEqual([true, true])
+    await press("Remove the video")
+    await press("Pick b")
+    expect([on(), says()]).toEqual([false, false])
+    await press("Remove the video")
+    await press("Pick a")
+    await act(async () => tick().click())
+    expect([on(), says()]).toEqual([false, true])
+    await press("Remove the video")
+    await press("Pick a")
+    // His own untick stays, and goes out as he left it.
+    expect(on()).toBe(false)
+    await press("Upload")
+    expect(sendYoutubeUpload).toHaveBeenLastCalledWith(expect.objectContaining({ paidPromotion: false }))
+    // The next upload starts again.
+    await press("Pick a")
+    expect(on()).toBe(true)
+  })
+
+  it("asks again on Upload when the first look failed, and sends nothing while it can't be told", async () => {
+    const paidIn = vi.mocked(loadPaidAdIn)
+    const send = vi.mocked(sendYoutubeUpload)
+    send.mockClear()
+    paidIn.mockRejectedValue(new Error("down"))
+    await open(null, { id: "c1", handle: "walks", profileName: "Walks" })
+    await press("Pick a")
+    await press("Upload")
+    expect(send).not.toHaveBeenCalled()
+    paidIn.mockResolvedValue(true)
+    await press("Upload")
+    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ paidPromotion: true }))
+    paidIn.mockResolvedValue(false)
   })
 
   it("keeps words left from before out of a video opened with Post to YouTube", async () => {

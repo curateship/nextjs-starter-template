@@ -25,6 +25,10 @@ lists, 20.4rem wide, where every change saves as it is made.
   - **Steady**, a switch, on a video from Media. While the steadied copy is
     being made, or if it failed, a line under the list says so, with Try
     again (`steady-shaky-footage.md`).
+  - **Clean up grain**, on a video from Media: Off, Light, Medium or Strong,
+    on every video clip picked ([clean-up-grain.md](clean-up-grain.md)). Its
+    own line under the list says when the preview's copy is being made or
+    failed.
 
 ## The frame cards
 

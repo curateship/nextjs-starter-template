@@ -19,12 +19,13 @@ import { ToolCard } from "@/components/video-editor/tool-panel-frame"
 import { useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
 import { SubtitleDownloadMenu, useSubtitleUpload } from "@/components/video-editor/subtitle-file-actions"
 import { useSubtitleExportFit } from "@/components/video-editor/use-subtitle-export-fit"
-import { useSubtitleProblems } from "@/components/video-editor/use-subtitle-check"
+import { useOpeningCheck, useSubtitleProblems } from "@/components/video-editor/use-subtitle-check"
 import { useSubtitlesUi } from "@/components/video-editor/subtitles-ui"
 import { plural } from "@/lib/format/plural"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
+import { moveHint } from "@/lib/video/opening-check"
 import {
   addSubtitle,
   changeSubtitle,
@@ -59,6 +60,8 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
   const lines = useEditorSelector((state) => state.subtitles)
   const ui = useSubtitlesUi()
   const problems = useSubtitleProblems()
+  const opening = useOpeningCheck()
+  const { sticker } = opening
   const fit = useSubtitleExportFit(videoId)
   const [onlyProblems, setOnlyProblems] = React.useState(false)
   // Select puts a tick box on every line; Done takes them away and lets go of the ticks.
@@ -259,6 +262,31 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
               ) : null}
             </div>
           ) : null}
+          {/* The Subscribe button is not a line, so what is wrong with it is said over them (opening-check.ts). */}
+          {sticker ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+              <p>
+                {sticker.words}
+                {sticker.move ? null : " There is no room to move it."}
+              </p>
+              {sticker.move ? (
+                <Hint label={`Moves the button to ${subtitleTime(sticker.move.toMs)}, with its sounds.`}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="text-foreground"
+                    onClick={() =>
+                      sticker.move &&
+                      dispatch({ type: "MOVE_CLIP", clipId: sticker.clipId, toTrackId: sticker.move.trackId, startMs: sticker.move.toMs })
+                    }
+                  >
+                    Move it
+                  </Button>
+                </Hint>
+              ) : null}
+            </div>
+          ) : null}
           {fit?.clipsMoved && lines.length ? (
             <p className="text-sm text-muted-foreground">
               The clips changed since the last export, so the downloaded times may no longer fit its file. Export again before you upload.
@@ -280,6 +308,14 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
                   ticked={ticked.has(line.id)}
                   selecting={selecting}
                   problems={problems.get(line.id)}
+                  // One click on the first moves every one that has to go with it, so only the first has the button.
+                  moveIt={
+                    line.id !== opening.earlyIds[0]
+                      ? undefined
+                      : opening.move
+                        ? { hint: moveHint(opening.move, "this"), run: () => opening.move && set(opening.move.subtitles) }
+                        : null
+                  }
                   wordsRef={(box) => {
                     if (box) words.current.set(line.id, box)
                     else words.current.delete(line.id)
@@ -331,6 +367,7 @@ function SubtitleRow({
   ticked,
   selecting,
   problems,
+  moveIt,
   wordsRef,
   onTick,
   onSeek,
@@ -348,6 +385,8 @@ function SubtitleRow({
   /** Select is on, so every row shows its tick box. */
   selecting: boolean
   problems: string[] | undefined
+  /** On the first line that starts too soon after the opening: what puts it right, or null with no room for that. */
+  moveIt: { hint: string; run: () => void } | null | undefined
   wordsRef: (box: HTMLTextAreaElement | null) => void
   onTick: (on: boolean) => void
   onSeek: () => void
@@ -416,7 +455,18 @@ function SubtitleRow({
             }
           }}
         />
-        {said.length ? <p className="px-1 text-xs text-destructive">{said.join(". ")}.</p> : null}
+        {said.length ? (
+          <p className="px-1 text-xs text-destructive">
+            {said.join(". ")}.{moveIt === null ? " There is no room to move it before the video ends." : null}
+          </p>
+        ) : null}
+        {moveIt ? (
+          <Hint label={moveIt.hint}>
+            <Button type="button" variant="outline" size="xs" className="ml-1 justify-self-start" onClick={moveIt.run}>
+              Move it
+            </Button>
+          </Hint>
+        ) : null}
       </div>
       <Hint label="Delete this line">
         <Button

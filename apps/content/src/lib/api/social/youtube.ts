@@ -29,6 +29,7 @@ import {
 } from "@/lib/social/youtube/options"
 
 import { createErrorMessage } from "../error-message"
+import { exportHasPaidAd } from "@/server/video/ads"
 import { mainThumbnailForArchiveItem } from "@/server/video/thumbnails"
 
 export type { ShortsLongVideo, YoutubeChannel, YoutubeModuleView, YoutubePostRow, YoutubeSettings, YoutubeTemplateRow, YoutubeWords }
@@ -134,6 +135,7 @@ const uploadFn = createServerFn({ method: "POST" })
       tags: z.string().max(2_000),
       thumbnailUrl: z.string().max(2048),
       aiMade: z.boolean(),
+      paidPromotion: z.boolean(),
       templateId: id.nullable(),
       draftTitle: z.string().max(200),
       draftDescription: z.string().max(10_000),
@@ -152,6 +154,7 @@ export function sendYoutubeUpload(data: {
   tags: string
   thumbnailUrl: string
   aiMade: boolean
+  paidPromotion: boolean
   templateId: string | null
   draftTitle: string
   draftDescription: string
@@ -245,4 +248,14 @@ const mainThumbnailFn = createServerFn({ method: "GET" })
 
 export function loadMainThumbnailFor(itemId: string): Promise<string | null> {
   return mainThumbnailFn({ data: { itemId } })
+}
+
+const paidAdFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ itemId: z.string().min(1).max(64) }))
+  .handler(({ data, context }) => exportHasPaidAd(context.user.id, data.itemId))
+
+/** Whether the export an archive item came from had a paid ad in it, for the Paid promotion tick. */
+export function loadPaidAdIn(itemId: string): Promise<boolean> {
+  return paidAdFn({ data: { itemId } })
 }

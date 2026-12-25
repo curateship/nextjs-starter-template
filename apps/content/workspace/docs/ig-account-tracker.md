@@ -119,7 +119,9 @@ list does.
 `?tool=ig-account&project=<id>`, or `project=none` for No project.
 
 - **The header** starts with "Back to projects", which goes back to the
-  table with this project picked, then the project's name. The list had a
+  table with this project picked, then two tabs, **Accounts** and **New
+  posts** ([below](#new-posts)). The project's name was there until 25 Dec
+  2026, when the tabs took its place, as on YT Channel Tracker. The list had a
   project dropdown until 2 Dec 2026; the Projects table took its place.
 - **A tally's back arrow** reads "Back to <project>", with the tally picked
   there. **Compare's** goes to the project when every account compared is
@@ -162,6 +164,55 @@ The rest of this section is that list. It lives in `ig-tally-list.tsx` in
   number. One wrong handle refuses the whole box, so nothing is half made.
 - **When it can't be read,** with no account or on a reading account, the tally
   is still made. The error toast says why, and so does the tally.
+
+## New posts
+
+A project's page has two tabs: **Accounts**, the list above, and **New posts**
+(`&feed=new`). It is YT Channel Tracker's New videos on accounts, so
+[tools.md](tools.md#new-videos) has the rules, and this section says what
+differs. Tyler ticked "New posts tab for IG and TikTok" on 25 Dec 2026
+(`workspace/tasks/Features/18-claude-key-walk-colour-and-five-more.md`, Part 5).
+
+- **The list** is every saved account's reels, carousels and photos together,
+  newest first, as a grid or a list. Each says its account and its kind. Every
+  picture in the grid is square, since the kinds are mixed. Search is by
+  caption. A post two followed accounts put up together shows once for each.
+- **One click** shows a post on the right with the same cards as an account's
+  Posts tab, and Open tally at the foot. Against the usual is worked out for
+  the one open.
+- **A number Instagram hides** shows "-", never 0.
+- **The New chip** follows YouTube's rule, by each account's own reads.
+  Filling in older posts is no read.
+- **Get new posts,** in the ⋮ on both tabs, marks every account and returns at
+  once. The tracker's tick then reads them one at a time, each as a daily check
+  does: the profile and at least the newest 12. The row counts down, "Reading 5
+  accounts…". An account whose older posts are being filled in is read after.
+- **New posts every day** is a switch and a time, one for each project in each
+  tracker. IG Account Tracker's, TikTok Account Tracker's and YT Channel
+  Tracker's times on one project are three separate times.
+- **The day's number.** An account takes 12 posts, so 500 a day hold 41. When
+  fewer than 12 are left, the accounts not read yet wait, and a line under the
+  header says so: "Today's 500 posts are used up, so 20 accounts wait for
+  tomorrow. The day starts again at midnight UTC." After Instagram refused, the
+  line says they wait within the hour.
+- **Before it is switched on,** a project too big for the day's number is
+  refused with the sum: "This project's 45 accounts take 540 posts a day, 12
+  each. The tracker reads 500, which holds 41 accounts." The sum takes in every
+  account read daily elsewhere, by its own Daily check or its project's time,
+  each counted once. Daily check counts the same way (`daily-room.ts`). A time
+  already on can still be moved once the project has grown.
+- **No account is read twice.** At the project's time, one with its own Daily
+  check that was read within the last day is left out. Get new posts reads
+  every account whatever its last read.
+- **An account that can't be read** never holds up the rest, and is named under
+  the header. At the project's time, one that is private or gone is left out
+  until its week is over.
+- **Neither waits for `VIRAL_WATCH_ENABLED`,** since somebody asked for these.
+
+`src/server/content-app/ig-tracker/new-posts.ts` marks the accounts
+(`new_posts_wanted_at`) and `schedule.ts` reads them. The times are in
+`content_channel_daily_reads`, whose `tracker` says whose each one is
+(`drizzle/0325`).
 
 ## One tally
 
@@ -388,8 +439,9 @@ A browser profile signed in to a throwaway Instagram account that only reads
   posts left today.
 - **The order each day:** accounts pasted together and not read yet come
   first. These were pressed, so they read whether or not background reads
-  are on. Then daily checks, then weekly runs, then filling in, oldest tally
-  first.
+  are on. Then a project's accounts asked for with Get new posts or at its
+  time each day, on the same terms. Then daily checks, then weekly runs, then
+  filling in, oldest tally first.
 - **Background reads:** daily checks, weekly runs and filling in run only
   with `VIRAL_WATCH_ENABLED=1`.
 - **After a failed read:** the tally waits an hour before the tick tries it

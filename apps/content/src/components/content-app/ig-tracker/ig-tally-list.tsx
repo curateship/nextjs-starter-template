@@ -24,7 +24,10 @@ import { EnterOnDoubleClick, rowMark } from "@/components/content-app/enter-on-d
 import { ListHeader } from "@/components/content-app/list-header"
 import { ColumnsMenu } from "@/components/content-app/channel-tracker/columns-menu"
 import { ChannelAvatar, ProjectSelect, RatingBadge } from "@/components/content-app/channel-tracker/tally-parts"
+import { ProjectHeading } from "@/components/content-app/channel-tracker/project-heading"
+import { ProjectReadsMenu, ReadsNote, useProjectReads, type ProjectReads } from "@/components/content-app/channel-tracker/project-reads"
 import { TrackerListHeading, TrackerProjects } from "@/components/content-app/channel-tracker/tracker-projects"
+import { NewPosts } from "@/components/content-app/ig-tracker/new-posts"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -173,7 +176,7 @@ export function IgTallyList({ search, projects, frame }: { search: ToolSearch; p
       ids: [],
       middle: (
         <>
-          <ListHeader tabs={<TrackerListHeading tool={tool} search={search} projects={projects} />} search={null} massSelect={null} menuLabel="More for tallies" />
+          <ListHeader tabs={search.project ? <ProjectHeading search={search} /> : <TrackerListHeading tool={tool} />} search={null} massSelect={null} menuLabel="More for tallies" />
           {read.error ? <ErrorRow message={read.error} onRetry={read.retry} className="p-4" /> : <LoadingRow label="Reading your tallies" />}
         </>
       ),
@@ -182,9 +185,11 @@ export function IgTallyList({ search, projects, frame }: { search: ToolSearch; p
   }
   if (!search.project) return <TrackerProjects tool={tool} tallies={projectTallies} projects={projects} search={search} frame={frame} newTally={newTally} />
   return (
-    <SavedIgTallies
+    <OpenProject
+      key={`${tool}:${search.project}`}
       tallies={read.data}
       setTallies={setTallies}
+      reload={read.retry}
       search={search}
       project={search.project}
       projects={projects}
@@ -193,6 +198,25 @@ export function IgTallyList({ search, projects, frame }: { search: ToolSearch; p
       newTally={newTally}
     />
   )
+}
+
+/** One project's page: its Accounts tab or its New posts tab, and the reading of all its accounts, which both show. */
+function OpenProject({
+  reload,
+  projects,
+  ...page
+}: Omit<React.ComponentProps<typeof SavedIgTallies>, "reads"> & { projects: ProjectRow[]; /** Reads the saved tallies again. */ reload: () => void }) {
+  const { search, project, frame, newTally } = page
+  const projectId = project === NO_PROJECT ? null : project
+  const [version, setVersion] = React.useState(0)
+  const readAgain = () => {
+    reload()
+    setVersion((count) => count + 1)
+  }
+  const reads = useProjectReads(search.tool, projectId, readAgain)
+  if (search.feed === "new")
+    return <NewPosts search={search} projectId={projectId} projects={projects} frame={frame} reads={reads} version={version} newTally={newTally} onFiled={readAgain} />
+  return <SavedIgTallies {...page} reads={reads} />
 }
 
 /** "Reading now", "Waiting to be read", or when it last ran. */
@@ -211,20 +235,21 @@ function SavedIgTallies({
   setTallies,
   search,
   project,
-  projects,
   frame,
   goToTally,
   newTally,
+  reads,
 }: {
   tallies: IgTallyListRow[]
   setTallies: React.Dispatch<React.SetStateAction<IgTallyListRow[] | null>>
   search: ToolSearch
   /** The project open: its id, or `NO_PROJECT`. */
   project: string
-  projects: ProjectRow[]
   frame: CrmFrame
   goToTally: (id: string) => void
   newTally: React.ReactNode
+  /** Reading every account here for new posts (`project-reads.tsx`). */
+  reads: ProjectReads
 }) {
   const navigate = useNavigate()
   const setListSearch = useListSearchNavigate()
@@ -366,7 +391,7 @@ function SavedIgTallies({
   const middle = (
     <>
       <ListHeader
-        tabs={<TrackerListHeading tool={tool} search={search} projects={projects} />}
+        tabs={<ProjectHeading search={search} />}
         end={<PanelReopenButton side="right" label="Show the tally" />}
         selected={
           massSelect && selected.length ? (
@@ -409,9 +434,16 @@ function SavedIgTallies({
           value: q,
           onChange: (text) => setListSearch({ q: text.trim() ? text : undefined }),
         }}
-        massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }}
-        primary={newTally}
+        // Select sits in the project's own ⋮, which holds the reading of all its accounts too.
+        massSelect={null}
+        primary={
+          <>
+            {newTally}
+            <ProjectReadsMenu reads={reads} massSelect={{ on: massSelect, onToggle: () => toggleMassSelect() }} />
+          </>
+        }
       />
+      <ReadsNote reads={reads} />
       <div ref={listBox} aria-hidden className="h-0 w-full shrink-0" />
       <EnterOnDoubleClick onEnter={goToTally}>
         <CrmTable<Column>

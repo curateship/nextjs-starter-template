@@ -71,6 +71,12 @@ SELECTORS = {
     "show_more": "#toggle-button, ytcp-button#toggle-button",
     "altered_yes": "tp-yt-paper-radio-button[name='VIDEO_HAS_ALTERED_CONTENT_YES']",
     "altered_no": "tp-yt-paper-radio-button[name='VIDEO_HAS_ALTERED_CONTENT_NO']",
+    # YouTube's paid promotion box, under Show more (Features/18 Part 6). Empty
+    # until it has been seen in a signed-in Studio, never guessed: YouTube's
+    # own help pages describe two different ones. While it is empty a paid
+    # video is refused before anything is uploaded. The shape must be the
+    # element that carries `aria-checked`.
+    "paid_promotion": "",
     "tags_box": "#tags-container input, ytcp-free-text-chip-bar input, input[aria-label='Tags']",
     "next_button": "#next-button",
     "public": "tp-yt-paper-radio-button[name='PUBLIC']",
@@ -518,7 +524,31 @@ def _args_text(args, key, limit):
     return value[:limit] if isinstance(value, str) else ""
 
 
-def youtube_upload(page, args):
+def _tick_paid_promotion(page, step):
+    """Ticks YouTube's paid promotion box, or stops the upload (Tyler, 25 Dec 2026: "Stop before it is public")."""
+    draft = "so the video was not made public. A draft of it may be left in YouTube Studio"
+    box = _first_visible(page, [SELECTORS["paid_promotion"]], 8_000)
+    if box is None:
+        raise CommandError("%s: YouTube's paid promotion box did not show, %s" % (step, draft))
+    if box.get_attribute("aria-checked") != "true":
+        human.click(box)
+        page.wait_for_timeout(random.randint(500, 1000))
+    if box.get_attribute("aria-checked") != "true":
+        raise CommandError("%s: YouTube's paid promotion box did not stay ticked, %s" % (step, draft))
+
+
+def youtube_upload_paid(page, args):
+    """
+    The same upload for a video somebody paid for. A name of its own, so a
+    browser image from before it answers "no routine" and nothing goes up
+    with YouTube not told.
+    """
+    if not SELECTORS["paid_promotion"]:
+        raise CommandError("upload: the app does not know YouTube's paid promotion box yet, so nothing was uploaded. Upload this video by hand in YouTube Studio and tick it there")
+    return youtube_upload(page, args, paid=True)
+
+
+def youtube_upload(page, args, paid=False):
     """Uploads one video with its words, Public, once. Only ever called after a person pressed Post."""
     step = "upload"
     started = time.monotonic()
@@ -569,6 +599,8 @@ def youtube_upload(page, args):
         if more is not None:
             human.click(more)
             page.wait_for_timeout(random.randint(600, 1200))
+        if paid:
+            _tick_paid_promotion(page, step)
         altered = _first_visible(page, [SELECTORS["altered_yes" if args.get("aiMade") else "altered_no"]], 8_000)
         if altered is None:
             raise CommandError("%s: YouTube Studio did not ask about altered or synthetic content" % step)
@@ -1116,6 +1148,7 @@ ROUTINES = {
     "state": youtube_state,
     "quick_state": youtube_state_quick,
     "upload": youtube_upload,
+    "upload_paid": youtube_upload_paid,
     "health": youtube_health,
     "inbox": youtube_inbox,
     "reply": youtube_reply,

@@ -1,7 +1,33 @@
+import type { TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
+
 /** How many videos the New videos tab shows at first, and how many Load more adds. */
 export const NEW_VIDEOS_PAGE = 60
 /** The most it shows: the tab is for what is new, and each channel's own tally holds the rest. */
 export const NEW_VIDEOS_MOST = 1200
+
+/** The trackers a project has a time each day in, each its own (`drizzle/0325`). */
+export type DailyTracker = "youtube" | TrackerNetwork
+
+/** A time each day on the clock of a time zone. */
+export type DailyTime = { minuteOfDay: number; timeZone: string }
+
+/** How reading a project's channels or accounts for what is new stands, for its page. */
+export type ProjectReadsState = {
+  /** How many are being read now, or wait their turn. */
+  reading: number
+  /** The ones whose last read failed, by name; each one's tally says why. */
+  failed: string[]
+  /** The time each day, or null for none. */
+  daily: (DailyTime & { nextRunAt: string }) | null
+  /** What else the line under the header says, such as how many wait for tomorrow. */
+  notes?: string[]
+}
+
+/** "@a, @b, @c and 2 more", for a line naming channels or accounts. */
+export function someNames(names: readonly string[]): string {
+  const more = names.length - 3
+  return `${names.slice(0, 3).join(", ")}${more > 0 ? ` and ${more.toLocaleString("en-US")} more` : ""}`
+}
 
 /** The time the daily read starts on when it is switched on, 8:00 AM. */
 export const DAILY_READ_START = 8 * 60

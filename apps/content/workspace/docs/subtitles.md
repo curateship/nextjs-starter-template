@@ -140,6 +140,13 @@ Tyler, 5 Dec 2026: "They go with the clip" (Part 5).
   with it. Each line is mapped through the file's own time
   (`src/lib/video/subtitle-follow.ts`), so a line keeps its words over the same
   moment of the recording.
+- **A line that runs over a cut** keeps its whole length while both clips still
+  play one after the other, as they do when an earlier clip is deleted, a gap is
+  closed or files are dropped in before them. If the next clip has gone or moved
+  somewhere else, the line ends where its own clip does. Until 25 Dec 2026 every
+  such move cut the line at the cut.
+- **A change that moves nothing** (a new colour, Clean up grain, the volume)
+  leaves every line as it is, one running past the end of the footage too.
 - **A cut through a line** splits it in two, the words shared out by how long
   each half shows.
 - **A deleted clip** takes its lines with it. A clip replaced in the same place
@@ -220,14 +227,48 @@ Each row says what a viewer would trip over (Part 10,
 - Runs into the next line.
 - Longer than 2 lines of 42 characters.
 - Too fast to read, such as "60 characters in 1 second".
+- Too soon after the opening, below.
 - Has a word from the Words to avoid list, named: "Word to avoid: December"
   ([words-to-avoid.md](words-to-avoid.md)).
 
 Needs fixing, over the lines, counts them, and pressing it shows only those
 lines. The numbers are settings, in Settings → Subtitles: characters a
-line (42), lines a subtitle (2) and characters a second (20). They save 700ms
-after typing, in `video_settings.subtitle_check` (drizzle/0289). The check
-only warns: every button still works.
+line (42), lines a subtitle (2), characters a second (20) and seconds after the
+opening (2). They save 700ms after typing, in `video_settings.subtitle_check`
+(drizzle/0289). The fourth needed no migration: a check saved without it reads
+as 2. The check only warns: every button still works.
+
+## The opening
+
+Tyler, 24 Dec 2026: "the subtitles text needs to wait for 2 seconds to appear
+after the turn on subtitles text and subscribe and bell", and "the subscribe and
+bell graphic appear too fast after the turn on cc text. make it wait 2 secs"
+(Features/18 Part 2, `src/lib/video/opening-check.ts`).
+
+- **The opening** is the "Turn on CC" text ([social-stickers.md](social-stickers.md))
+  and the first Subscribe button that shows with it or starts within 2 seconds
+  after it. A Subscribe button at 9:00 is not part of it.
+- **No subtitle** starts until 2 seconds after the last of the opening is gone.
+  One that ends before the text comes in is left alone. The row says "Too soon
+  after the opening."
+- **The Subscribe button** starts at least 2 seconds after the text does. The
+  line about it sits over the list, because it is not a subtitle.
+- **Move it** on the first early row puts it 2 seconds after the opening and
+  keeps its length. The ones after it move only as far as they must to not
+  overlap, and it stops at the first that already fits (Tyler, 25 Dec 2026:
+  "Only what has to"). Its hint says so: "Moves this to 0:25.0, and 2 after it."
+  Only the first early row has the button, since one click moves them all.
+- **Move it for the button** moves its click and ding too. A sound moved by hand
+  stays. When something is in its way on its own track, it goes to the nearest
+  track over it with room.
+- **Each Move it is one Undo step.** Moving the button can make a subtitle too
+  soon, which then shows.
+- **No room,** because the video would end first: nothing moves and the line
+  says so.
+- **When it is off:** a tall or square video, a video with no "Turn on CC" text,
+  or 0 in Settings → Subtitles → Seconds after the opening. 0 to 10 is allowed.
+- **Before you export** in the Export window says the same with the same buttons,
+  and never holds Export back.
 
 ## No card in the right panel
 

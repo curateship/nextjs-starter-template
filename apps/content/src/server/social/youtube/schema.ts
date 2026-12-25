@@ -74,6 +74,8 @@ export const promoYoutubePosts = pgTable(
     // Each caption track the upload tried and how it went (drizzle/0283, youtube/subtitles.md).
     subtitleTracks: jsonb("subtitle_tracks").$type<SubtitleTrack[]>().notNull().default([]),
     aiMade: boolean("ai_made").notNull().default(false),
+    // New post's Paid promotion tick, YouTube's own question (drizzle/0326).
+    paidPromotion: boolean("paid_promotion").notNull().default(false),
     // A Short's Related video: the long video's link, "" for none, and why it
     // was not set (drizzle/0304, youtube/youtube-module.md).
     relatedVideoUrl: varchar("related_video_url", { length: 600 }).notNull().default(""),

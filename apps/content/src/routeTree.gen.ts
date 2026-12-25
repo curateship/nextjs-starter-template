@@ -109,9 +109,14 @@ import { Route as ApiV1MediaResizedRouteImport } from './routes/api/v1/media/res
 import { Route as ApiV1NotificationsStreamRouteImport } from './routes/api/v1/notifications/stream'
 import { Route as ApiV1TrafficViewRouteImport } from './routes/api/v1/traffic/view'
 import { Route as AuthenticatedAdminProjectsProjectIdResearchRouteImport } from './routes/_authenticated/admin/projects_.$projectId_.research'
+import { Route as ApiConnectClaudeDraftsIndexRouteImport } from './routes/api/connect/claude/drafts/index'
 import { Route as ApiV1MediaMediaIdFileRouteImport } from './routes/api/v1/media/$mediaId/file'
 import { Route as ApiV1VideoYoutubeCallbackRouteImport } from './routes/api/v1/video/youtube/callback'
 import { Route as ApiV1VideoYoutubeConnectRouteImport } from './routes/api/v1/video/youtube/connect'
+import { Route as ApiConnectClaudeDraftsVideoIdIndexRouteImport } from './routes/api/connect/claude/drafts/$videoId/index'
+import { Route as ApiConnectClaudeDraftsVideoIdDescriptionRouteImport } from './routes/api/connect/claude/drafts/$videoId/description'
+import { Route as ApiConnectClaudeDraftsVideoIdNameRouteImport } from './routes/api/connect/claude/drafts/$videoId/name'
+import { Route as ApiConnectClaudeDraftsVideoIdTimelineRouteImport } from './routes/api/connect/claude/drafts/$videoId/timeline'
 import { Route as ApiV1CrmFilesMessageIdIndexRouteImport } from './routes/api/v1/crm/files/$messageId/$index'
 import { Route as ApiV1VideoActorsActorIdImageRouteImport } from './routes/api/v1/video/actors/$actorId/image'
 import { Route as ApiV1VideoExportsExportIdCoverRouteImport } from './routes/api/v1/video/exports/$exportId/cover'
@@ -663,6 +668,12 @@ const AuthenticatedAdminProjectsProjectIdResearchRoute =
     path: '/projects/$projectId/research',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const ApiConnectClaudeDraftsIndexRoute =
+  ApiConnectClaudeDraftsIndexRouteImport.update({
+    id: '/api/connect/claude/drafts/',
+    path: '/api/connect/claude/drafts/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1MediaMediaIdFileRoute = ApiV1MediaMediaIdFileRouteImport.update({
   id: '/api/v1/media/$mediaId/file',
   path: '/api/v1/media/$mediaId/file',
@@ -678,6 +689,30 @@ const ApiV1VideoYoutubeConnectRoute =
   ApiV1VideoYoutubeConnectRouteImport.update({
     id: '/api/v1/video/youtube/connect',
     path: '/api/v1/video/youtube/connect',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiConnectClaudeDraftsVideoIdIndexRoute =
+  ApiConnectClaudeDraftsVideoIdIndexRouteImport.update({
+    id: '/api/connect/claude/drafts/$videoId/',
+    path: '/api/connect/claude/drafts/$videoId/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiConnectClaudeDraftsVideoIdDescriptionRoute =
+  ApiConnectClaudeDraftsVideoIdDescriptionRouteImport.update({
+    id: '/api/connect/claude/drafts/$videoId/description',
+    path: '/api/connect/claude/drafts/$videoId/description',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiConnectClaudeDraftsVideoIdNameRoute =
+  ApiConnectClaudeDraftsVideoIdNameRouteImport.update({
+    id: '/api/connect/claude/drafts/$videoId/name',
+    path: '/api/connect/claude/drafts/$videoId/name',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiConnectClaudeDraftsVideoIdTimelineRoute =
+  ApiConnectClaudeDraftsVideoIdTimelineRouteImport.update({
+    id: '/api/connect/claude/drafts/$videoId/timeline',
+    path: '/api/connect/claude/drafts/$videoId/timeline',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiV1CrmFilesMessageIdIndexRoute =
@@ -832,6 +867,10 @@ export interface FileRoutesByFullPath {
   '/api/v1/media/$mediaId/file': typeof ApiV1MediaMediaIdFileRoute
   '/api/v1/video/youtube/callback': typeof ApiV1VideoYoutubeCallbackRoute
   '/api/v1/video/youtube/connect': typeof ApiV1VideoYoutubeConnectRoute
+  '/api/connect/claude/drafts/': typeof ApiConnectClaudeDraftsIndexRoute
+  '/api/connect/claude/drafts/$videoId/description': typeof ApiConnectClaudeDraftsVideoIdDescriptionRoute
+  '/api/connect/claude/drafts/$videoId/name': typeof ApiConnectClaudeDraftsVideoIdNameRoute
+  '/api/connect/claude/drafts/$videoId/timeline': typeof ApiConnectClaudeDraftsVideoIdTimelineRoute
   '/api/v1/crm/files/$messageId/$index': typeof ApiV1CrmFilesMessageIdIndexRoute
   '/api/v1/video/actors/$actorId/image': typeof ApiV1VideoActorsActorIdImageRoute
   '/api/v1/video/exports/$exportId/cover': typeof ApiV1VideoExportsExportIdCoverRoute
@@ -840,6 +879,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/video/media/$mediaId/waveform': typeof ApiV1VideoMediaMediaIdWaveformRoute
   '/api/v1/video/share/$token/file': typeof ApiV1VideoShareTokenFileRoute
   '/api/v1/viral/download/$source/$id': typeof ApiV1ViralDownloadSourceIdRoute
+  '/api/connect/claude/drafts/$videoId/': typeof ApiConnectClaudeDraftsVideoIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -941,6 +981,10 @@ export interface FileRoutesByTo {
   '/api/v1/media/$mediaId/file': typeof ApiV1MediaMediaIdFileRoute
   '/api/v1/video/youtube/callback': typeof ApiV1VideoYoutubeCallbackRoute
   '/api/v1/video/youtube/connect': typeof ApiV1VideoYoutubeConnectRoute
+  '/api/connect/claude/drafts': typeof ApiConnectClaudeDraftsIndexRoute
+  '/api/connect/claude/drafts/$videoId/description': typeof ApiConnectClaudeDraftsVideoIdDescriptionRoute
+  '/api/connect/claude/drafts/$videoId/name': typeof ApiConnectClaudeDraftsVideoIdNameRoute
+  '/api/connect/claude/drafts/$videoId/timeline': typeof ApiConnectClaudeDraftsVideoIdTimelineRoute
   '/api/v1/crm/files/$messageId/$index': typeof ApiV1CrmFilesMessageIdIndexRoute
   '/api/v1/video/actors/$actorId/image': typeof ApiV1VideoActorsActorIdImageRoute
   '/api/v1/video/exports/$exportId/cover': typeof ApiV1VideoExportsExportIdCoverRoute
@@ -949,6 +993,7 @@ export interface FileRoutesByTo {
   '/api/v1/video/media/$mediaId/waveform': typeof ApiV1VideoMediaMediaIdWaveformRoute
   '/api/v1/video/share/$token/file': typeof ApiV1VideoShareTokenFileRoute
   '/api/v1/viral/download/$source/$id': typeof ApiV1ViralDownloadSourceIdRoute
+  '/api/connect/claude/drafts/$videoId': typeof ApiConnectClaudeDraftsVideoIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1055,6 +1100,10 @@ export interface FileRoutesById {
   '/api/v1/media/$mediaId/file': typeof ApiV1MediaMediaIdFileRoute
   '/api/v1/video/youtube/callback': typeof ApiV1VideoYoutubeCallbackRoute
   '/api/v1/video/youtube/connect': typeof ApiV1VideoYoutubeConnectRoute
+  '/api/connect/claude/drafts/': typeof ApiConnectClaudeDraftsIndexRoute
+  '/api/connect/claude/drafts/$videoId/description': typeof ApiConnectClaudeDraftsVideoIdDescriptionRoute
+  '/api/connect/claude/drafts/$videoId/name': typeof ApiConnectClaudeDraftsVideoIdNameRoute
+  '/api/connect/claude/drafts/$videoId/timeline': typeof ApiConnectClaudeDraftsVideoIdTimelineRoute
   '/api/v1/crm/files/$messageId/$index': typeof ApiV1CrmFilesMessageIdIndexRoute
   '/api/v1/video/actors/$actorId/image': typeof ApiV1VideoActorsActorIdImageRoute
   '/api/v1/video/exports/$exportId/cover': typeof ApiV1VideoExportsExportIdCoverRoute
@@ -1063,6 +1112,7 @@ export interface FileRoutesById {
   '/api/v1/video/media/$mediaId/waveform': typeof ApiV1VideoMediaMediaIdWaveformRoute
   '/api/v1/video/share/$token/file': typeof ApiV1VideoShareTokenFileRoute
   '/api/v1/viral/download/$source/$id': typeof ApiV1ViralDownloadSourceIdRoute
+  '/api/connect/claude/drafts/$videoId/': typeof ApiConnectClaudeDraftsVideoIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1169,6 +1219,10 @@ export interface FileRouteTypes {
     | '/api/v1/media/$mediaId/file'
     | '/api/v1/video/youtube/callback'
     | '/api/v1/video/youtube/connect'
+    | '/api/connect/claude/drafts/'
+    | '/api/connect/claude/drafts/$videoId/description'
+    | '/api/connect/claude/drafts/$videoId/name'
+    | '/api/connect/claude/drafts/$videoId/timeline'
     | '/api/v1/crm/files/$messageId/$index'
     | '/api/v1/video/actors/$actorId/image'
     | '/api/v1/video/exports/$exportId/cover'
@@ -1177,6 +1231,7 @@ export interface FileRouteTypes {
     | '/api/v1/video/media/$mediaId/waveform'
     | '/api/v1/video/share/$token/file'
     | '/api/v1/viral/download/$source/$id'
+    | '/api/connect/claude/drafts/$videoId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1278,6 +1333,10 @@ export interface FileRouteTypes {
     | '/api/v1/media/$mediaId/file'
     | '/api/v1/video/youtube/callback'
     | '/api/v1/video/youtube/connect'
+    | '/api/connect/claude/drafts'
+    | '/api/connect/claude/drafts/$videoId/description'
+    | '/api/connect/claude/drafts/$videoId/name'
+    | '/api/connect/claude/drafts/$videoId/timeline'
     | '/api/v1/crm/files/$messageId/$index'
     | '/api/v1/video/actors/$actorId/image'
     | '/api/v1/video/exports/$exportId/cover'
@@ -1286,6 +1345,7 @@ export interface FileRouteTypes {
     | '/api/v1/video/media/$mediaId/waveform'
     | '/api/v1/video/share/$token/file'
     | '/api/v1/viral/download/$source/$id'
+    | '/api/connect/claude/drafts/$videoId'
   id:
     | '__root__'
     | '/'
@@ -1391,6 +1451,10 @@ export interface FileRouteTypes {
     | '/api/v1/media/$mediaId/file'
     | '/api/v1/video/youtube/callback'
     | '/api/v1/video/youtube/connect'
+    | '/api/connect/claude/drafts/'
+    | '/api/connect/claude/drafts/$videoId/description'
+    | '/api/connect/claude/drafts/$videoId/name'
+    | '/api/connect/claude/drafts/$videoId/timeline'
     | '/api/v1/crm/files/$messageId/$index'
     | '/api/v1/video/actors/$actorId/image'
     | '/api/v1/video/exports/$exportId/cover'
@@ -1399,6 +1463,7 @@ export interface FileRouteTypes {
     | '/api/v1/video/media/$mediaId/waveform'
     | '/api/v1/video/share/$token/file'
     | '/api/v1/viral/download/$source/$id'
+    | '/api/connect/claude/drafts/$videoId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1453,6 +1518,10 @@ export interface RootRouteChildren {
   ApiV1MediaMediaIdFileRoute: typeof ApiV1MediaMediaIdFileRoute
   ApiV1VideoYoutubeCallbackRoute: typeof ApiV1VideoYoutubeCallbackRoute
   ApiV1VideoYoutubeConnectRoute: typeof ApiV1VideoYoutubeConnectRoute
+  ApiConnectClaudeDraftsIndexRoute: typeof ApiConnectClaudeDraftsIndexRoute
+  ApiConnectClaudeDraftsVideoIdDescriptionRoute: typeof ApiConnectClaudeDraftsVideoIdDescriptionRoute
+  ApiConnectClaudeDraftsVideoIdNameRoute: typeof ApiConnectClaudeDraftsVideoIdNameRoute
+  ApiConnectClaudeDraftsVideoIdTimelineRoute: typeof ApiConnectClaudeDraftsVideoIdTimelineRoute
   ApiV1CrmFilesMessageIdIndexRoute: typeof ApiV1CrmFilesMessageIdIndexRoute
   ApiV1VideoActorsActorIdImageRoute: typeof ApiV1VideoActorsActorIdImageRoute
   ApiV1VideoExportsExportIdCoverRoute: typeof ApiV1VideoExportsExportIdCoverRoute
@@ -1461,6 +1530,7 @@ export interface RootRouteChildren {
   ApiV1VideoMediaMediaIdWaveformRoute: typeof ApiV1VideoMediaMediaIdWaveformRoute
   ApiV1VideoShareTokenFileRoute: typeof ApiV1VideoShareTokenFileRoute
   ApiV1ViralDownloadSourceIdRoute: typeof ApiV1ViralDownloadSourceIdRoute
+  ApiConnectClaudeDraftsVideoIdIndexRoute: typeof ApiConnectClaudeDraftsVideoIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2165,6 +2235,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminProjectsProjectIdResearchRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/api/connect/claude/drafts/': {
+      id: '/api/connect/claude/drafts/'
+      path: '/api/connect/claude/drafts'
+      fullPath: '/api/connect/claude/drafts/'
+      preLoaderRoute: typeof ApiConnectClaudeDraftsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/media/$mediaId/file': {
       id: '/api/v1/media/$mediaId/file'
       path: '/api/v1/media/$mediaId/file'
@@ -2184,6 +2261,34 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/video/youtube/connect'
       fullPath: '/api/v1/video/youtube/connect'
       preLoaderRoute: typeof ApiV1VideoYoutubeConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/connect/claude/drafts/$videoId/': {
+      id: '/api/connect/claude/drafts/$videoId/'
+      path: '/api/connect/claude/drafts/$videoId'
+      fullPath: '/api/connect/claude/drafts/$videoId/'
+      preLoaderRoute: typeof ApiConnectClaudeDraftsVideoIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/connect/claude/drafts/$videoId/description': {
+      id: '/api/connect/claude/drafts/$videoId/description'
+      path: '/api/connect/claude/drafts/$videoId/description'
+      fullPath: '/api/connect/claude/drafts/$videoId/description'
+      preLoaderRoute: typeof ApiConnectClaudeDraftsVideoIdDescriptionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/connect/claude/drafts/$videoId/name': {
+      id: '/api/connect/claude/drafts/$videoId/name'
+      path: '/api/connect/claude/drafts/$videoId/name'
+      fullPath: '/api/connect/claude/drafts/$videoId/name'
+      preLoaderRoute: typeof ApiConnectClaudeDraftsVideoIdNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/connect/claude/drafts/$videoId/timeline': {
+      id: '/api/connect/claude/drafts/$videoId/timeline'
+      path: '/api/connect/claude/drafts/$videoId/timeline'
+      fullPath: '/api/connect/claude/drafts/$videoId/timeline'
+      preLoaderRoute: typeof ApiConnectClaudeDraftsVideoIdTimelineRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/crm/files/$messageId/$index': {
@@ -2480,6 +2585,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1MediaMediaIdFileRoute: ApiV1MediaMediaIdFileRoute,
   ApiV1VideoYoutubeCallbackRoute: ApiV1VideoYoutubeCallbackRoute,
   ApiV1VideoYoutubeConnectRoute: ApiV1VideoYoutubeConnectRoute,
+  ApiConnectClaudeDraftsIndexRoute: ApiConnectClaudeDraftsIndexRoute,
+  ApiConnectClaudeDraftsVideoIdDescriptionRoute:
+    ApiConnectClaudeDraftsVideoIdDescriptionRoute,
+  ApiConnectClaudeDraftsVideoIdNameRoute:
+    ApiConnectClaudeDraftsVideoIdNameRoute,
+  ApiConnectClaudeDraftsVideoIdTimelineRoute:
+    ApiConnectClaudeDraftsVideoIdTimelineRoute,
   ApiV1CrmFilesMessageIdIndexRoute: ApiV1CrmFilesMessageIdIndexRoute,
   ApiV1VideoActorsActorIdImageRoute: ApiV1VideoActorsActorIdImageRoute,
   ApiV1VideoExportsExportIdCoverRoute: ApiV1VideoExportsExportIdCoverRoute,
@@ -2488,6 +2600,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1VideoMediaMediaIdWaveformRoute: ApiV1VideoMediaMediaIdWaveformRoute,
   ApiV1VideoShareTokenFileRoute: ApiV1VideoShareTokenFileRoute,
   ApiV1ViralDownloadSourceIdRoute: ApiV1ViralDownloadSourceIdRoute,
+  ApiConnectClaudeDraftsVideoIdIndexRoute:
+    ApiConnectClaudeDraftsVideoIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,7 +1,8 @@
 """Look at a walking video's footage without opening the editor.
 
 Give it the footage lane as JSON (a list of clips with url, startMs,
-durationMs, trimStartMs), dumped from video_project_videos.timeline->tracks->1->clips:
+durationMs, trimStartMs). `node draft.mjs read <id> <folder>` writes it as
+lane.json. Until Claude's key is live, dump it from the database:
 
   psql "$URL" -At -c "select timeline->'tracks'->1->'clips' from video_project_videos where id='<id>'" > lane.json
 

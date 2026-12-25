@@ -5,9 +5,12 @@ import { getPublicMediaUrl } from "@/server/media/storage"
 import { customShellMedia } from "@/server/schema"
 import { videoMediaSteadyCopies } from "@/server/video/schema"
 import {
+  sameKind,
+  STEADY_ONLY,
   steadyCopyCovers,
   steadyCopyKey,
   steadySpan,
+  type CopyKind,
   type SteadyCopyRange,
   type SteadySpan,
 } from "@/lib/video/steady-span"
@@ -18,6 +21,9 @@ import {
  * a clip's Steady switch is turned on and made by the media worker. It
  * answers for a person's own videos only; the caller works out whose file it
  * is.
+ *
+ * The copies with their grain cleaned up, for the preview alone, are kept and
+ * asked for the same way (`workspace/docs/clean-up-grain.md`).
  */
 
 export type SteadyCopyState =
@@ -26,12 +32,17 @@ export type SteadyCopyState =
   | { status: "failed"; error: string }
 
 export const STEADY_NOT_VIDEO_MESSAGE = "Only a video can be steadied"
+export const GRAIN_NOT_VIDEO_MESSAGE = "Only a video's grain can be cleaned up"
 export const STEADY_NOT_READY_MESSAGE =
   "A steadied copy is still being made for a clip with Steady on. Export again once it is ready, or turn Steady off on that clip."
 export const STEADY_TOO_MANY_MESSAGE =
   "Too many steadied copies are being made for this video. Try again once they are ready."
+export const GRAIN_TOO_MANY_MESSAGE =
+  "Too many cleaned copies are being made for this video. Try again once they are ready."
 // The parts of one file waiting at once: the clips of a long walk with Steady
-// on, with room to spare, but never an endless queue for the worker.
+// on, with room to spare, but never an endless queue for the worker. Copies
+// with their grain cleaned have 20 of their own, so they never keep out a
+// steadied one an export is waiting for.
 const MAX_WAITING_PARTS = 20
 export const STEADY_FAILED_MESSAGE =
   "A clip with Steady on has no steadied copy, because making it failed. Click Try again on that clip, or turn Steady off."
@@ -42,27 +53,30 @@ type SteadyRow = typeof videoMediaSteadyCopies.$inferSelect
  * The finished copy that holds this part, the shortest when several do, since
  * it is the least to read. A copy of the whole file holds every part.
  */
-function coveringCopy(rows: SteadyRow[], mediaId: string, span: SteadySpan | null) {
+function coveringCopy(rows: SteadyRow[], mediaId: string, span: SteadySpan | null, kind: CopyKind = STEADY_ONLY) {
   const length = (row: SteadyRow) =>
     row.fromMs === null || row.toMs === null ? Number.POSITIVE_INFINITY : row.toMs - row.fromMs
   return (
     rows
-      .filter((row) => row.mediaId === mediaId && row.status === "ready" && row.storagePath && steadyCopyCovers(row, span))
+      .filter(
+        (row) =>
+          row.mediaId === mediaId && sameKind(row, kind) && row.status === "ready" && row.storagePath && steadyCopyCovers(row, span)
+      )
       .sort((a, b) => length(a) - length(b))[0] ?? null
   )
 }
 
 /**
- * Where the steadied copy of one part of a video stands, asking for it to be
- * made if no finished copy holds that part. `span` null asks for the whole
- * file, for a looped clip. `retry` puts a copy that failed back in the queue
+ * Where the copy of one part of a video stands, steadied unless `kind` says
+ * otherwise, asking for it to be made if no finished copy holds that part.
+ * `span` null asks for the whole file, for a looped clip. `retry` puts a copy that failed back in the queue
  * with a fresh three tries; it never restarts one still being made.
  */
 export async function requestOwnedSteadyCopy(
   userId: string,
   mediaId: string,
   span: SteadySpan | null,
-  { retry = false }: { retry?: boolean } = {},
+  { retry = false, kind = STEADY_ONLY }: { retry?: boolean; kind?: CopyKind } = {},
   database: CustomShellDb = db
 ): Promise<SteadyCopyState> {
   const [media] = await database
@@ -71,15 +85,17 @@ export async function requestOwnedSteadyCopy(
     .where(and(eq(customShellMedia.id, mediaId), eq(customShellMedia.userId, userId)))
     .limit(1)
   if (!media) throw new Error("Media not found")
-  if (media.fileType !== "video") throw new Error(STEADY_NOT_VIDEO_MESSAGE)
+  if (media.fileType !== "video") throw new Error(kind.grain ? GRAIN_NOT_VIDEO_MESSAGE : STEADY_NOT_VIDEO_MESSAGE)
   const rows = await database.select().from(videoMediaSteadyCopies).where(eq(videoMediaSteadyCopies.mediaId, mediaId))
-  const made = coveringCopy(rows, mediaId, span)
+  const made = coveringCopy(rows, mediaId, span, kind)
   if (made?.storagePath) {
     return { status: "ready", url: await getPublicMediaUrl(made.storagePath), fromMs: made.fromMs, toMs: made.toMs }
   }
-  const id = steadyCopyKey(mediaId, span)
-  const waiting = rows.filter((row) => row.status === "queued" || row.status === "generating").length
-  if (!rows.some((row) => row.id === id) && waiting >= MAX_WAITING_PARTS) throw new Error(STEADY_TOO_MANY_MESSAGE)
+  const id = steadyCopyKey(mediaId, span, kind)
+  const waiting = rows.filter((row) => !row.grain === !kind.grain && (row.status === "queued" || row.status === "generating")).length
+  if (!rows.some((row) => row.id === id) && waiting >= MAX_WAITING_PARTS) {
+    throw new Error(kind.grain ? GRAIN_TOO_MANY_MESSAGE : STEADY_TOO_MANY_MESSAGE)
+  }
   await database
     .insert(videoMediaSteadyCopies)
     .values({
@@ -87,6 +103,8 @@ export async function requestOwnedSteadyCopy(
       mediaId,
       fromMs: span?.fromMs ?? null,
       toMs: span?.toMs ?? null,
+      steady: kind.steady,
+      grain: kind.grain,
       status: "queued",
       createdAt: sql`now()`,
       updatedAt: sql`now()`,
@@ -114,7 +132,7 @@ export async function requestOwnedSteadyCopy(
     return { status: "ready", url: await getPublicMediaUrl(row.storagePath), fromMs: row.fromMs, toMs: row.toMs }
   }
   if (row?.status === "error") {
-    return { status: "failed", error: row.error ?? "Steadying the video failed" }
+    return { status: "failed", error: row.error ?? (kind.grain ? "Cleaning up the grain failed" : "Steadying the video failed") }
   }
   return { status: "preparing" }
 }

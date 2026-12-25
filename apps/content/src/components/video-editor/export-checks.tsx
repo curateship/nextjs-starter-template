@@ -2,13 +2,17 @@ import * as React from "react"
 import { TriangleAlertIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Hint } from "@/components/video-assets/hint"
 import { timelineDurationMs, useEditorSelector } from "@/components/video-editor/editor-store"
 import { readDescriptionAhead, useKeptDescription } from "@/components/video-editor/subtitles-description"
+import { useOpeningCheck } from "@/components/video-editor/use-subtitle-check"
 import { useReviewRows } from "@/components/video-editor/use-review-rows"
 import { useWordsToAvoid } from "@/components/video-editor/use-words-to-avoid"
 import { findGaps, type Gap } from "@/lib/video/close-gaps"
 import { clashNameWords, endScreenClashes, type EndScreenClash } from "@/lib/video/end-screen"
+import { moveHint, type OpeningCheck } from "@/lib/video/opening-check"
 import { rowsToCheck, toCheckWords } from "@/lib/video/review-list"
+import { subtitleTime } from "@/lib/video/subtitles"
 import type { AspectRatio, ProjectTimeline } from "@/lib/video/timeline-schema"
 import { lacksTurnOnCc } from "@/lib/video/turn-on-cc"
 import { formatClock } from "@/lib/video/timeline-utils"
@@ -22,9 +26,10 @@ const NAMED = 4
  * stretches where nothing plays, which would be black in the file, stretches
  * in Trim clips not decided, words or stickers YouTube's end screen would
  * cover (youtube/end-screen.md, Features/08 Part 3), words to avoid
- * (words-to-avoid.md), a name or a text clip made long ago included, and a
+ * (words-to-avoid.md), a name or a text clip made long ago included, a
  * wide video with subtitles and no "Turn on CC" text (turn-on-cc.ts,
- * Features/15 Part 5). It only
+ * Features/15 Part 5), and subtitles or a Subscribe button too soon after that
+ * text (opening-check.ts, Features/18 Part 2). It only
  * warns; the export still goes ahead. Opened from Content, outside the
  * editor, it has no timeline to change, so it shows nothing.
  */
@@ -38,6 +43,8 @@ export function ExportChecks({
   onSeek,
   onOpenReview,
   onAddTurnOnCc,
+  onMoveSubtitles,
+  onMoveSticker,
 }: {
   videoId: string
   /** The video's name, checked for words to avoid with its words. */
@@ -51,6 +58,10 @@ export function ExportChecks({
   onOpenReview: () => void
   /** Lays the "Turn on CC" text and picks it. */
   onAddTurnOnCc: () => void
+  /** The subtitles that start too soon after the opening, and the ones they push along. */
+  onMoveSubtitles: (move: NonNullable<OpeningCheck["move"]>) => void
+  /** The Subscribe button that starts too soon after the text, with its sounds. */
+  onMoveSticker: (clipId: string, to: { trackId: string; toMs: number }) => void
 }) {
   const gaps = findGaps(tracks)
   // Stretches in Tools → Trim clips not cut, covered or kept yet (review-list.md, Part 20).
@@ -68,7 +79,8 @@ export function ExportChecks({
     [avoid, description, name, subtitles, tracks]
   )
   const noTurnOnCc = lacksTurnOnCc({ aspect, subtitles, tracks })
-  if (!gaps.length && !undecided && !covered.length && !wordsFound.length && !noTurnOnCc) return null
+  const { earlyIds, move, sticker } = useOpeningCheck()
+  if (!gaps.length && !undecided && !covered.length && !wordsFound.length && !noTurnOnCc && !earlyIds.length && !sticker) return null
   return (
     <section className="grid gap-3" aria-label="Before you export">
       <h3 className="font-medium">Before you export</h3>
@@ -126,8 +138,44 @@ export function ExportChecks({
           </Button>
         </div>
       ) : null}
+      {sticker ? (
+        <OpeningLine
+          words={sticker.words}
+          hint={sticker.move ? `Moves the button to ${subtitleTime(sticker.move.toMs)}, with its sounds.` : null}
+          onMove={() => sticker.move && onMoveSticker(sticker.clipId, sticker.move)}
+        />
+      ) : null}
+      {earlyIds.length ? (
+        <OpeningLine
+          words={earlyIds.length === 1 ? "1 subtitle starts too soon after the opening." : `${earlyIds.length} subtitles start too soon after the opening.`}
+          hint={move ? moveHint(move, earlyIds.length === 1 ? "it" : "the first") : null}
+          onMove={() => move && onMoveSubtitles(move)}
+        />
+      ) : null}
       <p className="text-sm text-muted-foreground">The export can still go ahead.</p>
     </section>
+  )
+}
+
+/** Something in the opening that comes in too soon, with Move it, or why there is none. */
+function OpeningLine({ words, hint, onMove }: { words: string; hint: string | null; onMove: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="flex min-w-0 items-start gap-2 text-sm">
+        <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-(--warn)" aria-hidden />
+        <span>
+          {words}
+          {hint ? null : " There is no room to move it."}
+        </span>
+      </p>
+      {hint ? (
+        <Hint label={hint}>
+          <Button type="button" variant="outline" size="sm" onClick={onMove}>
+            Move it
+          </Button>
+        </Hint>
+      ) : null}
+    </div>
   )
 }
 

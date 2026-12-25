@@ -20,6 +20,10 @@ music stays where it is, cut to the video's new end.
   on the nearest clip edge.
 - **Close gaps** in the Export window closes every gap at once (below).
 
+Several files dragged in from Media do the opposite: they open room where they
+land, and what moves later is what moves up when a gap closes
+([media-panel.md](media-panel.md), "Dragging several files").
+
 ## What never moves
 
 - **The music lane** (the lane that ducks under speech).

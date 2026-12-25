@@ -202,6 +202,35 @@ picked; Skip, or closing the window, sends only the new ones. A check that
 fails never holds an upload back. A guest's uploads are checked the same
 way. `findRepeatUploads` in `src/server/video/media-list.ts`.
 
+## Dragging several files
+
+Tick files with Select and drag any ticked one: every ticked file goes with it
+(Features/18 Part 1). The label under the pointer says "4 files". Dragging a
+file that isn't ticked carries that file alone and leaves the ticks as they
+are.
+
+- **In filmed order,** whatever order they were ticked in: by the moment the
+  camera wrote, a tie by name (DJI_0004 before DJI_0005), and files with no
+  date last. It is the panel's own Filmed rule (`inFilmedOrder` in
+  `src/lib/video/media-layout.ts`), and a test holds it and the server's list
+  to the same answer.
+- **End to end with no gap,** on the track they are let go on, at the nearest
+  clip edge. Everything after moves later by their whole length
+  ([close-gaps.md](close-gaps.md)), and so do the subtitles and Timestamps.
+- **Let go on music, an Ads track or a locked track,** pictures and videos go
+  on the footage track at that time instead.
+- **Sounds go on a track of their own,** from the same spot. Sounds alone move
+  nothing later.
+- **Never inside Clip preview's clips.** Dropped there, they start where the
+  preview ends.
+- **One Undo step** takes them all out and moves everything back. The ticks
+  clear and Select closes after the drop.
+- **Nothing lands** when one file's length can't be read (the message names it),
+  or when the video would pass 500 clips on a track or 50 tracks.
+- **The click that ends a drag never ticks a file.**
+- **The code:** `layFiles` in `src/lib/video/lay-files.ts` works out the places,
+  and `LAY_FILES` in the editor store lays them.
+
 ## Coming back to the panel
 
 The panel is drawn afresh each time its rail icon is pressed. It starts from

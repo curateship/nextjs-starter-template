@@ -92,7 +92,7 @@ except Exception as _failure:  # A missing file, or one its own imports break.
     iphone = None
     _IPHONE_IMPORT_ERROR = _failure
 
-VERSION = "2026.12.4.1"
+VERSION = "2026.12.25.1"
 
 # The launcher restarts the program when it exits with this code: a new
 # version was written, or someone switched versions on disk.
@@ -2861,6 +2861,10 @@ APP_SCREENS["youtube"] = {
     "altered": shapes(YOUTUBE, "(?i)^altered (or synthetic )?content$"),
     "altered_yes": shapes(YOUTUBE, "(?i)^yes$"),
     "altered_no": shapes(YOUTUBE, "(?i)^no$"),
+    # The app's paid promotion setting (Features/18 Part 6). Empty until it has
+    # been seen in a signed-in app, never guessed; while it is, a paid video is
+    # refused before anything is downloaded.
+    "paid_promotion": [],
     "share": shapes(YOUTUBE, "(?i)^(upload|upload video|upload short)$"),
     "posted": ("upload complete", "your video is uploaded", "your short is uploaded", "video uploaded", "processing"),
     "post_failed": ("upload failed", "couldn't upload", "can't upload", "upload unsuccessful"),
@@ -4135,7 +4139,15 @@ def read_youtube_link(serial, walk):
     return link if screens["link_shape"].match(link) else ""
 
 
-def action_youtube_upload(serial, args, walk):
+def action_youtube_upload_paid(serial, args, walk):
+    """The same upload for a video somebody paid for. A name of its own, so a rack
+    from before it refuses the action and nothing goes up with YouTube not told."""
+    if not app_screens(serial, "youtube")["paid_promotion"]:
+        raise RuntimeError("upload: the app does not know the YouTube app's paid promotion setting yet, so nothing was uploaded. Upload this video by hand and tick it there.")
+    return action_youtube_upload(serial, args, walk, paid=True)
+
+
+def action_youtube_upload(serial, args, walk, paid=False):
     """Uploads one video, a long one or a Short, once.
 
     The file is streamed from Promo's own address to the rack, put in the
@@ -4214,6 +4226,12 @@ def action_youtube_upload(serial, args, walk):
                 time.sleep(1)
             except StepFailed:
                 pass
+            if paid:
+                try:
+                    walk.tap_first("Tick paid promotion", selectors=screens["paid_promotion"])
+                except StepFailed:
+                    raise RuntimeError("upload: YouTube's paid promotion box did not show, so the video was not made public.") from None
+                time.sleep(1)
             try:
                 walk.tap_first("Open altered content", timeout=5, selectors=screens["altered"])
                 time.sleep(1)
@@ -6774,6 +6792,7 @@ ACTIONS.update({
     "youtube/quick_state": action_youtube_quick_state,
     "youtube/health": action_youtube_health,
     "youtube/upload": action_youtube_upload,
+    "youtube/upload_paid": action_youtube_upload_paid,
     "youtube/inbox": action_app_inbox("youtube"),
     "youtube/reply": action_app_reply("youtube"),
 })

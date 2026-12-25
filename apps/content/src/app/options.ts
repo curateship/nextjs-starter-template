@@ -219,6 +219,12 @@ export const appOptions: AppOptions = {
         label: "Storage",
         panel: () => import("@/components/viral/settings/storage-settings"),
       }),
+      // The key Claude Code edits drafts with (`workspace/docs/claude-key.md`).
+      defineSettingsTab({
+        id: "claude",
+        label: "Claude",
+        panel: () => import("@/components/content-app/claude-settings"),
+      }),
       // How to share videos to Research from a phone.
       defineSettingsTab({
         id: "phone",

@@ -16,6 +16,7 @@ import {
   fitAdToLength,
   formatAdLength,
   layAd,
+  markAdsPaid,
   matchedVolume,
   moveAd,
   pauseAtAds,
@@ -380,8 +381,24 @@ describe("reporting the ads", () => {
   it("keeps where each ad was for the export", () => {
     const tracks = placed(placeAds([lane("a", [footage(12 * MIN)])], sponsor(), 1, newId))
     expect(adsOfTimeline(tracks, 12.5 * MIN)).toEqual([
-      { startMs: 6 * MIN, endMs: 6.5 * MIN, name: "Sponsor" },
+      { startMs: 6 * MIN, endMs: 6.5 * MIN, name: "Sponsor", paid: false },
     ])
+  })
+
+  it("carries Paid from the shelf to the timeline and the export, and changes only the ads picked (Features 18, Part 6)", () => {
+    const paid = clipAdTemplate({ shelfId: "shelf-2", name: "Brightly", mediaId: "b", url: "https://example.com/b.mp4", fileType: "video", durationMs: 30_000, paid: true })
+    const own = placed(placeAds([lane("a", [footage(12 * MIN)])], sponsor(), 2, newId))
+    const laid = layAd(own, paid, 11 * MIN, newId)
+    if ("refusal" in laid) throw new Error(laid.refusal)
+    const answers = (tracks: Track[]) => adsOfTimeline(tracks, 20 * MIN).map((ad) => [ad.name, ad.paid])
+    expect(answers(laid.tracks)).toEqual([["Sponsor", false], ["Sponsor", false], ["Brightly", true]])
+    expect(timelineSchema.safeParse({ aspect: "16:9", tracks: laid.tracks }).success).toBe(true)
+    const marked = markAdsPaid(laid.tracks, (clip) => clip.ad.shelfId === "shelf-1", true)
+    expect(answers(marked)).toEqual([["Sponsor", true], ["Sponsor", true], ["Brightly", true]])
+    expect(answers(markAdsPaid(marked, (clip) => clip.id === laid.clipId, false))).toEqual([["Sponsor", true], ["Sponsor", true], ["Brightly", false]])
+    // A swap takes the new ad's answer, and one moved by hand keeps its own.
+    expect(answers(placed(swapAds(own, "shelf-1", paid, newId)))).toEqual([["Brightly", true], ["Brightly", true]])
+    expect(textAdTemplate({ text: "Use TYLER", look: DEFAULT_TEXT_AD_LOOK, paid: true, safeBox: null }).ad).toEqual({ mode: "over", paid: true })
   })
 })
 

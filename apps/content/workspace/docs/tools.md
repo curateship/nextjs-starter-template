@@ -308,7 +308,9 @@ day". The two "here"s without a picture were read as this same page.
 
 A project's channels page has two tabs: **Channels**, the list above, and **New
 videos** (`&feed=new`). Under a 672px header they are one dropdown, as a
-tally's tabs are. Only YT Channel Tracker has them.
+tally's tabs are. The account trackers have the same page as New posts
+([ig-account-tracker.md](ig-account-tracker.md#new-posts)) and, on TikTok, New
+videos. What the tabs share is in `newest-list.tsx` and `project-reads.tsx`.
 
 - **The list** is every video of the project's saved channels, newest first,
   long videos, Shorts and streams together, as a grid or a list. Each one says
@@ -346,8 +348,8 @@ tally's tabs are. Only YT Channel Tracker has them.
   are done, a line under the header names it, and its tally says why.
 
 `src/server/content-app/channel-tracker/new-videos.ts` marks the channels
-(`new_videos_wanted_at`) and keeps the daily times
-(`content_channel_daily_reads`). `wantedNewVideosTick` in `tallies.ts` reads
+(`new_videos_wanted_at`). The daily times are in `content_channel_daily_reads`,
+one for a project in each tracker (`daily-reads.ts`). `wantedNewVideosTick` in `tallies.ts` reads
 them. The ticker job is `content-channel-tracker-new-videos`.
 
 Both were buttons in the header at first. Tyler, the same day: "get new video

@@ -190,20 +190,24 @@ export function CollectionNameDialog({
 
 /**
  * Laid over a tile while selecting. The whole tile is the label, so a click
- * anywhere on it ticks the box, and nothing underneath (adding at the
- * playhead, dragging) can fire.
+ * anywhere on it ticks the box, and nothing underneath can fire. `drag` is
+ * what the tile itself drags with, for a panel whose ticked files can be
+ * dragged out together.
  */
 export function SelectTileOverlay({
   name,
   selected,
   onToggle,
+  drag,
 }: {
   name: string
   selected: boolean
   onToggle: () => void
+  drag?: React.HTMLAttributes<HTMLLabelElement>
 }) {
   return (
     <label
+      {...drag}
       className={cn(
         "absolute inset-0 z-10 cursor-pointer rounded-xl",
         selected && "ring-2 ring-primary ring-inset"

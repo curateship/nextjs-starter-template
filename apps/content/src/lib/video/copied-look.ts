@@ -15,6 +15,7 @@ type LookClip = {
   brightness?: number
   contrast?: number
   saturation?: number
+  warmth?: number
   look?: string
   fadeInMs?: number
   fadeOutMs?: number
@@ -31,6 +32,7 @@ const PICTURE_KEYS = [
   "brightness",
   "contrast",
   "saturation",
+  "warmth",
   "look",
   "pictureFadeInMs",
   "pictureFadeOutMs",

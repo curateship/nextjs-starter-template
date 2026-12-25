@@ -38,6 +38,7 @@ import {
   removeShelfAd,
   saveAdLook,
   saveAdRules,
+  setAdPaid,
   writeTextAd,
   type AdLook,
   type ShelfAd,
@@ -136,6 +137,16 @@ const removeFn = createServerFn({ method: "POST" })
 
 export function removeFromShelf(id: string) {
   return removeFn({ data: { id } })
+}
+
+const paidFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(idSchema.extend({ paid: z.boolean() }))
+  .handler(async ({ data, context }) => setAdPaid(context.user.id, data.id, data.paid))
+
+/** Whether somebody pays for this shelf ad. */
+export function saveAdPaid(id: string, paid: boolean) {
+  return paidFn({ data: { id, paid } })
 }
 
 const saveLookFn = createServerFn({ method: "POST" })

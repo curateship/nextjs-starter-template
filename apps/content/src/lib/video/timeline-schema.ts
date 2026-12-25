@@ -17,9 +17,11 @@ import {
   MAX_CLIP_BRIGHTNESS,
   MAX_CLIP_CONTRAST,
   MAX_CLIP_SATURATION,
+  MAX_CLIP_WARMTH,
   MIN_CLIP_BRIGHTNESS,
   MIN_CLIP_CONTRAST,
   MIN_CLIP_SATURATION,
+  MIN_CLIP_WARMTH,
 } from "./clip-colour"
 import { CLIP_MOTIONS } from "./clip-motion"
 import { MAX_FADE_MS, MIN_FADE_MS } from "./clip-fades"
@@ -37,6 +39,7 @@ import { MAX_LEVEL_RAISE_DB, MIN_LEVEL_DB } from "./clip-level"
 import { followPointSchema, MAX_FOLLOW_POINTS } from "./follow-track"
 import { STOCK_SOUND_IDS } from "./stock-sounds"
 import { VOICE_CLEAN_STRENGTHS } from "./voice-clean"
+import { GRAIN_STRENGTHS } from "./grain-clean"
 import {
   MAX_SHAPE_LINE_WIDTH,
   MIN_SHAPE_LINE_WIDTH,
@@ -85,13 +88,15 @@ export type AdMode = (typeof AD_MODES)[number]
  * Marks a clip as an ad, so the Ads panel can find, move, swap and remove the
  * ads together. `shelfId` is the shelf ad it came from; `auto` says Place ads
  * put it there, and goes when it is moved by hand, so an edit later spreads
- * the placed ads out again but never moves one you put somewhere yourself.
+ * the placed ads out again but never moves one you put somewhere yourself;
+ * `paid` says somebody pays for it, which YouTube asks about on upload.
  */
 const adMarkSchema = z
   .object({
     shelfId: z.string().min(1).max(36).optional(),
     mode: z.enum(AD_MODES),
     auto: z.boolean().optional(),
+    paid: z.boolean().optional(),
   })
   .strict()
 
@@ -169,6 +174,8 @@ export const clipSchema = z
       .min(MIN_CLIP_SATURATION)
       .max(MAX_CLIP_SATURATION)
       .optional(),
+    // From blue to orange (clip-colour.ts). Absent means 0, no change.
+    warmth: z.number().min(MIN_CLIP_WARMTH).max(MAX_CLIP_WARMTH).optional(),
     // How long the sound takes to fade away at the clip's end. Set on music
     // laid under a project and cut short (see background-music.ts), and by
     // the Sound fade out slider. Absent means it stops where the clip stops,
@@ -306,6 +313,8 @@ export const clipSchema = z
     followTrack: z.array(followPointSchema).max(MAX_FOLLOW_POINTS).optional(),
     // On a video: play its steadied copy (steady-shaky-footage.md).
     steady: z.boolean().optional(),
+    // On a video: how much of its speckle is taken out (clean-up-grain.md).
+    grain: z.enum(GRAIN_STRENGTHS).optional(),
     // On a video: zooms in on moments of its file (punch-ins.ts).
     punchIns: z.array(punchInSchema).max(MAX_PUNCH_INS).optional(),
     // Part of the preview at the start, laid by the Clip preview tool

@@ -230,6 +230,8 @@ export type YoutubeUploadInput = {
   tags: string
   thumbnailUrl: string
   aiMade: boolean
+  /** The video holds something somebody paid for: YouTube's own question (youtube/youtube-module.md). */
+  paidPromotion: boolean
   templateId: string | null
   /** What the AI wrote before any edit, kept beside what went out. */
   draftTitle: string
@@ -320,6 +322,7 @@ export async function queueYoutubeUpload(
       templateId: input.templateId,
       thumbnailUrl,
       aiMade: input.aiMade,
+      paidPromotion: input.paidPromotion,
       relatedVideoUrl,
       endScreen,
       jobId,
@@ -362,6 +365,7 @@ export async function runYoutubeUpload(
       tags: post.tags,
       thumbnailUrl: post.thumbnailUrl,
       aiMade: post.aiMade,
+      paidPromotion: post.paidPromotion,
       // A phone's YouTube app sets neither, so a phone is never asked (Features/08 Parts 4 and 7).
       ...(phone
         ? {}
@@ -422,6 +426,7 @@ export type YoutubePostRow = {
   /** Each caption track the upload tried and how it went (youtube/subtitles.md). */
   subtitleTracks: SubtitleTrack[]
   aiMade: boolean
+  paidPromotion: boolean
   /** A Short's Related video, "" for none, and why it was not set (youtube/youtube-module.md). */
   relatedVideoUrl: string
   relatedVideoNote: string
@@ -467,6 +472,7 @@ export async function listYoutubePosts(userId: string, projectId: string, db: Cu
       thumbnailNote: post.thumbnailNote,
       subtitleTracks: post.subtitleTracks,
       aiMade: post.aiMade,
+      paidPromotion: post.paidPromotion,
       relatedVideoUrl: post.relatedVideoUrl,
       relatedVideoNote: post.relatedVideoNote,
       endScreen: post.endScreen,

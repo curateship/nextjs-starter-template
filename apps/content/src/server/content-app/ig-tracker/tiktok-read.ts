@@ -6,7 +6,8 @@ import { now, uuid } from "@/server/auth/security"
 import type { CommandTarget } from "@/server/browser/command"
 import type { IgAccountAnswer, IgAccountPost } from "@/server/content-app/ig-research/calls"
 import { clearRead, FAILED_WAIT_MS, writeIgRead } from "@/server/content-app/ig-tracker/read"
-import { nextRead } from "@/server/content-app/ig-tracker/schedule"
+import { dailyNewPostsTick } from "@/server/content-app/ig-tracker/new-posts"
+import { nextRead, wantedRead } from "@/server/content-app/ig-tracker/schedule"
 import { queueIgRead, WORKER_MARK } from "@/server/content-app/ig-tracker/tallies"
 import { contentIgTallies, contentIgTallyPosts, type ContentIgTallyRow } from "@/server/content-app/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
@@ -36,7 +37,8 @@ import { backgroundReadsEnabled } from "@/server/viral/watch-switch"
  * takes the mark's place. The tick reads one tally at a time and does not
  * wait for it, so a big account never holds up the worker's other jobs.
  * Daily checks, weekly runs and filling in are queued only with
- * `VIRAL_WATCH_ENABLED=1`, as Instagram's are.
+ * `VIRAL_WATCH_ENABLED=1`, as Instagram's are; a project's Get new videos and
+ * New videos every day always are (`new-posts.ts`).
  */
 
 /** What runs yt-dlp: the real program, or saved output in the tests. */
@@ -186,14 +188,21 @@ export async function tiktokTrackerTick(at: Date = now(), database: CustomShellD
   return startOneRead(at, database, run)
 }
 
-/** Each person's next TikTok read, when none of theirs is waiting or running. */
+/** Each person's next TikTok read, when none of theirs is waiting or running: with background reads off, only what a project asked for. */
 async function queueDueReads(at: Date, database: CustomShellDb) {
+  await dailyNewPostsTick("tiktok", at, database)
   const background = backgroundReadsEnabled()
-  if (!background) return
   const owners = await database
     .selectDistinct({ ownerId: contentIgTallies.ownerId })
     .from(contentIgTallies)
-    .where(and(eq(contentIgTallies.network, "tiktok"), isNotNull(contentIgTallies.savedAt), eq(contentIgTallies.isSample, false)))
+    .where(
+      and(
+        eq(contentIgTallies.network, "tiktok"),
+        isNotNull(contentIgTallies.savedAt),
+        eq(contentIgTallies.isSample, false),
+        background ? undefined : isNotNull(contentIgTallies.newPostsWantedAt)
+      )
+    )
   for (const { ownerId } of owners) {
     const [waiting] = await database
       .select({ id: contentIgTallies.id })
@@ -201,7 +210,7 @@ async function queueDueReads(at: Date, database: CustomShellDb) {
       .where(and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.network, "tiktok"), isNotNull(contentIgTallies.readKind)))
       .limit(1)
     if (waiting) continue
-    const next = await nextRead(ownerId, background, at, database, "tiktok")
+    const next = background ? await nextRead(ownerId, background, at, database, "tiktok") : await wantedRead(ownerId, "tiktok", database)
     if (next) await queueIgRead(next.tally, next.kind, database, at, false)
   }
 }
@@ -344,6 +353,7 @@ export async function runTiktokPhoneRead(job: QueuedJob, target: CommandTarget, 
       private: false,
     },
     database,
-    at
+    at,
+    { by: "phone" }
   )
 }

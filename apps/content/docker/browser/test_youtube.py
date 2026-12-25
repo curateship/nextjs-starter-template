@@ -13,6 +13,7 @@ import os
 import sys
 import types
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -215,8 +216,78 @@ class RefusalTests(unittest.TestCase):
         self.assertEqual(answer[0], False)
         self.assertIn("under 25 seconds", answer[1])
 
+    def studio(self, args, paid_box="none", shape="PAID"):
+        """The whole upload walked on a made-up Studio. Hands back what was clicked, what was looked for, and how it ended."""
+        clicked, looked = [], []
+
+        class Item:
+            def __init__(self, name):
+                self.name, self.checked = name, "false"
+
+            def get_attribute(self, attribute):
+                return self.checked if attribute == "aria-checked" else None
+
+        def first_visible(scope, selectors, timeout_ms):
+            name = next(key for key, value in youtube.SELECTORS.items() if value == selectors[0])
+            looked.append(name)
+            return None if name == "close_after" or (name == "paid_promotion" and paid_box == "none") else Item(name)
+
+        def click(item):
+            clicked.append(item.name)
+            if paid_box == "works":
+                item.checked = "true"
+
+        page = types.SimpleNamespace(
+            wait_for_timeout=lambda ms: None,
+            keyboard=types.SimpleNamespace(press=lambda key: None, insert_text=lambda text: None),
+            locator=lambda selector: types.SimpleNamespace(first=types.SimpleNamespace(set_input_files=lambda path, timeout: None)),
+        )
+        human = types.SimpleNamespace(click=click, type_text=lambda box, text: None, pause_before_submit=lambda page: None)
+        stand_ins = {
+            "_first_visible": first_visible,
+            "_goto": lambda *rest: None,
+            "_on_youtube": lambda page: True,
+            "_usable": lambda *rest: None,
+            "_media_file": lambda *rest: "/tmp/promo-no-such-file",
+            "_upload_done": lambda page: True,
+            "_video_link": lambda page: "https://youtu.be/abcdefghijk",
+            "human": human,
+            "SELECTORS": dict(youtube.SELECTORS, paid_promotion=shape),
+        }
+        routine = "upload_paid" if args.pop("paid", False) else "upload"
+        with mock.patch.multiple(youtube, **stand_ins):
+            try:
+                ended = youtube.ROUTINES[routine](page, dict({"title": "Walk", "mediaUrl": "https://media.test/a.mp4"}, **args))
+            except youtube.CommandError as failure:
+                ended = str(failure)
+        return clicked, looked, ended
+
+    def test_a_paid_video_ticks_youtubes_box_and_goes_public(self):
+        clicked, _, ended = self.studio({"paid": True}, "works")
+        self.assertEqual(ended["postUrl"], "https://youtu.be/abcdefghijk")
+        self.assertLess(clicked.index("show_more"), clicked.index("paid_promotion"))
+        self.assertLess(clicked.index("paid_promotion"), clicked.index("public"))
+
+    def test_a_paid_video_stops_before_public_when_the_box_does_not_show_or_stay_ticked(self):
+        for box, words in (("none", "did not show, so the video was not made public"), ("stuck", "did not stay ticked, so the video was not made public")):
+            clicked, _, ended = self.studio({"paid": True}, box)
+            self.assertIn(words, ended)
+            self.assertIn("draft of it may be left in YouTube Studio", ended)
+            self.assertNotIn("public", clicked)
+            self.assertNotIn("done_button", clicked)
+
+    def test_an_unpaid_video_never_looks_for_the_box(self):
+        _, looked, ended = self.studio({}, "none")
+        self.assertEqual(ended["postUrl"], "https://youtu.be/abcdefghijk")
+        self.assertNotIn("paid_promotion", looked)
+
+    def test_a_paid_video_is_refused_before_anything_opens_while_the_box_is_unknown(self):
+        clicked, looked, ended = self.studio({"paid": True}, "works", shape="")
+        self.assertIn("nothing was uploaded", ended)
+        self.assertEqual((clicked, looked), ([], []))
+
     def test_every_routine_the_app_calls_is_registered(self):
-        self.assertEqual(sorted(youtube.ROUTINES), ["health", "inbox", "quick_state", "reply", "state", "subtitles", "upload"])
+        self.assertEqual(sorted(youtube.ROUTINES), ["health", "inbox", "quick_state", "reply", "state", "subtitles", "upload", "upload_paid"])
 
 
 if __name__ == "__main__":

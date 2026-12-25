@@ -39,8 +39,26 @@ the look at who is signed in after.
   step closes only a window it opened itself, so a step that went wrong never
   shuts the upload window.
 
-`docker/browser/test_youtube.py` proves the readers and refusals: 28 tests.
+`docker/browser/test_youtube.py` proves the readers and refusals: 32 tests.
 The promo-browser image must be rebuilt for the routine to exist in it.
+
+### The paid promotion box
+
+- **A paid video goes up under a routine of its own,** `upload_paid`, in a
+  browser and on a phone. A browser image or a rack from before it answers that
+  it has no such routine, and nothing goes up. Sent as one more setting on
+  `upload`, an old one would ignore it and publish with YouTube not told.
+- **Its place on the page is unknown,** so `paid_promotion` is empty in
+  `SELECTORS` (`docker/browser/routines/youtube.py`) and in
+  `APP_SCREENS["youtube"]` (`rack/promo_rack.py`). While it is empty, a paid
+  video is refused before anything is downloaded.
+- **To finish it,** open an upload in a signed-in Studio, press Show more, and
+  write down the element that carries `aria-checked`. In December 2026 YouTube's
+  help pages showed both a checkbox, "My video contains paid promotion", and a
+  newer pair of answers with a Set Up button. If the channel shows the second,
+  `_tick_paid_promotion` needs the extra step too. Then look in the phone's app.
+- **After ticking, the box is read back.** One that did not stay ticked stops the
+  upload the same way as one that did not show.
 
 ## On a phone
 
@@ -72,12 +90,12 @@ The YouTube part of `rack/promo_rack.py`, Android only, package
 - **The AI question** must be found when the answer is Yes. When the answer
   is No it is answered if shown, since No is YouTube's own answer.
 - **The rack program's version** went to `2026.11.26.1`, so racks take the
-  new steps.
+  new steps, and to `2026.12.25.1` for a paid video's upload.
 - **A fix for Threads came with it:** reading who is signed in looked up an
   iPhone table Threads has none of, so every Threads look answered "not
   checked". An Android-only app now has no iPhone table to ask.
 
-`rack/test_promo_rack.py` has 14 YouTube tests among its 286, five of them
+`rack/test_promo_rack.py` has 16 YouTube tests, seven of them
 walking the steps on a fake phone: the upload pressed once with its file kept
 until YouTube has it, an AI-made video never uploaded without its answer, and
 every rehearsal finding its last button without pressing it.

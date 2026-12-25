@@ -4,6 +4,8 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
+import { clipColour, colourMatrix } from "@/lib/video/clip-colour"
+import { applyLook } from "@/lib/video/film-looks"
 import { squareInBox } from "@/lib/video/clip-frame-shape"
 import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 
@@ -28,7 +30,7 @@ vi.mock("@/server/db", () => ({
           [...sources.files.keys()].map((id) => ({
             id,
             userId: "owner",
-            fileType: "video",
+            fileType: id === "logo" ? "image" : "video",
             storagePath: id,
           })),
       }),
@@ -229,5 +231,57 @@ describe.skipIf(!hasFfmpeg)("a film look in an export", () => {
     expect(r).toBeLessThan(250)
     expect(b).toBeLessThan(r)
     expect(g).toBeGreaterThan(232)
+  }, 60_000)
+})
+
+describe.skipIf(!hasFfmpeg)("warmth in an export (clip-colour.md)", () => {
+  const STREET = [0x90, 0x78, 0x68]
+
+  beforeAll(() => {
+    const file = path.join(dir, "street.mp4")
+    ffmpeg(["-f", "lavfi", "-i", `color=c=0x907868:s=${WIDTH}x${HEIGHT}:r=${FPS}:d=2`, "-c:v", "libx264", "-pix_fmt", "yuv420p", file])
+    // The lookup stood in above answers every file there is, and a render wants exactly the ones it asked for.
+    sources.files.delete("white")
+    sources.files.set("street", file)
+  })
+
+  /** What the preview draws: the look, then the one matrix. */
+  const inPreview = (clip: Partial<Clip>) => {
+    const from = clip.look ? applyLook(clip.look, STREET.map((value) => value / 255) as [number, number, number]) : STREET.map((value) => value / 255)
+    const m = colourMatrix(clipColour(clip))
+    return [0, 5, 10].map((row) => (m[row] * from[0] + m[row + 1] * from[1] + m[row + 2] * from[2] + m[row + 4]) * 255)
+  }
+
+  it.each([
+    ["alone", { warmth: 0.5 }],
+    ["blue, with the other sliders", { warmth: -0.4, brightness: 0.05, contrast: 1.1, saturation: 1.2 }],
+    ["after a film look", { warmth: 0.25, look: "teal-orange" as const }],
+  ])("%s matches the preview", async (name, colour) => {
+    const file = await render(name.replace(/\W+/g, "-"), { ...base(), id: "whole", mediaId: "street", ...colour })
+    const frame = rgbFrame(file, 0.5)
+    const middle = (Math.round(HEIGHT / 2) * WIDTH + Math.round(WIDTH / 2)) * 3
+    inPreview(colour).forEach((value, channel) => {
+      // The same few levels an export's own compression costs an untouched clip (clip-colour.md).
+      expect(Math.abs(frame[middle + channel] - value)).toBeLessThanOrEqual(5)
+    })
+  }, 60_000)
+
+  // A palette PNG is what most tools that shrink a logo write.
+  it.each(["rgba", "pal8"])("leaves the see-through part of a picture see-through, as the other sliders do (%s)", async (format) => {
+    const logo = path.join(dir, `logo-${format}.png`)
+    // White on its right half, nothing on its left.
+    const drawn = `color=c=white:s=${WIDTH}x${HEIGHT}:r=1:d=1,format=rgba,geq=r=255:g=255:b=255:a='if(lt(X,W/2),0,255)'`
+    const palette = format === "pal8" ? ",split[a][b];[a]palettegen[p];[b][p]paletteuse" : ""
+    ffmpeg(["-f", "lavfi", "-i", drawn + palette, "-frames:v", "1", "-pix_fmt", format, logo])
+    sources.files.delete("street")
+    sources.files.set("logo", logo)
+    const picture: Clip = { id: "logo", kind: "image", name: "Logo", mediaId: "logo", startMs: 0, durationMs: 1_000, trimStartMs: 0 }
+    const colours: Partial<Clip>[] = [{ warmth: 0.5 }, { brightness: -0.05 }, { look: "teal-orange" }, { warmth: 0.5, look: "teal-orange" }]
+    for (const [index, colour] of colours.entries()) {
+      const frame = greyFrame(await render(`logo-${format}-${index}`, { ...picture, ...colour }), 0.5)
+      const [clear, solid] = [level(frame, WIDTH / 4, HEIGHT / 2), level(frame, (WIDTH * 3) / 4, HEIGHT / 2)]
+      expect.soft(clear, `${JSON.stringify(colour)} see-through half`).toBeLessThan(40)
+      expect.soft(solid, `${JSON.stringify(colour)} white half`).toBeGreaterThan(190)
+    }
   }, 60_000)
 })

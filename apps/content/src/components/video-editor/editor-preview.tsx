@@ -113,7 +113,7 @@ import { cn } from "@/lib/utils"
 import { PictureResizeHandles } from "@/components/video-editor/picture-resize-handles"
 import { cleanSoundKey, soundRecipe } from "@/lib/video/voice-clean"
 import { useCleanSounds } from "@/components/video-editor/sound-tool-store"
-import { clipSteadyKey, useSteadyCopies } from "@/components/video-editor/steady-copy-store"
+import { playedCopy, useSteadyCopies } from "@/components/video-editor/steady-copy-store"
 import { clipOnSteadyCopy, type SteadyCopyRange } from "@/lib/video/steady-span"
 import { rollInRate } from "@/lib/video/roll-in"
 import { ShortSounds } from "@/components/video-editor/short-sounds"
@@ -379,6 +379,7 @@ function holdsLastFrame(element: HTMLMediaElement, targetS: number) {
 // and trimmed the same, so the picture and the cleaned sound stay together.
 // A video whose Steady switch is on plays its steadied copy once the worker
 // has made it (steady-shaky-footage.md), and its shaky original until then.
+// Clean up grain works the same way (clean-up-grain.md).
 function flattenTracks(
   tracks: EditorTrack[],
   cleanUrls: Map<string, string>,
@@ -413,10 +414,7 @@ function flattenTracks(
         if (smoothUrl) clip = { ...clip, url: smoothUrl }
         // The cleaned sound is the whole file's, so it plays at the original's times.
         const asShot = clip
-        const steadyCopy =
-          clip.kind === "video" && clip.steady && clip.mediaId
-            ? steadyUrls.get(clipSteadyKey(clip))
-            : undefined
+        const steadyCopy = clip.kind === "video" ? playedCopy(clip, steadyUrls) : undefined
         // A copy of part of the file starts that far in (steady-span.ts).
         if (steadyCopy) clip = { ...clipOnSteadyCopy(clip, steadyCopy), url: steadyCopy.url }
         const cleanUrl =

@@ -6,16 +6,19 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { createEditorStore, createInitialEditorState, EditorContext, type EditorClip } from "@/components/video-editor/editor-store"
+import { AdInspectorCard } from "@/components/video-editor/ad-inspector-card"
 import { AdsPanel } from "@/components/video-editor/studio-ads-panel"
 import { TightenTool } from "@/components/video-editor/tighten-tool"
 import { adsOf } from "@/lib/video/ads"
+import { useEditorSelector } from "@/components/video-editor/editor-store"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { PlaybackClock } from "@/lib/video/playback-clock"
 
 /** Tools → Ads (ads.md) and Tools → Tighten (tools-panel.md) on their real parts, with the server stood in. */
 
-const server = vi.hoisted(() => ({ findJumpCuts: vi.fn() }))
+const server = vi.hoisted(() => ({ findJumpCuts: vi.fn(), saveAdPaid: vi.fn() }))
 vi.mock("@/lib/api/video/ads", () => {
-  const ad = (id: string, name: string) => ({ id, kind: "text", name, text: name, look: null, media: null, read: null })
+  const ad = (id: string, name: string) => ({ id, kind: "text", name, text: name, look: null, media: null, read: null, paid: false })
   return {
     loadAdsShelf: async () => ({
       ads: [ad("one", "First ad"), ad("two", "Second ad")],
@@ -23,6 +26,7 @@ vi.mock("@/lib/api/video/ads", () => {
       rules: { noAdsUnderMinutes: 1, oneAdUpToMinutes: 8, oneEveryMinutes: 4, limitPercent: 15 },
     }),
     getAdsErrorMessage: () => "It failed.",
+    saveAdPaid: server.saveAdPaid,
   }
 })
 vi.mock("@/lib/api/video/ai-tools", () => ({
@@ -138,6 +142,50 @@ describe("Tools → Ads", () => {
     })
     await press("Place ad")
     expect(adsOf(tracks()).map(({ clip }) => clip.startMs)).toEqual([0])
+  })
+})
+
+/** The Ad card of the video's first ad, as the right-hand panel draws it. */
+function FirstAdCard() {
+  const tracks = useEditorSelector((state) => state.tracks)
+  const first = adsOf(tracks)[0]
+  return first ? <AdInspectorCard clip={first.clip as EditorClip} /> : null
+}
+
+describe("the Paid tick on an ad (Features 18, Part 6)", () => {
+  const tick = (id: string) => document.getElementById(id) as HTMLButtonElement
+  const paid = (tracks: Parameters<typeof adsOf>[0]) => adsOf(tracks).map(({ clip }) => clip.ad.paid === true)
+
+  it("marks the ads already placed from it, shows on the Ad card, and goes on the next one placed", async () => {
+    server.saveAdPaid.mockResolvedValue(undefined)
+    const { tracks } = await mount(
+      <>
+        <AdsPanel back={back} />
+        <FirstAdCard />
+      </>
+    )
+    await press("Place ads")
+    expect(paid(tracks())).toEqual([false, false, false])
+    expect(tick("ad-paid").getAttribute("aria-checked")).toBe("false")
+    await act(async () => tick("ad-paid-one").click())
+    expect(server.saveAdPaid).toHaveBeenCalledWith("one", true)
+    expect(paid(tracks())).toEqual([true, true, true])
+    expect(tick("ad-paid").getAttribute("aria-checked")).toBe("true")
+    // The card's own tick is about that one ad.
+    await act(async () => tick("ad-paid").click())
+    expect(paid(tracks())).toEqual([false, true, true])
+    await press("Place ads")
+    expect(paid(tracks())).toEqual([true, true, true])
+  })
+
+  it("goes back off when it could not be kept, and leaves the video alone", async () => {
+    server.saveAdPaid.mockRejectedValue(new Error("down"))
+    const { tracks } = await mount(<AdsPanel back={back} />)
+    await press("Place ads")
+    await act(async () => tick("ad-paid-one").click())
+    expect(tick("ad-paid-one").getAttribute("aria-checked")).toBe("false")
+    expect(paid(tracks())).toEqual([false, false, false])
+    expect(showErrorToast).toHaveBeenCalledWith("It failed.")
   })
 })
 

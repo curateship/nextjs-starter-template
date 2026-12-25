@@ -31,6 +31,23 @@ unless this page says otherwise.
 - **Paste:** an @handle, a plain handle or a profile link
   (`tiktok.com/@handle`). A video's link is refused with a sentence.
 
+## New videos
+
+A project's page has **Accounts** and **New videos**, the second being IG
+Account Tracker's New posts under TikTok's word
+([New posts](ig-account-tracker.md#new-posts)), with **Get new videos** and
+**New videos every day** in the ⋮. Three things differ:
+
+- **There is no number for the day.** TikTok is read by the worker, out of no
+  account's day, so no account waits for tomorrow and a time each day is never
+  refused.
+- **Pictures are upright,** since every post is a video.
+- **When only a phone could read,** no new videos come in, because a phone sees
+  no video it was not given. The line under the header says so and names the
+  accounts: "TikTok refused the server, so a phone read @a. A phone finds no
+  new videos, only new numbers for the ones already here." It goes once the
+  server reads the account again (`phone_read` on the tally).
+
 ## How an account is read
 
 - **yt-dlp first, on the worker**, with no account and no key
@@ -44,8 +61,8 @@ unless this page says otherwise.
 - **A read waits on the tally**, not as a job. The worker's tick
   (`content-tiktok-account-tracker` in `src/app/server-options.ts`) starts one
   waiting read a pass and does not wait for it. A read pressed (Tally an
-  account, Run again) always goes; daily checks, weekly runs and filling in
-  are queued only with `VIRAL_WATCH_ENABLED=1`, as every background read is.
+  account, Run again) always goes, as does one a project asked for (New
+  videos, above); daily checks, weekly runs and filling in are queued only with `VIRAL_WATCH_ENABLED=1`, as every background read is.
   A worker read that never finished lets go of its tally after 15 minutes.
 - **A phone when TikTok refuses.** When yt-dlp is refused, the read goes to
   the person's oldest TikTok account on a phone, as a `tiktok_account` job.

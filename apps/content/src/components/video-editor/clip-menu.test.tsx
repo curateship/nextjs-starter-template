@@ -32,6 +32,24 @@ vi.mock("@/lib/api/video/project-videos", async (original) => ({
     })
   },
 }))
+// Match others to this, held open so a test can look at the row while it runs (Features/18 Part 3).
+const match = vi.hoisted(() => ({
+  finish: null as null | ((answer: unknown) => void),
+  asked: [] as { files: { mediaId: string }[] }[],
+}))
+vi.mock("@/lib/api/video/match-colour", () => ({
+  matchFileColours: (input: { files: { mediaId: string }[] }) => {
+    match.asked.push(input)
+    return new Promise((resolve) => {
+      match.finish = resolve
+    })
+  },
+}))
+const errors = vi.hoisted(() => ({ said: [] as string[] }))
+vi.mock("@/lib/toast/error-toast", () => ({
+  showErrorToast: (message: string) => errors.said.push(message),
+  dismissErrorToast: () => undefined,
+}))
 vi.mock("@/server/video/text-font-files", () => ({
   FONT_MISSING_MESSAGE: "",
   requireTextFontFiles: () => ({}),
@@ -175,6 +193,84 @@ describe("Make a Short in the right-click menu (shorts-from-a-walk.md)", () => {
     await drawMenu({ aspect: "16:9" })
     await rightClick("one")
     expect(menuRows()).not.toContain("Make a Short")
+  })
+})
+
+describe("Match others to this (match-colour.md, Features/18 Part 3)", () => {
+  const colours = (store: ReturnType<typeof createEditorStore>) =>
+    store.getSnapshot().state.tracks[0].clips.map((clip) => [clip.warmth, clip.brightness, clip.look])
+  const numbers = { brightness: 0.05, contrast: 1, saturation: 1, warmth: 0.2 }
+  const menuOpen = () => document.querySelector("[role=menu]") !== null
+
+  it("changes the other picked clips as one Undo step, says Matching… meanwhile, and closes the menu", async () => {
+    match.asked = []
+    const store = await drawMenu({ make: (id, startMs) => ({ ...footage(id, startMs), look: id === "one" ? "warm" : undefined }) })
+    await rightClick("one")
+    await choose("Match others to this")
+    expect(menuRows()).toContain("Matching…")
+    // The clip picked with it, not the third one.
+    expect(match.asked.map((one) => one.files.map((file) => file.mediaId))).toEqual([["media-two"]])
+    await choose("Matching…")
+    expect(match.asked).toHaveLength(1)
+    await act(async () => match.finish?.({ colours: { "media-two": numbers }, said: null }))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 60)))
+    expect(colours(store)).toEqual([
+      [undefined, undefined, "warm"],
+      [0.2, 0.05, "warm"],
+      [undefined, undefined, undefined],
+    ])
+    expect(menuOpen()).toBe(false)
+    act(() => store.dispatch({ type: "UNDO" }))
+    expect(colours(store)[1]).toEqual([undefined, undefined, undefined])
+  })
+
+  it("gives another piece of the good clip's own file its numbers, with nothing to measure", async () => {
+    match.asked = []
+    const store = await drawMenu({
+      make: (id, startMs) => ({ ...footage(id, startMs), mediaId: "one-file", ...(id === "three" ? { warmth: 0.4 } : {}) }),
+    })
+    // Not picked, so the whole track counts.
+    await rightClick("three")
+    await choose("Match others to this")
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 60)))
+    expect(match.asked).toHaveLength(0)
+    expect(colours(store).map(([warmth]) => warmth)).toEqual([0.4, 0.4, 0.4])
+  })
+
+  it("changes nothing and says which file stopped it", async () => {
+    errors.said = []
+    const store = await drawMenu({ make: footage })
+    await rightClick("one")
+    await choose("Match others to this")
+    await act(async () => match.finish?.({ colours: null, said: '"DJI_0007.MP4" is still getting ready.' }))
+    expect(errors.said).toEqual(['"DJI_0007.MP4" is still getting ready.'])
+    expect(colours(store)[1]).toEqual([undefined, undefined, undefined])
+    expect(menuRows()).toContain("Match others to this")
+  })
+
+  it("changes nothing when the good clip's own sliders moved meanwhile", async () => {
+    errors.said = []
+    const store = await drawMenu({ make: footage })
+    await rightClick("one")
+    await choose("Match others to this")
+    act(() => store.dispatch({ type: "UPDATE_CLIP", clipId: "one", patch: { warmth: 0.1 } }))
+    await act(async () => match.finish?.({ colours: { "media-two": numbers }, said: null }))
+    expect(errors.said[0]).toContain("changed while")
+    expect(colours(store)[1]).toEqual([undefined, undefined, undefined])
+  })
+
+  it("says so under the row when there is no other footage, and is not on text", async () => {
+    match.asked = []
+    await drawMenu({ make: (id, startMs) => (id === "one" ? footage(id, startMs) : caption(id, startMs)) })
+    await rightClick("one")
+    expect(document.querySelector("[role=menu]")?.textContent).toContain("No other footage to match.")
+    await choose("Match others to this")
+    expect(match.asked).toHaveLength(0)
+    act(() => root?.unmount())
+    document.body.innerHTML = ""
+    await drawMenu()
+    await rightClick("one")
+    expect(menuRows()).not.toContain("Match others to this")
   })
 })
 

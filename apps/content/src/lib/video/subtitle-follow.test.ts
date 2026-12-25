@@ -197,3 +197,61 @@ describe("saving subtitles", () => {
     expect(state.subtitles[0].text).toBe("")
   })
 })
+
+describe("a line that runs over a cut", () => {
+  // Three clips end to end, and a line from 1 second before the second cut to 1.5 after it.
+  const three = () => [video("a", 0, 2_000), video("b", 2_000, 8_000, { sourceDurationMs: 8_000 }), video("c", 10_000, 7_000)]
+  const over = line("over", 9_000, 11_500, "Queen Street West")
+  const times = (state: EditorState) => state.subtitles.map(({ startMs, endMs, text }) => [startMs, endMs, text])
+
+  it("keeps its whole length when both clips move together", () => {
+    const start = editorWith([three()], [over])
+    expect(times(editorReducer(start, { type: "DELETE_CLIP", clipId: "a" }))).toEqual([[7_000, 9_500, "Queen Street West"]])
+  })
+
+  it("keeps it over more than one cut, and past a trim that makes room", () => {
+    const start = editorWith([[...three().slice(0, 2), video("c", 10_000, 1_000), video("d", 11_000, 5_000)]], [over])
+    expect(times(editorReducer(start, { type: "DELETE_CLIP", clipId: "a" }))).toEqual([[7_000, 9_500, "Queen Street West"]])
+    const shorter = editorReducer(start, { type: "UPDATE_CLIP", clipId: "a", patch: { durationMs: 1_000 }, ripple: true })
+    expect(times(shorter)).toEqual([[8_000, 10_500, "Queen Street West"]])
+  })
+
+  it("ends at its own clip's end once the next clip is gone or somewhere else", () => {
+    const start = editorWith([[video("b", 0, 8_000), video("c", 8_000, 7_000)]], [line("over", 7_000, 9_500, "Queen Street West")])
+    const apart = subtitlesFollowEdit(
+      start.tracks,
+      [{ ...start.tracks[0], clips: [video("b", 20_000, 8_000), video("c", 40_000, 7_000)] }],
+      start.subtitles,
+      { makeId: () => "new" }
+    )
+    expect(apart.map(({ startMs, endMs }) => [startMs, endMs])).toEqual([[27_000, 28_000]])
+  })
+
+  it("keeps the second half whole when the clip is cut in two under it", () => {
+    const start = editorWith([three()], [over])
+    const cut = editorReducer(start, { type: "SPLIT_CLIP", clipId: "b", atMs: 9_500 })
+    expect(times(cut).map(([from, to]) => [from, to])).toEqual([[9_000, 9_500], [9_500, 11_500]])
+  })
+
+  it("is left alone by a change that moves nothing, even past the end of the footage", () => {
+    const start = editorWith([[video("walk", 0, 7_000, { sourceDurationMs: 8_000 })]], [line("last", 6_000, 8_000, "Snow on the way")])
+    const patches: Partial<EditorClip>[] = [{ warmth: 0.06 }, { grain: "medium" }, { volume: 0.5 }, { muted: true }]
+    for (const patch of patches) {
+      expect(times(editorReducer(start, { type: "UPDATE_CLIP", clipId: "walk", patch }))).toEqual([[6_000, 8_000, "Snow on the way"]])
+      expect(times(editorReducer(start, { type: "UPDATE_CLIPS", patches: [{ clipId: "walk", patch }] }))).toEqual([[6_000, 8_000, "Snow on the way"]])
+    }
+  })
+
+  it("leaves no piece on a second copy of the file, where the first was trimmed before it", () => {
+    // The clip stops at 7 seconds of its file and the line runs to the 8th; the copy plays all 8.
+    const held = [video("c", 0, 7_000, { mediaId: "same", sourceDurationMs: 8_000 })]
+    const start = editorWith([held], [line("last", 6_000, 8_000, "Snow on the way")])
+    const after = subtitlesFollowEdit(
+      start.tracks,
+      [{ ...start.tracks[0], clips: [video("copy", 0, 8_000, { mediaId: "same" }), { ...held[0], startMs: 8_000 }] }],
+      start.subtitles,
+      { makeId: () => "new" }
+    )
+    expect(after.map(({ startMs, endMs, text }) => [startMs, endMs, text])).toEqual([[14_000, 15_000, "Snow on the way"]])
+  })
+})

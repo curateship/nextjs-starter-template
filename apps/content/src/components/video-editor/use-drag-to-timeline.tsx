@@ -64,9 +64,12 @@ export function useDragToTimeline<T>({
     y: number
   } | null>(null)
   const dragRef = React.useRef<Drag<T> | null>(null)
+  // The browser sends a click after a drag let go; it is not a press on the tile.
+  const justDragged = React.useRef(false)
 
   function down(event: React.PointerEvent, item: T) {
     if (event.button !== 0) return
+    justDragged.current = false
     dragRef.current = {
       item,
       startX: event.clientX,
@@ -105,6 +108,9 @@ export function useDragToTimeline<T>({
       onClick?.(drag.item)
       return
     }
+    justDragged.current = true
+    // That click comes at once or, let go of over something else, never.
+    setTimeout(() => (justDragged.current = false), 0)
     const lane = laneAt(event.clientX, event.clientY)
     if (lane === undefined) return
     if (!lane) {
@@ -132,6 +138,13 @@ export function useDragToTimeline<T>({
       onPointerMove: move,
       onPointerUp: up,
       onPointerCancel: cancel,
+      // Media's tick boxes sit over the tile, and a drag must not tick one.
+      onClickCapture: (event: React.MouseEvent) => {
+        if (!justDragged.current) return
+        justDragged.current = false
+        event.preventDefault()
+        event.stopPropagation()
+      },
       // A press from the keyboard has no pointer behind it (`detail` 0); a
       // pointer's own click was already handled on its way up.
       onClick: (event: React.MouseEvent) => {

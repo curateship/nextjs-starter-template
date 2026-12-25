@@ -3540,7 +3540,7 @@ class YoutubeTest(unittest.TestCase):
         self.assertEqual(promo_rack.profile_handle(threads, "threads"), "quiet.maple")
 
     def test_every_step_promo_calls_is_an_action_and_the_upload_is_rehearsed(self):
-        for name in ("youtube/quick_state", "youtube/health", "youtube/upload", "youtube/inbox", "youtube/reply", "youtube/ban_look"):
+        for name in ("youtube/quick_state", "youtube/health", "youtube/upload", "youtube/upload_paid", "youtube/inbox", "youtube/reply", "youtube/ban_look"):
             self.assertIn(name, promo_rack.ACTIONS)
         for name in ("youtube/health", "youtube/upload", "youtube/inbox", "youtube/reply"):
             self.assertIn(name, promo_rack.REHEARSALS)
@@ -3623,6 +3623,30 @@ class YoutubeStepsTest(unittest.TestCase):
         self.assertIsInstance(failure, promo_rack.StepFailed)
         self.assertNotIn("Upload", device.pressed)
         self.assertTrue(any(command.startswith("rm -f '/sdcard/DCIM/Camera/") for command in sent))
+
+    PAID_VIDEO = {"mediaUrl": "https://media.test/a.mp4", "title": "Study night", "description": "", "tags": [], "thumbnailUrl": "", "aiMade": False, "short": False}
+    PAID_SCREEN = ["Create a title", "Select audience", "No, it's not made for kids", "Upload"]
+
+    def paid_upload(self, texts, paid_promotion):
+        device = ScriptedAppPhone(promo_rack.YOUTUBE, texts, "Upload", ["Upload complete"])
+        with mock.patch.dict(promo_rack.APP_SCREENS["youtube"], {"paid_promotion": paid_promotion}):
+            result, sent = self.run_action(promo_rack.ACTIONS["youtube/upload_paid"], device, dict(self.PAID_VIDEO))
+        return device, result, sent
+
+    def test_a_paid_video_is_ticked_before_upload_is_pressed(self):
+        device, result, _ = self.paid_upload(self.PAID_SCREEN + ["The app's own words"], [{"text": "The app's own words"}])
+        self.assertEqual(result["thumbnailNote"], "")
+        self.assertLess(device.pressed.index("The app's own words"), device.pressed.index("Upload"))
+
+    def test_a_paid_video_is_never_uploaded_without_its_box(self):
+        device, failure, sent = self.paid_upload(self.PAID_SCREEN, [{"text": "The app's own words"}])
+        self.assertIn("paid promotion box did not show, so the video was not made public", str(failure))
+        self.assertNotIn("Upload", device.pressed)
+        self.assertTrue(any(command.startswith("rm -f '/sdcard/DCIM/Camera/") for command in sent))
+        # Not known yet: refused before the video is put on the phone.
+        device, failure, sent = self.paid_upload(self.PAID_SCREEN, [])
+        self.assertIn("nothing was uploaded", str(failure))
+        self.assertEqual((device.pressed, sent), ([], []))
 
     def test_a_rehearsed_upload_finds_upload_a_video_and_downloads_nothing(self):
         device = ScriptedAppPhone(promo_rack.YOUTUBE, ["Create", "Upload a video"], "Upload a video", [])

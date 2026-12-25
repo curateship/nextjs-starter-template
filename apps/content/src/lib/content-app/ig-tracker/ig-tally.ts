@@ -35,9 +35,9 @@ export type TrackerNetwork = (typeof TRACKER_NETWORKS)[number]
  * What each network's tracker calls things on screen. A TikTok post is always
  * a video, kept as a reel, so its tabs, sorts and sums are the reels' own.
  */
-export const TRACKER_WORDS: Record<TrackerNetwork, { app: string; tool: string; kinds: Record<PostKind, string>; one: string }> = {
-  instagram: { app: "Instagram", tool: "IG Account Tracker", kinds: POST_KIND_LABELS, one: "reel" },
-  tiktok: { app: "TikTok", tool: "TikTok Account Tracker", kinds: { reel: "Videos", carousel: "Carousels", photo: "Photos" }, one: "video" },
+export const TRACKER_WORDS: Record<TrackerNetwork, { app: string; tool: string; kinds: Record<PostKind, string>; one: string; posts: string }> = {
+  instagram: { app: "Instagram", tool: "IG Account Tracker", kinds: POST_KIND_LABELS, one: "reel", posts: "posts" },
+  tiktok: { app: "TikTok", tool: "TikTok Account Tracker", kinds: { reel: "Videos", carousel: "Carousels", photo: "Photos" }, one: "video", posts: "videos" },
 }
 
 /** The kinds a network's posts come in: TikTok's are videos alone. */

@@ -28,6 +28,7 @@ import {
   sourceSpanMs,
 } from "@/lib/video/clip-playback"
 import { clipOnSteadyCopy } from "@/lib/video/steady-span"
+import { GRAIN_WARM_UP_S, grainStage } from "@/lib/video/grain-clean"
 import {
   clipFillFocus,
   clipFit,
@@ -48,7 +49,7 @@ import {
   steadyCopiesForRender,
 } from "@/server/video/steady-copies"
 
-import { clipColour, colourEqFilter } from "@/lib/video/clip-colour"
+import { clipColour, colourEqFilter, warmthFilter } from "@/lib/video/clip-colour"
 import {
   NO_FADES,
   pictureFadeFilters,
@@ -1124,22 +1125,23 @@ function clipLeadS(clip: EditorClip, transition: ClipTransition | null | undefin
  * fetching the clip and fetching the recording. A looped clip reads its file
  * round and round (-stream_loop), its first pass from where the loop has got
  * to (clip-loop.md). `before` goes in front of the file, such as -vn when
- * only the sound is wanted.
+ * only the sound is wanted. `warmUpS` opens it that much earlier in the file,
+ * for a stage that drops it again (grainStage).
  */
 function videoInputArgs(
   clip: EditorClip,
   file: string,
   skipS: number,
   leadS: number,
-  before: string[] = []
+  { before = [], warmUpS = 0 }: { before?: string[]; warmUpS?: number } = {}
 ) {
   const speed = clipSpeed(clip)
   return [
     ...(clipLoops(clip) ? ["-stream_loop", "-1"] : []),
     "-ss",
-    String(playbackSourceMsAt(clip, (skipS - leadS) * 1000) / 1000),
+    String(playbackSourceMsAt(clip, (skipS - leadS) * 1000) / 1000 - warmUpS),
     "-t",
-    String((sourceSpanMs(clip) - (skipS - leadS) * 1000 * speed) / 1000),
+    String((sourceSpanMs(clip) - (skipS - leadS) * 1000 * speed) / 1000 + warmUpS),
     ...before,
     ...inputArgs(file),
   ]
@@ -1347,7 +1349,7 @@ async function buildFfmpegCommand(options: {
       if (clip.kind === "video" && !muted && audioPresence.get(clip.mediaId!)) {
         const skipS = clipMotion(clip) ? 0 : Math.max(0, fromS - startS)
         const read = clipSource(clip, sourceFiles)
-        inputs.push(...videoInputArgs(read.clip, read.file, skipS, clipLeadS(clip, transition, fromS), ["-vn"]))
+        inputs.push(...videoInputArgs(read.clip, read.file, skipS, clipLeadS(clip, transition, fromS), { before: ["-vn"] }))
         pushAudio(inputIndex, clip, duck)
         inputIndex += 1
       }
@@ -1550,7 +1552,7 @@ async function buildFfmpegCommand(options: {
       // picture at a smaller size (see clip-size.ts). A split's half is a box
       // of its own: the clip is fitted or filled into those pixels instead of
       // the frame's.
-      const colourFilter = colourEqFilter(clipColour(clip))
+      const colourFilter = [warmthFilter(clipColour(clip)), colourEqFilter(clipColour(clip))].filter(Boolean).join(",")
       // A film look goes on before the sliders, from a LUT written once per
       // look into the scratch folder (film-looks.ts).
       const look = clipLook(clip)
@@ -1563,6 +1565,8 @@ async function buildFfmpegCommand(options: {
           lookFiles.set(look, cube)
         }
         lookFilter = `lut3d=file='${cube.replace(/\\/g, "/").replace(/'/g, "")}'`
+        // Named, or ffmpeg drops the see-through part of a picture that keeps its colours in a palette.
+        if (clip.kind === "image") lookFilter = `format=rgba,${lookFilter}`
       }
       const motion = clipMotion(clip)
       const scaleFilter = pictureScaleFilter(clip)
@@ -1573,9 +1577,20 @@ async function buildFfmpegCommand(options: {
       // A video blending in from its very start plays the footage just before
       // it through the blend (leadInMs), so the input opens that much earlier.
       const leadS = clipLeadS(clip, transition, fromS)
+      // How much of a clip already under way when the film starts is skipped
+      // rather than drawn. A moving still keeps all of it, because its move
+      // is counted in its own frames from the first.
+      const skipS = motion ? 0 : Math.max(0, fromS - startS)
+      // Speckle is taken out here, at the frame's own size, never by reading
+      // the copy made for the preview (clean-up-grain.md).
+      const grain = clip.kind === "video" ? clip.grain : undefined
+      const warmUpS = grain
+        ? Math.min(GRAIN_WARM_UP_S, playbackSourceMsAt(readClip, (skipS - leadS) * 1000) / 1000)
+        : 0
       const pictureFilter = [
         ...(toneMap ? [toneMap] : []),
         frameFitFilter(clipFit(clip), box.width, box.height, clipFillFocus(clip)),
+        ...(grain ? [grainStage(grain, warmUpS)] : []),
         ...(lookFilter ? [lookFilter] : []),
         ...(colourFilter ? [colourFilter] : []),
         ...(motion
@@ -1599,10 +1614,6 @@ async function buildFfmpegCommand(options: {
         moved.x === "0" && moved.y === "0"
           ? placed
           : { x: `${placed.x}+(${moved.x})`, y: `${placed.y}+(${moved.y})` }
-      // How much of a clip already under way when the film starts is skipped
-      // rather than drawn. A moving still keeps all of it, because its move
-      // is counted in its own frames from the first.
-      const skipS = motion ? 0 : Math.max(0, fromS - startS)
       if (clip.kind === "image") {
         inputs.push(
           ...(motion ? ["-framerate", String(fps)] : []),
@@ -1613,7 +1624,7 @@ async function buildFfmpegCommand(options: {
           ...inputArgs(file)
         )
       } else {
-        inputs.push(...videoInputArgs(readClip, file, skipS, leadS))
+        inputs.push(...videoInputArgs(readClip, file, skipS, leadS, { warmUpS }))
       }
       // A rounded or round picture, or one with a border, is cut out by a
       // mask drawn at the picture's own size and ringed by a picture of its
@@ -1710,7 +1721,14 @@ async function buildFfmpegCommand(options: {
         )
       }
       if (clip.kind === "video" && !muted && audioPresence.get(clip.mediaId!)) {
-        pushAudio(inputIndex, clip, duck)
+        if (warmUpS > 0) {
+          // The picture's input opened early, so the sound is read from one of its own.
+          inputs.push(...videoInputArgs(readClip, file, skipS, leadS, { before: ["-vn"] }))
+          extraInputs += 1
+          pushAudio(inputIndex + extraInputs, clip, duck)
+        } else {
+          pushAudio(inputIndex, clip, duck)
+        }
       }
       inputIndex += extraInputs
     }
@@ -1791,8 +1809,13 @@ async function buildFfmpegCommand(options: {
   const finalVideo = `v${visualStep}`
   const hasAudio = audioLabels.length > 0
   if (hasAudio) {
+    // Always two channels. A mix of mono sounds alone stays mono, and ffmpeg
+    // 9.1's AAC encoder never finishes some mono sounds that come in out of
+    // silence at this bitrate: 16 of the 30 starter sounds froze a silent
+    // film's export (25 Dec 2026). `FC` is a mono sound's one channel, so it
+    // goes to both sides as loud as it was, and a stereo mix is left alone.
     filters.push(
-      `${audioLabels.join("")}amix=inputs=${audioLabels.length}:duration=longest:normalize=0[aout]`
+      `${audioLabels.join("")}amix=inputs=${audioLabels.length}:duration=longest:normalize=0,pan=stereo|FL=FL+FC|FR=FR+FC[aout]`
     )
   }
 

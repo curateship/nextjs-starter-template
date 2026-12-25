@@ -1,12 +1,13 @@
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm"
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, sql } from "drizzle-orm"
 
-import type { ChannelReads } from "@/lib/content-app/channel-tracker/new-videos"
+import type { ChannelReads, DailyTime, ProjectReadsState } from "@/lib/content-app/channel-tracker/new-videos"
 import type { TallyVideo } from "@/lib/content-app/channel-tracker/tally"
-import { knownTimeZone, nextLocalMinute } from "@/lib/social/waking"
+import { siteSearchPattern } from "@/lib/pages/site-search"
 import { viralSays } from "@/lib/viral/viral"
-import { now, uuid } from "@/server/auth/security"
+import { now } from "@/server/auth/security"
+import { dailyReadOf, forDueDailyReads, saveDailyRead } from "@/server/content-app/channel-tracker/daily-reads"
 import { ownedProjectId, wantedNewVideosTick } from "@/server/content-app/channel-tracker/tallies"
-import { contentChannelDailyReads, contentChannelTallies, contentChannelTallyRuns, contentChannelTallyVideos } from "@/server/content-app/schema"
+import { contentChannelTallies, contentChannelTallyRuns, contentChannelTallyVideos } from "@/server/content-app/schema"
 import { db, type CustomShellDb } from "@/server/db"
 
 /**
@@ -28,15 +29,6 @@ export type NewVideo = Omit<TallyVideo, "subtitleLines" | "subtitleLanguages" | 
 
 export type NewVideosPage = { videos: NewVideo[]; total: number }
 
-export type NewVideosState = {
-  /** How many of the project's channels are being read now, or wait to be. */
-  reading: number
-  /** The channels whose last read failed, by name; each one's tally says why. */
-  failed: string[]
-  /** The time each day, or null for none. */
-  daily: { minuteOfDay: number; timeZone: string; nextRunAt: string } | null
-}
-
 /** The project's saved channels, the sample left out: its videos are made up and it never runs. */
 function channelsOf(ownerId: string, projectId: string | null) {
   return and(
@@ -44,13 +36,6 @@ function channelsOf(ownerId: string, projectId: string | null) {
     projectId ? eq(contentChannelTallies.projectId, projectId) : isNull(contentChannelTallies.projectId),
     isNotNull(contentChannelTallies.savedAt),
     eq(contentChannelTallies.isSample, false)
-  )
-}
-
-function dailyOf(ownerId: string, projectId: string | null) {
-  return and(
-    eq(contentChannelDailyReads.ownerId, ownerId),
-    projectId ? eq(contentChannelDailyReads.projectId, projectId) : isNull(contentChannelDailyReads.projectId)
   )
 }
 
@@ -65,8 +50,7 @@ export async function listNewVideos(
   const words = q.split(/\s+/).filter(Boolean)
   const where = and(
     channelsOf(ownerId, project),
-    // "%" and "_" typed are themselves, not a pattern's.
-    ...words.map((word) => ilike(contentChannelTallyVideos.title, `%${word.replace(/[\\%_]/g, "\\$&")}%`))
+    ...words.map((word) => ilike(contentChannelTallyVideos.title, siteSearchPattern(word)))
   )
   const [rows, [count]] = await Promise.all([
     database
@@ -115,9 +99,9 @@ async function readsBefore(tallyIds: string[], database: CustomShellDb): Promise
 }
 
 /** How the project's channels stand, which its page asks again while any is being read. */
-export async function newVideosState(ownerId: string, projectId: string | null, database: CustomShellDb = db): Promise<NewVideosState> {
+export async function newVideosState(ownerId: string, projectId: string | null, database: CustomShellDb = db): Promise<ProjectReadsState> {
   const project = await ownedProjectId(ownerId, projectId, database)
-  const [[counts], failed, [daily]] = await Promise.all([
+  const [[counts], failed, daily] = await Promise.all([
     database
       .select({
         reading: sql<number>`(count(*) filter (where ${contentChannelTallies.newVideosWantedAt} is not null or ${contentChannelTallies.readWantedAt} is not null))::int`,
@@ -129,12 +113,12 @@ export async function newVideosState(ownerId: string, projectId: string | null, 
       .from(contentChannelTallies)
       .where(and(channelsOf(ownerId, project), isNotNull(contentChannelTallies.readErrorAt)))
       .orderBy(asc(contentChannelTallies.title)),
-    database.select().from(contentChannelDailyReads).where(dailyOf(ownerId, project)).limit(1),
+    dailyReadOf(ownerId, "youtube", project, database),
   ])
   return {
     reading: counts?.reading ?? 0,
     failed: failed.map((channel) => channel.title),
-    daily: daily ? { minuteOfDay: daily.minuteOfDay, timeZone: daily.timeZone, nextRunAt: daily.nextRunAt.toISOString() } : null,
+    daily,
   }
 }
 
@@ -152,57 +136,28 @@ async function wantNewVideos(ownerId: string, projectId: string | null, at: Date
 }
 
 /** Get new videos for every channel in the project (Tyler, 24 Dec 2026: "get all newest videos for all channels"). */
-export async function getNewVideosOfProject(ownerId: string, projectId: string | null, database: CustomShellDb = db, at: Date = now()): Promise<NewVideosState> {
+export async function getNewVideosOfProject(ownerId: string, projectId: string | null, database: CustomShellDb = db, at: Date = now()): Promise<ProjectReadsState> {
   const project = await ownedProjectId(ownerId, projectId, database)
   if (!(await wantNewVideos(ownerId, project, at, database))) throw viralSays("No channels to read here yet. Add one with Tally a channel.")
   return newVideosState(ownerId, project, database)
 }
 
-/** Saves the time each day the project's channels get their new videos, on the clock of the person's time zone, or with null takes it off. */
+/** Saves the time each day the project's channels get their new videos, or with null takes it off. */
 export async function setDailyNewVideos(
   ownerId: string,
   projectId: string | null,
-  daily: { minuteOfDay: number; timeZone: string } | null,
+  daily: DailyTime | null,
   database: CustomShellDb = db,
   at: Date = now()
-): Promise<NewVideosState> {
+): Promise<ProjectReadsState> {
   const project = await ownedProjectId(ownerId, projectId, database)
-  if (!daily) {
-    await database.delete(contentChannelDailyReads).where(dailyOf(ownerId, project))
-    return newVideosState(ownerId, project, database)
-  }
-  const timeZone = knownTimeZone(daily.timeZone)
-  const values = { minuteOfDay: daily.minuteOfDay, timeZone, nextRunAt: nextDailyRun(at, timeZone, daily.minuteOfDay), updatedAt: at }
-  // Made if missing, then set: the unique index is over an expression, which an upsert here cannot name.
-  await database.insert(contentChannelDailyReads).values({ id: uuid(), ownerId, projectId: project, ...values }).onConflictDoNothing()
-  await database.update(contentChannelDailyReads).set(values).where(dailyOf(ownerId, project))
+  await saveDailyRead(ownerId, "youtube", project, daily, database, at)
   return newVideosState(ownerId, project, database)
 }
 
-/** The next time that zone's clock reads the minute, always after `at`. */
-function nextDailyRun(at: Date, timeZone: string, minuteOfDay: number): Date {
-  const next = nextLocalMinute(new Date(at.getTime() + 1), timeZone, minuteOfDay)
-  if (next > at) return next
-  // The night the clocks go forward has no 2:30, and the time found is an hour early, which may have passed. Looked
-  // for again from after the change, it is the next day's.
-  return nextLocalMinute(new Date(at.getTime() + 2 * 60 * 60_000), timeZone, minuteOfDay)
-}
-
-/**
- * Marks the channels of each project whose time has come. The next time is
- * written first and only by one of two overlapping ticks. A time missed while
- * the server was off runs once as it comes back, however many days went by.
- */
+/** Marks the channels of each project whose time has come. */
 export async function dailyNewVideosTick(at: Date = now(), database: CustomShellDb = db): Promise<void> {
-  const due = await database.select().from(contentChannelDailyReads).where(lte(contentChannelDailyReads.nextRunAt, at)).orderBy(asc(contentChannelDailyReads.nextRunAt)).limit(50)
-  for (const daily of due) {
-    const [claimed] = await database
-      .update(contentChannelDailyReads)
-      .set({ nextRunAt: nextDailyRun(at, daily.timeZone, daily.minuteOfDay) })
-      .where(and(eq(contentChannelDailyReads.id, daily.id), eq(contentChannelDailyReads.nextRunAt, daily.nextRunAt)))
-      .returning({ id: contentChannelDailyReads.id })
-    if (claimed) await wantNewVideos(daily.ownerId, daily.projectId, at, database)
-  }
+  await forDueDailyReads("youtube", ({ ownerId, projectId }) => wantNewVideos(ownerId, projectId, at, database), at, database)
 }
 
 /** The job: the projects whose time has come, then the channels waiting. */

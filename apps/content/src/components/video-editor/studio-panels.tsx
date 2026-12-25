@@ -126,7 +126,8 @@ import {
 } from "@/components/video-editor/editor-store"
 import { MediaFileTile } from "@/components/video-editor/media-file-tile"
 import { MediaLayoutButton } from "@/components/video-editor/studio-media-list"
-import { MEDIA_LAYOUT_KEY, MEDIA_LAYOUTS, MEDIA_ORDER_KEY, MEDIA_ORDERS, type MediaLayout } from "@/lib/video/media-layout"
+import { layFiles } from "@/lib/video/lay-files"
+import { inFilmedOrder, MEDIA_LAYOUT_KEY, MEDIA_LAYOUTS, MEDIA_ORDER_KEY, MEDIA_ORDERS, type MediaLayout } from "@/lib/video/media-layout"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { Hint } from "@/components/video-assets/hint"
 import { usePlatformInset } from "@/components/video-editor/caption-settings-context"
@@ -628,6 +629,27 @@ function MediaPanel() {
     }
   }
 
+  /** Ticked files dragged out together, laid end to end in the order they were filmed (lay-files.ts), or none of them. */
+  async function addSeveral(files: VideoMediaItem[], atMs: number, trackId?: string) {
+    const inOrder = inFilmedOrder(files)
+    const built = await Promise.allSettled(inOrder.map(buildMediaClip))
+    const failed = built.findIndex((one) => one.status === "rejected")
+    if (failed !== -1) {
+      const { reason } = built[failed] as PromiseRejectedResult
+      const why = reason instanceof MediaDurationError ? reason.message : getVideoMediaErrorMessage(reason)
+      showErrorToast(`${inOrder[failed].original_name}: ${why} None of the other files were added either.`)
+      return
+    }
+    const clips = built.flatMap((one) => (one.status === "fulfilled" ? [one.value] : []))
+    const laid = layFiles(store.getSnapshot().state.tracks, clips, atMs, trackId, editorId)
+    if ("refusal" in laid) {
+      showErrorToast(laid.refusal)
+      return
+    }
+    dispatch({ type: "LAY_FILES", ...laid })
+    stopSelecting()
+  }
+
   function handleMediaDeleted(mediaId: string) {
     setItems((current) => current.filter((item) => item.id !== mediaId))
     setTotal((count) => Math.max(0, count - 1))
@@ -740,14 +762,22 @@ function MediaPanel() {
     }
   }
 
+  /** What a drag of this file carries: while selecting, a ticked file brings every other ticked one with it. */
+  const dragged = (item: VideoMediaItem) =>
+    selecting && selection.selected.has(item.id) ? items.filter((one) => selection.selected.has(one.id)) : [item]
   const { dragHandlers, ghost } = useDragToTimeline<VideoMediaItem>({
-    label: (item) => item.original_name,
+    label: (item) => {
+      const count = dragged(item).length
+      return count > 1 ? `${count} files` : item.original_name
+    },
     // A file dropped on the timeline sends the player back to it, so the new clip shows.
     onDrop: (item, atMs, trackId) => {
       store.setPreviewMedia(null)
-      void addItem(item, atMs, trackId)
+      const files = dragged(item)
+      void (files.length > 1 ? addSeveral(files, atMs, trackId) : addItem(item, atMs, trackId))
     },
-    onClick: showInPlayer,
+    // While selecting, a click on a tile ticks it.
+    onClick: (item) => (selecting ? undefined : showInPlayer(item)),
   })
 
   // Only files from the computer: a tile dragged from Media to the timeline moves by pointer, never as a
@@ -1024,6 +1054,7 @@ function MediaPanel() {
                         name={item.original_name}
                         selected={selection.selected.has(item.id)}
                         onToggle={() => selection.toggle(item.id)}
+                        drag={dragHandlers(item)}
                       />
                     ) : null}
                   </div>

@@ -68,6 +68,26 @@ export async function checkInEditorWindow(
 }
 
 /**
+ * Whether a window has this video open for editing right now. One opened
+ * read-only saves nothing, so it does not count, and neither does one that
+ * stopped checking in. The caller has checked whose video it is.
+ */
+export async function isOpenForEditing(videoId: string, database: CustomShellDb = db): Promise<boolean> {
+  const [editing] = await database
+    .select({ windowId: videoEditorWindows.windowId })
+    .from(videoEditorWindows)
+    .where(
+      and(
+        eq(videoEditorWindows.videoId, videoId),
+        eq(videoEditorWindows.mode, "edit"),
+        gte(videoEditorWindows.seenAt, new Date(now().getTime() - EDITOR_WINDOW_GONE_AFTER_MS))
+      )
+    )
+    .limit(1)
+  return Boolean(editing)
+}
+
+/**
  * A window closing takes its row with it. Asking about a video that is gone
  * or belongs to somebody else deletes nothing and says nothing, because this
  * runs as the page unloads and nobody is left to read an error.

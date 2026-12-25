@@ -45,6 +45,9 @@ half an hour. Tyler asked for the part only. A 4K part hasn't been timed.
   the file's id. Copies made before 0301 stay as whole-file copies; copies
   queued, being made or failed then were dropped, and the editor asks for the
   part next time the clip shows. Deleting the file deletes its rows.
+- **Shared table:** the preview's copies with their grain cleaned up are kept
+  there too, by the same rules ([clean-up-grain.md](clean-up-grain.md)). An
+  export never reads one.
 - **Playing it:** the copy starts partway into the file, so the editor and
   the export move the clip's file times back by the copy's start
   (`clipOnSteadyCopy`). The cleaned voice, which is the whole file's, keeps

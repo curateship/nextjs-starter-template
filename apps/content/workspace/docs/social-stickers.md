@@ -79,6 +79,10 @@ who switch CC on, and this tells them to (`src/lib/video/turn-on-cc.ts`).
   clip whose words hold "Turn on CC" counts, whatever it is called.
 - **The Export window** says when a wide video with subtitles has none
   ([review-list.md](review-list.md)).
+- **The Subscribe button waits for it:** it should start at least 2 seconds after
+  this text does, and the first subtitle 2 seconds after both are gone. Tools →
+  Subtitles and the Export window say when either comes in too soon, with
+  **Move it** ([subtitles.md](subtitles.md), "The opening").
 
 ## Name and picture
 

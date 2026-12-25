@@ -106,6 +106,8 @@ describe("the AI sponsor read", () => {
       name: "Sponsor read, 30 seconds",
       media: { id: state.mediaId, file_type: "audio" },
       read: { script: "This video is sponsored by Brightly.", voice_id: "voice-1", voice_name: "Tyler" },
+      // Somebody pays for a sponsor read, so its Paid tick starts on.
+      paid: true,
     })
   })
 })

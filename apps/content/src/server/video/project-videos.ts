@@ -48,7 +48,7 @@ import { introOutroParts } from "@/server/video/intro-outro"
 import { pieceGroupCounts, pieceGroupSql, statusRank, videoStatuses, videoStatusSql } from "@/server/content-app/draft-status"
 import { videoPlaybackUrl } from "@/server/video/media-urls"
 import {
-  keepVersionBeforeRestore,
+  keepVersionBeforeChange,
   keepVersionBeforeSave,
   readOwnedVideoVersion,
   serializeVersion,
@@ -1266,7 +1266,7 @@ export async function restoreOwnedVideoVersion(
     // Read before anything is kept, because keeping one can push the oldest
     // out, and the oldest may be the one being restored.
     const { timeline } = await readOwnedVideoVersion(userId, videoId, versionId, tx)
-    await keepVersionBeforeRestore(tx, video, now())
+    await keepVersionBeforeChange(tx, video, "restore", now())
     return timeline
   })
   return resolveTimelineMediaUrls(userId, timeline, database)

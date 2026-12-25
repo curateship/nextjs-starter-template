@@ -241,6 +241,10 @@ on a wide video that has subtitles and no such text (Tyler, 23 Dec 2026: "Wide
 videos only"). **Add it** lays the text at 1.5 seconds and picks it
 ([social-stickers.md](social-stickers.md)).
 
+And it says when a subtitle or the Subscribe button comes in too soon after that
+text: "2 subtitles start too soon after the opening.", with **Move it**, or that
+there is no room to move it ([subtitles.md](subtitles.md), "The opening").
+
 ## Known limits
 
 - The numbers were tried on a made-up test video (a black stretch, a frozen

@@ -377,6 +377,8 @@ function pictureColour(layer: ThumbnailPicture): ClipColour {
     brightness: layer.brightness ?? 0,
     contrast: layer.contrast ?? 1,
     saturation: layer.saturation ?? 1,
+    // A thumbnail has no Warmth slider.
+    warmth: 0,
   }
 }
 

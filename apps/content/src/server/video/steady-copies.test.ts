@@ -7,6 +7,8 @@ import { customShellMedia, type CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser, insertWorkspace } from "@/server/test-support"
 import { videoMediaSteadyCopies } from "@/server/video/schema"
 import {
+  GRAIN_NOT_VIDEO_MESSAGE,
+  GRAIN_TOO_MANY_MESSAGE,
   requestOwnedSteadyCopy,
   STEADY_FAILED_MESSAGE,
   STEADY_NOT_READY_MESSAGE,
@@ -147,6 +149,41 @@ describe("a steadied copy of part of a video", () => {
       requestOwnedSteadyCopy(user.id, take.id, { fromMs: 500_000, toMs: 510_000 }, {}, database)
     ).rejects.toThrow(STEADY_TOO_MANY_MESSAGE)
     expect(await requestOwnedSteadyCopy(user.id, take.id, { fromMs: 0, toMs: 10_000 }, {}, database)).toEqual({ status: "preparing" })
+  })
+
+  it("keeps a copy with its grain cleaned up apart, by strength, and never gives one to an export", async () => {
+    const take = await insertFile(user.id)
+    const clip = clipOf(take.id)
+    const medium = { steady: false, grain: "medium" } as const
+    const both = { steady: true, grain: "medium" } as const
+    await requestOwnedSteadyCopy(user.id, take.id, PART, { kind: medium }, database)
+    await requestOwnedSteadyCopy(user.id, take.id, PART, { kind: both }, database)
+    await database.update(videoMediaSteadyCopies).set({ status: "ready", storagePath: "video/steady/clean.mp4", fileSize: 5 })
+    const rows = await database.select().from(videoMediaSteadyCopies)
+    expect(rows.map((row) => [row.id, row.steady, row.grain]).sort()).toEqual([
+      [`${take.id}:55000-65000~medium`, false, "medium"],
+      [`${take.id}:55000-65000~steady-medium`, true, "medium"],
+    ])
+    // Trimmed shorter it is reused, and another strength or a longer part is a new copy.
+    expect(await requestOwnedSteadyCopy(user.id, take.id, { fromMs: 60_000, toMs: 65_000 }, { kind: medium }, database)).toMatchObject({ status: "ready" })
+    expect(await requestOwnedSteadyCopy(user.id, take.id, PART, { kind: { steady: false, grain: "strong" } }, database)).toEqual({ status: "preparing" })
+    expect(await requestOwnedSteadyCopy(user.id, take.id, { fromMs: 55_000, toMs: 70_000 }, { kind: medium }, database)).toEqual({ status: "preparing" })
+    // An export with Steady on waits for the steadied copy, whatever cleaned ones there are.
+    await expect(steadyCopiesForRender([clip], database)).rejects.toThrow(STEADY_NOT_READY_MESSAGE)
+    expect(await requestOwnedSteadyCopy(user.id, take.id, PART, {}, database)).toEqual({ status: "preparing" })
+  })
+
+  it("counts 20 cleaned copies waiting on their own, so they never keep out a steadied one", async () => {
+    const take = await insertFile(user.id)
+    const kind = { steady: false, grain: "light" } as const
+    for (let index = 0; index < 20; index += 1) {
+      await requestOwnedSteadyCopy(user.id, take.id, { fromMs: index * 5000, toMs: index * 5000 + 10_000 }, { kind }, database)
+    }
+    const next = { fromMs: 500_000, toMs: 510_000 }
+    await expect(requestOwnedSteadyCopy(user.id, take.id, next, { kind }, database)).rejects.toThrow(GRAIN_TOO_MANY_MESSAGE)
+    expect(await requestOwnedSteadyCopy(user.id, take.id, next, {}, database)).toEqual({ status: "preparing" })
+    const picture = await insertFile(user.id, "image")
+    await expect(requestOwnedSteadyCopy(user.id, picture.id, PART, { kind }, database)).rejects.toThrow(GRAIN_NOT_VIDEO_MESSAGE)
   })
 
   it("lets a copy of the whole file, made before parts, serve every part", async () => {

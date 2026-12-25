@@ -34,6 +34,7 @@ import type { AiPart } from "@/lib/video/ai-parts"
 import type { PictureCrop } from "@/lib/content-app/record-picture"
 import type { MediaJobStage } from "@/lib/video/media-preparation"
 import type { HdrKind } from "@/lib/video/hdr"
+import type { GrainStrength } from "@/lib/video/grain-clean"
 import type { CarouselLook } from "@/lib/video/carousel-look"
 import type { ExportScene } from "@/lib/video/export-scenes"
 import type { TimelineMarker } from "@/lib/video/timeline-markers"
@@ -357,9 +358,13 @@ export const videoMediaCleanSounds = pgTable(
  * A steadied copy of part of a video, made by the media worker for a clip
  * whose Steady switch is on (`workspace/docs/steady-shaky-footage.md`,
  * drizzle/0154 and 0301). The preview plays it and the export reads it in
- * place of the original. `id` is the file and the part
+ * place of the original. `id` is the file, the part and what was done
  * (`steadyCopyKey`); a copy of the whole file has no part and keeps the
  * file's id.
+ *
+ * A row with a `grain` strength is a copy with its speckle taken out, for the
+ * preview alone (`workspace/docs/clean-up-grain.md`, drizzle/0324), steadied
+ * first if `steady` is on too.
  */
 export const videoMediaSteadyCopies = pgTable(
   "video_media_steady_copies",
@@ -370,6 +375,8 @@ export const videoMediaSteadyCopies = pgTable(
       .references(() => customShellMedia.id, { onDelete: "cascade" }),
     fromMs: integer("from_ms"),
     toMs: integer("to_ms"),
+    steady: boolean("steady").notNull().default(true),
+    grain: varchar("grain", { length: 10 }).$type<GrainStrength>(),
     status: varchar("status", { length: 20 }).notNull(),
     storagePath: text("storage_path"),
     fileSize: bigint("file_size", { mode: "number" }),
@@ -382,6 +389,10 @@ export const videoMediaSteadyCopies = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => [
+    check(
+      "video_media_steady_copies_kind_check",
+      sql`(${table.steady} or ${table.grain} is not null) and (${table.grain} is null or ${table.grain} in ('light', 'medium', 'strong'))`
+    ),
     check(
       "video_media_steady_copies_status_check",
       sql`${table.status} in ('queued', 'generating', 'ready', 'error')`
@@ -520,6 +531,8 @@ export const videoAds = pgTable(
     readScript: text("read_script"),
     readVoiceId: varchar("read_voice_id", { length: 64 }),
     readVoiceName: varchar("read_voice_name", { length: 255 }),
+    /** Somebody pays for this ad (drizzle/0326). */
+    paid: boolean("paid").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -911,7 +924,7 @@ export const videoProjectVersions = pgTable(
   (table) => [
     check(
       "ck_video_project_versions_reason",
-      sql`${table.reason} in ('break', 'hourly', 'restore')`
+      sql`${table.reason} in ('break', 'hourly', 'restore', 'claude')`
     ),
     index("ix_video_project_versions_video_created").on(
       table.videoId,
@@ -2233,6 +2246,7 @@ export const videoColourLooks = pgTable(
     brightness: doublePrecision("brightness").notNull().default(0),
     contrast: doublePrecision("contrast").notNull().default(1),
     saturation: doublePrecision("saturation").notNull().default(1),
+    warmth: doublePrecision("warmth").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },

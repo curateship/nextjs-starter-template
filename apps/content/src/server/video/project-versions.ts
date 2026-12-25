@@ -217,20 +217,22 @@ export async function keepVersionBeforeSave(
 }
 
 /**
- * Keeps what the video holds right now, before a restore changes it, so
- * the restore can be undone. Kept even when it is empty, because empty is
- * what the person had.
+ * Keeps what the video holds right now, before a restore or a save by Claude
+ * changes it, so either can be undone. Kept even when it is empty, because
+ * empty is what the person had. Unlike `keepVersionBeforeSave`, a version that
+ * fails to keep throws, and the change it stands before does not happen.
  */
-export async function keepVersionBeforeRestore(
+export async function keepVersionBeforeChange(
   database: CustomShellDb,
   video: VideoBeingSaved,
+  reason: Extract<VersionReason, "restore" | "claude">,
   at: Date
 ) {
   const timeline = await readStoredTimeline(database, video.id)
   if (!timeline) return
   await keepVersion(database, {
     video,
-    reason: "restore",
+    reason,
     timeline,
     savedAt: video.updatedAt,
     editedBy: video.lastEditedBy,

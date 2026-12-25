@@ -2,6 +2,7 @@ import * as React from "react"
 import {
   ArrowLeftIcon,
   FolderInputIcon,
+  FolderOpenIcon,
   PlayIcon,
   ChartLineIcon,
   ImageIcon,
@@ -9,7 +10,7 @@ import {
 } from "lucide-react"
 
 import { RecordFrame } from "@/components/crm/record-frame"
-import { Figures } from "@/components/content-app/channel-tracker/tally-parts"
+import { ChannelAvatar, Figures } from "@/components/content-app/channel-tracker/tally-parts"
 import { useVaultProject, VaultProjectProvider } from "@/components/content-app/ig-research/vault-project"
 import { InstagramEmbed } from "@/components/content-app/instagram-embed"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
@@ -21,7 +22,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { AnalyseSection } from "@/components/viral/analyse-section"
 import { TopCommentsCard } from "@/components/viral/comments-card"
 import { Slides } from "@/components/viral/player-panel"
-import { FOOT_BUTTONS } from "@/components/viral/send-to-video"
+import { FOOT_BUTTON, FOOT_BUTTONS } from "@/components/viral/send-to-video"
 import {
   fileIgTally,
   getIgTrackerErrorMessage,
@@ -55,6 +56,9 @@ import type { ViralVideo } from "@/lib/viral/viral"
 /** While the saved copy downloads or the AI watches it, the panel asks again this often, as IG Research's does. */
 const SAVED_POLL_MS = 3_000
 
+/** What a post's panel needs of its account. */
+type PostAccount = Pick<IgTallyView, "id" | "network" | "handle" | "followers" | "projectId" | "isSample">
+
 /**
  * One post on the right (`workspace/docs/ig-account-tracker.md`): the reel in
  * Instagram's own embed, a carousel's slides, or a photo; then its numbers,
@@ -69,14 +73,18 @@ export function IgPostRecord({
   projects,
   outlier,
   onBack,
+  from,
   onFiled,
 }: {
   post: IgPost
-  tally: IgTallyView
+  tally: PostAccount
   projects: ProjectRow[]
-  outlier: number | undefined
-  /** Back to the account's summary. */
-  onBack: () => void
+  /** The post against its account's usual: undefined with too few posts to say, null while that is worked out. */
+  outlier: number | undefined | null
+  /** Back to the account's summary, on the account's own tally. */
+  onBack?: () => void
+  /** On New posts, where the post's account is not the page: its picture, and the way to its tally. */
+  from?: { avatarUrl: string | null; onOpenTally: () => void }
   /** The tally was filed under the project picked; the screen reads itself again. */
   onFiled: () => void | Promise<void>
 }) {
@@ -98,18 +106,22 @@ export function IgPostRecord({
     >
       <RecordFrame
         avatar={
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button type="button" aria-label="Back to the account" onClick={onBack} className={cn("flex size-6 items-center justify-center rounded-md text-foreground hover:bg-accent", focusRing)}>
-                <ArrowLeftIcon />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>Back to the account</TooltipContent>
-          </Tooltip>
+          from ? (
+            <ChannelAvatar url={from.avatarUrl} className="size-6" />
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button type="button" aria-label="Back to the account" onClick={onBack} className={cn("flex size-6 items-center justify-center rounded-md text-foreground hover:bg-accent", focusRing)}>
+                  <ArrowLeftIcon />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>Back to the account</TooltipContent>
+            </Tooltip>
+          )
         }
         title={post.title}
         // The day alone, which fits the header; the hour is the This post card's Posted row (polish batch 12).
-        line={`${words.kinds[post.kind].slice(0, -1)} · ${formatDate(post.postedAt)}`}
+        line={`${from ? `@${tally.handle}` : words.kinds[post.kind].slice(0, -1)} · ${formatDate(post.postedAt)}`}
         hideLabel="Hide the post"
         body={
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3.75 pt-3.75">
@@ -129,7 +141,7 @@ export function IgPostRecord({
                   <DetailRow label="Posted" value={formatDateTime(post.postedAt)} />
                   <DetailRow
                     label="Against the usual"
-                    value={outlier === undefined ? "Too few posts to say" : isOutlier(outlier) ? `Outlier, ${timesText(outlier)}` : timesText(outlier)}
+                    value={outlier === null ? "-" : outlier === undefined ? "Too few posts to say" : isOutlier(outlier) ? `Outlier, ${timesText(outlier)}` : timesText(outlier)}
                   />
                   {post.pinned ? <DetailRow label="Pinned" value="Yes, on top of the profile" /> : null}
                   <DetailRow label="Paid partnership" value={post.paid ? (post.sponsors.length ? post.sponsors.map((name) => `@${name}`).join(", ") : "Yes") : "No"} />
@@ -157,14 +169,20 @@ export function IgPostRecord({
         footer={
           <>
             {/* Save to vault, Make a draft and Make a carousel, drawn here by the Analyse section. */}
-            <div ref={setFooter} className={cn(FOOT_BUTTONS, "empty:hidden")} />
+            <div ref={setFooter} className={cn(FOOT_BUTTONS, "basis-full empty:hidden")} />
             {tally.isSample ? null : (
-              <Button type="button" variant="outline" asChild>
+              <Button type="button" variant="outline" className={FOOT_BUTTON} asChild>
                 <a href={url} target="_blank" rel="noreferrer noopener">
-                  Open on {words.app}
+                  <span className="truncate">Open on {words.app}</span>
                 </a>
               </Button>
             )}
+            {from ? (
+              <Button type="button" variant="outline" className={FOOT_BUTTON} onClick={from.onOpenTally}>
+                <FolderOpenIcon />
+                <span className="truncate">Open tally</span>
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -279,7 +297,7 @@ function PickProjectCard() {
  * carousel like it, on a tracked reel or carousel drawn as a find of the
  * tally's project (`igPostAsVideo`), unchanged.
  */
-function PostIdeas({ tally, post, project, footer }: { tally: IgTallyView; post: IgPost; project: ProjectRow; footer: HTMLElement | null }) {
+function PostIdeas({ tally, post, project, footer }: { tally: PostAccount; post: IgPost; project: ProjectRow; footer: HTMLElement | null }) {
   const [video, setVideo] = React.useState<ViralVideo | null>(null)
   const [saved, setSaved] = React.useState<SavedVideoDetail | null>(null)
   const [error, setError] = React.useState<string | null>(null)

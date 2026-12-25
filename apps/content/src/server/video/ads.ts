@@ -23,6 +23,7 @@ import type { RetentionPoint } from "@/lib/video/retention"
 import type { VoiceSettings } from "@/lib/video/voice"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
+import { promoArchiveItems } from "@/server/archive/schema"
 import { serializeMedia, storagePathForUrl } from "@/server/media/library"
 import { customShellMedia } from "@/server/schema"
 import { runFfmpeg } from "@/server/video/ffmpeg"
@@ -66,6 +67,8 @@ export type ShelfAd = {
   look: TextAdLook | null
   /** Set on a read the AI made: what it says and who says it. */
   read: { script: string; voice_id: string; voice_name: string } | null
+  /** Somebody pays for it. */
+  paid: boolean
   created_at: string
 }
 
@@ -105,6 +108,7 @@ export async function listAds(
                 voice_name: ad.readVoiceName ?? "",
               }
             : null,
+        paid: ad.paid,
         created_at: ad.createdAt.toISOString(),
       }
     })
@@ -191,6 +195,46 @@ export async function addTextAd(
     createdAt: now(),
   })
   return id
+}
+
+/** The Paid tick on a shelf ad: somebody pays for it. Ads already in videos are the editor's to change. */
+export async function setAdPaid(
+  userId: string,
+  id: string,
+  paid: boolean,
+  database: CustomShellDb = db
+) {
+  const changed = await database
+    .update(videoAds)
+    .set({ paid })
+    .where(and(eq(videoAds.id, id), eq(videoAds.userId, userId)))
+    .returning({ id: videoAds.id })
+  if (!changed.length) throw new Error(AD_NOT_FOUND_MESSAGE)
+}
+
+/**
+ * Whether the export an archive item was sent from had a paid ad in it, for
+ * New post's Paid promotion tick on YouTube. False for an item that is no
+ * export, and for an export from before the tick, which has no answer.
+ */
+export async function exportHasPaidAd(
+  userId: string,
+  archiveItemId: string,
+  database: CustomShellDb = db
+): Promise<boolean> {
+  const [row] = await database
+    .select({ ads: videoRenderJobs.ads })
+    .from(promoArchiveItems)
+    .innerJoin(videoRenderJobs, eq(videoRenderJobs.id, promoArchiveItems.videoExportId))
+    .where(
+      and(
+        eq(promoArchiveItems.id, archiveItemId),
+        eq(promoArchiveItems.userId, userId),
+        eq(videoRenderJobs.userId, userId)
+      )
+    )
+    .limit(1)
+  return row?.ads?.some((ad) => ad.paid) ?? false
 }
 
 /** Off the shelf. A clip's file stays in the media library, and ads already in videos stay. */
@@ -462,6 +506,8 @@ export async function makeSponsorRead(
     readScript: script.trim(),
     readVoiceId: voiceId,
     readVoiceName: voiceName,
+    // A sponsor's words, so it starts as paid for.
+    paid: true,
     createdAt: now(),
   })
   return id

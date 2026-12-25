@@ -12,9 +12,11 @@ import {
   MAX_CLIP_BRIGHTNESS,
   MAX_CLIP_CONTRAST,
   MAX_CLIP_SATURATION,
+  MAX_CLIP_WARMTH,
   MIN_CLIP_BRIGHTNESS,
   MIN_CLIP_CONTRAST,
   MIN_CLIP_SATURATION,
+  MIN_CLIP_WARMTH,
 } from "@/lib/video/clip-colour"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
@@ -22,7 +24,7 @@ import { videoColourLooks } from "@/server/video/schema"
 
 /**
  * Each person's own colour looks (workspace/docs/colour-looks.md): a film look
- * and the three colour sliders under a name, kept per person so they follow
+ * and the four colour sliders under a name, kept per person so they follow
  * them into every project. Saving a name they already have replaces it.
  */
 
@@ -34,6 +36,7 @@ function serialize(row: typeof videoColourLooks.$inferSelect): SavedColourLook {
     brightness: row.brightness,
     contrast: row.contrast,
     saturation: row.saturation,
+    warmth: row.warmth,
   }
 }
 
@@ -62,6 +65,7 @@ export async function saveColourLook(
     brightness: clamp(input.brightness, MIN_CLIP_BRIGHTNESS, MAX_CLIP_BRIGHTNESS),
     contrast: clamp(input.contrast, MIN_CLIP_CONTRAST, MAX_CLIP_CONTRAST),
     saturation: clamp(input.saturation, MIN_CLIP_SATURATION, MAX_CLIP_SATURATION),
+    warmth: clamp(input.warmth, MIN_CLIP_WARMTH, MAX_CLIP_WARMTH),
   }
   const [existing] = await database
     .select({ id: videoColourLooks.id })

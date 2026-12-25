@@ -1,5 +1,6 @@
 import { clipLoops, clipSpeed, sourceEndMs } from "@/lib/video/clip-playback"
 import { MAX_TRANSITION_MS } from "@/lib/video/clip-transitions"
+import type { GrainStrength } from "@/lib/video/grain-clean"
 
 /**
  * The part of a video a clip's steadied copy covers (steady-shaky-footage.md).
@@ -33,9 +34,32 @@ export function steadySpan(clip: SpanClip): SteadySpan | null {
   return toMs > fromMs ? { fromMs, toMs } : null
 }
 
-/** The copy's row id: the file's id alone for a whole-file copy. */
-export function steadyCopyKey(mediaId: string, span: SteadySpan | null) {
-  return span ? `${mediaId}:${span.fromMs}-${span.toMs}` : mediaId
+/** What was done to a copy: steadied, its grain cleaned up (clean-up-grain.md), or both. */
+export type CopyKind = { steady: boolean; grain: GrainStrength | null }
+export const STEADY_ONLY: CopyKind = { steady: true, grain: null }
+
+export function sameKind(a: CopyKind, b: CopyKind) {
+  return a.steady === b.steady && a.grain === b.grain
+}
+
+/**
+ * The copies a clip needs. A clip with Steady on needs the steadied one, which
+ * an export waits for, so it is asked for first. A clip with its grain cleaned
+ * up needs one for the preview alone, steadied too if the clip is: the export
+ * cleans the picture itself.
+ */
+export function copyKindsFor(clip: { steady?: boolean; grain?: GrainStrength }): CopyKind[] {
+  return [
+    ...(clip.steady ? [STEADY_ONLY] : []),
+    ...(clip.grain ? [{ steady: !!clip.steady, grain: clip.grain }] : []),
+  ]
+}
+
+/** The copy's row id: the file, the part unless it is the whole file, and what was done unless it was only steadied. */
+export function steadyCopyKey(mediaId: string, span: SteadySpan | null, kind: CopyKind = STEADY_ONLY) {
+  const part = span ? `:${span.fromMs}-${span.toMs}` : ""
+  const done = kind.grain ? `~${kind.steady ? "steady-" : ""}${kind.grain}` : ""
+  return `${mediaId}${part}${done}`
 }
 
 /** Whether a copy holds every frame of this part. A whole-file copy holds them all. */

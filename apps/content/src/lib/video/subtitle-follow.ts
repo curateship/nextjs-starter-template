@@ -1,4 +1,4 @@
-import { clipMsAt, sourceEndMs, sourceMsAt } from "./clip-playback"
+import { clipMsAt, clipSpeed, sourceEndMs, sourceMsAt } from "./clip-playback"
 import { MIN_SUBTITLE_MS, sortSubtitles, type Subtitle } from "./subtitles"
 import type { ProjectTimeline } from "./timeline-schema"
 
@@ -89,7 +89,7 @@ export function subtitlesFollowEdit(
   for (const line of lines) {
     const owner = ownerOfLine(before, line)
     const moved = owner ? now.get(owner.id) : undefined
-    if (!owner || moved === owner) {
+    if (!owner || (moved && playsTheSame(owner, moved))) {
       out.push(line)
       continue
     }
@@ -97,7 +97,7 @@ export function subtitlesFollowEdit(
       ? moved
         ? [mapThrough(owner, moved, line)]
         : []
-      : piecesAfter(owner, moved, added, line)
+      : piecesAfter(before, now, owner, moved, added, line)
     if (!pieces.length) {
       // A clip swapped for another in its place (a moving shot, a line read
       // again) keeps the words over it; a deleted one takes them with it.
@@ -116,6 +116,17 @@ export function subtitlesFollowEdit(
   return changed ? sortSubtitles(out) : lines
 }
 
+/** Whether the clip plays the same part of its file at the same place, as it does after a new colour or volume. */
+function playsTheSame(owner: Clip, moved: Clip) {
+  return (
+    moved === owner ||
+    (moved.startMs === owner.startMs &&
+      moved.durationMs === owner.durationMs &&
+      moved.trimStartMs === owner.trimStartMs &&
+      clipSpeed(moved) === clipSpeed(owner))
+  )
+}
+
 /** The same stretch of file, played where the clip is now, with no cutting. */
 function mapThrough(owner: Clip, moved: Clip, line: Subtitle): Piece {
   const from = sourceMsAt(owner, line.startMs - owner.startMs)
@@ -130,9 +141,10 @@ function mapThrough(owner: Clip, moved: Clip, line: Subtitle): Piece {
  * Where the line's stretch of file plays after the edit: in its own clip if
  * that is still there, then in clips new to the timeline that play the same
  * file, which is where the second half of a cut goes. What no clip plays any
- * more has been trimmed or cut away.
+ * more has been trimmed or cut away. A line that ran on over the next clip
+ * still does while that clip follows on.
  */
-function piecesAfter(owner: Clip, moved: Clip | undefined, added: Clip[], line: Subtitle): Piece[] {
+function piecesAfter(before: Track[], now: Map<string, Clip>, owner: Clip, moved: Clip | undefined, added: Clip[], line: Subtitle): Piece[] {
   const key = sourceKey(owner)
   const homes = [...(moved ? [moved] : []), ...(key ? added.filter((clip) => sourceKey(clip) === key) : [])]
   let left: [number, number][] = [
@@ -141,7 +153,9 @@ function piecesAfter(owner: Clip, moved: Clip | undefined, added: Clip[], line: 
   const pieces: Piece[] = []
   for (const home of homes) {
     const h0 = home.trimStartMs
-    const h1 = sourceEndMs(home)
+    // Past its clip's end a line was over the next clip, never over the rest of this file, so another copy of the
+    // file is no home for that part. Its own clip is, once it is trimmed longer.
+    const h1 = home === moved ? sourceEndMs(home) : Math.min(sourceEndMs(home), sourceEndMs(owner))
     const still: [number, number][] = []
     for (const [a, b] of left) {
       const from = Math.max(a, h0)
@@ -160,9 +174,32 @@ function piecesAfter(owner: Clip, moved: Clip | undefined, added: Clip[], line: 
     left = still
     if (!left.length) break
   }
+  runOn(before, now, owner, line, pieces)
   // A sliver left by a cut is no line at all.
   const shortest = Math.min(MIN_SUBTITLE_MS, line.endMs - line.startMs)
   return pieces.filter((piece) => piece.endMs - piece.startMs >= shortest).sort((a, b) => a.startMs - b.startMs)
+}
+
+/**
+ * The part of a line past its own clip's end, over the clips it ran on to:
+ * kept for as long as each of them still plays straight after the last. In a
+ * walk cut end to end, lines run over the cuts, and closing a gap or making
+ * room moves both sides of a cut together.
+ */
+function runOn(before: Track[], now: Map<string, Clip>, owner: Clip, line: Subtitle, pieces: Piece[]) {
+  let at = owner.startMs + owner.durationMs
+  while (at < line.endMs) {
+    // A millisecond in, because clips laid end to end can miss each other by a fraction of one.
+    const next = subtitleOwnerAt(before, at + 1)
+    const nextNow = next && now.get(next.id)
+    if (!nextNow) return
+    const nowAt = nextNow.startMs + at - next.startMs
+    const piece = pieces.find((each) => Math.abs(each.endMs - nowAt) <= 1)
+    if (!piece) return
+    const nextEnd = next.startMs + next.durationMs
+    piece.endMs = Math.round(Math.min(nowAt + Math.min(line.endMs, nextEnd) - at, nextNow.startMs + nextNow.durationMs))
+    at = nextEnd
+  }
 }
 
 /**

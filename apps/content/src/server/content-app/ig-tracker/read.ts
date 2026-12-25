@@ -264,6 +264,7 @@ export async function writeIgRead(
         ...(runKind === "daily" ? {} : { weeklyRunAt: at }),
         ...fillPlace(kind, answer, reader),
         ...(reader.by === "nobody" ? { hiddenUntil: null } : {}),
+        phoneRead: reader.by === "phone",
         readJobId: null,
         readKind: null,
         readError: null,
@@ -280,11 +281,12 @@ export async function writeIgRead(
 }
 
 /**
- * Who read: a reading account (or yt-dlp), or nobody signed in, whose place
- * in the older posts is kept apart. `gap` when a read with no account stopped
- * before it met a post already known.
+ * Who read: a reading account (or yt-dlp), a TikTok account's phone, which
+ * sees no new video, or nobody signed in, whose place in the older posts is
+ * kept apart. `gap` when a read with no account stopped before it met a post
+ * already known.
  */
-type ReadBy = { by: "account" } | { by: "nobody"; gap: boolean }
+type ReadBy = { by: "account" } | { by: "phone" } | { by: "nobody"; gap: boolean }
 
 /**
  * Where the filling-in goes on from. The first read starts it where its

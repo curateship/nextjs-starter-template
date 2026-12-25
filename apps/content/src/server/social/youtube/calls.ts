@@ -125,11 +125,13 @@ export function youtubeHealth(target: CommandTarget, args: { videoUrls: string[]
  * Uploads one video with its words. Only ever after a person pressed Post.
  * `short` sends a phone through the Shorts screen; a browser's upload page
  * takes both, and YouTube makes a tall video of three minutes or less a Short
- * by itself.
+ * by itself. A paid video goes under a routine name of its own, so a browser
+ * image or a rack from before it refuses the upload. Told in the arguments
+ * alone, it would ignore them and put the video up unsaid.
  */
 export function youtubeUpload(
   target: CommandTarget,
-  args: {
+  { paidPromotion, ...args }: {
     mediaUrl: string
     mediaFromSafari?: true
     short: boolean
@@ -138,6 +140,7 @@ export function youtubeUpload(
     tags: string[]
     thumbnailUrl: string
     aiMade: boolean
+    paidPromotion: boolean
     /** A Short's Related video, the long video's link. Left out or "" for none, and never sent to a phone. */
     relatedVideoUrl?: string
     /** That long video's title, which Studio's list is searched and matched by. */
@@ -146,5 +149,5 @@ export function youtubeUpload(
     endScreen?: boolean
   }
 ) {
-  return call(target, "youtube/upload", { ...args }, uploadShape, UPLOAD_TIMEOUT_MS)
+  return call(target, paidPromotion ? "youtube/upload_paid" : "youtube/upload", { ...args }, uploadShape, UPLOAD_TIMEOUT_MS)
 }

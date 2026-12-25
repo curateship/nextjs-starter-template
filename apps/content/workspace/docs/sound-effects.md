@@ -39,6 +39,11 @@ and alerts, Hits, and Funny (`src/lib/video/stock-sounds.ts`).
 - **Nobody's library fills up:** a starter sound on the timeline is a sound
   clip with `stockSound` set and no file of anybody's. Nothing is added to the
   media library.
+- **An export where it is the only sound** used to freeze until its time ran out,
+  with 16 of the 30: they are mono, and ffmpeg 9.1's AAC encoder never finishes
+  some mono sounds that come in out of silence. Since 25 Dec 2026 every export's
+  sound has two channels (`buildFfmpegCommand` in `render.ts`), as loud as
+  before, and all 30 finish.
 - **Replacing it:** Replace media on a starter sound clip swaps in a file from
   the library, and the clip is that file from then on.
 

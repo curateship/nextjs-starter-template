@@ -3,6 +3,8 @@ import * as React from "react"
 
 import { InspectorCard } from "@/components/broadcasts/inspector-fields"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -12,14 +14,15 @@ import {
 } from "@/components/video-editor/editor-store"
 import { getAdsErrorMessage, saveTextAdLook } from "@/lib/api/video/ads"
 import { showErrorToast } from "@/lib/toast/error-toast"
-import { changeAd, fitAdToLength, lookOfTextAd } from "@/lib/video/ads"
+import { changeAd, fitAdToLength, lookOfTextAd, markAdsPaid, PAID_AD_HINT } from "@/lib/video/ads"
 import type { AdMode } from "@/lib/video/timeline-schema"
 import { editorId } from "@/lib/video/timeline-utils"
 
 /**
  * The Ad card on top of the inspector when the clip picked is an ad
  * (`workspace/docs/ads.md`): whether the video pauses for it or keeps
- * running under it, fitting it to a length, and saving a text ad's look.
+ * running under it, whether somebody pays for it, fitting it to a length, and
+ * saving a text ad's look.
  */
 export function AdInspectorCard({ clip }: { clip: EditorClip }) {
   const { store, dispatch } = useEditorRuntime()
@@ -40,6 +43,11 @@ export function AdInspectorCard({ clip }: { clip: EditorClip }) {
 
   function setMode(mode: AdMode) {
     change((current) => ({ ad: { ...current.ad!, mode } }))
+  }
+
+  function setPaid(paid: boolean) {
+    const { tracks } = store.getSnapshot().state
+    dispatch({ type: "EDIT_ADS", tracks: markAdsPaid(tracks, (ad) => ad.id === clip.id, paid) })
   }
 
   function fit() {
@@ -94,6 +102,12 @@ export function AdInspectorCard({ clip }: { clip: EditorClip }) {
           </Tabs>
         </div>
       )}
+      <div className="flex items-center gap-2">
+        <Checkbox id="ad-paid" checked={clip.ad.paid === true} onCheckedChange={(checked) => setPaid(checked === true)} />
+        <FieldLabel htmlFor="ad-paid" hint={PAID_AD_HINT}>
+          Paid
+        </FieldLabel>
+      </div>
       <form
         className="grid gap-2"
         onSubmit={(event) => {

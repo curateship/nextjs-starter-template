@@ -19,6 +19,9 @@ apps' docs, listed below under the app each came from. Where one of them says
   links, the links between the three inside the app, the words on screen
   that name Content and never the old apps (Add to project, Make a draft),
   and the three apps retired.
+- [claude-key.md](claude-key.md) — the key on Settings, App settings, Claude
+  that lets Claude Code read and save video drafts: its five addresses, what a
+  save is refused for, and the History version kept before each one.
 - [post-views-over-time.md](post-views-over-time.md) — a post's views kept
   one reading a day, the line on an Archive item's Status card, and views on
   the Results widget.
@@ -69,11 +72,13 @@ apps' docs, listed below under the app each came from. Where one of them says
   steps in, reading the whole account over days, and the
   Rating by engagement. Also the 24 picks: follower growth and forecast,
   outliers and their bell, sounds, paid partnerships, daily checks, plays run
-  by run, formats, and the top 5 to Vault.
+  by run, formats, and the top 5 to Vault. Its New posts tab lists the newest
+  posts of a project's accounts together, read at one click or at a time each day.
 - [tiktok-account-tracker.md](tiktok-account-tracker.md) — TikTok Account
   Tracker, the fourth tool: IG Account Tracker on TikTok in the same tables and
   screens, read with yt-dlp on the worker and on a TikTok account's phone when
-  TikTok refuses; videos only, engagement per 100 views.
+  TikTok refuses; videos only, engagement per 100 views, and a New videos tab
+  for a project's accounts together.
 - [list-header.md](list-header.md) — every list's one header: search as an
   icon, the dropdowns right after it, Select and Jobs in the ⋮, the outlined
   buttons, and the shell dashboards it does not reach.
@@ -102,9 +107,12 @@ apps' docs, listed below under the app each came from. Where one of them says
   inside the frame and filling it, why fitting is the default, exactly how
   much of a wide shot filling cuts off, sliding which part of a filled clip
   shows, and the Size slider on pictures and videos.
-- [clip-colour.md](clip-colour.md) — what the brightness, contrast and
-  saturation sliders do, and how the preview matches the export's `eq` filter
-  to within a few levels.
+- [clip-colour.md](clip-colour.md) — what the brightness, contrast,
+  saturation and warmth sliders do, and how the preview matches the export's
+  filters to within a few levels.
+- [match-colour.md](match-colour.md) — Match others to this on a clip's
+  right-click menu: which clips change, how a file is measured, and how far a
+  slider may move.
 - [colour-looks.md](colour-looks.md) — the eight film looks and your own
   saved looks on the Colour card, and how one LUT is drawn the same in the
   preview and the export.
@@ -506,6 +514,9 @@ apps' docs, listed below under the app each came from. Where one of them says
 - [even-out-clip-volume.md](even-out-clip-volume.md) — every file dropped from
   the Media panel arriving at -18 LUFS, raised at most 12 dB, and why the
   preview can only turn loud clips down.
+- [clean-up-grain.md](clean-up-grain.md) — taking the speckle out of dark
+  footage: the three strengths and what each was measured at, how the export
+  cleans it, and the copy the preview plays.
 - [steady-shaky-footage.md](steady-shaky-footage.md) — the Steady switch: the
   steadied copy of the part a clip plays, how vidstab takes the shake out, what it says
   when it fails, and why an export waits for it.

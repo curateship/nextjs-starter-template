@@ -24,6 +24,7 @@ import { fitWarnings } from "@/lib/archive/fit"
 import {
   getYoutubeErrorMessage,
   loadMainThumbnailFor,
+  loadPaidAdIn,
   loadRelatedVideo,
   sendYoutubeUpload,
   writeYoutubeUploadWords,
@@ -127,6 +128,10 @@ export function YoutubeComposer({
   const tags = typedTags ?? ""
   const [thumbnailUrl, setThumbnailUrl] = React.useState("")
   const [aiMade, setAiMade] = React.useState(false)
+  // YouTube's paid promotion question. It follows the picked video's export until it is ticked or unticked by hand,
+  // and the item whose export had a paid ad is kept, so an answer for another video never counts.
+  const [paidByHand, setPaidByHand] = React.useState<boolean | null>(null)
+  const [paidItemId, setPaidItemId] = React.useState<string | null>(null)
   // A long video's end screen, on to begin with (Features/08 Part 7, youtube/end-screen.md).
   const [endScreen, setEndScreen] = React.useState(true)
   // A Short's Points to (Features/08 Part 4): what the server found for this video on this channel, and a pick
@@ -182,6 +187,24 @@ export function YoutubeComposer({
   }, [relatedKey, channelId, mediaUrl, relatedTries])
   const relatedError = relatedKey && relatedFailed?.key === relatedKey ? relatedFailed.message : null
   const lookingForLongVideo = Boolean(relatedKey) && found?.key !== relatedKey && !relatedError
+
+  // Whether the picked video has a paid ad in it. One that could not be read is asked again when Upload is clicked.
+  const itemId = pick?.item.id ?? null
+  React.useEffect(() => {
+    if (!itemId) return
+    let live = true
+    loadPaidAdIn(itemId).then(
+      (paid) => {
+        if (live && paid) setPaidItemId(itemId)
+      },
+      () => undefined
+    )
+    return () => {
+      live = false
+    }
+  }, [itemId])
+  const hasPaidAd = itemId !== null && paidItemId === itemId
+  const paidPromotion = paidByHand ?? hasPaidAd
 
   // A draft ticked for YouTube in Video's send window waits here, as on Instagram.
   React.useEffect(() => {
@@ -338,6 +361,8 @@ export function YoutubeComposer({
     }
     setPosting(true)
     try {
+      // Off and never touched may only mean the first look failed or is still on its way, so it is asked once more.
+      const paid = paidPromotion || (paidByHand === null && itemId !== null && (await loadPaidAdIn(itemId)))
       await sendYoutubeUpload({
         accountId: channel.id,
         mediaUrl,
@@ -346,6 +371,7 @@ export function YoutubeComposer({
         tags,
         thumbnailUrl: short ? "" : thumbnailUrl,
         aiMade,
+        paidPromotion: paid,
         templateId: template?.id ?? null,
         draftTitle: drafted.title,
         draftDescription: drafted.description,
@@ -361,6 +387,7 @@ export function YoutubeComposer({
       forgetTags()
       setThumbnailUrl("")
       setAiMade(false)
+      setPaidByHand(null)
       setEndScreen(true)
       setPointsTo(null)
       setDrafted(NOTHING_DRAFTED)
@@ -567,6 +594,20 @@ export function YoutubeComposer({
           </FieldLabel>
         </div>
       )}
+
+      {/* Always showing, a Short's and a media library video's too (Features/18 Part 6). */}
+      <div className="grid gap-1">
+        <div className="flex items-center gap-2">
+          <Checkbox id="youtube-paid-promotion" checked={paidPromotion} onCheckedChange={(checked) => setPaidByHand(checked === true)} />
+          <FieldLabel
+            htmlFor="youtube-paid-promotion"
+            hint="YouTube asks this on every upload: did somebody pay for something in the video, such as a sponsor or a product shown? Tick it and YouTube tells viewers. If YouTube's box does not show, the video is not made public."
+          >
+            Paid promotion
+          </FieldLabel>
+        </div>
+        {hasPaidAd ? <p className="text-xs text-muted-foreground">This video has a paid ad in it.</p> : null}
+      </div>
 
       {/* One AI card under the images, ticked off to begin with (Tyler, 2 Dec 2026: "add these elements into a
           checkbox called "Ai"", "Put them in a toggle", then "look like that" with Trade's Exit card): ticked, it

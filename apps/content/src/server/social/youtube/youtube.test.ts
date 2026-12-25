@@ -164,6 +164,7 @@ describe("YouTube", () => {
         tags: "study timer, pomodoro, focus",
         thumbnailUrl: "",
         aiMade: false,
+        paidPromotion: false,
         templateId: null,
         draftTitle: "",
         draftDescription: "",
@@ -411,12 +412,12 @@ describe("YouTube", () => {
       const accountId = await channel()
       const video = await archiveVideo(1920, 1080, 600)
       const thumbnail = await mediaFile("cover.jpg", "image/jpeg", "image")
-      const { id } = await upload(accountId, video.url, { thumbnailUrl: thumbnail, aiMade: true })
+      const { id } = await upload(accountId, video.url, { thumbnailUrl: thumbnail, aiMade: true, paidPromotion: true })
       const [post] = await db.select().from(promoYoutubePosts).where(eq(promoYoutubePosts.id, id))
       calls.upload.mockResolvedValue({ postUrl: "https://www.youtube.com/watch?v=abcdefghijk", thumbnailSet: false, thumbnailNote: "" })
       const [account] = await db.select().from(promoAccounts).where(eq(promoAccounts.id, accountId))
       await runYoutubeUpload(userId, account!, TARGET, { postId: id }, post!.jobId!, db)
-      expect(calls.upload).toHaveBeenCalledWith(TARGET, expect.objectContaining({ short: false, aiMade: true, thumbnailUrl: thumbnail, tags: ["study timer", "pomodoro", "focus"] }))
+      expect(calls.upload).toHaveBeenCalledWith(TARGET, expect.objectContaining({ short: false, aiMade: true, paidPromotion: true, thumbnailUrl: thumbnail, tags: ["study timer", "pomodoro", "focus"] }))
       const [after] = await db.select().from(promoYoutubePosts).where(eq(promoYoutubePosts.id, id))
       expect(after).toMatchObject({ status: "posted", postUrl: "https://www.youtube.com/watch?v=abcdefghijk" })
       expect(after!.thumbnailNote).toContain("verified with a phone number")

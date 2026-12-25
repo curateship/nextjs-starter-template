@@ -40,8 +40,8 @@ type ProxyRow = typeof promoProxies.$inferSelect
 
 type SignedOutWay =
   | { ready: true; left: number; perDay: number; proxy: ProxyRow | null }
-  /** `passes` when waiting is enough: the day's number is used up, or Instagram refused within the hour. */
-  | { ready: false; perDay: number; passes: boolean; words: string }
+  /** `passes` when waiting is enough: the day's number is used up, or Instagram refused within the hour (`resting`). */
+  | { ready: false; perDay: number; passes: boolean; resting?: boolean; words: string }
 
 async function readSettings(userId: string, db: CustomShellDb) {
   const [row] = await db.select().from(contentIgSettings).where(eq(contentIgSettings.userId, userId)).limit(1)
@@ -99,20 +99,23 @@ export async function signedOutWay(userId: string, db: CustomShellDb = defaultDb
   // Nothing can be read this way until somebody changes something, so its number holds no reads.
   if ("words" in chosen) return { ready: false, perDay: 0, passes: false, words: chosen.words }
   if (settings.pausedUntil && settings.pausedUntil > at) {
-    return { ready: false, perDay, passes: true, words: "Instagram refused to be read with no account, so those reads rest for an hour." }
+    return { ready: false, perDay, passes: true, resting: true, words: "Instagram refused to be read with no account, so those reads rest for an hour." }
   }
   const left = perDay - seenToday(settings, at)
   if (left <= 0) return { ready: false, perDay, passes: true, words: `The ${perDay} posts a day read with no account are used up until midnight UTC.` }
   return { ready: true, left, perDay, proxy: chosen.proxy }
 }
 
+type TrackerDay = { left: number; perDay: number; signedOutPerDay: number; resting: boolean; refused: string | null }
+
 /** What the tracker may still read today, with no account and with the reading accounts together, and why nothing when nothing. */
-export async function trackerDay(userId: string, db: CustomShellDb = defaultDb, at: Date = now()): Promise<{ left: number; perDay: number; signedOutPerDay: number; refused: string | null }> {
+export async function trackerDay(userId: string, db: CustomShellDb = defaultDb, at: Date = now()): Promise<TrackerDay> {
   const [way, reading] = await Promise.all([signedOutWay(userId, db, at), igPostsLeftToday(userId, db, at, "tracker")])
   return {
     left: (way.ready ? way.left : 0) + reading.left,
     perDay: way.perDay + reading.perDay,
     signedOutPerDay: way.perDay,
+    resting: !way.ready && way.resting === true,
     refused: way.ready || reading.readers ? null : noReaderWords(way.words),
   }
 }

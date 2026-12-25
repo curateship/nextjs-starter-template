@@ -26,7 +26,7 @@ import { createEmptyTimeline } from "@/lib/video/timeline-schema"
  * the live database.
  */
 
-const files = vi.hoisted(() => ({ media: [] as unknown[] }))
+const files = vi.hoisted(() => ({ media: [] as unknown[], unreadable: "" }))
 
 /**
  * A stand-in for a module of server calls, whose real code reaches the
@@ -63,6 +63,24 @@ vi.mock("@/components/video-editor/use-media-collections", () => ({
 vi.mock("@/components/video-editor/use-link-imports", () => ({
   useLinkImports: () => ({ imports: [], reload: () => undefined }),
 }))
+// A file's length is read by a real browser's player: every file here runs 3 seconds, but for the one named.
+vi.mock("@/components/video-editor/media-clip", async () => {
+  const { MediaDurationError } = await import("@/lib/video/timeline-utils")
+  return {
+    buildMediaClip: async (item: VideoMediaItem) => {
+      if (item.original_name === files.unreadable) throw new MediaDurationError("This video could not be opened, so it was not added.")
+      return {
+        id: `clip-${item.id}`,
+        kind: item.file_type,
+        name: item.original_name,
+        mediaId: item.id,
+        startMs: 0,
+        durationMs: 3_000,
+        trimStartMs: 0,
+      }
+    },
+  }
+})
 // The timeline's picture, which needs a real browser's video decoding.
 vi.mock("@/components/video-editor/editor-preview", () => ({
   EditorPreview: () => (
@@ -302,5 +320,74 @@ describe("a press round the player (Misc 6)", () => {
       await press(empty)
       expect(picks()).toEqual([])
     }
+  })
+})
+
+describe("dragging several ticked files (Features/18 Part 1)", () => {
+  const at = (type: string, x: number, y: number) => new PointerEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y, pointerId: 1 })
+
+  /** Drags from the tile's tick box to the first track, as far as letting go. */
+  async function dragToTrack(name: string, trackId: string) {
+    const lane = document.createElement("div")
+    lane.dataset.trackLane = ""
+    lane.dataset.trackId = trackId
+    document.elementsFromPoint = () => [lane]
+    const box = byLabel(`Select ${name}`)
+    await act(async () => {
+      box.dispatchEvent(at("pointerdown", 10, 10))
+      box.dispatchEvent(at("pointermove", 300, 300))
+    })
+    const label = [...document.querySelectorAll<HTMLElement>("[aria-hidden]")].find((each) => each.style.position === "fixed")?.textContent
+    await act(async () => {
+      box.dispatchEvent(at("pointerup", 300, 300))
+      // The click a browser sends after the drag.
+      box.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }))
+    })
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+    return label
+  }
+
+  const ticked = (name: string) => byLabel(`Select ${name}`)?.getAttribute("aria-checked")
+  async function openWithThree() {
+    files.media = [
+      item({ id: "m3", original_name: "DJI_0003.MP4", recorded_at: "2026-12-04T20:10:00.000Z" }),
+      item({ id: "m1", original_name: "DJI_0001.MP4", recorded_at: "2026-12-04T20:00:00.000Z" }),
+      item({ id: "m2", original_name: "DJI_0002.MP4", recorded_at: "2026-12-04T20:05:00.000Z" }),
+    ]
+    const { store } = await mountEditor()
+    await act(async () => byLabel("Select").click())
+    return { store, trackId: store.getSnapshot().state.tracks[0].id, clips: () => store.getSnapshot().state.tracks.flatMap((track) => track.clips) }
+  }
+
+  it("carries every ticked file, lays them in the order they were filmed, and closes Select", async () => {
+    files.unreadable = ""
+    const { store, trackId, clips } = await openWithThree()
+    for (const name of ["DJI_0003.MP4", "DJI_0001.MP4"]) await act(async () => byLabel(`Select ${name}`).click())
+    expect(await dragToTrack("DJI_0003.MP4", trackId)).toBe("2 files")
+    expect(clips().map((clip) => [clip.name, clip.startMs])).toEqual([
+      ["DJI_0001.MP4", 0],
+      ["DJI_0003.MP4", 3_000],
+    ])
+    expect(byLabel("Select DJI_0001.MP4")).toBeNull()
+    await act(async () => store.dispatch({ type: "UNDO" }))
+    expect(clips()).toEqual([])
+  })
+
+  it("carries an unticked file alone, and leaves the ticks as they were", async () => {
+    files.unreadable = ""
+    const { trackId, clips } = await openWithThree()
+    for (const name of ["DJI_0003.MP4", "DJI_0001.MP4"]) await act(async () => byLabel(`Select ${name}`).click())
+    expect(await dragToTrack("DJI_0002.MP4", trackId)).toBe("DJI_0002.MP4")
+    expect(clips().map((clip) => clip.name)).toEqual(["DJI_0002.MP4"])
+    expect([ticked("DJI_0001.MP4"), ticked("DJI_0002.MP4"), ticked("DJI_0003.MP4")]).toEqual(["true", "false", "true"])
+  })
+
+  it("adds nothing and keeps the ticks when one file's length can't be read", async () => {
+    files.unreadable = "DJI_0001.MP4"
+    const { trackId, clips } = await openWithThree()
+    for (const name of ["DJI_0003.MP4", "DJI_0001.MP4"]) await act(async () => byLabel(`Select ${name}`).click())
+    await dragToTrack("DJI_0003.MP4", trackId)
+    expect(clips()).toEqual([])
+    expect(ticked("DJI_0003.MP4")).toBe("true")
   })
 })

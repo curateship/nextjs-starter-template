@@ -7,19 +7,28 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 // Trim clips has nothing to check here; its own list is tested in review-tool.test.tsx.
 vi.mock("@/components/video-editor/use-review-rows", () => ({ useReviewRows: () => ({ rows: [], files: [] }) }))
 
-const kept = vi.hoisted(() => ({ description: "", subtitles: [] as { text: string }[] }))
+const kept = vi.hoisted(() => ({
+  description: "",
+  subtitles: [] as { id?: string; startMs?: number; endMs?: number; text: string }[],
+  tracks: [] as unknown[],
+  aspect: "16:9",
+}))
 vi.mock("@/components/video-editor/subtitles-description", () => ({
   readDescriptionAhead: async () => kept.description,
   useKeptDescription: () => kept.description,
 }))
 vi.mock("@/components/video-editor/editor-store", async (original) => ({
   ...(await original<typeof import("@/components/video-editor/editor-store")>()),
-  useEditorSelector: (pick: (state: { subtitles: { text: string }[] }) => unknown) => pick(kept),
+  useEditorSelector: (pick: (state: typeof kept) => unknown) => pick(kept),
+}))
+vi.mock("@/lib/api/video/subtitles", () => ({
+  loadSubtitleCheck: async () => ({ charsPerLine: 42, linesPerSubtitle: 2, charsPerSecond: 20, secondsAfterOpening: 2 }),
 }))
 vi.mock("@/lib/api/video/words-to-avoid", () => ({
   loadWordsToAvoid: async () => ({ words: ["December", "on now"], anyYear: true }),
 }))
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { ExportChecks } from "@/components/video-editor/export-checks"
 import type { ProjectTimeline } from "@/lib/video/timeline-schema"
 
@@ -51,13 +60,17 @@ const turnOnCc = (name = "Text"): ProjectTimeline["tracks"][number] => ({
 })
 
 const onAddTurnOnCc = vi.fn()
+const onMoveSubtitles = vi.fn()
+const onMoveSticker = vi.fn()
 
 async function draw(tracks: ProjectTimeline["tracks"], { aspect = "16:9" as const, outroMs = 0, name = "A walk", onSeek = vi.fn() } = {}) {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
+  kept.tracks = tracks
+  kept.aspect = aspect
   await act(async () => {
-    root!.render(<ExportChecks videoId="v" name={name} tracks={tracks} aspect={aspect} outroMs={outroMs} onCloseGaps={() => undefined} onSeek={onSeek} onOpenReview={() => undefined} onAddTurnOnCc={onAddTurnOnCc} />)
+    root!.render(<TooltipProvider><ExportChecks videoId="v" name={name} tracks={tracks} aspect={aspect} outroMs={outroMs} onCloseGaps={() => undefined} onSeek={onSeek} onOpenReview={() => undefined} onAddTurnOnCc={onAddTurnOnCc} onMoveSubtitles={onMoveSubtitles} onMoveSticker={onMoveSticker} /></TooltipProvider>)
   })
   return onSeek
 }
@@ -85,7 +98,7 @@ describe("the Export window's end screen check (youtube/end-screen.md)", () => {
 
 describe("the Export window's words to avoid (words-to-avoid.md)", () => {
   it("names the words and where each is, with nothing to click, and never holds Export back", async () => {
-    kept.subtitles = [{ text: "The ice rink is on now" }]
+    kept.subtitles = [{ id: "a", startMs: 9_000, endMs: 11_000, text: "The ice rink is on now" }]
     await draw([...walk(0.5, 0.5), turnOnCc()], { name: "Union Square, December 2026" })
     expect(host!.textContent).toContain("Words to avoid. Name: December, 2026. Subtitles: on now.")
     expect(host!.textContent).toContain("The export can still go ahead.")
@@ -107,7 +120,7 @@ describe("the Export window's Turn on CC check (social-stickers.md)", () => {
   })
 
   it("says nothing once the text is there, by its name or by its words", async () => {
-    kept.subtitles = [{ text: "Union Square" }]
+    kept.subtitles = [{ id: "a", startMs: 9_000, endMs: 11_000, text: "Union Square" }]
     await draw([...walk(0.5, 0.5), turnOnCc("Turn on CC")])
     expect(host!.textContent).toBe("")
     act(() => root?.unmount())
@@ -123,6 +136,38 @@ describe("the Export window's Turn on CC check (social-stickers.md)", () => {
     act(() => root?.unmount())
     kept.subtitles = []
     await draw(walk(0.5, 0.5))
+    expect(host!.textContent).toBe("")
+  })
+})
+
+describe("the Export window's opening check (subtitles.md, Features/18 Part 2)", () => {
+  const button = (startMs: number): ProjectTimeline["tracks"][number] => ({
+    id: "button",
+    muted: false,
+    clips: [{ id: "subscribe", kind: "shape", shape: "subscribe", name: "Subscribe button", startMs, durationMs: 4_500, trimStartMs: 0 } as Clip],
+  })
+  const press = (index: number) =>
+    act(async () => [...host!.querySelectorAll("button")].filter((one) => one.textContent === "Move it")[index].click())
+
+  it("says both lines, each with Move it, and never holds Export back", async () => {
+    kept.subtitles = [
+      { id: "a", startMs: 5_000, endMs: 6_000, text: "Union Square" },
+      { id: "b", startMs: 6_500, endMs: 7_500, text: "The market" },
+    ]
+    await draw([button(2_500), ...walk(0.5, 0.5), turnOnCc()])
+    expect(host!.textContent).toContain("The Subscribe button comes in 1 second after the Turn on CC text. It should wait 2 seconds.")
+    expect(host!.textContent).toContain("2 subtitles start too soon after the opening.")
+    expect(host!.textContent).toContain("The export can still go ahead.")
+    await press(0)
+    expect(onMoveSticker).toHaveBeenCalledWith("subscribe", { trackId: "button", toMs: 3_500 })
+    await press(1)
+    // The button is gone at 0:07, so the first one starts at 0:09.
+    expect(onMoveSubtitles.mock.calls[0][0]).toMatchObject({ toMs: 9_000, after: 1 })
+  })
+
+  it("says nothing once both wait long enough", async () => {
+    kept.subtitles = [{ id: "a", startMs: 10_000, endMs: 12_000, text: "Union Square" }]
+    await draw([button(3_500), ...walk(0.5, 0.5), turnOnCc()])
     expect(host!.textContent).toBe("")
   })
 })

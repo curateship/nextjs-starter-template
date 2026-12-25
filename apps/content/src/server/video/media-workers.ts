@@ -19,6 +19,7 @@ import { DISK_WAIT_MS, isDiskFullError } from "@/server/video/disk-space"
 import { FFMPEG_PROGRESS_ARGS, progressSeconds } from "@/server/video/ffmpeg"
 import { fileCache, type CachedFile } from "@/server/video/file-cache"
 import { inputArgs } from "@/server/video/render-sources"
+import { grainFilter, type GrainStrength } from "@/lib/video/grain-clean"
 import { STEADY_NO_TOOL_MESSAGE, SteadyFailure, steadyFailure, steadyFfmpeg, steadySmoothing } from "@/server/video/steady-copies"
 import { BIG_FILE_BYTES } from "@/server/video/sound-source"
 import { resolveProxyConcurrency } from "@/server/video/media-worker-config"
@@ -437,6 +438,9 @@ async function claimFromTable(kind: JobKind): Promise<ClaimedJob | null> {
   const table = JOB_TABLES[kind]
   const key = sql.raw(JOB_KEYS[kind])
   const leaseToken = uuid()
+  // A steadied copy goes before one with its grain cleaned up: an export waits for the first, and the second is only
+  // for the preview (clean-up-grain.md).
+  const first = kind === "steady" ? sql`q.grain is not null, ` : sql``
   // Inside the pick, not after it: a big file still waiting for its smooth
   // copy must be passed over, not hold up every file queued behind it.
   const ready = WAITS_FOR_SMOOTH_COPY[kind]
@@ -460,7 +464,7 @@ async function claimFromTable(kind: JobKind): Promise<ClaimedJob | null> {
         select q.${key} from ${sql.raw(table)} q
         join media qm on qm.id = q.media_id
         where q.status = 'queued' ${ready}
-        order by q.created_at, q.${key}
+        order by ${first}q.created_at, q.${key}
         limit 1
         for update of q skip locked
       )
@@ -617,7 +621,11 @@ async function recordFailure(table: string, job: ClaimedJob, error: unknown) {
         error.message === NO_SOUND_TO_CLEAN_MESSAGE ||
         error.message === NO_SMOOTH_COPY_MESSAGE))
   // The log above keeps the real reason.
-  const message = known ? (error as Error).message : UNKNOWN_FAILURE_MESSAGES[job.kind]
+  const message = known
+    ? (error as Error).message
+    : job.kind === "steady" && job.key.includes("~")
+      ? "The cleaned copy was not made."
+      : UNKNOWN_FAILURE_MESSAGES[job.kind]
   // A file with no sound will have none on the next try either.
   const retry =
     job.attempts < MAX_ATTEMPTS &&
@@ -887,15 +895,21 @@ async function buildProxy(job: ClaimedJob, workDir: string) {
  * looped clip, reads the file whole. It is two passes of libvidstab over
  * the same part: the first finds how the camera shook, the second takes that
  * out and grows the picture just enough to hide the moving edges.
+ *
+ * A clip with Clean up grain on gets a copy the same way, for the preview
+ * alone: steadied first if the clip is, then its speckle taken out
+ * (clean-up-grain.md).
  */
 async function buildSteadyCopy(job: ClaimedJob, workDir: string) {
-  const ffmpeg = await steadyFfmpeg((command) => runCommand(command, ["-hide_banner", "-filters"], 30_000))
-  if (!ffmpeg) throw new SteadyFailure(STEADY_NO_TOOL_MESSAGE)
   const part = (
-    await db.execute(sql`select from_ms, to_ms from video_media_steady_copies where id = ${job.key}`)
-  ).rows[0] as { from_ms: number | null; to_ms: number | null } | undefined
-  const fromMs = part?.from_ms ?? null
-  const toMs = part?.to_ms ?? null
+    await db.execute(sql`select from_ms, to_ms, steady, grain from video_media_steady_copies where id = ${job.key}`)
+  ).rows[0] as { from_ms: number | null; to_ms: number | null; steady: boolean; grain: GrainStrength | null } | undefined
+  if (!part) return
+  const ffmpeg = part.steady
+    ? await steadyFfmpeg((command) => runCommand(command, ["-hide_banner", "-filters"], 30_000))
+    : "ffmpeg"
+  if (!ffmpeg) throw new SteadyFailure(STEADY_NO_TOOL_MESSAGE)
+  const { from_ms: fromMs, to_ms: toMs } = part
   const isPart = fromMs !== null && toMs !== null
   // Free up space deleted the original: the copy is made from the 720p smooth copy (free-up-space.md).
   const freed = (
@@ -929,12 +943,19 @@ async function buildSteadyCopy(job: ClaimedJob, workDir: string) {
         throw steadyFailure(error, timeoutMs, Date.now() - began)
       }
     }
-    const transforms = join(workDir, "transforms.trf")
-    const frameRate = await probeFrameRate(source.path).catch(() => null)
-    await pass(["-y", ...input, "-map", "0:v:0", "-vf", `vidstabdetect=shakiness=6:accuracy=12:result=${transforms}`, "-f", "null", "-"])
-    const steady = `vidstabtransform=input=${transforms}:smoothing=${steadySmoothing(frameRate)}:optzoom=1,unsharp=5:5:0.8:3:3:0.4`
+    const filters: string[] = []
+    if (part.steady) {
+      const transforms = join(workDir, "transforms.trf")
+      const frameRate = await probeFrameRate(source.path).catch(() => null)
+      await pass(["-y", ...input, "-map", "0:v:0", "-vf", `vidstabdetect=shakiness=6:accuracy=12:result=${transforms}`, "-f", "null", "-"])
+      filters.push(`vidstabtransform=input=${transforms}:smoothing=${steadySmoothing(frameRate)}:optzoom=1,unsharp=5:5:0.8:3:3:0.4`)
+    }
+    filters.push("scale=w=if(gte(iw\\,ih)\\,-2\\,min(iw\\,1080)):h=if(gte(iw\\,ih)\\,min(ih\\,1080)\\,-2)")
     // Made from the original, so HDR footage is converted here too (hdr-footage.md).
     const toneMap = await toneMapFor(await probeHdr(source.path))
+    if (toneMap) filters.push(toneMap)
+    // Last, at the size it plays: where the export cleans it too.
+    if (part.grain) filters.push(grainFilter(part.grain))
     const outputPath = join(workDir, "steady.mp4")
     await pass([
       "-y",
@@ -944,7 +965,7 @@ async function buildSteadyCopy(job: ClaimedJob, workDir: string) {
       "-map",
       "0:a?",
       "-vf",
-      [steady, "scale=w=if(gte(iw\\,ih)\\,-2\\,min(iw\\,1080)):h=if(gte(iw\\,ih)\\,min(ih\\,1080)\\,-2)", ...(toneMap ? [toneMap] : [])].join(","),
+      filters.join(","),
       ...(toneMap ? SDR_COLOUR_TAGS : []),
       "-c:v",
       "libx264",

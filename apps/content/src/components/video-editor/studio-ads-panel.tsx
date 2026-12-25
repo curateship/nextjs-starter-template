@@ -22,7 +22,9 @@ import { MediaPicker } from "@/components/media/media-picker"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { FoldingMenu, MenuAction, useOpenSections } from "@/components/shared/folding-menu"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { ErrorRow } from "@/components/ui/error-row"
+import { FieldLabel } from "@/components/ui/field-label"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -53,6 +55,7 @@ import {
   loadViewerCurves,
   removeFromShelf,
   removeTextAdLook,
+  saveAdPaid,
   writeAdText,
   type AdsShelf,
   type ShelfAd,
@@ -74,7 +77,9 @@ import {
   clipAdTemplate,
   layAd,
   lengthForPlacing,
+  markAdsPaid,
   matchedVolume,
+  PAID_AD_HINT,
   placeAdAtEdge,
   placeAds,
   removeAllAds,
@@ -214,6 +219,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
         text: ad.text ?? ad.name,
         look: ad.look ?? DEFAULT_TEXT_AD_LOOK,
         shelfId: ad.id,
+        paid: ad.paid,
         safeBox,
       })
     }
@@ -229,6 +235,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
       url: media.url,
       fileType: media.file_type,
       durationMs,
+      paid: ad.paid,
       volume,
     })
   }
@@ -373,6 +380,23 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
     } finally {
       setRemovingId(null)
     }
+  }
+
+  /** The Paid tick: kept on the shelf first, then on this ad's copies already in the open video. */
+  async function setPaid(ad: ShelfAd, paid: boolean) {
+    const show = (value: boolean) =>
+      setShelf((held) => held && { ...held, ads: held.ads.map((one) => (one.id === ad.id ? { ...one, paid: value } : one)) })
+    show(paid)
+    try {
+      await saveAdPaid(ad.id, paid)
+    } catch (error) {
+      show(!paid)
+      showErrorToast(getAdsErrorMessage(error))
+      return
+    }
+    const { tracks } = store.getSnapshot().state
+    const stale = adsOf(tracks).some(({ clip }) => clip.ad.shelfId === ad.id && (clip.ad.paid === true) !== paid)
+    if (stale) dispatch({ type: "EDIT_ADS", tracks: markAdsPaid(tracks, (clip) => clip.ad.shelfId === ad.id, paid) })
   }
 
   async function readMade(shelfId: string) {
@@ -642,6 +666,16 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
                       onRemove={() => void takeOff(ad)}
                     >
                       {placeOptions}
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          id={`ad-paid-${ad.id}`}
+                          checked={ad.paid}
+                          onCheckedChange={(checked) => void setPaid(ad, checked === true)}
+                        />
+                        <FieldLabel htmlFor={`ad-paid-${ad.id}`} hint={PAID_AD_HINT}>
+                          Paid
+                        </FieldLabel>
+                      </div>
                     </AdRow>
                   ))}
                 </ul>

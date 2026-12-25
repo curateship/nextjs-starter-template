@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { clipOnSteadyCopy, steadyCopyCovers, steadyCopyKey, steadySpan } from "@/lib/video/steady-span"
+import { clipOnSteadyCopy, copyKindsFor, steadyCopyCovers, steadyCopyKey, steadySpan } from "@/lib/video/steady-span"
 
 const clip = { trimStartMs: 60_000, durationMs: 3000, sourceDurationMs: 1_200_000 }
 
@@ -39,5 +39,15 @@ describe("the part of a file a steadied copy covers", () => {
       sourceDurationMs: 10_000,
     })
     expect(clipOnSteadyCopy(clip, { fromMs: null, toMs: null })).toBe(clip)
+  })
+
+  it("asks for the steadied copy first, then the cleaned one, and names each apart", () => {
+    const span = { fromMs: 0, toMs: 5000 }
+    expect(copyKindsFor({})).toEqual([])
+    expect(copyKindsFor({ grain: "light" }).map((kind) => steadyCopyKey("m1", span, kind))).toEqual(["m1:0-5000~light"])
+    expect(copyKindsFor({ steady: true, grain: "strong" }).map((kind) => steadyCopyKey("m1", null, kind))).toEqual(["m1", "m1~steady-strong"])
+    // The longest id there can be still fits the column.
+    const longest = steadyCopyKey("x".repeat(36), { fromMs: 86_395_000, toMs: 86_400_000 }, { steady: true, grain: "medium" })
+    expect(longest.length).toBeLessThanOrEqual(80)
   })
 })

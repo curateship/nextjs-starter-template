@@ -19,6 +19,7 @@ import {
   addClipAd,
   addClipAdFromUrl,
   addTextAd,
+  exportHasPaidAd,
   getAdRules,
   listAdLooks,
   listAds,
@@ -27,7 +28,13 @@ import {
   removeShelfAd,
   saveAdLook,
   saveAdRules,
+  setAdPaid,
 } from "@/server/video/ads"
+import { promoArchiveItems } from "@/server/archive/schema"
+import { promoProjects } from "@/server/social/schema"
+import { createVideo } from "@/server/video/project-videos"
+import { videoProjects, videoRenderJobs } from "@/server/video/schema"
+import type { ExportAd } from "@/lib/video/ads"
 
 let client: PGlite
 let database: CustomShellDb
@@ -123,6 +130,38 @@ describe("the ads shelf", () => {
     expect(await listAds(user.id, database)).toEqual([])
     const files = await database.select().from(customShellMedia)
     expect(files.some((row) => row.id === file.id)).toBe(true)
+  })
+})
+
+describe("the Paid tick (Features 18, Part 6)", () => {
+  it("starts off on an ad of your own, and only its owner changes it", async () => {
+    const id = await addTextAd(user.id, { text: "My own course", look: DEFAULT_TEXT_AD_LOOK }, database)
+    expect((await listAds(user.id, database))[0].paid).toBe(false)
+    await expect(setAdPaid(other.id, id, true, database)).rejects.toThrow(AD_NOT_FOUND_MESSAGE)
+    await setAdPaid(user.id, id, true, database)
+    expect((await listAds(user.id, database))[0].paid).toBe(true)
+  })
+
+  it("reads an export's own answer, whatever the shelf or the video says since", async () => {
+    const at = new Date()
+    const projectId = uuid()
+    await database.insert(promoProjects).values({ id: projectId, userId: user.id, name: "Walks" })
+    await database.insert(videoProjects).values({ id: projectId, userId: user.id, name: "Walks", createdAt: at, updatedAt: at })
+    const videoId = (await createVideo(user.id, projectId, { name: "Walk" }, database)).id
+    async function itemOf(ads: ExportAd[] | null) {
+      const [exportId, itemId] = [uuid(), uuid()]
+      await database.insert(videoRenderJobs).values({ id: exportId, userId: user.id, projectId, videoId, kind: "video", status: "ready", quality: "high", aspect: "16:9", ads, storagePath: `video/exports/${exportId}.mp4`, fileSize: 100, durationMs: 8_000, width: 1920, height: 1080, createdAt: at, updatedAt: at, finishedAt: at })
+      await database.insert(promoArchiveItems).values({ id: itemId, userId: user.id, projectId, kind: "video", status: "ready", title: "Walk", source: "video", videoExportId: exportId, createdAt: at, updatedAt: at })
+      return itemId
+    }
+    const ad = { startMs: 0, endMs: 1000, name: "Ad" }
+    const paid = await itemOf([{ ...ad, paid: false }, { ...ad, paid: true }])
+    expect(await exportHasPaidAd(user.id, paid, database)).toBe(true)
+    expect(await exportHasPaidAd(other.id, paid, database)).toBe(false)
+    expect(await exportHasPaidAd(user.id, await itemOf([{ ...ad, paid: false }]), database)).toBe(false)
+    // From before the tick, and with no ads at all.
+    expect(await exportHasPaidAd(user.id, await itemOf([ad]), database)).toBe(false)
+    expect(await exportHasPaidAd(user.id, await itemOf(null), database)).toBe(false)
   })
 })
 

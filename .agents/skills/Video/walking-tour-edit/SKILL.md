@@ -74,7 +74,41 @@ assumed. Don't ask for it first.
 - **A subtitle belongs to the clip under it.** Deleting a clip deletes its
   subtitles, so put back any intro or outro lines a cut removes.
 
-## Before you touch anything
+## Reading and saving with Claude's key
+
+This is the way to do it once Tyler has made the key: Settings, App settings,
+Claude, on the live site. `scripts/draft.mjs` reads and saves the draft through
+Content's own address, so the database's port stays closed.
+
+```
+node scripts/draft.mjs list "rain walk"
+node scripts/draft.mjs read <draft id> $SCRATCH/draft
+node scripts/draft.mjs save-timeline $SCRATCH/draft
+node scripts/draft.mjs save-description $SCRATCH/draft
+node scripts/draft.mjs rename $SCRATCH/draft "<the picked title>"
+```
+
+- **Ask Tyler to close the editor first.** A save is refused while the draft is
+  open there. `read` says when it is.
+- **`read` writes four files:** `draft.json` (what it was when read, with
+  `other_videos` for step 8's question or statement title; never edit it),
+  `timeline.json` and `description.txt` (edit these), and `lane.json` (the
+  footage, straight into `frames.py`).
+- **Save once for each step,** not once for each line. Each timeline save puts
+  "Before Claude's save" in History, which holds 20.
+- **"Read it again" means Tyler changed it.** Read it into a new folder, make
+  your change on his version, then save. Never edit `draft.json` to get past it.
+- **The script checks before it sends:** no gap in the footage, every subtitle
+  passing the check, and a title under 80 characters with no dash.
+- **Never type, print or ask for the key.** If the script says there is none,
+  tell Tyler where to make it. He pastes it into
+  `apps/content/.env.local.claude` himself.
+
+**Only until the key is live,** the three sections marked "Old way" below, and
+`scripts/edit-timeline.test.ts` and `scripts/rename-video.test.ts`, still work
+through the database. Delete them after the first walk edited with the key.
+
+## Before you touch anything (Old way)
 
 1. **The walking drafts are on the live database.** Local Content has its
    own database, so the editor on port 3029 doesn't show them. Every save
@@ -89,7 +123,7 @@ assumed. Don't ask for it first.
    editor between your steps. Each save checks the `version` it read, and
    your script has to stop if it changed.
 
-## How to save
+## How to save (Old way)
 
 Write a vitest file in the scratchpad and run it from `apps/content`:
 
@@ -136,7 +170,8 @@ are only placed once.
 ### 1. Watch the footage
 
 `scripts/frames.py` pulls frames from the 720p copies (public addresses, no
-sign-in). Give it the footage lane as JSON, dumped with psql.
+sign-in). Give it the `lane.json` that `draft.mjs read` wrote. (Old way: dump
+the footage lane with psql.)
 
 Write down the vibe as you go too, for step 4: how busy the sidewalks and
 the road are, what people are wearing, the light, the weather, and where
@@ -302,7 +337,8 @@ Copy the shape of the titles, never one word for word, and push the hook
 harder than his.
 
 - **Question or statement:** read the names of the other walks in the same
-  project first (`video_project_videos`, newest first). If the last finished
+  project first (`other_videos` in `draft.json`, newest first; old way:
+  `video_project_videos`). If the last finished
   walk has a question, write a statement this time, and the other way round.
   - **A question** is short and plain, the way a friend would ask it: "What's
     Toronto Like at Night? | Bay Street to Yonge 4K". That one is his idea.
@@ -339,11 +375,11 @@ harder than his.
   capitals, and only if it carries the hook, such as "NOBODY".
 - **How many:** write five, three of the kind this walk gets and two of the
   other. Pick the strongest of the three and say why.
-- **Rename the video to your pick.** Copy `scripts/rename-video.test.ts`
-  into the scratchpad, fill in the ids, the old name and the title, and run
-  it the same way as the timeline saves. It refuses if the name has changed
-  since you read it. Put the old name in your report so Tyler can put it
-  back.
+- **Rename the video to your pick** with `draft.mjs rename`. It refuses if the
+  name has changed since you read it. Put the old name in your report so Tyler
+  can put it back. (Old way: copy `scripts/rename-video.test.ts` into the
+  scratchpad, fill in the ids, the old name and the title, and run it the same
+  way as the timeline saves.)
 
 To see the channel's newest titles again:
 
@@ -376,6 +412,6 @@ yt-dlp --flat-playlist --playlist-end 40 --print "%(title)s" "https://www.youtub
 - **Watching it play:** the drafts are on the live site, which the test
   account can't open. Say plainly that you didn't watch it play, and give
   him the times to check.
-- **Database port:** the live database's public port is off between runs.
+- **Database port (Old way):** the live database's public port is off between runs.
   The coolify-de MCP opens it (Content DB, public port 54390) and closes it
   again with `is_public` false when you finish.

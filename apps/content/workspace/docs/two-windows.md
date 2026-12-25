@@ -136,6 +136,14 @@ down before any merging code.
   belongs to the person asking before touching any row
   (`src/server/video/editor-windows.ts`).
 
+## Claude's saves
+
+A save with Claude's key ([claude-key.md](claude-key.md)) is refused while a
+window has the video open for editing, so the editor never loses to it. A
+read-only window doesn't stop it, and shows the draft as it was until it is
+reloaded. If the editor opens while such a save is landing, the version check
+above settles it.
+
 ## Not covered
 
 - **Thumbnails** refuse the second save with a reload message and keep no

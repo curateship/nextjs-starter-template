@@ -107,11 +107,38 @@ From top to bottom, in New post's popover, as Tyler condensed it on 2 Dec
    thumbnail's From archive lists pictures only. A
    Short takes no thumbnail, so its video has the row. Why a channel may not
    be able to set its own thumbnail is the Thumbnail label's hint.
+   Above the AI card is **Paid promotion**, always showing
+   ([below](#paid-promotion)).
 5. **The foot, which stays put while the form scrolls** ("The upload button
    should have a sticky footer"): the channel dropdown
    with Add to this project and Manage accounts, and **Upload** (Upload from
    phone for a phone channel). How the channel uploads is Upload's hint. A
    channel that cannot take an upload says why above them.
+
+### Paid promotion
+
+YouTube's question about sponsors, answered from New post since 25 Dec 2026.
+
+- **It starts on** when the picked video's export had a paid ad in it
+  ([ads.md](../ads.md#paid-ads)), with "This video has a paid ad in it." under
+  it. An ad of your own, an export from before Paid, and a video from the media
+  library all leave it off. A Short has the same tick.
+- **Changed by hand, it stays as you left it** until the upload is sent, also
+  when another video is picked. Untouched, it follows the video picked.
+- **If the export could not be asked,** Upload asks once more before sending. A
+  second failure sends nothing.
+- **YouTube's box is ticked or the video is not made public** (Tyler: "Stop
+  before it is public"). The upload then fails with "YouTube's paid promotion box
+  did not show, so the video was not made public." and says a draft may be left
+  in YouTube Studio.
+- **Off, YouTube's box is never looked for,** so a change at YouTube can't break
+  an ordinary upload.
+- **The row** says "Paid promotion" once the video is up.
+
+**Not working yet:** nobody has seen YouTube's box signed in, and YouTube's own
+help pages describe two different ones, so the app does not know its name. Until
+it does, a paid upload is refused before anything is sent
+([how-youtube-is-run.md](how-youtube-is-run.md#the-paid-promotion-box)).
 
 **Opened from a video's Exports card.** Post to YouTube on a draft's Exports
 card ([draft-panel.md](../draft-panel.md)) lands here with

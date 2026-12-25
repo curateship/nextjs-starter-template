@@ -30,6 +30,7 @@ import {
   listVideoMedia,
   retryOwnedMediaPreparation,
 } from "@/server/video/media-list"
+import { inFilmedOrder } from "@/lib/video/media-layout"
 import { createVideo, writeVideoTimeline } from "@/server/video/project-videos"
 import { createOwnedProject } from "@/server/video/projects"
 import {
@@ -631,6 +632,8 @@ describe("the Media panel's order, lengths and repeat uploads (Polish/14)", () =
       "DJI_0006.MP4",
       "screen.mov",
     ])
+    // A drag of several files is put in order in the browser, by the same rule.
+    expect(inFilmedOrder([...filmed.media].reverse()).map((item) => item.id)).toEqual(filmed.media.map((item) => item.id))
     const newest = await listVideoMedia({ userId: user.id, scope: { type: "project", id: project.id }, database })
     expect(newest.media[0].id).toBe(onlyDay.id)
     expect(newest.media.at(-1)?.id).toBe(undated.id)

@@ -23,7 +23,8 @@ A guest sent from Project does not get Ads, the same as Sounds.
 
 - **An ad is a clip with an ad mark** (`ad` on the clip in
   `src/lib/video/timeline-schema.ts`). The mark says which shelf ad it came
-  from, whether the video pauses for it, and whether Place ads put it there.
+  from, whether the video pauses for it, whether somebody pays for it, and
+  whether Place ads put it there.
 - **Ads live on the Ads lane**, which always stays at the top so ads cover the
   video. Nothing else lands on it: a drop aimed at it goes to another lane, and
   a pasted ad comes in as a plain clip. Two ads at the same moment open a
@@ -85,6 +86,8 @@ option that drops down after clicking the ad" and "Put the add text add to the
 - **Add an ad** is the heading's button, on a row of its own under the heading
   until the panel is dragged wider. It opens the + menu above, over the video.
   From 8 to 20 Dec 2026 it was the Your ads card's button.
+- **Paid** is a tick under the placing options: "Somebody pays you for this
+  ad." See [Paid ads](#paid-ads).
 - **Each row** also drags onto the timeline, has a + to lay it at the playhead,
   and a bin to take it off the shelf. Taking it off keeps the file in the
   media library and leaves ads already in videos alone.
@@ -153,6 +156,26 @@ writes about 170 words a minute of read, your voice says it, and it lands on
 the shelf and at the playhead. The price shows on the button and counts toward
 the video's AI spend limit. The shelf keeps the read's script and voice, so a
 language copy can say it again.
+
+## Paid ads
+
+An ad has a **Paid** tick, because YouTube asks on every upload whether
+somebody paid for something in the video. Tyler, 25 Dec 2026: "A Paid tick on
+each ad" (`workspace/tasks/Features/18-claude-key-walk-colour-and-five-more.md`,
+Part 6).
+
+- **On the shelf** it is off to start with, and on for an AI sponsor read. Ads
+  from before the tick start without it (`video_ads.paid`, `drizzle/0326`).
+- **A placed ad carries its own** (`ad.paid` on the clip). Ticking it on the
+  shelf changes the ads already placed from it in the open video, as one undo
+  step, and no other video. An ad taken off the shelf keeps what it had.
+- **The Ad card** on the right shows it and can change it for that one ad. That
+  is the only place for a text ad added at the playhead, which is on no shelf.
+- **An export remembers** whether each of its ads was paid for, because the
+  video may change after (`paid` in `video_render_jobs.ads`). New post on
+  YouTube starts its Paid promotion tick from that
+  ([youtube-module.md](youtube/youtube-module.md#paid-promotion)). An export
+  from before the tick has no answer, so that tick stays off.
 
 ## Sound and length
 

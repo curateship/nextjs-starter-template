@@ -398,4 +398,22 @@ describe.skipIf(!hasFfmpeg)("exports of the editor features", () => {
     expect(loudness(sound, 0.2, 0.8)).toBeLessThan(0.01)
     expect(loudness(sound, 1.05, 1.15)).toBeGreaterThan(0.2)
   }, 60_000)
+
+  // ffmpeg's AAC encoder never finished these as mono sound out of silence (25 Dec 2026).
+  it("finishes a silent film whose only sound is a starter sound, in stereo and as loud on both sides", async () => {
+    for (const stockSound of ["click", "laser"] as const) {
+      const out = await render(dir, stockSound, {
+        aspect: "9:16",
+        tracks: [
+          { id: "sfx", muted: false, clips: [clip({ id: "b", kind: "audio", stockSound, url: `/sounds/${stockSound}.mp3`, startMs: 1_000, durationMs: 200, sourceDurationMs: 200 })] },
+          { id: "under", muted: true, clips: [clip({ id: "g", kind: "video", mediaId: "grey" })] },
+        ],
+      })
+      const raw = ffmpeg(["-i", out, "-f", "f32le", "-"])
+      const both = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4)
+      const side = (at: number) => Math.sqrt(both.filter((_, index) => index % 2 === at).reduce((sum, level) => sum + level * level, 0))
+      expect(side(0)).toBeGreaterThan(1)
+      expect(side(1) / side(0)).toBeCloseTo(1, 1)
+    }
+  }, 60_000)
 })

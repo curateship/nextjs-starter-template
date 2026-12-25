@@ -19,7 +19,7 @@ fades, size, crop and fit, speed and volume.
 
 | Setting | Video | Picture | Sound |
 | --- | --- | --- | --- |
-| Brightness, contrast, saturation, film look | yes | yes | no |
+| Brightness, contrast, saturation, warmth, film look | yes | yes | no |
 | Picture fades in and out | yes | yes | no |
 | Fit or fill, crop spot, Size slider | yes | yes | no |
 | Sound fades in and out | yes | no | yes |
@@ -31,6 +31,10 @@ fades, size, crop and fit, speed and volume.
   same.
 - **Text and shapes** have none of these, so their menu has no Copy look or
   Paste look.
+
+Copy look copies the numbers, not how the picture ends up looking, so a bluer
+file stays bluer. **Match others to this**, under it in the menu, works out each
+file's own numbers ([match-colour.md](match-colour.md)).
 
 ## What never travels
 

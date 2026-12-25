@@ -10,7 +10,8 @@ import { SubtitlesPanel } from "@/components/video-editor/studio-subtitles-panel
 import { SubtitleOverlay, SubtitlesOnPlayerButton } from "@/components/video-editor/subtitle-overlay"
 import { SubtitlesUiContext, useSubtitlesUiValue } from "@/components/video-editor/subtitles-ui"
 import { PlaybackClock } from "@/lib/video/playback-clock"
-import { createEmptyTimeline } from "@/lib/video/timeline-schema"
+import { createEmptyTimeline, type ProjectTimeline } from "@/lib/video/timeline-schema"
+import { newTurnOnCcClip } from "@/lib/video/turn-on-cc"
 import type { Subtitle } from "@/lib/video/subtitles"
 
 /**
@@ -21,7 +22,7 @@ import type { Subtitle } from "@/lib/video/subtitles"
  */
 
 vi.mock("@/lib/api/video/subtitles", () => ({
-  loadSubtitleCheck: async () => ({ charsPerLine: 42, linesPerSubtitle: 2, charsPerSecond: 20 }),
+  loadSubtitleCheck: async () => ({ charsPerLine: 42, linesPerSubtitle: 2, charsPerSecond: 20, secondsAfterOpening: 2 }),
   loadSubtitleExport: async () => ({
     name: "Test video",
     language: null,
@@ -60,8 +61,8 @@ function Ui({ children }: { children: React.ReactNode }) {
   return <SubtitlesUiContext.Provider value={value}>{children}</SubtitlesUiContext.Provider>
 }
 
-async function mount(subtitles: Subtitle[] = [], videoId = "video-1") {
-  const timeline = { ...createEmptyTimeline(), ...(subtitles.length ? { subtitles } : {}) }
+async function mount(subtitles: Subtitle[] = [], videoId = "video-1", tracks?: ProjectTimeline["tracks"]) {
+  const timeline = { ...createEmptyTimeline(), ...(tracks ? { tracks, aspect: "16:9" as const } : {}), ...(subtitles.length ? { subtitles } : {}) }
   const store = createEditorStore(createInitialEditorState(timeline), "Test video")
   const clock = new PlaybackClock()
   clock.setDuration(300_000)
@@ -190,6 +191,44 @@ describe("the Subtitles panel", () => {
     expect(filter.getAttribute("aria-pressed")).toBe("true")
     await act(async () => buttonNamed("All 2").click())
     expect(rows()).toHaveLength(2)
+  })
+
+  it("moves the subtitles that start too soon after the opening, and the Subscribe button, each as one Undo (Features/18 Part 2)", async () => {
+    const at = { trimStartMs: 0 }
+    const { store } = await mount(
+      [
+        { id: "a", startMs: 7_500, endMs: 9_500, text: "Union Square" },
+        { id: "b", startMs: 9_500, endMs: 11_000, text: "The market" },
+        { id: "c", startMs: 30_000, endMs: 31_000, text: "Broadway" },
+      ],
+      "video-1",
+      [
+        { id: "button", muted: false, clips: [{ id: "subscribe", kind: "shape", shape: "subscribe", name: "Subscribe button", startMs: 1_500, durationMs: 4_500, ...at }] },
+        { id: "words", muted: false, clips: [{ ...newTurnOnCcClip("cc"), startMs: 1_500 }] },
+        { id: "footage", muted: false, clips: [{ id: "walk", kind: "video", name: "walk.mp4", mediaId: "m", startMs: 0, durationMs: 60_000, ...at }] },
+      ]
+    )
+    const starts = () => store.getSnapshot().state.subtitles.map((line) => line.startMs)
+    const moveIt = (from: Element | undefined) =>
+      [...(from ?? document).querySelectorAll("button")].find((button) => button.textContent === "Move it")!
+    expect(document.body.textContent).toContain("The Subscribe button comes in at the same time as the Turn on CC text. It should wait 2 seconds.")
+    expect(rows()[0].textContent).toContain("Too soon after the opening.")
+    expect(rows()[1].textContent).not.toContain("Too soon")
+    await act(async () => moveIt(rows()[0]).click())
+    expect(starts()).toEqual([8_500, 10_500, 30_000])
+    expect(buttonNamed("Needs fixing 1")).toBeUndefined()
+
+    // The button moves to 0:03.5 and is gone at 0:08, so the subtitles wait until 0:10.
+    await act(async () => moveIt(undefined).click())
+    expect(document.body.textContent).not.toContain("The Subscribe button comes in")
+    expect(rows()[0].textContent).toContain("Too soon after the opening.")
+    await act(async () => moveIt(rows()[0]).click())
+    expect(starts()).toEqual([10_000, 12_000, 30_000])
+
+    for (const expected of [[8_500, 10_500, 30_000], [8_500, 10_500, 30_000], [7_500, 9_500, 30_000]]) {
+      await act(async () => store.dispatch({ type: "UNDO" }))
+      expect(starts()).toEqual(expected)
+    }
   })
 
   it("deletes the ticked lines at once", async () => {
