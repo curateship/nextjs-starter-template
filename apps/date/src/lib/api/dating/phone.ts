@@ -232,10 +232,10 @@ export function takePicture(phone: string) {
 const watchScreenFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .inputValidator(phoneId)
-  .handler(async ({ data, context }): Promise<{ frame: ScreenFrame | null }> =>
+  .handler(async ({ data, context }): Promise<{ frame: ScreenFrame | null; ageMs: number }> =>
     inWords(async () => {
       await ownPhone(await requestMember(context.user.id), data.phoneId)
-      return { frame: watchScreen(data.phoneId) }
+      return watchScreen(data.phoneId)
     })
   )
 

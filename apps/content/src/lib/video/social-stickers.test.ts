@@ -184,6 +184,15 @@ describe("the Subscribe button's film", () => {
     expect(fresh.toX - fresh.x).toBeCloseTo(0.45)
   })
 
+  it("starts as YouTube's on a wide video only, and a comment as TikTok's on any (Polish/21 Part 8)", () => {
+    const me = { name: "Sam", pictureUrl: null }
+    const start = (kind: "subscribe" | "comment", width: number, height: number) => newSocialSticker(kind, { width, height }, me).socialPlatform
+    expect(start("subscribe", 1920, 1080)).toBe("youtube")
+    expect(start("subscribe", 1080, 1080)).toBe("tiktok")
+    expect(start("subscribe", 1080, 1920)).toBe("tiktok")
+    expect(start("comment", 1920, 1080)).toBe("tiktok")
+  })
+
   it("brings the cursor in, presses, and takes it away", () => {
     expect(subscribeCursor(0, "tiktok")).toBeNull()
     expect(subscribeCursor(SUBSCRIBE_PRESS_MS, "tiktok")?.scale).toBe(0.85)

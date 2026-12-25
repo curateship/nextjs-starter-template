@@ -168,7 +168,16 @@ function TabsHeader({
             <UnderlineTabsTrack>{children}</UnderlineTabsTrack>
           </div>
         ) : (
-          <TabsList className="min-w-0 justify-start">{children}</TabsList>
+          // Too many tabs for the header slide sideways rather than running
+          // under its buttons. The scrolling is on this row alone, never on
+          // every tab list in the panel: the timeframes beside it are one too,
+          // and scrollbars covered the one picked.
+          <ScrollArea className="min-w-0">
+            <div className="flex w-max">
+              <TabsList>{children}</TabsList>
+            </div>
+            <ScrollBar orientation="horizontal" />
+          </ScrollArea>
         )}
       </MiddleTabStyle.Provider>
       {action ? (
@@ -677,13 +686,16 @@ export function ActivityPanel({
   // end. `scrollLeft` is set by hand rather than through `scrollIntoView`,
   // which also scrolls every box above this one.
   React.useEffect(() => {
-    const list = root.current?.querySelector('[data-slot="tabs-list"]')
-    if (!(list instanceof HTMLElement)) return
+    const list = root.current?.querySelector('[role="tablist"]')
+    const row = list?.closest('[data-slot="scroll-area-viewport"]')
+    // With the chart as the only tab, the first list is the timeframes, which
+    // sit in no scrolling row of this panel's.
+    if (!list || !row || !root.current?.contains(row)) return
     const open = list.querySelector('[data-state="active"]')
     if (!(open instanceof HTMLElement)) return
-    const overshoot = open.offsetLeft + open.offsetWidth - list.clientWidth
-    if (overshoot > list.scrollLeft) list.scrollLeft = overshoot
-    else if (open.offsetLeft < list.scrollLeft) list.scrollLeft = open.offsetLeft
+    const overshoot = open.offsetLeft + open.offsetWidth - row.clientWidth
+    if (overshoot > row.scrollLeft) row.scrollLeft = overshoot
+    else if (open.offsetLeft < row.scrollLeft) row.scrollLeft = open.offsetLeft
   }, [tab])
 
   React.useEffect(() => {
@@ -978,9 +990,7 @@ export function ActivityPanel({
         setLanded((count) => count + 1)
         clearHighlight()
       }}
-      // The tab row slides sideways rather than running under Close all on a
-      // phone, where four tabs and their counts are wider than the screen.
-      className="h-full min-h-0 flex-1 gap-0 overflow-hidden bg-card [&_[data-slot=tabs-list]]:overflow-x-auto"
+      className="h-full min-h-0 flex-1 gap-0 overflow-hidden bg-card"
     >
       {/* Out of sight in full screen, without unmounting the chart's tab. */}
       <div className={chart?.only ? "hidden" : "contents"}>

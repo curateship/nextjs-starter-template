@@ -19,6 +19,7 @@ import {
   type EditorClip,
 } from "@/components/video-editor/editor-store"
 import { LengthCounter } from "@/components/video-assets/length-counter"
+import { useClipPatch } from "@/components/video-editor/use-edit-run"
 import { loadSoundEffects } from "@/lib/api/video/sound-effects"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { findStockSound, STOCK_SOUNDS, stockSoundUrl } from "@/lib/video/stock-sounds"
@@ -53,17 +54,15 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
   const guest = useProjectGuest() !== null
   const kind = clip.shape as SocialKind
 
-  function patch(next: Partial<EditorClip>, transient = false) {
-    dispatch({ type: "UPDATE_CLIP", clipId: clip.id, patch: next, transient })
-  }
+  // Typing names its box, so a run of it is one Undo; a pick from a list is one of its own (editor-keys.md).
+  const { patch } = useClipPatch(clip.id)
 
   // New words or a new name change the sticker's height, so the box keeps its
   // width and grows or shrinks to the sticker's new shape.
-  // Typing is one Undo per pause (`transient`); a pick from a list is one Undo.
-  function patchWords(next: Partial<EditorClip>, transient = true) {
+  function patchWords(next: Partial<EditorClip>, run?: string) {
     const [across, down] = aspect.split(":").map(Number)
     const frame = shapeDesignFrame(across / down)
-    patch({ ...next, ...fitSocialBox({ ...clip, ...next }, frame) }, transient)
+    patch({ ...next, ...fitSocialBox({ ...clip, ...next }, frame) }, run)
   }
 
   const hasPlatform = kind === "comment" || kind === "subscribe"
@@ -85,7 +84,7 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
               onValueChange={(value) => {
                 const platform = value as SocialPlatform
                 if (kind === "subscribe") dispatch({ type: "SET_SUBSCRIBE_APP", clipId: clip.id, platform })
-                else patchWords({ socialPlatform: platform }, false)
+                else patchWords({ socialPlatform: platform })
               }}
             >
               <SelectTrigger id="social-platform" className="w-0 min-w-full">
@@ -115,7 +114,7 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
               rows={1}
               maxLength={SOCIAL_TEXT_MAX}
               value={clip.text ?? ""}
-              onChange={(event) => patchWords({ text: event.target.value })}
+              onChange={(event) => patchWords({ text: event.target.value }, "social-text")}
             />
             <LengthCounter length={(clip.text ?? "").length} max={SOCIAL_TEXT_MAX} />
           </div>
@@ -131,7 +130,7 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
                 id="social-link-text"
                 maxLength={LINK_TEXT_MAX}
                 value={clip.text ?? ""}
-                onChange={(event) => patch({ text: event.target.value }, true)}
+                onChange={(event) => patch({ text: event.target.value }, "social-link-text")}
               />
             </div>
             <div className="grid gap-2.5">
@@ -165,7 +164,7 @@ export function SocialStickerCards({ clip }: { clip: EditorClip }) {
               id="social-name"
               maxLength={SOCIAL_NAME_MAX}
               value={clip.socialName ?? ""}
-              onChange={(event) => patchWords({ socialName: event.target.value })}
+              onChange={(event) => patchWords({ socialName: event.target.value }, "social-name")}
             />
           </div>
           {guest ? null : (

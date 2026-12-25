@@ -3,7 +3,7 @@
  * the text and never from what the AI says about it (task "features/12").
  */
 
-import { CHAT_APP_WORDS, CHAT_APPS } from "./options"
+import { CHAT_APP_WORDS, CHAT_APPS, UNDO_SECONDS } from "./options"
 
 /** At most this many short messages in one answer, in a chat app only (part 33). */
 const MOST_BURSTS = 3
@@ -14,6 +14,11 @@ export function burstsOf(text: string, inChatApp: boolean): string[] {
   if (!inChatApp) return words ? [words] : []
   const parts = words.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean)
   return parts.length <= MOST_BURSTS ? parts : [...parts.slice(0, MOST_BURSTS - 1), parts.slice(MOST_BURSTS - 1).join("\n")]
+}
+
+/** Whether a message goes by itself in the ten seconds after Send, and not at a time the member picked. */
+export function goesNow({ sendAt, createdAt }: { sendAt: Date | string | null; createdAt: Date | string }): boolean {
+  return sendAt !== null && new Date(sendAt).getTime() - new Date(createdAt).getTime() <= UNDO_SECONDS * 1_000
 }
 
 /** Every number long enough to be somebody's, as its digits. */

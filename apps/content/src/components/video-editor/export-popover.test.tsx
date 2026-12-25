@@ -286,6 +286,38 @@ describe("the 4K row", () => {
   })
 })
 
+describe("where an export's card sits (Polish/21 Part 4)", () => {
+  const show = (jobs: RenderJobSummary[], isOpen = true) =>
+    act(() =>
+      root!.render(
+        <ExportPopover open={isOpen} onOpenChange={() => undefined} videoId="video" videoName="Video" projectAspect="9:16" projectMs={10_000} frameRate={30} jobs={jobs} onJobsChange={() => undefined} checks={<p>A warning</p>}>
+          <button type="button">Opens it</button>
+        </ExportPopover>
+      )
+    )
+  const order = (...words: string[]) => words.map((each) => document.body.textContent!.indexOf(each))
+  const inOrder = (places: number[]) => places.every((place, i) => place >= 0 && (i === 0 || place > places[i - 1]))
+
+  it("is under the warnings and above the choices while it runs, and stays there when it ends", () => {
+    const running = job("9:16", "running")
+    open([running, job("1:1")], 10_000, { checks: <p>A warning</p> })
+    expect(inOrder(order("A warning", "This export", "What to call it", "The latest in each shape"))).toBe(true)
+    show([{ ...running, status: "ready" }, job("1:1")])
+    expect(inOrder(order("A warning", "This export", "Download the 9:16 file", "What to call it", "Download the 1:1 file"))).toBe(true)
+    // Opened again, a finished one is back under the choices.
+    show([{ ...running, status: "ready" }, job("1:1")], false)
+    show([{ ...running, status: "ready" }, job("1:1")])
+    expect(inOrder(order("What to call it", "Download the 9:16 file"))).toBe(true)
+  })
+
+  it("moves up when it starts while the window is open", () => {
+    open([job("9:16")])
+    expect(inOrder(order("What to call it", "This export"))).toBe(true)
+    show([job("9:16", "queued")])
+    expect(inOrder(order("This export", "What to call it"))).toBe(true)
+  })
+})
+
 describe("an export being made", () => {
   // The time it has run joins the card once the window's clock ticks; the
   // wording of each step is in export-status.test.ts.

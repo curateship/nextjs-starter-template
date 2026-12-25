@@ -303,48 +303,55 @@ function IndicatorDialog({
           <DialogTitle>{module.label}</DialogTitle>
           <DialogDescription>{module.description}</DialogDescription>
         </DialogHeader>
-        <DialogBody>
-          {module.kind === "ema" ? (
-            <EmaSettingsCards
-              draft={draft}
-              onSet={(key, value) =>
-                setDraft((current) => ({ ...current, [key]: value }))
-              }
-            />
-          ) : (
-            <IndicatorSettingsCards
-              module={module}
-              params={draft}
-              context={context}
-              idPrefix={`indicator-dialog-${module.kind}`}
-              onSet={(key, value) =>
-                setDraft((current) => ({ ...current, [key]: value }))
-              }
-            />
-          )}
-        </DialogBody>
-        <DialogFooter>
-          {module.fields.length > 0 ? (
+        <form
+          noValidate
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault()
+            save()
+          }}
+        >
+          <DialogBody>
+            {module.kind === "ema" ? (
+              <EmaSettingsCards
+                draft={draft}
+                onSet={(key, value) =>
+                  setDraft((current) => ({ ...current, [key]: value }))
+                }
+              />
+            ) : (
+              <IndicatorSettingsCards
+                module={module}
+                params={draft}
+                context={context}
+                idPrefix={`indicator-dialog-${module.kind}`}
+                onSet={(key, value) =>
+                  setDraft((current) => ({ ...current, [key]: value }))
+                }
+              />
+            )}
+          </DialogBody>
+          <DialogFooter>
+            {module.fields.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="mr-auto"
+                onClick={() => setDraft(defaultParamsOf(module.kind))}
+              >
+                Reset to defaults
+              </Button>
+            ) : null}
             <Button
               type="button"
-              variant="ghost"
-              className="mr-auto"
-              onClick={() => setDraft(defaultParamsOf(module.kind))}
+              variant="outline"
+              onClick={() => onOpenChange(false)}
             >
-              Reset to defaults
+              Cancel
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
-          <Button type="button" onClick={save}>
-            Save changes
-          </Button>
-        </DialogFooter>
+            <Button type="submit">Save changes</Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   )

@@ -79,7 +79,7 @@ export type PhoneActs = {
  * window, a picture, a new code, the buttons the member showed Date, each with
  * Forget, and Unpair.
  */
-export function PhonePanel({ data, onChanged, onAddApp }: { data: DatingDashboard; onChanged: () => void; onAddApp: () => void }) {
+export function PhonePanel({ data, onChanged, onAddApp, onFillIn }: { data: DatingDashboard; onChanged: () => void; onAddApp: () => void; /** Opens You in the left ⋮, where Looking for is. */ onFillIn: () => void }) {
   const [screen, setScreen] = React.useState<PhoneScreenData | null>(null)
   const [busy, setBusy] = React.useState<string | null>(null)
   const [code, setCode] = React.useState<PhoneActs["code"]>(null)
@@ -234,7 +234,7 @@ export function PhonePanel({ data, onChanged, onAddApp }: { data: DatingDashboar
                     title={withPhone.length > 1 ? `Swiping on ${appName(app.app)}` : "Swiping"}
                     meta={app.running ? "running" : "stopped"}
                   >
-                    <SwipingDetails data={data} app={app} />
+                    <SwipingDetails data={data} app={app} onFillIn={onFillIn} />
                   </PanelCard>
                   <StopsCard app={app.app} named={withPhone.length > 1} stops={screen.stops[app.app] ?? []} />
                 </React.Fragment>
@@ -734,7 +734,7 @@ function BreakLine({ app, walks, paused }: { app: AppOnDashboard; walks: PhoneWa
  * ages were set to, and what the phone is doing there now. The rules
  * themselves live in the Dating settings.
  */
-export function SwipingDetails({ data, app }: { data: DatingDashboard; app: AppOnDashboard }) {
+export function SwipingDetails({ data, app, onFillIn }: { data: DatingDashboard; app: AppOnDashboard; onFillIn: () => void }) {
   const { rules, hour, walks } = app
   const current = walks.current
   const lastFailed = walks.recent.find((walk) => walk.status === "failed")
@@ -750,9 +750,12 @@ export function SwipingDetails({ data, app }: { data: DatingDashboard; app: AppO
             : "Start swiping, at the top of the list of leads, lets the AI read cards and like or pass them, at a person's pace, until Stop or a limit."}
       </p>
       {!app.running && !data.filledIn.lookingFor ? (
-        <p className="text-destructive">
-          {rules.windows.length ? "The schedule can't start swiping" : "Swiping can't start"} while Looking for is empty. It is under You in the ⋮ at the top of the left panel.
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-destructive">{rules.windows.length ? "The schedule can't start swiping" : "Swiping can't start"} while Looking for is empty.</p>
+          <Button type="button" variant="outline" size="sm" onClick={onFillIn}>
+            Fill it in
+          </Button>
+        </div>
       ) : null}
       <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">
         <dt className="text-muted-foreground">Swipes today</dt>

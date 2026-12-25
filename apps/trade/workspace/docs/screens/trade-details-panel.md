@@ -101,7 +101,9 @@ trades under sales card").
   into view.
 - **Earlier trades on the coin.** What they made together, how many out of
   how many made money, a small line of the money added up trade by trade, and
-  the newest fifty. Pressing one opens it in the Journal.
+  the newest fifty. With more than fifty, Show all and the count sit under them
+  ("Show all 73"), and Show fewer folds the list back, as on Buys and sells.
+  Clicking a trade opens it in the Journal.
 
 ### Every sale, not the newest few
 

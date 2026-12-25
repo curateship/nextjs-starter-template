@@ -51,7 +51,7 @@ export function MarketExplorerPage({ opening }: { opening: ExplorerOpening }) {
   useTradePageTitle("Markets")
   const [lastVisit] = React.useState(opening.prefs.lastVisit)
   const now = useExplorerClock()
-  const { prefs, change } = useExplorerPrefs(opening.prefs, true)
+  const { prefs, change, setSearch } = useExplorerPrefs(opening.prefs, true)
   const { venues, accept, retry, retrying, pending } = useExplorerVenues(
     opening,
     prefs.current.exchanges
@@ -104,6 +104,7 @@ export function MarketExplorerPage({ opening }: { opening: ExplorerOpening }) {
           folderNames={folderNames}
           prefs={prefs}
           change={change}
+          setSearch={setSearch}
           opening={opening}
           venues={venues}
           summary={<Badge variant="secondary">{count.toLocaleString()}</Badge>}

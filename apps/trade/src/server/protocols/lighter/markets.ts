@@ -179,6 +179,7 @@ export function toLighterMarketCatalog(input: {
       hip3: false,
       funding: true,
       openInterest: true,
+      marketKinds: false,
     },
     rows,
   }

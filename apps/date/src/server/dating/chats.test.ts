@@ -23,7 +23,7 @@ import { dateMatches, dateMessages, dateProfiles, dateWalks } from "@/server/tin
 import { createOutgoingMessage, messageHash, saveChatList } from "@/server/tinder/store"
 
 import { askAboutMatches, draftReply, readChatNotes, tidyReply, type AiAsk } from "./ai"
-import { clearDeadMatches, deadMatches, deleteFact, dismissDraft, restoreDraft, restoreFact, saveFact, setAiDrafts, setDatePlan, setNotOver } from "./chats"
+import { clearDeadMatches, deadMatches, deleteFact, dismissDraft, restoreDraft, restoreFact, restoreJoke, saveFact, saveJoke, setAiDrafts, setDatePlan, setNotOver } from "./chats"
 import { draftsSentUnchanged } from "./dashboard"
 import { loadMatchDetail } from "./lead-detail"
 import { syncDateEvent, type Fetcher } from "./google-calendar"
@@ -246,6 +246,16 @@ describe("chats and replies", () => {
       expect(drafts()[0].text).toContain("- Works nights")
       await expect(restoreFact(account, matchId, "f2", db, clock)).rejects.toThrow("That fact is gone.")
     })
+
+    it("brings a deleted joke back with Undo (features/13, part 15)", async () => {
+      const matchId = await chat([["in", "hey"]], { jokes: [{ id: "j1", text: "Biscuit rules the flat", edited: false }], notesReadThrough: 1 })
+      const jokes = async () => (await loadMatchDetail(account, matchId, db, clock)).jokes.map((joke) => joke.text)
+      await saveJoke(account, matchId, "j1", "", db, clock)
+      expect(await jokes()).toEqual([])
+      await restoreJoke(account, matchId, "j1", db, clock)
+      expect(await jokes()).toEqual(["Biscuit rules the flat"])
+      await expect(restoreJoke(account, matchId, "j2", db, clock)).rejects.toThrow("That joke is gone.")
+    })
   })
 
   describe("part 3, nudge a quiet chat", () => {
@@ -435,7 +445,11 @@ describe("chats and replies", () => {
       await chat([["in", "hi", 29]], { theirName: "Recent", lastMessageAt: new Date(clock.getTime() - 29 * DAY) })
       await chat([["in", "bye", 40]], { theirName: "Over", lastMessageAt: new Date(clock.getTime() - 40 * DAY), endedAt: clock })
       const never = await chat([], { theirName: "Never", matchedAt: new Date(clock.getTime() - 35 * DAY) })
-      expect((await deadMatches(account, db, clock)).map((match) => match.theirName)).toEqual(["Never", "Old"])
+      // With what the window says beside each name (features/13, part 22).
+      expect(await deadMatches(account, db, clock)).toEqual([
+        { id: never, theirName: "Never", lastAt: new Date(clock.getTime() - 35 * DAY), noMessages: true },
+        { id: old, theirName: "Old", lastAt: new Date(clock.getTime() - 31 * DAY), noMessages: false },
+      ])
       const result = await clearDeadMatches(account, [old, never, uuid()], db, clock)
       expect(result.queued).toEqual([old, never])
       expect(result.skipped).toHaveLength(1)

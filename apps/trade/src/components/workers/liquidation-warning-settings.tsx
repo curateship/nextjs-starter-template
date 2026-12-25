@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Loader2Icon } from "lucide-react"
+import { useRouter } from "@tanstack/react-router"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -10,13 +10,26 @@ import {
   loadLiquidationWarningSettings,
   saveLiquidationWarningSettings,
 } from "@/lib/api/trade/liquidation-warning-settings"
+import { useAutoSave } from "@/lib/hooks/use-auto-save"
 import type { LiquidationWarning } from "@/lib/trade/liquidation-warning"
-import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { showErrorToast } from "@/lib/toast/error-toast"
 
-function optionalNumber(value: string): number | null | undefined {
-  if (value.trim() === "") return null
-  const number = Number(value)
-  return Number.isFinite(number) && number > 0 ? number : undefined
+/** The most each box takes. */
+const MOST = { usd: 1_000_000_000, pct: 100 }
+
+type Box = keyof LiquidationWarning
+
+/** The number typed, null for an empty box (off), undefined when wrong. */
+function readBox(
+  box: Box,
+  { value: text, validity }: HTMLInputElement
+): number | null | undefined {
+  if (validity.badInput) return undefined
+  if (text.trim() === "") return null
+  const number = Number(text)
+  return Number.isFinite(number) && number > 0 && number <= MOST[box]
+    ? number
+    : undefined
 }
 
 export function LiquidationWarningSettings({
@@ -24,74 +37,25 @@ export function LiquidationWarningSettings({
 }: {
   initialValue?: LiquidationWarning
 }) {
-  const mounted = React.useRef(false)
-  const [usd, setUsd] = React.useState(
-    initialValue?.usd === null || initialValue === undefined
-      ? ""
-      : String(initialValue.usd)
-  )
-  const [pct, setPct] = React.useState(
-    initialValue?.pct === null || initialValue === undefined
-      ? ""
-      : String(initialValue.pct)
-  )
-  const [loaded, setLoaded] = React.useState(initialValue !== undefined)
+  const [read, setRead] = React.useState<LiquidationWarning>()
+  const saved = initialValue ?? read
   const [loadFailed, setLoadFailed] = React.useState(false)
-  const [busy, setBusy] = React.useState(false)
-  const usdValue = optionalNumber(usd)
-  const pctValue = optionalNumber(pct)
-  const invalidUsd =
-    usdValue === undefined || (usdValue !== null && usdValue > 1_000_000_000)
-  const invalidPct =
-    pctValue === undefined || (pctValue !== null && pctValue > 100)
 
   const load = React.useCallback(() => {
     void loadLiquidationWarningSettings()
-      .then((warning) => {
-        if (!mounted.current) return
-        setUsd(warning.usd === null ? "" : String(warning.usd))
-        setPct(warning.pct === null ? "" : String(warning.pct))
-        setLoaded(true)
-        setLoadFailed(false)
-      })
+      .then(setRead)
       .catch((error) => {
-        if (!mounted.current) return
         setLoadFailed(true)
         showErrorToast(getLiquidationWarningLoadErrorMessage(error))
       })
   }, [])
 
+  const missing = saved === undefined
   React.useEffect(() => {
-    mounted.current = true
-    if (initialValue === undefined) load()
-    return () => {
-      mounted.current = false
-    }
-  }, [initialValue, load])
+    if (missing) load()
+  }, [missing, load])
 
-  const save = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (invalidUsd || invalidPct) {
-      showErrorToast("Enter positive amounts. Out of 100 cannot be above 100.")
-      return
-    }
-    dismissErrorToast()
-    setBusy(true)
-    try {
-      const warning = await saveLiquidationWarningSettings({
-        usd: usdValue ?? null,
-        pct: pctValue ?? null,
-      })
-      setUsd(warning.usd === null ? "" : String(warning.usd))
-      setPct(warning.pct === null ? "" : String(warning.pct))
-    } catch (error) {
-      showErrorToast(getLiquidationWarningSaveErrorMessage(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (!loaded) {
+  if (saved === undefined) {
     return (
       <div className="flex items-center justify-between gap-3 border-t p-4">
         <p className="text-sm text-muted-foreground">
@@ -116,10 +80,7 @@ export function LiquidationWarningSettings({
   }
 
   return (
-    <form
-      className="grid gap-4 border-t p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
-      onSubmit={(event) => void save(event)}
-    >
+    <div className="grid gap-4 border-t p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
       <div>
         <h3 className="font-medium">Warn before liquidation</h3>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
@@ -128,58 +89,105 @@ export function LiquidationWarningSettings({
           distance. Leave both blank to switch off the account default.
         </p>
       </div>
-      <fieldset
-        className="flex flex-wrap items-end gap-2"
-        disabled={!loaded || busy}
-      >
-        <legend className="sr-only">Liquidation warning distances</legend>
-        <div className="grid gap-1">
-          <Label htmlFor="liquidation-warning-usd">Dollars away</Label>
-          <div className="relative">
-            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
-              $
-            </span>
-            <Input
-              id="liquidation-warning-usd"
-              className="w-32 pl-7"
-              type="number"
-              inputMode="decimal"
-              min={0.01}
-              max={1_000_000_000}
-              step="any"
-              placeholder="Off"
-              value={usd}
-              aria-invalid={invalidUsd}
-              onChange={(event) => setUsd(event.target.value)}
-            />
-          </div>
+      <WarningDistances saved={saved} />
+    </div>
+  )
+}
+
+function WarningDistances({ saved }: { saved: LiquidationWarning }) {
+  const router = useRouter()
+  // What has been typed in each box. One that is missing shows what the
+  // account holds.
+  const [typed, setTyped] = React.useState<Partial<Record<Box, string>>>({})
+  // What the account holds, for the box that is untouched or wrong.
+  const account = React.useRef(saved)
+  React.useEffect(() => {
+    account.current = saved
+  }, [saved])
+  // The draft holds only the boxes typed in, undefined while one is wrong. Both
+  // distances are saved together, so a wrong one goes as the account has it and
+  // never holds up the other.
+  const {
+    value: draft,
+    change,
+    saveNow,
+  } = useAutoSave<Partial<LiquidationWarning>>(
+    {},
+    {
+      save: async ({ usd, pct }) => {
+        const before = account.current
+        const warning = {
+          usd: usd === undefined ? before.usd : usd,
+          pct: pct === undefined ? before.pct : pct,
+        }
+        if (warning.usd === before.usd && warning.pct === before.pct)
+          return false
+        await saveLiquidationWarningSettings(warning)
+        account.current = warning
+        // Settings keeps what this page last read, so coming back must not show
+        // the old distance.
+        void router.invalidate()
+      },
+      describeError: getLiquidationWarningSaveErrorMessage,
+    }
+  )
+
+  const boxProps = (box: Box) => {
+    const finish = (input: HTMLInputElement) => {
+      if (typed[box] === undefined) return
+      if (readBox(box, input) === undefined) {
+        showErrorToast(
+          "Enter positive amounts. Out of 100 cannot be above 100."
+        )
+        return
+      }
+      void saveNow()
+    }
+    return {
+      id: `liquidation-warning-${box}`,
+      type: "number",
+      inputMode: "decimal" as const,
+      min: 0.01,
+      max: MOST[box],
+      step: "any",
+      placeholder: "Off",
+      value: typed[box] ?? String(saved[box] ?? ""),
+      "aria-invalid": (box in draft && draft[box] === undefined) || undefined,
+      onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+        const input = event.target
+        const value = readBox(box, input)
+        setTyped((now) => ({ ...now, [box]: input.value }))
+        change((now) => ({ ...now, [box]: value }))
+      },
+      onBlur: (event: React.FocusEvent<HTMLInputElement>) =>
+        finish(event.currentTarget),
+      onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === "Enter") finish(event.currentTarget)
+      },
+    }
+  }
+
+  return (
+    <fieldset className="flex flex-wrap items-end gap-2">
+      <legend className="sr-only">Liquidation warning distances</legend>
+      <div className="grid gap-1">
+        <Label htmlFor="liquidation-warning-usd">Dollars away</Label>
+        <div className="relative">
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
+            $
+          </span>
+          <Input className="w-32 pl-7" {...boxProps("usd")} />
         </div>
-        <div className="grid gap-1">
-          <Label htmlFor="liquidation-warning-pct">Out of 100 away</Label>
-          <div className="relative">
-            <Input
-              id="liquidation-warning-pct"
-              className="w-36 pr-12"
-              type="number"
-              inputMode="decimal"
-              min={0.01}
-              max={100}
-              step="any"
-              placeholder="Off"
-              value={pct}
-              aria-invalid={invalidPct}
-              onChange={(event) => setPct(event.target.value)}
-            />
-            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
-              /100
-            </span>
-          </div>
+      </div>
+      <div className="grid gap-1">
+        <Label htmlFor="liquidation-warning-pct">Out of 100 away</Label>
+        <div className="relative">
+          <Input className="w-36 pr-12" {...boxProps("pct")} />
+          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
+            /100
+          </span>
         </div>
-        <Button type="submit" disabled={busy}>
-          {busy ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
-          Save
-        </Button>
-      </fieldset>
-    </form>
+      </div>
+    </fieldset>
   )
 }

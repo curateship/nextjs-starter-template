@@ -10,7 +10,7 @@ import {
   setDailyNewVideos,
 } from "@/server/content-app/channel-tracker/new-videos"
 import { wantedNewVideosTick } from "@/server/content-app/channel-tracker/tallies"
-import { contentChannelTallies, contentChannelTallyVideos } from "@/server/content-app/schema"
+import { contentChannelTallies, contentChannelTallyRuns, contentChannelTallyVideos } from "@/server/content-app/schema"
 import { promoProjects } from "@/server/social/schema"
 import { createTestDatabase, insertUser, type TestDatabase } from "@/server/test-support"
 
@@ -67,6 +67,22 @@ describe("a project's new videos in YT Channel Tracker (Misc 10)", () => {
     expect((await listNewVideos(me, null, { q: "", limit: 60 }, db)).videos.map((one) => one.id)).toEqual(["lx"])
     const stranger = (await insertUser(db, { role: "admin" })).id
     await expect(listNewVideos(stranger, "walks", { q: "", limit: 60 }, db)).rejects.toThrow("That project is gone")
+  })
+
+  it("says when each video's channel was read last, and the read before that one", async () => {
+    const run = (tallyId: string, daysAgo: number) =>
+      db.insert(contentChannelTallyRuns).values({ id: `${tallyId}${daysAgo}`, tallyId, ranAt: new Date(AT.getTime() - daysAgo * 86_400_000), totals: {} as never, counted: 1, split: "lists", units: 0 })
+    await tally("a")
+    await tally("b")
+    for (const daysAgo of [7, 0, 2]) await run("a", daysAgo)
+    await run("b", 0)
+    await video("a", "a1", 1)
+    await video("b", "b1", 3)
+    const all = await listNewVideos(me, "walks", { q: "", limit: 60 }, db)
+    expect(all.videos.map((one) => [one.id, one.channel.lastReadAt, one.channel.readBeforeAt])).toEqual([
+      ["a1", "2026-12-24T15:00:00.000Z", "2026-12-22T15:00:00.000Z"],
+      ["b1", "2026-12-24T15:00:00.000Z", null],
+    ])
   })
 
   it("hands out as many as asked for, and says how many there are", async () => {

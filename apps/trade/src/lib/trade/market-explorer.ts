@@ -164,6 +164,18 @@ export function clearExplorerFilters(view: ExplorerView): ExplorerView {
     tradeable,
   }
 }
+
+/** A search is for this visit only, so it never goes into a saved view. */
+export function withoutSearch(prefs: ExplorerPrefs): ExplorerPrefs {
+  return {
+    ...prefs,
+    current: { ...prefs.current, search: "" },
+    views: prefs.views.map((one) => ({
+      ...one,
+      view: { ...one.view, search: "" },
+    })),
+  }
+}
 export const explorerPrefsSchema = z
   .object({
     discoverySound: z.boolean().default(false),

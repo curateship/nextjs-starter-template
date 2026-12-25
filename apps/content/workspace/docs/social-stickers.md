@@ -16,7 +16,9 @@ carousel has none (Tyler, 4 Nov 2026: "Video only").
   a heart. YouTube's is dark, with "@sam · 1 day ago", a thumbs up and Reply.
   The words wrap to at most five lines and end in "…" past that.
 - **Subscribe button.** YouTube's red Subscribe with the bell, TikTok's Follow
-  or Instagram's blue Follow, and nothing else: no name, picture or bar
+  or Instagram's blue Follow. A new one starts as YouTube's on a video wider
+  than it is tall, with its ding, and as TikTok's on a tall or square one
+  (`startingPlatform` in `src/lib/video/social-stickers.ts`). There is nothing else: no name, picture or bar
   behind it (Tyler, 24 Dec 2026: "remove the channel avatar and name"). It
   lands at 45% of the frame's shorter side. A sticker laid before then still
   holds its name and picture, which are not drawn. It plays a short film: a cursor comes in at 0.4 seconds, presses the button at 1.1 seconds,
@@ -28,8 +30,17 @@ carousel has none (Tyler, 4 Nov 2026: "Video only").
   3 seconds on the timeline to play it all. A Click sound lands on a lane of
   its own at the 1.1-second press. The sticker and the click are put down as
   one Undo step. The click is a sound clip of its own, so it can be moved or
-  deleted, and it does not follow the sticker if the sticker is moved.
-- **The bell's ding.** Picking YouTube in "Which app's button" lays a soft ding
+  deleted.
+- **Its sounds go with it** (25 Dec 2026; until then they stayed behind). Move
+  the sticker and its click and ding move too; delete it and they go, with
+  the lanes that leaves empty. One Undo puts everything back. A sound you
+  moved by hand stays where you put it, and so does one on a locked lane: only
+  a sound within 10 ms of its press follows (`soundsOnTheirPress` in
+  `src/lib/video/press-sounds.ts`). A sound with another clip in its way lands
+  beside it, as any moved clip does. Subtitles and marks never follow these
+  sounds.
+- **The bell's ding.** A sticker that starts as YouTube's, or picking YouTube in
+  "Which app's button", lays a soft ding
   at the bell's press (Tyler, 24 Dec 2026: "the bell should sounds like a bell
   sound"). It is the first 0.8 seconds of the Chime starter sound at 20%
   volume, faded out, because the starter sound called Ding was "too
@@ -39,7 +50,7 @@ carousel has none (Tyler, 4 Nov 2026: "Video only").
   sticker of 2.2 seconds or less gets no ding, because it is gone before the
   mouse reaches the bell. The ding carries the sticker's id (`pressFor`) and
   `bellPress`, so the Click sound picker leaves it alone. Like the click, it
-  can be moved, changed or deleted by hand, and it does not follow the sticker.
+  can be moved, changed or deleted by hand.
 - **Choosing the click sound.** The Subscribe sticker's settings have a Click
   sound picker (Tyler, 4 Nov 2026: "I want to choose a sound in the
   archive"): No sound, any of the 30 starter sounds, or one of your own from
@@ -50,7 +61,7 @@ carousel has none (Tyler, 4 Nov 2026: "Video only").
   starter sounds only. Copying the sticker together with its click and
   pasting gives the pasted sticker the pasted click. A click copied, pasted,
   duplicated or split on its own is an ordinary sound, linked to no sticker,
-  and deleting the sticker leaves its click on the timeline.
+  so it stays when the sticker is moved or deleted.
 - **Link in bio.** A white pill with a link symbol and editable words, at most
   24 letters, and an arrow pointing down or up.
 

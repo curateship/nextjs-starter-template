@@ -240,7 +240,7 @@ export default function WorkersSettings() {
               <CardTitle>{title}</CardTitle>
             </CardHeader>
             <CardContent className="p-4">
-              <LoadingRow label={`Loading ${title.toLowerCase()}`} />
+              <LoadingRow label={`Reading ${title.toLowerCase()}`} />
             </CardContent>
           </Card>
         ))}
@@ -385,51 +385,50 @@ export default function WorkersSettings() {
         </CardHeader>
 
         <CardContent className="px-0">
-          <div className="p-4">
-            <h3 className="font-medium">Real money</h3>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-              Off refuses every real order. Practice and testnet always work.
-              Only ever on in one place at a time.
-            </p>
+          <div className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+            <div>
+              <h3 id="real-money-title" className="font-medium">
+                Real money
+              </h3>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                Off refuses every real order. Practice and testnet always work.
+                Only ever on in one place at a time.
+              </p>
+            </div>
+            {data.realMoney.masterAllowed ? (
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="real-money"
+                  aria-labelledby="real-money-title"
+                  checked={data.realMoney.enabled}
+                  disabled={busy}
+                  onCheckedChange={(on) =>
+                    on
+                      ? askSwitch({ kind: "real-money-on" })
+                      : void flipRealMoney(false)
+                  }
+                />
+                <span
+                  className={cn(
+                    "text-sm font-medium",
+                    data.realMoney.enabled
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {data.realMoney.enabled ? "On" : "Off"}
+                </span>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                The server has locked real money off.
+              </p>
+            )}
           </div>
           <LiquidationWarningSettings
             initialValue={bootstrap?.liquidationWarning}
           />
         </CardContent>
-
-        <CardFooter className="justify-between p-4">
-          {data.realMoney.masterAllowed ? (
-            <SwitchRow
-              id="real-money"
-              label="Real money"
-              checked={data.realMoney.enabled}
-              disabled={busy}
-              onChange={(on) =>
-                on
-                  ? askSwitch({ kind: "real-money-on" })
-                  : void flipRealMoney(false)
-              }
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              The server has locked real money off.
-            </p>
-          )}
-          <span
-            className={cn(
-              "text-sm font-medium",
-              data.realMoney.masterAllowed && data.realMoney.enabled
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-muted-foreground"
-            )}
-          >
-            {!data.realMoney.masterAllowed
-              ? "Locked off"
-              : data.realMoney.enabled
-                ? "On"
-                : "Off"}
-          </span>
-        </CardFooter>
       </Card>
 
       <Card className="gap-0 py-0">
@@ -589,7 +588,12 @@ function Line({ label, value }: { label: string; value: string }) {
 function PriceFeeds({ value }: { value: string }) {
   const feeds = value.split(" · ").map((feed) => {
     const [name, ...rest] = feed.split(": ")
-    return { name, detail: rest.join(": ") || "Not reported" }
+    // With no feed reported yet, the whole figure is these two words.
+    return {
+      name,
+      detail:
+        rest.join(": ") || (name === "Not reported" ? "" : "Not reported"),
+    }
   })
 
   return (
@@ -614,9 +618,11 @@ function PriceFeeds({ value }: { value: string }) {
                 aria-hidden="true"
               />
               <span>{feed.name}</span>
-              <span className="font-normal text-muted-foreground">
-                {feed.detail}
-              </span>
+              {feed.detail ? (
+                <span className="font-normal text-muted-foreground">
+                  {feed.detail}
+                </span>
+              ) : null}
             </Badge>
           )
         })}

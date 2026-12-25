@@ -7,4 +7,5 @@ Screen window, in the dashboard's phone panel, shows the phone's live screen fro
 - **A click is a tap** at that spot on the phone. Back and Home press the phone's own buttons.
 - **Taps are refused while a walk is working the phone**, so a hand never pulls the screen out from under it.
 - **Behind sign-in.** Every ask checks the phone is the member's own.
+- **A picture older than ten seconds** fades and says how old it is, until the next one comes. The phone sends its screen again also when nothing on it changed, so an old picture means it stopped. The age is counted by the server, so a slow connection to the browser never sets it off. When the server has no picture, as after a restart, the browser goes on counting from the last age it was given.
 - **No picture after ten seconds** says why there may be none: the phone is away or asleep, or the app is not running.

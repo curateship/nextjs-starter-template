@@ -165,24 +165,25 @@ function OrderEditForm({
   const badStop = bracketTyped(stopPct, slPx)
   const wouldHold = { szi: long ? sz : -sz, entryPx: order.px }
   const brackets = !order.reduceOnly
+  // Said under the box as it is typed, and again if it is saved like that.
+  const targetProblem = !badTarget
+    ? null
+    : targetUnit === "price"
+      ? `Exit price has to be ${long ? "above" : "below"} the order at ${formatPrice(order.px)}. Leave the box empty for no exit.`
+      : "Exit is how far the price moves your way, in percent. Leave the box empty for no exit."
+  const stopProblem = badStop
+    ? "Stop loss is how far the price moves against you, in percent. Leave the box empty for no stop loss."
+    : null
 
   const save = async () => {
+    if (busy) return
     if (badSize) {
       showErrorToast("Type how many coins this order is for.")
       return
     }
-    if (badTarget) {
-      showErrorToast(
-        targetUnit === "price"
-          ? `Exit price has to be ${long ? "above" : "below"} the order at ${formatPrice(order.px)}. Leave the box empty for no exit.`
-          : "Exit is how far the price moves your way, in percent. Leave the box empty for no exit."
-      )
-      return
-    }
-    if (badStop) {
-      showErrorToast(
-        "Stop loss is how far the price moves against you, in percent. Leave the box empty for no stop loss."
-      )
+    const problem = targetProblem ?? stopProblem
+    if (problem) {
+      showErrorToast(problem)
       return
     }
     const saved = await onSave(order.walletId, order.id, {
@@ -195,7 +196,14 @@ function OrderEditForm({
   }
 
   return (
-    <div className="grid gap-4 p-3">
+    <form
+      noValidate
+      className="grid gap-4 p-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void save()
+      }}
+    >
       <p className="text-xs leading-5 text-muted-foreground">
         {long ? "Long" : "Short"} {symbol} waits at {formatPrice(order.px)} on{" "}
         {leverage}× leverage. Drag the order line to change its price.
@@ -266,6 +274,7 @@ function OrderEditForm({
                       : setTargetPct(event.target.value)
                   }
                   aria-invalid={badTarget}
+                  aria-describedby="order-target-note"
                 />
                 <Select
                   value={targetUnit}
@@ -286,10 +295,13 @@ function OrderEditForm({
                   </SelectContent>
                 </Select>
               </div>
-              <p className="text-xs text-muted-foreground tabular-nums">
+              <p
+                id="order-target-note"
+                className="text-xs text-muted-foreground tabular-nums"
+              >
                 {tpPx
                   ? `${formatPrice(tpPx)} · ${formatSignedUsd(projectedProfit(wouldHold, tpPx))}`
-                  : "No exit set."}
+                  : (targetProblem ?? "No exit set.")}
               </p>
             </div>
 
@@ -308,11 +320,15 @@ function OrderEditForm({
                 disabled={busy}
                 onChange={(event) => setStopPct(event.target.value)}
                 aria-invalid={badStop}
+                aria-describedby="order-stop-note"
               />
-              <p className="text-xs text-muted-foreground tabular-nums">
+              <p
+                id="order-stop-note"
+                className="text-xs text-muted-foreground tabular-nums"
+              >
                 {slPx
                   ? `${formatPrice(slPx)} · ${formatSignedUsd(projectedProfit(wouldHold, slPx))}`
-                  : "No stop set."}
+                  : (stopProblem ?? "No stop set.")}
               </p>
             </div>
           </div>
@@ -320,15 +336,10 @@ function OrderEditForm({
       ) : null}
 
       <div className="-mx-3 border-t" />
-      <Button
-        type="button"
-        className="w-full"
-        disabled={busy}
-        onClick={() => void save()}
-      >
+      <Button type="submit" className="w-full" disabled={busy}>
         {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
         Save changes
       </Button>
-    </div>
+    </form>
   )
 }

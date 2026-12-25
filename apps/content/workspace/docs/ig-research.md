@@ -262,7 +262,10 @@ accounts.
   of the day with the reason, the bell rings once ("Instagram reading account
   stopped:"), and the read is refused.
 - **200 posts a day** to begin with, from 20 to 2,000 in the same section. Each
-  read counts the posts it put in front of the account. At the number it reads
+  read counts the posts it put in front of the account. The three numbers in the
+  section save 0.7 seconds after typing stops, or at once when you leave the
+  page (`useSavedNumber`); one Content refuses goes back to the last saved.
+  At the number it reads
   nothing more until midnight UTC.
 - **Instagram asking it to wait** stops it for the day; nothing it read then is
   kept, and the read is tried again 15 minutes later on another reading account.

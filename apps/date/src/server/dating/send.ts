@@ -6,7 +6,7 @@ import { appName, CHAT_APP_WORDS, isChatApp, noPhoneWords, REACTION_ON_ITS_WAY, 
 import { awaitsOutcome } from "@/lib/dating/send-gate"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import { keepPicture } from "@/server/phone/pictures"
+import { keepPicture, pictureBytes } from "@/server/phone/pictures"
 import { checkWalkAllowed, queueWalk } from "@/server/tinder/jobs"
 import { phoneClock, recentMessagesLeft } from "@/server/tinder/limits"
 import { dateChats, dateMatches, dateMessages } from "@/server/tinder/schema"
@@ -233,16 +233,19 @@ async function waitingOf(member: DatingMember, which: { batchId: string; matchId
   return rows.map((row) => row.message)
 }
 
+/** What one lead's message held, back for the box. `photo` is there only when it had one: as base64, or null when it could not be read. */
+export type TakenBack = { matchId: string; text: string; photo?: string | null }
+
 /**
  * Undo in the ten seconds, or Cancel on one that waits for its time: the
- * message is taken away, its draft is the lead's again, and the words go back
- * in the box. A draft that came back waits for the member's Send, also with
- * automate on. One already handed to the phone is not touched.
+ * message is taken away, its draft is the lead's again, and the words and the
+ * photo go back in the box. A draft that came back waits for the member's Send,
+ * also with automate on. One already handed to the phone is not touched.
  */
-export async function takeBackWaiting(member: DatingMember, which: { batchId: string; matchId?: string }, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<Array<{ matchId: string; text: string }>> {
+export async function takeBackWaiting(member: DatingMember, which: { batchId: string; matchId?: string }, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<TakenBack[]> {
   const waiting = await waitingOf(member, which, db)
   if (!waiting.length) throw new Error("It is already on its way to the phone.")
-  const texts: Array<{ matchId: string; text: string }> = []
+  const texts: TakenBack[] = []
   const back = await db.transaction(async (tx) => {
     const gone = await tx
       .delete(dateMessages)
@@ -259,7 +262,13 @@ export async function takeBackWaiting(member: DatingMember, which: { batchId: st
     }
     return back
   })
-  // A photo of the member's that was never sent is not kept.
+  for (const { photoId, matchId } of back) {
+    if (!photoId) continue
+    const jpeg = await pictureBytes(member.userId, photoId, db).catch(() => null)
+    const answer = texts.find((text) => text.matchId === matchId)
+    if (answer) answer.photo = jpeg?.toString("base64") ?? null
+  }
+  // It is in the box again, so a photo of the member's that was never sent is not kept here.
   await deleteUnusedPictures(back.flatMap((message) => message.photoId ?? []), db)
   return texts
 }

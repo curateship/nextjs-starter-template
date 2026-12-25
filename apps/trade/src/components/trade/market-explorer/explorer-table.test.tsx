@@ -25,6 +25,10 @@ beforeEach(() => {
       disconnect() {}
     }
   )
+  vi.stubGlobal("matchMedia", () => ({
+    addEventListener() {},
+    removeEventListener() {},
+  }))
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
@@ -430,4 +434,57 @@ it("omits quiet badges on stock and forex rows because stillness does not establ
     )
     expect(rows[0].quiet).toBe(category === "crypto")
   }
+})
+
+it("draws the price straight after the market on a phone and leaves the saved order alone", async () => {
+  const headings = () =>
+    [...host.querySelectorAll("thead th")]
+      .map((cell) => cell.textContent)
+      .slice(1, -1)
+  const view = {
+    ...DEFAULT_EXPLORER_VIEW,
+    columns: ["pace", "price", "volume24hUsd"] as ExplorerView["columns"],
+  }
+  await draw([row(1)], { view })
+  expect(headings()).toEqual([
+    "Exchange",
+    "Market",
+    "Pace",
+    "Price",
+    "24h volume",
+  ])
+
+  vi.stubGlobal("innerWidth", 390)
+  await draw([row(1)], { view: { ...view } })
+  expect(headings()).toEqual([
+    "Exchange",
+    "Market",
+    "Price",
+    "Pace",
+    "24h volume",
+  ])
+  expect(view.columns).toEqual(["pace", "price", "volume24hUsd"])
+
+  await draw([row(1)], { view: { ...view, columns: ["pace", "volume24hUsd"] } })
+  expect(headings()).not.toContain("Price")
+})
+
+it("puts no kind beside a market whose exchange gives none", async () => {
+  const from = (index: number, marketKinds?: false): ExplorerRow => ({
+    ...row(index),
+    category: "other",
+    venue: {
+      ...row(index).venue,
+      catalog: {
+        picker: { marketKinds },
+      } as unknown as ExplorerRow["venue"]["catalog"],
+    },
+  })
+  await draw([from(1), from(2, false)])
+  const market = (name: string) =>
+    [...host.querySelectorAll("tbody a")]
+      .find((link) => link.textContent === name)!
+      .closest("td")!.textContent
+  expect(market("COIN1")).toBe("COIN1other")
+  expect(market("COIN2")).toBe("COIN2")
 })

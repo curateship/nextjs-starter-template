@@ -1,14 +1,19 @@
 import * as React from "react"
-import { ArrowDownIcon, Loader2Icon, RefreshCwIcon } from "lucide-react"
+import { ArrowDownIcon, BanIcon, Loader2Icon, RefreshCwIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
 import { addressWords } from "@/lib/dating/chat-address"
+import { datingErrorMessage } from "@/lib/dating/errors"
 import { asksHowItWent } from "@/lib/dating/leads"
+import { photoOfMessage } from "@/lib/dating/photo-to-send"
+import type { Unsent } from "@/lib/dating/unsent-words"
 import { appName, isChatApp, WALK_WORDS, type ChatApp } from "@/lib/dating/options"
 import { focusRing } from "@/lib/layout/focus-ring"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
+import { BlockDialog } from "./block-dialog"
 import { OutcomeForm } from "./chat-cards"
 import { Notice } from "./chat-notice"
 import type { LeadActions } from "./lead-panel"
@@ -48,8 +53,8 @@ export function LeadChat({
   others: OtherLead[]
   busy: string | null
   actions: Omit<LeadActions, "undoSend"> & MessageActions
-  /** The words of a message that did not go, back in the reply box. */
-  onPutBack: (words: string) => void
+  /** A message that did not go, back in this chat's reply box. */
+  onPutBack: (back: Unsent) => void
   /** The message a search found, which the chat opens at. */
   jumpTo?: string | null
 }) {
@@ -114,6 +119,17 @@ export function LeadChat({
     </p>
   )
 
+  /** A photo brings the line that was sent with it. */
+  const putBack = async (message: Message) => {
+    if (!message.photoId) return onPutBack({ text: message.text, photo: null })
+    const together = messages.filter((each) => each.batchId !== null && each.batchId === message.batchId && each.status === "failed" && each.kind === "text")
+    const photo = await photoOfMessage(message.photoId).catch((error: unknown) => {
+      showErrorToast(datingErrorMessage(error))
+      return null
+    })
+    onPutBack({ text: together.map((each) => each.text).join("\n\n"), photo })
+  }
+
   const timeOf = (message: Message) => new Date(message.status === "later" && message.sendAt ? message.sendAt : (message.sentAt ?? message.createdAt))
   let day = ""
   const rows: React.ReactNode[] = chat.id === null ? [] : moves.map(movedLine)
@@ -144,7 +160,7 @@ export function LeadChat({
         marked={message.id === jumpTo}
         actions={actions}
         onOpenPhoto={(id) => actions.openPicture({ id, title: message.direction === "out" ? "A photo you sent" : `${match.theirName}'s photos`, set: messages.flatMap((each) => (each.photoId ? [each.photoId] : [])) })}
-        onPutBack={onPutBack}
+        onPutBack={() => void putBack(message)}
       />
     )
   })
@@ -197,7 +213,7 @@ export function LeadChat({
           ]}
         />
       ) : null}
-      <ScamCheck match={match} chat={chat} onOpenPicture={actions.openPicture} />
+      <ScamCheck match={match} chat={chat} busy={busy} actions={actions} />
       <LeadQuestions match={match} strangers={strangers} others={others} busy={busy} actions={actions} />
       {match.pending.length ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -246,9 +262,11 @@ function ChatEnd({ match, chat }: { match: MatchDetail; chat: ChatView }) {
  * What does not fit after the move (part 16 of "features/12"): a number from
  * another country than their card, or another name in the chat app. Their photo
  * there sits beside their card's, for the member to judge; the AI never
- * compares faces. It warns, and stops nothing.
+ * compares faces. It warns, and stops nothing. It's them closes it, until the
+ * app shows somebody else (part 6 of "features/13").
  */
-function ScamCheck({ match, chat, onOpenPicture }: { match: MatchDetail; chat: ChatView; onOpenPicture: LeadActions["openPicture"] }) {
+function ScamCheck({ match, chat, busy, actions }: { match: MatchDetail; chat: ChatView; busy: string | null; actions: Pick<LeadActions, "openPicture" | "itsThem" | "block"> }) {
+  const [blocking, setBlocking] = React.useState(false)
   if (!match.moveWarnings.length || !isChatApp(chat.app) || !chat.open) return null
   const card = match.profile?.photoIds.length ? match.profile.photoIds : match.photoId ? [match.photoId] : []
   const photos = [...(chat.shownPhotoId ? [chat.shownPhotoId] : []), ...card.slice(0, 3)]
@@ -269,7 +287,7 @@ function ScamCheck({ match, chat, onOpenPicture }: { match: MatchDetail; chat: C
                 key={`${id}:${index}`}
                 type="button"
                 className={cn("grid gap-0.5 rounded-md text-left text-xs text-muted-foreground", focusRing)}
-                onClick={() => onOpenPicture({ id, title: index === 0 ? `Their photo on ${appName(app)}` : `${match.theirName}'s card`, set: photos })}
+                onClick={() => actions.openPicture({ id, title: index === 0 ? `Their photo on ${appName(app)}` : `${match.theirName}'s card`, set: photos })}
               >
                 <DatingPicture pictureId={id} alt="" className="h-20 w-16 rounded-md border" />
                 {index === 0 ? appName(app) : "Card"}
@@ -283,7 +301,17 @@ function ScamCheck({ match, chat, onOpenPicture }: { match: MatchDetail; chat: C
           )}
         </>
       ) : null}
-      <p className="text-xs text-muted-foreground">The AI goes on writing. Block on {appName(app)} is in this lead's ⋮.</p>
+      <p className="text-xs text-muted-foreground">The AI goes on writing until you block them.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={busy === "its-them"} onClick={actions.itsThem}>
+          {busy === "its-them" ? <Loader2Icon className="animate-spin" /> : null}
+          It's them
+        </Button>
+        <Button type="button" variant="destructive" size="sm" onClick={() => setBlocking(true)}>
+          <BanIcon /> Block on {appName(app)}
+        </Button>
+      </div>
+      <BlockDialog name={match.theirName} app={app} sample={match.sample} open={blocking} loading={busy === "block"} onClose={() => setBlocking(false)} onBlock={() => actions.block(app)} />
     </div>
   )
 }

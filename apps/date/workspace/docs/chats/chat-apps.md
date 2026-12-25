@@ -41,14 +41,14 @@ The left ⋮, **Rules**, has a **Chat apps** tab beside Tinder and Facebook Dati
 
 **Test it** sends one message, "Date test 2026-12-24 19:05:12", to your own chat in that app and reads it back. The row then says "Tested 24 Dec".
 
-- **Until it has passed**, the app writes to nobody: Move to, Add a lead and a yes with a number all wait for it. Move to has the same button.
+- **Until it has passed**, the app writes to nobody: Move to, Add a lead and a yes with a number all wait for it. Move to and Add a lead have the same button.
 - **It goes to your own number or username**, the one to give unless you type another for the test.
 - **After the app updates**, a check that its message box and menu are still there runs before it writes again (`../tinder/stop-screens-and-limits.md`).
 - **A button that went missing** can't be clicked on a picture in the Phone panel, as Tinder's can, because no picture of a chat app is kept. The dashboard names it, and its new label goes in `src/server/chat-apps/screen-words.ts`.
 
 ## Move to
 
-In the lead's ⋮ and on a right-click of its row. It lists the chat apps you set up, in your order, and asks for a number or username when Date has none. It works before a yes and at any score, because it is your own choice.
+In the lead's ⋮ and on a right-click of its row. It lists the chat apps you set up, in your order, and asks for a number or username when Date has none. It works before a yes and at any score, because it is your own choice. A chat that is not used now, or on an app where they can't be reached, has the button in place of the reply box; one you blocked or that was unmatched does not. A number with no country, or a username that can't be one, is named under its field when you leave it.
 
 - **The AI drafts the first message there**, "Hey, it's Tyler from Tinder", with something you talked about. It always waits for your Send, because the number could be wrong. After it, the chat follows that app's automate switch.
 - **The lead keeps its status**, Chatting or Date set. Its row and header name both apps.
@@ -83,7 +83,7 @@ In the lead's ⋮ and on a right-click of its row. It lists the chat apps you se
 
 A message from a number nobody saved leaves the phone only while a lead is expected there: you, or the AI, gave them that app's number in the last 14 days, and they have not written there yet.
 
-- **The Chat tab asks** "Is this Noor from Tinder?", with the sender's name and first message, the likeliest lead first: **Yes, it's Noor**, another lead from the list, or **Not a lead**.
+- **The Chat tab asks** "Is this Noor from Tinder?", with the sender's name and first message, the likeliest lead first: **Yes, it's Noor**, another lead from the list, or **Not a lead**, which asks first.
 - **It never joins by itself.** Not a lead deletes the words and leaves a mark, so Date does not ask about that sender again. A question nobody answers goes after 14 days.
 - **An app that shows only a name** needs the number typed before Yes.
 
@@ -95,14 +95,14 @@ Date tries the next app in your order that is set up and tested, with text last.
 
 ## Checks after the move
 
-- **A box on the Chat tab** warns when their number's country is not where their card says they live, or when the app shows another name. It warns and stops nothing.
+- **A box on the Chat tab** warns when their number's country is not where their card says they live, or when the app shows another name. It warns and stops nothing. **It's them** closes it for good for what it showed. Another number opens it again, and so does a name or picture Date had not read yet. Date reads their picture there once, so one they change later is not noticed. **Block on WhatsApp** beside it asks first.
 - **Their photo in the app** sits beside their card's photos for you to compare. The AI never compares faces. Date only says when it is the same picture.
 - **Money, crypto and links** are a scam flag in every chat app, and do stop the AI.
 - **Block on WhatsApp**, in red in the lead's ⋮ and beside a scam flag, after a confirm. From the click nothing more goes to them there: what waited says "You clicked Block on WhatsApp, so it was not sent", and **AI drafts replies here** is switched off for that lead, also when the block fails. The lead is Over once the phone has blocked them. Date can't unblock.
 
 ## Add a lead
 
-In the ⋮ of the Leads list's header, for somebody you met elsewhere: a name, an app, a number or username, and a line about them that only the AI reads. There is no card, no score and no dating app. The AI drafts there as for any lead, and Compare apps and the cost of a match leave them out.
+In the ⋮ of the Leads list's header, for somebody you met elsewhere: a name, an app, a number or username, and a line about them that only the AI reads. An app that was never tested can be tested right there. There is no card, no score and no dating app. The AI drafts there as for any lead, and Compare apps and the cost of a match leave them out.
 
 ## Hearing a message at once
 
@@ -127,8 +127,8 @@ One rule for every automatic send, in every app: `automaticGate` in `src/lib/dat
 
 ## Sending
 
-- **Ten seconds to change your mind.** After Send a line says "Sending to Noor in 8" with **Undo**, which puts the words back in the box. The next lead opens at once. The server keeps the ten seconds, so closing the browser tab loses nothing. Send drafts has one Undo for the lot.
-- **Send later**, the clock beside Send: In an hour, This evening, Tomorrow morning, or a day and time. The message waits in the chat with **Send now** and **Cancel**. If they write first it is held, and Needs says "Send it anyway?". One whose chat is over by then, unmatched, blocked or on a dating app you deleted, says it was not sent.
+- **Ten seconds to change your mind.** After Send a line says "Sending to Noor in 8" with **Undo**, which puts the words and the photo back in the box, joined to anything typed there since. The next lead opens at once, and each Send keeps a line of its own until its ten seconds are up. The server keeps the ten seconds, so closing the browser tab loses nothing. Send drafts has one Undo for the lot.
+- **Send later**, the clock beside Send: In an hour, This evening, Tomorrow morning, or a day and time. The day is filled in with the next one the time can be, and a line says what that is for them, "That is Fri 9:00 AM for Noor.", and that it is a guess when it comes from their card or number. With their clock unknown there is no line. The message waits in the chat with **Send now** and **Cancel**, which gives back its words and its photo. If they write first it is held, and Needs says "Send it anyway?". One whose chat is over by then, unmatched, blocked or on a dating app you deleted, says it was not sent.
 - **Before typing, the phone looks for a newer message**, on Tinder and Facebook Dating too. If they wrote, nothing is typed. The AI's draft is dropped and written again. Your own words are kept as not sent, with **Put it back in the box**, so you read theirs first.
 - **Take it back**, on a message of ours, after a confirm. The phone deletes it for both. Texts do not have it.
 - **A photo**, with the picture button in the reply box, chat apps only. The phone shares it into the chat and deletes its own copy a few minutes later. Only you send photos, never the AI.
@@ -158,7 +158,7 @@ In red at the foot of the lead's ⋮. The confirm says what goes: photos, number
 - **A lead's chat in a chat app is a row of `date_chats`.** `date_messages.chat_id` says which chat a message is in. Empty is the dating app's own, so every message from before stays as it was. `date_matches.draft_chat_id` is the chat the draft answers.
 - **Order, unread and reading are per chat.** Drafts, facts, the date, the star and the status are the lead's. The newest message of a lead is worked out from times.
 - **A new sender** waiting for your answer is a row of `date_strangers`, and a forgotten person's mark a row of `date_forgotten`.
-- **Migrations**: `drizzle/0171_date_chats.sql` and `drizzle/0172_date_chat_apps.sql`.
+- **Migrations**: `drizzle/0171_date_chats.sql`, `drizzle/0172_date_chat_apps.sql`, and `drizzle/0173_date_its_them.sql` for what It's them answered.
 
 ## Where it lives
 
@@ -166,4 +166,4 @@ In red at the foot of the lead's ⋮. The confirm says what goes: photos, number
 - **When it may go**: `src/lib/dating/send-gate.ts`, fed by `src/server/dating/gate.ts`. Sending: `src/server/dating/send.ts`.
 - **On the phone**: `src/server/chat-apps/walks.ts`, with each app's words and links in `screen-words.ts` beside it and `src/lib/dating/chat-address.ts`. What the phone tells: `src/server/dating/phone-side.ts`.
 - **On screen**: `chat-apps-tab.tsx`, `move-dialog.tsx`, `lead-questions.tsx`, `lead-chat.tsx`, `lead-menu.tsx`, `draft-box.tsx` and `reply-box.tsx` in `src/components/dating/`.
-- **Tests**: `src/server/dating/chat-apps.test.ts`, `src/server/dating/what-the-ai-starts.test.ts`, `src/lib/dating/send-gate.test.ts`, `src/server/chat-apps/walks.test.ts` and `src/components/dating/chat-apps.test.tsx`.
+- **Tests**: `src/server/dating/chat-apps.test.ts`, `src/server/dating/what-the-ai-starts.test.ts`, `src/lib/dating/send-gate.test.ts`, `src/server/chat-apps/walks.test.ts`, and `chat-apps.test.tsx`, `twenty-six-fixes.test.tsx` and `dating-workspace.test.tsx` in `src/components/dating/`.

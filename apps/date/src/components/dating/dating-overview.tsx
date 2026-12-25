@@ -1,6 +1,6 @@
 import { Fragment } from "react"
 import type * as React from "react"
-import { Loader2Icon } from "lucide-react"
+import { ClockIcon, Loader2Icon } from "lucide-react"
 
 import { WidgetCard } from "@/components/shared/widgets/widget-card"
 import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
@@ -19,7 +19,7 @@ import { hourWords } from "@/lib/dating/phone-clock"
 import { cn } from "@/lib/utils"
 
 import { AppPicker } from "./apps"
-import { dollars } from "./words"
+import { dollars, phoneReadWords } from "./words"
 
 /**
  * The Dating dashboard's Overview (part 5 of task
@@ -128,6 +128,16 @@ function Today({
       <div className="flex flex-wrap gap-2">
         <ReadButton data={data} label="Profiles" hint="Read the profile on the phone's screen now, without swiping" busy={busy === "read-card"} onRead={onReadCard} />
         <ReadButton data={data} label="Chats" hint="Read the app's chat list on the phone now" busy={busy === "read-matches"} onRead={onReadChats} />
+      </div>
+      <div className="grid gap-1 text-xs text-muted-foreground empty:hidden" aria-live="polite">
+        {data.reads.map((read) =>
+          read.kind === "read-card" || read.kind === "read-matches" ? (
+            <p key={`${read.kind}:${read.app}`} className="flex items-center gap-1.5">
+              {read.running ? <Loader2Icon className="size-3 shrink-0 animate-spin" /> : <ClockIcon className="size-3 shrink-0" />}
+              {read.kind === "read-card" ? "Profiles" : "Chats"} on {appName(read.app)}: {phoneReadWords(read).toLowerCase()}
+            </p>
+          ) : null
+        )}
       </div>
     </>
   )

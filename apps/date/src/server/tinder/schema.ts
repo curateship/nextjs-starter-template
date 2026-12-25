@@ -18,6 +18,7 @@ import type {
   WalkKind,
   WalkStatus,
 } from "@/lib/dating/options"
+import type { ShownThere } from "@/lib/dating/move-check"
 import { dateAccounts } from "@/server/dating/schema"
 import { datePhones } from "@/server/phone/schema"
 import { customShellUsers, customShellWorkspaces } from "@/server/schema"
@@ -446,6 +447,8 @@ export const dateChats = pgTable(
     shownPhotoId: varchar("shown_photo_id", { length: 36 }),
     /** That picture is the same one as a photo of their card (`looksSame`). Null while there is nothing to hold it against. */
     shownPhotoSame: boolean("shown_photo_same"),
+    /** What was shown when the member said "It's them" (0173). A different number, name or picture warns again. */
+    itsThem: jsonb("its_them").$type<ShownThere>(),
     blockedAt: timestamp("blocked_at", { withTimezone: true }),
     /** The member answered on their own phone, so the AI writes nothing here until then. */
     aiQuietUntil: timestamp("ai_quiet_until", { withTimezone: true }),

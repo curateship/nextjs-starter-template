@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useRouter } from "@tanstack/react-router"
+import { Link, useRouter } from "@tanstack/react-router"
 import {
   Loader2Icon,
   PlayIcon,
@@ -18,6 +18,10 @@ import {
 } from "@/components/shared/sortable-table-header"
 import { useShellRuntime } from "@/components/shell/shell-layout"
 import { PnlAmount } from "@/components/trade/pnl-amount"
+import {
+  EmptyTableWords,
+  ScreenWideTable,
+} from "@/components/trade/screen-wide-table"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -183,178 +187,190 @@ export function FollowingPage({ rows }: { rows: FollowingRow[] }) {
 
   return (
     <>
-      <DashboardTable
-        title="Following"
-        count={rows.length}
-        busy={busy === "bulk"}
-        selectedCount={selection.selected.size}
-        onClearSelection={selection.clear}
-        controls={
-          selection.selected.size ? (
-            <DashboardToolbarButton
-              type="button"
-              variant="outline"
-              disabled={busy === "bulk"}
-              onClick={() => void unfollowSelected()}
-            >
-              <UserMinusIcon className="size-4" />
-              Unfollow ({selection.selected.size})
-            </DashboardToolbarButton>
-          ) : null
-        }
-        header={
-          <SortableTableHeader
-            columns={COLUMNS}
-            sort={sort}
-            direction={direction}
-            onSort={toggleSort}
-            leading={
-              <SelectAllTableHead
-                noun="traders"
-                checked={selection.selectAllState(visibleIds)}
-                onCheckedChange={() => selection.toggleVisible(visibleIds)}
-              />
-            }
-            trailing={<TableHead column="meta">Actions</TableHead>}
-          />
-        }
-        isEmpty={rows.length === 0}
-        emptyText="You follow nobody yet. Find a trader on the Traders page, then click Follow or Copy on their profile."
-        emptyColSpan={6}
-        footer={footer}
-      >
-        {visible.map((row) => (
-          <TableRow key={row.handle}>
-            <TableCell column="select">
-              <Checkbox
-                checked={selection.selected.has(row.handle)}
-                onCheckedChange={() => selection.toggle(row.handle)}
-                aria-label={`Select @${row.handle}`}
-              />
-            </TableCell>
-            <TableCell column="main">
-              <a
-                href={`/t/${row.handle}`}
-                className="flex max-w-72 items-center gap-2 hover:underline"
+      <ScreenWideTable>
+        <DashboardTable
+          title="Following"
+          count={rows.length}
+          busy={busy === "bulk"}
+          selectedCount={selection.selected.size}
+          onClearSelection={selection.clear}
+          controls={
+            selection.selected.size ? (
+              <DashboardToolbarButton
+                type="button"
+                variant="outline"
+                disabled={busy === "bulk"}
+                onClick={() => void unfollowSelected()}
               >
-                <Avatar size="sm">
-                  {row.picture ? <AvatarImage src={row.picture} alt="" /> : null}
-                  <AvatarFallback>
-                    {row.displayName.slice(0, 1).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="truncate text-sm font-medium">
-                  {row.displayName}{" "}
-                  <span className="font-normal text-muted-foreground">
-                    @{row.handle}
-                  </span>
-                </span>
-              </a>
-            </TableCell>
-            <TableCell column="meta">
-              {row.made30d === null ? (
-                <span className="text-muted-foreground">Not public</span>
-              ) : (
-                <PnlAmount
-                  className={cn("tabular-nums", moneyTone(Math.round(row.made30d)))}
+                <UserMinusIcon className="size-4" />
+                Unfollow ({selection.selected.size})
+              </DashboardToolbarButton>
+            ) : null
+          }
+          header={
+            <SortableTableHeader
+              columns={COLUMNS}
+              sort={sort}
+              direction={direction}
+              onSort={toggleSort}
+              leading={
+                <SelectAllTableHead
+                  noun="traders"
+                  checked={selection.selectAllState(visibleIds)}
+                  onCheckedChange={() => selection.toggleVisible(visibleIds)}
+                />
+              }
+              trailing={<TableHead column="meta">Actions</TableHead>}
+            />
+          }
+          isEmpty={rows.length === 0}
+          emptyText={
+            <EmptyTableWords>
+              <p>
+                You follow nobody yet. Find a trader on the Traders page, then
+                click Follow or Copy on their profile.
+              </p>
+              <Button variant="outline" asChild>
+                <Link to="/traders">Open traders</Link>
+              </Button>
+            </EmptyTableWords>
+          }
+          emptyColSpan={6}
+          footer={footer}
+        >
+          {visible.map((row) => (
+            <TableRow key={row.handle}>
+              <TableCell column="select">
+                <Checkbox
+                  checked={selection.selected.has(row.handle)}
+                  onCheckedChange={() => selection.toggle(row.handle)}
+                  aria-label={`Select @${row.handle}`}
+                />
+              </TableCell>
+              <TableCell column="main">
+                <a
+                  href={`/t/${row.handle}`}
+                  className="flex max-w-72 items-center gap-2 hover:underline"
                 >
-                  {signedWholeUsd(row.made30d)}
-                </PnlAmount>
-              )}
-            </TableCell>
-            <TableCell column="meta">
-              {row.copy ? (
-                <>
-                  <Badge
-                    variant={row.copy.status === "active" ? "outline" : "destructive"}
-                  >
-                    {row.copy.status === "active" ? "Copying" : "Paused"}
-                  </Badge>
-                  <span className="mt-1 block max-w-64 truncate text-xs text-muted-foreground">
-                    {formatWholeUsd(row.copy.settings.dollarsPerTrade)} a trade
-                    from {row.copy.traderVenue} into {row.copy.walletLabel}
-                    {row.copy.walletKind === "paper" ? " (practice)" : ""}
-                  </span>
-                  {row.copy.pausedWords ? (
-                    <span
-                      className="mt-1 block max-w-64 text-xs text-muted-foreground"
-                      title={row.copy.pausedWords}
-                    >
-                      {row.copy.pausedWords}
+                  <Avatar size="sm">
+                    {row.picture ? <AvatarImage src={row.picture} alt="" /> : null}
+                    <AvatarFallback>
+                      {row.displayName.slice(0, 1).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="truncate text-sm font-medium">
+                    {row.displayName}{" "}
+                    <span className="font-normal text-muted-foreground">
+                      @{row.handle}
                     </span>
-                  ) : null}
-                </>
-              ) : (
-                <span className="text-muted-foreground">Following only</span>
-              )}
-            </TableCell>
-            <TableCell column="meta" className="hidden md:table-cell">
-              {row.copy ? (
-                <PnlAmount
-                  className={cn(
-                    "tabular-nums",
-                    moneyTone(Math.round(row.copy.madeUsd))
-                  )}
-                >
-                  {signedWholeUsd(row.copy.madeUsd)}
-                </PnlAmount>
-              ) : (
-                <span className="text-muted-foreground">-</span>
-              )}
-            </TableCell>
-            <TableCell column="actions">
-              <div className="flex items-center justify-end gap-1">
-                {busy === row.handle ? (
-                  <Loader2Icon
-                    className="size-4 animate-spin"
-                    aria-label="Working"
-                  />
-                ) : null}
-                {row.copy?.status === "paused" ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={busy !== null}
-                    onClick={() => void resume(row)}
+                  </span>
+                </a>
+              </TableCell>
+              <TableCell column="meta">
+                {row.made30d === null ? (
+                  <span className="text-muted-foreground">Not public</span>
+                ) : (
+                  <PnlAmount
+                    className={cn("tabular-nums", moneyTone(Math.round(row.made30d)))}
                   >
-                    <PlayIcon className="size-4" />
-                    Resume
-                  </Button>
-                ) : null}
+                    {signedWholeUsd(row.made30d)}
+                  </PnlAmount>
+                )}
+              </TableCell>
+              <TableCell column="meta">
                 {row.copy ? (
+                  <>
+                    <Badge
+                      variant={row.copy.status === "active" ? "outline" : "destructive"}
+                    >
+                      {row.copy.status === "active" ? "Copying" : "Paused"}
+                    </Badge>
+                    <span className="mt-1 block max-w-64 truncate text-xs text-muted-foreground">
+                      {formatWholeUsd(row.copy.settings.dollarsPerTrade)} a trade
+                      from {row.copy.traderVenue} into {row.copy.walletLabel}
+                      {row.copy.walletKind === "paper" ? " (practice)" : ""}
+                    </span>
+                    {row.copy.pausedWords ? (
+                      <span
+                        className="mt-1 block max-w-64 text-xs text-muted-foreground"
+                        title={row.copy.pausedWords}
+                      >
+                        {row.copy.pausedWords}
+                      </span>
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">Following only</span>
+                )}
+              </TableCell>
+              <TableCell column="meta" className="hidden md:table-cell">
+                {row.copy ? (
+                  <PnlAmount
+                    className={cn(
+                      "tabular-nums",
+                      moneyTone(Math.round(row.copy.madeUsd))
+                    )}
+                  >
+                    {signedWholeUsd(row.copy.madeUsd)}
+                  </PnlAmount>
+                ) : (
+                  <span className="text-muted-foreground">-</span>
+                )}
+              </TableCell>
+              <TableCell column="actions">
+                <div className="flex items-center justify-end gap-1">
+                  {busy === row.handle ? (
+                    <Loader2Icon
+                      className="size-4 animate-spin"
+                      aria-label="Working"
+                    />
+                  ) : null}
+                  {row.copy?.status === "paused" ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy !== null}
+                      onClick={() => void resume(row)}
+                    >
+                      <PlayIcon className="size-4" />
+                      Resume
+                    </Button>
+                  ) : null}
+                  {row.copy ? (
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
+                      disabled={busy !== null}
+                      aria-label={`Copy settings for @${row.handle}`}
+                      onClick={() => void openSettings(row)}
+                    >
+                      <SettingsIcon className="size-4" />
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     size="icon-sm"
                     variant="ghost"
                     disabled={busy !== null}
-                    aria-label={`Copy settings for @${row.handle}`}
-                    onClick={() => void openSettings(row)}
+                    aria-label={
+                      row.copy
+                        ? `Stop copying @${row.handle}`
+                        : `Unfollow @${row.handle}`
+                    }
+                    onClick={() =>
+                      row.copy ? setStopping(row) : void unfollow(row)
+                    }
                   >
-                    <SettingsIcon className="size-4" />
+                    <Trash2Icon className="size-4" />
                   </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="ghost"
-                  disabled={busy !== null}
-                  aria-label={
-                    row.copy
-                      ? `Stop copying @${row.handle}`
-                      : `Unfollow @${row.handle}`
-                  }
-                  onClick={() =>
-                    row.copy ? setStopping(row) : void unfollow(row)
-                  }
-                >
-                  <Trash2Icon className="size-4" />
-                </Button>
-              </div>
-            </TableCell>
-          </TableRow>
-        ))}
-      </DashboardTable>
+                </div>
+              </TableCell>
+            </TableRow>
+          ))}
+        </DashboardTable>
+      </ScreenWideTable>
 
       <StopCopyDialog
         row={stopping}

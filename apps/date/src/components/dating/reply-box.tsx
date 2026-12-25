@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ImagePlusIcon, Loader2Icon, MessageSquareIcon, PencilIcon, SendIcon, SparklesIcon, Undo2Icon, XIcon } from "lucide-react"
+import { ImagePlusIcon, Loader2Icon, MessageSquareIcon, MessageSquareShareIcon, PencilIcon, SendIcon, SparklesIcon, Undo2Icon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -11,7 +11,7 @@ import { datingErrorMessage } from "@/lib/dating/errors"
 import { appName, type DraftTone } from "@/lib/dating/options"
 import { photoToSend, type PhotoToSend } from "@/lib/dating/photo-to-send"
 import { awaitsOutcome, outcomeWords } from "@/lib/dating/send-gate"
-import { forgetSent, keepUnsent, readUnsent } from "@/lib/dating/unsent-words"
+import { forgetSent, keepUnsent, keepUnsentPhoto, readUnsent, readUnsentPhoto, type Unsent } from "@/lib/dating/unsent-words"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -21,6 +21,7 @@ import { DraftBox } from "./draft-box"
 import { KeyMark } from "./key-mark"
 import { LaterMenu } from "./later-menu"
 import type { ChatView } from "./lead-chat"
+import { canMove } from "./move-dialog"
 import { SAMPLE_LINE, whenWords } from "./words"
 
 /** What goes with the words: a time for Send later, their English, and a photo as base64. */
@@ -44,14 +45,18 @@ export type ReplyActions = {
   tidy: (text: string) => Promise<{ text: string; english: string } | null>
   setAiDrafts: (on: boolean) => void
   saveNote: (note: string) => Promise<boolean>
+  /** Opens Move to. */
+  moveTo: () => void
   /** The left ⋮ at Rules, where automate is switched. */
   openRules: () => void
 }
 
-/** What the chat above the box can ask of it. */
+/** What the panel around the box can ask of it. */
 export type ReplyBoxHandle = {
-  /** Words into the box, ready to change or send. What it held comes back with Undo. */
-  putIn: (words: string) => void
+  matchId: string
+  chatId: string | null
+  /** A message back in the box, ready to change or send. What it held comes back with Undo. */
+  putIn: (back: Unsent) => void
 }
 
 /** Why the AI writes nothing here, when it does not. The member can still write and send. */
@@ -65,15 +70,30 @@ function quietWords(match: MatchDetail): string | null {
   return null
 }
 
-/** Why nothing can be sent in a chat, or null while it is open. */
-function closedWords(match: MatchDetail, chat: ChatView): string | null {
+/** Why nothing can be sent in a chat, and what Move to does about it, or null while the chat is open. */
+function closedWords(match: MatchDetail, chat: ChatView): { words: string; moveTo?: string } | null {
   if (chat.open) return null
   const name = match.theirName
   const onApp = appName(chat.app)
-  if (chat.id === null) return match.unmatchedBy === "them" ? `${name} unmatched you: the chat is gone from the app. Nothing can be sent.` : `You unmatched ${name}, so nothing can be sent.`
-  if (chat.blocked) return `You blocked ${name} on ${onApp}, so nothing can be sent.`
-  if (chat.unreachable) return `Nothing can be sent on ${onApp}. Move to, in this lead's ⋮, takes another number or another app.`
-  return `This chat is not used now. Move to, in this lead's ⋮, opens it again.`
+  if (chat.id === null) return { words: match.unmatchedBy === "them" ? `${name} unmatched you: the chat is gone from the app. Nothing can be sent.` : `You unmatched ${name}, so nothing can be sent.` }
+  if (chat.blocked) return { words: `You blocked ${name} on ${onApp}, so nothing can be sent.` }
+  if (chat.unreachable) return { words: `Nothing can be sent on ${onApp}.`, moveTo: "Move to takes another number or another app." }
+  return { words: "This chat is not used now.", moveTo: "Move to opens it again." }
+}
+
+/** At a closed chat's foot: why nothing can be sent, with Move to where it helps. The "Can't reach" card above has the same button, so it never shows twice. */
+function ClosedChat({ match, words, moveTo, onMoveTo }: { match: MatchDetail; words: string; moveTo?: string; onMoveTo: () => void }) {
+  const offered = moveTo && canMove(match) && !match.unreachableOn.length
+  return (
+    <div className="grid justify-items-start gap-2 border-t p-4 text-sm text-muted-foreground">
+      <p>{offered ? `${words} ${moveTo}` : words}</p>
+      {offered ? (
+        <Button type="button" variant="outline" size="sm" onClick={onMoveTo}>
+          <MessageSquareShareIcon /> Move to
+        </Button>
+      ) : null}
+    </div>
+  )
 }
 
 /**
@@ -87,8 +107,8 @@ function closedWords(match: MatchDetail, chat: ChatView): string | null {
  *   answers. A lead's other chat says where the draft is.
  * - **Your box**, "Write your own reply", three lines tall to start (Tyler,
  *   20 Oct 2026: "the chat field needs to be 3 row"). It keeps what is typed
- *   while drafts come and go, and each chat's own words while others are open
- *   (`unsent-words.ts`), until they are sent or cleared. With
+ *   while drafts come and go, and each chat's own words and photo while others
+ *   are open (`unsent-words.ts`), until they are sent or cleared. With
  *   Draft (three new drafts), Tidy (your words in your voice, and in their
  *   language with the English under it), Note (the note to the AI about this
  *   lead), Photo in a chat app, the clock for Send later, and Send, which says
@@ -97,8 +117,8 @@ function closedWords(match: MatchDetail, chat: ChatView): string | null {
  * - **Undo the draft**, beside Dismiss or where the draft was, brings back the
  *   one the last Dismiss, Draft or tone took away, until they write again or
  *   another lead is opened. It then waits for Send, automate or not.
- * - **Undo** in the box brings back what the box held before the last Tidy or Use this,
- *   or before an unsent message was put back, the newest of them, so words typed are never lost to a click.
+ * - **Undo** in the box, beside Tidy, brings back what the box held before the last Tidy or Use this,
+ *   or before an unsent message was put back, the newest of them, so nothing typed or picked is lost to a click.
  * - **AI drafts replies here**, the lead's own switch, and how many drafts are
  *   ready.
  */
@@ -130,9 +150,10 @@ export function ReplyBox({
   // The English of the words in the box, while they are the ones it is of.
   const [english, setEnglish] = React.useState<{ of: string; words: string } | null>(null)
   const inEnglish = english && english.of === text ? english.words : ""
-  const [photo, setPhoto] = React.useState<PhotoToSend | null>(null)
-  // The box's words from before the last Tidy, Use this or message put back, for Undo.
-  const [undo, setUndo] = React.useState<{ text: string; label: string } | null>(null)
+  const [photo, setPhoto] = React.useState<PhotoToSend | null>(() => readUnsentPhoto(match.id, chat.id))
+  React.useEffect(() => keepUnsentPhoto(match.id, chat.id, photo), [match.id, chat.id, photo])
+  // What the box held before the last Tidy, Use this or message put back, for Undo. A photo is named only when another one took its place.
+  const [undo, setUndo] = React.useState<{ text: string; photo?: PhotoToSend | null; label: string } | null>(null)
   // A draft went by a click here, so Undo is offered. Another lead's box starts without it.
   const [draftWent, setDraftWent] = React.useState(false)
   const watchDraft = (work: Promise<boolean>) => void work.then((went) => went && setDraftWent(true))
@@ -155,15 +176,18 @@ export function ReplyBox({
   const quiet = quietWords(match)
   const canUndoDraft = draftWent && match.canUndoDraft
 
-  const putIn = (words: string, itsEnglish = "") => {
-    // Words already in the box come back with Undo; an empty box has nothing to bring back.
-    setUndo(text.trim() && text !== words ? { text, label: "Undo" } : null)
+  const putIn = (back: Unsent, itsEnglish = "") => {
+    // A photo that went alone has no words, so the ones in the box stay.
+    const words = back.text || text
+    // What was in the box comes back with Undo; an empty box has nothing to bring back.
+    setUndo((text.trim() && text !== words) || (photo && back.photo) ? { text, label: "Undo", ...(back.photo ? { photo } : {}) } : null)
     setText(words)
-    setEnglish(itsEnglish ? { of: words, words: itsEnglish } : null)
+    if (back.photo) setPhoto(back.photo)
+    if (itsEnglish) setEnglish({ of: words, words: itsEnglish })
     // Ready for Cmd+Enter, or for a change first.
     box.current?.focus()
   }
-  React.useImperativeHandle(ref, () => ({ putIn }))
+  React.useImperativeHandle(ref, () => ({ matchId: match.id, chatId: chat.id, putIn }))
 
   /** With nothing typed, Send and Tidy put the cursor in the box and ask nothing. */
   const nothingTyped = () => {
@@ -177,9 +201,9 @@ export function ReplyBox({
     void actions.send(text, { at: goesAt, english: inEnglish, photo: photo?.base64 ?? null }).then((ok) => {
       if (!ok) return
       // Send may have gone on to the next lead, and this box with it, so the kept words go by themselves.
-      forgetSent(match.id, chat.id, text)
+      forgetSent(match.id, chat.id, { text, photo })
       setText((now) => (now === text ? "" : now))
-      setPhoto(null)
+      setPhoto((now) => (now === photo ? null : now))
       setUndo(null)
     })
   }
@@ -192,7 +216,7 @@ export function ReplyBox({
   ) : null
 
   const closed = closedWords(match, chat)
-  if (closed) return <p className="border-t p-4 text-sm text-muted-foreground">{closed}</p>
+  if (closed) return <ClosedChat match={match} {...closed} onMoveTo={actions.moveTo} />
 
   // Read where the box is drawn, in the browser: a chat only opens there.
   const sendKeys = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘↵" : "Ctrl ↵"
@@ -213,7 +237,7 @@ export function ReplyBox({
           undo={undoDraft}
           actions={actions}
           onNext={() => setShown((at + 1) % drafts.length)}
-          onUse={putIn}
+          onUse={(words, itsEnglish) => putIn({ text: words, photo: null }, itsEnglish)}
           onWork={watchDraft}
         />
       ) : draftElsewhere ? (
@@ -284,6 +308,30 @@ export function ReplyBox({
               <TooltipContent>Three new drafts to pick from. Automate only ever sends the first.</TooltipContent>
             </Tooltip>
           )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy === "tidy"}
+                onClick={() => {
+                  if (nothingTyped()) return
+                  const mine = text
+                  void actions.tidy(mine).then((tidied) => {
+                    if (tidied === null) return
+                    setUndo({ text: mine, label: "Undo tidy" })
+                    setText(tidied.text)
+                    setEnglish(tidied.english ? { of: tidied.text, words: tidied.english } : null)
+                  })
+                }}
+              >
+                {busy === "tidy" ? <Loader2Icon className="animate-spin" /> : <PencilIcon />}
+                Tidy
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Puts your own words in your voice and their language, keeping what you meant. You see it before Send.</TooltipContent>
+          </Tooltip>
           {undo ? (
             <Button
               type="button"
@@ -291,37 +339,13 @@ export function ReplyBox({
               size="sm"
               onClick={() => {
                 setText(undo.text)
+                if (undo.photo !== undefined) setPhoto(undo.photo)
                 setUndo(null)
               }}
             >
               <Undo2Icon /> {undo.label}
             </Button>
-          ) : (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy === "tidy"}
-                  onClick={() => {
-                    if (nothingTyped()) return
-                    const mine = text
-                    void actions.tidy(mine).then((tidied) => {
-                      if (tidied === null) return
-                      setUndo({ text: mine, label: "Undo tidy" })
-                      setText(tidied.text)
-                      setEnglish(tidied.english ? { of: tidied.text, words: tidied.english } : null)
-                    })
-                  }}
-                >
-                  {busy === "tidy" ? <Loader2Icon className="animate-spin" /> : <PencilIcon />}
-                  Tidy
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Puts your own words in your voice and their language, keeping what you meant. You see it before Send.</TooltipContent>
-            </Tooltip>
-          )}
+          ) : null}
           <Button type="button" variant="ghost" size="sm" aria-pressed={noteOpen} onClick={() => setNoteOpen(!noteOpen)}>
             <MessageSquareIcon />
             Note
@@ -350,7 +374,7 @@ export function ReplyBox({
             </>
           ) : null}
           <span className="ml-auto flex items-center gap-1">
-            <LaterMenu busy={busy === "send"} onOpen={() => Boolean(photo) || !nothingTyped()} onPick={send} />
+            <LaterMenu name={match.theirName} zone={match.zone} busy={busy === "send"} onOpen={() => Boolean(photo) || !nothingTyped()} onPick={send} />
             <Button type="submit" disabled={busy === "send"} aria-label={chat.app === "text" ? "Send as a text" : `Send on ${appName(chat.app)}`} aria-keyshortcuts="Meta+Enter Control+Enter">
               {busy === "send" ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
               {/* The app and the keys are left out where the button would be wider than the panel at its narrowest. */}

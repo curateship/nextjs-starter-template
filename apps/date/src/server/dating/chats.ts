@@ -80,6 +80,14 @@ export async function saveJoke(member: DatingMember, matchId: string, jokeId: st
   await db.update(dateMatches).set({ jokes, updatedAt: now }).where(eq(dateMatches.id, match.id))
 }
 
+/** Undo on a deleted joke: the same words come back, and the AI may bring it up again. */
+export async function restoreJoke(member: DatingMember, matchId: string, jokeId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const match = await ownMatch(member, matchId, db)
+  if (!match.jokes.some((joke) => joke.id === jokeId)) throw new Error("That joke is gone.")
+  const jokes = match.jokes.map((joke) => (joke.id === jokeId ? { ...joke, deleted: false } : joke))
+  await db.update(dateMatches).set({ jokes, updatedAt: now }).where(eq(dateMatches.id, match.id))
+}
+
 /** Their time zone, picked by the member over what the chat, the card and the number say (part 26). Empty goes back to those. */
 export async function setTheirZone(member: DatingMember, matchId: string, zone: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
   if (zone && !isZone(zone)) throw new Error("That is not a time zone.")
@@ -199,7 +207,8 @@ export async function setDatePlan(
     .where(eq(dateMatches.id, match.id))
 }
 
-export type DeadMatch = { id: string; theirName: string; photoId: string | null; lastAt: Date }
+/** `lastAt` is the newest message, or with `noMessages` the day they matched. */
+export type DeadMatch = { id: string; theirName: string; lastAt: Date; noMessages: boolean }
 
 /**
  * Matches with no message from either side in 30 days, oldest first: still
@@ -209,7 +218,7 @@ export type DeadMatch = { id: string; theirName: string; photoId: string | null;
 export async function deadMatches(member: DatingMember, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<DeadMatch[]> {
   const before = new Date(now.getTime() - DEAD_AFTER_MS)
   const rows = await db
-    .select({ id: dateMatches.id, theirName: dateMatches.theirName, photoId: dateMatches.photoId, lastMessageAt: dateMatches.lastMessageAt, matchedAt: dateMatches.matchedAt })
+    .select({ id: dateMatches.id, theirName: dateMatches.theirName, lastMessageAt: dateMatches.lastMessageAt, matchedAt: dateMatches.matchedAt })
     .from(dateMatches)
     // The unmatch is the dating app's own, so a lead with none is left out.
     .innerJoin(dateAccounts, and(eq(dateAccounts.id, dateMatches.accountId), inArray(dateAccounts.app, [...DATING_APPS])))
@@ -227,7 +236,7 @@ export async function deadMatches(member: DatingMember, db: CustomShellDb = defa
       )
     )
   return rows
-    .map((row) => ({ id: row.id, theirName: row.theirName, photoId: row.photoId, lastAt: row.lastMessageAt ?? row.matchedAt }))
+    .map((row) => ({ id: row.id, theirName: row.theirName, lastAt: row.lastMessageAt ?? row.matchedAt, noMessages: row.lastMessageAt === null }))
     .sort((a, b) => a.lastAt.getTime() - b.lastAt.getTime())
 }
 

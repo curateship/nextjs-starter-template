@@ -118,6 +118,11 @@ export function plainUsername(text: string): string | null {
   return /^[A-Za-z0-9._]{2,40}$/.test(name) ? name : null
 }
 
+/** The member's own number in a chat app: the one they give out there, or the one they test with. Another number written their way, "416 555 0134", takes its country from it. */
+export function ownNumberOf({ giveAddress, testAddress }: { giveAddress: string; testAddress: string }): string {
+  return giveAddress.startsWith("+") ? giveAddress : testAddress
+}
+
 /** What a chat app opens a chat with, checked: a whole number or a username. Throws what is wrong, in words. */
 export function checkedAddress(app: ChatApp, text: string, ownNumber = ""): string {
   const { name, by } = CHAT_APP_WORDS[app]

@@ -85,9 +85,9 @@ The + on a row is one edit, so one press of Undo takes it all back off.
   model or the settings, so a voiceover laid from here has no recipe to make
   it again from. One read fresh in the Read a script with AI window has one
   (`regenerate-a-scene.md`).
-- **A full project says no.** A project holds 50 tracks at most, and a save
+- **A full video says no.** A video holds 50 tracks at most, and a save
   refuses more. A voiceover needs two new tracks (one if it has no captions),
-  so at 49 tracks the press shows "This project already has 50 tracks, the
+  so at 49 tracks the press shows "This video already has 50 tracks, the
   most it can hold" and changes nothing. A fresh voiceover or translation that
   hits the limit after it was read says the same, and adds that it is saved
   in the Voices panel, because it was already paid for.
