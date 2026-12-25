@@ -313,11 +313,20 @@ tally's tabs are. Only YT Channel Tracker has them.
 - **The list** is every video of the project's saved channels, newest first,
   long videos, Shorts and streams together, as a grid or a list. Each one says
   its channel. The sample's made-up videos and a channel not saved yet are left
-  out. It shows 60, and Load more adds 60 up to 1,200. Search is by title.
+  out. It shows 60, and Load more adds 60 up to 1,200. Search is by title, and
+  one that finds nothing has Clear search under it.
 - **One click** shows a video on the right, with its player, its numbers, Open
   on YouTube and Open tally. The first one opens by itself.
 - **A video read without a key** may only have a rough date ("About Mar 2021"),
   and is placed by it.
+- **The New chip,** green, sits beside the length on a video's picture, and
+  after the title in the list layout (Tyler, 25 Dec 2026: "Add a green label
+  chip here for new videos within the last scrape (1 day ago if its on)").
+  With New videos every day on, a video has it when it went up in the day
+  before its channel's last read. With it off, when it went up since the read
+  before the last one, so a channel read only once has none. Each channel goes
+  by its own reads, so one that could not be read keeps its chips. The rule is
+  `newAtLastRead` in `src/lib/content-app/channel-tracker/new-videos.ts`.
 - **Get new videos,** in the ⋮ on both tabs, asks for every channel in the
   project at once and returns. The worker reads them in the background, 3 a
   pass with the key, or without one two at a time as any read without a key is.

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { PiecesPanel, type PiecesAdapter } from "@/components/video-assets/pieces-panel"
+import { binThings } from "@/lib/api/archive/items"
 import {
   archiveCarousels,
   deleteCarousels,
@@ -32,11 +33,14 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  */
 export function CarouselsPanel({
   projectId,
+  noProject,
   openId,
   openName,
   beforeLeaving,
 }: {
   projectId: string
+  /** The carousels in no project, which have no Bin to be put back from. */
+  noProject: boolean
   /** The carousel open in the editor. */
   openId: string
   openName: string
@@ -87,6 +91,12 @@ export function CarouselsPanel({
     pin: pinCarousel,
     archive: archiveCarousels,
     // No Move to project: a carousel stays in the project it was made in (Tyler, 27 Nov 2026: "Remove it").
+    moveToBin: noProject
+      ? undefined
+      : async (ids) => {
+          if (ids.includes(openId)) await beforeLeaving()
+          await binThings(ids.map((id) => ({ kind: "carousel" as const, id })))
+        },
     deleteSummary: async (ids) => {
       const summary = await loadCarouselDeleteSummary(ids)
       return { count: summary.carousels, exports: summary.exports }

@@ -1,16 +1,14 @@
-import * as React from "react"
 import { Link } from "@tanstack/react-router"
 
 import type { SaveStatus } from "@/components/shell/sticky-header/sticky-header"
 import { FieldLabel } from "@/components/ui/field-label"
 import { NumberField } from "@/components/ui/number-field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { getIgResearchErrorMessage, saveSignedOutPostsPerDayFn, saveSignedOutProxyFn, type SignedOutSettings } from "@/lib/api/content-app/ig-research"
+import { getIgResearchErrorMessage, saveSignedOutProxyFn, type SignedOutSettings } from "@/lib/api/content-app/ig-research"
 import { proxyPicks } from "@/lib/browser/proxy-picks"
 import { SIGNED_OUT_POSTS_PER_DAY } from "@/lib/content-app/ig-tracker/ig-tally"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
-const SAVE_DELAY_MS = 700
 const NO_PROXY = "none"
 
 /**
@@ -18,58 +16,38 @@ const NO_PROXY = "none"
  * (`workspace/docs/ig-account-tracker.md`; Tyler, 24 Dec 2026: "i dont think
  * we need to add an account for it to track"): the proxy they go out through
  * and how many posts a day, at the top of Settings → Behaviour's Instagram
- * card. Each saves itself.
+ * card. Each saves itself. The number is saved by the card, beside its own two.
  */
 export function SignedOutFields({
   value,
   onChange,
+  onPostsChange,
+  onPostsCommit,
   onSaved,
   setSaveStatus,
 }: {
   value: SignedOutSettings
   onChange: (next: SignedOutSettings) => void
+  /** A number typed, and one entered with Enter. */
+  onPostsChange: (postsPerDay: number) => void
+  onPostsCommit: () => void
   /** Reads the card again, for what today's reads now say. */
   onSaved: () => Promise<void>
   setSaveStatus: (status: SaveStatus) => void
 }) {
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const saved = React.useRef(value.postsPerDay)
-  React.useEffect(() => () => clearTimeout(timer.current), [])
-
-  async function save(change: () => Promise<void>, back: SignedOutSettings) {
+  async function pickProxy(proxy: string) {
+    onChange({ ...value, proxy })
     setSaveStatus("saving")
     dismissErrorToast()
     try {
-      await change()
+      await saveSignedOutProxyFn(proxy)
       setSaveStatus("saved")
       await onSaved()
     } catch (failure) {
       setSaveStatus("idle")
-      onChange(back)
+      onChange(value)
       showErrorToast(getIgResearchErrorMessage(failure))
     }
-  }
-
-  function pickProxy(proxy: string) {
-    onChange({ ...value, proxy })
-    void save(() => saveSignedOutProxyFn(proxy), value)
-  }
-
-  async function savePosts(postsPerDay: number) {
-    clearTimeout(timer.current)
-    if (postsPerDay === saved.current) return
-    await save(
-      async () => {
-        saved.current = await saveSignedOutPostsPerDayFn(postsPerDay)
-      },
-      { ...value, postsPerDay: saved.current }
-    )
-  }
-
-  function changePosts(postsPerDay: number) {
-    onChange({ ...value, postsPerDay })
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => void savePosts(postsPerDay), SAVE_DELAY_MS)
   }
 
   const picks = [{ value: NO_PROXY, label: "No proxy" }, ...proxyPicks(value.proxies, value.proxy)]
@@ -95,7 +73,7 @@ export function SignedOutFields({
         >
           Read Instagram through
         </FieldLabel>
-        <Select value={picked} onValueChange={pickProxy}>
+        <Select value={picked} onValueChange={(proxy) => void pickProxy(proxy)}>
           <SelectTrigger id="content-instagram-signed-out-proxy" className="w-full sm:w-fit sm:min-w-64">
             <SelectValue placeholder="Pick a proxy" />
           </SelectTrigger>
@@ -125,8 +103,8 @@ export function SignedOutFields({
         min={SIGNED_OUT_POSTS_PER_DAY.min}
         max={SIGNED_OUT_POSTS_PER_DAY.max}
         inputClassName="w-full sm:w-32"
-        onChange={changePosts}
-        onCommit={() => void savePosts(value.postsPerDay)}
+        onChange={onPostsChange}
+        onCommit={onPostsCommit}
       />
     </div>
   )

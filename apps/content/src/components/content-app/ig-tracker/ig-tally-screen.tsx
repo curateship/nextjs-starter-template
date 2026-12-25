@@ -809,7 +809,7 @@ function SoundRecord({ name, line, posts, onOpen, onBack }: { name: string; line
                 <button type="button" className={cn("grid w-full gap-0.5 rounded-md px-1.5 py-1 text-left hover:bg-accent", focusRing)} onClick={() => onOpen(post.code)}>
                   <span className="truncate text-sm">{post.title}</span>
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {formatCount(post.plays)} plays · {formatDateTime(post.postedAt)}
+                    {formatCount(post.plays)} views · {formatDateTime(post.postedAt)}
                   </span>
                 </button>
               </li>

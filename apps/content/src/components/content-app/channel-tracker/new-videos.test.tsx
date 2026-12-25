@@ -38,7 +38,7 @@ vi.mock("@/components/crm/record-frame", () => ({
 
 import { NewVideos } from "@/components/content-app/channel-tracker/new-videos"
 import { useProjectReads } from "@/components/content-app/channel-tracker/project-reads"
-import { minuteOfTimeBox, clockWords, timeBoxValue } from "@/lib/content-app/channel-tracker/new-videos"
+import { newAtLastRead, minuteOfTimeBox, clockWords, timeBoxValue } from "@/lib/content-app/channel-tracker/new-videos"
 import { readToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -77,14 +77,14 @@ const video = (id: string, title: string, channel: string, kind = "long") => ({
   postedAt: "2026-12-20T10:00:00.000Z",
   roughDate: false,
   monthKnown: true,
-  channel: { tallyId: `t-${channel}`, title: channel, avatarUrl: null },
+  channel: { tallyId: `t-${channel}`, title: channel, avatarUrl: null, lastReadAt: "2026-12-21T08:00:00.000Z", readBeforeAt: null as string | null },
 })
 
-function Page({ open, onRead = () => undefined }: { open?: string; onRead?: () => void }) {
+function Page({ open, q, onRead = () => undefined }: { open?: string; q?: string; onRead?: () => void }) {
   const reads = useProjectReads("walks", onRead)
   return (
     <NewVideos
-      search={{ tool: "yt-channel", project: "walks", feed: "new", open }}
+      search={{ tool: "yt-channel", project: "walks", feed: "new", open, q }}
       projectId="walks"
       frame={(({ middle, right }: { middle: React.ReactNode; right: { content: React.ReactNode } }) => [<main key="m">{middle}</main>, <div key="r">{right.content}</div>]) as never}
       reads={reads}
@@ -104,10 +104,39 @@ const row = (words: string) => [...document.querySelectorAll("[data-slot=popover
 const click = (element: HTMLElement) => act(async () => element.click())
 
 describe("a project's New videos tab (Misc 10)", () => {
+  it("offers to clear a search that finds nothing, in Grid and in List, and only then (Polish/21 Part 10)", async () => {
+    api.loadNewVideos.mockResolvedValue({ total: 0, videos: [] })
+    const clear = () => [...document.querySelectorAll("main button")].find((each) => each.textContent === "Clear search") as HTMLElement | undefined
+    for (const layout of ["grid", "list"]) {
+      localStorage.setItem("content-new-videos-layout", layout)
+      await mount(<Page q="tram" />)
+      expect(document.querySelector("main table") !== null).toBe(layout === "list")
+      expect(document.querySelector("main")?.textContent).toContain('No titles match "tram".')
+      go.setListSearch.mockClear()
+      await click(clear()!)
+      expect(go.setListSearch).toHaveBeenCalledWith({ q: undefined })
+      act(() => root?.unmount())
+      host?.remove()
+    }
+    await mount(<Page />)
+    expect(document.querySelector("main")?.textContent).toContain("No videos yet.")
+    expect(clear()).toBeUndefined()
+  })
+
   it("lists every channel's videos with the channel's name, and opens the first on the right", async () => {
     await mount(<Page />)
     expect(document.querySelector("main")?.textContent).toMatch(/Rain walk.*Alpha.*Night walk.*Beta/)
     expect(go.setListSearch).toHaveBeenCalledWith({ open: "a1" })
+  })
+
+  it.each(["grid", "list"])("marks only the videos the last read brought as New, in the %s", async (layout) => {
+    const brought = video("a1", "Rain walk", "Alpha")
+    api.loadNewVideos.mockResolvedValue({ total: 2, videos: [{ ...brought, channel: { ...brought.channel, readBeforeAt: "2026-12-19T08:00:00.000Z" } }, video("b1", "Night walk", "Beta")] })
+    localStorage.setItem("content-new-videos-layout", layout)
+    await mount(<Page open="a1" />)
+    const chips = [...document.querySelectorAll("main span")].filter((each) => each.textContent === "New" && !each.children.length)
+    expect(chips).toHaveLength(1)
+    expect(chips[0].closest(layout === "grid" ? "button" : "tr")?.textContent).toContain("Rain walk")
   })
 
   it("plays a video in a popup from the icon on its picture, without picking it", async () => {
@@ -161,6 +190,22 @@ describe("its address and its times", () => {
     expect(readToolSearch({ tool: "yt-channel", project: "walks", feed: "new" })).toEqual({ tool: "yt-channel", project: "walks", feed: "new" })
     expect(readToolSearch({ tool: "yt-channel", project: "walks", feed: "channels" })).toEqual({ tool: "yt-channel", project: "walks" })
     expect(readToolSearch({ tool: "yt-channel", feed: "new" })).toEqual({ tool: "yt-channel" })
+  })
+
+  it("calls a video new when it went up since the read before the last one, or in the last day with the daily read on", () => {
+    const reads = { lastReadAt: "2026-12-24T08:00:00.000Z", readBeforeAt: "2026-12-20T08:00:00.000Z" }
+    const secondToday = { ...reads, readBeforeAt: "2026-12-24T07:55:00.000Z" }
+    const once = { ...reads, readBeforeAt: null }
+    const [yesterday, days, before] = ["2026-12-23T20:00:00.000Z", "2026-12-21T08:00:00.000Z", "2026-12-20T08:00:00.000Z"]
+    const off = (postedAt: string, each = reads as Parameters<typeof newAtLastRead>[1]) => newAtLastRead(postedAt, each, false)
+    const on = (postedAt: string, each = reads as Parameters<typeof newAtLastRead>[1]) => newAtLastRead(postedAt, each, true)
+    expect([off(yesterday), off(days), off(before)]).toEqual([true, true, false])
+    // The day alone, though the last read brought four days of videos.
+    expect([on(yesterday), on(days)]).toEqual([true, false])
+    // A second read the same day brings nothing, and leaves the daily read's chips.
+    expect([off(yesterday, secondToday), on(yesterday, secondToday)]).toEqual([false, true])
+    expect([off(yesterday, once), on(yesterday, once)]).toEqual([false, true])
+    expect(on(yesterday, { lastReadAt: null, readBeforeAt: null })).toBe(false)
   })
 
   it("reads and writes the time box", () => {

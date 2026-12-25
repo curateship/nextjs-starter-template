@@ -54,6 +54,7 @@ import type { FinderId } from "@/lib/video/walk-edit-settings"
 import { markBetween, savedReview, withChoice, withoutChoices, type ReviewChoices, type ReviewMark } from "@/lib/video/review-marks"
 import { layCover, withoutCover, type CoveredStretch, type CoverPiece } from "@/lib/video/cover-music"
 import { findTurnOnCc, newTurnOnCcClip } from "@/lib/video/turn-on-cc"
+import { soundsOnTheirPress } from "@/lib/video/press-sounds"
 import { BELL_PRESS_MS, newBellSoundClip, type SocialPlatform } from "@/lib/video/social-stickers"
 import { patchClipStretch } from "@/lib/video/review-list"
 import {
@@ -141,14 +142,14 @@ export type EditorAction =
   // Words or a sticker from the Elements panel. Unlike ADD_CLIP it never lands
   // under a picture that would hide it.
   | { type: "ADD_OVERLAY"; clip: EditorClip; atMs: number }
-  // A sticker and a sound that goes with it (the Subscribe button's click),
-  // laid down together as one Undo step. The sound gets a lane of its own.
+  // A sticker and the sounds that go with it (the Subscribe button's click and
+  // its bell's ding), laid down together as one Undo step. Each sound gets a
+  // lane of its own.
   | {
-      type: "ADD_OVERLAY_WITH_SOUND"
+      type: "ADD_OVERLAY_WITH_SOUNDS"
       clip: EditorClip
       atMs: number
-      sound: EditorClip
-      soundAtMs: number
+      sounds: { clip: EditorClip; atMs: number }[]
     }
   // `ripple` is a drag on the timeline: footage moved along its own lane
   // closes the hole it left and opens room where it lands (close-gaps.md).
@@ -1111,6 +1112,33 @@ function rippleMove(tracks: EditorTrack[], clip: EditorClip, trackId: string, wa
   })
 }
 
+/**
+ * The clicks and dings of the Subscribe stickers just moved, moved in time by
+ * as much as their sticker (social-stickers.md). They keep their lanes, and
+ * slide past a clip in the way as any clip does. All leave their lanes before
+ * any lands, so two on one lane never block each other. A sound picked with
+ * its sticker has moved already.
+ */
+function withPressSoundsFollowing(before: EditorTrack[], after: EditorTrack[], movedIds: string[]): EditorTrack[] {
+  const riders = soundsOnTheirPress(before, movedIds).flatMap(({ sound, sticker, trackId }) => {
+    const byMs = (findClip(after, sticker.id)?.clip.startMs ?? sticker.startMs) - sticker.startMs
+    return byMs === 0 || movedIds.includes(sound.id) ? [] : [{ sound, trackId, toMs: sound.startMs + byMs }]
+  })
+  if (!riders.length) return after
+  const leaving = new Set(riders.map(({ sound }) => sound.id))
+  const without = after.map((track) =>
+    track.clips.some((clip) => leaving.has(clip.id)) ? { ...track, clips: track.clips.filter((clip) => !leaving.has(clip.id)) } : track
+  )
+  return riders.reduce(
+    (tracks, { sound, trackId, toMs }) =>
+      withTrack(tracks, trackId, (track) => {
+        const startMs = resolveStart(track, null, Math.max(0, toMs), sound.durationMs) ?? sound.startMs
+        return { ...track, clips: sortClips([...track.clips, { ...sound, startMs }]) }
+      }),
+    without
+  )
+}
+
 /** The picked clips that are still on the timeline, the last picked kept while it is one of them. */
 function picksStillOn(state: EditorState, tracks: EditorTrack[]) {
   const onTimeline = new Set(tracks.flatMap((track) => track.clips.map((clip) => clip.id)))
@@ -1159,14 +1187,17 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       return placeOverlay(state, newTurnOnCcClip(editorId()), action.atMs)
     }
 
-    case "ADD_OVERLAY_WITH_SOUND": {
+    case "ADD_OVERLAY_WITH_SOUNDS": {
       const placed = placeOverlay(state, action.clip, action.atMs)
-      const withSound =
-        placed.tracks.length >= MAX_TIMELINE_TRACKS
-          ? placeClip(placed, action.sound, action.soundAtMs)
-          : placeClipInNewTrack(placed, action.sound, action.soundAtMs)
-      // One step back takes both away, and the sticker stays the one picked.
-      return { ...withSound, past: placed.past, selectedClipId: action.clip.id }
+      const withSounds = action.sounds.reduce(
+        (next, sound) =>
+          next.tracks.length >= MAX_TIMELINE_TRACKS
+            ? placeClip(next, sound.clip, sound.atMs)
+            : placeClipInNewTrack(next, sound.clip, sound.atMs),
+        placed
+      )
+      // One step back takes them all away, and the sticker stays the one picked.
+      return { ...withSounds, past: placed.past, selectedClipId: action.clip.id }
     }
 
     case "SET_SUBSCRIBE_APP": {
@@ -1471,7 +1502,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         ...track,
         clips: sortClips([...track.clips, { ...found.clip, startMs: start }]),
       }))
-      return pushUndo(state, tracks)
+      return pushUndo(state, withPressSoundsFollowing(state.tracks, tracks, [action.clipId]))
     }
 
     case "MOVE_CLIPS": {
@@ -1484,7 +1515,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       if (!plan.fits || (plan.deltaMs === 0 && plan.deltaLanes === 0)) {
         return state
       }
-      return pushUndo(state, plan.tracks)
+      return pushUndo(state, withPressSoundsFollowing(state.tracks, plan.tracks, action.clipIds))
     }
 
     case "REPLACE_CLIP_MEDIA": {
@@ -1683,7 +1714,10 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
 
     case "DELETE_CLIP":
     case "DELETE_CLIPS": {
-      const ids = action.type === "DELETE_CLIP" ? [action.clipId] : action.clipIds
+      const asked = action.type === "DELETE_CLIP" ? [action.clipId] : action.clipIds
+      // A Subscribe sticker takes its click and its ding with it (social-stickers.md).
+      const pressSounds = soundsOnTheirPress(state.tracks, asked)
+      const ids = [...asked, ...pressSounds.map(({ sound }) => sound.id)]
       let tracks = state.tracks
       const footage: EditorClip[] = []
       for (const clipId of ids) {
@@ -1708,6 +1742,9 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         }
       }
       if (tracks === state.tracks) return state
+      // The lanes those sounds had to themselves go too, so none is left empty.
+      const soundLanes = new Set(pressSounds.map(({ trackId }) => trackId))
+      tracks = tracks.filter((track) => track.clips.length || !soundLanes.has(track.id))
       return {
         ...pushUndo(state, tracks),
         selectedClipId:

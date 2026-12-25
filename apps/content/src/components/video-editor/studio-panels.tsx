@@ -153,7 +153,9 @@ import { useStickerProfile } from "@/components/video-editor/use-sticker-profile
 import { TURN_ON_CC_NAME } from "@/lib/video/turn-on-cc"
 import { PhoneUploadDialog } from "@/components/video-editor/phone-upload-dialog"
 import {
+  BELL_PRESS_MS,
   DEFAULT_SOCIAL_DURATION_MS,
+  newBellSoundClip,
   newSocialSticker,
   SOCIAL_KINDS,
   SOCIAL_LABELS,
@@ -1232,7 +1234,7 @@ function TextPanel({
 
   // A social sticker lands at the playhead, a comment reply with the person's
   // own name and picture. The Subscribe button brings its click with it, on a lane of its
-  // own at the moment the cursor presses, and one Undo takes both away.
+  // own at the moment the cursor presses, and YouTube's its bell's ding on another. One Undo takes them all away.
   function addSocial(kind: SocialKind) {
     const [across, down] = aspect.split(":").map(Number)
     const frame = shapeDesignFrame(across / down)
@@ -1252,22 +1254,29 @@ function TextPanel({
     }
     const click = findStockSound("click")!
     dispatch({
-      type: "ADD_OVERLAY_WITH_SOUND",
+      type: "ADD_OVERLAY_WITH_SOUNDS",
       clip,
       atMs,
-      soundAtMs: atMs + SUBSCRIBE_PRESS_MS,
-      sound: {
-        id: editorId(),
-        kind: "audio",
-        name: `${click.label} (Subscribe)`,
-        pressFor: clip.id,
-        stockSound: click.id,
-        url: stockSoundUrl(click.id),
-        sourceDurationMs: click.durationMs,
-        trimStartMs: 0,
-        startMs: 0,
-        durationMs: click.durationMs,
-      },
+      sounds: [
+        {
+          atMs: atMs + SUBSCRIBE_PRESS_MS,
+          clip: {
+            id: editorId(),
+            kind: "audio",
+            name: `${click.label} (Subscribe)`,
+            pressFor: clip.id,
+            stockSound: click.id,
+            url: stockSoundUrl(click.id),
+            sourceDurationMs: click.durationMs,
+            trimStartMs: 0,
+            startMs: 0,
+            durationMs: click.durationMs,
+          },
+        },
+        ...(clip.socialPlatform === "youtube"
+          ? [{ atMs: atMs + BELL_PRESS_MS, clip: newBellSoundClip(editorId(), clip.id) }]
+          : []),
+      ],
     })
   }
 
@@ -1276,7 +1285,7 @@ function TextPanel({
     dispatch({ type: "SELECT_CLIP", clipId: null })
     setVideoTab("summary")
     if (progressBar) {
-      toast("This project already has a progress bar. Its settings are on the right.")
+      toast("This video already has a progress bar. Its settings are on the right.")
       return
     }
     dispatch({ type: "SET_PROGRESS_BAR", progressBar: newProgressBar(inset.bottom) })

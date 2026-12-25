@@ -10,8 +10,8 @@ plays, so a viewer can see how much is left.
   settings show on the right.
 - **From the right-hand panel:** with no clip picked, on the Summary tab, the **Progress bar** card
   has a switch, and the bar's settings once it is on.
-- **One per project:** a second press of the Elements panel button says the
-  project already has one.
+- **One per video:** a second click on the Elements panel's button says the
+  video already has one.
 
 ## What you can set
 

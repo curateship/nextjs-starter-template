@@ -57,6 +57,16 @@ export (the job's `started_at`), not from when Export was pressed.
   worker's own words while it waits for disk room, as in
   [retrying-an-export.md](retrying-an-export.md).
 
+## Where it sits in the Export window
+
+- **An export that waits or runs is first,** above "What to call it" and under
+  the warnings, so its bar and Stop export show without scrolling. The
+  heading is "This export", or "These exports" for several.
+- **It stays there when it ends,** until the window is shut, and keeps the
+  height its card had, so the choices don't jump under the mouse
+  (`KeepsItsHeight` in `export-popover.tsx`). Opened again, it is at the bottom.
+- **Finished, failed and stopped ones** are at the bottom, one for each shape.
+
 ## How it fits a narrow place
 
 The card lays itself out by its own width, since the Exports panel and a
@@ -89,7 +99,7 @@ the bar wraps. Both Stops are in the card and its width shows one.
 - `export-status.test.ts`: each line above, the bar, the time left and
   when it waits to show, a report a frame past the end, and progress left
   on an export that isn't running.
-- `export-popover.test.tsx`: the Export window's card, its Stop export, and
+- `export-popover.test.tsx`: the Export window's card, where it sits, its Stop export, and
   Stop all at the foot only when several are going.
 - `ffmpeg.test.ts`: a real ffmpeg run reports its seconds, never backwards,
   ending at the film's length.

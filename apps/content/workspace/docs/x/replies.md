@@ -28,6 +28,11 @@ Beside the box:
   can start every Nth reply as Help only, set on the Projects dashboard's Accounts: with
   every 3rd, replies 3, 6 and 9 start with it on. It can always be switched.
 - **Shorter, Warmer, Less salesy** rewrite the words in the box.
+- **Undo rewrite** shows above the buttons in the box under an answer to you
+  once Write with AI has written over your words, and puts them back, also after a
+  second try. It goes once the answer is sent. An empty box or a failed write
+  shows none. The box is `useAnswerWords` in
+  `src/components/social/use-answer-words.ts`, one for X, LinkedIn and Medium.
 - **Check** checks the words against X's spam rules, and a
   community's rules when posting into one.
 - **The AI copies your best replies** (part 25): replies you typed or edited

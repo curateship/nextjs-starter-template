@@ -6,11 +6,12 @@ import type { ProjectReads } from "@/components/content-app/channel-tracker/proj
 import { ProjectReadsMenu, ReadsNote } from "@/components/content-app/channel-tracker/project-reads"
 import { ChannelAvatar, Figures, postedWords } from "@/components/content-app/channel-tracker/tally-parts"
 import { BackToList } from "@/components/content-app/channel-tracker/tally-screen"
-import { VideoCard, VideoRowPicture } from "@/components/content-app/channel-tracker/video-card"
+import { NewChip, VideoCard, VideoRowPicture } from "@/components/content-app/channel-tracker/video-card"
 import { useVideoPopup, VideoPlayer, watchRowButton } from "@/components/content-app/channel-tracker/video-player"
 import { IconChoiceMenu } from "@/components/content-app/content-kind-menu"
 import { ContentLayoutSwitch, useContentLayout } from "@/components/content-app/content-layout"
 import { ListHeader } from "@/components/content-app/list-header"
+import { NoMatches } from "@/components/content-app/no-matches"
 import { ProjectTabs } from "@/components/content-app/project-tabs"
 import { TIGHT_COLUMN } from "@/components/content-app/tight-column"
 import type { CrmFrame } from "@/components/crm/crm-frame"
@@ -24,7 +25,7 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { TableCell } from "@/components/ui/table"
 import { getTrackerErrorMessage, loadNewVideos, type NewVideo } from "@/lib/api/content-app/channel-tracker"
-import { NEW_VIDEOS_MOST, NEW_VIDEOS_PAGE } from "@/lib/content-app/channel-tracker/new-videos"
+import { NEW_VIDEOS_MOST, NEW_VIDEOS_PAGE, newAtLastRead } from "@/lib/content-app/channel-tracker/new-videos"
 import { lengthWords, videoUrl } from "@/lib/content-app/channel-tracker/tally"
 import { PROJECT_FEED_LABELS, type ProjectFeed, type ToolSearch } from "@/lib/content-app/channel-tracker/tools-search"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -90,11 +91,13 @@ export function NewVideos({
   // Read again whole with each Load more, so a video that arrives meanwhile never shows twice or pushes one out.
   const [shown, setShown] = React.useState({ q, limit: NEW_VIDEOS_PAGE })
   const limit = shown.q === q ? shown.limit : NEW_VIDEOS_PAGE
-  const read = useLoad(() => loadNewVideos(projectId, { q, limit }), getTrackerErrorMessage, { keys: [projectId, q, limit, version] })
+  const read = useLoad(async () => ({ ...(await loadNewVideos(projectId, { q, limit })), q }), getTrackerErrorMessage, { keys: [projectId, q, limit, version] })
   const { watch, popup } = useVideoPopup(false)
 
   const videos = read.data?.videos
   const total = read.data?.total ?? 0
+  const daily = Boolean(reads.state?.daily)
+  const isNew = (video: NewVideo) => newAtLastRead(video.postedAt, video.channel, daily)
   const more = Math.min(total, NEW_VIDEOS_MOST) > (videos?.length ?? 0)
   const openVideo = videos?.find((video) => video.id === search.open) ?? null
 
@@ -110,7 +113,12 @@ export function NewVideos({
     setOpen(id)
   }
 
-  const empty = q ? "No titles match that search." : "No videos yet. Add a channel with Tally a channel, and its videos list here."
+  // Nothing is said while another search's answer is still the one held.
+  const empty = read.data?.q !== q ? null : q ? (
+    <NoMatches words={q} noun="titles" clearLabel="Clear search" onClear={() => setListSearch({ q: undefined })} />
+  ) : (
+    "No videos yet. Add a channel with Tally a channel, and its videos list here."
+  )
   const foot = more ? (
     <div className="flex justify-center p-3">
       <LoadMoreButton loading={!read.error && (videos?.length ?? 0) < Math.min(limit, total)} onClick={() => setShown({ q, limit: Math.min(limit + NEW_VIDEOS_PAGE, NEW_VIDEOS_MOST) })} />
@@ -153,7 +161,7 @@ export function NewVideos({
             // Every kind in one grid, so every picture is wide, a Short's too.
             <div className="grid grid-cols-[repeat(auto-fill,minmax(18.2rem,1fr))] items-start gap-3 p-3 pl-5">
               {videos.map((video) => (
-                <VideoCard key={video.id} video={video} open={video.id === search.open} onOpen={() => pick(video.id)} onWatch={() => watch(video)}>
+                <VideoCard key={video.id} video={video} open={video.id === search.open} isNew={isNew(video)} onOpen={() => pick(video.id)} onWatch={() => watch(video)}>
                   <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                     <ChannelAvatar url={video.channel.avatarUrl} className="size-4 shrink-0" />
                     <span className="truncate">{video.channel.title}</span>
@@ -192,7 +200,9 @@ export function NewVideos({
                 cog={false}
                 buttons={[watchRowButton(video.title, () => watch(video))]}
               >
-                <MainCell name={video.title} line={video.channel.title} lead={<VideoRowPicture url={video.thumbnailUrl} />} />
+                <MainCell name={video.title} line={video.channel.title} lead={<VideoRowPicture url={video.thumbnailUrl} />}>
+                  {isNew(video) ? <NewChip /> : null}
+                </MainCell>
                 <TableCell column="mutedMeta" className={cn(TIGHT_COLUMN, "tabular-nums")}>
                   {formatCount(video.views)}
                 </TableCell>
