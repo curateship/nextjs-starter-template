@@ -11,6 +11,8 @@ const api = vi.hoisted(() => ({
   loadDatingMatch: vi.fn(),
   searchEveryMessage: vi.fn(),
   sendDraftsNow: vi.fn(),
+  loadForgottenToo: vi.fn(),
+  forgetLead: vi.fn(),
   saveDatePlan: vi.fn(),
   loadDatingDashboard: vi.fn(),
   navigate: vi.fn(),
@@ -29,7 +31,7 @@ vi.mock("@/lib/api/dating/dashboard", () => ({
   sendFromPhone: api.sendFromPhone,
   undoSend: api.undoSend,
 }))
-vi.mock("@/lib/api/dating/leads", () => ({ searchEveryMessage: api.searchEveryMessage, sendDraftsNow: api.sendDraftsNow }))
+vi.mock("@/lib/api/dating/leads", () => ({ searchEveryMessage: api.searchEveryMessage, sendDraftsNow: api.sendDraftsNow, loadForgottenToo: api.loadForgottenToo, forgetLead: api.forgetLead }))
 vi.mock("@/lib/api/dating/moves", () => ({}))
 vi.mock("@/lib/api/dating/own-profile", () => ({}))
 vi.mock("@/lib/api/dating/page", () => ({ loadDatingWidgets: () => new Promise(() => {}), saveDatingWidgetLayout: vi.fn() }))
@@ -102,11 +104,11 @@ const dashboard = {
 let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
 
-const show = (search: React.ComponentProps<typeof DatingWorkspace>["search"]) =>
+const show = (search: React.ComponentProps<typeof DatingWorkspace>["search"], initial = dashboard) =>
   act(async () =>
     root.render(
       <TooltipProvider>
-        <DatingWorkspace initial={dashboard} views={[]} initialPage={{ error: "" }} search={search} />
+        <DatingWorkspace initial={initial} views={[]} initialPage={{ error: "" }} search={search} />
       </TooltipProvider>
     )
   )
@@ -243,6 +245,25 @@ describe("Set the time", () => {
     await openLead("ana")
     await act(async () => panel().actions.planDate())
     expect(dialog()).not.toContain("said yes")
+  })
+})
+
+describe("Forget this person", () => {
+  it("asks about, and deletes, the open lead on every app they are on, and says why when it could not ask", async () => {
+    const both = lead("vera", "Vera", { profileId: "card", halves: [lead("vera", "Vera", { profileId: "card" }), lead("fb", "Vera", { app: "facebook", profileId: "fb", matchId: null })] })
+    await show({ open: "vera" }, { ...dashboard, leads: [both] })
+    api.loadForgottenToo.mockResolvedValueOnce([])
+    api.forgetLead.mockResolvedValueOnce({ left: [] })
+    const records = [{ cardId: "card", matchId: "vera" }, { cardId: "fb", matchId: null }]
+    expect(await act(() => panel().actions.forgottenToo())).toEqual([])
+    expect(api.loadForgottenToo).toHaveBeenCalledWith(records)
+    expect(api.forgetLead).not.toHaveBeenCalled()
+    expect(await act(() => panel().actions.forget())).toBe(true)
+    expect(api.forgetLead).toHaveBeenCalledWith(records)
+
+    api.loadForgottenToo.mockRejectedValueOnce(new Error("down"))
+    expect(await act(() => panel().actions.forgottenToo())).toBeNull()
+    expect(showErrorToast).toHaveBeenCalled()
   })
 })
 

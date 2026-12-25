@@ -12,6 +12,7 @@ import { ReplyBox } from "@/components/dating/reply-box"
 import { useVisiblePolling } from "@/components/dating/use-visible-polling"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { DatingDashboard, MatchDetail, ProfileDetail } from "@/lib/api/dating/dashboard"
+import type { ForgottenToo } from "@/lib/api/dating/leads"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -219,6 +220,54 @@ describe("somebody already swiped here (features/14, part 5)", () => {
     const line = [...host.querySelectorAll("p")].find((one) => one.textContent?.startsWith("You "))
     expect(line?.textContent).toBe(words)
     vi.useRealTimers()
+  })
+})
+
+describe("Forget this person, on somebody who came round again", () => {
+  const earlier: ForgottenToo = { cardId: "c1", app: "tinder", name: "Vera", age: 28, photoId: null, photosForgotten: true, swipe: "pass", matched: false, messages: 0, at: new Date(2098, 11, 3, 12) }
+  // The menu and the window are drawn outside the panel.
+  const page = () => (document.body.textContent ?? "").replace(/\s+/g, " ")
+  const press = (words: string) => click([...document.body.querySelectorAll<HTMLElement>("button")].filter((each) => each.textContent?.trim() === words).at(-1) as HTMLElement)
+  const ask = async () => {
+    await click(host.querySelector("[data-more-button]") as HTMLElement)
+    await press("Forget this person")
+  }
+  const draw = (element: React.ReactElement) => act(async () => root.render(<TooltipProvider>{element}</TooltipProvider>))
+  const panel = (others: ForgottenToo[] | null, forget = vi.fn(async () => true)) => leadPanel({ actions: { forgottenToo: async () => others, forget } as unknown as LeadActions })
+
+  it("shows every other card that goes too, and deletes nothing before the click", async () => {
+    const forget = vi.fn(async () => true)
+    await mount(panel([{ ...earlier, cardId: "c2", photosForgotten: false, matched: true, messages: 1 }, earlier], forget))
+    await ask()
+    expect(page()).toContain("Date has 2 other cards of Vera, and deletes them too. If one is somebody else, click Cancel.")
+    expect(page()).toMatch(/Vera, 28Matched on Tinder, 3 Dec 2098, 1 messageVera, 28Passed on Tinder, 3 Dec 2098Photos deleted after 30 days\./)
+    expect(forget).not.toHaveBeenCalled()
+    await press("Forget this person")
+    expect(forget).toHaveBeenCalledOnce()
+    expect(document.body.querySelector("[role=dialog]")).toBeNull()
+  })
+
+  it("says nothing of other cards when there are none, and asks nothing when they could not be read", async () => {
+    await mount(panel([]))
+    await ask()
+    expect(page()).toContain("Forget Vera?")
+    expect(page()).not.toContain("other card")
+    await press("Cancel")
+    await draw(panel(null))
+    await ask()
+    expect(document.body.querySelector("[role=dialog]")).toBeNull()
+  })
+
+  it("never opens when another lead was opened before the answer came, on that one or once back", async () => {
+    let answer: (others: ForgottenToo[]) => void = () => {}
+    const actions = { forgottenToo: () => new Promise<ForgottenToo[]>((done) => (answer = done)) } as unknown as LeadActions
+    await mount(leadPanel({ actions }))
+    await ask()
+    await draw(leadPanel({ actions, lead: { ...vera, id: "m2", matchId: "m2", name: "Ava" } }))
+    await act(async () => answer([earlier]))
+    expect(page()).not.toMatch(/Forget (Vera|Ava)\?/)
+    await draw(leadPanel({ actions }))
+    expect(page()).not.toMatch(/Forget (Vera|Ava)\?/)
   })
 })
 

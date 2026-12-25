@@ -67,7 +67,7 @@ import {
   type MatchDetail,
   type ProfileDetail,
 } from "@/lib/api/dating/dashboard"
-import { forgetLead, putOffLead, searchEveryMessage, sendDraftsNow, setLeadStar, setWrongCall } from "@/lib/api/dating/leads"
+import { forgetLead, loadForgottenToo, putOffLead, searchEveryMessage, sendDraftsNow, setLeadStar, setWrongCall } from "@/lib/api/dating/leads"
 import {
   addLeadByHand,
   answerStranger,
@@ -788,6 +788,7 @@ export function DatingWorkspace({
     refresh: () => !onSample && void act("refresh", () => refreshConversation(matchId, shownChatId)),
     unmatch: async () => onSample || act("unmatch", () => unmatchOnPhone(matchId)),
     block: async (which) => onSample || act("block", () => blockLead(matchId, which)),
+    forgottenToo: async () => (lead ? fetchIt("forgotten-too", () => loadForgottenToo(recordsOf(lead))) : null),
     forget: async () => {
       if (!lead) return false
       const done = await fetchIt("forget", () => forgetLead(recordsOf(lead)))

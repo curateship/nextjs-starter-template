@@ -13,6 +13,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { MatchDetail, ProfileDetail } from "@/lib/api/dating/dashboard"
+import type { ForgottenToo } from "@/lib/api/dating/leads"
 import { CHAT_TREND_WORDS } from "@/lib/dating/chat-trend"
 import { LEAD_STATUS_WORDS, leadApps, type LeadListItem } from "@/lib/dating/leads"
 import { ANY_APPS, appName, CARD_FLAG_WORDS, isLike, isRepeat, MATCHED_SOURCES, type ChatApp, type DateOutcome } from "@/lib/dating/options"
@@ -62,6 +63,8 @@ export type LeadActions = ReplyActions & NoDraftActions & QuestionActions & Omit
   restoreJoke: (jokeId: string) => Promise<boolean>
   /** Deletes a photo of the chat for good. */
   deletePhoto: (messageId: string) => Promise<boolean>
+  /** The person's other cards, which Forget this person deletes too. Null when they could not be read. */
+  forgottenToo: () => Promise<ForgottenToo[] | null>
   /** Forget this person. Resolves true once they are gone from Date. */
   forget: () => Promise<boolean>
   /** In the chat the fact is from, which for a person on two apps may be the one not showing. */
@@ -255,7 +258,8 @@ export function LeadPanel({
               </TooltipTrigger>
               <TooltipContent>{lead.starred ? "Take the star off" : "Star this lead. It goes on top, and nothing goes out to them without your Send."}</TooltipContent>
             </Tooltip>
-            <LeadMenu lead={lead} profile={profile} match={match} chat={shownChat} busy={busy} actions={actions} />
+            {/* A menu of its own for each lead, so a window asked for on one never opens on another, or later. */}
+            <LeadMenu key={lead.id} lead={lead} profile={profile} match={match} chat={shownChat} busy={busy} actions={actions} />
             <SidePanelCollapseButton side="right" label="Hide the lead" />
           </span>
         </DashboardCardHeader>

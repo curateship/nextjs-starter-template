@@ -177,6 +177,7 @@ const NAMED: Record<string, { call: () => Promise<unknown>; words: string }> = {
   answerStranger: { call: () => moves.answerStranger(ids.stranger, ids.match), words: "That question is answered already." },
   sayItsThem: { call: () => moves.sayItsThem(ids.match, [{ chatId: ids.chat, address: "+16475550111", shownName: "", shownPhotoId: null }]), words: "That match is gone." },
   strangerIsNoLead: { call: () => moves.strangerIsNoLead(ids.stranger), words: "That question is answered already." },
+  loadForgottenToo: { call: () => leads.loadForgottenToo([{ cardId: ids.card, matchId: ids.match }]), words: "That match is gone." },
   forgetLead: { call: () => leads.forgetLead([{ cardId: ids.card, matchId: ids.match }]), words: "That match is gone." },
   markNotOver: { call: () => chats.markNotOver(ids.match), words: "That match is gone." },
   dismissAiDraft: { call: () => chats.dismissAiDraft(ids.match), words: "That match is gone." },
