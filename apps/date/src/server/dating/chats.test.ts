@@ -23,13 +23,15 @@ import { dateMatches, dateMessages, dateProfiles, dateWalks } from "@/server/tin
 import { createOutgoingMessage, messageHash, saveChatList } from "@/server/tinder/store"
 
 import { askAboutMatches, draftReply, readChatNotes, tidyReply, type AiAsk } from "./ai"
-import { clearDeadMatches, deadMatches, deleteFact, dismissDraft, restoreDraft, restoreFact, saveFact, setAiDrafts, setDatePlan, setManyMovedToText, setMovedToText, setNotOver } from "./chats"
-import { draftsSentUnchanged, loadMatchDetail } from "./dashboard"
+import { clearDeadMatches, deadMatches, deleteFact, dismissDraft, restoreDraft, restoreFact, saveFact, setAiDrafts, setDatePlan, setNotOver } from "./chats"
+import { draftsSentUnchanged } from "./dashboard"
+import { loadMatchDetail } from "./lead-detail"
 import { syncDateEvent, type Fetcher } from "./google-calendar"
 import { openerTally } from "./openers"
 import { dateGoogleCalendars } from "./schema"
 import { learnedSends } from "./voice"
-import { NUDGE_AFTER_MS, runDatingPass } from "./worker"
+import { NUDGE_AFTER_MS } from "./unasked"
+import { runDatingPass } from "./worker"
 
 const T0 = new Date("2099-01-01T12:00:00Z")
 const DAY = 86_400_000
@@ -326,6 +328,10 @@ describe("chats and replies", () => {
       expect((await draftReply(matchId, db, clock, { ask }, { anyTurn: true, three: true })).status).toBe("done")
       expect(await matchRow(matchId)).toMatchObject({ draft: "Tacos, always", draftChoices: ["Ramen in winter, tacos in summer", "Why not both"] })
       expect(drafts()[0].text).toContain("Write three different messages")
+      // Never in the first five minutes after their message, whatever the Rules say.
+      await pass()
+      expect(await db.select().from(dateMessages).where(eq(dateMessages.direction, "out"))).toEqual([])
+      clock = new Date(clock.getTime() + 5 * 60_000)
       await pass()
       const [ours] = (await db.select().from(dateMessages).where(eq(dateMessages.matchId, matchId))).filter((message) => message.direction === "out")
       expect(ours.text).toBe("Tacos, always")
@@ -337,7 +343,7 @@ describe("chats and replies", () => {
       const matchId = await chat([["in", "Saturday works?"]])
       answers.push(draft("Saturday works for me. Coffee?"))
       const tidied = await tidyReply(matchId, "ya sat works for me, coffee?", db, clock, { ask })
-      expect(tidied).toEqual({ status: "done", words: "", text: "Saturday works for me. Coffee?" })
+      expect(tidied).toEqual({ status: "done", words: "", text: "Saturday works for me. Coffee?", english: "" })
       expect(drafts()[0].text).toContain("The member's words: ya sat works for me, coffee?")
       expect((await matchRow(matchId)).draft).toBe("")
     })
@@ -386,14 +392,11 @@ describe("chats and replies", () => {
     })
   })
 
-  describe("part 10, moved to text", () => {
-    it("writes nothing in a chat moved to text", async () => {
-      const matchId = await chat([["in", "texting you now"]])
-      await setMovedToText(account, matchId, true, db, clock)
+  describe("a chat moved to text before Move to was there (features/12, part 7)", () => {
+    it("writes nothing in it", async () => {
+      await chat([["in", "texting you now"]], { movedToTextAt: clock })
       await pass()
       expect(drafts()).toHaveLength(0)
-      await setMovedToText(account, matchId, false, db, clock)
-      expect((await matchRow(matchId)).movedToTextAt).toBeNull()
     })
   })
 
@@ -515,22 +518,6 @@ describe("chats and replies", () => {
       expect((await loadMatchDetail(account, matchId, db, clock)).canUndoDraft).toBe(false)
       await expect(restoreDraft(account, matchId, db, clock)).rejects.toThrow("can't come back")
       expect((await matchRow(matchId)).draft).toBe("")
-    })
-  })
-
-  describe("mass select, moved to text for several chats (task features/05-dashboard-layout)", () => {
-    it("moves the live chats in one write, drops their drafts, and skips one already moved, one unmatched and one that is not there", async () => {
-      const ana = await chat([["in", "hi"]], { theirName: "Ana", draft: "Hey Ana" })
-      const bea = await chat([["in", "hi"]], { theirName: "Bea" })
-      const moved = await chat([["in", "hi"]], { theirName: "Moved", movedToTextAt: new Date(clock.getTime() - DAY) })
-      const gone = await chat([["in", "hi"]], { theirName: "Gone", unmatchedAt: clock })
-      const result = await setManyMovedToText(account, [ana, bea, moved, gone, uuid()], db, clock)
-      expect(result.moved).toEqual([ana, bea])
-      expect(result.skipped).toHaveLength(3)
-      expect(await matchRow(ana)).toMatchObject({ movedToTextAt: clock, draft: "" })
-      // The one moved yesterday keeps its own day.
-      expect((await matchRow(moved)).movedToTextAt).toEqual(new Date(clock.getTime() - DAY))
-      expect((await matchRow(gone)).movedToTextAt).toBeNull()
     })
   })
 

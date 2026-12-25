@@ -24,7 +24,7 @@ import { replySignature, requestSignature } from "./signing"
  * then a right one.
  */
 
-const SIGNED = ["check-in", "next", "result", "screen"] as const
+const SIGNED = ["check-in", "heard", "next", "photo", "result", "screen"] as const
 
 type Handler = (context: { request: Request }) => Promise<Response>
 
@@ -83,7 +83,11 @@ describe("every signed phone address", () => {
     next: JSON.stringify({ waitSeconds: 0 }),
     result: JSON.stringify({ id: "no-such-action", ok: true }),
     screen: JSON.stringify({ frame: null }),
+    heard: JSON.stringify({ app: "whatsapp", sender: "Aunt May", words: "Dinner on Sunday?" }),
+    photo: JSON.stringify({ photo: "no-such-photo" }),
   }
+  /** A photo nobody is waiting to send is refused, signed like every other answer. */
+  const answers: Partial<Record<(typeof SIGNED)[number], number>> = { photo: 404 }
 
   for (const name of SIGNED) {
     it(`/api/phone/${name} refuses a wrong signature and answers a right one, signed`, async () => {
@@ -95,10 +99,11 @@ describe("every signed phone address", () => {
 
       const nonce = "2".repeat(32)
       const answered = await handle({ request: request(name, bodies[name], phone.key, nonce) })
-      expect(answered.status).toBe(200)
+      const status = answers[name] ?? 200
+      expect(answered.status).toBe(status)
       const text = await answered.text()
       const stamp = Number(answered.headers.get("x-date-time"))
-      expect(answered.headers.get("x-date-signature")).toBe(replySignature(phone.key, 200, nonce, stamp, text))
+      expect(answered.headers.get("x-date-signature")).toBe(replySignature(phone.key, status, nonce, stamp, text))
     })
   }
 })

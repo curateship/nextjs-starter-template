@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull, lt, ne, notInArray, sql } from "drizzle-orm"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { deletePictures } from "@/server/phone/pictures"
 import { datePictures } from "@/server/phone/schema"
-import { dateMatches, dateOwnProfiles, dateProfiles } from "@/server/tinder/schema"
+import { dateChats, dateMatches, dateMessages, dateOwnProfiles, dateProfiles } from "@/server/tinder/schema"
 
 import { decideSwipe } from "./ai"
 import { readDatingSettings } from "./settings"
@@ -24,7 +24,7 @@ import { readDatingSettings } from "./settings"
 /** A pass's photos go this many days after the swipe. */
 export const FORGET_PASSED_PHOTOS_DAYS = 30
 
-/** Cards looked at in one run. The worker runs this once a day. */
+/** Cards looked at in one run, which the worker makes once a day, and pictures deleted in one query. */
 const BATCH = 500
 
 /** Deletes the photos of passes older than 30 days. Returns how many cards lost theirs. */
@@ -67,26 +67,7 @@ export async function forgetPassedPhotos(db: CustomShellDb = defaultDb, now: Dat
 
   const pictures = (row: { photoIds: string[]; instagramPhotoIds: string[] }) => [...row.photoIds, ...row.instagramPhotoIds]
   const ids = [...new Set(forget.flatMap(pictures))]
-  const forgetIds = forget.map((row) => row.id)
-  const stillUsed = new Set<string>()
-  const list = sql`array[${sql.join(
-    ids.map((id) => sql`${id}`),
-    sql`, `
-  )}]::text[]`
-  const [cards, matches, own] = await Promise.all([
-    db
-      .select({ photoIds: dateProfiles.photoIds, instagramPhotoIds: dateProfiles.instagramPhotoIds })
-      .from(dateProfiles)
-      .where(and(notInArray(dateProfiles.id, forgetIds), sql`(${dateProfiles.photoIds} ?| ${list} or ${dateProfiles.instagramPhotoIds} ?| ${list})`)),
-    db.select({ photoId: dateMatches.photoId }).from(dateMatches).where(inArray(dateMatches.photoId, ids)),
-    db
-      .select({ photoIds: dateOwnProfiles.photoIds })
-      .from(dateOwnProfiles)
-      .where(sql`${dateOwnProfiles.photoIds} ?| ${list}`),
-  ])
-  for (const row of cards) for (const id of pictures(row)) stillUsed.add(id)
-  for (const row of own) for (const id of row.photoIds) stillUsed.add(id)
-  for (const row of matches) if (row.photoId) stillUsed.add(row.photoId)
+  const stillUsed = await picturesInUse(ids, forget.map((row) => row.id), db)
 
   await deletePictures(
     ids.filter((id) => !stillUsed.has(id)),
@@ -102,4 +83,53 @@ export async function forgetPassedPhotos(db: CustomShellDb = defaultDb, now: Dat
     await db.update(dateProfiles).set({ photoIds: [], instagramPhotoIds: [], photosForgottenAt: now, updatedAt: now }).where(inArray(dateProfiles.id, done))
   }
   return done.length
+}
+
+/**
+ * Deletes the pictures nothing shows any more, once what showed them is gone.
+ * One R2 would not delete just now counts as a step's picture from then on, so
+ * the background tidy tries it again (`tidyOldPictures`).
+ */
+export async function deleteUnusedPictures(ids: string[], db: CustomShellDb = defaultDb): Promise<void> {
+  const each = [...new Set(ids)]
+  // A deleted app may leave thousands behind, and a query takes only so many at once.
+  for (let from = 0; from < each.length; from += BATCH) {
+    const some = each.slice(from, from + BATCH)
+    const used = await picturesInUse(some, [], db)
+    const unused = some.filter((id) => !used.has(id))
+    if (!unused.length) continue
+    await db.update(datePictures).set({ kind: "step" }).where(inArray(datePictures.id, unused))
+    await deletePictures(unused, db)
+  }
+}
+
+/**
+ * Of these pictures, the ones something else still shows: another card, a
+ * lead, a chat, or the member's own profile. The same picture is kept once per
+ * member, so one is deleted only when nothing is left that shows it.
+ */
+async function picturesInUse(ids: string[], exceptCards: string[], db: CustomShellDb = defaultDb): Promise<Set<string>> {
+  if (!ids.length) return new Set()
+  const list = sql`array[${sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `
+  )}]::text[]`
+  const [cards, matches, own, sent, shown] = await Promise.all([
+    db
+      .select({ photoIds: dateProfiles.photoIds, instagramPhotoIds: dateProfiles.instagramPhotoIds })
+      .from(dateProfiles)
+      .where(and(exceptCards.length ? notInArray(dateProfiles.id, exceptCards) : undefined, sql`(${dateProfiles.photoIds} ?| ${list} or ${dateProfiles.instagramPhotoIds} ?| ${list})`)),
+    db.select({ id: dateMatches.photoId }).from(dateMatches).where(inArray(dateMatches.photoId, ids)),
+    db
+      .select({ photoIds: dateOwnProfiles.photoIds })
+      .from(dateOwnProfiles)
+      .where(sql`${dateOwnProfiles.photoIds} ?| ${list}`),
+    db.select({ id: dateMessages.photoId }).from(dateMessages).where(inArray(dateMessages.photoId, ids)),
+    db.select({ id: dateChats.shownPhotoId }).from(dateChats).where(inArray(dateChats.shownPhotoId, ids)),
+  ])
+  return new Set([
+    ...cards.flatMap((row) => [...row.photoIds, ...row.instagramPhotoIds]),
+    ...own.flatMap((row) => row.photoIds),
+    ...[...matches, ...sent, ...shown].flatMap((row) => (row.id ? [row.id] : [])),
+  ])
 }

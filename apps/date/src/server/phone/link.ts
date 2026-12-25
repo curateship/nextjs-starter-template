@@ -3,12 +3,16 @@ import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm"
 
 import {
   ACTION_ANSWER_GRACE_MS,
+  CHAT_APPS,
   PAIR_CODE_MINUTES,
   PHONE_AWAY_MS,
   PHONE_CHECK_IN_SECONDS,
   PHONE_CLOCK_WINDOW_SECONDS,
+  PHONE_SKILLS,
+  type ChatApp,
   type PhoneActionKind,
   type PhoneActionStatus,
+  type PhoneSkill,
 } from "@/lib/dating/options"
 import { decryptSecret, encryptSecret } from "@/server/auth/encryption"
 import { uuid } from "@/server/auth/security"
@@ -261,6 +265,11 @@ export type CheckInInput = {
   facebookInFront: boolean
   /** The "Date is in control" switch on the phone. */
   phoneSwitchOn: boolean
+  /** The chat apps on the phone and their versions, and the app its texts are in (task "features/12"). Empty from a Date app from before them. */
+  chatAppVersions: Record<string, string>
+  smsPackage: string
+  /** What the phone can do for them now. */
+  can: string[]
 }
 
 /**
@@ -288,6 +297,10 @@ export async function checkIn(
       facebookVersion: input.facebookVersion.slice(0, 60),
       facebookInFront: input.facebookInFront,
       phoneSwitchOn: input.phoneSwitchOn,
+      chatAppVersions: Object.fromEntries(CHAT_APPS.flatMap((app) => (input.chatAppVersions[app] ? [[app, input.chatAppVersions[app]]] : []))),
+      smsPackage: input.smsPackage,
+      // A skill a newer Date app names and this server does not know is left out.
+      can: PHONE_SKILLS.filter((skill) => input.can.includes(skill)),
       updatedAt: now,
     })
     .where(eq(datePhones.id, phone.id))
@@ -464,6 +477,9 @@ export type PhoneView = {
   tinderInFront: boolean
   facebookVersion: string
   facebookInFront: boolean
+  /** The chat apps on it and their versions, and what its Date app can do besides reading and tapping. */
+  chatAppVersions: Partial<Record<ChatApp, string>>
+  can: PhoneSkill[]
   inControl: boolean
   phoneSwitchOn: boolean
 }
@@ -482,6 +498,8 @@ export function phoneView(row: typeof datePhones.$inferSelect, now: Date = new D
     batteryPercent: row.batteryPercent,
     timeZone: row.timeZone,
     tinderVersion: row.tinderVersion,
+    chatAppVersions: row.chatAppVersions,
+    can: row.can,
     tinderInFront: row.tinderInFront,
     facebookVersion: row.facebookVersion,
     facebookInFront: row.facebookInFront,

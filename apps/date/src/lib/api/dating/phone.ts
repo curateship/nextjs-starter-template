@@ -2,8 +2,8 @@ import { createServerFn } from "@tanstack/react-start"
 import { and, asc, desc, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 
-import { APP_BUTTONS, DATING_APPS, noPhoneWords, type AppButton, type DatingApp, type PhoneActionStatus } from "@/lib/dating/options"
-import { listAccounts, ownApp } from "@/server/dating/accounts"
+import { ANY_APPS, APP_BUTTONS, DATING_APPS, noPhoneWords, type AnyApp, type AppButton, type DatingApp, type PhoneActionStatus } from "@/lib/dating/options"
+import { listAccounts, listChatAccounts, ownApp } from "@/server/dating/accounts"
 import { appButtons, forgetButton, teachButton, type AppButtons } from "@/server/dating/buttons"
 import { memberIsOwner, requestMember } from "@/server/dating/members"
 import { addSamplesToApps, removeSamples } from "@/server/dating/samples"
@@ -53,23 +53,26 @@ export type PhoneScreenData = {
   /** Every phone the member's apps run on, with its last fifty actions. */
   phones: Array<{ phone: PhoneView; actions: PhoneActionView[] }>
   /** Each app's last twenty walks. */
-  walks: Partial<Record<DatingApp, PhoneWalkView[]>>
-  /** Each app's missing buttons, on the screen they were looked for on, and the ones the member taught. */
+  walks: Partial<Record<AnyApp, PhoneWalkView[]>>
+  /** Each dating app's missing buttons, on the screen they were looked for on, and the ones the member taught. */
   buttons: Partial<Record<DatingApp, AppButtons>>
   /** Each app's stops of the last seven days, newest first. */
-  stops: Partial<Record<DatingApp, StopView[]>>
+  stops: Partial<Record<AnyApp, StopView[]>>
   hasSamples: boolean
 }
 
 const phoneId = z.object({ phoneId: z.string().min(1).max(40) })
-const appInput = z.object({ app: z.enum(DATING_APPS) })
+const appInput = z.object({ app: z.enum(ANY_APPS) })
+/** No picture of a chat app's screen is kept, so only a dating app's buttons can be shown to Date. */
+const buttonInput = z.object({ app: z.enum(DATING_APPS), button: z.enum(APP_BUTTONS) })
 
 const loadPhoneScreenFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }): Promise<PhoneScreenData> =>
     inWords(async () => {
       const member = await requestMember(context.user.id)
-      const accounts = await listAccounts(member)
+      const datingAccounts = await listAccounts(member)
+      const accounts = [...datingAccounts, ...(await listChatAccounts(member))]
       const phoneIds = accounts.flatMap((account) => account.phoneId ?? [])
       const [phones, walks, buttons, stops, sample] = await Promise.all([
         db
@@ -96,7 +99,7 @@ const loadPhoneScreenFn = createServerFn({ method: "GET" })
               .limit(20),
           ])
         ),
-        Promise.all(accounts.map(async (account) => [account.app, await appButtons(account.id, appScreens(account.app))])),
+        Promise.all(datingAccounts.map(async (account) => [account.app, await appButtons(account.id, appScreens(account.app))])),
         stopsThisWeek(accounts.map((account) => account.id)),
         db
           .select({ id: dateProfiles.id })
@@ -124,7 +127,7 @@ const makePairCodeFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => inWords(async () => createPairingCode(await ownApp(await requestMember(context.user.id), data.app))))
 
 /** A new six-digit code for the phone app, for one dating app. That app's phone, when it has one, is paired again. */
-export function makePairCode(app: DatingApp) {
+export function makePairCode(app: AnyApp) {
   return makePairCodeFn({ data: { app } })
 }
 
@@ -156,13 +159,13 @@ const resumeFn = createServerFn({ method: "POST" })
   )
 
 /** Resume after a screen stopped an app: clears its stop and has the phone look at it again at once. */
-export function resume(app: DatingApp) {
+export function resume(app: AnyApp) {
   return resumeFn({ data: { app } })
 }
 
 const teachFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(appInput.extend({ button: z.enum(APP_BUTTONS), box: z.number().int().min(0).max(1_000) }))
+  .inputValidator(buttonInput.extend({ box: z.number().int().min(0).max(1_000) }))
   .handler(async ({ data, context }) =>
     inWords(async () => {
       const account = await ownApp(await requestMember(context.user.id), data.app)
@@ -182,7 +185,7 @@ export function teachAppButton(app: DatingApp, button: AppButton, box: number) {
 
 const forgetFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(appInput.extend({ button: z.enum(APP_BUTTONS) }))
+  .inputValidator(buttonInput)
   .handler(async ({ data, context }) => inWords(async () => forgetButton((await ownApp(await requestMember(context.user.id), data.app)).id, data.button)))
 
 /** Forget what was taught for one of an app's buttons. */
@@ -207,7 +210,7 @@ const shareFn = createServerFn({ method: "POST" })
   )
 
 /** Use this phone: an app runs on a phone already paired for another, with no new code. */
-export function sharePhone(app: DatingApp, phone: string) {
+export function sharePhone(app: AnyApp, phone: string) {
   return shareFn({ data: { app, phoneId: phone } })
 }
 

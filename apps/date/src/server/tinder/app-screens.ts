@@ -1,7 +1,7 @@
 import { TINDER_PACKAGE, type AppButton } from "@/lib/dating/options"
 
 import { findNode, type NodeMatch, type ScreenRead } from "./screen"
-import { CHAT_CHROME_LINES, TINDER_CHROME_LINES, TINDER_WORDS } from "./screen-words"
+import { CHAT_CHROME_LINES, READ_RECEIPT, TINDER_CHROME_LINES, TINDER_WORDS } from "./screen-words"
 import { stopScreen, type StopScreen } from "./stop-screens"
 import type { Seen, WalkKit } from "./walks/kit"
 
@@ -53,6 +53,13 @@ export type AppScreens = {
    * the app's own words counts, never a message that happens to say so.
    */
   theyLeft?: (line: string, theirName: string) => boolean
+  /**
+   * An app that holds more than the member's leads (part 3 of "features/12"):
+   * no picture of it, no words of it and no step's answer outlive the walk.
+   */
+  private?: true
+  /** The app's own line under our newest message once they read it, such as "Seen 9:16 PM". */
+  seenLine?: RegExp
 }
 
 /** Whether this screen is Tinder's card stack: the like and pass buttons are both on it. */
@@ -79,4 +86,5 @@ export const TINDER_SCREENS: AppScreens = {
   stopScreen,
   // Tinder opens on its cards; an offer in the way is shut.
   arrive: (kit, seen) => kit.dismissOffers(seen),
+  seenLine: READ_RECEIPT,
 }

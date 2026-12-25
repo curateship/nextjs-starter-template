@@ -1,8 +1,8 @@
 import { and, desc, eq, isNotNull, ne, sql } from "drizzle-orm"
 
-import type { DatingApp } from "@/lib/dating/options"
+import type { AnyApp } from "@/lib/dating/options"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import { dateMatches, dateMessages } from "@/server/tinder/schema"
+import { dateChats, dateMatches, dateMessages } from "@/server/tinder/schema"
 
 import { memberIsOwner, type DatingMember } from "./members"
 import { ownMatch } from "./owned"
@@ -41,7 +41,7 @@ function sentByMember(member: DatingMember) {
   )
 }
 
-export type LearnedMessage = { id: string; matchId: string; theirName: string; app: DatingApp; text: string }
+export type LearnedMessage = { id: string; matchId: string; theirName: string; app: AnyApp; text: string }
 
 /**
  * The member's last messages that were their own words: typed on the
@@ -53,7 +53,9 @@ export async function learnedMessages(member: DatingMember, exceptMatchId: strin
     .select({ id: dateMessages.id, text: dateMessages.text, matchId: dateMessages.matchId, theirName: dateMatches.theirName, app: dateAccounts.app })
     .from(dateMessages)
     .innerJoin(dateMatches, eq(dateMatches.id, dateMessages.matchId))
-    .innerJoin(dateAccounts, eq(dateAccounts.id, dateMatches.accountId))
+    .leftJoin(dateChats, eq(dateChats.id, dateMessages.chatId))
+    // Where it was sent: the chat app of its own chat, or the dating app.
+    .innerJoin(dateAccounts, sql`${dateAccounts.id} = coalesce(${dateChats.accountId}, ${dateMatches.accountId})`)
     .where(
       and(
         sentByMember(member),

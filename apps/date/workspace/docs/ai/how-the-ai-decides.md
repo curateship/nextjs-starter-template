@@ -30,8 +30,9 @@ Tyler's rules, 17 Oct 2026, in his words where he gave them:
 - **It never agrees a firm time or place without him.** After a yes it may offer his free evenings and usual place, and on the day it may confirm the date he set. Both wait for his Send (`../chats/dates-and-calendar.md`).
 - **It never says it is an AI and never denies it.** Asked outright, it flags the chat and stops drafting there until he lets it again.
 - **Nothing sexual.** A chat that turned sexual is flagged the same way.
-- **The aim is a date.** Once both sides have sent 4 messages and it is going well, it suggests a drink or a coffee and offers his number; at 6 each, it does it now. Since 24 Dec 2026 both numbers are rows in each app's Rules, **Suggest a date after** and **Ask now at**.
+- **The aim is a date.** Once both sides have sent 4 messages and it is going well, it suggests a drink or a coffee; at 6 each, it does it now. It offers his number only after a yes (Tyler, 24 Dec 2026: "Only after they say yes"; `../chats/chat-apps.md`). Until then the number went out with the first suggestion. Since 24 Dec 2026 both numbers are rows in each app's Rules, **Suggest a date after** and **Ask now at**.
 - **His voice**: his example messages set the base, the style dial nudges it. Under 200 characters, asked again once if longer. No emoji unless his examples use them. Never a word on his list of words the AI never uses.
+- **In their language, near their length, with fewer questions**, and with a line saying why it wrote this (`../chats/chats-and-replies.md`, How the AI writes).
 - **Regenerate** writes it again, told not to repeat the draft it replaces. Show 3, Shorter, Funnier, Warmer and Tidy are in `../chats/chats-and-replies.md`.
 - **A first message and one follow-up.** A new match whose card Date read gets a first message; a chat whose newest message is ours, unanswered for 3 days, gets one follow-up and never a second. Tyler's choices, 18 Oct 2026.
 - **A scam is flagged, and a chat that is over is left alone.** Money, gift cards, crypto, a quick push to another app or a link flags the chat with no draft. Their saying no, that they are seeing someone, or goodbye marks the chat over with no draft; unmatching stays his.
@@ -40,7 +41,7 @@ Tyler's rules, 17 Oct 2026, in his words where he gave them:
 
 ## Automate
 
-Off by default. On, a draft goes out by itself 10 to 90 minutes after their message, marked "AI" in the chat. The wait was always drawn at random until 24 Dec 2026, when **Reply pace** gained a second choice, about as long as they take (`../chats/chats-and-replies.md`). Switching it off stops new sends and clears the send times of waiting drafts; a send already on the phone's list still goes.
+Off by default, in each app's Rules. On, a draft goes out by itself 10 to 90 minutes after their message, or 5 to 30 in a chat app, marked "AI" in the chat. It never goes in the first 5 minutes after Date read their newest message, at night where they are, to a starred lead, or after a date until he says how it went. The whole list is in `../chats/chat-apps.md`, When something may go out. The wait was always drawn at random until 24 Dec 2026, when **Reply pace** gained a second choice, about as long as they take (`../chats/chats-and-replies.md`). Switching it off stops new sends and clears the send times of waiting drafts; a send already on the phone's list still goes.
 
 ## The Start/Stop loop
 
@@ -58,6 +59,6 @@ Facebook's weekly surprise match is already a match: it is never swiped, and get
 
 Once a day the pass also deletes the photos of passes older than 30 days, and when a setting or Resume asks for it, it puts the walk that sets Tinder's own distance and ages on the phone's list.
 
-Every pass, whether or not the loop runs, the AI also works through the member's matches in this order: new cards scored; chats with new messages from them read for notes (what they told you, and a yes to a date); on the morning of a date, its brief again and the draft that confirms it; answers where their message is newest; first messages for new matches; the one follow-up on chats quiet for 3 days; and the brief for each newly agreed date. A chat that is over, moved to text, taken over by the member, flagged or a sample gets none of it.
+Every pass, whether or not the loop runs, the AI also works through the member's matches in this order: new cards scored; chats with new messages from them read for notes (what they told you, and a yes to a date); on the morning of a date, its brief again and the draft that confirms it; answers where their message is newest; first messages for new matches; the one message to a chat quiet since ours, a follow-up or one tied to a day; and the brief for each newly agreed date. The chat apps have their turn in the same pass, for the leads who moved there, whether or not a dating app is paused or stopped. Pause everything stops them too. A chat that is over, moved to text the old way, taken over by the member, flagged or a sample gets none of it.
 
 Slow work is started and not waited for, and each card or chat is claimed first, so two passes never pay for the same thing twice. The worker is proved with `src/server/dating/worker.test.ts`, never on the dev server's worker, which keeps old code running after edits.

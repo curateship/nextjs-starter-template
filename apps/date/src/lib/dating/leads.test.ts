@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { describeLeadView } from "./lead-views"
-import { buildLeads, chatsToMove, findLead, halfToSwipe, leadAppCounts, leadCard, leadGroupCounts, leadHalves, overMatches, readLeadView, shownLeads, type LeadCard, type LeadChat, type LeadListItem } from "./leads"
+import { buildLeads, findLead, halfToSwipe, leadAppCounts, leadCard, leadGroupCounts, leadHalves, overMatches, readLeadView, shownLeads, type LeadCard, type LeadChat, type LeadListItem } from "./leads"
 
 const day = (n: number) => new Date(Date.UTC(2099, 0, n, 12))
 
@@ -161,6 +161,12 @@ describe("one person on two apps", () => {
     expect(shownLeads(joined, { app: "facebook" }).map((lead) => lead.name).sort()).toEqual(["Mila", "Ruth"])
   })
 
+  it("counts a lead found by a word in a message on its apps' tabs", () => {
+    const found = new Map([["m-ruth", { chatId: null, messageId: "said", line: "Tell him he's grounded" }]])
+    expect(leadAppCounts(joined, { q: "grounded" })).toMatchObject({ all: 0, tinder: 0, facebook: 0 })
+    expect(leadAppCounts(joined, { q: "grounded" }, found)).toMatchObject({ all: 1, tinder: 1, facebook: 1 })
+  })
+
   it("never joins two people the member did not, or a pair whose other card is gone", () => {
     expect(buildLeads(cards, chats, [["t-ruth", "deleted"]]).filter((lead) => lead.name === "Ruth")).toHaveLength(2)
   })
@@ -214,13 +220,6 @@ describe("what the list leaves out", () => {
     expect(overMatches([over], { q: "olga" })).toBe(1)
     expect(overMatches([over], { q: "olga", over: true })).toBe(0)
     expect(overMatches([over], {})).toBe(0)
-  })
-
-  it("leaves a chat moved to text already, or unmatched, out of Moved to text (part 14)", () => {
-    // Not Over yet: the date is still asked about.
-    const moved = { ...over, id: "y", status: "date", overWhy: null, movedToText: true } as LeadListItem
-    const unmatched = { ...over, id: "z", overWhy: "unmatched-them" } as LeadListItem
-    expect(chatsToMove([over, moved, unmatched])).toEqual([{ id: "x", name: "Olga", matchIds: ["m1"] }])
   })
 })
 

@@ -4,21 +4,14 @@ import { z } from "zod"
 
 import { DATING_APPS, MATCHED_SOURCES, noPhoneWords, swipedWord, type DatingApp } from "@/lib/dating/options"
 import { listAccounts, ownApp } from "@/server/dating/accounts"
-import { draftReply, reviewOwnProfile, scoreCard } from "@/server/dating/ai"
-import {
-  loadDashboard,
-  loadMatchDetail,
-  loadProfileDetail,
-  markMatchSeen,
-  onSecondLook,
-  type DatingDashboard,
-  type MatchDetail,
-  type ProfileDetail,
-} from "@/server/dating/dashboard"
+import { draftReply, reviewOwnProfile, sameKindAgain, scoreCard } from "@/server/dating/ai"
+import { loadDashboard, loadProfileDetail, onSecondLook, type DatingDashboard, type ProfileDetail } from "@/server/dating/dashboard"
+import { loadMatchDetail, markMatchSeen, type MatchDetail } from "@/server/dating/lead-detail"
 import { requestMember } from "@/server/dating/members"
 import { ownCard, ownMatch } from "@/server/dating/owned"
 import { answerSamePerson, separatePerson } from "@/server/dating/same-people"
-import { sendFromMember } from "@/server/dating/send"
+import { placeAccount, placeFor } from "@/server/dating/places"
+import { sendFromMember, sendHeart, sendWaitingNow, takeBackWaiting } from "@/server/dating/send"
 import { addToAboutMe, readDatingRules } from "@/server/dating/settings"
 import { startLoop, stopLoopByHand } from "@/server/dating/worker"
 import { inWords } from "@/server/dating/words"
@@ -41,6 +34,8 @@ const SAMPLE_WORDS = "This is a sample, so nothing was sent to a phone."
 
 const cardInput = z.object({ profileId: z.string().min(1).max(40) })
 const matchInput = z.object({ matchId: z.string().min(1).max(40) })
+/** One of a lead's chats: a chat app's by its id, or null for the dating app's own. */
+const chatInput = matchInput.extend({ chatId: z.string().min(1).max(40).nullable() })
 const appInput = z.object({ app: z.enum(DATING_APPS) })
 
 const loadDashboardFn = createServerFn({ method: "GET" })
@@ -73,11 +68,11 @@ export function loadDatingMatch(matchId: string) {
 
 const markSeenFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(matchInput)
-  .handler(async ({ data, context }) => inWords(async () => markMatchSeen(await requestMember(context.user.id), data.matchId)))
+  .inputValidator(chatInput)
+  .handler(async ({ data, context }) => inWords(async () => markMatchSeen(await requestMember(context.user.id), data.matchId, data.chatId)))
 
-export function markDatingMatchSeen(matchId: string) {
-  return markSeenFn({ data: { matchId } })
+export function markDatingMatchSeen(matchId: string, chatId: string | null) {
+  return markSeenFn({ data: { matchId, chatId } })
 }
 
 const swipeFn = createServerFn({ method: "POST" })
@@ -136,27 +131,42 @@ export function readMyProfile() {
   return readOwnFn()
 }
 
-const matchWalkFn = createServerFn({ method: "POST" })
+const readChatFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(matchInput.extend({ kind: z.enum(["read-conversation", "unmatch"]) }))
+  .inputValidator(chatInput)
+  .handler(async ({ data, context }) =>
+    inWords(async () => {
+      const match = await ownMatch(await requestMember(context.user.id), data.matchId)
+      if (match.sample) throw new Error(SAMPLE_WORDS)
+      const place = await placeFor(match, data.chatId)
+      const account = await placeAccount(place)
+      if (!account.phoneId) throw new Error(noPhoneWords(account.app))
+      if (!place.chat && match.unmatchedAt) throw new Error(`You already unmatched ${match.theirName}.`)
+      await queueWalk({ userId: context.user.id, accountId: account.id, phoneId: account.phoneId, kind: "read-conversation", input: { matchId: match.id, ...(data.chatId ? { chatId: data.chatId } : {}) }, askedBy: "member" })
+    })
+  )
+
+/** Reads one of the lead's chats again from the phone. */
+export function refreshConversation(matchId: string, chatId: string | null) {
+  return readChatFn({ data: { matchId, chatId } })
+}
+
+const unmatchFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchInput)
   .handler(async ({ data, context }) =>
     inWords(async () => {
       const match = await ownMatch(await requestMember(context.user.id), data.matchId)
       if (match.sample) throw new Error(SAMPLE_WORDS)
       if (!match.phoneId) throw new Error("No phone read this match.")
       if (match.unmatchedAt) throw new Error(`You already unmatched ${match.theirName}.`)
-      await queueWalk({ userId: context.user.id, accountId: match.accountId, phoneId: match.phoneId, kind: data.kind, input: { matchId: match.id }, askedBy: "member" })
+      await queueWalk({ userId: context.user.id, accountId: match.accountId, phoneId: match.phoneId, kind: "unmatch", input: { matchId: match.id }, askedBy: "member" })
     })
   )
 
-/** Reads one conversation again from the phone. */
-export function refreshConversation(matchId: string) {
-  return matchWalkFn({ data: { matchId, kind: "read-conversation" } })
-}
-
-/** Unmatches through the app's own menu, after the dashboard's confirm. */
+/** Unmatches through the dating app's own menu, after the dashboard's confirm. */
 export function unmatchOnPhone(matchId: string) {
-  return matchWalkFn({ data: { matchId, kind: "unmatch" } })
+  return unmatchFn({ data: { matchId } })
 }
 
 const reportFn = createServerFn({ method: "POST" })
@@ -206,20 +216,76 @@ export function likeFromSecondLook(profileId: string) {
   return secondLookFn({ data: { profileId } })
 }
 
+/** The biggest picture a Send takes, as base64. The browser makes it smaller before it goes. */
+const PHOTO_MAX_CHARS = 12_000_000
+
 const sendFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(matchInput.extend({ text: z.string().min(1).max(1_000) }))
+  .inputValidator(
+    chatInput
+      .extend({
+        text: z.string().max(1_000),
+        /** When it goes, for Send later. Null is in ten seconds. */
+        at: z.string().datetime({ offset: true }).nullable(),
+        english: z.string().max(3_000),
+        photo: z.string().max(PHOTO_MAX_CHARS).nullable(),
+      })
+      .refine((value) => value.text.trim() !== "" || value.photo !== null, "Write something first, or pick a photo.")
+  )
+  .handler(async ({ data, context }) =>
+    inWords(async () => {
+      const member = await requestMember(context.user.id)
+      const match = await ownMatch(member, data.matchId)
+      if (match.sample) throw new Error(SAMPLE_WORDS)
+      return sendFromMember(match, data.text, db, new Date(), { chatId: data.chatId, at: data.at ? new Date(data.at) : null, english: data.english, photo: data.photo ? Buffer.from(data.photo, "base64") : null })
+    })
+  )
+
+export type SendOptions = { at?: Date | null; english?: string; /** A photo of the member's, as base64. */ photo?: string | null }
+
+/**
+ * Send, in one of the lead's chats: the message is written down first, so it
+ * is never sent twice. It waits ten seconds on the server with Undo, or until
+ * the time picked, and then the phone types it.
+ */
+export function sendFromPhone(matchId: string, chatId: string | null, text: string, { at = null, english = "", photo = null }: SendOptions = {}) {
+  return sendFn({ data: { matchId, chatId, text, at: at?.toISOString() ?? null, english, photo } })
+}
+
+const undoFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ batchId: z.string().min(1).max(40), matchId: z.string().min(1).max(40).nullable() }))
+  .handler(async ({ data, context }) => inWords(async () => takeBackWaiting(await requestMember(context.user.id), { batchId: data.batchId, ...(data.matchId ? { matchId: data.matchId } : {}) })))
+
+/** Undo in the ten seconds, or Cancel on one that waits for its time: the words come back for the box. With no lead named it is all of a Send drafts. */
+export function undoSend(batchId: string, matchId: string | null = null) {
+  return undoFn({ data: { batchId, matchId } })
+}
+
+const sendNowFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchInput.extend({ batchId: z.string().min(1).max(40) }))
+  .handler(async ({ data, context }) => inWords(async () => sendWaitingNow(await requestMember(context.user.id), data)))
+
+/** Send now on a message that waits, and Send it anyway on one they wrote ahead of. */
+export function sendItNow(matchId: string, batchId: string) {
+  return sendNowFn({ data: { matchId, batchId } })
+}
+
+const heartFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchInput)
   .handler(async ({ data, context }) =>
     inWords(async () => {
       const match = await ownMatch(await requestMember(context.user.id), data.matchId)
       if (match.sample) throw new Error(SAMPLE_WORDS)
-      await sendFromMember(match, data.text)
+      await sendHeart(match, "member")
     })
   )
 
-/** Send from phone: the message is written down first, so it is never sent twice, then the phone types it. */
-export function sendFromPhone(matchId: string, text: string) {
-  return sendFn({ data: { matchId, text } })
+/** React with ❤️: the heart the AI drafted goes on their message. */
+export function reactWithHeart(matchId: string) {
+  return heartFn({ data: { matchId } })
 }
 
 const regenerateFn = createServerFn({ method: "POST" })
@@ -229,9 +295,8 @@ const regenerateFn = createServerFn({ method: "POST" })
     inWords(async () => {
       const match = await ownMatch(await requestMember(context.user.id), data.matchId)
       if (match.sample) throw new Error("This is a sample conversation, so the AI does not write for it.")
-      // A first message or a follow-up is written again as one.
-      const mode = match.draft && match.draftKind !== "reply" ? match.draftKind : undefined
-      const outcome = await draftReply(match.id, db, new Date(), {}, { notThis: match.draft, anyTurn: true, mode })
+      // Write a reply beside a heart replaces no words of the AI's.
+      const outcome = await draftReply(match.id, db, new Date(), {}, { notThis: match.draftKind === "react" ? "" : match.draft, anyTurn: true, mode: sameKindAgain(match) })
       if (outcome.status !== "done") throw new Error(outcome.words)
     })
   )

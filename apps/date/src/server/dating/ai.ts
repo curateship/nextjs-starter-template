@@ -1,37 +1,41 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm"
-import sharp from "sharp"
 
 import {
-  appGoneWords,
-  DATING_APP_WORDS,
+  CHAT_APP_WORDS,
+  CHAT_APPS,
+  HEART,
   isLike,
   MATCHED_SOURCES,
   MUTUAL_FRIENDS_PASS,
   STOPPING_FLAGS,
   type CardFlag,
-  type DatingApp,
+  type ChatApp,
   type DraftTone,
   type MatchFlag,
   type SwipeDecision,
 } from "@/lib/dating/options"
 import { usualAnswerMs } from "@/lib/dating/chat-trend"
-import { namesADay, nextFreeEvenings } from "@/lib/dating/date-talk"
+import { plainUsername } from "@/lib/dating/chat-address"
+import { burstsOf, mapLink, strayAddress } from "@/lib/dating/chat-words"
+import { namesADay } from "@/lib/dating/date-talk"
 import { neverWordIn } from "@/lib/dating/never-words"
+import { awaitsOutcome, isBusy, outcomeWords } from "@/lib/dating/send-gate"
+import { isZone } from "@/lib/dating/their-zone"
 import { openerLean } from "@/lib/dating/opener-lean"
-import { dayAfter, phoneDay } from "@/lib/dating/phone-clock"
-import type { DatingRules, DatingSettings, KnownPerson } from "@/lib/dating/settings"
-import { getAiKey } from "@/server/ai/keys"
+import { dayAfter, phoneDay, weekdayOf } from "@/lib/dating/phone-clock"
+import { WEEKDAY_WORDS, type DatingRules, type DatingSettings, type KnownPerson } from "@/lib/dating/settings"
 import { uuid } from "@/server/auth/security"
-import { runAiCall } from "@/server/ai/usage"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import { pictureBytes } from "@/server/phone/pictures"
-import { dateMatches, dateMessages, dateOwnProfiles, dateProfiles, type OwnProfileReview } from "@/server/tinder/schema"
-import { dateAccounts } from "@/server/dating/schema"
-import { draftToBringBack, NO_DRAFT, plainName } from "@/server/tinder/store"
+import { dateChats, dateMatches, dateMessages, dateOwnProfiles, dateProfiles, type ComingUp, type OwnProfileReview, type SharedJoke } from "@/server/tinder/schema"
+import { appHasWalk } from "@/server/tinder/jobs"
+import { phoneHour } from "@/server/tinder/limits"
+import { draftToBringBack, inChat, NO_DRAFT, plainName } from "@/server/tinder/store"
 import { promptsOf } from "@/server/tinder/walks/parse"
 
-import { askClaude, type ClaudeAnswer, type ClaudeQuestion } from "./claude"
-import { DATING_MODEL, FIRST_LOOK_MODEL, PHOTO_LONG_EDGE, SECOND_LOOK_WITHIN, type DatingModel } from "./model"
+import { appNameOf, metered, photosForAi, wordsOf, type AiDeps, type AiOutcome } from "./ai-call"
+import { conversationFor, linesOf, LONG_CHAT, shortened, type Conversation } from "./conversation"
+import { eveningsToOffer, helloFor, moveToOffer, photosSinceOurs, placesToOffer, waysToWrite, weekIsFull } from "./draft-plan"
+import { DATING_MODEL, FIRST_LOOK_MODEL, SECOND_LOOK_WITHIN, type DatingModel } from "./model"
 import { askMatchesAnswer, askMatchesJsonSchema, ASK_MATCHES_SYSTEM, askMatchesText } from "./prompts/ask-matches"
 import { chatNotesAnswer, chatNotesJsonSchema, CHAT_NOTES_SYSTEM, chatNotesText, numberTheySent, saidIn } from "./prompts/chat-notes"
 import { dateBriefAnswer, dateBriefJsonSchema, DATE_BRIEF_SYSTEM, dateBriefText } from "./prompts/date-brief"
@@ -42,6 +46,7 @@ import {
   draftText,
   DRAFT_MAX_CHARS,
   LIKE_COMMENT_MAX_CHARS,
+  UNASKED,
   usesEmoji,
   withoutEmoji,
   type ConversationForAi,
@@ -54,9 +59,9 @@ import { readCardAnswer, readCardJsonSchema, readCardSystem, readCardText, type 
 import { reviewAnswer, reviewJsonSchema, REVIEW_SYSTEM, reviewText } from "./prompts/review-profile"
 import { memberIsOwner, type DatingMember } from "./members"
 import { memberOpenerTally } from "./openers"
-import { samePersonCards } from "./same-people"
+import { leadIsOpen } from "./places"
 import { readDatingSettings, readMemberSettings, rulesByAccount } from "./settings"
-import { DATING_FEATURE_PREFIX, aiSpendStopped, memberSpendStopped } from "./spend"
+import { aiSpendStopped, memberSpendStopped } from "./spend"
 import { changedDrafts, learnedSends } from "./voice"
 import { appZone } from "./zone"
 
@@ -72,76 +77,13 @@ import { appZone } from "./zone"
  * minutes belonged to a call that never finished, and can be taken again.
  */
 
-/** Asks Claude one question. The real one uses the stored Anthropic key; tests pass their own. */
-export type AiAsk = <T>(question: Omit<ClaudeQuestion<T>, "apiKey">) => Promise<ClaudeAnswer<T>>
-
-export type AiDeps = { ask?: AiAsk }
-
-/** A question for one of Date's models. Opus unless it says otherwise. */
-type DatingQuestion<T> = Omit<ClaudeQuestion<T>, "apiKey" | "model"> & { model?: DatingModel }
-
 const CLAIM_MS = 5 * 60_000
+const DAY_MS = 86_400_000
 
-async function askWithStoredKey<T>(question: Omit<ClaudeQuestion<T>, "apiKey">): Promise<ClaudeAnswer<T>> {
-  const apiKey = await getAiKey("anthropic")
-  if (!apiKey) throw new Error("No Anthropic key is set. Add one in Settings → AI.")
-  return askClaude({ ...question, apiKey })
-}
+/** A second date is suggested this long after one that went well (part 49 of "features/12"). */
+const SECOND_DATE_AFTER_MS = 3 * DAY_MS
 
-/**
- * One call through the shell's meter, so it shows on the AI usage screen and
- * counts toward the member's one cap. It says which site and which app it was
- * for; a call about every app at once names no app.
- */
-async function metered<T>(
-  owner: DatingMember & { accountId?: string },
-  job: string,
-  metadata: Record<string, unknown>,
-  question: DatingQuestion<T>,
-  deps: AiDeps,
-  db: CustomShellDb
-): Promise<ClaudeAnswer<T>> {
-  const ask = deps.ask ?? askWithStoredKey
-  const model = question.model ?? DATING_MODEL
-  const forApp = owner.accountId ? { app: await appOf(owner.accountId, db) } : {}
-  return runAiCall({ userId: owner.userId, provider: "anthropic", model, feature: `${DATING_FEATURE_PREFIX}${job}`, metadata: { ...metadata, workspaceId: owner.workspaceId, ...forApp } }, async () => {
-    const answer = await ask({ ...question, model })
-    return { result: answer, usage: { inputTokens: answer.inputTokens, outputTokens: answer.outputTokens } }
-  })
-}
-
-/** A photo, shrunk for the AI. A photo no longer kept is left out. */
-async function photosForAi(userId: string, ids: string[], db: CustomShellDb): Promise<Buffer[]> {
-  const photos: Buffer[] = []
-  for (const id of ids) {
-    const bytes = await pictureBytes(userId, id, db)
-    if (!bytes) continue
-    photos.push(
-      await sharp(bytes)
-        .resize(PHOTO_LONG_EDGE, PHOTO_LONG_EDGE, { fit: "inside", withoutEnlargement: true })
-        .jpeg({ quality: 80 })
-        .toBuffer()
-    )
-  }
-  return photos
-}
-
-export type AiOutcome = { status: "done" | "busy" | "cap" | "failed" | "skipped"; words: string }
-
-async function appOf(accountId: string, db: CustomShellDb): Promise<DatingApp> {
-  const [account] = await db.select({ app: dateAccounts.app }).from(dateAccounts).where(eq(dateAccounts.id, accountId)).limit(1)
-  if (!account) throw new Error(appGoneWords())
-  return account.app
-}
-
-/** The app's name, such as "Facebook Dating", for the prompts. */
-async function appNameOf(accountId: string, db: CustomShellDb): Promise<string> {
-  return DATING_APP_WORDS[await appOf(accountId, db)].name
-}
-
-function wordsOf(error: unknown): string {
-  return error instanceof Error ? error.message : "The AI could not be reached."
-}
+export type { AiAsk, AiDeps, AiOutcome } from "./ai-call"
 
 /**
  * The flags a card shows by itself, without the AI. On Facebook Dating, 3 or
@@ -384,13 +326,13 @@ export async function scoreCard(
 export const SUPER_LIKE_SCORE = 95
 
 /**
- * Like or pass, from the score and the member's rule. No AI call: a score at
- * or above the member's number is a like, below is a pass, and a card that
- * hits a dealbreaker, is someone on the People I know list, has 3 or more
- * mutual friends, was passed on another app or is outside the member's ages is
- * always a pass. A card
- * the AI has not read has no decision yet. Whether a like is a Super Like is
- * the loop's call, because it depends on the day.
+ * Like or pass, from the score and the member's rule. No AI call: a score
+ * at or above the member's number is a like, below is a pass, and a card
+ * that hits a dealbreaker, is someone on the People I know list, has 3 or
+ * more mutual friends, was passed on another app or is outside the member's
+ * ages is always a pass. A card the AI has not read has no decision yet.
+ * Whether a like is a Super Like is the loop's call, because it depends on
+ * the day.
  */
 export function decideSwipe(
   card: { aiScore: number | null; aiFlags: CardFlag[] },
@@ -413,11 +355,11 @@ export function replyDelayMs(settings: Pick<DatingSettings, "replyDelayMin" | "r
 }
 
 /** Their usual answer time in one chat, or null while it is not known (`usualAnswerMs`). */
-export async function theirPace(matchId: string, db: CustomShellDb): Promise<number | null> {
+export async function theirPace(matchId: string, db: CustomShellDb, chatId: string | null = null): Promise<number | null> {
   const messages = await db
     .select({ direction: dateMessages.direction, status: dateMessages.status, sentAt: dateMessages.sentAt, createdAt: dateMessages.createdAt })
     .from(dateMessages)
-    .where(eq(dateMessages.matchId, matchId))
+    .where(and(eq(dateMessages.matchId, matchId), inChat(chatId)))
     .orderBy(asc(dateMessages.position))
   return usualAnswerMs(
     messages
@@ -427,7 +369,7 @@ export async function theirPace(matchId: string, db: CustomShellDb): Promise<num
 }
 
 /** What this app's drafts learn from: nothing with the switch under You off, except the opener that works. */
-async function learningFor(owner: DatingMember, exceptMatchId: string | null, settings: DatingSettings, mode: DraftMode, db: CustomShellDb): Promise<DraftLearning> {
+export async function learningFor(owner: DatingMember, exceptMatchId: string | null, settings: DatingSettings, mode: DraftMode, db: CustomShellDb): Promise<DraftLearning> {
   const [sends, changed, lean] = await Promise.all([
     settings.learnFromSends ? learnedSends(owner, exceptMatchId, db) : [],
     settings.learnFromSends ? changedDrafts(owner, db) : [],
@@ -454,20 +396,22 @@ function cardLines(card: typeof dateProfiles.$inferSelect): string[] {
 export type DraftOptions = {
   /** A draft the member asked to replace. */
   notThis?: string
-  /** Write even when the newest message is the member's: Regenerate and Draft with AI. */
+  /** The member asked for it, with Regenerate or Draft with AI: written even when the newest message is theirs. */
   anyTurn?: boolean
   /** What to write. Left out, a chat with no messages gets an opener and any other a reply. */
   mode?: Exclude<DraftMode, "tidy" | "like_comment">
   tone?: DraftTone | null
   /** Three drafts: the message and two alternatives, for "Show 3". */
   three?: boolean
+  /** The thing of theirs an `event` draft asks about. */
+  event?: ComingUp
 }
 
 type MatchRow = typeof dateMatches.$inferSelect
 
 /** Why the AI does not write in this chat at all, or null when it may. */
-function draftBlockedWords(match: MatchRow): string | null {
-  if (match.unmatchedAt) return `${match.theirName} is unmatched, so the AI does not write here.`
+function draftBlockedWords(match: MatchRow, inChatApp: boolean, now: Date): string | null {
+  if (match.unmatchedAt && !inChatApp) return `${match.theirName} is unmatched, so the AI does not write here.`
   if (match.aiOff) return "You took this chat over, so the AI does not write here. Switch AI drafts back on to let it."
   if (match.movedToTextAt) return "You moved this chat to text, so the AI does not write here."
   if (match.endedAt) return "The AI read this chat as over. Click Not over to let it write here again."
@@ -475,35 +419,33 @@ function draftBlockedWords(match: MatchRow): string | null {
   if (match.flaggedReason && STOPPING_FLAGS.includes(match.flaggedReason)) {
     return "This conversation is flagged for you, so the AI does not draft in it."
   }
+  if (awaitsOutcome(match, now)) return outcomeWords(match.theirName)
+  if (match.wantsMoveAt) return `${match.theirName} wants to move. Pick Move to, or let the AI answer here with Stay.`
   return null
 }
 
-/**
- * What this person told the member, one line each: in this chat, and in the
- * chat with the same person on another app once the member said they are the
- * same (part 15 of "features/09").
- */
-async function factsAbout(match: MatchRow, db: CustomShellDb): Promise<string[]> {
-  const others = match.profileId ? await samePersonCards(match.profileId, db) : []
-  const chats = others.length ? await db.select({ facts: dateMatches.facts }).from(dateMatches).where(inArray(dateMatches.profileId, others)) : []
-  const lines = [match, ...chats].flatMap((chat) => chat.facts.filter((fact) => !fact.deleted).map((fact) => fact.text))
-  return [...new Set(lines)]
-}
-
-/** The chat as the AI is given it. Messages still on their way, or not sent, are left out. */
-async function conversationFor(match: MatchRow, db: CustomShellDb) {
-  const messages = (await db.select().from(dateMessages).where(eq(dateMessages.matchId, match.id)).orderBy(asc(dateMessages.position))).filter(
-    (message) => message.direction === "in" || message.status === "sent"
+/** Whether a message of ours is still on its way in any chat, so nothing is written before it settled. One unsure for a day never will be, and holds nothing up. */
+function oneIsOnItsWay(messages: Conversation["all"], now: Date): boolean {
+  return messages.some(
+    (message) => message.direction === "out" && (message.status === "sending" || message.status === "later" || (message.status === "unsure" && now.getTime() - message.createdAt.getTime() < DAY_MS))
   )
-  const [card] = match.profileId ? await db.select().from(dateProfiles).where(eq(dateProfiles.id, match.profileId)).limit(1) : []
-  return { messages, card: card ?? null, appName: await appNameOf(match.accountId, db), facts: await factsAbout(match, db) }
 }
 
-function chatForAi(
-  match: MatchRow,
-  { messages, card, appName, facts }: Awaited<ReturnType<typeof conversationFor>>,
-  extra: Pick<ConversationForAi, "mode" | "notThis" | "tone" | "three" | "roughText"> & { date?: DateForAi | null }
-): ConversationForAi {
+/**
+ * Whether a date counts as suggested already. After one that went well the
+ * AI may suggest the next, three days later and not before (part 49 of
+ * "features/12").
+ */
+function dateSuggested(match: MatchRow, mode: DraftMode, now: Date): boolean {
+  if (match.dateOutcome !== "well" || !match.dateOutcomeAt) return match.dateProposedAt !== null
+  if (match.dateProposedAt && match.dateProposedAt > match.dateOutcomeAt) return true
+  return mode !== "second" && now.getTime() - match.dateOutcomeAt.getTime() < SECOND_DATE_AFTER_MS
+}
+
+type ForDraft = Pick<ConversationForAi, "mode" | "notThis" | "tone" | "three" | "roughText"> & Partial<ConversationForAi>
+
+function chatForAi(match: MatchRow, conversation: Conversation, recent: { messages: Conversation["messages"]; summary: string }, extra: ForDraft, now: Date): ConversationForAi {
+  const { messages, card, appName, facts, appOfMessage } = conversation
   return {
     appName,
     theirName: match.theirName,
@@ -513,11 +455,13 @@ function chatForAi(
     memberNote: match.memberNote,
     theirLikeComment: card?.theirComment ?? "",
     memberLikeComment: card?.likeComment ?? "",
-    messages: messages.map((message) => ({ from: message.direction === "in" ? ("them" as const) : ("me" as const), text: message.text })),
+    messages: recent.messages.map((message) => ({ from: message.direction === "in" ? ("them" as const) : ("me" as const), text: message.text, app: appOfMessage(message) })),
+    summary: recent.summary,
     fromThem: messages.filter((message) => message.direction === "in").length,
     fromMe: messages.filter((message) => message.direction === "out").length,
-    dateProposed: match.dateProposedAt !== null,
+    dateProposed: dateSuggested(match, extra.mode, now),
     date: null,
+    ...waysToWrite(match, messages, now),
     ...extra,
   }
 }
@@ -538,48 +482,63 @@ function dateWhen(at: Date, timeZone: string, now: Date): string {
   return `${day === dayAfter(today) ? "tomorrow" : `on ${inZone({ weekday: "long" })}`} at ${time}`
 }
 
+/** The drafts that may offer the member's evenings: an answer, the follow-up, and the first message in a chat app. */
+const OFFERS_EVENINGS: readonly DraftMode[] = ["reply", "nudge", "first"]
+
 /**
  * Where the date with them stands, for a draft. Once they said yes and no
  * time is set, one message offers the member's next free evenings and their
- * usual place (Tyler, 24 Dec 2026: "Only after a yes"). Nothing is offered
+ * usual places (Tyler, 24 Dec 2026: "Only after a yes"). Nothing is offered
  * with both rows empty, or a second time for the same yes.
  */
-async function dateForAi(match: MatchRow, mode: DraftMode, settings: DatingSettings, db: CustomShellDb, now: Date): Promise<DateForAi | null> {
+async function dateForAi(match: MatchRow, mode: DraftMode, settings: DatingSettings, timeZone: string, db: CustomShellDb, now: Date): Promise<DateForAi | null> {
   if (!match.dateAcceptedAt) return null
   const on = !match.dateOutcome
-  const timeZone = await appZone(match, db)
-  const evenings = nextFreeEvenings(settings.freeEvenings, phoneDay(timeZone, now))
-  const place = settings.usualPlaces[0] ?? ""
-  const offering = on && !match.dateAt && !match.eveningsOfferedAt && (mode === "reply" || mode === "nudge") && (evenings.length > 0 || place !== "")
+  const mayOffer = on && !match.dateAt && !match.eveningsOfferedAt && OFFERS_EVENINGS.includes(mode)
+  const evenings = mayOffer ? await eveningsToOffer(match, settings, timeZone, db, now) : []
+  const places = mayOffer ? placesToOffer(settings) : []
   return {
     outcome: match.dateOutcome,
     on,
-    offer: offering ? { evenings, place } : null,
+    offer: evenings.length || places.length ? { evenings, places } : null,
     offered: on && !match.dateAt && match.eveningsOfferedAt !== null,
     confirm: mode === "confirm" && match.dateAt ? { when: dateWhen(match.dateAt, timeZone, now), place: match.datePlace } : null,
+    ahead: mode === "warm" && match.dateAt ? { when: dateWhen(match.dateAt, timeZone, now) } : null,
+    note: match.dateNote,
+    otherDay: match.otherDayAt !== null,
   }
 }
 
-/** A drafted line as it may go out: emoji taken out when the member's examples use none, and empty when too long. */
-function cleanDraft(text: string, emojiAllowed: boolean): string {
-  const clean = emojiAllowed ? text.trim() : withoutEmoji(text)
+/**
+ * A drafted line as it may go out: emoji taken out when the member's examples
+ * use none, short messages kept apart in a chat app, and empty when too long.
+ */
+function cleanDraft(text: string, emojiAllowed: boolean, inChatApp: boolean): string {
+  const clean = burstsOf(text, inChatApp)
+    .map((part) => (emojiAllowed ? part : withoutEmoji(part)))
+    .filter(Boolean)
+    .join("\n\n")
   return clean.length <= DRAFT_MAX_CHARS ? clean : ""
 }
 
 /**
  * Asks for a draft, and asks once more when the message came back over the
- * length or with a word the member never uses. A refusal, a flag, a question
- * or "the chat is over" comes back as it is.
+ * length, with a word the member never uses, or with a number or username it
+ * was not given to offer. A refusal, a flag, a question or "the chat is over"
+ * comes back as it is. A draft in another language is checked in English too.
  */
-async function askForDraft(
-  match: MatchRow,
+export async function askForDraft(
+  /** Whose chat it is, and the app whose voice and spend it is on. One tried under You has no lead behind it. */
+  match: DatingMember & Pick<MatchRow, "id" | "theirName" | "accountId">,
   chat: ConversationForAi,
   settings: DatingSettings,
   learned: DraftLearning,
   deps: AiDeps,
-  db: CustomShellDb
+  db: CustomShellDb,
+  { inChatApp = false, suggests = true, photos = [] }: { inChatApp?: boolean; suggests?: boolean; photos?: Buffer[] } = {}
 ): Promise<{ refused: true } | { refused: false; answer: DraftAnswer }> {
   const emojiAllowed = settings.examples.some(usesEmoji)
+  const mayGive = chat.move && "address" in chat.move ? chat.move.address : ""
   let fault = ""
   for (let tries = 0; tries < 2; tries += 1) {
     const asked = await metered(
@@ -587,8 +546,9 @@ async function askForDraft(
       "draft-reply",
       { matchId: match.id, mode: chat.mode },
       {
-        system: draftSystem(settings, learned, chat.appName, { mode: chat.mode, offers: Boolean(chat.date?.offer) }),
+        system: draftSystem(settings, learned, chat.appName, { mode: chat.mode, offers: Boolean(chat.date?.offer), bursts: inChatApp && chat.mode !== "tidy", suggests }),
         text: draftText(chat),
+        ...(photos.length ? { images: photos.map((jpeg) => ({ jpeg })) } : {}),
         jsonSchema: draftJsonSchema,
         schema: draftAnswer,
         effort: "medium",
@@ -600,17 +560,24 @@ async function askForDraft(
     if (asked.refused) return { refused: true }
     const value = asked.value
     if (value.kind !== "draft") return { refused: false, answer: value }
-    const text = cleanDraft(value.text, emojiAllowed)
-    const never = neverWordIn(text, settings.neverWords)
-    if (text && !never) {
+    const text = cleanDraft(value.text, emojiAllowed, inChatApp)
+    const never = neverWordIn(text, settings.neverWords) ?? neverWordIn(value.english, settings.neverWords)
+    // The member's own words may hold any number they like: Tidy keeps what they meant.
+    const stray = chat.mode === "tidy" ? null : strayAddress(text, mayGive)
+    if (text && !never && !stray) {
       const alternatives = value.alternatives
-        .map((line) => cleanDraft(line, emojiAllowed))
-        .filter((line) => line && line !== text && !neverWordIn(line, settings.neverWords))
+        .map((line) => cleanDraft(line, emojiAllowed, inChatApp))
+        .filter((line) => line && line !== text && !neverWordIn(line, settings.neverWords) && !strayAddress(line, mayGive))
       return { refused: false, answer: { ...value, text, alternatives } }
     }
     if (never) {
       chat.notThis = `${text} (That uses "${never}", which the member never says. Leave it out.)`
       fault = `The AI's draft for ${match.theirName} used "${never}" again, which is on your list of words it never uses.`
+      continue
+    }
+    if (stray) {
+      chat.notThis = `${text} (That gives out "${stray}", which nobody gave you to send. Write no number and no username.)`
+      fault = `The AI's draft for ${match.theirName} held a number or username that is not in Rules, twice. Nothing was sent.`
       continue
     }
     const long = emojiAllowed ? value.text.trim() : withoutEmoji(value.text)
@@ -620,16 +587,35 @@ async function askForDraft(
   throw new Error(fault)
 }
 
+/** Whether words are likely in another language: two letters or more that English does not write. */
+function looksForeign(text: string): boolean {
+  return (text.match(/(?![A-Za-z])\p{L}/gu) ?? []).length >= 2
+}
+
+/** What a draft the AI starts by itself writes down, so it is written once: one at most between two messages of theirs (part 31 of "features/12"). */
+function startedByItself(match: MatchRow, mode: DraftMode, event: ComingUp | null, timeZone: string, now: Date): Partial<typeof dateMatches.$inferInsert> {
+  if (!UNASKED.includes(mode)) return {}
+  return {
+    unaskedAt: now,
+    ...(mode === "nudge" ? { nudgedAt: now } : {}),
+    ...(mode === "warm" && match.dateAt ? { warmDay: phoneDay(timeZone, match.dateAt) } : {}),
+    ...(mode === "event" && event ? { comingUp: match.comingUp.map((each) => (each.id === event.id ? { ...each, asked: true } : each)) } : {}),
+    ...(mode === "after" ? { afterDateAt: now } : {}),
+    ...(mode === "second" ? { secondDateAt: now } : {}),
+  }
+}
+
 /**
  * The AI drafts the next message in one conversation. A chat it must not
  * answer is flagged instead, a fact it does not have becomes a question for
  * the member, and a chat the other person ended is marked over. With the
- * automate switch on, the draft is given a time to go out, 10 to 90 minutes
- * after their message, or after the match for a first message.
+ * automate switch on, the draft is given a time to go out, by the Rules of
+ * the app it goes out on, and `automaticGate` has the last word on it.
  *
- * A draft that offers an evening, confirms a date or names a day in a chat
- * with a date on is held: it waits for the member's Send whatever automate
- * says (`draftNamesDay`).
+ * It answers where they wrote last (`places.ts`), and a lead just moved to a
+ * chat app gets the first message there. A draft that offers an evening or a
+ * move, confirms a date, or names a day in a chat with a date on is held: it
+ * waits for the member's Send whatever automate says.
  *
  * Regenerate passes the draft it replaces as `notThis`, and asks for a
  * message even when the newest one is the member's (`anyTurn`).
@@ -649,72 +635,109 @@ export async function draftReply(
       and(
         eq(dateMatches.id, matchId),
         eq(dateMatches.sample, false),
-        isNull(dateMatches.unmatchedAt),
         or(isNull(dateMatches.aiStartedAt), lt(dateMatches.aiStartedAt, new Date(now.getTime() - CLAIM_MS)))
       )
     )
     .returning()
   if (!match) return { status: "busy", words: "The AI is already writing for this conversation." }
-  const release = (values: Partial<typeof dateMatches.$inferInsert>) =>
-    db.update(dateMatches).set({ aiStartedAt: null, ...values }).where(eq(dateMatches.id, match.id))
-
-  const blocked = draftBlockedWords(match)
-  if (blocked) {
+  // Written only while the claim is still this call's. A new message, a move, Dismiss or a Send of the member's takes it away, so words written for an older chat are never kept, let alone sent.
+  const mine = and(eq(dateMatches.id, match.id), eq(dateMatches.aiStartedAt, now))
+  const release = async (values: Partial<typeof dateMatches.$inferInsert>) => (await db.update(dateMatches).set({ aiStartedAt: null, ...values }).where(mine).returning({ id: dateMatches.id })).length > 0
+  const keep = async (values: Partial<typeof dateMatches.$inferInsert>): Promise<AiOutcome> =>
+    (await release(values)) ? { status: "done", words: "" } : { status: "busy", words: `${match.theirName}'s chat moved on while the AI was writing, so that draft was dropped.` }
+  const skip = async (words: string): Promise<AiOutcome> => {
     await release({})
-    return { status: "skipped", words: blocked }
+    return { status: "skipped", words }
   }
+  // Not now, and the next pass may ask again.
+  const later = async (words: string): Promise<AiOutcome> => {
+    await release({})
+    return { status: "busy", words }
+  }
+
   const conversation = await conversationFor(match, db)
-  const { messages } = conversation
+  const { messages, all, place, lead } = conversation
+  const inChatApp = place.chat !== null
+  const blocked = draftBlockedWords(match, inChatApp, now)
+  if (blocked) return skip(blocked)
   const newest = messages[messages.length - 1]
   // For Undo: the newest message of any kind, also one of ours that never went.
-  const [latest] = await db.select({ id: dateMessages.id }).from(dateMessages).where(eq(dateMessages.matchId, match.id)).orderBy(desc(dateMessages.position)).limit(1)
-  const mode = options.mode ?? (messages.length ? "reply" : "opener")
-  if (mode === "reply" && !options.anyTurn && (!newest || newest.direction !== "in")) {
-    await release({})
-    return { status: "skipped", words: "Their move: the newest message is yours." }
+  const latest = all[all.length - 1]
+  const justMoved = place.chat !== null && place.chat.messagesFromThem + place.chat.messagesFromUs === 0
+  const mode = options.mode ?? (justMoved ? "first" : messages.length ? "reply" : "opener")
+  if (!options.anyTurn) {
+    const quietUntil = place.chat ? place.chat.aiQuietUntil : match.aiQuietUntil
+    if (quietUntil && quietUntil > now) return later("You answered on your own phone, so the AI writes nothing here until tomorrow.")
+    if (oneIsOnItsWay(all, now)) return later("A message of yours is still on its way.")
   }
-  if (mode === "opener" && messages.length) {
-    await release({})
-    return { status: "skipped", words: "This chat has started, so it needs a reply, not a first message." }
-  }
+  if (mode === "first" && !justMoved) return skip("This chat has started, so it needs a reply, not a first message.")
+  if (mode === "reply" && !options.anyTurn && (!newest || newest.direction !== "in" || newest.reaction)) return skip("Their move: the newest message is yours.")
+  if (mode === "opener" && messages.length) return skip("This chat has started, so it needs a reply, not a first message.")
   // Regenerate on a follow-up rewrites the one there is; it is never a second.
   if (mode === "nudge" && ((match.nudgedAt && !options.anyTurn) || !newest || newest.direction !== "out")) {
-    await release({})
-    return { status: "skipped", words: match.nudgedAt ? "This chat already had its one follow-up." : "Their move is not waiting on yours." }
+    return skip(match.nudgedAt ? "This chat already had its one follow-up." : "Their move is not waiting on yours.")
   }
-
-  if (mode === "confirm" && (!match.dateAcceptedAt || match.dateOutcome || !match.dateAt || match.dateAt <= now)) {
-    await release({})
-    return { status: "skipped", words: "There is no date ahead to confirm." }
+  if (UNASKED.includes(mode) && !options.anyTurn) {
+    if (mode !== "after" && newest?.direction !== "out") return skip("Their message is waiting for an answer first.")
+    const theirs = Math.max(0, ...messages.filter((message) => message.direction === "in").map((message) => message.createdAt.getTime()))
+    if (match.unaskedAt && match.unaskedAt.getTime() >= theirs) return skip("The AI already wrote once since their last message.")
   }
+  if ((mode === "confirm" || mode === "warm") && (!match.dateAcceptedAt || match.dateOutcome || !match.dateAt || match.dateAt <= now)) return skip("There is no date ahead to write about.")
+  const event = mode === "event" ? (options.event ?? match.comingUp.filter((each) => each.asked).at(-1) ?? null) : null
+  if (mode === "event" && !event) return skip("There is nothing of theirs to ask about.")
 
-  const settings = await readDatingSettings(match.accountId, db)
-  const cap = await aiSpendStopped(match, settings.spendCapDollars, db, now)
+  // The app the answer goes out on, whose Rules, pause and spend count.
+  const settings = await readDatingSettings(lead.accountId, db)
+  const cap = await aiSpendStopped(lead, settings.spendCapDollars, db, now)
   if (cap) {
     await release({})
     return { status: "cap", words: cap }
   }
-  const learned = await learningFor(match, match.id, settings, mode, db)
-  const date = await dateForAi(match, mode, settings, db, now)
-  const chat = chatForAi(match, conversation, { mode, notThis, tone: options.tone ?? null, three: Boolean(options.three), roughText: "", date })
+  const full = await weekIsFull(match, settings, db, now)
+  if (mode === "second" && full !== null) return skip(weekWords(full))
+  const timeZone = await appZone(match, db)
 
   try {
-    const asked = await askForDraft(match, chat, settings, learned, deps, db)
+    const learned = await learningFor(match, match.id, settings, mode, db)
+    const date = await dateForAi(match, mode, settings, timeZone, db, now)
+    const move = mode === "reply" ? await moveToOffer(match, conversation, settings, db) : null
+    const photos = settings.lookAtPhotos ? await photosForAi(match.userId, photosSinceOurs(messages), db) : []
+    const mayReact = mode === "reply" && place.chat !== null && !options.anyTurn && newest?.kind === "text" && appHasWalk(place.chat.app, "react")
+    const chat = chatForAi(
+      match,
+      conversation,
+      await shortened(match, conversation, deps, db),
+      {
+        mode,
+        notThis,
+        tone: options.tone ?? null,
+        three: Boolean(options.three),
+        roughText: "",
+        date,
+        move,
+        hello: mode === "first" ? await helloFor(match, db) : null,
+        event: event?.what,
+        mayReact,
+        photos: photos.length,
+        askedOut: match.askedOutAt !== null,
+      },
+      now
+    )
+    const asked = await askForDraft(lead, chat, settings, learned, deps, db, { inChatApp, suggests: full === null, photos })
     if (asked.refused) {
       await release({ aiError: "The AI would not write a reply to this conversation. Write it yourself." })
       return { status: "failed", words: "The AI would not write a reply to this conversation." }
     }
     const answer = asked.answer
+    const wrote = startedByItself(match, mode, event, timeZone, now)
 
     if (answer.kind === "flag") {
       const flag: MatchFlag = answer.flag === "sexual" ? "sexual" : answer.flag === "scam" ? "scam" : "asked_if_bot"
-      await release({ ...NO_DRAFT, flaggedReason: flag, askQuestion: "", aiError: "", updatedAt: now })
-      return { status: "done", words: "" }
+      return await keep({ ...NO_DRAFT, ...wrote, flaggedReason: flag, askQuestion: "", aiError: "", updatedAt: now })
     }
     if (answer.kind === "ended") {
       const line = answer.endedLine.trim() || [...messages].reverse().find((message) => message.direction === "in")?.text || ""
-      await release({ ...NO_DRAFT, endedAt: now, endedLine: line.slice(0, 1_000), askQuestion: "", aiError: "", updatedAt: now })
-      return { status: "done", words: "" }
+      return await keep({ ...NO_DRAFT, ...wrote, endedAt: now, endedLine: line.slice(0, 1_000), askQuestion: "", aiError: "", updatedAt: now })
     }
     if (answer.kind === "confirmed") {
       // An answer only a confirm may give. From any other draft it is a failure, kept so the pass does not ask again every time.
@@ -723,37 +746,60 @@ export async function draftReply(
       return { status: "skipped", words: `${match.theirName} already confirmed the date.` }
     }
     if (answer.kind === "ask") {
-      await release({ ...NO_DRAFT, flaggedReason: "missing_fact", askQuestion: answer.question.trim(), aiError: "", updatedAt: now })
-      return { status: "done", words: "" }
+      return await keep({ ...NO_DRAFT, ...wrote, flaggedReason: "missing_fact", askQuestion: answer.question.trim(), aiError: "", updatedAt: now })
     }
-    const after = mode === "opener" ? match.matchedAt : mode === "nudge" ? now : (newest?.sentAt ?? newest?.createdAt ?? now)
-    const pace = mode === "reply" && settings.replyPace === "theirs" ? await theirPace(match.id, db) : null
-    const sendAt = new Date(Math.max(now.getTime(), after.getTime() + replyDelayMs(settings, pace)))
-    const held = Boolean(date?.confirm || date?.offer) || (Boolean(date?.on) && [answer.text, ...answer.alternatives].some(namesADay))
-    await release({
-      draft: answer.text,
-      draftChoices: options.three ? answer.alternatives.slice(0, 2) : [],
-      draftKind: mode,
+    const hearts = answer.kind === "react"
+    if (hearts && !mayReact) throw new Error(`The AI wrote nothing for ${match.theirName}'s chat. Draft it again, or write it yourself.`)
+    // A link to the place, so nobody ends up at the wrong one. Only in a chat app: on Tinder a link can look like spam.
+    const map = mode === "confirm" && inChatApp && match.datePlace ? match.dateMap || mapLink(match.datePlace) : ""
+    const text = hearts ? HEART : map ? `${answer.text}\n${map}` : answer.text
+    const english = hearts || answer.english.trim() === answer.text ? "" : answer.english.trim()
+
+    const after = mode === "opener" ? match.matchedAt : mode === "reply" ? (newest?.sentAt ?? newest?.createdAt ?? now) : now
+    const pace = mode === "reply" && settings.replyPace === "theirs" ? await theirPace(match.id, db, place.chat?.id ?? null) : null
+    const wait = replyDelayMs(settings, pace) * (isBusy(settings.busyTimes, weekdayOf(phoneDay(timeZone, now)), phoneHour(timeZone, now)) ? 2 : 1)
+    const sendAt = new Date(Math.max(now.getTime(), after.getTime() + wait))
+    // With a date on, a draft that names a day waits. One in another language is read in English, and one with no English to read waits too.
+    const saysADay = [answer.text, english, ...answer.alternatives].some(namesADay) || (looksForeign(answer.text) && !english)
+    const held = Boolean(date?.confirm || date?.offer) || (Boolean(date?.on) && saysADay)
+    return await keep({
+      draft: text,
+      draftEnglish: english.slice(0, 2_000),
+      draftWhy: [full !== null && !dateSuggested(match, mode, now) ? weekWords(full) : "", answer.why.trim()].filter(Boolean).join(" ").slice(0, 300),
+      draftChoices: options.three && !hearts ? answer.alternatives.slice(0, 2) : [],
+      draftKind: hearts ? "react" : mode,
       draftOpenerStyle: mode === "opener" ? (answer.openerStyle === "none" ? "other" : answer.openerStyle) : null,
       draftMadeAt: now,
       draftForMessageId: newest?.id ?? null,
+      draftChatId: place.chat?.id ?? null,
       draftProposesDate: answer.proposesDate,
       draftNamesDay: held,
-      draftWaits: false,
+      // A move is offered by the member's Send, never by itself.
+      draftWaits: move !== null && !held,
       draftBefore: draftToBringBack(match, latest?.id ?? null),
-      draftSendAt: settings.automate && !held ? sendAt : null,
-      ...(mode === "nudge" ? { nudgedAt: now } : {}),
+      draftSendAt: settings.automate && !held && !move ? sendAt : null,
+      ...wrote,
+      ...(answer.usedJoke.trim() ? { jokes: match.jokes.map((joke) => (joke.text.trim().toLowerCase() === answer.usedJoke.trim().toLowerCase() ? { ...joke, usedAt: now.toISOString() } : joke)) } : {}),
       flaggedReason: null,
       askQuestion: "",
       aiError: "",
       updatedAt: now,
     })
-    return { status: "done", words: "" }
   } catch (error) {
     const words = wordsOf(error)
-    await db.update(dateMatches).set({ aiError: words, aiStartedAt: now }).where(eq(dateMatches.id, match.id))
+    await db.update(dateMatches).set({ aiError: words }).where(mine)
     return { status: "failed", words }
   }
+}
+
+/** What the waiting draft is written again as: a first message or a follow-up stays one, and a heart becomes a reply. */
+export function sameKindAgain(match: Pick<MatchRow, "draft" | "draftKind">): DraftOptions["mode"] {
+  return match.draft && match.draftKind !== "reply" && match.draftKind !== "react" ? match.draftKind : undefined
+}
+
+/** Why no new date is suggested, on the draft (part 50 of "features/12"). */
+function weekWords(dates: number): string {
+  return `${dates} ${dates === 1 ? "date" : "dates"} in the next 7 days, the most you set, so it suggests no new one.`
 }
 
 /** Kept as what a like's comment was about when the AI wrote none: the like goes plain, and the AI is not asked again. */
@@ -828,7 +874,7 @@ export async function writeLikeComment(profileId: string, db: CustomShellDb = de
       db
     )
   const textOf = (answered: Awaited<ReturnType<typeof askOnce>>) =>
-    !answered.refused && answered.value.kind === "draft" ? cleanDraft(answered.value.text, settings.examples.some(usesEmoji)) : ""
+    !answered.refused && answered.value.kind === "draft" ? cleanDraft(answered.value.text, settings.examples.some(usesEmoji), false) : ""
   try {
     let asked = await askOnce()
     let text = textOf(asked)
@@ -855,7 +901,8 @@ export async function writeLikeComment(profileId: string, db: CustomShellDb = de
 
 /**
  * Tidy: the member's own rough words, put in their voice with the meaning
- * kept. Nothing is saved; the tidied words go back into the reply box for the
+ * kept, in the language the other person writes in, with the English beside
+ * it. Nothing is saved; the tidied words go back into the reply box for the
  * member to read before Send.
  */
 export async function tidyReply(
@@ -864,24 +911,67 @@ export async function tidyReply(
   db: CustomShellDb = defaultDb,
   now: Date = new Date(),
   deps: AiDeps = {}
-): Promise<{ status: AiOutcome["status"]; words: string; text: string }> {
+): Promise<{ status: AiOutcome["status"]; words: string; text: string; english: string }> {
   const words = rough.trim()
-  if (!words) return { status: "skipped", words: "Write something first, then Tidy puts it in your voice.", text: "" }
+  if (!words) return { status: "skipped", words: "Write something first, then Tidy puts it in your voice.", text: "", english: "" }
   const [match] = await db.select().from(dateMatches).where(eq(dateMatches.id, matchId)).limit(1)
-  if (!match || match.sample) return { status: "skipped", words: "This is a sample conversation, so the AI does not write for it.", text: "" }
-  const settings = await readDatingSettings(match.accountId, db)
-  const cap = await aiSpendStopped(match, settings.spendCapDollars, db, now)
-  if (cap) return { status: "cap", words: cap, text: "" }
+  if (!match || match.sample) return { status: "skipped", words: "This is a sample conversation, so the AI does not write for it.", text: "", english: "" }
   const conversation = await conversationFor(match, db)
+  const { lead } = conversation
+  const settings = await readDatingSettings(lead.accountId, db)
+  const cap = await aiSpendStopped(lead, settings.spendCapDollars, db, now)
+  if (cap) return { status: "cap", words: cap, text: "", english: "" }
   const learned = await learningFor(match, match.id, settings, "tidy", db)
-  const chat = chatForAi(match, conversation, { mode: "tidy", notThis: "", tone: null, three: false, roughText: words })
   try {
-    const asked = await askForDraft(match, chat, settings, learned, deps, db)
-    if (asked.refused || asked.answer.kind !== "draft") return { status: "failed", words: "The AI would not tidy this. Send it as you wrote it, or change it yourself.", text: "" }
-    return { status: "done", words: "", text: asked.answer.text }
+    const chat = chatForAi(match, conversation, await shortened(match, conversation, deps, db), { mode: "tidy", notThis: "", tone: null, three: false, roughText: words }, now)
+    const asked = await askForDraft(lead, chat, settings, learned, deps, db)
+    if (asked.refused || asked.answer.kind !== "draft") return { status: "failed", words: "The AI would not tidy this. Send it as you wrote it, or change it yourself.", text: "", english: "" }
+    const english = asked.answer.english.trim()
+    return { status: "done", words: "", text: asked.answer.text, english: english === asked.answer.text ? "" : english }
   } catch (error) {
-    return { status: "failed", words: wordsOf(error), text: "" }
+    return { status: "failed", words: wordsOf(error), text: "", english: "" }
   }
+}
+
+/** A number or an app suggested this early is a push to leave the dating app: a scam's first step, not a wish to move (Tyler's scam rule, 18 Oct 2026). */
+const FIRST_FEW_MESSAGES = 6
+
+/** At most this many jokes, and this many things of theirs coming up, are kept for a lead. */
+const MOST_JOKES = 10
+const MOST_COMING_UP = 10
+
+/** The new jokes on the list, ten at most. One the member deleted never comes back. */
+function withJokes(match: MatchRow, found: string[]): SharedJoke[] {
+  const known = new Set(match.jokes.map((joke) => joke.text.trim().toLowerCase()))
+  const kept = [...match.jokes]
+  for (const text of found.map((line) => line.trim()).filter(Boolean)) {
+    if (known.has(text.toLowerCase()) || kept.filter((joke) => !joke.deleted).length >= MOST_JOKES) continue
+    known.add(text.toLowerCase())
+    kept.push({ id: uuid(), text: text.slice(0, 200), edited: false })
+  }
+  return kept
+}
+
+/** What they have coming up, with a real day in the next two months, each once. */
+function withComingUp(match: MatchRow, found: Array<{ what: string; day: string }>, today: string): ComingUp[] {
+  const last = dayAfter(today, 60)
+  const fresh = found.flatMap(({ what, day }) => {
+    const words = what.trim().slice(0, 120)
+    const real = /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) && day >= today && day <= last
+    return words && real && !match.comingUp.some((each) => each.day === day) ? [{ id: uuid(), what: words, day }] : []
+  })
+  return [...match.comingUp, ...fresh].slice(-MOST_COMING_UP)
+}
+
+/** The usernames they gave, each only when it is in their own words. */
+function usernamesTheySent(found: Array<{ app: string; username: string }>, theirMessages: string[]): Partial<Record<ChatApp, string>> {
+  const said: Partial<Record<ChatApp, string>> = {}
+  for (const { app: named, username } of found) {
+    const app = CHAT_APPS.find((each) => each === named)
+    const name = plainUsername(username)
+    if (app && name && CHAT_APP_WORDS[app].by === "username" && theirMessages.some((text) => text.toLowerCase().includes(name.toLowerCase()))) said[app] = name
+  }
+  return said
 }
 
 /**
@@ -892,6 +982,13 @@ export async function tidyReply(
  * Once the member said how a date went, only a yes in a message after that
  * is a new one. It makes the date set again and drops what belonged to the
  * last one: its time, its place, its brief and its confirming draft.
+ *
+ * Since "features/12" the same call notices more. A number or another app
+ * before a yes goes to the member ("Ask me", Tyler, 24 Dec 2026), and in the
+ * first few messages it is a scam's first step. An invitation of theirs, a
+ * date they want on another day, jokes, what they have coming up, where they
+ * live, and the English of messages in another language are kept too. A yes the
+ * member sends to their invitation counts as the yes.
  */
 export async function readChatNotes(
   matchId: string,
@@ -914,30 +1011,38 @@ export async function readChatNotes(
   const release = (values: Partial<typeof dateMatches.$inferInsert>) =>
     db.update(dateMatches).set({ notesStartedAt: null, ...values }).where(eq(dateMatches.id, match.id))
 
-  const { messages } = await conversationFor(match, db)
-  // Through the newest message kept, sent or not, so one that never went does not bring the chat back every pass.
-  const [newest] = await db
-    .select({ position: dateMessages.position })
-    .from(dateMessages)
-    .where(eq(dateMessages.matchId, match.id))
-    .orderBy(desc(dateMessages.position))
-    .limit(1)
-  const through = newest?.position ?? 0
-  if (!messages.some((message) => message.direction === "in" && message.position > match.notesReadThrough)) {
+  const { messages, all, chats, lead, place, card } = await conversationFor(match, db)
+  // Each chat is marked through its newest message kept, sent or not, so one that never went does not bring the lead back every pass.
+  const throughOf = (chatId: string | null) => all.reduce((most, message) => (message.chatId === chatId ? Math.max(most, message.position) : most), 0)
+  const through = throughOf(null)
+  const markChats = async () => {
+    for (const chat of chats) await db.update(dateChats).set({ notesReadThrough: throughOf(chat.id) }).where(eq(dateChats.id, chat.id))
+  }
+  const notesThrough = (message: { chatId: string | null }) => (message.chatId === null ? match.notesReadThrough : (chats.find((chat) => chat.id === message.chatId)?.notesReadThrough ?? 0))
+  const oldYesThrough = (message: { chatId: string | null }) => (message.chatId === null ? match.yesAfter : (chats.find((chat) => chat.id === message.chatId)?.yesAfter ?? 0))
+  const unread = messages.filter((message) => message.position > notesThrough(message))
+  // They asked the member out, and the member wrote back in their own words: that may be the yes.
+  const answeredThem = match.askedOutAt !== null && unread.some((message) => message.direction === "out" && message.sentBy === "member")
+  if (!answeredThem && !unread.some((message) => message.direction === "in")) {
+    await markChats()
     await release({ notesReadThrough: through })
     return { status: "skipped", words: "Nothing new from them to read." }
   }
-  const settings = await readDatingSettings(match.accountId, db)
-  const cap = await aiSpendStopped(match, settings.spendCapDollars, db, now)
+  const settings = await readDatingSettings(lead.accountId, db)
+  const cap = await aiSpendStopped(lead, settings.spendCapDollars, db, now)
   if (cap) {
     await release({})
     return { status: "cap", words: cap }
   }
   // Went well or didn't happen, so another yes may come. No spark ended it.
   const again = match.dateOutcome === "well" || match.dateOutcome === "missed" ? match.dateOutcome : null
+  // A long chat goes from where the last notes ended, with some of what came before to read it by.
+  const firstUnread = messages.findIndex((message) => unread.includes(message))
+  const sent = messages.length > LONG_CHAT ? messages.slice(Math.max(0, Math.min(firstUnread, messages.length - LONG_CHAT))) : messages
+  const today = phoneDay(await appZone(match, db), now)
   try {
     const asked = await metered(
-      match,
+      lead,
       "chat-notes",
       { matchId: match.id },
       {
@@ -945,9 +1050,16 @@ export async function readChatNotes(
         text: chatNotesText({
           theirName: match.theirName,
           facts: match.facts.map((fact) => fact.text),
-          messages: messages.map((message) => ({ from: message.direction === "in" ? ("them" as const) : ("me" as const), text: message.text })),
+          messages: sent.map((message, index) => ({
+            from: message.direction === "in" ? ("them" as const) : ("me" as const),
+            text: message.text,
+            ...(unread.includes(message) && !message.english ? { number: index + 1 } : {}),
+          })),
           dateProposed: match.dateProposedAt !== null,
-          lastDate: again ? { went: again, messages: messages.filter((message) => message.position <= match.yesAfter).length } : null,
+          lastDate: again ? { went: again, messages: sent.filter((message) => message.position <= oldYesThrough(message)).length } : null,
+          today: `${today}, a ${WEEKDAY_WORDS[weekdayOf(today)]}`,
+          jokes: match.jokes.map((joke) => joke.text),
+          dateSet: match.dateAt !== null && match.dateAt > now && !match.dateOutcome,
         }),
         jsonSchema: chatNotesJsonSchema,
         schema: chatNotesAnswer,
@@ -957,6 +1069,7 @@ export async function readChatNotes(
       deps,
       db
     )
+    await markChats()
     if (asked.refused) {
       // Nothing to note is not a failure of the chat: it is marked read so it is not asked again.
       await release({ notesReadThrough: through })
@@ -969,52 +1082,93 @@ export async function readChatNotes(
       .filter((text) => text && !known.has(text.toLowerCase()))
       .map((text) => ({ id: uuid(), text: text.slice(0, 200), edited: false }))
     const theirs = messages.filter((message) => message.direction === "in").map((message) => message.text)
+    const theirNew = unread.filter((message) => message.direction === "in")
+    /** Their line, when it is one of the new ones. The AI's word alone moves nothing. */
+    const lineOf = (line: string) => theirNew.find((message) => saidIn(line, [message.text])) ?? null
     const number = match.theirNumber || numberTheySent(value.phoneNumber, theirs)
+    const usernames = { ...usernamesTheySent(value.usernames, theirs), ...match.theirUsernames }
+
     // A date the member offered in their own words counts too, not only the AI's.
     const offered = match.dateProposedAt !== null || value.memberOffered
-    const newer = messages.filter((message) => message.direction === "in" && message.position > match.yesAfter).map((message) => message.text)
-    const accepted = offered && value.dateAccepted && (!match.dateAcceptedAt || (again !== null && saidIn(value.acceptedLine, newer)))
+    const newer = messages.filter((message) => message.direction === "in" && message.position > oldYesThrough(message)).map((message) => message.text)
+    const saidYes = offered && value.dateAccepted && (!match.dateAcceptedAt || (again !== null && saidIn(value.acceptedLine, newer)))
+    const mayAskOut = !match.dateAcceptedAt || again !== null
+    const invitation = value.suggestedMeeting && !offered && mayAskOut ? lineOf(value.suggestedMeetingLine) : null
+    // Their invitation and the member's own yes to it. The AI's messages agree to nothing, so only the member's own words count.
+    const askedAt = match.askedOutAt ?? (invitation ? invitation.createdAt : null)
+    const memberSaidYes = value.memberSaidYes && askedAt !== null && mayAskOut && messages.some((message) => message.direction === "out" && message.sentBy === "member" && (message.sentAt ?? message.createdAt) >= askedAt)
+    const accepted = saidYes || memberSaidYes
+    const acceptedLine = saidYes ? value.acceptedLine.trim() : match.askedOutLine || invitation?.text || ""
+
+    // A number, a username or another app, on the dating app. After a yes the move is the AI's to offer, unless the score is too low for it.
+    const agreed = accepted || (match.dateAcceptedAt !== null && again === null)
+    const wish = value.wantsToMove && !place.chat && !match.stayHereAt ? lineOf(value.wantsToMoveLine) : null
+    const early = wish !== null && !agreed && messages.indexOf(wish) < FIRST_FEW_MESSAGES
+    const handled = agreed && (number !== "" || Object.keys(usernames).length > 0 || (card?.aiScore ?? -1) >= settings.moveAtScore)
+    const wantsMove = wish !== null && !early && !handled
+
+    const otherDay = value.wantsOtherDay && match.dateAt !== null && match.dateAt > now && !match.dateOutcome ? lineOf(value.wantsOtherDayLine) : null
     // A call ask goes to the member with no draft, unless the chat already waits on the member for something else.
     const callAsk = value.askedForCall && !match.flaggedReason
+    const flagged = early && !match.flaggedReason ? ("scam" as const) : callAsk ? ("asked_for_call" as const) : null
     await release({
       facts: [...match.facts, ...added].slice(0, 40),
+      jokes: withJokes(match, value.jokes),
+      comingUp: withComingUp(match, value.comingUp, today),
       notesReadThrough: through,
       theirNumber: number,
+      theirUsernames: usernames,
+      ...(isZone(value.livesInZone) ? { zoneSaid: value.livesInZone } : {}),
       ...(value.memberOffered && !match.dateProposedAt ? { dateProposedAt: now } : {}),
-      ...(accepted ? { dateAcceptedAt: now, dateAcceptedLine: value.acceptedLine.trim().slice(0, 1_000), ...(again ? NEXT_DATE : {}) } : {}),
+      ...(accepted ? { dateAcceptedAt: now, dateAcceptedLine: acceptedLine.slice(0, 1_000), askedOutAt: null, wantsMoveAt: null, ...(again ? NEXT_DATE : {}) } : {}),
       ...(accepted && again === "well" ? { earlierDatesWell: match.earlierDatesWell + 1 } : {}),
-      ...(callAsk ? { ...NO_DRAFT, flaggedReason: "asked_for_call" as const, askQuestion: "" } : {}),
+      ...(invitation && !accepted ? { askedOutAt: now, askedOutLine: invitation.text.slice(0, 1_000) } : {}),
+      ...(wantsMove && wish ? { ...NO_DRAFT, wantsMoveAt: now, wantsMoveLine: wish.text.slice(0, 1_000) } : {}),
+      ...(otherDay ? { otherDayAt: now, otherDayLine: otherDay.text.slice(0, 1_000), ...(match.draftKind === "confirm" ? NO_DRAFT : {}) } : {}),
+      ...(flagged ? { ...NO_DRAFT, flaggedReason: flagged, askQuestion: "" } : {}),
       updatedAt: now,
     })
+    for (const { number: at, text } of value.english) {
+      const message = sent[at - 1]
+      if (message && unread.includes(message) && !message.english && text.trim() && text.trim() !== message.text) await db.update(dateMessages).set({ english: text.trim() }).where(eq(dateMessages.id, message.id))
+    }
     return { status: "done", words: "" }
   } catch (error) {
     // Given up for these messages: the next message from them tries again. A
     // call that failed, perhaps after it was paid for, is never repeated on a loop.
+    await markChats()
     await release({ notesReadThrough: through })
     return { status: "failed", words: wordsOf(error) }
   }
 }
 
-/** A new yes after a date: everything that belonged to the last one goes, so the next is asked, briefed and confirmed afresh. */
-const NEXT_DATE = {
+/** A new yes after a date: everything that belonged to the last one goes, so the next is asked, briefed and confirmed afresh. What the member noted in person stays. */
+export const NEXT_DATE = {
   dateOutcome: null,
   dateOutcomeAt: null,
   dateAt: null,
   datePlace: "",
+  dateMap: "",
   googleEventId: "",
   briefMadeAt: null,
   briefLines: [],
+  briefQuestions: [],
   briefDay: "",
   briefError: "",
   confirmDay: "",
+  warmDay: "",
   eveningsOfferedAt: null,
+  otherDayAt: null,
+  otherDayLine: "",
+  afterDateAt: null,
+  secondDateAt: null,
 } satisfies Partial<typeof dateMatches.$inferInsert>
 
 /**
- * The brief before a date: three lines from the chat, picked once the date is
- * agreed. `again` writes it over from the whole chat, on the date's day or
- * when the member clicks Write it again; one that fails keeps the lines there
- * are and says why on the card.
+ * The brief before a date: three lines from the chat and three questions to
+ * ask in person, picked once the date is agreed. `again` writes it over
+ * from the whole chat, on the date's day or when the member clicks Write it
+ * again; one that fails keeps the lines there are and says why on the card.
  */
 export async function makeDateBrief(
   matchId: string,
@@ -1039,24 +1193,21 @@ export async function makeDateBrief(
     )
     .returning()
   if (!match) return { status: "busy", words: again ? "The AI is already writing this brief." : "The brief is already made." }
-  const settings = await readDatingSettings(match.accountId, db)
-  const cap = await aiSpendStopped(match, settings.spendCapDollars, db, now)
+  const { messages, lead } = await conversationFor(match, db)
+  const settings = await readDatingSettings(lead.accountId, db)
+  const cap = await aiSpendStopped(lead, settings.spendCapDollars, db, now)
   if (cap) {
     await db.update(dateMatches).set({ briefMadeAt: madeAt }).where(eq(dateMatches.id, match.id))
     return { status: "cap", words: cap }
   }
-  const { messages } = await conversationFor(match, db)
   try {
     const asked = await metered(
-      match,
+      lead,
       "date-brief",
       { matchId: match.id },
       {
         system: DATE_BRIEF_SYSTEM,
-        text: dateBriefText({
-          theirName: match.theirName,
-          messages: messages.map((message) => ({ from: message.direction === "in" ? ("them" as const) : ("me" as const), text: message.text })),
-        }),
+        text: dateBriefText({ theirName: match.theirName, messages: linesOf(messages) }),
         jsonSchema: dateBriefJsonSchema,
         schema: dateBriefAnswer,
         effort: "low",
@@ -1066,8 +1217,8 @@ export async function makeDateBrief(
       db
     )
     if (asked.refused) throw new Error("The AI would not write a brief for this chat.")
-    const lines = asked.value.lines.map((line) => line.trim()).filter(Boolean).slice(0, 3)
-    await db.update(dateMatches).set({ briefLines: lines, briefError: "", updatedAt: now }).where(eq(dateMatches.id, match.id))
+    const three = (found: string[]) => found.map((line) => line.trim()).filter(Boolean).slice(0, 3)
+    await db.update(dateMatches).set({ briefLines: three(asked.value.lines), briefQuestions: three(asked.value.questions), briefError: "", updatedAt: now }).where(eq(dateMatches.id, match.id))
     return { status: "done", words: "" }
   } catch (error) {
     // Left made: one try each time, never one per pass. The lines there were stay, with why no new ones came.
@@ -1096,7 +1247,7 @@ export async function askAboutMatches(
     await db
       .select({ id: dateMatches.id, theirName: dateMatches.theirName, facts: dateMatches.facts })
       .from(dateMatches)
-      .where(and(memberIsOwner(dateMatches, member), eq(dateMatches.sample, false), isNull(dateMatches.unmatchedAt)))
+      .where(and(memberIsOwner(dateMatches, member), eq(dateMatches.sample, false), leadIsOpen))
       .orderBy(desc(dateMatches.lastMessageAt))
       .limit(200)
   )

@@ -2,7 +2,7 @@
 
 ## Screens that stop everything
 
-Out of likes, a verification wall, the account under review, banned, an update Tinder insists on, signed out, and Tinder not installed. Facebook Dating has its own list (`../facebook/facebook-dating.md`), and either app stops for buttons that went missing after an update (below).
+Out of likes, a verification wall, the account under review, banned, an update Tinder insists on, signed out, and Tinder not installed. Facebook Dating has its own list (`../facebook/facebook-dating.md`). A chat app stops, alone, when it is signed out, blocked or asks for an update (`../chats/chat-apps.md`). Any app stops for buttons that went missing after an update (below).
 
 - **The app is marked stopped** with the reason and a picture of the screen, its swipe loop is switched off, and its walks and the phone's actions waiting are cancelled. Since 22 Oct 2026 the stop is the app's, not the phone's: the other app on the same phone carries on.
 - **Nothing runs for the app until Resume** in the dashboard's phone panel, or the red line over the lead list.
@@ -17,13 +17,15 @@ When the phone reports a new version of an app (Tinder's or Facebook's), a read-
 
 - **It looks at each screen the walks use**: the cards' like and pass, the chat tab and the chat list's headings, and one conversation's message box, Send and menu. It never likes, passes, sends or unmatches, and never types.
 - **All found**: the version is kept as checked on the phone (`tinder_version_checked` or `facebook_version_checked`, `drizzle/0114_date_app_version_checked.sql`) and swiping carries on.
+- **A chat app's check** looks at the message box and the menu of the chat its test uses, and it writes to nobody until the check passes. Send shows only once something is typed, so the next message proves it.
 - **Any missing**: the app stops with "Tinder changed after an update, and some of its buttons can't be found", the Phone panel names them, such as "Can't find: Like button, Send button", with a picture of the first screen one was missing from. Resume runs the check again.
+- **A chat app's stop has no picture**, because none is kept of one. The red line and the Phone panel name what is missing and say its new label has to go in Date's code: `src/server/chat-apps/screen-words.ts`.
 - **A check that fails for another reason**, such as the phone being picked up, is tried again ten minutes later.
 - **A phone paired before this** counts its version on that day as checked, so only a later update starts a check.
 
 ## Fixing a missing button by clicking it
 
-When a button can't be found, by that check or by any walk, the Phone panel shows the picture of the app's screen with its boxes outlined (Part 32 of `../../tasks/features/10-thirty-four-new-features.md`). Until 24 Dec 2026 the only fix was a change to `screen-words.ts`.
+On Tinder and Facebook Dating, when a button can't be found, by that check or by any walk, the Phone panel shows the picture of the app's screen with its boxes outlined (Part 32 of `../../tasks/features/10-thirty-four-new-features.md`). Until 24 Dec 2026 the only fix was a change to `screen-words.ts`.
 
 - **Clicking a box asks** "Use this as the Send button?" and names the box's own words, because a wrong click teaches the wrong button.
 - **Use this** keeps that box's words, label and name for that app. They are looked for before the ones in `screen-words.ts`.
@@ -65,7 +67,8 @@ Facebook Dating is slower, Tyler's choice of 22 Oct 2026 ("50 a day"), because a
 | Swipes a day, from midnight on the phone's clock | 150 (at most 50 on Facebook) |
 | Swipes an hour | 60 (at most 20 on Facebook) |
 | Likes a day, which ends only the AI's swiping | no limit until the member sets one |
-| Messages an hour | 20 |
+| Messages an hour, in each app | 20 |
+| New numbers looked up in chat apps, over every app | 2 an hour |
 | Quiet hours, on the phone's own clock | 1am to 7am |
 
 - **Quiet hours stop every walk.** The swipe loop pauses through them.

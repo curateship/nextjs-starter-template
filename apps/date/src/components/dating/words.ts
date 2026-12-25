@@ -1,5 +1,6 @@
 import { formatClockTime, formatDuration } from "@/lib/format/format-time"
-import type { SwipeDecision } from "@/lib/dating/options"
+import { appName, isChatApp, type AnyApp, type SwipeDecision } from "@/lib/dating/options"
+import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 
 type Moment = Date | string
 
@@ -30,6 +31,12 @@ function dayOf(at: Date, now: Date): "today" | "yesterday" | "older" {
   if (at.getTime() >= startOfToday) return "today"
   if (at.getTime() >= startOfToday - 86_400_000) return "yesterday"
   return "older"
+}
+
+/** "Sat, 18 Oct", the day a message came, in the reader's own time zone, with the year when it is not this one. */
+export function chatDayWords(value: Moment): string {
+  const at = asDate(value)
+  return `${at.toLocaleDateString("en-GB", { weekday: "short" })}, ${dayWords(at)}`
 }
 
 /**
@@ -104,6 +111,15 @@ export function comingWords(value: Moment, now: Date = new Date()): string {
   if (at.toDateString() === day(now, 0)) return `at ${formatClockTime(at)}`
   if (at.toDateString() === day(now, 1)) return `tomorrow at ${formatClockTime(at)}`
   return `on ${at.toLocaleDateString("en-GB", { weekday: "short" })} ${dayWords(at, now)} at ${formatClockTime(at)}`
+}
+
+/** What a stopped app waits for, and what Resume does about it. */
+export function resumeWords(app: AnyApp, stopped: NonNullable<DatingDashboard["apps"][number]["stopped"]>): string {
+  const onApp = appName(app)
+  if (stopped.lookAgainAt) return `Date looks at ${onApp} again by itself ${comingWords(stopped.lookAgainAt)}. Resume looks now.`
+  // No picture of a chat app is kept to click a button on, so its new label has to go in (`src/server/chat-apps/screen-words.ts`).
+  if (stopped.reason === "app_changed" && isChatApp(app)) return `Nothing runs on ${onApp} until its new label is in Date's code. Resume looks for it again.`
+  return `Nothing runs on ${onApp} until you sort it out on the phone and click Resume.`
 }
 
 /** A moment lately: the clock for today, "Tue 9:40 PM" within the week, "3 Dec 9:40 PM" before that. */

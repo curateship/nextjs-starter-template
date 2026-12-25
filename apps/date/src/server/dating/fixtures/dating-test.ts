@@ -2,19 +2,20 @@ import type { PGlite } from "@electric-sql/pglite"
 import { asc, eq } from "drizzle-orm"
 import { afterEach, beforeEach, vi } from "vitest"
 
-import type { DatingApp, PhoneActionKind } from "@/lib/dating/options"
-import type { DatingSettings } from "@/lib/dating/settings"
+import { appName, type ChatApp, type DatingApp, type PhoneActionKind } from "@/lib/dating/options"
+import { DEFAULT_CHAT_RULES, type DatingRules, type DatingSettings } from "@/lib/dating/settings"
 import { uuid } from "@/server/auth/security"
 import type { PhoneAnswer } from "@/server/phone/actions"
 import { datePhones } from "@/server/phone/schema"
 import { createTestDatabase, insertUser, insertWorkspace, type TestDatabase } from "@/server/test-support"
 import { insertAccount, saveTestSettings } from "@/server/tinder/fixtures/accounts"
-import { dateMatches, dateMessages, dateProfiles, dateWalks } from "@/server/tinder/schema"
+import { dateChats, dateMatches, dateMessages, dateProfiles, dateWalks } from "@/server/tinder/schema"
 import { messageHash } from "@/server/tinder/store"
 
-import type { DatingAccount } from "../accounts"
+import type { ChatAccount, DatingAccount } from "../accounts"
 import type { AiAsk } from "../ai"
 import { dateAccounts } from "../schema"
+import { saveDatingRules } from "../settings"
 import { runDatingPass } from "../worker"
 
 /**
@@ -66,6 +67,9 @@ type DatingTest = {
   card: (overrides?: Partial<typeof dateProfiles.$inferInsert>) => Promise<string>
   chat: (lines: Line[], overrides?: Partial<typeof dateMatches.$inferInsert>, by?: "member" | "ai") => Promise<string>
   message: (matchId: string, direction: "in" | "out", text: string, position: number, overrides?: Partial<typeof dateMessages.$inferInsert>) => Promise<string>
+  chatApp: (app?: ChatApp, rules?: Partial<DatingRules>, overrides?: Partial<typeof dateAccounts.$inferInsert>) => Promise<ChatAccount>
+  chatIn: (matchId: string, account: ChatAccount, lines: Line[], overrides?: Partial<typeof dateChats.$inferInsert>, by?: "member" | "ai") => Promise<string>
+  walksOf: (account: { id: string }, kind?: WalkRow["kind"]) => Promise<WalkRow[]>
 }
 
 export function datingTest(app: DatingApp = "tinder"): DatingTest {
@@ -99,13 +103,46 @@ export function datingTest(app: DatingApp = "tinder"): DatingTest {
       await Promise.all(work)
     },
 
-    accountRow: async (): Promise<DatingAccount> => (await t.db.select().from(dateAccounts).where(eq(dateAccounts.id, t.account.id)))[0],
+    accountRow: async (): Promise<DatingAccount> => (await t.db.select().from(dateAccounts).where(eq(dateAccounts.id, t.account.id)))[0] as DatingAccount,
     matchRow: async (id: string): Promise<typeof dateMatches.$inferSelect> => (await t.db.select().from(dateMatches).where(eq(dateMatches.id, id)))[0],
     cardRow: async (id: string): Promise<typeof dateProfiles.$inferSelect> => (await t.db.select().from(dateProfiles).where(eq(dateProfiles.id, id)))[0],
     /** The walks put on the phone's list, oldest first, of one kind when named. */
-    async walks(kind?: WalkRow["kind"]): Promise<WalkRow[]> {
-      const rows = await t.db.select().from(dateWalks).where(eq(dateWalks.accountId, t.account.id)).orderBy(asc(dateWalks.createdAt), asc(dateWalks.id))
+    walks: (kind?: WalkRow["kind"]): Promise<WalkRow[]> => t.walksOf(t.account, kind),
+    async walksOf(account: { id: string }, kind?: WalkRow["kind"]): Promise<WalkRow[]> {
+      const rows = await t.db.select().from(dateWalks).where(eq(dateWalks.accountId, account.id)).orderBy(asc(dateWalks.createdAt), asc(dateWalks.id))
       return kind ? rows.filter((row) => row.kind === kind) : rows
+    },
+
+    /** A chat app set up on the same phone, its test passed unless the test says otherwise. */
+    async chatApp(app: ChatApp = "whatsapp", rules: Partial<DatingRules> = {}, overrides: Partial<typeof dateAccounts.$inferInsert> = {}): Promise<ChatAccount> {
+      const [account] = await t.db
+        .insert(dateAccounts)
+        .values({ id: uuid(), userId: t.userId, workspaceId: t.workspaceId, phoneId: t.phoneId, name: appName(app), app, testedAt: t.clock, testAddress: "+14165550100", discoveryOwed: false, ...overrides })
+        .returning()
+      await saveDatingRules(account, { ...DEFAULT_CHAT_RULES, ...rules }, t.db, t.clock)
+      return account as ChatAccount
+    },
+
+    /** A lead's chat in a chat app, and its messages, as `chat` has for the dating app's own. */
+    async chatIn(matchId: string, account: ChatAccount, lines: Line[], overrides: Partial<typeof dateChats.$inferInsert> = {}, by: "member" | "ai" = "member"): Promise<string> {
+      const id = uuid()
+      await t.db.insert(dateChats).values({
+        id,
+        matchId,
+        accountId: account.id,
+        userId: t.userId,
+        workspaceId: t.workspaceId,
+        app: account.app,
+        address: "+14165550134",
+        startedAt: t.clock,
+        messagesFromThem: lines.filter(([direction]) => direction === "in").length,
+        messagesFromUs: lines.filter(([direction]) => direction === "out").length,
+        ...overrides,
+      })
+      for (const [index, [direction, text, daysAgo]] of lines.entries()) {
+        await t.message(matchId, direction, text, index + 1, { chatId: id, sentAt: new Date(t.clock.getTime() - (daysAgo ?? 0) * DAY + index), sentBy: direction === "in" ? "them" : by })
+      }
+      return id
     },
 
     async card(overrides: Partial<typeof dateProfiles.$inferInsert> = {}): Promise<string> {
@@ -187,7 +224,7 @@ export function datingTest(app: DatingApp = "tinder"): DatingTest {
     t.userId = (await insertUser(t.db, { role: "admin" })).id
     t.workspaceId = (await insertWorkspace(t.db)).id
     t.phoneId = uuid()
-    await t.db.insert(datePhones).values({ id: t.phoneId, userId: t.userId, workspaceId: t.workspaceId, name: "Pixel 8a", keyEncrypted: "paired", timeZone: "UTC", lastSeenAt: T0 })
+    await t.db.insert(datePhones).values({ id: t.phoneId, userId: t.userId, workspaceId: t.workspaceId, name: "Pixel 8a", keyEncrypted: "paired", timeZone: "UTC", lastSeenAt: T0, can: ["open-link", "share-photo"] })
     t.account = await insertAccount(t.db, { userId: t.userId, workspaceId: t.workspaceId, phoneId: t.phoneId, app })
     // Swiping ended just now, so the chats are not read for another half hour unless a test lets it pass.
     await t.db.update(dateAccounts).set({ stopWhyAt: T0 }).where(eq(dateAccounts.id, t.account.id))

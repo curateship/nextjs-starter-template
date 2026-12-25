@@ -18,6 +18,15 @@ export const PHONE_AWAY_MS = 45_000
 /** A pairing code works once, for this many minutes. */
 export const PAIR_CODE_MINUTES = 10
 
+/** After Send, the message waits this long on the server with Undo (Tyler, 24 Dec 2026: "Ten seconds to change your mind"). */
+export const UNDO_SECONDS = 10
+
+/** The one reaction the AI may suggest, and the one the phone puts on a message (part 40 of "features/12"). */
+export const HEART = "❤️"
+
+/** Kept as the reaction on their message while the phone is putting it there. */
+export const REACTION_ON_ITS_WAY = "sending"
+
 /** A signed message whose clock is further than this from the server's is refused. */
 export const PHONE_CLOCK_WINDOW_SECONDS = 300
 
@@ -51,8 +60,26 @@ export const PHONE_ACTION_KINDS = [
   "home",
   "screenshot",
   "close-app",
+  "open-link",
+  "save-contact",
+  "delete-contact",
+  "share-photo",
 ] as const
 export type PhoneActionKind = (typeof PHONE_ACTION_KINDS)[number]
+
+/**
+ * What the Date app on the phone learned to do for the chat apps (task
+ * "features/12", part 4). The phone says at each check-in which it can do now,
+ * so an older app, or a permission not given, is told apart from a failure.
+ */
+export const PHONE_SKILLS = ["open-link", "notifications", "contacts", "share-photo"] as const
+export type PhoneSkill = (typeof PHONE_SKILLS)[number]
+
+/** What to do on a phone that can't do this now, in words, or null. A Date app from before the chat apps names no skills at all. */
+export function skillMissing(can: readonly PhoneSkill[], skill: PhoneSkill): string | null {
+  if (can.includes(skill)) return null
+  return skill === "contacts" && can.length ? "In the Date app on the phone, tap Allow beside Contacts first." : "Update the Date app on the phone."
+}
 
 export const PHONE_ACTION_STATUSES = ["waiting", "running", "done", "failed", "cancelled"] as const
 export type PhoneActionStatus = (typeof PHONE_ACTION_STATUSES)[number]
@@ -67,6 +94,10 @@ export const ACTION_WORDS: Record<PhoneActionKind, string> = {
   home: "Go home",
   screenshot: "Take a picture",
   "close-app": "Close an app",
+  "open-link": "Open a chat from its link",
+  "save-contact": "Save a contact",
+  "delete-contact": "Delete a contact Date made",
+  "share-photo": "Share a photo to an app",
 }
 
 export const ACTION_STATUS_WORDS: Record<PhoneActionStatus, string> = {
@@ -97,6 +128,13 @@ export const WALK_KINDS = [
   "report",
   "set-break",
   "read-match-profile",
+  "test-chat",
+  "save-contact",
+  "delete-contact",
+  "block",
+  "take-back",
+  "react",
+  "send-photo",
 ] as const
 export type WalkKind = (typeof WALK_KINDS)[number]
 
@@ -119,6 +157,13 @@ export const WALK_WORDS: Record<WalkKind, string> = {
   report: "Reporting a scam and unmatching",
   "set-break": "Turning Facebook Dating's break on or off",
   "read-match-profile": "Reading a match's profile from the chat",
+  "test-chat": "Sending yourself a test message",
+  "save-contact": "Saving a contact",
+  "delete-contact": "Deleting a contact Date made",
+  block: "Blocking someone",
+  "take-back": "Taking a message back",
+  react: "Reacting to a message",
+  "send-photo": "Sending a photo",
 }
 
 export const WALK_STATUSES = ["waiting", "running", "done", "failed", "cancelled"] as const
@@ -160,8 +205,8 @@ const STOP_REASON_TEMPLATES: Record<StopReason, (app: string) => string> = {
 }
 
 /** What the dashboard says about a stop, with the app named. */
-export function stopReasonWords(reason: StopReason, app: DatingApp): string {
-  return STOP_REASON_TEMPLATES[reason](DATING_APP_WORDS[app].name)
+export function stopReasonWords(reason: StopReason, app: AnyApp): string {
+  return STOP_REASON_TEMPLATES[reason](appName(app))
 }
 
 /**
@@ -185,7 +230,8 @@ export function swipedWord(swipe: Exclude<SwipeDecision, "none">): string {
 export const MESSAGE_SENDERS = ["them", "member", "ai"] as const
 export type MessageSender = (typeof MESSAGE_SENDERS)[number]
 
-export const MESSAGE_STATUSES = ["sending", "sent", "unsure", "failed"] as const
+/** "later" waits on the server for its time: Send later, or the ten seconds with Undo. The phone has not been told of it. */
+export const MESSAGE_STATUSES = ["sending", "sent", "unsure", "failed", "later"] as const
 export type MessageStatus = (typeof MESSAGE_STATUSES)[number]
 
 export const MESSAGE_STATUS_WORDS: Record<MessageStatus, string> = {
@@ -193,6 +239,7 @@ export const MESSAGE_STATUS_WORDS: Record<MessageStatus, string> = {
   sent: "Sent",
   unsure: "Typed on the phone, not yet confirmed as sent",
   failed: "Not sent",
+  later: "Waiting for its time",
 }
 
 /**
@@ -218,8 +265,14 @@ export const MATCH_FLAG_WORDS: Record<MatchFlag, string> = {
  */
 export const STOPPING_FLAGS: readonly MatchFlag[] = ["asked_if_bot", "sexual", "scam", "asked_for_call"]
 
-/** What a waiting draft is: an answer to their message, a first message to a new match, the one follow-up on a quiet chat, or the date's confirmation. */
-export const DRAFT_KINDS = ["reply", "opener", "nudge", "confirm"] as const
+/**
+ * What a waiting draft is: an answer to their message, a first message to a new
+ * match, the one follow-up on a quiet chat, the date's confirmation, the first
+ * message to their number in a chat app, a reaction in place of words, a light
+ * note before a date, "how did it go" the day after something of theirs, a
+ * note after a date that went well, or a second date suggested.
+ */
+export const DRAFT_KINDS = ["reply", "opener", "nudge", "confirm", "first", "react", "warm", "event", "after", "second"] as const
 export type DraftKind = (typeof DRAFT_KINDS)[number]
 
 /**
@@ -334,6 +387,38 @@ export const DATING_APP_WORDS: Record<DatingApp, { name: string; ready: boolean 
 }
 
 /**
+ * The chat apps a lead's chat can move to (task "features/12"; Tyler, 24 Dec
+ * 2026), in the order they start in. Nobody swipes on one, so they are never
+ * dating apps: no cards, no matches and no chat list. `by` is what a chat is
+ * opened with there.
+ */
+export const CHAT_APPS = ["whatsapp", "zalo", "viber", "text", "instagram", "telegram"] as const
+export type ChatApp = (typeof CHAT_APPS)[number]
+export const CHAT_APP_WORDS: Record<ChatApp, { name: string; by: "number" | "username" }> = {
+  whatsapp: { name: "WhatsApp", by: "number" },
+  zalo: { name: "Zalo", by: "number" },
+  viber: { name: "Viber", by: "number" },
+  text: { name: "Text", by: "number" },
+  instagram: { name: "Instagram", by: "username" },
+  telegram: { name: "Telegram", by: "username" },
+}
+
+/** Any app Date works on the phone. */
+export type AnyApp = DatingApp | ChatApp
+
+/** Every app Date runs, for what a pause, a stop, a phone and Rules work the same way on. */
+export const ANY_APPS = [...DATING_APPS, ...CHAT_APPS] as const
+
+export function isChatApp(app: string): app is ChatApp {
+  return (CHAT_APPS as readonly string[]).includes(app)
+}
+
+/** An app's name on screen, such as "Facebook Dating" or "WhatsApp". */
+export function appName(app: AnyApp): string {
+  return isChatApp(app) ? CHAT_APP_WORDS[app].name : DATING_APP_WORDS[app].name
+}
+
+/**
  * Facebook Dating's pace, Tyler's choice of 22 Oct 2026 ("50 a day"): a ban
  * there loses the whole Facebook account, so it is a third of Tinder's. Its
  * Rules can only go lower.
@@ -392,11 +477,11 @@ export function boxWords(box: ButtonLabel): string {
 }
 
 /** An app paused by itself, or every app by Pause everything. */
-export type PauseOf = DatingApp | "everything"
+export type PauseOf = AnyApp | "everything"
 
 /** "Tinder is paused.", "Everything is paused.", or with the day it ends, "Tinder is paused until Mon 5 Jan." */
 export function pausedWords(paused: PauseOf, until = ""): string {
-  const what = paused === "everything" ? "Everything" : DATING_APP_WORDS[paused].name
+  const what = paused === "everything" ? "Everything" : appName(paused)
   return `${what} is paused${until ? ` until ${dayWords(until)}` : ""}.`
 }
 
@@ -408,11 +493,11 @@ export function pausedRefusal(paused: PauseOf): string {
 }
 
 /** An app the member has not set up, or no longer has. */
-export function appGoneWords(app?: DatingApp): string {
-  return `${app ? DATING_APP_WORDS[app].name : "That app"} is not set up any more.`
+export function appGoneWords(app?: AnyApp): string {
+  return `${app ? appName(app) : "That app"} is not set up any more.`
 }
 
 /** An app with no phone to run on. */
-export function noPhoneWords(app: DatingApp): string {
-  return `No phone is paired for ${DATING_APP_WORDS[app].name} yet. Pair one in the dashboard's Phone panel first.`
+export function noPhoneWords(app: AnyApp): string {
+  return `No phone is paired for ${appName(app)} yet. Pair one in the dashboard's Phone panel first.`
 }

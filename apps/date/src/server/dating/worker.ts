@@ -1,18 +1,19 @@
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm"
 
-import { DATING_APP_WORDS, LIKE_COMMENT_OVER, MATCHED_SOURCES, noPhoneWords, pausedRefusal, WALK_WORDS } from "@/lib/dating/options"
+import { burstsOf } from "@/lib/dating/chat-words"
+import { appName, LIKE_COMMENT_OVER, MATCHED_SOURCES, noPhoneWords, pausedRefusal, WALK_WORDS } from "@/lib/dating/options"
 import { hourWords, phoneDay } from "@/lib/dating/phone-clock"
 import { inHourWindow, swipeWindows, type DatingSettings, type SwipeWindow } from "@/lib/dating/settings"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { cancelAbandonedActions } from "@/server/phone/actions"
 import { tidyOldPictures } from "@/server/phone/pictures"
 import { datePhones } from "@/server/phone/schema"
-import { likesRefusal, phoneClock, phoneHour, phoneMidnight, inQuietHours, walkRefusal } from "@/server/tinder/limits"
-import { appHasWalk, phoneIsBusy, queueWalk, resumeApp, runWalkList, type RunOptions } from "@/server/tinder/jobs"
-import { dateMatches, dateOwnProfiles, dateProfiles, dateWalks } from "@/server/tinder/schema"
-import { createOutgoingMessage, settleMessage } from "@/server/tinder/store"
+import { likesRefusal, phoneClock, phoneHour, phoneMidnight, inQuietHours, recentMessagesLeft, walkRefusal } from "@/server/tinder/limits"
+import { appHasWalk, phoneIsBusy, queueWalk, resumeApp, runWalkList, versionOnPhone, type RunOptions } from "@/server/tinder/jobs"
+import { dateChats, dateMatches, dateOwnProfiles, dateProfiles, dateWalks } from "@/server/tinder/schema"
+import { createOutgoingMessages, settleMessage } from "@/server/tinder/store"
 
-import { endDuePauses, type DatingAccount } from "./accounts"
+import { endDuePauses, isChatAccount, isDatingAccount, type AppAccount, type DatingAccount } from "./accounts"
 
 import {
   decideSwipe,
@@ -28,15 +29,21 @@ import {
   writeLikeComment,
   type AiDeps,
 } from "./ai"
+import { moveOnFromUnreachable, readOneChat, settleUnsure } from "./chat-app-pass"
 import { dayOfDates } from "./dates"
 import { forgetPassedPhotos } from "./forget-photos"
+import { automaticGates } from "./gate"
 import { photoTestStep } from "./own-profile"
-import { newestMessages } from "./dashboard"
+import { newestOfLeads, newestPerChat } from "./dashboard"
 import { accountsMember, pauseOn } from "./members"
+import { dropOldStrangers, moveAfterYes } from "./moves"
+import { chatsOf, replyPlaces } from "./places"
+import { sendHeart, sendWaiting } from "./send"
 import { readDatingSettings } from "./settings"
 import { dateAccounts, dateMembers } from "./schema"
 import { aiSpendStopped, type SpendOwner } from "./spend"
 import { endLoop, forgetOldStops, noteStart } from "./stops"
+import { afterDateIsDue, unaskedDraft } from "./unasked"
 
 /**
  * Date's one background job, run on every pass of the shell's 15-second loop
@@ -65,6 +72,11 @@ import { endLoop, forgetOldStops, noteStart } from "./stops"
  *
  * An app that is not swiping still has its chats read every 30 minutes, and a
  * match with no card has its profile read from the chat.
+ *
+ * The chat apps (task "features/12") are accounts of the member's like the
+ * dating apps and run beside them, so a lead who moved to WhatsApp is answered
+ * whatever becomes of Tinder. They swipe nowhere and have no list to look
+ * through: `chat-app-pass.ts` reads one lead's chat at a time.
  *
  * The loop's state is each app's own (part 2 of "facebook/01"), so Tinder and
  * Facebook Dating share one phone, each in its own hours. The phone still
@@ -126,6 +138,7 @@ export async function runDatingPass(
   if (now.getTime() - lastForget > FORGET_EVERY_MS) {
     lastForget = now.getTime()
     work.push(forgetPassedPhotos(db, now).catch((error) => console.error("Old passes' photos could not be deleted", error)))
+    work.push(dropOldStrangers(db, now).catch((error) => console.error("Old questions about new numbers could not be deleted", error)))
     work.push(forgetOldStops(db, now).catch((error) => console.error("Old stops could not be deleted", error)))
   }
   try {
@@ -145,8 +158,17 @@ export async function runDatingPass(
     try {
       const settings = await readDatingSettings(account.id, db)
       work.push(...aiWork(account, phone, db, now, options))
+      await sendWaiting(account, db, now)
       await sendDueDrafts(account, phone, settings, db, now)
       await checkNewVersion(account, phone, db, now)
+      if (await phoneIsFree(account, phone, settings, db, now)) await settleUnsure(account, phone, db, now)
+      // A chat app has no cards, no matches and no list of chats to look at: only the leads who moved there.
+      if (isChatAccount(account)) {
+        await moveOnFromUnreachable(account, db, now)
+        if (await phoneIsFree(account, phone, settings, db, now)) await readOneChat(account, phone, db, now)
+        continue
+      }
+      if (!isDatingAccount(account)) continue
       await setDiscoveryIfOwed(account, phone, settings, db, now)
       await photoTestStep(account, db, now)
       const back = await afterOutOfLikes(account, phone, settings, db, now)
@@ -180,44 +202,44 @@ function detached(key: string, job: () => Promise<unknown>): Promise<unknown>[] 
   ]
 }
 
-/** A chat whose newest message is ours, unanswered this long, gets its one follow-up. Tyler's choice, 18 Oct 2026. */
-export const NUDGE_AFTER_MS = 3 * 86_400_000
-
 /**
- * The AI's part of a pass: new cards read; chats with something new read for
- * notes; replies drafted where their message is newest; a first message for a
- * new match whose card Date read; the one follow-up on a chat quiet for three
- * days; the brief for an agreed date, and on its morning the brief again and
- * the draft that confirms it; and the member's own profile reviewed once it is
- * read. Sample records are never sent to the AI, and a chat that is
- * over, moved to text or taken over by the member is left alone.
+ * The AI's part of a pass: new cards read; chats with something new read
+ * for notes; a lead who said yes and sent a number moved to its chat app;
+ * replies drafted where their message is newest; a first message for a new
+ * match whose card Date read; the one message a quiet chat may get
+ * (`unasked.ts`); the brief for an agreed date, and on its morning the
+ * brief again and the draft that confirms it; and the member's own profile
+ * reviewed once it is read. Sample records are never sent to the AI, and a
+ * chat that is over, moved to text or taken over by the member is left
+ * alone.
+ *
+ * Each app works the leads it answers now (`leadsHere`), so a lead who
+ * moved to WhatsApp has their draft whatever happens to Tinder.
  */
-function aiWork(account: DatingAccount, phone: Phone, db: CustomShellDb, now: Date, deps: AiDeps): Promise<unknown>[] {
+function aiWork(account: AppAccount, phone: Phone, db: CustomShellDb, now: Date, deps: AiDeps): Promise<unknown>[] {
   return detached(`ai:${account.id}`, async () => {
     const settings = await readDatingSettings(account.id, db)
     if (await aiSpendStopped(spendOwner(account), settings.spendCapDollars, db, now)) return
-    const cards = await db
-      .select({ id: dateProfiles.id })
-      .from(dateProfiles)
-      .where(and(eq(dateProfiles.accountId, account.id), isNull(dateProfiles.aiReadAt), eq(dateProfiles.aiError, ""), eq(dateProfiles.sample, false)))
-      .orderBy(desc(dateProfiles.readAt))
-      .limit(CARDS_PER_PASS)
-    for (const card of cards) await scoreCard(card.id, db, now, deps)
+    if (isDatingAccount(account)) await readNewCards(account, db, now, deps)
 
-    const live = await db
-      .select()
-      .from(dateMatches)
-      .where(and(eq(dateMatches.accountId, account.id), eq(dateMatches.sample, false), isNull(dateMatches.unmatchedAt)))
-    const newest = new Map((await newestMessages(live.map((match) => match.id), db)).map((message) => [message.matchId, message]))
+    const live = await leadsHere(account, db)
+    const ids = live.map((match) => match.id)
+    const perChat = await newestPerChat(ids, db)
+    const newest = newestOfLeads(perChat)
+    const chats = await chatsOf(ids, db)
 
     // Notes first, so a draft written on this pass already knows the new facts.
     for (const match of live) {
-      const last = newest.get(match.id)
-      if (last && match.messagesFromThem > 0 && last.position > match.notesReadThrough) await readChatNotes(match.id, db, now, deps)
+      const readThrough = (chatId: string | null) => (chatId === null ? match.notesReadThrough : (chats.get(match.id)?.find((chat) => chat.id === chatId)?.notesReadThrough ?? 0))
+      const unread = perChat.some((last) => last.matchId === match.id && last.position > readThrough(last.chatId))
+      if (match.messagesFromThem === 0 || !unread) continue
+      await readChatNotes(match.id, db, now, deps)
+      const [read] = await db.select().from(dateMatches).where(eq(dateMatches.id, match.id)).limit(1)
+      if (read) await moveAfterYes(read, db, now)
     }
 
     // Before the replies, because the draft that confirms a date answers their newest message too.
-    const confirmed = await dayOfDates(account.id, phone.timeZone, db, now, deps)
+    const confirmed = await dayOfDates(ids, phone.timeZone, db, now, deps)
 
     const writable = live.filter(
       (match) =>
@@ -232,9 +254,20 @@ function aiWork(account: DatingAccount, phone: Phone, db: CustomShellDb, now: Da
     )
     for (const match of writable) {
       const last = newest.get(match.id)
+      const saidAt = last ? (last.sentAt ?? last.createdAt) : null
+      // The message after a good date comes before an answer: nobody has written since.
+      if (afterDateIsDue(match, saidAt, now)) {
+        await draftReply(match.id, db, now, deps, { mode: "after" })
+        continue
+      }
       // The member dismissed the draft for this very message: no new one until the chat moves on.
       if (match.draftDismissedFor !== null && match.draftDismissedFor === (last?.id ?? "opener")) continue
       if (!last) {
+        // Nothing was said anywhere yet: a lead added by hand, whose first message goes to the chat app.
+        if (isChatAccount(account)) {
+          await draftReply(match.id, db, now, deps)
+          continue
+        }
         // A new match nobody has written to, whose card Date read: a first
         // message. Not while the chat list says there is something to read.
         if (match.profileId && !match.needsRead) await draftReply(match.id, db, now, deps, { mode: "opener" })
@@ -245,26 +278,20 @@ function aiWork(account: DatingAccount, phone: Phone, db: CustomShellDb, now: Da
         await draftReply(match.id, db, now, deps)
         continue
       }
-      const sent = last.sentAt ?? last.createdAt
-      if (!match.nudgedAt && now.getTime() - sent.getTime() >= NUDGE_AFTER_MS) await draftReply(match.id, db, now, deps, { mode: "nudge" })
+      const start = saidAt ? unaskedDraft(match, saidAt, phone.timeZone, now) : null
+      if (start) await draftReply(match.id, db, now, deps, start)
     }
 
     // Read again: the notes above may have just noted a yes.
-    const agreed = await db
-      .select({ id: dateMatches.id })
-      .from(dateMatches)
-      .where(
-        and(
-          eq(dateMatches.accountId, account.id),
-          eq(dateMatches.sample, false),
-          isNull(dateMatches.unmatchedAt),
-          isNotNull(dateMatches.dateAcceptedAt),
-          isNull(dateMatches.dateOutcome),
-          isNull(dateMatches.briefMadeAt)
-        )
-      )
+    const agreed = ids.length
+      ? await db
+          .select({ id: dateMatches.id })
+          .from(dateMatches)
+          .where(and(inArray(dateMatches.id, ids), isNotNull(dateMatches.dateAcceptedAt), isNull(dateMatches.dateOutcome), isNull(dateMatches.briefMadeAt)))
+      : []
     for (const match of agreed) await makeDateBrief(match.id, db, now, deps)
 
+    if (!isDatingAccount(account)) return
     const [own] = await db
       .select({ accountId: dateOwnProfiles.accountId })
       .from(dateOwnProfiles)
@@ -274,24 +301,56 @@ function aiWork(account: DatingAccount, phone: Phone, db: CustomShellDb, now: Da
   })
 }
 
+async function readNewCards(account: DatingAccount, db: CustomShellDb, now: Date, deps: AiDeps): Promise<void> {
+  const cards = await db
+    .select({ id: dateProfiles.id })
+    .from(dateProfiles)
+    .where(and(eq(dateProfiles.accountId, account.id), isNull(dateProfiles.aiReadAt), eq(dateProfiles.aiError, ""), eq(dateProfiles.sample, false)))
+    .orderBy(desc(dateProfiles.readAt))
+    .limit(CARDS_PER_PASS)
+  for (const card of cards) await scoreCard(card.id, db, now, deps)
+}
+
+/** The leads this app answers now: a dating app's own matches, or the ones who moved to this chat app, each where they wrote last (`places.ts`). */
+async function leadsHere(account: AppAccount, db: CustomShellDb): Promise<Array<typeof dateMatches.$inferSelect>> {
+  const mine = isChatAccount(account)
+    ? inArray(dateMatches.id, db.select({ id: dateChats.matchId }).from(dateChats).where(eq(dateChats.accountId, account.id)))
+    : and(eq(dateMatches.accountId, account.id), isNull(dateMatches.unmatchedAt))
+  const matches = await db.select().from(dateMatches).where(and(mine, eq(dateMatches.sample, false)))
+  const places = await replyPlaces(matches, db)
+  return matches.filter((match) => {
+    const place = places.get(match.id)
+    return place?.accountId === account.id && (place.chat !== null) === isChatAccount(account)
+  })
+}
+
 /**
  * With the automate switch on, a draft whose time has come goes out: it is
  * written down as the AI's message and a send walk is put on the list. A draft
  * made while the switch was off is given its time now. Switching automate off
- * stops new sends; a send already on the list still goes. A draft that names a
- * day, or that the member brought back with Undo, never goes out here: it
- * waits for the member's Send.
+ * stops new sends; a send already on the list still goes.
+ *
+ * Whether one may go is `automaticGate`'s, asked here right before it does
+ * (section C of "features/12"): never within five minutes of reading their
+ * message, never at their night or while the member is on a date, and never a
+ * draft that waits for the member's Send. When several are due, a lead with a
+ * date set goes first, then the best score, then the one who waited longest,
+ * and what the hour's messages leave no room for waits (part 25).
  */
-async function sendDueDrafts(account: DatingAccount, phone: Phone, settings: DatingSettings, db: CustomShellDb, now: Date): Promise<void> {
+async function sendDueDrafts(account: AppAccount, phone: Phone, settings: DatingSettings, db: CustomShellDb, now: Date): Promise<void> {
   if (!settings.automate || account.stoppedReason || !phone.inControl) return
-  const drafts = await db
-    .select()
+  // The drafts that go out on this app: a chat app's answer its own chats, whatever became of the dating app.
+  const here = isChatAccount(account)
+    ? inArray(dateMatches.draftChatId, db.select({ id: dateChats.id }).from(dateChats).where(eq(dateChats.accountId, account.id)))
+    : and(eq(dateMatches.accountId, account.id), isNull(dateMatches.draftChatId), isNull(dateMatches.unmatchedAt))
+  const rows = await db
+    .select({ match: dateMatches, score: dateProfiles.aiScore })
     .from(dateMatches)
+    .leftJoin(dateProfiles, eq(dateProfiles.id, dateMatches.profileId))
     .where(
       and(
-        eq(dateMatches.accountId, account.id),
+        here,
         eq(dateMatches.sample, false),
-        isNull(dateMatches.unmatchedAt),
         isNull(dateMatches.flaggedReason),
         isNull(dateMatches.endedAt),
         isNull(dateMatches.movedToTextAt),
@@ -302,42 +361,60 @@ async function sendDueDrafts(account: DatingAccount, phone: Phone, settings: Dat
         ne(dateMatches.draft, "")
       )
     )
-  for (const match of drafts) {
-    if (!match.draftSendAt) {
-      const pace = match.draftKind === "reply" && settings.replyPace === "theirs" ? await theirPace(match.id, db) : null
-      const delay = replyDelayMs(settings, pace)
-      await db
-        .update(dateMatches)
-        .set({ draftSendAt: new Date((match.draftMadeAt ?? now).getTime() + delay) })
-        .where(eq(dateMatches.id, match.id))
+  const due: typeof rows = []
+  for (const row of rows) {
+    const { match } = row
+    if (match.draftSendAt) {
+      if (match.draftSendAt <= now) due.push(row)
       continue
     }
-    if (match.draftSendAt > now) continue
+    const pace = match.draftKind === "reply" && settings.replyPace === "theirs" ? await theirPace(match.id, db, match.draftChatId) : null
+    const delay = replyDelayMs(settings, pace)
+    await db
+      .update(dateMatches)
+      .set({ draftSendAt: new Date((match.draftMadeAt ?? now).getTime() + delay) })
+      .where(eq(dateMatches.id, match.id))
+  }
+  if (!due.length) return
+  const gates = await automaticGates(account, due.map(({ match }) => ({ match, chatId: match.draftChatId })), db, now)
+  const dateSet = (match: typeof dateMatches.$inferSelect) => Number(match.dateAt !== null && !match.dateOutcome)
+  const waited = (match: typeof dateMatches.$inferSelect) => match.draftMadeAt?.getTime() ?? 0
+  due.sort((a, b) => dateSet(b.match) - dateSet(a.match) || (b.score ?? -1) - (a.score ?? -1) || waited(a.match) - waited(b.match))
+  for (const { match } of due) {
+    if (!gates.get(match.id)?.go) continue
+    if (match.draftKind === "react") {
+      // Refused for now, such as in quiet hours: the heart waits like any draft.
+      await sendHeart(match, "ai", db, now).catch(() => undefined)
+      continue
+    }
     if (await walkRefusal(limitOwner(account, phone), "send-message", settings, db, now)) return
+    const parts = burstsOf(match.draft, match.draftChatId !== null)
+    if ((await recentMessagesLeft(account.id, settings.messagesPerHour, db, now)) < parts.length) return
     // The first draft only: two more from "Show 3" are for the member to pick from.
-    const messageId = await createOutgoingMessage(
+    const ids = await createOutgoingMessages(
       match.id,
-      match.draft,
+      parts,
       "ai",
-      { proposesDate: match.draftProposesDate, draftText: match.draft, openerStyle: match.draftKind === "opener" ? match.draftOpenerStyle : null },
+      { proposesDate: match.draftProposesDate, draftText: match.draft, openerStyle: match.draftKind === "opener" ? match.draftOpenerStyle : null, chatId: match.draftChatId, english: match.draftEnglish },
       db,
       now
     )
+    const input = { matchId: match.id, messageId: ids[0], ...(ids.length > 1 ? { then: ids.slice(1) } : {}), ...(match.draftChatId ? { chatId: match.draftChatId } : {}) }
     try {
-      await queueWalk({ userId: phone.userId, accountId: account.id, phoneId: phone.id, kind: "send-message", input: { matchId: match.id, messageId }, askedBy: "ai" }, db, now)
+      await queueWalk({ userId: phone.userId, accountId: account.id, phoneId: phone.id, kind: "send-message", input, askedBy: "ai" }, db, now)
     } catch (error) {
-      await settleMessage(messageId, "failed", error instanceof Error ? error.message : "It could not be put on the phone's list.", db, now)
+      for (const id of ids) await settleMessage(id, "failed", error instanceof Error ? error.message : "It could not be put on the phone's list.", db, now)
     }
   }
 }
 
 /** Whose AI spend it is: the app, and its member. */
-function spendOwner(account: DatingAccount): SpendOwner {
+function spendOwner(account: AppAccount): SpendOwner {
   return { userId: account.userId, workspaceId: account.workspaceId, accountId: account.id }
 }
 
 /** Whose limits a walk counts against: the app's account, the app and its phone's clock. */
-function limitOwner(account: DatingAccount, phone: Phone) {
+function limitOwner(account: AppAccount, phone: Phone) {
   return { accountId: account.id, app: account.app, timeZone: phone.timeZone }
 }
 
@@ -347,13 +424,13 @@ function phoneIsReady(phone: Phone, now: Date): boolean {
 }
 
 /** Whether the background may put a walk of its own on the phone for this app now: ready, free, outside quiet hours, and no other app swiping on it. */
-async function phoneIsFree(account: DatingAccount, phone: Phone, settings: DatingSettings, db: CustomShellDb, now: Date): Promise<boolean> {
+async function phoneIsFree(account: AppAccount, phone: Phone, settings: DatingSettings, db: CustomShellDb, now: Date): Promise<boolean> {
   if (account.stoppedReason || !phoneIsReady(phone, now) || inQuietHours(settings, phoneHour(phone.timeZone, now)) || (await phoneIsBusy(phone.id, db))) return false
   return !(await otherAppSwiping(account, phone, db))
 }
 
 /** The phone runs one app at a time: the other app swiping on it now, or null. */
-async function otherAppSwiping(account: DatingAccount, phone: Phone, db: CustomShellDb): Promise<DatingAccount["app"] | null> {
+async function otherAppSwiping(account: AppAccount, phone: Phone, db: CustomShellDb): Promise<AppAccount["app"] | null> {
   const [other] = await db
     .select({ app: dateAccounts.app })
     .from(dateAccounts)
@@ -402,7 +479,7 @@ async function beginLoop(account: DatingAccount, phone: Phone, startedBy: "membe
     )
     .returning()
   if (started) await noteStart(account.id, db, now)
-  return started ?? null
+  return started ? { ...account, ...started, app: account.app } : null
 }
 
 /** The app's loop walks waiting on the phone are called off, with the reason. A send already on its way is not. */
@@ -421,10 +498,9 @@ async function cancelLoopWalks(accountId: string, why: string, db: CustomShellDb
  * reason, such as the phone being picked up, is tried again ten minutes
  * later.
  */
-async function checkNewVersion(account: DatingAccount, phone: Phone, db: CustomShellDb, now: Date): Promise<void> {
+async function checkNewVersion(account: AppAccount, phone: Phone, db: CustomShellDb, now: Date): Promise<void> {
   if (!appHasWalk(account.app, "check-labels") || account.stoppedReason || !phoneIsReady(phone, now)) return
-  const version = account.app === "facebook" ? phone.facebookVersion : phone.tinderVersion
-  const checked = account.app === "facebook" ? phone.facebookVersionChecked : phone.tinderVersionChecked
+  const { version, checked } = versionOnPhone(account, phone)
   if (!version || version === checked) return
   const [recent] = await db
     .select({ id: dateWalks.id })
@@ -435,7 +511,7 @@ async function checkNewVersion(account: DatingAccount, phone: Phone, db: CustomS
   try {
     await queueWalk({ userId: phone.userId, accountId: account.id, phoneId: phone.id, kind: "check-labels", input: { version }, askedBy: "ai" }, db, now)
   } catch (error) {
-    console.error(`The check of ${DATING_APP_WORDS[account.app].name} ${version} could not be put on phone ${phone.id}'s list`, error)
+    console.error(`The check of ${appName(account.app)} ${version} could not be put on phone ${phone.id}'s list`, error)
   }
 }
 
@@ -520,7 +596,7 @@ async function afterOutOfLikes(account: DatingAccount, phone: Phone, settings: D
   if (!account.swipingAtStop || account.running || !settings.lookingFor.trim() || !(await phoneIsFree(account, phone, settings, db, now))) return account
   if (account.startedBy === "schedule") {
     const [back] = await db.update(dateAccounts).set({ swipingAtStop: false, resumeAt: now }).where(eq(dateAccounts.id, account.id)).returning()
-    return back ?? account
+    return (back as DatingAccount | undefined) ?? account
   }
   return (await beginLoop(account, phone, "member", settings, db, now)) ?? account
 }
@@ -612,7 +688,7 @@ async function setDiscoveryIfOwed(account: DatingAccount, phone: Phone, settings
       now
     )
   } catch (error) {
-    console.error(`${DATING_APP_WORDS[account.app].name}'s distance and ages could not be put on phone ${phone.id}'s list`, error)
+    console.error(`${appName(account.app)}'s distance and ages could not be put on phone ${phone.id}'s list`, error)
   }
 }
 
@@ -659,9 +735,9 @@ async function loopStep(
   work: Promise<unknown>[],
   deps: AiDeps
 ): Promise<void> {
-  const appName = DATING_APP_WORDS[account.app].name
+  const name = appName(account.app)
   if (account.stoppedReason || !phone.inControl) {
-    await endLoop(account, account.stoppedReason ? `A ${appName} screen stopped it.` : "Date was switched off in the dashboard's Phone panel.", db, now)
+    await endLoop(account, account.stoppedReason ? `A ${name} screen stopped it.` : "Date was switched off in the dashboard's Phone panel.", db, now)
     return
   }
   if (!phone.lastSeenAt || now.getTime() - phone.lastSeenAt.getTime() > AWAY_STOPS_LOOP_MS) {
@@ -699,7 +775,7 @@ async function loopStep(
       await endLoop(account, `Facebook Dating has nobody more to suggest today. Swiping can start again after midnight, at ${phoneClock(phone.timeZone, tomorrow)}.`, db, now, tomorrow)
       return
     }
-    await endLoop(account, `${appName} has nobody new to show nearby right now.`, db, now)
+    await endLoop(account, `${name} has nobody new to show nearby right now.`, db, now)
     return
   }
 
@@ -808,7 +884,7 @@ export async function startLoop(account: DatingAccount, db: CustomShellDb = defa
   const phone = await accountPhone(account, db)
   if (!phone.keyEncrypted) throw new Error(`${phone.name} is not paired. Pair it in the dashboard's Phone panel first.`)
   if (!phone.inControl) throw new Error(`Date is switched off for ${phone.name}. Switch it on in the dashboard's Phone panel first.`)
-  if (account.stoppedReason) throw new Error(`A ${DATING_APP_WORDS[account.app].name} screen stopped it. Click Resume in the dashboard's Phone panel once it is sorted.`)
+  if (account.stoppedReason) throw new Error(`A ${appName(account.app)} screen stopped it. Click Resume in the dashboard's Phone panel once it is sorted.`)
   const settings = await readDatingSettings(account.id, db)
   // Tyler, 24 Dec 2026: "Looking for blocks". Without it the AI would judge every card on warmth and clear photos alone.
   if (!settings.lookingFor.trim()) throw new Error("Looking for is empty, so the AI has nothing to judge a card by. Fill it in under You in the Dating settings first.")
@@ -816,7 +892,7 @@ export async function startLoop(account: DatingAccount, db: CustomShellDb = defa
   if (cap) throw new Error(cap)
   // Two apps on one phone take turns: the other one swiping now has the phone.
   const other = await otherAppSwiping(account, phone, db)
-  if (other) throw new Error(`${DATING_APP_WORDS[other].name} is swiping on ${phone.name} now. Stop it first; the phone runs one app at a time.`)
+  if (other) throw new Error(`${appName(other)} is swiping on ${phone.name} now. Stop it first; the phone runs one app at a time.`)
   await beginLoop(account, phone, "member", settings, db, now)
 }
 

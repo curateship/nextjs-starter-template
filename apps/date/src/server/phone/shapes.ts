@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { CHAT_APPS } from "@/lib/dating/options"
+
 import { NEXT_MAX_WAIT_SECONDS } from "./link"
 
 /**
@@ -7,18 +9,34 @@ import { NEXT_MAX_WAIT_SECONDS } from "./link"
  * than in the route files, which export only their route.
  */
 
+/** A fact about the phone, cut to fit. Refused for one long version name, the phone could not check in at all. */
+const fact = (max: number) => z.string().transform((words) => words.slice(0, max))
+
 export const checkInShape = z.object({
-  appVersion: z.string().max(40).default(""),
-  model: z.string().max(120).default(""),
-  android: z.string().max(40).default(""),
-  timezone: z.string().max(64).default(""),
+  appVersion: fact(40).default(""),
+  model: fact(120).default(""),
+  android: fact(40).default(""),
+  timezone: fact(64).default(""),
   batteryPercent: z.number().int().min(0).max(100).nullable().default(null),
-  tinderVersion: z.string().max(60).default(""),
+  tinderVersion: fact(60).default(""),
   tinderInFront: z.boolean().default(false),
-  facebookVersion: z.string().max(60).default(""),
+  facebookVersion: fact(60).default(""),
   facebookInFront: z.boolean().default(false),
   phoneSwitchOn: z.boolean().default(true),
+  chatAppVersions: z.record(z.string().max(40), fact(60)).default({}),
+  smsPackage: fact(120).default(""),
+  can: z.array(z.string().max(40)).max(40).default([]),
 })
+
+/** Somebody wrote in a chat app (parts 14 and 19 of "features/12"). A known lead comes with no words. */
+export const heardShape = z.object({
+  app: z.enum(CHAT_APPS),
+  sender: z.string().trim().min(1).max(160),
+  words: z.string().max(2_000).default(""),
+})
+
+/** The photo a `share-photo` step names (part 59). */
+export const photoShape = z.object({ photo: z.string().min(1).max(36) })
 
 export const nextShape = z.object({
   /** How long to hold the ask open when nothing is waiting, up to twenty seconds. */

@@ -1,30 +1,30 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { DATING_APPS, type DatingApp } from "@/lib/dating/options"
-import { datingRulesShape, datingYouShape, spendCapShape, type DatingMemberSettings, type DatingRules, type DatingYou } from "@/lib/dating/settings"
-import { listAccounts, ownApp } from "@/server/dating/accounts"
+import { ANY_APPS, type AnyApp, type ChatApp } from "@/lib/dating/options"
+import { chatAppOrderShape, datingRulesShape, datingYouShape, moveAtScoreShape, spendCapShape, type DatingMemberSettings, type DatingRules, type DatingYou } from "@/lib/dating/settings"
+import { listAccounts, listChatAccounts, ownApp } from "@/server/dating/accounts"
 import { requestMember } from "@/server/dating/members"
-import { readMemberSettings, rulesByAccount, saveDatingRules, saveDatingYou, saveSpendCap } from "@/server/dating/settings"
+import { readMemberSettings, rulesByAccount, saveDatingRules, saveDatingYou, saveMoving, saveSpendCap } from "@/server/dating/settings"
 import { inWords } from "@/server/dating/words"
 import { userGet, userPost } from "@/server/guards"
 
 /**
- * The Dating settings, read once per page: You and the AI spend cap, typed
- * once for every app, and each app's own Rules. The three are saved apart, so
- * a change to one never writes over another.
+ * The Dating settings, read once per page: You, the AI spend cap and how leads
+ * move to a chat app, typed once for every app, and each app's own Rules. Each
+ * is saved apart, so a change to one never writes over another.
  */
 
 /** Everything the left ⋮'s You and Rules tabs show. `rules` has an entry for each app set up. */
-export type DatingSettingsRead = { you: DatingMemberSettings; rules: Partial<Record<DatingApp, DatingRules>> }
+export type DatingSettingsRead = { you: DatingMemberSettings; rules: Partial<Record<AnyApp, DatingRules>> }
 
 const loadFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .handler(async ({ context }): Promise<DatingSettingsRead> =>
     inWords(async () => {
       const member = await requestMember(context.user.id)
-      const [you, accounts, rules] = await Promise.all([readMemberSettings(member), listAccounts(member), rulesByAccount(member)])
-      return { you, rules: Object.fromEntries(accounts.map((account) => [account.app, rules.get(account.id)])) }
+      const [you, accounts, chatAccounts, rules] = await Promise.all([readMemberSettings(member), listAccounts(member), listChatAccounts(member), rulesByAccount(member)])
+      return { you, rules: Object.fromEntries([...accounts, ...chatAccounts].map((account) => [account.app, rules.get(account.id)])) }
     })
   )
 
@@ -52,14 +52,24 @@ export function saveSpendCapNow(dollars: number) {
   return saveCapFn({ data: { dollars } })
 }
 
+const saveMovingFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ chatAppOrder: chatAppOrderShape, moveAtScore: moveAtScoreShape }))
+  .handler(async ({ data, context }) => inWords(async () => saveMoving(await requestMember(context.user.id), data)))
+
+/** Saves the order of the chat apps and Move at score. */
+export function saveMovingNow(values: { chatAppOrder: ChatApp[]; moveAtScore: number }) {
+  return saveMovingFn({ data: values })
+}
+
 const saveRulesFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ app: z.enum(DATING_APPS), rules: datingRulesShape }))
+  .inputValidator(z.object({ app: z.enum(ANY_APPS), rules: datingRulesShape }))
   .handler(async ({ data, context }): Promise<DatingRules> =>
     inWords(async () => saveDatingRules(await ownApp(await requestMember(context.user.id), data.app), data.rules))
   )
 
-/** Saves one app's Rules. */
-export function saveDatingRulesNow(app: DatingApp, rules: DatingRules) {
+/** Saves one app's Rules, a chat app's too. */
+export function saveDatingRulesNow(app: AnyApp, rules: DatingRules) {
   return saveRulesFn({ data: { app, rules } })
 }

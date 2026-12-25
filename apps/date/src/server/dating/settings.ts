@@ -1,14 +1,18 @@
-import { and, eq, ne } from "drizzle-orm"
+import { and, eq, isNull, ne, sql } from "drizzle-orm"
 import type { z } from "zod"
 
-import { DATING_APP_WORDS, type DatingApp } from "@/lib/dating/options"
+import { checkedAddress } from "@/lib/dating/chat-address"
+import { appName, isChatApp, type AnyApp, type ChatApp } from "@/lib/dating/options"
 import {
+  chatAppOrderShape,
   datingMemberShape,
   datingRulesProblem,
   datingRulesShape,
   datingYouProblem,
   datingYouShape,
   hourWindowsOverlap,
+  moveAtScoreShape,
+  rulesShapeOf,
   spendCapShape,
   swipeWindows,
   swipeWindowWords,
@@ -18,7 +22,7 @@ import {
   type DatingYou,
 } from "@/lib/dating/settings"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import { dateMatches } from "@/server/tinder/schema"
+import { dateChats, dateMatches } from "@/server/tinder/schema"
 
 import { accountsMember, memberIs, memberIsOwner, type DatingMember } from "./members"
 import { dateAccounts, dateMembers, dateSettings } from "./schema"
@@ -31,7 +35,7 @@ import { dateAccounts, dateMembers, dateSettings } from "./schema"
  */
 
 /** What saving an app's Rules needs to know about it. */
-export type RulesOwner = { id: string; app: DatingApp; phoneId: string | null; userId: string; workspaceId: string }
+export type RulesOwner = { id: string; app: AnyApp; phoneId: string | null; userId: string; workspaceId: string }
 
 /** Saved values read through their shape. One that no longer passes its check takes its default, so one bad value never blanks the rest. */
 function readThrough<Shape extends z.ZodRawShape>(shape: z.ZodObject<Shape>, saved: Record<string, unknown> | undefined): z.infer<z.ZodObject<Shape>> {
@@ -51,30 +55,35 @@ export async function readMemberSettings(member: DatingMember, db: CustomShellDb
 
 /** One app's Rules, every value filled in. */
 export async function readDatingRules(accountId: string, db: CustomShellDb = defaultDb): Promise<DatingRules> {
-  const [row] = await db.select({ values: dateSettings.values }).from(dateSettings).where(eq(dateSettings.accountId, accountId)).limit(1)
-  return readThrough(datingRulesShape, row?.values)
+  const [row] = await db
+    .select({ app: dateAccounts.app, values: dateSettings.values })
+    .from(dateAccounts)
+    .leftJoin(dateSettings, eq(dateSettings.accountId, dateAccounts.id))
+    .where(eq(dateAccounts.id, accountId))
+    .limit(1)
+  return readThrough(row ? rulesShapeOf(row.app) : datingRulesShape, row?.values ?? undefined)
 }
 
 /** Every app's Rules, by its account's id. */
 export async function rulesByAccount(member: DatingMember, db: CustomShellDb = defaultDb): Promise<Map<string, DatingRules>> {
   const rows = await db
-    .select({ id: dateAccounts.id, values: dateSettings.values })
+    .select({ id: dateAccounts.id, app: dateAccounts.app, values: dateSettings.values })
     .from(dateAccounts)
     .leftJoin(dateSettings, eq(dateSettings.accountId, dateAccounts.id))
     .where(memberIsOwner(dateAccounts, member))
-  return new Map(rows.map((row) => [row.id, readThrough(datingRulesShape, row.values ?? undefined)]))
+  return new Map(rows.map((row) => [row.id, readThrough(rulesShapeOf(row.app), row.values ?? undefined)]))
 }
 
 /** Everything one app runs on: the member's own settings and the app's Rules, for its walks, its loop and the AI. */
 export async function readDatingSettings(accountId: string, db: CustomShellDb = defaultDb): Promise<DatingSettings> {
   const [row] = await db
-    .select({ rules: dateSettings.values, own: dateMembers.values })
+    .select({ app: dateAccounts.app, rules: dateSettings.values, own: dateMembers.values })
     .from(dateAccounts)
     .leftJoin(dateSettings, eq(dateSettings.accountId, dateAccounts.id))
     .leftJoin(dateMembers, accountsMember)
     .where(eq(dateAccounts.id, accountId))
     .limit(1)
-  return { ...readThrough(datingMemberShape, row?.own ?? undefined), ...readThrough(datingRulesShape, row?.rules ?? undefined) }
+  return { ...readThrough(datingMemberShape, row?.own ?? undefined), ...readThrough(row ? rulesShapeOf(row.app) : datingRulesShape, row?.rules ?? undefined) }
 }
 
 /**
@@ -96,7 +105,7 @@ export async function scheduleClash(
     const theirs = swipeWindows(await readDatingRules(other.id, db))
     const clash = theirs.filter((window) => mine.some((own) => hourWindowsOverlap(own, window)))
     if (!clash.length) continue
-    return `${DATING_APP_WORDS[other.app].name} swipes on this phone from ${swipeWindowWords(clash)}. Pick hours that don't overlap it.`
+    return `${appName(other.app)} swipes on this phone from ${swipeWindowWords(clash)}. Pick hours that don't overlap it.`
   }
   return null
 }
@@ -146,6 +155,19 @@ export async function saveSpendCap(member: DatingMember, dollars: number, db: Cu
   await keepMemberValues(member, () => ({ spendCapDollars }), db, now)
 }
 
+/** Saves how leads move to a chat app: the member's order of the apps, and the score from which the AI suggests it (parts 9 and 11 of "features/12"). */
+export async function saveMoving(member: DatingMember, values: { chatAppOrder: ChatApp[]; moveAtScore: number }, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const moving = { chatAppOrder: chatAppOrderShape.parse(values.chatAppOrder), moveAtScore: moveAtScoreShape.parse(values.moveAtScore) }
+  await keepMemberValues(member, () => moving, db, now)
+}
+
+/** The leads whose draft goes out on this app: a chat app's answer its own chats, and never wait on the dating app's switch. */
+export function draftsOnApp(account: Pick<RulesOwner, "id" | "app">) {
+  return isChatApp(account.app)
+    ? sql`${dateMatches.draftChatId} in (select ${dateChats.id} from ${dateChats} where ${dateChats.accountId} = ${account.id})`
+    : and(eq(dateMatches.accountId, account.id), isNull(dateMatches.draftChatId))
+}
+
 /**
  * Saves one app's Rules. Refused with the reason when a value fails its
  * check, two values disagree, or the swiping hours overlap another app's on
@@ -155,7 +177,9 @@ export async function saveSpendCap(member: DatingMember, dollars: number, db: Cu
  * switching it on again later never sends an old draft at once.
  */
 export async function saveDatingRules(owner: RulesOwner, values: DatingRules, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<DatingRules> {
-  const rules = datingRulesShape.parse(values)
+  const checked = rulesShapeOf(owner.app).parse(values)
+  // A number or username the AI may give out is checked whole, because it is sent exactly as it is typed here.
+  const rules = { ...checked, giveAddress: isChatApp(owner.app) && checked.giveAddress ? checkedAddress(owner.app, checked.giveAddress) : "" }
   const problem = datingRulesProblem(rules) ?? (await scheduleClash(owner, rules, db))
   if (problem) throw new Error(problem)
   await db
@@ -166,7 +190,7 @@ export async function saveDatingRules(owner: RulesOwner, values: DatingRules, db
     await db
       .update(dateMatches)
       .set({ draftSendAt: null })
-      .where(and(eq(dateMatches.accountId, owner.id), ne(dateMatches.draft, "")))
+      .where(and(draftsOnApp(owner), ne(dateMatches.draft, "")))
   }
   return rules
 }

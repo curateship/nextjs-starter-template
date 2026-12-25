@@ -1,14 +1,20 @@
-import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, getTableColumns, gt, inArray, isNull, lte, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
+import { burstsOf, suggestsMoving } from "@/lib/dating/chat-words"
 import { namesADay } from "@/lib/dating/date-talk"
-import type { CardSource, MessageSender, OpenerStyle, SwipeDecision } from "@/lib/dating/options"
+import { MESSAGE_KIND_WORDS, type CardSource, type DraftKind, type MessageSender, type OpenerStyle, type SwipeDecision } from "@/lib/dating/options"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { hashDistance } from "@/server/phone/pictures"
+import { datePhones } from "@/server/phone/schema"
 import { sha256Hex } from "@/server/phone/signing"
+import { dateAccounts } from "@/server/dating/schema"
+import { scrambled } from "@/server/dating/scramble"
 
 import {
+  dateChats,
+  dateForgotten,
   dateMatches,
   dateMessages,
   dateOwnProfiles,
@@ -21,6 +27,7 @@ import {
   type ProfileSection,
   type SeenOutcome,
 } from "./schema"
+import { phoneHour, phoneMidnight } from "./limits"
 import type { Bubble } from "./walks/parse"
 
 /**
@@ -285,6 +292,11 @@ export async function saveChatList(
         or(isNull(dateMatches.unmatchedAt), eq(dateMatches.unmatchedBy, "them"))
       )
     )
+  const forgotten = await db
+    .select(getTableColumns(dateForgotten))
+    .from(dateForgotten)
+    .innerJoin(dateAccounts, and(eq(dateAccounts.id, owner.accountId), eq(dateAccounts.app, dateForgotten.app)))
+    .where(and(eq(dateForgotten.userId, owner.userId), eq(dateForgotten.workspaceId, owner.workspaceId)))
   let added = 0
   const toRead: string[] = []
   const claimed = new Set<string>()
@@ -312,6 +324,7 @@ export async function saveChatList(
       if (changed) toRead.push(known.id)
       continue
     }
+    if (await wasForgotten(forgotten, owner, chat, db)) continue
     const id = uuid()
     // A match that came back later, after a like or a Super Like. Its card is
     // the latest of that name not already tied to a match, if Date read it.
@@ -350,15 +363,48 @@ export async function saveChatList(
 }
 
 /**
+ * Whether this is somebody the member had Date forget (part 61 of
+ * "features/12"): the same name and picture. One forgotten before Date ever
+ * saw their picture in the list is told by the name once, and the picture is
+ * kept then, so another person of that name later is not taken for them.
+ */
+async function wasForgotten(marks: Array<typeof dateForgotten.$inferSelect>, owner: RecordOwner, chat: ListedChat, db: CustomShellDb): Promise<boolean> {
+  if (!marks.length) return false
+  const nameMark = scrambled(owner, chat.name)
+  const named = marks.filter((mark) => mark.nameMark === nameMark)
+  if (named.some((mark) => mark.pictureMark && chat.avatarHash && hashDistance(mark.pictureMark, chat.avatarHash) <= SAME_FACE_BITS)) return true
+  const unseen = named.find((mark) => !mark.pictureMark)
+  if (!unseen) return false
+  if (chat.avatarHash) {
+    unseen.pictureMark = chat.avatarHash
+    await db.update(dateForgotten).set({ pictureMark: chat.avatarHash }).where(eq(dateForgotten.id, unseen.id))
+  }
+  return true
+}
+
+/**
  * The app said in the chat that they have gone, such as Facebook Dating's
  * "no longer available" (part 18 of "facebook/01"): they unmatched, marked
  * at once. The two-read rule below stays as the backup.
  */
 export async function markTheyLeft(matchId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  await endDatingChat(matchId, "them", db, now)
+}
+
+/**
+ * The dating app's own chat is over: unmatched by the member or by them. A
+ * lead whose chat goes on in a chat app keeps going there, with the draft
+ * that answers it (part 2 of "features/12").
+ */
+export async function endDatingChat(matchId: string, by: "member" | "them", db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
   await db
     .update(dateMatches)
-    .set({ ...NO_DRAFT, unmatchedAt: now, unmatchedBy: "them", updatedAt: now })
+    .set({ unmatchedAt: now, unmatchedBy: by, updatedAt: now })
     .where(and(eq(dateMatches.id, matchId), isNull(dateMatches.unmatchedAt)))
+  await db
+    .update(dateMatches)
+    .set(NO_DRAFT)
+    .where(and(eq(dateMatches.id, matchId), isNull(dateMatches.draftChatId)))
 }
 
 /** Complete reads of the chat list in a row that must miss a chat before it counts as unmatched by them. */
@@ -373,21 +419,19 @@ const MISSING_READS_TO_UNMATCH = 2
  */
 async function countMissing(missing: Array<typeof dateMatches.$inferSelect>, db: CustomShellDb, now: Date): Promise<string[]> {
   const marked: string[] = []
+  // A match counts its messages in every chat, and this list holds the dating app's own alone.
+  const elsewhere = missing.length
+    ? await db.select({ matchId: dateChats.matchId, count: sql<number>`(${dateChats.messagesFromThem} + ${dateChats.messagesFromUs})::int` }).from(dateChats).where(inArray(dateChats.matchId, missing.map((match) => match.id)))
+    : []
   for (const match of missing) {
-    if (match.sample || match.messagesFromThem + match.messagesFromUs === 0) continue
+    const others = elsewhere.filter((chat) => chat.matchId === match.id).reduce((sum, chat) => sum + chat.count, 0)
+    if (match.sample || match.messagesFromThem + match.messagesFromUs - others === 0) continue
     const reads = match.missingReads + 1
     const gone = reads >= MISSING_READS_TO_UNMATCH
-    await db
-      .update(dateMatches)
-      .set({
-        missingReads: reads,
-        ...(gone
-          ? { unmatchedAt: now, unmatchedBy: "them" as const, draft: "", draftMadeAt: null, draftSendAt: null, draftForMessageId: null, draftChoices: [] }
-          : {}),
-        updatedAt: now,
-      })
-      .where(eq(dateMatches.id, match.id))
-    if (gone) marked.push(match.id)
+    await db.update(dateMatches).set({ missingReads: reads, updatedAt: now }).where(eq(dateMatches.id, match.id))
+    if (!gone) continue
+    await endDatingChat(match.id, "them", db, now)
+    marked.push(match.id)
   }
   return marked
 }
@@ -397,8 +441,43 @@ export function messageHash(text: string): string {
   return sha256Hex(text.trim().replace(/\s+/g, " ").toLowerCase())
 }
 
+/** The messages of one chat: a chat app's, or with null the dating app's own. */
+export function inChat(chatId: string | null) {
+  return chatId === null ? isNull(dateMessages.chatId) : eq(dateMessages.chatId, chatId)
+}
+
+/** When a message was said, as near as Date knows: ours when it went, theirs when the phone read it. */
+export function saidAt(message: Pick<typeof dateMessages.$inferSelect, "sentAt" | "createdAt">): Date {
+  return message.sentAt ?? message.createdAt
+}
+
 /**
- * Lays a conversation as read over the messages kept. Each message read is
+ * A lead's messages from every chat, oldest first. Each chat keeps its own
+ * order, which a place gives and a time does not, because everything read at
+ * once has one time. The chats are put together by time.
+ */
+export function inTimeOrder<M extends Pick<typeof dateMessages.$inferSelect, "chatId" | "position" | "sentAt" | "createdAt">>(messages: M[]): M[] {
+  const chats = new Map<string | null, M[]>()
+  for (const message of messages) chats.set(message.chatId, [...(chats.get(message.chatId) ?? []), message])
+  const timed: Array<{ message: M; at: number }> = []
+  for (const chat of chats.values()) {
+    let latest = 0
+    for (const message of chat.sort((a, b) => a.position - b.position)) {
+      latest = Math.max(latest, saidAt(message).getTime())
+      timed.push({ message, at: latest })
+    }
+  }
+  // The sort keeps equal times as they were, so one chat never changes its order.
+  return timed.sort((a, b) => a.at - b.at).map((entry) => entry.message)
+}
+
+/** Every message with one lead, in every chat, oldest first. */
+export async function leadMessages(matchId: string, db: CustomShellDb = defaultDb): Promise<Array<typeof dateMessages.$inferSelect>> {
+  return inTimeOrder(await db.select().from(dateMessages).where(eq(dateMessages.matchId, matchId)).orderBy(asc(dateMessages.position)))
+}
+
+/**
+ * Lays a conversation as read over the messages kept in that chat. Each message read is
  * found among the kept ones in order, or added: theirs as from them, ours as
  * typed by the member on the phone. One of ours waiting to be confirmed is
  * settled here: found means it went, not found means it did not.
@@ -409,25 +488,25 @@ export async function saveConversation(
   matchId: string,
   bubbles: Bubble[],
   db: CustomShellDb = defaultDb,
-  now: Date = new Date()
-): Promise<{ newFromThem: number }> {
+  now: Date = new Date(),
+  chatId: string | null = null
+): Promise<{ newFromThem: number; wroteThemselves: boolean }> {
   const [match] = await db.select().from(dateMatches).where(eq(dateMatches.id, matchId)).limit(1)
   if (!match) throw new Error("That match is gone.")
-  const kept = await db.select().from(dateMessages).where(eq(dateMessages.matchId, matchId)).orderBy(asc(dateMessages.position))
+  const kept = await db.select().from(dateMessages).where(and(eq(dateMessages.matchId, matchId), inChat(chatId))).orderBy(asc(dateMessages.position))
 
   const settled = new Map<string, { status: "sent" | "failed"; error?: string }>()
   const order: Array<{ id: string; isNew?: Bubble }> = []
   let pointer = 0
   let firstFound = -1
+  /** The member wrote in the app itself since the last read, after something Date knew already. */
+  let wroteThemselves = false
+  const from = (same: (text: string) => boolean, direction: Bubble["direction"]) =>
+    kept.findIndex((message, index) => index >= pointer && message.direction === direction && message.status !== "failed" && message.status !== "later" && same(message.text))
   for (const bubble of bubbles) {
-    let found = -1
-    for (let index = pointer; index < kept.length; index += 1) {
-      const message = kept[index]
-      if (message.direction === bubble.direction && message.text.trim() === bubble.text.trim() && message.status !== "failed") {
-        found = index
-        break
-      }
-    }
+    let found = from((text) => text.trim() === bubble.text.trim(), bubble.direction)
+    // The app may add a link's preview or change a character, and it is still the message Date sent.
+    if (found < 0 && bubble.direction === "out") found = from((text) => nearlySame(text, bubble.text), "out")
     if (found >= 0) {
       if (firstFound < 0) firstFound = found
       order.push({ id: kept[found].id })
@@ -435,6 +514,7 @@ export async function saveConversation(
       pointer = found + 1
     } else {
       order.push({ id: uuid(), isNew: bubble })
+      wroteThemselves ||= bubble.direction === "out" && firstFound >= 0
     }
   }
 
@@ -472,6 +552,7 @@ export async function saveConversation(
         id: entry.id,
         userId: match.userId,
         matchId,
+        chatId,
         direction: entry.isNew.direction,
         sentBy: entry.isNew.direction === "in" ? "them" : "member",
         kind: entry.isNew.kind ?? "text",
@@ -495,48 +576,187 @@ export async function saveConversation(
       .where(eq(dateMessages.id, entry.id))
   }
   if (offered) await db.update(dateMatches).set({ eveningsOfferedAt: now }).where(eq(dateMatches.id, matchId))
-  await refreshMatchCounts(matchId, { newFromThem }, db, now)
-  return { newFromThem }
+  await noteRead(chatId, db, now)
+  await refreshMatchCounts(matchId, { newFromThem, chatId }, db, now)
+  if (newFromThem) await holdWaitingMessages(matchId, db, now)
+  if (wroteThemselves) await quietAfterOwnReply(match, chatId, db, now)
+  return { newFromThem, wroteThemselves }
 }
 
 /**
+ * Adds what is new at the foot of an open chat, from one screenful, to the
+ * messages kept (part 5 of "features/12"). Null when the screenful does not
+ * follow on from them, or a message of ours is still unsure: then the whole
+ * chat has to be read to say what is new.
+ */
+export async function addToConversation(
+  matchId: string,
+  view: Bubble[],
+  db: CustomShellDb = defaultDb,
+  now: Date = new Date(),
+  chatId: string | null = null
+): Promise<{ newFromThem: number; wroteThemselves: boolean } | null> {
+  const kept = await db.select().from(dateMessages).where(and(eq(dateMessages.matchId, matchId), inChat(chatId))).orderBy(asc(dateMessages.position))
+  if (kept.some((message) => message.status === "unsure")) return null
+  await noteRead(chatId, db, now)
+  const known = kept.filter((message) => message.status === "sent")
+  const same = (message: (typeof known)[number], bubble: Bubble) =>
+    message.direction === bubble.direction && (message.text.trim() === bubble.text.trim() || (bubble.direction === "out" && nearlySame(message.text, bubble.text)))
+  // The longest part of the screenful that ends where the kept messages end.
+  let until = view.length
+  while (until > 0 && !known.slice(-Math.min(until, known.length)).every((message, index, tail) => same(message, view[until - tail.length + index]))) until -= 1
+  if (until === 0 && known.length && view.length) return null
+  if (until === view.length && known.length) return { newFromThem: 0, wroteThemselves: false }
+  return saveConversation(matchId, [...known.map(({ direction, text, kind }) => ({ direction, text, kind })), ...view.slice(known.length ? until : 0)], db, now, chatId)
+}
+
+/** A chat app's chat was looked at now. */
+async function noteRead(chatId: string | null, db: CustomShellDb, now: Date): Promise<void> {
+  if (chatId) await db.update(dateChats).set({ lastReadAt: now, needsRead: false }).where(eq(dateChats.id, chatId))
+}
+
+/** Takes away messages that were never typed, so the AI writes again to what was said since. */
+export async function withdrawMessages(ids: string[], db: CustomShellDb = defaultDb): Promise<void> {
+  if (ids.length) await db.delete(dateMessages).where(and(inArray(dateMessages.id, ids), inArray(dateMessages.status, ["sending", "later"])))
+}
+
+/** Their photos Date has only as "Sent a photo", the newest first. */
+export async function photosToOpen(matchId: string, chatId: string | null, db: CustomShellDb = defaultDb): Promise<string[]> {
+  const rows = await db
+    .select({ id: dateMessages.id })
+    .from(dateMessages)
+    .where(and(eq(dateMessages.matchId, matchId), inChat(chatId), eq(dateMessages.direction, "in"), eq(dateMessages.kind, "photo"), isNull(dateMessages.photoId)))
+    .orderBy(desc(dateMessages.position))
+    .limit(3)
+  return rows.map((row) => row.id)
+}
+
+export async function keepChatPhoto(messageId: string, photoId: string, db: CustomShellDb = defaultDb): Promise<void> {
+  await db.update(dateMessages).set({ photoId }).where(eq(dateMessages.id, messageId))
+}
+
+/** They read our newest message, as the app says it. */
+export async function markSeen(matchId: string, chatId: string | null, words: string, db: CustomShellDb = defaultDb): Promise<void> {
+  const [ours] = await db
+    .select({ id: dateMessages.id })
+    .from(dateMessages)
+    .where(and(eq(dateMessages.matchId, matchId), inChat(chatId), eq(dateMessages.direction, "out"), eq(dateMessages.status, "sent")))
+    .orderBy(desc(dateMessages.position))
+    .limit(1)
+  if (ours) await db.update(dateMessages).set({ seenWords: words }).where(eq(dateMessages.id, ours.id))
+}
+
+/**
+ * Whether two messages are one, but for what an app does to a message on its
+ * way: a link's preview under it, another kind of quote mark, a dropped dot.
+ */
+export function nearlySame(sent: string, shown: string): boolean {
+  const plain = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()
+  const [a, b] = [plain(sent), plain(shown)]
+  if (!a || !b) return false
+  if (a === b) return true
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a]
+  if (short.length >= 12 && long.startsWith(short)) return true
+  // One character changed in a message long enough that nobody would type both.
+  if (short.length < 12 || long.length - short.length > 1) return false
+  let start = 0
+  while (start < short.length && short[start] === long[start]) start += 1
+  let end = 0
+  while (end < short.length - start && short[short.length - 1 - end] === long[long.length - 1 - end]) end += 1
+  return short.length - start - end <= 1
+}
+
+/** The hour the AI writes again after the member answered on their own phone (Tyler, 24 Dec 2026: "Until the next day"). */
+const WRITES_AGAIN_AT = 7
+/** A reply this early in the morning belongs to the evening before. */
+const STILL_LAST_NIGHT = 4
+
+/** 7:00 the next morning on the phone's clock, for a reply the member typed in the app itself now. */
+export function nextMorning(timeZone: string, now: Date): Date {
+  const midnight = phoneMidnight(timeZone, now)
+  const days = phoneHour(timeZone, now) < STILL_LAST_NIGHT ? 0 : 1
+  return new Date(midnight.getTime() + (days * 24 + WRITES_AGAIN_AT) * 3_600_000)
+}
+
+/** The member answered on their own phone: the AI writes nothing in that chat until the next morning, and its draft there goes (part 23 of "features/12"). */
+async function quietAfterOwnReply(match: typeof dateMatches.$inferSelect, chatId: string | null, db: CustomShellDb, now: Date): Promise<void> {
+  const [chat] = chatId ? await db.select({ accountId: dateChats.accountId }).from(dateChats).where(eq(dateChats.id, chatId)).limit(1) : []
+  const [phone] = await db
+    .select({ timeZone: datePhones.timeZone })
+    .from(dateAccounts)
+    .innerJoin(datePhones, eq(datePhones.id, dateAccounts.phoneId))
+    .where(eq(dateAccounts.id, chat?.accountId ?? match.accountId))
+    .limit(1)
+  const aiQuietUntil = nextMorning(phone?.timeZone ?? "", now)
+  if (chatId) await db.update(dateChats).set({ aiQuietUntil }).where(eq(dateChats.id, chatId))
+  await db
+    .update(dateMatches)
+    .set({ ...NO_DRAFT, updatedAt: now })
+    .where(and(eq(dateMatches.id, match.id), chatId ? eq(dateMatches.draftChatId, chatId) : isNull(dateMatches.draftChatId)))
+  if (!chatId) await db.update(dateMatches).set({ aiQuietUntil }).where(eq(dateMatches.id, match.id))
+}
+
+/** Drafts tied to a day, which hold while the newest message is the one they were written after, whoever's that was. */
+const HOLDS_WHILE_NEWEST: readonly DraftKind[] = ["confirm", "warm", "event", "after", "second"]
+
+/**
  * Brings a match's counts up to date from its messages: how many each side
- * sent, when the last one was, and whether the draft still answers the newest
- * message. A newer message from them, or a reply already sent, clears it.
+ * sent in every chat, when the last one was, and whether the draft still
+ * answers the newest message, in whichever chat that is. A newer message from
+ * them, or a reply already sent, clears it. The chat the change was in
+ * (`chatId`) has its own counts and its own unread.
  */
 export async function refreshMatchCounts(
   matchId: string,
-  change: { newFromThem: number },
+  change: { newFromThem: number; chatId?: string | null },
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ): Promise<void> {
   const [match] = await db.select().from(dateMatches).where(eq(dateMatches.id, matchId)).limit(1)
   if (!match) return
-  const messages = await db.select().from(dateMessages).where(eq(dateMessages.matchId, matchId)).orderBy(asc(dateMessages.position))
-  const counted = messages.filter((message) => message.direction === "in" || message.status === "sent")
+  const chatId = change.chatId ?? null
+  const counted = (await leadMessages(matchId, db)).filter((message) => message.direction === "in" || message.status === "sent")
   const newest = counted[counted.length - 1]
+  // Something was said since the counts were last written, so what the AI is writing right now answers an older chat.
+  const newlySaid = counted.length !== match.messagesFromThem + match.messagesFromUs
   // An answer goes stale when anything newer arrives or ours went; a first
   // message once the chat has started; a follow-up once our last message is
   // no longer the newest.
-  // The date's confirmation, like an answer, holds only while the newest
-  // message is the one it was written after, whoever's that was.
-  const draftStale =
-    match.draftKind === "confirm"
-      ? match.draftForMessageId !== (newest?.id ?? null)
-      : match.draftKind === "opener"
+  const movedOn = match.draftForMessageId !== (newest?.id ?? null)
+  const draftStale = HOLDS_WHILE_NEWEST.includes(match.draftKind)
+    ? movedOn
+    : match.draftKind === "opener"
       ? counted.length > 0
-      : match.draftKind === "nudge"
-        ? !newest || newest.direction !== "out" || match.draftForMessageId !== newest.id
-        : !newest || newest.direction === "out" || match.draftForMessageId !== newest.id
+      : // The first message in a chat app: gone once anything is said there, or they said something new elsewhere.
+        match.draftKind === "first"
+        ? movedOn || counted.some((message) => message.chatId === match.draftChatId && message.createdAt >= (match.draftMadeAt ?? now))
+        : match.draftKind === "nudge"
+          ? !newest || newest.direction !== "out" || movedOn
+          : !newest || newest.direction === "out" || movedOn
+  if (chatId !== null) {
+    const here = counted.filter((message) => message.chatId === chatId)
+    await db
+      .update(dateChats)
+      .set({
+        messagesFromThem: here.filter((message) => message.direction === "in").length,
+        messagesFromUs: here.filter((message) => message.direction === "out").length,
+        unreadCount: sql`${dateChats.unreadCount} + ${change.newFromThem}`,
+        // They wrote back, so a first message under Requests was accepted.
+        ...(change.newFromThem > 0 ? { lastMessageAt: now, waitsForAccept: false } : {}),
+        needsRead: false,
+        updatedAt: now,
+      })
+      .where(eq(dateChats.id, chatId))
+  }
   await db
     .update(dateMatches)
     .set({
       messagesFromThem: counted.filter((message) => message.direction === "in").length,
       messagesFromUs: counted.filter((message) => message.direction === "out").length,
-      unreadCount: match.unreadCount + change.newFromThem,
+      ...(chatId === null ? { unreadCount: match.unreadCount + change.newFromThem, needsRead: false } : {}),
       // Their message brings a lead put off with Later back at once.
       ...(change.newFromThem > 0 ? { lastMessageAt: now, laterUntil: null } : {}),
-      needsRead: false,
+      ...(newlySaid ? { aiStartedAt: null } : {}),
       ...(draftStale && match.draft ? NO_DRAFT : {}),
       // Written again with what they just said in it.
       ...(draftStale && match.draft && match.draftKind === "confirm" && newest?.direction === "in" ? { confirmDay: "" } : {}),
@@ -545,8 +765,9 @@ export async function refreshMatchCounts(
     .where(eq(dateMatches.id, matchId))
 }
 
-/** A match with no draft waiting. */
+/** A match with no draft waiting, and none on its way: the AI drops what it is writing just now, because its claim (`aiStartedAt`) is gone. */
 export const NO_DRAFT = {
+  aiStartedAt: null,
   draft: "",
   draftMadeAt: null,
   draftForMessageId: null,
@@ -558,6 +779,9 @@ export const NO_DRAFT = {
   draftChoices: [],
   draftKind: "reply",
   draftOpenerStyle: null,
+  draftChatId: null,
+  draftEnglish: "",
+  draftWhy: "",
 } satisfies Partial<typeof dateMatches.$inferInsert>
 
 /** A chat's waiting draft as Undo keeps it, or what Undo had already when there is none. */
@@ -572,7 +796,31 @@ export function draftToBringBack(match: typeof dateMatches.$inferSelect, newestI
     namesDay: match.draftNamesDay,
     madeAt: match.draftMadeAt?.toISOString() ?? null,
     forMessageId: match.draftForMessageId,
+    chatId: match.draftChatId,
+    english: match.draftEnglish,
+    why: match.draftWhy,
     newestId,
+  }
+}
+
+/** A draft Undo brings back, as the lead's again: it waits for the member's Send, also with automate on. Null when the chat it was for is gone, because its words are for no other. */
+export async function draftBack(before: DraftBefore, db: CustomShellDb, now: Date): Promise<Partial<typeof dateMatches.$inferInsert> | null> {
+  const chatId = before.chatId ?? null
+  if (chatId && !(await db.select({ id: dateChats.id }).from(dateChats).where(eq(dateChats.id, chatId)).limit(1)).length) return null
+  return {
+    draft: before.draft,
+    draftChoices: before.choices,
+    draftKind: before.kind,
+    draftOpenerStyle: before.openerStyle,
+    draftProposesDate: before.proposesDate,
+    draftNamesDay: before.namesDay,
+    draftMadeAt: before.madeAt ? new Date(before.madeAt) : now,
+    draftForMessageId: before.forMessageId,
+    draftChatId: chatId,
+    draftEnglish: before.english ?? "",
+    draftWhy: before.why ?? "",
+    draftSendAt: null,
+    draftWaits: true,
   }
 }
 
@@ -584,16 +832,24 @@ export type OutgoingDetails = {
   draftText?: string | null
   /** The kind of first message it is, when it was the AI's opener. */
   openerStyle?: OpenerStyle | null
+  /** The chat it goes in: one of the lead's in a chat app, or the dating app's own when left out. */
+  chatId?: string | null
+  /** It waits on the server until then: ten seconds with Undo, or the time the member picked (parts 28 and 29 of "features/12"). */
+  sendAt?: Date | null
+  /** The draft it was sent from, for Undo. */
+  undo?: DraftBefore | null
+  /** Sent together with others: one Send drafts, or one answer in short messages. */
+  batchId?: string | null
+  /** What it says in English, when it is in another language. */
+  english?: string
+  /** A photo of the member's, which goes on its own (part 59). */
+  photoId?: string | null
 }
 
 /** How long the same words in the same match are refused after they were sent. */
 const NEVER_TWICE_MS = 24 * 60 * 60_000
 
-/**
- * Writes a message of ours, about to go out, before anything is typed on the
- * phone. Refused when the same words went to the same person in the last day,
- * or are on their way now: a message is never tried twice.
- */
+/** One message of ours: see `createOutgoingMessages`. */
 export async function createOutgoingMessage(
   matchId: string,
   text: string,
@@ -602,63 +858,104 @@ export async function createOutgoingMessage(
   db: CustomShellDb = defaultDb,
   now: Date = new Date()
 ): Promise<string> {
-  const words = text.trim()
-  if (!words) throw new Error("Write something to send first.")
-  if (words.length > 1_000) throw new Error("That is too long for one message.")
+  return (await createOutgoingMessages(matchId, [text], sentBy, details, db, now))[0]
+}
+
+/**
+ * Writes an answer of ours down, about to go out, before anything is typed on
+ * the phone: one message, or the few short ones a chat app's answer is split
+ * into, each its own so none is ever sent twice. Refused when the same answer
+ * went to the same person in the last day, or is on its way now.
+ */
+export async function createOutgoingMessages(
+  matchId: string,
+  parts: string[],
+  sentBy: Exclude<MessageSender, "them">,
+  details: OutgoingDetails,
+  db: CustomShellDb = defaultDb,
+  now: Date = new Date()
+): Promise<string[]> {
+  const photo = details.photoId ?? null
+  const lines = photo ? [MESSAGE_KIND_WORDS.photo] : parts.map((part) => part.trim()).filter(Boolean)
+  if (!lines.length) throw new Error("Write something to send first.")
+  if (lines.some((line) => line.length > 1_000)) throw new Error("That is too long for one message.")
   const [match] = await db.select().from(dateMatches).where(eq(dateMatches.id, matchId)).limit(1)
   if (!match) throw new Error("That match is gone.")
-  if (match.unmatchedAt) throw new Error(`You unmatched ${match.theirName}, so nothing can be sent.`)
-  const hash = messageHash(words)
-  const [twice] = await db
-    .select({ status: dateMessages.status })
+  const chatId = details.chatId ?? null
+  if (chatId === null && match.unmatchedAt) throw new Error(`You unmatched ${match.theirName}, so nothing can be sent.`)
+  // Every photo has the same words, so a photo is known by its picture.
+  const hashes = lines.map((line) => messageHash(photo ? `photo ${photo}` : line))
+  const before = await db
+    .select({ hash: dateMessages.hash, status: dateMessages.status })
     .from(dateMessages)
     .where(
       and(
         eq(dateMessages.matchId, matchId),
-        eq(dateMessages.hash, hash),
+        inArray(dateMessages.hash, hashes),
         eq(dateMessages.direction, "out"),
-        inArray(dateMessages.status, ["sending", "sent", "unsure"]),
+        inArray(dateMessages.status, ["later", "sending", "sent", "unsure"]),
         gt(dateMessages.createdAt, new Date(now.getTime() - NEVER_TWICE_MS))
       )
     )
-    .limit(1)
-  if (twice) {
+  if (hashes.every((hash) => before.some((message) => message.hash === hash))) {
     throw new Error(
-      twice.status === "sent"
-        ? `You already sent ${match.theirName} these exact words today. A message is never sent twice.`
-        : `These exact words are already on their way to ${match.theirName}. A message is never sent twice.`
+      before.every((message) => message.status === "sent")
+        ? `You already sent ${match.theirName} ${photo ? "this photo" : "these exact words"} today. A message is never sent twice.`
+        : `${photo ? "This photo is" : "These exact words are"} already on ${photo ? "its" : "their"} way to ${match.theirName}. A message is never sent twice.`
     )
   }
   const [last] = await db
     .select({ position: dateMessages.position })
     .from(dateMessages)
-    .where(eq(dateMessages.matchId, matchId))
+    .where(and(eq(dateMessages.matchId, matchId), inChat(chatId)))
     .orderBy(desc(dateMessages.position))
     .limit(1)
-  const id = uuid()
-  await db.insert(dateMessages).values({
-    id,
+  // An answer in short messages offers a day when the whole of it does; the first of them carries the mark.
+  const namesDay = offersADay(match, parts.join("\n\n"), details.english)
+  const rows = lines.map((line, index) => ({
+    id: uuid(),
     userId: match.userId,
     matchId,
-    direction: "out",
+    chatId,
+    direction: "out" as const,
     sentBy,
-    text: words,
-    hash,
-    status: "sending",
-    proposesDate: details.proposesDate,
-    draftText: details.draftText?.trim() || null,
-    openerStyle: details.openerStyle ?? null,
-    namesDay: offersADay(match, words),
-    position: (last?.position ?? 0) + 1,
+    kind: photo ? ("photo" as const) : ("text" as const),
+    text: line,
+    hash: hashes[index],
+    status: details.sendAt ? ("later" as const) : ("sending" as const),
+    sendAt: details.sendAt ?? null,
+    batchId: details.batchId ?? null,
+    undo: index === 0 ? (details.undo ?? null) : null,
+    english: index === 0 ? (details.english ?? "") : "",
+    photoId: photo,
+    proposesDate: details.proposesDate && index === 0,
+    draftText: lines.length === 1 ? details.draftText?.trim() || null : draftPart(details.draftText, index),
+    openerStyle: index === 0 ? (details.openerStyle ?? null) : null,
+    namesDay: namesDay && index === 0,
+    position: (last?.position ?? 0) + 1 + index,
     createdAt: now,
-  })
+  }))
+  await db.insert(dateMessages).values(rows)
   // A call they asked for is the member's to answer; once the member writes, the AI may draft again (part 19 of "facebook/01").
   const answeredCall = sentBy === "member" && match.flaggedReason === "asked_for_call"
   await db
     .update(dateMatches)
-    .set({ ...NO_DRAFT, ...(answeredCall ? { flaggedReason: null } : {}), updatedAt: now })
+    .set({ ...NO_DRAFT, ...(answeredCall ? { flaggedReason: null } : {}), ...(sentBy === "member" ? { wantsMoveAt: null } : {}), updatedAt: now })
     .where(eq(dateMatches.id, matchId))
-  return id
+  return rows.map((row) => row.id)
+}
+
+/** The same place in the AI's draft, so each short message is counted as sent unchanged or not by itself. */
+function draftPart(draft: string | null | undefined, index: number): string | null {
+  return draft ? (burstsOf(draft, true)[index] ?? null) : null
+}
+
+/** Our messages that wait for their time in these chats, held because the lead wrote first (part 28 of "features/12"). */
+async function holdWaitingMessages(matchId: string, db: CustomShellDb, now: Date): Promise<void> {
+  await db
+    .update(dateMessages)
+    .set({ heldAt: now })
+    .where(and(eq(dateMessages.matchId, matchId), eq(dateMessages.status, "later"), isNull(dateMessages.heldAt)))
 }
 
 /**
@@ -667,9 +964,9 @@ export async function createOutgoingMessage(
  * one is sent the AI offers no more, and an answer waits on the member to set
  * the time.
  */
-function offersADay(match: typeof dateMatches.$inferSelect, words: string): boolean {
+function offersADay(match: typeof dateMatches.$inferSelect, words: string, english = ""): boolean {
   if (!match.dateAcceptedAt || match.dateOutcome || match.dateAt) return false
-  return namesADay(words) || (match.draftNamesDay && match.draftKind !== "confirm" && words === match.draft.trim())
+  return namesADay(words) || namesADay(english) || (match.draftNamesDay && match.draftKind !== "confirm" && words === match.draft.trim())
 }
 
 /** Settles one message of ours after a send walk. */
@@ -682,17 +979,24 @@ export async function settleMessage(
 ): Promise<void> {
   const [message] = await db
     .update(dateMessages)
-    .set({ status, error, ...(status === "sent" ? { sentAt: now } : {}) })
+    .set({ status, error, ...(status === "sent" ? { sentAt: now, undo: null } : {}) })
     .where(eq(dateMessages.id, messageId))
-    .returning({ matchId: dateMessages.matchId, proposesDate: dateMessages.proposesDate, namesDay: dateMessages.namesDay })
+    .returning({ matchId: dateMessages.matchId, chatId: dateMessages.chatId, text: dateMessages.text, proposesDate: dateMessages.proposesDate, namesDay: dateMessages.namesDay })
   if (!message) return
   if (status === "sent") {
     if (message.namesDay) await db.update(dateMatches).set({ eveningsOfferedAt: now }).where(eq(dateMatches.id, message.matchId))
     if (message.proposesDate) {
-      await db.update(dateMatches).set({ dateProposedAt: now }).where(and(eq(dateMatches.id, message.matchId), isNull(dateMatches.dateProposedAt)))
+      // After a date that went well the next one is suggested afresh.
+      const oneMore = and(eq(dateMatches.dateOutcome, "well"), lte(dateMatches.dateProposedAt, dateMatches.dateOutcomeAt))
+      await db.update(dateMatches).set({ dateProposedAt: now }).where(and(eq(dateMatches.id, message.matchId), or(isNull(dateMatches.dateProposedAt), oneMore)))
+    }
+    // Suggested once, by the AI or the member, the AI never suggests moving again (part 11 of "features/12").
+    if (!message.chatId && suggestsMoving(message.text)) {
+      await db.update(dateMatches).set({ moveSuggestedAt: now }).where(and(eq(dateMatches.id, message.matchId), isNull(dateMatches.moveSuggestedAt)))
     }
     await db.update(dateMatches).set({ lastMessageAt: now }).where(eq(dateMatches.id, message.matchId))
-    await refreshMatchCounts(message.matchId, { newFromThem: 0 }, db, now)
+    if (message.chatId) await db.update(dateChats).set({ lastMessageAt: now }).where(eq(dateChats.id, message.chatId))
+    await refreshMatchCounts(message.matchId, { newFromThem: 0, chatId: message.chatId }, db, now)
   }
 }
 

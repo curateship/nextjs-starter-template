@@ -200,6 +200,9 @@ export const NOBODY_NEW = [
   r("we'?ve run out of"),
 ]
 
+/** Under our message once they read it: "Seen", "Seen 9:16 PM" or "Read 9:16 PM". */
+export const READ_RECEIPT = /^(seen|read)( .{1,30})?$/i
+
 /**
  * Words in a chat that are Tinder's, not a message: the date lines between
  * messages, "Sent" and "Seen". A date line is a whole line of day and time,

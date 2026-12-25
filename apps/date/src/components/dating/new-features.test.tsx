@@ -8,9 +8,10 @@ const teachAppButton = vi.hoisted(() => vi.fn(async (_app: string, _button: stri
 vi.mock("@/lib/api/dating/phone", () => ({ teachAppButton }))
 
 import { DateBriefCard } from "@/components/dating/chat-cards"
+import { drawnChat, drawnLead, drawnMatch, drawnReplyActions } from "@/components/dating/fixtures/drawn"
 import { MissingButtons } from "@/components/dating/missing-buttons"
 import { StopsCard } from "@/components/dating/phone-panel"
-import { ReplyBox, type ReplyActions } from "@/components/dating/reply-box"
+import { ReplyBox } from "@/components/dating/reply-box"
 import { NoAboutMeDialog, PauseDialog, SendDraftsDialog } from "@/components/dating/swiping-dialogs"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
@@ -27,74 +28,6 @@ import { asksHowItWent, draftsToSend, type LeadListItem } from "@/lib/dating/lea
 
 const HOUR = 60 * 60 * 1000
 const ago = (hours: number) => new Date(Date.now() - hours * HOUR)
-
-function match(over: Partial<MatchDetail> = {}): MatchDetail {
-  return {
-    id: "m1",
-    app: "tinder",
-    theirName: "Vera",
-    photoId: null,
-    matchedAt: ago(100),
-    messages: [],
-    draft: "",
-    draftMadeAt: null,
-    draftSendAt: null,
-    draftProposesDate: false,
-    flagged: null,
-    askQuestion: "",
-    aiError: "",
-    draftHeld: false,
-    aiBusy: false,
-    dateProposedAt: null,
-    unmatchedAt: null,
-    messagesFromThem: 4,
-    messagesFromUs: 4,
-    draftKind: "reply",
-    draftChoices: [],
-    facts: [],
-    otherFacts: [],
-    memberNote: "",
-    aiOff: false,
-    endedAt: null,
-    endedLine: "",
-    movedToTextAt: null,
-    unmatchedBy: null,
-    nudgedAt: null,
-    dateAcceptedAt: null,
-    dateAcceptedLine: "",
-    theirNumber: "",
-    dateAt: null,
-    datePlace: "",
-    briefLines: [],
-    briefMadeAt: null,
-    briefError: "",
-    dateOutcome: null,
-    trend: { trend: "too_early", reason: "" },
-    sample: false,
-    profile: null,
-    pending: [],
-    reportedAt: null,
-    canReport: false,
-    draftWaits: false,
-    canUndoDraft: false,
-    inGoogleCalendar: false,
-    ...over,
-  }
-}
-
-function replyActions(): ReplyActions {
-  return {
-    send: vi.fn(async () => true),
-    showThree: vi.fn(async () => true),
-    tone: vi.fn(async () => true),
-    dismissDraft: vi.fn(async () => true),
-    undoDraft: vi.fn(),
-    tidy: vi.fn(async () => null),
-    setAiDrafts: vi.fn(),
-    saveNote: vi.fn(async () => true),
-    openRules: vi.fn(),
-  }
-}
 
 let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
@@ -133,7 +66,7 @@ const click = (target: HTMLElement) => act(async () => target.click())
 describe("the date's card", () => {
   const card = (over: Partial<MatchDetail>, on: { onOutcome?: () => void; onWriteAgain?: () => void } = {}) => (
     <DateBriefCard
-      match={match({ dateAcceptedAt: ago(50), ...over })}
+      match={drawnMatch({ dateAcceptedAt: ago(50), ...over })}
       calendarConnected={false}
       busy={null}
       onPlan={vi.fn()}
@@ -144,18 +77,18 @@ describe("the date's card", () => {
   )
 
   it("asks how it went from three hours after its time, with the three answers (part 1)", async () => {
-    expect(asksHowItWent(match({ dateAcceptedAt: ago(50), dateAt: ago(2) }))).toBe(false)
-    expect(asksHowItWent(match({ dateAcceptedAt: ago(50), dateAt: ago(4) }))).toBe(true)
+    expect(asksHowItWent(drawnMatch({ dateAcceptedAt: ago(50), dateAt: ago(2) }))).toBe(false)
+    expect(asksHowItWent(drawnMatch({ dateAcceptedAt: ago(50), dateAt: ago(4) }))).toBe(true)
     // Nothing to ask once they unmatched, or once it is answered.
-    expect(asksHowItWent(match({ dateAcceptedAt: ago(50), dateAt: ago(4), unmatchedAt: ago(1) }))).toBe(false)
-    expect(asksHowItWent(match({ dateAcceptedAt: ago(50), dateAt: ago(4), dateOutcome: "well" }))).toBe(false)
+    expect(asksHowItWent(drawnMatch({ dateAcceptedAt: ago(50), dateAt: ago(4), unmatchedAt: ago(1), gone: true }))).toBe(false)
+    expect(asksHowItWent(drawnMatch({ dateAcceptedAt: ago(50), dateAt: ago(4), dateOutcome: "well" }))).toBe(false)
 
     const answer = vi.fn()
     await mount(card({ dateAt: ago(4) }, { onOutcome: answer }))
     expect(text()).toContain("How did it go?")
     expect(buttons().map((item) => item.textContent?.trim())).toEqual(expect.arrayContaining(["Went well", "No spark", "Didn't happen"]))
     await click(button("No spark"))
-    expect(answer).toHaveBeenCalledWith("no_spark")
+    expect(answer).toHaveBeenCalledWith("no_spark", "")
   })
 
   it("is gone after No spark and Didn't happen", async () => {
@@ -176,20 +109,20 @@ describe("the date's card", () => {
 
 describe("the draft in the reply box", () => {
   it("rewrites the draft it is showing in the tone clicked (part 7)", async () => {
-    const actions = replyActions()
-    await mount(<ReplyBox match={match({ draft: "First draft.", draftChoices: ["Second draft."] })} automate={false} busy={null} actions={actions} />)
+    const actions = drawnReplyActions()
+    await mount(<ReplyBox match={drawnMatch({ draft: "First draft.", draftChoices: ["Second draft."] })} chat={drawnChat()} busy={null} actions={actions} onChat={vi.fn()} />)
     await click(button("Next"))
     await click(button("Funnier"))
     expect(actions.tone).toHaveBeenCalledWith("funnier", "Second draft.")
   })
 
   it("says why a draft waits for Send though automate is on (parts 2 and 3)", async () => {
-    await mount(<ReplyBox match={match({ draft: "Thursday or Saturday?", draftHeld: true })} automate busy={null} actions={replyActions()} />)
+    await mount(<ReplyBox match={drawnMatch({ draft: "Thursday or Saturday?", draftHeld: true })} chat={drawnChat()} busy={null} actions={drawnReplyActions()} onChat={vi.fn()} />)
     expect(text()).toContain("This draft names a day. It waits for your Send.")
     await act(async () =>
       root.render(
         <TooltipProvider>
-          <ReplyBox match={match({ draft: "Still on for tonight?", draftHeld: true, draftKind: "confirm" })} automate busy={null} actions={replyActions()} />
+          <ReplyBox match={drawnMatch({ draft: "Still on for tonight?", draftHeld: true, draftKind: "confirm" })} chat={drawnChat()} busy={null} actions={drawnReplyActions()} onChat={vi.fn()} />
         </TooltipProvider>
       )
     )
@@ -197,42 +130,7 @@ describe("the draft in the reply box", () => {
   })
 })
 
-function lead(over: Partial<LeadListItem>): LeadListItem {
-  return {
-    app: "tinder",
-    apps: ["tinder"],
-    halves: [],
-    id: "l1",
-    profileId: null,
-    matchId: "l1",
-    name: "Vera",
-    age: 29,
-    photoId: null,
-    score: null,
-    swipe: "none",
-    swipedBy: null,
-    status: "chatting",
-    overWhy: null,
-    waiting: "draft",
-    lastLine: "",
-    lastLineOurs: false,
-    movedToText: false,
-    changedAt: ago(1),
-    unreadCount: 0,
-    trend: "too_early",
-    dateAccepted: false,
-    dateAt: null,
-    datePlace: "",
-    sample: false,
-    source: null,
-    laterUntil: null,
-    starred: false,
-    canPutOff: true,
-    secondLook: false,
-    draft: "",
-    ...over,
-  }
-}
+const lead = (over: Partial<LeadListItem>) => drawnLead({ id: "l1", matchId: "l1", waiting: "draft", ...over })
 
 describe("Send drafts (part 12)", () => {
   it("sends only a ticked chat with a draft the phone may send, and says what it left out", () => {

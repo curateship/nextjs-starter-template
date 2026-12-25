@@ -1,7 +1,7 @@
 import { FACEBOOK_PACKAGE } from "@/lib/dating/options"
 import type { AppScreens } from "@/server/tinder/app-screens"
 import { findNode, isVisible, screenTexts, type NodeMatch, type ScreenRead } from "@/server/tinder/screen"
-import { CHAT_CHROME_LINES } from "@/server/tinder/screen-words"
+import { CHAT_CHROME_LINES, READ_RECEIPT } from "@/server/tinder/screen-words"
 import { WalkError, type Seen, type WalkKit } from "@/server/tinder/walks/kit"
 
 import { facebookStopScreen } from "./stop-screens"
@@ -272,6 +272,7 @@ export const FACEBOOK_SCREENS: AppScreens = {
   inside: insideDating,
   blankMeansFrozen: true,
   theyLeft: facebookTheyLeft,
+  seenLine: READ_RECEIPT,
 }
 
 /**

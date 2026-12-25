@@ -2,7 +2,7 @@ import { uuid } from "@/server/auth/security"
 import type { CustomShellDb } from "@/server/db"
 import type { DatingApp } from "@/lib/dating/options"
 import { DEFAULT_DATING_RULES, DEFAULT_DATING_YOU, datingMemberShape, type DatingSettings } from "@/lib/dating/settings"
-import type { DatingAccount } from "@/server/dating/accounts"
+import type { AppAccount, DatingAccount } from "@/server/dating/accounts"
 import { dateAccounts } from "@/server/dating/schema"
 import { saveDatingRules, saveDatingYou, saveSpendCap } from "@/server/dating/settings"
 
@@ -27,14 +27,14 @@ export async function insertAccount(
       discoveryOwed: values.discoveryOwed ?? false,
     })
     .returning()
-  return account
+  return account as DatingAccount
 }
 
 /** What an app runs on when nothing was changed: You, the spend cap and its Rules together. Looking for is filled in, because swiping does not start without it. */
 export const TEST_SETTINGS: DatingSettings = { ...datingMemberShape.parse(DEFAULT_DATING_YOU), ...DEFAULT_DATING_RULES, lookingFor: "Someone warm and outdoorsy." }
 
 /** Saves You and the cap for the account's member, and Rules for its app, the way the three settings forms do. */
-export async function saveTestSettings(account: DatingAccount, change: Partial<DatingSettings>, db: CustomShellDb, now: Date) {
+export async function saveTestSettings(account: AppAccount, change: Partial<DatingSettings>, db: CustomShellDb, now: Date) {
   const values = { ...TEST_SETTINGS, ...change }
   const known = <T extends object>(shape: T) => Object.fromEntries(Object.keys(shape).map((key) => [key, values[key as keyof DatingSettings]])) as T
   await saveDatingYou(account, known(DEFAULT_DATING_YOU), db, now)

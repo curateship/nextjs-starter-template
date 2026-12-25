@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { CHAT_APPS, isChatApp, type AnyApp } from "./options"
 import { hourWords } from "./phone-clock"
 
 /**
@@ -64,6 +65,17 @@ export const knownPersonShape = z.object({
 })
 export type KnownPerson = z.infer<typeof knownPersonShape>
 
+/** At most this many busy times. */
+export const MAX_BUSY_TIMES = 5
+
+/** Busy on these days of the week, from one hour to another on the phone's clock. */
+export const busyTimeShape = z.object({
+  days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  start: z.number().int().min(0).max(23),
+  end: z.number().int().min(0).max(23),
+})
+export type BusyTime = z.infer<typeof busyTimeShape>
+
 /** You: the member's own, used on every app. */
 export const datingYouShape = z.object({
   /** Facts about the member the AI may use. It never makes one up. */
@@ -87,15 +99,44 @@ export const datingYouShape = z.object({
   freeEvenings: z.array(z.number().int().min(0).max(6)).max(7).default([]),
   /** Places the member likes for a date, offered beside the evenings and as picks when they set the time. */
   usualPlaces: z.array(z.string().trim().min(1).max(120)).max(MAX_USUAL_PLACES).default([]),
+  /** When the member is busy, such as Monday to Friday, 9 to 5. Inside them an automatic reply waits twice as long (Tyler, 24 Dec 2026). */
+  busyTimes: z.array(busyTimeShape).max(MAX_BUSY_TIMES).default([]),
+  /** The AI is shown the photos they send. Off, a photo is kept and the AI does not see it. */
+  lookAtPhotos: z.boolean().default(true),
+  /** With this many dates set in the next 7 days the AI suggests no new one. Null is no limit, which it starts as. */
+  datesPerWeek: z.number().int().min(1).max(14).nullable().default(null),
 })
 export type DatingYou = z.infer<typeof datingYouShape>
 
 /** The AI stops calling, on every app, once this month's spend across all of them reaches this, in dollars. */
 export const spendCapShape = z.number().min(0).max(1_000)
 
-/** What is kept once for the member: You, and the cap. */
-export const datingMemberShape = datingYouShape.extend({ spendCapDollars: spendCapShape.default(20) })
+/** The member's own order of the chat apps, each once. An app added to Date later goes last. */
+export const chatAppOrderShape = z
+  .array(z.enum(CHAT_APPS))
+  .max(20)
+  .transform((order) => [...new Set([...order, ...CHAT_APPS])])
+
+/** Under this score the AI does not suggest moving to a chat app. */
+export const moveAtScoreShape = z.number().int().min(0).max(100)
+
+/** What is kept once for the member: You, the cap, and how leads move to a chat app. */
+export const datingMemberShape = datingYouShape.extend({
+  spendCapDollars: spendCapShape.default(20),
+  chatAppOrder: chatAppOrderShape.default([...CHAT_APPS]),
+  moveAtScore: moveAtScoreShape.default(80),
+})
 export type DatingMemberSettings = z.infer<typeof datingMemberShape>
+
+/** The AI sends nothing sooner than this after Date read their newest message (Tyler, 24 Dec 2026: "Minimum wait is 5 min"). */
+export const SOONEST_REPLY_MINUTES = 5
+
+const replyMinutes = z
+  .number()
+  .int()
+  .min(0)
+  .max(1_440)
+  .transform((minutes) => Math.max(minutes, SOONEST_REPLY_MINUTES))
 
 /** Rules: one set per app. */
 export const datingRulesShape = z.object({
@@ -103,9 +144,9 @@ export const datingRulesShape = z.object({
   likeAbove: z.number().int().min(0).max(100).default(70),
   /** Tyler, 17 Oct 2026: "AI can craft messages and I will send it, but that should be an option if I want it automated later." Off to start with. */
   automate: z.boolean().default(false),
-  /** With automate on, a reply goes out this many minutes after their message, drawn at random between the two. */
-  replyDelayMin: z.number().int().min(0).max(1_440).default(10),
-  replyDelayMax: z.number().int().min(0).max(1_440).default(90),
+  /** With automate on, a reply goes out this many minutes after Date read their message, drawn at random between the two. Never under 5: a lower number saved before is read as 5. */
+  replyDelayMin: replyMinutes.default(10),
+  replyDelayMax: replyMinutes.default(90),
   /** How the wait between those two is picked: at random, or about as long as they take to answer. */
   replyPace: z.enum(REPLY_PACES).default("random"),
   /** The AI may suggest a date once both sides have sent this many messages, and asks on its next message at the second (24 Dec 2026). */
@@ -130,14 +171,25 @@ export const datingRulesShape = z.object({
   /** Nothing happens on the phone from this hour to that one, in the phone's own time. Equal hours means no quiet time. */
   quietStart: z.number().int().min(0).max(23).default(1),
   quietEnd: z.number().int().min(0).max(23).default(7),
+  /** A chat app only: the member's number or username there, which the AI may give out. Empty, it never gives one (Tyler, 24 Dec 2026: "I choose"). */
+  giveAddress: z.string().trim().max(80).default(""),
 })
 export type DatingRules = z.infer<typeof datingRulesShape>
+
+/** A chat app's Rules start with a shorter wait (Tyler, 24 Dec 2026: "5 to 30 minutes"). The swiping values are there and nothing reads them. */
+export const chatRulesShape = datingRulesShape.extend({ replyDelayMin: replyMinutes.default(5), replyDelayMax: replyMinutes.default(30) })
+
+/** The shape an app's Rules are read and saved through. */
+export function rulesShapeOf(app: AnyApp): typeof datingRulesShape {
+  return isChatApp(app) ? chatRulesShape : datingRulesShape
+}
 
 /** Everything one app runs on: the member's own, and its Rules. */
 export type DatingSettings = DatingMemberSettings & DatingRules
 
 export const DEFAULT_DATING_YOU: DatingYou = datingYouShape.parse({})
 export const DEFAULT_DATING_RULES: DatingRules = datingRulesShape.parse({})
+export const DEFAULT_CHAT_RULES: DatingRules = chatRulesShape.parse({})
 
 /** What is wrong with You as a whole, in words, or null. */
 export function datingYouProblem(you: DatingYou): string | null {

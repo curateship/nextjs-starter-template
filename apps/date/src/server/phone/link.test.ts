@@ -40,6 +40,7 @@ import {
 import { looksSame, readPicture } from "./pictures"
 import { datePhoneActions, datePhones } from "./schema"
 import { closeScreen, watchScreen } from "./screens"
+import { checkInShape } from "./shapes"
 import { requestSignature } from "./signing"
 
 const T0 = new Date("2099-01-01T12:00:00Z")
@@ -172,6 +173,11 @@ describe("the phone link", () => {
   })
 
   describe("check-ins", () => {
+    it("cuts a long version name, so one app's never keeps the phone from checking in", () => {
+      const long = `${"1".repeat(70)}.beta`
+      expect(checkInShape.parse({ tinderVersion: long, chatAppVersions: { text: long } })).toMatchObject({ tinderVersion: "1".repeat(60), chatAppVersions: { text: "1".repeat(60) } })
+    })
+
     it("writes what the phone said and when, and says whether a window watches its screen", async () => {
       const phone = await paired()
       const answer = await checkIn(
@@ -187,6 +193,9 @@ describe("the phone link", () => {
           facebookVersion: "540.0.0.1",
           facebookInFront: false,
           phoneSwitchOn: true,
+          chatAppVersions: { whatsapp: "2.26.1", fax: "1" },
+          smsPackage: "com.samsung.android.messaging",
+          can: ["open-link", "a-skill-of-tomorrow"],
         },
         db,
         later(5)
@@ -194,12 +203,15 @@ describe("the phone link", () => {
       expect(answer).toEqual({ checkInSeconds: 15, watched: false })
       const [row] = await db.select().from(datePhones).where(eq(datePhones.id, phone.id))
       expect(row).toMatchObject({ batteryPercent: 64, timeZone: "America/Toronto", tinderVersion: "15.20.0", tinderInFront: true, facebookVersion: "540.0.0.1" })
+      // What this server does not know is left out.
+      expect(row).toMatchObject({ chatAppVersions: { whatsapp: "2.26.1" }, smsPackage: "com.samsung.android.messaging", can: ["open-link"] })
       expect(row.lastSeenAt).toEqual(later(5))
 
       watchScreen(phone.id, later(6).getTime())
       const watched = await checkIn(
         phone,
-        { appVersion: "", model: "", android: "", timezone: "", batteryPercent: null, tinderVersion: "", tinderInFront: false, facebookVersion: "", facebookInFront: false, phoneSwitchOn: false },
+        // A Date app from before the chat apps names none of the new things.
+        checkInShape.parse({ phoneSwitchOn: false }),
         db,
         later(7)
       )
@@ -207,7 +219,7 @@ describe("the phone link", () => {
       closeScreen(phone.id)
       const [after] = await db.select().from(datePhones).where(eq(datePhones.id, phone.id))
       // A blank model or time zone keeps the one already known.
-      expect(after).toMatchObject({ model: "Pixel 8a", timeZone: "America/Toronto", phoneSwitchOn: false })
+      expect(after).toMatchObject({ model: "Pixel 8a", timeZone: "America/Toronto", phoneSwitchOn: false, chatAppVersions: {}, can: [] })
     })
   })
 

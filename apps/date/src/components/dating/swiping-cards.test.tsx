@@ -42,7 +42,7 @@ vi.mock("@/lib/api/dating/chats", () => ({
 import { DatesMonth } from "@/components/dating/dates-month"
 import { AppsGroup, PhoneAndProfileGroup, type DatingMenuActions } from "@/components/dating/dating-menu"
 import { DatingOverview } from "@/components/dating/dating-overview"
-import { DatingRulesTab, DatingYouTab, useDatingSettings } from "@/components/dating/dating-settings"
+import { DatingRulesTab, DatingYouTab, useDatingSettings, type RulesTab as ShownRules } from "@/components/dating/dating-settings"
 import { AiDetails, SwipingDetails } from "@/components/dating/phone-panel"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
@@ -129,6 +129,8 @@ const dashboard: DatingDashboard = {
       tinderInFront: true,
       facebookVersion: "",
       facebookInFront: false,
+      chatAppVersions: {},
+      can: [],
       inControl: true,
       phoneSwitchOn: true,
     },
@@ -153,6 +155,11 @@ const dashboard: DatingDashboard = {
   hours: [],
   openerLean: null,
   calendarConnected: false,
+  chatApps: [],
+  chatAppOrder: ["whatsapp", "zalo", "viber", "text", "instagram", "telegram"],
+  moveAtScore: 80,
+  strangers: [],
+  afterMove: [],
 }
 
 function card(id: string, app: DatingApp, patch: Partial<LeadCard> = {}): LeadCard {
@@ -391,9 +398,9 @@ function YouTab() {
   return <DatingYouTab store={useDatingSettings()} />
 }
 
-function RulesTab({ first }: { first: DatingApp }) {
-  const [app, setApp] = useState<DatingApp>(first)
-  return <DatingRulesTab store={useDatingSettings()} apps={["tinder", "facebook"]} app={app} onApp={setApp} />
+function RulesTab({ first }: { first: ShownRules }) {
+  const [tab, setTab] = useState<ShownRules>(first)
+  return <DatingRulesTab store={useDatingSettings()} data={both} tab={tab} onTab={setTab} onChanged={vi.fn()} />
 }
 
 describe("the Dating settings", () => {

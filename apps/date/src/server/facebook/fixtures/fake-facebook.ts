@@ -643,6 +643,9 @@ export class FakeFacebook {
         this.foreground = "home"
         this.screen = "feed"
         return this.answer({ closed: true }, thenRead)
+      default:
+        // The rest is for the chat apps (`src/server/chat-apps/fixtures/`).
+        throw new Error(`This pretend app never gets "${kind}".`)
     }
   }
 

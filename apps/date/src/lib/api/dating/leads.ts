@@ -1,19 +1,22 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { forgetPerson } from "@/server/dating/forget-person"
 import { markWrongCall, putLeadOff, starLead, type LeadRecord } from "@/server/dating/lead-marks"
 import { requestMember } from "@/server/dating/members"
+import { searchMessages, type FoundMessage } from "@/server/dating/search-messages"
 import { sendTickedDrafts, type SentDrafts } from "@/server/dating/send"
 import { inWords } from "@/server/dating/words"
-import { userPost } from "@/server/guards"
+import { userGet, userPost } from "@/server/guards"
 
 /**
- * The server functions for what the member marks on a lead, and for sending
- * the ticked drafts (task "features/10"). Every one is behind sign-in, and
+ * The server functions for what the member marks on a lead, for sending the
+ * ticked drafts (task "features/10"), and for the search in every message and
+ * Forget this person (task "features/12"). Every one is behind sign-in, and
  * each card and chat named from the browser is proved to be the member's.
  */
 
-export type { LeadRecord, SentDrafts }
+export type { FoundMessage, LeadRecord, SentDrafts }
 
 const id = z.string().min(1).max(40)
 const records = z.array(z.object({ cardId: id.nullable(), matchId: id.nullable() })).min(1).max(6)
@@ -56,4 +59,24 @@ const draftsFn = createServerFn({ method: "POST" })
 /** Send drafts: the ticked chats' drafts, as the confirm showed them. */
 export function sendDraftsNow(drafts: Array<{ matchId: string; text: string }>) {
   return draftsFn({ data: { drafts } })
+}
+
+const searchFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .inputValidator(z.object({ words: z.string().max(100) }))
+  .handler(async ({ data, context }): Promise<FoundMessage[]> => inWords(async () => searchMessages(await requestMember(context.user.id), data.words)))
+
+/** Every lead with these words in one of their messages, and the newest message that has them. */
+export function searchEveryMessage(words: string) {
+  return searchFn({ data: { words } })
+}
+
+const forgetFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ records }))
+  .handler(async ({ data, context }) => inWords(async () => forgetPerson(await requestMember(context.user.id), data.records)))
+
+/** Forget this person, after the confirm. Gives back what is left to delete by hand, in words. */
+export function forgetLead(lead: LeadRecord[]) {
+  return forgetFn({ data: { records: lead } })
 }

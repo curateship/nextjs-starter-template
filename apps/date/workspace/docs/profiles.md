@@ -53,6 +53,15 @@ A window asks which app, offering only the ones not set up. **Add app** sets it 
 - **A walk or an AI call asked for while paused is refused**, clicked by hand too: "Tinder is paused. Click Resume on its row in the Dating settings first." or "Everything is paused. Click Resume everything in the Dating settings first." Ask Date is about every app, so only Pause everything stops it.
 - **Resume starts nothing.** Start swiping does, or the app's swiping schedule.
 
+## Chat apps are not dating apps
+
+WhatsApp, Zalo, Viber, Text, Instagram and Telegram are set up under Rules, Chat apps (`chats/chat-apps.md`), and are listed apart everywhere. Nobody swipes there.
+
+- **Pausing or stopping Tinder** leaves the leads who moved running in their chat app. **Pause everything** stops them too.
+- **Unmatching**, by either side, ends only the dating app's chat. A lead with a live chat elsewhere is not Over.
+- **Deleting Tinder keeps the leads who moved**, their photos and what they said there. The confirm says how many stay. Their card and chat then belong to the chat app's row, and `from_app` remembers "tinder".
+- **A chat app is never deleted**, only paused.
+
 ## Delete
 
 **Delete** on the row asks first, naming how many leads and chats go and the phone that is unpaired. It removes the app's cards, chats, messages, walks, Rules and own profile, and the pictures nothing else of yours still shows. Its phone is forgotten, unless another app runs on it, so it can be paired again. A person joined across two apps keeps the other app's half. You, the cap, Google Calendar, the left page and saved views stay.

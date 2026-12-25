@@ -3,22 +3,24 @@ import { z } from "zod"
 
 import { describeBulkResult } from "@/lib/format/bulk-result"
 import { DATE_OUTCOMES, DRAFT_TONES, type DateOutcome, type DraftTone } from "@/lib/dating/options"
-import { askAboutMatches, draftReply, makeDateBrief, tidyReply, type MatchAnswer } from "@/server/dating/ai"
+import { askAboutMatches, draftReply, makeDateBrief, sameKindAgain, tidyReply, type MatchAnswer } from "@/server/dating/ai"
 import {
   clearDeadMatches,
+  deleteChatPhoto,
   deleteFact,
   dismissDraft,
   restoreDraft,
   restoreFact,
   saveFact,
+  saveJoke,
   saveNote,
   setAiDrafts,
   setDatePlan,
-  setManyMovedToText,
-  setMovedToText,
   setNotOver,
+  setTheirZone,
 } from "@/server/dating/chats"
-import { setDateOutcome } from "@/server/dating/dates"
+import { catchMeUp, tryYourVoice, whatDidTheyMean, type VoiceAnswer, type VoiceLine } from "@/server/dating/chat-help"
+import { setDateOutcome, yesLetsMeet } from "@/server/dating/dates"
 import { calendarConnection, disconnectCalendar, syncDateEvent, type CalendarConnection } from "@/server/dating/google-calendar"
 import { requestMember } from "@/server/dating/members"
 import { ownMatch } from "@/server/dating/owned"
@@ -30,14 +32,14 @@ import { userGet, userPost } from "@/server/guards"
 /**
  * The server functions for working on one chat (task
  * "features/01-chats-and-replies"): three drafts, tone, tidy, the facts,
- * the note, taking a chat over, moving it to text, "Not over", the date's
- * time and place with Google Calendar, Ask Date, clearing dead matches, and
- * moving several chats to text at once.
+ * the jokes, the note, taking a chat over, "Not over", their time zone, the
+ * date's time and place with Google Calendar, Ask Date, clearing dead matches,
+ * what a message meant, Catch me up and Try your voice.
  * Every one is behind sign-in and acts only on the member's own matches; a
  * sample never reaches the AI or a phone.
  */
 
-export type { CalendarConnection, LearnedMessage, MatchAnswer }
+export type { CalendarConnection, LearnedMessage, MatchAnswer, VoiceAnswer, VoiceLine }
 
 const SAMPLE_AI_WORDS = "This is a sample conversation, so the AI does not write for it."
 const id = z.string().min(1).max(40)
@@ -55,10 +57,9 @@ const redraftFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     inWords(async () => {
       const match = await realMatch(context.user.id, data.matchId)
-      const mode = match.draft && match.draftKind !== "reply" ? match.draftKind : undefined
       // Of three drafts, the one the member was looking at is the one written again.
       const notThis = match.draftChoices.find((choice) => choice === data.shown) ?? match.draft
-      const outcome = await draftReply(match.id, db, new Date(), {}, { notThis, anyTurn: true, mode, tone: data.tone, three: data.three })
+      const outcome = await draftReply(match.id, db, new Date(), {}, { notThis, anyTurn: true, mode: sameKindAgain(match), tone: data.tone, three: data.three })
       if (outcome.status !== "done") throw new Error(outcome.words)
     })
   )
@@ -81,11 +82,11 @@ const tidyFn = createServerFn({ method: "POST" })
       const match = await realMatch(context.user.id, data.matchId)
       const outcome = await tidyReply(match.id, data.text)
       if (outcome.status !== "done") throw new Error(outcome.words)
-      return { text: outcome.text }
+      return { text: outcome.text, english: outcome.english }
     })
   )
 
-/** Tidy: the member's own words back in their voice, for the reply box. Nothing is saved or sent. */
+/** Tidy: the member's own words back in their voice, in the lead's language with the English beside it, for the reply box. Nothing is saved or sent. */
 export function tidyMyReply(matchId: string, text: string) {
   return tidyFn({ data: { matchId, text } })
 }
@@ -120,6 +121,76 @@ export function restoreMatchFact(matchId: string, factId: string) {
   return factFn({ data: { matchId, factId, text: "", change: "restore" } })
 }
 
+const jokeFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchInput.extend({ jokeId: id, text: z.string().max(1_000) }))
+  .handler(async ({ data, context }) => inWords(async () => saveJoke(await requestMember(context.user.id), data.matchId, data.jokeId, data.text)))
+
+/** Changes a joke the two share. Empty words delete it. */
+export function saveMatchJoke(matchId: string, jokeId: string, text: string) {
+  return jokeFn({ data: { matchId, jokeId, text } })
+}
+
+const zoneFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchInput.extend({ zone: z.string().max(64) }))
+  .handler(async ({ data, context }) => inWords(async () => setTheirZone(await requestMember(context.user.id), data.matchId, data.zone)))
+
+/** Their time zone, picked by the member. Empty goes back to what the chat, the card or the number says. */
+export function saveLeadZone(matchId: string, zone: string) {
+  return zoneFn({ data: { matchId, zone } })
+}
+
+const photoGoneFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchInput.extend({ messageId: id }))
+  .handler(async ({ data, context }) => inWords(async () => deleteChatPhoto(await requestMember(context.user.id), data.matchId, data.messageId)))
+
+/** × on a photo from the chat: deleted for good. */
+export function deletePhotoFromChat(matchId: string, messageId: string) {
+  return photoGoneFn({ data: { matchId, messageId } })
+}
+
+const meaningFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchInput.extend({ messageId: id }))
+  .handler(async ({ data, context }) => inWords(async () => whatDidTheyMean(await requestMember(context.user.id), data.matchId, data.messageId)))
+
+/** What did they mean? One or two plain lines on one message of theirs, kept with it. */
+export function askWhatTheyMeant(matchId: string, messageId: string) {
+  return meaningFn({ data: { matchId, messageId } })
+}
+
+const catchUpFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchInput)
+  .handler(async ({ data, context }) => inWords(async () => catchMeUp(await requestMember(context.user.id), data.matchId)))
+
+/** Catch me up: where the chat stands, what they last wanted, and what is open. */
+export function catchUpOnChat(matchId: string) {
+  return catchUpFn({ data: { matchId } })
+}
+
+const voiceFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ lines: z.array(z.object({ from: z.enum(["them", "me"]), text: z.string().trim().min(1).max(1_000) })).min(1).max(60) }))
+  .handler(async ({ data, context }): Promise<VoiceAnswer> => inWords(async () => tryYourVoice(await requestMember(context.user.id), data.lines)))
+
+/** Try your voice: the AI answers a pretend chat with the member's settings. Nothing of it is kept. */
+export function answerInMyVoice(lines: VoiceLine[]) {
+  return voiceFn({ data: { lines } })
+}
+
+const meetFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchInput)
+  .handler(async ({ data, context }) => inWords(async () => yesLetsMeet(await requestMember(context.user.id), data.matchId)))
+
+/** Yes, let's meet: they asked the member out, and this is the yes. */
+export function sayYesToMeeting(matchId: string) {
+  return meetFn({ data: { matchId } })
+}
+
 const noteFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(matchInput.extend({ note: z.string().max(2_000) }))
@@ -132,12 +203,11 @@ export function saveMatchNote(matchId: string, note: string) {
 
 const chatStateFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(matchInput.extend({ change: z.enum(["ai-on", "ai-off", "moved", "not-moved", "not-over"]) }))
+  .inputValidator(matchInput.extend({ change: z.enum(["ai-on", "ai-off", "not-over"]) }))
   .handler(async ({ data, context }) =>
     inWords(async () => {
       const member = await requestMember(context.user.id)
       if (data.change === "ai-on" || data.change === "ai-off") await setAiDrafts(member, data.matchId, data.change === "ai-on")
-      else if (data.change === "moved" || data.change === "not-moved") await setMovedToText(member, data.matchId, data.change === "moved")
       else await setNotOver(member, data.matchId)
     })
   )
@@ -145,11 +215,6 @@ const chatStateFn = createServerFn({ method: "POST" })
 /** The "AI drafts here" switch. */
 export function setAiDraftsHere(matchId: string, on: boolean) {
   return chatStateFn({ data: { matchId, change: on ? "ai-on" : "ai-off" } })
-}
-
-/** Moved to text, or its Undo. */
-export function markMovedToText(matchId: string, moved: boolean) {
-  return chatStateFn({ data: { matchId, change: moved ? "moved" : "not-moved" } })
 }
 
 const dismissFn = createServerFn({ method: "POST" })
@@ -172,29 +237,6 @@ export function bringDraftBack(matchId: string) {
   return restoreFn({ data: { matchId } })
 }
 
-const manyMovedFn = createServerFn({ method: "POST" })
-  .middleware([userPost])
-  .inputValidator(z.object({ matchIds: z.array(id).min(1).max(300) }))
-  .handler(async ({ data, context }): Promise<{ moved: string[]; words: string }> =>
-    inWords(async () => {
-      const result = await setManyMovedToText(await requestMember(context.user.id), data.matchIds)
-      const words = describeBulkResult({
-        done: result.moved.length,
-        kept: result.skipped.length,
-        one: "chat",
-        many: "chats",
-        verb: "moved to text",
-        keptReason: "already moved or unmatched",
-      })
-      return { moved: result.moved, words }
-    })
-  )
-
-/** Moved to text for the ticked chats, in one request. */
-export function markManyMovedToText(matchIds: string[]) {
-  return manyMovedFn({ data: { matchIds } })
-}
-
 /** "Not over": the AI drafts in this chat again. */
 export function markNotOver(matchId: string) {
   return chatStateFn({ data: { matchId, change: "not-over" } })
@@ -202,11 +244,11 @@ export function markNotOver(matchId: string) {
 
 const planFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(matchInput.extend({ dateAt: z.string().datetime({ offset: true }).nullable(), place: z.string().max(300) }))
+  .inputValidator(matchInput.extend({ dateAt: z.string().datetime({ offset: true }).nullable(), place: z.string().max(300), map: z.string().max(1_000) }))
   .handler(async ({ data, context }): Promise<{ googleWords: string }> =>
     inWords(async () => {
       const member = await requestMember(context.user.id)
-      await setDatePlan(member, data.matchId, { dateAt: data.dateAt ? new Date(data.dateAt) : null, place: data.place })
+      await setDatePlan(member, data.matchId, { dateAt: data.dateAt ? new Date(data.dateAt) : null, place: data.place, map: data.map })
       // The date is saved in Date whatever Google says; a Google failure is said, not thrown.
       try {
         const done = await syncDateEvent(member, data.matchId)
@@ -217,18 +259,18 @@ const planFn = createServerFn({ method: "POST" })
     })
   )
 
-/** Sets or clears the date's time and place, and brings its Google Calendar event into line. */
-export function saveDatePlan(matchId: string, dateAt: Date | null, place: string) {
-  return planFn({ data: { matchId, dateAt: dateAt ? dateAt.toISOString() : null, place } })
+/** Sets or clears the date's time, place and map link, and brings its Google Calendar event into line. */
+export function saveDatePlan(matchId: string, dateAt: Date | null, place: string, map = "") {
+  return planFn({ data: { matchId, dateAt: dateAt ? dateAt.toISOString() : null, place, map } })
 }
 
 const outcomeFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(matchInput.extend({ outcome: z.enum(DATE_OUTCOMES) }))
+  .inputValidator(matchInput.extend({ outcome: z.enum(DATE_OUTCOMES), note: z.string().max(1_000) }))
   .handler(async ({ data, context }): Promise<{ googleWords: string }> =>
     inWords(async () => {
       const member = await requestMember(context.user.id)
-      await setDateOutcome(member, data.matchId, data.outcome)
+      await setDateOutcome(member, data.matchId, data.outcome, data.note)
       // Only a date that didn't happen comes out of the calendar. The answer is kept whatever Google says.
       if (data.outcome !== "missed") return { googleWords: "" }
       try {
@@ -240,9 +282,9 @@ const outcomeFn = createServerFn({ method: "POST" })
     })
   )
 
-/** How a date went: Went well, No spark or Didn't happen. The answer may be changed. */
-export function saveDateOutcome(matchId: string, outcome: DateOutcome) {
-  return outcomeFn({ data: { matchId, outcome } })
+/** How a date went: Went well, No spark or Didn't happen, with what the member wants remembered. The answer may be changed. */
+export function saveDateOutcome(matchId: string, outcome: DateOutcome, note = "") {
+  return outcomeFn({ data: { matchId, outcome, note } })
 }
 
 const briefFn = createServerFn({ method: "POST" })

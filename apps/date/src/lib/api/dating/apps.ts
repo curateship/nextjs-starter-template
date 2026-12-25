@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { DATING_APPS, type DatingApp } from "@/lib/dating/options"
+import { ANY_APPS, DATING_APPS, type AnyApp, type DatingApp } from "@/lib/dating/options"
 import { accountCounts, addApp, deleteApp, ownApp, setAppPaused, setEverythingPaused } from "@/server/dating/accounts"
 import { requestMember } from "@/server/dating/members"
 import { inWords } from "@/server/dating/words"
@@ -30,7 +30,7 @@ export function addDatingApp(app: DatingApp) {
 
 const pauseFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ app: z.enum(DATING_APPS).nullable(), paused: z.boolean(), until: z.union([z.literal(""), z.iso.date()]) }))
+  .inputValidator(z.object({ app: z.enum(ANY_APPS).nullable(), paused: z.boolean(), until: z.union([z.literal(""), z.iso.date()]) }))
   .handler(async ({ data, context }) =>
     inWords(async () => {
       const member = await requestMember(context.user.id)
@@ -40,7 +40,7 @@ const pauseFn = createServerFn({ method: "POST" })
   )
 
 /** Pause or Resume on one app's row. `until` is the day a pause ends by itself, such as "2099-01-05", or "" for until Resume. */
-export function pauseDatingApp(app: DatingApp, paused: boolean, until = "") {
+export function pauseDatingApp(app: AnyApp, paused: boolean, until = "") {
   return pauseFn({ data: { app, paused, until } })
 }
 

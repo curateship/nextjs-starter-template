@@ -1,4 +1,4 @@
-import type { DatingApp } from "./options"
+import type { ChatApp, DatingApp } from "./options"
 import { BAND_NEEDS_LIKES } from "./options"
 
 /**
@@ -143,6 +143,14 @@ export function likeLineHint(app: DatingApp, likeAbove: number, bands: readonly 
   const matched = `${low.matches === 0 ? "no matches" : low.matches === 1 ? "1 match" : `${low.matches} matches`} from ${low.likes} likes`
   return { app, words: `${named ? `${named}, ` : ""}${low.from} to ${low.to}: ${matched}. Raise the like line to ${high.from}?` }
 }
+
+// ------------------------------------------------------- After the move --
+
+/** One chat app: the leads who moved there, how many of them wrote there, and how many had or have a date. */
+export type MovedNumbers = { app: ChatApp; moved: number; answered: number; dates: number }
+
+/** Fewer moves than this says "not enough yet" (Tyler's pick, 24 Dec 2026). */
+export const MOVES_NEEDED = 10
 
 // -------------------------------------------------- When the cap is reached --
 

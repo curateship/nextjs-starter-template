@@ -1,14 +1,16 @@
 import { boolean, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
-import type { AppButton, ButtonLabel, DatingApp, ScreenBoxes, StopReason } from "@/lib/dating/options"
+import type { AnyApp, AppButton, ButtonLabel, ScreenBoxes, StopReason } from "@/lib/dating/options"
 import type { DatingMemberSettings, DatingRules } from "@/lib/dating/settings"
 import { datePhones } from "@/server/phone/schema"
 import { customShellUsers, customShellWorkspaces } from "@/server/schema"
 
 /**
- * One dating app set up by one member on one site: their Tinder, or their
- * Facebook Dating. A member has one account per app (Tyler, 23 Dec 2026),
+ * One app set up by one member on one site: their Tinder, or their Facebook
+ * Dating, or a chat app a lead's chat moved to (task "features/12"). A chat
+ * app's row has the same pause, stop, phone, Rules, buttons and walks, and
+ * none of the swiping; `accounts.ts` keeps the two kinds apart. A member has one account per app (Tyler, 23 Dec 2026),
  * which `drizzle/0152_date_one_account_per_app.sql` holds to. Its cards,
  * chats, walks, own profile and Rules are its own; what is the member's
  * across every app is on `dateMembers`. On screen it goes by the app's name.
@@ -25,7 +27,7 @@ export const dateAccounts = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    app: varchar("app", { length: 10 }).$type<DatingApp>().notNull().default("tinder"),
+    app: varchar("app", { length: 10 }).$type<AnyApp>().notNull().default("tinder"),
     /** What the member once called it. Not shown since 23 Dec 2026: an account goes by its app's name. */
     name: varchar("name", { length: 80 }).notNull(),
     phoneId: varchar("phone_id", { length: 36 }).references(() => datePhones.id, { onDelete: "set null" }),
@@ -75,6 +77,10 @@ export const dateAccounts = pgTable(
      */
     appBreak: boolean("app_break"),
     appBreakAt: timestamp("app_break_at", { withTimezone: true }),
+    /** A chat app only (0172): the version whose buttons were last found, when the member's test message was read back, and who it goes to where an app has no chat with yourself. */
+    versionChecked: varchar("version_checked", { length: 60 }).notNull().default(""),
+    testedAt: timestamp("tested_at", { withTimezone: true }),
+    testAddress: varchar("test_address", { length: 80 }).notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

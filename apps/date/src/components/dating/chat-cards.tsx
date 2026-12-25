@@ -1,24 +1,84 @@
 import * as React from "react"
-import { CalendarPlusIcon, CheckIcon, Loader2Icon, PlusIcon, RefreshCwIcon, Undo2Icon, XIcon } from "lucide-react"
+import { CalendarPlusIcon, CheckIcon, Loader2Icon, PlusIcon, RefreshCwIcon, ScrollTextIcon, Undo2Icon, XIcon } from "lucide-react"
 
 import { PanelCard } from "@/components/shared/panel-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
+import { mapLink } from "@/lib/dating/chat-words"
 import { asksHowItWent } from "@/lib/dating/leads"
-import { DATE_OUTCOMES, DATE_OUTCOME_WORDS, DATING_APP_WORDS, type DateOutcome } from "@/lib/dating/options"
+import { DATE_OUTCOMES, DATE_OUTCOME_WORDS, appName, type DateOutcome } from "@/lib/dating/options"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 import { DatingPicture } from "./picture"
+import type { OpenPicture } from "./picture-dialog"
 import { dateTimeWords, planDateWords, whenWords } from "./words"
 
 function Line({ children }: { children: React.ReactNode }) {
   return <p className="text-sm leading-relaxed text-muted-foreground">{children}</p>
+}
+
+/** The box a fact or a joke is changed in. Escape shuts it with the words as they were. */
+function TagForm({ label, text, busy, placeholder, onText, onSave, onStop }: { label: string; text: string; busy: boolean; placeholder?: string; onText: (text: string) => void; onSave: () => void; onStop: () => void }) {
+  return (
+    <form
+      className="flex items-center gap-1"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSave()
+      }}
+    >
+      <Input
+        aria-label={label}
+        value={text}
+        maxLength={200}
+        autoFocus
+        placeholder={placeholder}
+        onChange={(event) => onText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return
+          // The box's own Escape: the panel and the list behind it never hear it.
+          event.stopPropagation()
+          onStop()
+        }}
+      />
+      <Button type="submit" variant="ghost" size="icon-sm" aria-label="Save it" disabled={busy}>
+        {busy ? <Loader2Icon className="animate-spin" /> : <CheckIcon />}
+      </Button>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="Stop changing it" onClick={onStop}>
+        <XIcon />
+      </Button>
+    </form>
+  )
+}
+
+/** A fact or a joke as a small tag: a click changes it, its × deletes it. */
+function Tag({ text, from, deleting, deleteLabel, onChange, onDelete }: { text: string; from?: string | null; deleting: boolean; deleteLabel: string; onChange: () => void; onDelete: () => void }) {
+  return (
+    <li className="max-w-full min-w-0">
+      <Badge variant="secondary" className="h-auto max-w-full items-start gap-0 py-0 pr-0 font-normal whitespace-normal">
+        <button type="button" className="my-auto line-clamp-2 min-w-0 py-0.5 text-left break-words" aria-label={`Change "${text}"${from ? `, from ${from}` : ""}`} onClick={onChange}>
+          {text}
+        </button>
+        <button
+          type="button"
+          // 24 by 24 to click, whatever the size of the ×.
+          className={cn("flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground", focusRing)}
+          aria-label={deleteLabel}
+          disabled={deleting}
+          onClick={onDelete}
+        >
+          {deleting ? <Loader2Icon className="size-3 animate-spin" /> : <XIcon className="size-3" />}
+        </button>
+      </Badge>
+    </li>
+  )
 }
 
 export type DeletedFact = {
@@ -60,7 +120,7 @@ export function FactTags({
 }) {
   const facts = [
     ...match.facts.map((fact) => ({ ...fact, matchId: match.id, from: null as string | null })),
-    ...match.otherFacts.flatMap((chat) => chat.facts.map((fact) => ({ ...fact, matchId: chat.matchId, from: DATING_APP_WORDS[chat.app].name }))),
+    ...match.otherFacts.flatMap((chat) => chat.facts.map((fact) => ({ ...fact, matchId: chat.matchId, from: appName(chat.app) }))),
   ]
   // One the reload has not caught up with yet is drawn once, as deleted.
   const tags: Array<(typeof facts)[number] | DeletedFact> = facts.filter((fact) => !deleted.some((gone) => gone.id === fact.id))
@@ -80,34 +140,15 @@ export function FactTags({
   }
 
   const form = (matchId: string, factId: string | null) => (
-    <form
-      className="flex items-center gap-1"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void run(factId ?? "new", () => onSave(matchId, factId, text)).then((ok) => ok && setEditing(null))
-      }}
-    >
-      <Input
-        aria-label={factId ? "The fact" : "A new fact"}
-        value={text}
-        maxLength={200}
-        autoFocus
-        placeholder="Has a dog called Biscuit"
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape") return
-          // The box's own Escape: the panel and the list behind it never hear it.
-          event.stopPropagation()
-          setEditing(null)
-        }}
-      />
-      <Button type="submit" variant="ghost" size="icon-sm" aria-label="Save the fact" disabled={busy === (factId ?? "new")}>
-        {busy === (factId ?? "new") ? <Loader2Icon className="animate-spin" /> : <CheckIcon />}
-      </Button>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Stop changing it" onClick={() => setEditing(null)}>
-        <XIcon />
-      </Button>
-    </form>
+    <TagForm
+      label={factId ? "The fact" : "A new fact"}
+      text={text}
+      busy={busy === (factId ?? "new")}
+      placeholder="Has a dog called Biscuit"
+      onText={setText}
+      onSave={() => void run(factId ?? "new", () => onSave(matchId, factId, text)).then((ok) => ok && setEditing(null))}
+      onStop={() => setEditing(null)}
+    />
   )
 
   return (
@@ -135,31 +176,18 @@ export function FactTags({
               </Badge>
             </li>
           ) : editing === fact.id ? null : (
-            <li key={fact.id} className="max-w-full min-w-0">
-              <Badge variant="secondary" className="h-auto max-w-full items-start gap-0 py-0 pr-0 font-normal whitespace-normal">
-                <button
-                  type="button"
-                  className="my-auto line-clamp-2 min-w-0 py-0.5 text-left break-words"
-                  aria-label={`Change "${fact.text}"${fact.from ? `, from ${fact.from}` : ""}`}
-                  onClick={() => {
-                    setEditing(fact.id)
-                    setText(fact.text)
-                  }}
-                >
-                  {fact.text}
-                </button>
-                <button
-                  type="button"
-                  // 24 by 24 to click, whatever the size of the ×.
-                  className={cn("flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground", focusRing)}
-                  aria-label={`Delete "${fact.text}". The AI will not add it back.`}
-                  disabled={busy === `delete:${fact.id}`}
-                  onClick={() => void run(`delete:${fact.id}`, () => onDelete({ matchId: fact.matchId, id: fact.id, text: fact.text, place }))}
-                >
-                  {busy === `delete:${fact.id}` ? <Loader2Icon className="size-3 animate-spin" /> : <XIcon className="size-3" />}
-                </button>
-              </Badge>
-            </li>
+            <Tag
+              key={fact.id}
+              text={fact.text}
+              from={fact.from}
+              deleting={busy === `delete:${fact.id}`}
+              deleteLabel={`Delete "${fact.text}". The AI will not add it back.`}
+              onChange={() => {
+                setEditing(fact.id)
+                setText(fact.text)
+              }}
+              onDelete={() => void run(`delete:${fact.id}`, () => onDelete({ matchId: fact.matchId, id: fact.id, text: fact.text, place }))}
+            />
           )
         )}
         {editing === "new" ? null : (
@@ -188,27 +216,157 @@ export function FactTags({
   )
 }
 
-/** Went well, No spark and Didn't happen (part 1 of "features/10"). */
-export function OutcomeButtons({ busy, onOutcome }: { busy: string | null; onOutcome: (outcome: DateOutcome) => void }) {
+/**
+ * The bar over the chat: the switch between a lead's chats, and Catch me up
+ * (part 54 of "features/12"), three lines on where the chat stands, what they
+ * last wanted and what is open. The AI writes them on a click, and they are
+ * kept until something new is said; until then a click shows or hides them.
+ */
+export function CatchUp({ match, busy, onAsk, children }: { match: MatchDetail; busy: string | null; onAsk: () => Promise<boolean>; children?: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false)
+  const asking = busy === "catch-up"
+  const has = match.catchUp.length > 0
   return (
-    <div className="flex flex-wrap gap-2">
-      {DATE_OUTCOMES.map((outcome) => (
-        <Button key={outcome} type="button" variant="outline" size="sm" disabled={busy === `outcome:${outcome}`} onClick={() => onOutcome(outcome)}>
-          {busy === `outcome:${outcome}` ? <Loader2Icon className="animate-spin" /> : null}
-          {DATE_OUTCOME_WORDS[outcome]}
-        </Button>
-      ))}
+    <div className="grid shrink-0 gap-2 border-b px-4 py-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {children}
+        {match.messages.length ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ml-auto"
+            disabled={asking}
+            aria-expanded={open && has}
+            onClick={() => {
+              if (has) setOpen(!open)
+              else void onAsk().then((ok) => ok && setOpen(true))
+            }}
+          >
+            {asking ? <Loader2Icon className="animate-spin" /> : <ScrollTextIcon />}
+            {open && has ? "Hide" : "Catch me up"}
+          </Button>
+        ) : null}
+      </div>
+      {open && has ? (
+        <ul className="grid list-disc gap-1 pb-1 pl-4 text-sm leading-relaxed">
+          {match.catchUp.map((line) => (
+            <li key={line} className="wrap-anywhere">
+              {line}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  )
+}
+
+/** The photos they sent in the chat (part 60 of "features/12"), each opened full size by a click and deleted for good by its ×. */
+export function ChatPhotos({ match, busy, onOpenPicture, onDelete }: { match: MatchDetail; busy: string | null; onOpenPicture: (picture: OpenPicture) => void; onDelete: (messageId: string) => Promise<boolean> }) {
+  const [deleting, setDeleting] = React.useState<string | null>(null)
+  const photos = match.messages.flatMap((message) => (message.direction === "in" && message.photoId ? [{ messageId: message.id, id: message.photoId }] : []))
+  if (!photos.length) return null
+  const set = photos.map((photo) => photo.id)
+  return (
+    <div className="grid gap-1.5">
+      <p className="text-xs font-medium text-muted-foreground">From your chat</p>
+      <div className="grid grid-cols-3 gap-1.5">
+        {photos.map(({ messageId, id }, index) => (
+          <div key={messageId} className="relative">
+            <button
+              type="button"
+              className={cn("block w-full overflow-hidden rounded-md", focusRing)}
+              aria-label={`Open the photo ${match.theirName} sent, ${index + 1} of ${photos.length}, full size`}
+              onClick={() => onOpenPicture({ id, title: `Photos ${match.theirName} sent`, set })}
+            >
+              <DatingPicture pictureId={id} alt="" className="aspect-square w-full" />
+            </button>
+            <Button type="button" variant="outline" size="icon-xs" className="absolute top-1 right-1 bg-background/80" aria-label={`Delete photo ${index + 1}`} onClick={() => setDeleting(messageId)}>
+              <XIcon />
+            </Button>
+          </div>
+        ))}
+      </div>
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(next) => !next && setDeleting(null)}
+        title="Delete this photo?"
+        description="Date deletes its copy for good, and the AI no longer sees it. The chat on the phone keeps it."
+        confirmLabel="Delete photo"
+        loading={busy === "delete-photo"}
+        onConfirm={() => deleting && void onDelete(deleting).then((ok) => ok && setDeleting(null))}
+      />
+    </div>
+  )
+}
+
+/**
+ * Jokes the two share (part 36 of "features/12"), in a row of their own under
+ * What they told you. The AI finds them, and may bring one back.
+ */
+export function JokeTags({ jokes, onSave }: { jokes: MatchDetail["jokes"]; /** Empty words delete it. Resolves true once saved. */ onSave: (jokeId: string, text: string) => Promise<boolean> }) {
+  const [editing, setEditing] = React.useState<{ id: string; text: string } | null>(null)
+  const [busy, setBusy] = React.useState<string | null>(null)
+  if (!jokes.length) return null
+  const save = async (id: string, text: string) => {
+    setBusy(id)
+    const ok = await onSave(id, text)
+    setBusy(null)
+    if (ok) setEditing(null)
+  }
+  return (
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+      <p className="text-xs font-medium text-muted-foreground">Jokes you share</p>
+      {editing ? (
+        <TagForm label="The joke" text={editing.text} busy={busy === editing.id} onText={(text) => setEditing({ ...editing, text })} onSave={() => void save(editing.id, editing.text)} onStop={() => setEditing(null)} />
+      ) : null}
+      <ul className="flex flex-wrap gap-1.5">
+        {jokes
+          .filter((joke) => joke.id !== editing?.id)
+          .map((joke) => (
+            <Tag key={joke.id} text={joke.text} deleting={busy === joke.id} deleteLabel={`Delete "${joke.text}"`} onChange={() => setEditing({ ...joke })} onDelete={() => void save(joke.id, "")} />
+          ))}
+      </ul>
+    </div>
+  )
+}
+
+/**
+ * Went well, No spark and Didn't happen (part 1 of "features/10"), with a box
+ * for what to remember, which the AI gets in every draft after it as something
+ * said in person (part 53 of "features/12").
+ */
+export function OutcomeForm({ match, busy, onOutcome }: { match: MatchDetail; busy: string | null; onOutcome: (outcome: DateOutcome, note: string) => void }) {
+  const noteId = React.useId()
+  const [note, setNote] = React.useState(match.dateNote)
+  return (
+    <div className="grid gap-3">
+      <div className="grid gap-1.5">
+        <Label htmlFor={noteId} className="text-xs text-muted-foreground">
+          Anything to remember?
+        </Label>
+        <Textarea id={noteId} value={note} rows={1} maxLength={1_000} placeholder="Sister is getting married in May." onChange={(event) => setNote(event.target.value)} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {DATE_OUTCOMES.map((outcome) => (
+          <Button key={outcome} type="button" variant="outline" size="sm" disabled={busy === `outcome:${outcome}`} onClick={() => onOutcome(outcome, note)}>
+            {busy === `outcome:${outcome}` ? <Loader2Icon className="animate-spin" /> : null}
+            {DATE_OUTCOME_WORDS[outcome]}
+          </Button>
+        ))}
+      </div>
     </div>
   )
 }
 
 /**
  * Before your date (part 13 of "features/01-chats-and-replies"): shown once
- * they said yes to the date. Their photos, three lines from the chat, their
- * number, which a click copies, and the time and place, which only the member
- * sets. Three hours after its time it asks "How did it go?" instead (part 1 of
- * "features/10"). One that went well keeps when, where and the number, and
- * after the other two answers there is no date to have a card for.
+ * they said yes to the date. Their photos, three lines from the chat and
+ * three questions to ask in person, their number, which a click copies, and
+ * the time and place, which only the member sets. Three hours after its
+ * time it asks "How did it go?" instead (part 1 of "features/10"). One that
+ * went well keeps when, where and the number, and after the other two
+ * answers there is no date to have a card for.
  */
 export function DateBriefCard({
   match,
@@ -226,7 +384,7 @@ export function DateBriefCard({
   onPlan: () => void
   /** One of `photos`, the set it is opened from. */
   onOpenPhoto: (id: string, photos: string[]) => void
-  onOutcome: (outcome: DateOutcome) => void
+  onOutcome: (outcome: DateOutcome, note: string) => void
   /** Write it again: the three lines, from the whole chat. */
   onWriteAgain: () => void
 }) {
@@ -239,9 +397,12 @@ export function DateBriefCard({
     <PanelCard storageId="date-lead-brief" title={asks ? "How did it go?" : over ? "Your date" : "Before your date"}>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
         {asks ? (
-          <OutcomeButtons busy={busy} onOutcome={onOutcome} />
+          <OutcomeForm match={match} busy={busy} onOutcome={onOutcome} />
         ) : over ? (
-          <Line>You said it went well. Change that in this lead's ⋮.</Line>
+          <Line>
+            You said it went well. Change that in this lead's ⋮.
+            {match.dateNote ? ` You noted: "${match.dateNote}"` : ""}
+          </Line>
         ) : (
           <Line>
             {match.theirName} said yes {whenWords(match.dateAcceptedAt)}
@@ -261,7 +422,17 @@ export function DateBriefCard({
           <dt className="text-muted-foreground">When</dt>
           <dd>{match.dateAt ? dateTimeWords(match.dateAt) : "Not set yet"}</dd>
           <dt className="text-muted-foreground">Where</dt>
-          <dd>{match.datePlace || "Not set yet"}</dd>
+          <dd className="wrap-anywhere">
+            {match.datePlace || "Not set yet"}
+            {match.datePlace ? (
+              <>
+                {" "}
+                <a href={match.dateMap || mapLink(match.datePlace)} target="_blank" rel="noreferrer" className={cn("rounded-sm underline underline-offset-2", focusRing)}>
+                  Map
+                </a>
+              </>
+            ) : null}
+          </dd>
           <dt className="text-muted-foreground">Their number</dt>
           <dd className="tabular-nums">
             {number ? (
@@ -291,6 +462,16 @@ export function DateBriefCard({
         ) : match.sample || match.briefMadeAt ? null : (
           <Line>The AI picks three lines from the chat to remember on its next pass.</Line>
         )}
+        {!over && match.briefQuestions.length ? (
+          <div className="grid gap-1">
+            <p className="text-sm font-medium">Ask in person</p>
+            <ul className="grid list-disc gap-1 pl-4 text-sm leading-relaxed">
+              {match.briefQuestions.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {!over && match.briefError ? <p className="text-sm text-destructive">{match.briefError}</p> : null}
         {over ? null : (
           <div className="flex flex-wrap gap-2">

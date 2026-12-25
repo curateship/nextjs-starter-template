@@ -1,4 +1,4 @@
-import { DATING_APP_WORDS } from "@/lib/dating/options"
+import { appName, DATING_APP_WORDS } from "@/lib/dating/options"
 import { LEAD_GROUP_WORDS, LEAD_SORT_WORDS, LEAD_TAB_WORDS, defaultLeadDirection, type LeadView } from "@/lib/dating/leads"
 
 /** The Dating dashboard's kind in the shell's saved views. Its screen key is `dating:<site id>`: the member's own, one set for every app. */
@@ -13,7 +13,9 @@ export function describeLeadView(view: LeadView): string {
   if (view.group) parts.push(LEAD_GROUP_WORDS[view.group])
   if (view.by) parts.push(view.by === "ai" ? "Swiped by the AI" : "Swiped by you")
   if (view.score) parts.push(`${view.score} or more`)
+  if (view.chatApp) parts.push(`Chat on ${appName(view.chatApp)}`)
   if (view.starred) parts.push("Starred")
+  if (view.quiet) parts.push("Gone quiet")
   if (view.over) parts.push("Over shown")
   if (view.real) parts.push("No samples")
   if (view.sort || view.direction) {

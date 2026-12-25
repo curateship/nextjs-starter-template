@@ -6,8 +6,8 @@ import { Calendar } from "@/components/ui/calendar"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { chatsToMove, draftsToSend, type LeadListItem, type TickedDraft } from "@/lib/dating/leads"
-import { DATING_APP_WORDS, type PauseOf } from "@/lib/dating/options"
+import { draftsToSend, type LeadListItem, type TickedDraft } from "@/lib/dating/leads"
+import { appName, type PauseOf } from "@/lib/dating/options"
 import { dayWords } from "@/lib/dating/phone-clock"
 
 import { keepFocusOnWhatOpened } from "./keep-focus"
@@ -15,8 +15,7 @@ import { keepFocusOnWhatOpened } from "./keep-focus"
 /**
  * The small windows task "features/10" added to the Dating dashboard: until
  * when a pause lasts (part 23), swiping with an empty About me (part 17), and
- * the drafts Send drafts would send (part 12). Moved to text on ticked chats
- * asks first since "features/11" (part 14).
+ * the drafts Send drafts would send (part 12).
  */
 
 /** The day clicked on the calendar, as "2099-01-05". */
@@ -44,7 +43,7 @@ export function PauseDialog({
     setOpenFor(what)
     setDay(undefined)
   }
-  const name = what === "everything" || what === null ? "everything" : DATING_APP_WORDS[what].name
+  const name = what === "everything" || what === null ? "everything" : appName(what)
   const tomorrow = new Date()
   tomorrow.setHours(0, 0, 0, 0)
   tomorrow.setDate(tomorrow.getDate() + 1)
@@ -147,65 +146,6 @@ export function SendDraftsDialog({
             <li key={draft.matchId} className="grid gap-0.5">
               <span className="font-medium">{draft.name}</span>
               <span className="leading-relaxed whitespace-pre-line text-muted-foreground">{draft.text}</span>
-            </li>
-          ))}
-        </ul>
-      </ScrollArea>
-    </ConfirmDialog>
-  )
-}
-
-/** Moved to text on the ticked chats: whose chats move, and what that stops, before anything changes. */
-export function MoveToTextDialog({
-  ticked,
-  busy,
-  onClose,
-  onMove,
-}: {
-  ticked: LeadListItem[] | null
-  busy: boolean
-  onClose: () => void
-  onMove: (matchIds: string[]) => void
-}) {
-  // As ticked when the window opened, so what moves is what it lists.
-  const moving = React.useMemo(() => chatsToMove(ticked ?? []), [ticked])
-  const count = moving.length
-  if (!count) {
-    return (
-      <Dialog open={ticked !== null} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent variant="admin">
-          <DialogHeader>
-            <DialogTitle>Nothing to move</DialogTitle>
-          </DialogHeader>
-          <DialogBody>
-            <DialogDescription>Each of the ticked chats has moved to text already, or is unmatched.</DialogDescription>
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" onClick={onClose}>
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    )
-  }
-  const left = (ticked?.length ?? 0) - count
-  return (
-    <ConfirmDialog
-      open={ticked !== null}
-      onOpenChange={(open) => !open && onClose()}
-      title={count === 1 ? "Move this chat to text?" : `Move these ${count} chats to text?`}
-      description={`The AI stops writing in ${count === 1 ? "it, and its draft goes" : "them, and their drafts go"}. ${count === 1 ? "It goes" : "They go"} under Over, where each can be put back by itself.${left ? ` Left out: ${left} moved already or unmatched.` : ""}`}
-      confirmLabel={`Move ${count} to text`}
-      destructive={false}
-      loading={busy}
-      onConfirm={() => onMove(moving.flatMap((item) => item.matchIds))}
-    >
-      <ScrollArea viewportClassName="max-h-60">
-        <ul className="grid gap-1 pr-3 text-sm">
-          {moving.map((item) => (
-            <li key={item.id} className="truncate font-medium">
-              {item.name}
             </li>
           ))}
         </ul>

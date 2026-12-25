@@ -209,9 +209,9 @@ export function walkKit(ctx: WalkContext) {
       return committed
     },
 
-    /** Reads the screen as it is now. */
-    async read(): Promise<Seen> {
-      return needScreen((await step("read-screen", {})).seen, "reading it")
+    /** Reads the screen as it is now, or after a wait on the phone. */
+    async read(settleMs?: number): Promise<Seen> {
+      return needScreen((await step("read-screen", settleMs === undefined ? {} : { settleMs }, { timeLimitSeconds: 30 + Math.ceil((settleMs ?? 0) / 1_000) })).seen, "reading it")
     },
 
     /** Taps the middle of a box, then reads the screen once it has settled. */
@@ -286,6 +286,16 @@ export function walkKit(ctx: WalkContext) {
     },
 
     /**
+     * Leaves a chat once the walk is done with it. A dating app goes back to
+     * its list; an app that holds more than the member's leads is sent away
+     * without its list ever being read (part 3 of "features/12").
+     */
+    async leaveChat(): Promise<void> {
+      if (app.private) await step("home", {}, { checked: false })
+      else await kit.back(700)
+    },
+
+    /**
      * Types into a box a few letters at a time, the way a person does (part 16
      * of "features/10"). The step gets the time that takes. A phone app from
      * before this types it in one go and answers sooner.
@@ -318,6 +328,43 @@ export function walkKit(ctx: WalkContext) {
       } finally {
         arriving = false
       }
+    },
+
+    /**
+     * Opens a chat straight from its link, with no look at the app's list of
+     * chats. An app that is not installed stops, as `openApp` has it.
+     */
+    async openLink(link: string): Promise<Seen> {
+      const { answer, seen } = await step("open-link", { link, package: app.packageName, thenRead: true, settleMs: 2_200 }, { checked: false })
+      if (answer.installed === false) throw new StopScreenError("tinder_missing", "", seen?.shot ?? null)
+      const first = seen && seen.screen.package === app.packageName ? seen : await kit.read()
+      check(first)
+      return first
+    },
+
+    /** One plain thing on the phone that shows no screen of the app's, such as saving a contact. */
+    async ask(kind: PhoneActionKind, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+      return (await step(kind, payload, { checked: false })).answer
+    },
+
+    /** Shares a photo to the app and reads the screen that opens. */
+    async sharePhoto(payload: Record<string, unknown>): Promise<Seen> {
+      const { answer, seen } = await step("share-photo", { ...payload, package: app.packageName, thenRead: true, settleMs: 2_200 }, { checked: false, timeLimitSeconds: 60 })
+      if (answer.installed === false) throw new StopScreenError("tinder_missing", "", seen?.shot ?? null)
+      const first = seen && seen.screen.package === app.packageName ? seen : await kit.read()
+      check(first)
+      return first
+    },
+
+    /** Types into an app's own search box. Nothing is sent by it, so the walk may still be started over. */
+    async search(node: ScreenNode, text: string): Promise<Seen> {
+      return needScreen((await step("type", { node: node.id, text, thenRead: true, settleMs: 1_200 }, { timeLimitSeconds: 60 })).seen, "searching")
+    },
+
+    /** Holds a finger on a box, which is how a message is picked up. */
+    async hold(node: ScreenNode): Promise<Seen> {
+      const at = center(node.bounds)
+      return kit.drag(at, at, SETTLE_MS, 800)
     },
 
     /** Closes the app that froze; the next `openApp` starts it fresh. */

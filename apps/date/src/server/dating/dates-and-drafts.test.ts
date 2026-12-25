@@ -19,10 +19,11 @@ import { dateMatches, dateMessages, dateWalks } from "@/server/tinder/schema"
 import { draftReply, makeDateBrief, replyDelayMs } from "./ai"
 import { setDatePlan } from "./chats"
 import { confirmDueAt, setDateOutcome } from "./dates"
-import { loadDashboard, loadMatchDetail, scoreBands } from "./dashboard"
+import { loadDashboard, scoreBands } from "./dashboard"
+import { loadMatchDetail } from "./lead-detail"
 import { DAY, datingTest, draft, HOUR, MINUTE, NO_NOTES, T0 } from "./fixtures/dating-test"
 import { putLeadOff, starLead } from "./lead-marks"
-import { sendTickedDrafts } from "./send"
+import { sendTickedDrafts, sendWaiting, UNDO_MS } from "./send"
 import { saveDatingYou } from "./settings"
 import { dropLearnedMessage, learnedMessages } from "./voice"
 
@@ -45,28 +46,28 @@ describe("dates, drafts and lead marks", () => {
 
     it("puts the lead under Dated, Over or back under Chatting by the answer, and lets it be changed", async () => {
       const id = await t.chat([["out", "Drink?"], ["in", "Yes!"]], { ...yes, dateAt: new Date(T0.getTime() - 4 * HOUR), datePlace: "Bar Raval", draft: "Hi", draftKind: "reply" })
-      await setDateOutcome(t.account, id, "well", t.db, t.clock)
+      await setDateOutcome(t.account, id, "well", "", t.db, t.clock)
       expect(await lead(id)).toMatchObject({ status: "dated" })
       expect((await t.matchRow(id)).draft).toBe("Hi")
-      await setDateOutcome(t.account, id, "no_spark", t.db, t.clock)
+      await setDateOutcome(t.account, id, "no_spark", "", t.db, t.clock)
       expect(await lead(id)).toMatchObject({ status: "over", overWhy: "no-spark" })
       expect((await t.matchRow(id)).draft).toBe("")
       expect(await draftReply(id, t.db, t.clock, deps())).toMatchObject({ status: "skipped", words: expect.stringContaining("no spark") })
-      await setDateOutcome(t.account, id, "missed", t.db, t.clock)
+      await setDateOutcome(t.account, id, "missed", "", t.db, t.clock)
       expect(await lead(id)).toMatchObject({ status: "chatting" })
       expect(await t.matchRow(id)).toMatchObject({ dateAt: null, datePlace: "" })
     })
 
     it("refuses an answer before the date, and with no yes at all", async () => {
       const ahead = await t.chat([["in", "Yes!"]], { ...yes, dateAt: new Date(T0.getTime() + DAY) })
-      await expect(setDateOutcome(t.account, ahead, "well", t.db, t.clock)).rejects.toThrow("This date has not happened yet.")
+      await expect(setDateOutcome(t.account, ahead, "well", "", t.db, t.clock)).rejects.toThrow("This date has not happened yet.")
       const none = await t.chat([["in", "Hi"]])
-      await expect(setDateOutcome(t.account, none, "well", t.db, t.clock)).rejects.toThrow("has not said yes to a date")
+      await expect(setDateOutcome(t.account, none, "well", "", t.db, t.clock)).rejects.toThrow("has not said yes to a date")
     })
 
     it("makes the lead Date set again on a new yes after Went well, and still counts the first date", async () => {
       const id = await t.chat([["out", "Drink?"], ["in", "Yes!"]], { ...yes, dateAt: new Date(T0.getTime() - 4 * HOUR), notesReadThrough: 2 })
-      await setDateOutcome(t.account, id, "well", t.db, t.clock)
+      await setDateOutcome(t.account, id, "well", "", t.db, t.clock)
       await t.message(id, "out", "Again next week?", 3)
       await t.message(id, "in", "I'd love to", 4)
       await t.db.update(dateMatches).set({ messagesFromThem: 2, messagesFromUs: 2 }).where(eq(dateMatches.id, id))
@@ -89,7 +90,7 @@ describe("dates, drafts and lead marks", () => {
       expect(t.drafts()[0].text).toContain("Saturday")
       expect(t.drafts()[0].text).toContain("Thursday")
       expect(t.drafts()[0].text).toContain("Bar Lucca")
-      expect(t.drafts()[0].text).not.toContain("Snakes")
+      expect(t.drafts()[0].text).toContain("Snakes & Lattes")
       expect(await t.matchRow(id)).toMatchObject({ draftNamesDay: true, draftSendAt: null })
       expect((await loadMatchDetail(t.account, id, t.db, t.clock)).draftHeld).toBe(true)
       await t.pass(2 * HOUR)
@@ -298,6 +299,9 @@ describe("dates, drafts and lead marks", () => {
       const answer = await sendTickedDrafts(t.account, ticked, t.db, t.clock)
       expect(answer).toMatchObject({ sent: good, skipped: 2, left: 0 })
       expect(answer.words).toBe("3 sent to the phone, 1 skipped, flagged, 1 skipped, with no draft waiting.")
+      // They wait their ten seconds with Undo, and then the pass hands them over.
+      expect(await t.walks("send-message")).toHaveLength(0)
+      await sendWaiting(t.account, t.db, new Date(t.clock.getTime() + UNDO_MS))
       expect(await t.walks("send-message")).toHaveLength(3)
       // A second click finds no drafts left, so nothing goes twice.
       expect((await sendTickedDrafts(t.account, ticked, t.db, t.clock)).sent).toEqual([])
@@ -310,7 +314,9 @@ describe("dates, drafts and lead marks", () => {
       const answer = await sendTickedDrafts(t.account, ids.map((matchId, index) => ({ matchId, text: ["One", "Two", "Three"][index] })), t.db, t.clock)
       expect(answer.words).toBe("2 sent to the phone, 1 left: 2 messages an hour.")
       // Both go: a message on the list never stands in its own way, or in another's.
-      expect((await t.db.select().from(dateMessages).where(eq(dateMessages.direction, "out"))).map((message) => message.status)).toEqual(["sending", "sending"])
+      expect((await t.db.select().from(dateMessages).where(eq(dateMessages.direction, "out"))).map((message) => message.status)).toEqual(["later", "later"])
+      t.clock = new Date(t.clock.getTime() + UNDO_MS)
+      await sendWaiting(t.account, t.db, t.clock)
       for (let claims = 0; claims < 2; claims += 1) {
         const walk = await claimNextWalk(t.phoneId, t.db, t.clock)
         expect(walk?.kind).toBe("send-message")

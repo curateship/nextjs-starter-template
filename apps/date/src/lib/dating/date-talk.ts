@@ -25,13 +25,22 @@ export function heldDraftWords(draft: string): string {
 /**
  * The next two evenings the member is free, by name, from tomorrow on this
  * day. Never today, because a yes often comes late in the day, and never one
- * name twice: with one evening ticked it is offered alone.
+ * name twice: with one evening ticked it is offered alone. An evening with a
+ * date on it, or offered to somebody who has not answered, is `taken` (part 48
+ * of "features/12").
  */
-export function nextFreeEvenings(freeEvenings: readonly number[], today: string): string[] {
+export function nextFreeEvenings(freeEvenings: readonly number[], today: string, taken: ReadonlySet<string> = new Set()): string[] {
   const names: string[] = []
   for (let ahead = 1; ahead <= 7 && names.length < 2; ahead += 1) {
-    const weekday = weekdayOf(dayAfter(today, ahead))
-    if (freeEvenings.includes(weekday)) names.push(WEEKDAY_WORDS[weekday])
+    const day = dayAfter(today, ahead)
+    const weekday = weekdayOf(day)
+    if (freeEvenings.includes(weekday) && !taken.has(day)) names.push(WEEKDAY_WORDS[weekday])
   }
   return names
+}
+
+/** The days a message sent on this day names by their weekday, such as "Thursday or Saturday", as dates in the week after it. */
+export function daysOffered(text: string, sentOn: string): string[] {
+  const words = text.toLowerCase()
+  return Array.from({ length: 7 }, (_, ahead) => dayAfter(sentOn, ahead + 1)).filter((day) => new RegExp(`\\b${WEEKDAY_WORDS[weekdayOf(day)].toLowerCase()}`).test(words))
 }

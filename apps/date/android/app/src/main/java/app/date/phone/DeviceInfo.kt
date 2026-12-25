@@ -14,6 +14,9 @@ object DeviceInfo {
     /** Facebook Dating lives inside the Facebook app. */
     const val FACEBOOK = "com.facebook.katana"
 
+    /** As much of a version as the server keeps. Some are longer than 60 characters. */
+    private const val MAX_VERSION = 60
+
     /** "Pixel 8a", or the maker and model when the model alone is a code such as "SM-S921B". */
     fun modelName(): String {
         val model = Build.MODEL.orEmpty().trim()
@@ -37,6 +40,9 @@ object DeviceInfo {
             .put("facebookVersion", appVersion(context, FACEBOOK))
             .put("facebookInFront", DateAccessibilityService.instance?.foregroundPackage() == FACEBOOK)
             .put("phoneSwitchOn", switchOn)
+            .put("chatAppVersions", ChatApps.versions(context))
+            .put("smsPackage", ChatApps.smsPackage(context))
+            .put("can", ChatApps.can(context))
 
     private fun batteryPercent(context: Context): Int? {
         val level = context.getSystemService(BatteryManager::class.java)
@@ -53,7 +59,7 @@ object DeviceInfo {
             @Suppress("DEPRECATION")
             context.packageManager.getPackageInfo(packageName, 0)
         }
-        info.versionName ?: "installed"
+        info.versionName?.take(MAX_VERSION) ?: "installed"
     } catch (error: PackageManager.NameNotFoundException) {
         ""
     }

@@ -9,7 +9,7 @@ A walk is a list of plain phone actions that does one thing in Tinder. Walks run
 - **Read the chats.** New matches and conversations, a few screenfuls down. A conversation whose last line changed is read next. A read that reaches the bottom of the list is complete, and a chat with messages missing from two complete reads in a row is marked "They unmatched" (`../chats/chats-and-replies.md`).
 - **Read a conversation.** Every message back to the start or eight screenfuls, theirs on the left, ours on the right. A photo, voice note, sticker, video or GIF is kept as one, with words saying which, such as "Sent a photo" (told by its spoken label; Date keeps that one came, not what it was).
 - **Read a match's profile from the chat.** Opens the chat, taps their picture or name at its top, reads the photos and every line as a card is read, and backs out to the chat list. Nothing is read unless the screen after the tap shows their name. For a match Date has no card for (`../chats/chats-and-replies.md`). Written on 24 Dec 2026 before any phone read that screen, on either app.
-- **Send a message.** Types it a few letters at a time (`../phone/phone-link.md`), taps Send and checks it showed in the chat.
+- **Send a message.** Looks at the chat for a newer message first, since 24 Dec 2026. If they wrote again it types nothing (`../chats/chat-apps.md`). Then it types the message a few letters at a time (`../phone/phone-link.md`), taps Send and checks it showed in the chat.
 - **Unmatch.** Through Tinder's own menu and its confirm.
 - **Read your profile.** The photos in order and every section, from the edit screen, left by back, never Done. Nothing is changed. A photo that looks like one Date already keeps of this profile keeps that one's id.
 - **Put your photos in order.** Each photo on the edit screen is matched to Date's copy by how it looks, and the first one out of place is long-pressed and dragged to its place, until the order is right. Then Done, and your profile is read back and must show the new order. See `../your-profile.md`.
@@ -30,6 +30,16 @@ A walk is a list of plain phone actions that does one thing in Tinder. Walks run
 
 The walk kit (`src/server/tinder/walks/kit.ts`) drives whichever app the walk is for. Each app gives it its screens (`AppScreens`, `src/server/tinder/app-screens.ts`): its package, the words the shared walks look for, its own lines to leave out, its stop screens, and how to get from the app just opened to its dating screens. The chat walks (`walks/chat.ts`) and the chat parsers (`walks/parse.ts`) run on Tinder and Facebook Dating alike with each app's words. Reading and swiping a card, the member's own profile and the settings are each app's own. The job list (`src/server/tinder/jobs.ts`) holds each app's walks and refuses a walk that app does not have, such as a Super Like on Facebook, with "Date does not do that on Facebook Dating."
 
+## The chat apps' walks
+
+WhatsApp, Zalo, Viber, Text, Instagram and Telegram run on the same kit, in `src/server/chat-apps/walks.ts`: open a lead's chat, read it, send in it, send a photo, take a message back, react with a heart, block, save and delete a contact, the test on your own chat, the check after an update, and who is signed in. `../chats/chat-apps.md` says what each is for.
+
+- **There is no walk that reads a list of chats.** A chat opens from a link with the lead's number or username, else by searching the app for the contact Date saved. The top of the chat has to show that person.
+- **What the phone sent back is wiped** as a chat app's walk ends, and a failed one keeps no picture. So a missing button there can't be fixed with a click in the Phone panel: the failed step names it, and its line in `screen-words.ts` is changed.
+- **Block counts only when the app asked to confirm** and Date clicked it. With no such question the walk fails, "WhatsApp did not ask to confirm the block, so Noor may not be blocked", and the lead is not marked blocked or Over. The AI writes to them no more either way.
+- **Deleting a contact** that fails or is called off says so under What the phone did, with how the contact's name ends. Their name itself is wiped from Date either way.
+- **Labels and links** are in `src/server/chat-apps/screen-words.ts` and `src/lib/dating/chat-address.ts`. All were written on 24 Dec 2026 before any phone read one, so they are guesses until the first real run. Refresh them as Tinder's, below.
+
 ## The walk list
 
 - **One walk per phone at a time**, oldest first, whichever app on the phone it is for. The same walk waiting for the same app is not added twice.
@@ -41,7 +51,7 @@ The walk kit (`src/server/tinder/walks/kit.ts`) drives whichever app the walk is
 
 Every word and label the walks look for is in `src/server/tinder/screen-words.ts`. They were written on 18 Oct 2026 before any phone was read (the edit screen's Done, the About me box and a prompt's answer box on 22 Oct 2026), from how Tinder's Android app is known to label itself. Each thing has several candidates, so one renamed label does not break a walk.
 
-**Until the first run on the real phone these are guesses.** When a walk cannot find something, it fails saying what, with a picture. For the buttons in `APP_BUTTONS` (`src/lib/dating/options.ts`) the member fixes it from the Phone panel with one click, and no code changes (`stop-screens-and-limits.md`). For anything else:
+**Until the first run on the real phone these are guesses.** When a walk cannot find something, it fails saying what, with a picture. For the buttons in `APP_BUTTONS` (`src/lib/dating/options.ts`), on Tinder and Facebook Dating, the member fixes it from the Phone panel with one click, and no code changes (`stop-screens-and-limits.md`). For anything else:
 
 1. In the dashboard's phone panel, under What the phone did, open the failed step's picture to see the screen.
 2. Take a picture of that screen, or let a walk read it, and look at the box's words or label.

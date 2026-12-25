@@ -1,12 +1,28 @@
-import { eq } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 
 import { averageHash, cropScreenshot, hashDistance, keepPicture } from "@/server/phone/pictures"
+import { sha256Hex } from "@/server/phone/signing"
 
 import { findNode, isVisible, screenTexts, type ScreenNode } from "../screen"
-import { dateMatches, dateMessages } from "../schema"
-import { markTheyLeft, saveChatList, saveConversation, saveProfileFromChat, settleMessage, type CardRecord, type ListedChat } from "../store"
+import { dateMatches, dateMessages, type dateChats } from "../schema"
+import {
+  addToConversation,
+  endDatingChat,
+  keepChatPhoto,
+  markSeen,
+  markTheyLeft,
+  nearlySame,
+  photosToOpen,
+  saveChatList,
+  saveConversation,
+  saveProfileFromChat,
+  settleMessage,
+  withdrawMessages,
+  type CardRecord,
+  type ListedChat,
+} from "../store"
 import { FrozenError, onChatList, WalkError, type Seen, type WalkContext, type WalkKit } from "./kit"
-import { nameAndAge, prependOlder, readBubbles, readChatList, sameBubbles, type Bubble, type ChatRow } from "./parse"
+import { nameAndAge, prependOlder, readBubbles, readChatList, sameBubbles, seenWords, type Bubble, type ChatRow } from "./parse"
 
 /** How many screenfuls of the chat list are read for one look. */
 const MAX_LIST_SCROLLS = 4
@@ -77,6 +93,20 @@ export async function matchFor(ctx: WalkContext, input: Record<string, unknown>)
   if (!match || match.accountId !== ctx.phone.accountId) throw new WalkError("That match is gone.")
   if (match.unmatchedAt) throw new WalkError(`You unmatched ${match.theirName}.`)
   return match
+}
+
+/** Whose chat a walk is in: the lead, and their chat in a chat app, or null for the dating app's own. */
+export type ChatTarget = { match: typeof dateMatches.$inferSelect; chat: typeof dateChats.$inferSelect | null }
+
+/** How an app gets to a lead's chat. The dating apps look in their chat list; a chat app opens the chat by its link and never looks at the list. */
+export type ChatWay = {
+  find: (ctx: WalkContext, input: Record<string, unknown>) => Promise<ChatTarget>
+  open: (ctx: WalkContext, kit: WalkKit, target: ChatTarget) => Promise<Seen>
+}
+
+const FROM_THE_LIST: ChatWay = {
+  find: async (ctx, input) => ({ match: await matchFor(ctx, input), chat: null }),
+  open: async (_ctx, kit, { match }) => openConversation(kit, match),
 }
 
 /**
@@ -159,20 +189,60 @@ async function readWholeConversation(kit: WalkKit, opened: Seen, theirName: stri
  * Facebook Dating), they unmatched, and that is marked at once (part 18 of
  * "facebook/01").
  */
-export async function readConversation(
-  ctx: WalkContext,
-  kit: WalkKit,
-  input: Record<string, unknown>
-): Promise<Record<string, unknown>> {
-  const match = await matchFor(ctx, input)
-  const opened = await openConversation(kit, match)
+export async function readConversation(ctx: WalkContext, kit: WalkKit, input: Record<string, unknown>, way: ChatWay = FROM_THE_LIST): Promise<Record<string, unknown>> {
+  const target = await way.find(ctx, input)
+  const { match, chat } = target
+  const chatId = chat?.id ?? null
+  const opened = await way.open(ctx, kit, target)
   const left = screenTexts(opened.screen).some((line) => kit.app.theyLeft?.(line, match.theirName) ?? false)
+  const seen = seenWords(opened.screen, findNode(opened.screen, kit.app.words.messageInput), kit.app)
   const bubbles = await readWholeConversation(kit, opened, match.theirName)
-  await kit.back(700)
-  const saved = await saveConversation(match.id, bubbles, ctx.db, ctx.now())
+  const saved = await saveConversation(match.id, bubbles, ctx.db, ctx.now(), chatId)
+  if (seen) await markSeen(match.id, chatId, seen, ctx.db)
+  const photos = await openTheirPhotos(ctx, kit, target)
+  await kit.leaveChat()
   if (left) await markTheyLeft(match.id, ctx.db, ctx.now())
-  return { matchId: match.id, messages: bubbles.length, newFromThem: saved.newFromThem, theyLeft: left }
+  return { matchId: match.id, ...(chatId ? { chatId } : {}), messages: bubbles.length, newFromThem: saved.newFromThem, theyLeft: left, ...(photos ? { photos } : {}) }
 }
+
+/** At most this many of their photos are opened on one read. The rest are left as "Sent a photo". */
+const PHOTOS_A_READ = 3
+
+/**
+ * Opens the photos they sent (part 37 of "features/12") that Date has only as
+ * "Sent a photo", and keeps each as a card's photo is kept, encrypted. Only
+ * the ones at the foot of the chat, where a new one is. One that will not open
+ * is left as it was: the words were read, which is what the walk is for.
+ */
+async function openTheirPhotos(ctx: WalkContext, kit: WalkKit, { match, chat }: ChatTarget): Promise<number> {
+  const waiting = await photosToOpen(match.id, chat?.id ?? null, ctx.db)
+  if (!waiting.length) return 0
+  let opened = 0
+  // The read scrolled up; the newest messages are at the foot.
+  let seen = await kit.read()
+  for (let scrolls = 0; scrolls < MAX_CHAT_SCROLLS; scrolls += 1) {
+    const lower = await kit.scroll(seen, "up", 400)
+    const same = sameBubbles(bubblesOn(kit, lower), bubblesOn(kit, seen))
+    seen = lower
+    if (same) break
+  }
+  const shown = bubblesOn(kit, seen).filter((bubble) => bubble.direction === "in" && bubble.kind === "photo" && bubble.at)
+  // The newest photo on screen is the newest one waiting, and so on upwards.
+  const pairs = shown.reverse().slice(0, PHOTOS_A_READ).flatMap((bubble, index) => (waiting[index] ? [{ at: bubble.at!, messageId: waiting[index] }] : []))
+  for (const { at, messageId } of pairs) {
+    const photo = await kit.tapAt((at[0] + at[2]) / 2, (at[1] + at[3]) / 2, 1_400)
+    // Still in the chat: the tap opened nothing.
+    if (kit.has(photo, kit.app.words.messageInput)) continue
+    if (photo.shot) {
+      await keepChatPhoto(messageId, await keepPicture(ctx.phone.userId, photo.shot, "photo", ctx.db, ctx.now()), ctx.db)
+      opened += 1
+    }
+    await kit.back(700)
+  }
+  return opened
+}
+
+const bubblesOn = (kit: WalkKit, seen: Seen) => readBubbles(seen.screen, findNode(seen.screen, kit.app.words.messageInput), kit.app)
 
 /** Reads the profile open on the phone to its end, the way its app lays one out. */
 type ProfileReader = (ctx: WalkContext, kit: WalkKit, opened: Seen, theirName: string) => Promise<CardRecord>
@@ -209,54 +279,100 @@ export async function readMatchProfile(ctx: WalkContext, kit: WalkKit, input: Re
 }
 
 /**
- * Types one message into a conversation and taps Send. The message was
- * written down before this started, so it is never tried twice. Once Send is
+ * Types one message into a conversation and taps Send, or the few short ones
+ * of one answer, one after another. Before each it looks whether they wrote
+ * again. A message was written down before this started, so it is never tried twice. Once Send is
  * tapped the message is "unsure" until it shows in the chat; anything that
  * goes wrong after that tap leaves it unsure, for the next read of the chat
  * to settle, because it may well have gone.
  */
-export async function sendMessage(
-  ctx: WalkContext,
-  kit: WalkKit,
-  input: Record<string, unknown>
-): Promise<Record<string, unknown>> {
-  const match = await matchFor(ctx, input)
-  const messageId = typeof input.messageId === "string" ? input.messageId : ""
-  const [message] = await ctx.db.select().from(dateMessages).where(eq(dateMessages.id, messageId)).limit(1)
-  if (!message || message.matchId !== match.id) throw new WalkError("That message is gone.")
-  if (message.status !== "sending") throw new WalkError("That message is not waiting to be sent, so it was not sent again.")
+export async function sendMessage(ctx: WalkContext, kit: WalkKit, input: Record<string, unknown>, way: ChatWay = FROM_THE_LIST): Promise<Record<string, unknown>> {
+  const target = await way.find(ctx, input)
+  const { match, chat } = target
+  const ids = messageIdsOf(input)
+  const written = ids.length ? await ctx.db.select().from(dateMessages).where(and(inArray(dateMessages.id, ids), eq(dateMessages.matchId, match.id))) : []
+  const messages = ids.flatMap((id) => written.find((message) => message.id === id) ?? [])
+  if (!messages.length || messages.some((message) => message.chatId !== (chat?.id ?? null))) throw new WalkError("That message is gone.")
+  if (messages[0].status !== "sending") throw new WalkError("That message is not waiting to be sent, so it was not sent again.")
 
+  let sent = 0
   try {
-    const opened = await openConversation(kit, match)
-    const box = kit.need(opened, kit.app.words.messageInput, "the message box")
-    const typed = await kit.type(box, message.text)
-    const filled = typed.screen.nodes.find((node) => node.edit && node.text.trim() === message.text.trim())
-    if (!filled) throw new WalkError(`The words did not go into ${kit.app.appName}'s message box. Nothing was sent.`, typed.shot)
-    const button = kit.need(typed, kit.app.words.send, "the Send button")
-    // From the moment Send is tapped it may have gone, so it is never tried again.
-    await settleMessage(message.id, "unsure", "", ctx.db, ctx.now())
-    const after = await kit.tap(button, 1_500)
-    const bubbles = readBubbles(after.screen, findNode(after.screen, kit.app.words.messageInput), kit.app)
-    const lastOurs = [...bubbles].reverse().find((bubble) => bubble.direction === "out")
-    if (lastOurs?.text.trim() !== message.text.trim()) {
-      throw new WalkError(
-        "Send was tapped but the message did not show in the chat yet. The next read of this chat will say whether it went.",
-        after.shot
-      )
+    let seen = await way.open(ctx, kit, target)
+    for (const message of messages) {
+      if (message.status !== "sending") continue
+      // The short messages of one answer follow each other as a person's do.
+      if (sent) seen = await kit.read(betweenBursts(message.id))
+      const news = await lookForNews(ctx, kit, seen, target)
+      if (news && (news.fromThem || message.sentBy === "ai")) return await heldBack(ctx, target, messages.slice(messages.indexOf(message)), news, sent)
+      seen = await typeAndSend(ctx, kit, seen, message)
+      sent += 1
     }
-    await settleMessage(message.id, "sent", "", ctx.db, ctx.now())
-    await kit.back(700)
-    return { matchId: match.id, messageId: message.id, sent: true }
+    await kit.leaveChat()
+    return { matchId: match.id, messageId: messages[0].id, sent: true, ...(messages.length > 1 ? { messages: sent } : {}) }
   } catch (error) {
     // Before Send was tapped nothing went out: it is not sent, and may be tried again by hand. A
     // freeze before anything was typed leaves it waiting, for the walk's one restart to send it.
     if (error instanceof FrozenError && !kit.committed) throw error
-    const [now] = await ctx.db.select({ status: dateMessages.status }).from(dateMessages).where(eq(dateMessages.id, message.id)).limit(1)
-    if (now?.status === "sending") {
-      await settleMessage(message.id, "failed", error instanceof Error ? error.message : "It could not be sent.", ctx.db, ctx.now())
-    }
+    const waiting = await ctx.db.select({ id: dateMessages.id }).from(dateMessages).where(and(inArray(dateMessages.id, ids), eq(dateMessages.status, "sending")))
+    for (const { id } of waiting) await settleMessage(id, "failed", error instanceof Error ? error.message : "It could not be sent.", ctx.db, ctx.now())
     throw error
   }
+}
+
+/** The message a send walk is for, and after it the rest of a short burst. */
+export function messageIdsOf(input: Record<string, unknown>): string[] {
+  const rest = Array.isArray(input.then) ? input.then : []
+  return [input.messageId, ...rest].filter((id): id is string => typeof id === "string" && id !== "")
+}
+
+/** Between two short messages, 5 to 20 seconds (part 33 of "features/12"). Worked out from the message, so it varies and a test can say which. */
+function betweenBursts(messageId: string): number {
+  return 5_000 + (Number.parseInt(sha256Hex(messageId).slice(0, 8), 16) % 15_001)
+}
+
+/**
+ * Looks at the open chat for anything newer than what Date knew when the
+ * message was written (part 5 of "features/12"), and keeps it. Null when
+ * nothing is new.
+ */
+async function lookForNews(ctx: WalkContext, kit: WalkKit, seen: Seen, { match, chat }: ChatTarget): Promise<{ fromThem: boolean } | null> {
+  const chatId = chat?.id ?? null
+  const view = bubblesOn(kit, seen)
+  let added = await addToConversation(match.id, view, ctx.db, ctx.now(), chatId)
+  // What is on the screen does not follow on from what Date has, so more than a screenful is new.
+  if (!added) added = await saveConversation(match.id, await readWholeConversation(kit, seen, match.theirName), ctx.db, ctx.now(), chatId)
+  if (added.newFromThem) return { fromThem: true }
+  return added.wroteThemselves ? { fromThem: false } : null
+}
+
+/**
+ * They wrote again before the message was typed, so nothing is typed. The AI's
+ * message is taken away and the next pass drafts an answer to what they said
+ * now; the member's own is kept as not sent, for them to read theirs first.
+ */
+async function heldBack(ctx: WalkContext, { match }: ChatTarget, rest: Array<typeof dateMessages.$inferSelect>, news: { fromThem: boolean }, sent: number): Promise<Record<string, unknown>> {
+  const [mine, ai] = [rest.filter((message) => message.sentBy !== "ai"), rest.filter((message) => message.sentBy === "ai")]
+  await withdrawMessages(ai.map((message) => message.id), ctx.db)
+  for (const message of mine) await settleMessage(message.id, "failed", `${match.theirName} wrote again before this was typed. Read it first, then send yours if it still fits.`, ctx.db, ctx.now())
+  return { matchId: match.id, messageId: rest[0].id, sent: false, messages: sent, ...(news.fromThem ? { theyWroteAgain: true } : { youWroteYourself: true }) }
+}
+
+/** Types one message in the open chat, taps Send, and sees it in the chat. */
+async function typeAndSend(ctx: WalkContext, kit: WalkKit, opened: Seen, message: typeof dateMessages.$inferSelect): Promise<Seen> {
+  const box = kit.need(opened, kit.app.words.messageInput, "the message box")
+  const typed = await kit.type(box, message.text)
+  const filled = typed.screen.nodes.find((node) => node.edit && node.text.trim() === message.text.trim())
+  if (!filled) throw new WalkError(`The words did not go into ${kit.app.appName}'s message box. Nothing was sent.`, typed.shot)
+  const button = kit.need(typed, kit.app.words.send, "the Send button")
+  // From the moment Send is tapped it may have gone, so it is never tried again.
+  await settleMessage(message.id, "unsure", "", ctx.db, ctx.now())
+  const after = await kit.tap(button, 1_500)
+  const lastOurs = [...bubblesOn(kit, after)].reverse().find((bubble) => bubble.direction === "out")
+  if (!lastOurs || !(lastOurs.text.trim() === message.text.trim() || nearlySame(message.text, lastOurs.text))) {
+    throw new WalkError("Send was tapped but the message did not show in the chat yet. The next read of this chat will say whether it went.", after.shot)
+  }
+  await settleMessage(message.id, "sent", "", ctx.db, ctx.now())
+  return after
 }
 
 /** Unmatches one person through the app's own menu and its confirm. */
@@ -265,11 +381,7 @@ export async function unmatch(ctx: WalkContext, kit: WalkKit, input: Record<stri
   const opened = await openConversation(kit, match)
   const menu = await kit.tap(kit.need(opened, kit.app.words.chatMenu, "the conversation's menu"), 900)
   await confirmUnmatch(kit, menu, match.theirName)
-  const now = ctx.now()
-  await ctx.db
-    .update(dateMatches)
-    .set({ unmatchedAt: now, unmatchedBy: "member", draft: "", draftSendAt: null, draftForMessageId: null, draftChoices: [], updatedAt: now })
-    .where(eq(dateMatches.id, match.id))
+  await endDatingChat(match.id, "member", ctx.db, ctx.now())
   return { matchId: match.id, unmatched: true }
 }
 

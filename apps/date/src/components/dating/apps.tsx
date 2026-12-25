@@ -15,8 +15,8 @@ import { addDatingApp } from "@/lib/api/dating/apps"
 import { makePairCode } from "@/lib/api/dating/phone"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { datingErrorMessage } from "@/lib/dating/errors"
-import { leadAppCounts, type LeadView } from "@/lib/dating/leads"
-import { DATING_APP_WORDS, type DatingApp } from "@/lib/dating/options"
+import { leadAppCounts, type FoundInMessages, type LeadView } from "@/lib/dating/leads"
+import { appName, type DatingApp } from "@/lib/dating/options"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 import { keepFocusOnWhatOpened } from "./keep-focus"
@@ -45,19 +45,21 @@ const ALL = "all"
 type AppTabsProps = {
   data: DatingDashboard
   view: LeadView
+  /** What a search found in the messages, so a tab counts the rows it shows. */
+  found: FoundInMessages
   /** Undefined is All. */
   onPick: (app: DatingApp | undefined) => void
 }
 
 /** All, then one tab per app (Tyler, 23 Dec 2026: "the first tab still needs to be an "All" tab"). A tab narrows the one list and carries how many of its leads are the app's. */
-function AppTabList({ data, view, onPick }: AppTabsProps) {
-  const counts = leadAppCounts(data.leads, view)
+function AppTabList({ data, view, found, onPick }: AppTabsProps) {
+  const counts = leadAppCounts(data.leads, view, found)
   const tab = (value: DatingApp | typeof ALL, label: string) => ({ value, label, count: counts[value], ariaLabel: `${label}, ${counts[value]}` })
   return (
     <DashboardTabs
       value={view.app ?? ALL}
       onValueChange={(next) => onPick(next === ALL ? undefined : (next as DatingApp))}
-      tabs={[tab(ALL, "All"), ...data.apps.map((item) => tab(item.app, DATING_APP_WORDS[item.app].name))]}
+      tabs={[tab(ALL, "All"), ...data.apps.map((item) => tab(item.app, appName(item.app)))]}
     />
   )
 }
@@ -128,7 +130,7 @@ export function AppPicker({
               onPick(item.app)
             }}
           >
-            {DATING_APP_WORDS[item.app].name}
+            {appName(item.app)}
             {why ? <span className="ml-auto pl-6 text-muted-foreground">{why}</span> : null}
           </MenuAction>
         )
@@ -193,12 +195,12 @@ export function AddAppDialog({
       {(requestClose) => (
         <DialogContent variant="admin" className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{made ? `Pair a phone for ${DATING_APP_WORDS[made.app].name}` : "Add an app"}</DialogTitle>
+            <DialogTitle>{made ? `Pair a phone for ${appName(made.app)}` : "Add an app"}</DialogTitle>
             <DialogDescription>
               {made
-                ? `${DATING_APP_WORDS[made.app].name} is on your dashboard. Pair its phone now, or later from the Phone panel.`
+                ? `${appName(made.app)} is on your dashboard. Pair its phone now, or later from the Phone panel.`
                 : setUp.length
-                  ? `Its leads join your list. What you typed under You is used there too, and its Rules start as a copy of ${setUp.length === 1 ? `${DATING_APP_WORDS[setUp[0]].name}'s` : "those of the app you added first"}.`
+                  ? `Its leads join your list. What you typed under You is used there too, and its Rules start as a copy of ${setUp.length === 1 ? `${appName(setUp[0])}'s` : "those of the app you added first"}.`
                   : "Its leads come into your list once a phone is paired."}
             </DialogDescription>
           </DialogHeader>
@@ -221,7 +223,7 @@ export function AddAppDialog({
                     <SelectContent>
                       {choices.map((item) => (
                         <SelectItem key={item} value={item}>
-                          {DATING_APP_WORDS[item].name}
+                          {appName(item)}
                         </SelectItem>
                       ))}
                     </SelectContent>

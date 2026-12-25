@@ -62,8 +62,10 @@ import { Route as AuthenticatedChangelogWhatsNewRouteImport } from './routes/_au
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiDatingGoogleCalendarRouteImport } from './routes/api/dating/google-calendar'
 import { Route as ApiPhoneCheckInRouteImport } from './routes/api/phone/check-in'
+import { Route as ApiPhoneHeardRouteImport } from './routes/api/phone/heard'
 import { Route as ApiPhoneNextRouteImport } from './routes/api/phone/next'
 import { Route as ApiPhonePairRouteImport } from './routes/api/phone/pair'
+import { Route as ApiPhonePhotoRouteImport } from './routes/api/phone/photo'
 import { Route as ApiPhoneResultRouteImport } from './routes/api/phone/result'
 import { Route as ApiPhoneScreenRouteImport } from './routes/api/phone/screen'
 import { Route as ApiWebhooksResendRouteImport } from './routes/api/webhooks/resend'
@@ -364,6 +366,11 @@ const ApiPhoneCheckInRoute = ApiPhoneCheckInRouteImport.update({
   path: '/api/phone/check-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPhoneHeardRoute = ApiPhoneHeardRouteImport.update({
+  id: '/api/phone/heard',
+  path: '/api/phone/heard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPhoneNextRoute = ApiPhoneNextRouteImport.update({
   id: '/api/phone/next',
   path: '/api/phone/next',
@@ -372,6 +379,11 @@ const ApiPhoneNextRoute = ApiPhoneNextRouteImport.update({
 const ApiPhonePairRoute = ApiPhonePairRouteImport.update({
   id: '/api/phone/pair',
   path: '/api/phone/pair',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPhonePhotoRoute = ApiPhonePhotoRouteImport.update({
+  id: '/api/phone/photo',
+  path: '/api/phone/photo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPhoneResultRoute = ApiPhoneResultRouteImport.update({
@@ -521,8 +533,10 @@ export interface FileRoutesByFullPath {
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/dating/google-calendar': typeof ApiDatingGoogleCalendarRoute
   '/api/phone/check-in': typeof ApiPhoneCheckInRoute
+  '/api/phone/heard': typeof ApiPhoneHeardRoute
   '/api/phone/next': typeof ApiPhoneNextRoute
   '/api/phone/pair': typeof ApiPhonePairRoute
+  '/api/phone/photo': typeof ApiPhonePhotoRoute
   '/api/phone/result': typeof ApiPhoneResultRoute
   '/api/phone/screen': typeof ApiPhoneScreenRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
@@ -593,8 +607,10 @@ export interface FileRoutesByTo {
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/dating/google-calendar': typeof ApiDatingGoogleCalendarRoute
   '/api/phone/check-in': typeof ApiPhoneCheckInRoute
+  '/api/phone/heard': typeof ApiPhoneHeardRoute
   '/api/phone/next': typeof ApiPhoneNextRoute
   '/api/phone/pair': typeof ApiPhonePairRoute
+  '/api/phone/photo': typeof ApiPhonePhotoRoute
   '/api/phone/result': typeof ApiPhoneResultRoute
   '/api/phone/screen': typeof ApiPhoneScreenRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
@@ -668,8 +684,10 @@ export interface FileRoutesById {
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/dating/google-calendar': typeof ApiDatingGoogleCalendarRoute
   '/api/phone/check-in': typeof ApiPhoneCheckInRoute
+  '/api/phone/heard': typeof ApiPhoneHeardRoute
   '/api/phone/next': typeof ApiPhoneNextRoute
   '/api/phone/pair': typeof ApiPhonePairRoute
+  '/api/phone/photo': typeof ApiPhonePhotoRoute
   '/api/phone/result': typeof ApiPhoneResultRoute
   '/api/phone/screen': typeof ApiPhoneScreenRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
@@ -743,8 +761,10 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/dating/google-calendar'
     | '/api/phone/check-in'
+    | '/api/phone/heard'
     | '/api/phone/next'
     | '/api/phone/pair'
+    | '/api/phone/photo'
     | '/api/phone/result'
     | '/api/phone/screen'
     | '/api/webhooks/resend'
@@ -815,8 +835,10 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/dating/google-calendar'
     | '/api/phone/check-in'
+    | '/api/phone/heard'
     | '/api/phone/next'
     | '/api/phone/pair'
+    | '/api/phone/photo'
     | '/api/phone/result'
     | '/api/phone/screen'
     | '/api/webhooks/resend'
@@ -889,8 +911,10 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/dating/google-calendar'
     | '/api/phone/check-in'
+    | '/api/phone/heard'
     | '/api/phone/next'
     | '/api/phone/pair'
+    | '/api/phone/photo'
     | '/api/phone/result'
     | '/api/phone/screen'
     | '/api/webhooks/resend'
@@ -935,8 +959,10 @@ export interface RootRouteChildren {
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
   ApiDatingGoogleCalendarRoute: typeof ApiDatingGoogleCalendarRoute
   ApiPhoneCheckInRoute: typeof ApiPhoneCheckInRoute
+  ApiPhoneHeardRoute: typeof ApiPhoneHeardRoute
   ApiPhoneNextRoute: typeof ApiPhoneNextRoute
   ApiPhonePairRoute: typeof ApiPhonePairRoute
+  ApiPhonePhotoRoute: typeof ApiPhonePhotoRoute
   ApiPhoneResultRoute: typeof ApiPhoneResultRoute
   ApiPhoneScreenRoute: typeof ApiPhoneScreenRoute
   ApiWebhooksResendRoute: typeof ApiWebhooksResendRoute
@@ -1324,6 +1350,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPhoneCheckInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/phone/heard': {
+      id: '/api/phone/heard'
+      path: '/api/phone/heard'
+      fullPath: '/api/phone/heard'
+      preLoaderRoute: typeof ApiPhoneHeardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/phone/next': {
       id: '/api/phone/next'
       path: '/api/phone/next'
@@ -1336,6 +1369,13 @@ declare module '@tanstack/react-router' {
       path: '/api/phone/pair'
       fullPath: '/api/phone/pair'
       preLoaderRoute: typeof ApiPhonePairRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/phone/photo': {
+      id: '/api/phone/photo'
+      path: '/api/phone/photo'
+      fullPath: '/api/phone/photo'
+      preLoaderRoute: typeof ApiPhonePhotoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/phone/result': {
@@ -1597,8 +1637,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
   ApiDatingGoogleCalendarRoute: ApiDatingGoogleCalendarRoute,
   ApiPhoneCheckInRoute: ApiPhoneCheckInRoute,
+  ApiPhoneHeardRoute: ApiPhoneHeardRoute,
   ApiPhoneNextRoute: ApiPhoneNextRoute,
   ApiPhonePairRoute: ApiPhonePairRoute,
+  ApiPhonePhotoRoute: ApiPhonePhotoRoute,
   ApiPhoneResultRoute: ApiPhoneResultRoute,
   ApiPhoneScreenRoute: ApiPhoneScreenRoute,
   ApiWebhooksResendRoute: ApiWebhooksResendRoute,

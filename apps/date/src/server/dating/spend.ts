@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, like, or, sql } from "drizzle-orm"
 
-import { DATING_APPS, pausedRefusal, type DatingApp } from "@/lib/dating/options"
+import { CHAT_APPS, DATING_APPS, isChatApp, pausedRefusal, type AnyApp } from "@/lib/dating/options"
 import { aiUsageMonthStart } from "@/server/ai/usage"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { customShellAiUsageEvents } from "@/server/schema"
@@ -8,6 +8,7 @@ import { dateMatches } from "@/server/tinder/schema"
 
 import { everythingPaused, pauseOn, type DatingMember } from "./members"
 import { datingCallDollars, isDatingModel } from "./model"
+import { dateAccounts } from "./schema"
 
 /**
  * What Date's AI has cost the member this month, on every app together,
@@ -30,7 +31,7 @@ export type SpendOwner = DatingMember & { accountId: string }
 export const DATING_FEATURE_PREFIX = "dating-"
 
 /** This month's spend in dollars: all of it, and each app's part, in the apps' own order. An app that spent nothing is left out. */
-export type MonthSpend = { dollars: number; byApp: Array<{ app: DatingApp; dollars: number }> }
+export type MonthSpend = { dollars: number; byApp: Array<{ app: AnyApp; dollars: number }> }
 
 function toTenthOfCent(dollars: number): number {
   return Math.round(dollars * 10_000) / 10_000
@@ -67,7 +68,7 @@ export async function monthSpend(member: DatingMember, db: CustomShellDb = defau
   }
   return {
     dollars: toTenthOfCent(dollars),
-    byApp: DATING_APPS.flatMap((name) => (byApp.get(name) ? [{ app: name, dollars: toTenthOfCent(byApp.get(name) as number) }] : [])),
+    byApp: [...DATING_APPS, ...CHAT_APPS].flatMap((name) => (byApp.get(name) ? [{ app: name, dollars: toTenthOfCent(byApp.get(name) as number) }] : [])),
   }
 }
 
@@ -101,9 +102,15 @@ export async function memberSpendStopped(member: DatingMember, capDollars: numbe
  * What a match and a date cost this month: this month's AI spend divided by
  * the matches made this month and the dates agreed this month. A count of
  * none gives no figure rather than dividing by zero. The month is the meter's
- * own, which starts on the 1st in UTC. Sample chats are not counted.
+ * own, which starts on the 1st in UTC. Sample chats are not counted, and a lead
+ * added by hand is no match, though their date is a date.
  */
 export type MatchCost = { dollars: number; matches: number; dates: number; perMatch: number | null; perDate: number | null }
+
+/** Whether this lead matched on a dating app, rather than being added by hand (part 18 of "features/12"). One whose dating app was deleted keeps the app they came from. */
+export function matchedOnApp(lead: { fromApp: AnyApp | null; app: AnyApp }): boolean {
+  return lead.fromApp !== null || !isChatApp(lead.app)
+}
 
 /** Dollars over a count, to the cent, or null for a count of none. */
 export function dollarsEach(dollars: number, count: number): number | null {
@@ -115,10 +122,11 @@ export async function monthMatchCost(dollars: number, accountIds: string[], db: 
   if (!accountIds.length) return { dollars, matches: 0, dates: 0, perMatch: null, perDate: null }
   const monthStart = new Date(`${aiUsageMonthStart(now)}T00:00:00Z`)
   const rows = await db
-    .select({ matchedAt: dateMatches.matchedAt, acceptedAt: dateMatches.dateAcceptedAt })
+    .select({ matchedAt: dateMatches.matchedAt, acceptedAt: dateMatches.dateAcceptedAt, fromApp: dateMatches.fromApp, app: dateAccounts.app })
     .from(dateMatches)
+    .innerJoin(dateAccounts, eq(dateAccounts.id, dateMatches.accountId))
     .where(and(inArray(dateMatches.accountId, accountIds), eq(dateMatches.sample, false), or(gte(dateMatches.matchedAt, monthStart), gte(dateMatches.dateAcceptedAt, monthStart))))
-  const matches = rows.filter((row) => row.matchedAt >= monthStart).length
+  const matches = rows.filter((row) => matchedOnApp(row) && row.matchedAt >= monthStart).length
   const dates = rows.filter((row) => row.acceptedAt !== null && row.acceptedAt >= monthStart).length
   return { dollars, matches, dates, perMatch: dollarsEach(dollars, matches), perDate: dollarsEach(dollars, dates) }
 }

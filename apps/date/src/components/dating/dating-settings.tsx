@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CalendarPlusIcon, CalendarX2Icon, Loader2Icon, XIcon } from "lucide-react"
+import { CalendarPlusIcon, CalendarX2Icon, Loader2Icon, MessageCircleIcon, PlusIcon, XIcon } from "lucide-react"
 
 import { useReportedSaveStatus } from "@/components/settings/use-reported-save-status"
 import { PickGroup, PickMenuRow, PickRow, RowButton } from "@/components/shared/notes/pick-rows"
@@ -14,13 +14,13 @@ import { LoadingRow } from "@/components/ui/loading-row"
 import { NumberField } from "@/components/ui/number-field"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { disconnectGoogleCalendar, dropLearned, loadGoogleCalendar, loadLearnedMessages, type CalendarConnection, type LearnedMessage } from "@/lib/api/dating/chats"
-import { loadDatingSettings, saveDatingRulesNow, saveDatingYouNow, saveSpendCapNow, type DatingSettingsRead } from "@/lib/api/dating/settings"
+import type { DatingDashboard } from "@/lib/api/dating/dashboard"
+import { loadDatingSettings, saveDatingRulesNow, saveDatingYouNow, saveMovingNow, saveSpendCapNow, type DatingSettingsRead } from "@/lib/api/dating/settings"
 import { datingErrorMessage } from "@/lib/dating/errors"
-import { DATING_APP_WORDS, FACEBOOK_PACE, type DatingApp } from "@/lib/dating/options"
+import { appName, FACEBOOK_PACE, isChatApp, type AnyApp, type ChatApp, type DatingApp } from "@/lib/dating/options"
 import { hourWords } from "@/lib/dating/phone-clock"
 import {
   DATING_STYLES,
@@ -29,26 +29,30 @@ import {
   datingYouProblem,
   hourWindowsOverlap,
   knownPeopleText,
+  MAX_BUSY_TIMES,
   MAX_EXAMPLES,
   MAX_NEVER_WORDS,
   MAX_USUAL_PLACES,
   parseKnownPeople,
   parseLines,
-  REPLY_PACE_WORDS,
-  REPLY_PACES,
   swipeWindows,
   swipeWindowWords,
   WEEK_FROM_MONDAY,
   WEEKDAY_WORDS,
+  type BusyTime,
+  type DatingMemberSettings,
   type DatingRules,
   type DatingStyle,
   type DatingYou,
   type KnownPerson,
-  type ReplyPace,
 } from "@/lib/dating/settings"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+
+import { ChatAppsTab } from "./chat-apps-tab"
+import { GroupNote, HOURS, MessageLimitRows, ReplyRows, shortWords, SwitchRow } from "./settings-rows"
+import { TryVoiceDialog } from "./try-voice-dialog"
 
 /**
  * The Dating settings, as tabs of the left page's ⋮ (task
@@ -68,13 +72,14 @@ import { cn } from "@/lib/utils"
 /** Typing waits this long after the last key, the same as the shell's own Settings. */
 const SAVE_DELAY_MS = 700
 
-const HOURS = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: hourWords(hour) }))
+/** What the Rules tab shows under the cap: a dating app's own, or the chat apps'. A chat app's name opens it at that app. */
+export type RulesTab = AnyApp | "chat-apps"
 
-/** What is saved by itself: You, the cap, or one app's Rules. */
-type Part = "you" | "cap" | DatingApp
+/** What is saved by itself: You, the cap, the chat apps' order with Move at score, or one app's Rules. */
+type Part = "you" | "cap" | "moving" | AnyApp
 
 function partProblem(part: Part, values: DatingSettingsRead): string | null {
-  if (part === "cap") return null
+  if (part === "cap" || part === "moving") return null
   if (part === "you") return datingYouProblem(values.you)
   const rules = values.rules[part]
   return rules ? datingRulesProblem(rules) : null
@@ -83,6 +88,7 @@ function partProblem(part: Part, values: DatingSettingsRead): string | null {
 async function savePart(part: Part, values: DatingSettingsRead): Promise<unknown> {
   if (part === "you") return saveDatingYouNow(values.you)
   if (part === "cap") return saveSpendCapNow(values.you.spendCapDollars)
+  if (part === "moving") return saveMovingNow({ chatAppOrder: values.you.chatAppOrder, moveAtScore: values.you.moveAtScore })
   const rules = values.rules[part]
   return rules ? saveDatingRulesNow(part, rules) : undefined
 }
@@ -176,7 +182,10 @@ export function useDatingSettings() {
     setCap: (spendCapDollars: number) => {
       if (latest.current) change("cap", { ...latest.current, you: { ...latest.current.you, spendCapDollars } }, "soon")
     },
-    setRules: (app: DatingApp, patch: Partial<DatingRules>, at: "now" | "soon" = "soon") => {
+    setMoving: (patch: Partial<Pick<DatingMemberSettings, "chatAppOrder" | "moveAtScore">>, at: "now" | "soon" = "soon") => {
+      if (latest.current) change("moving", { ...latest.current, you: { ...latest.current.you, ...patch } }, at)
+    },
+    setRules: (app: AnyApp, patch: Partial<DatingRules>, at: "now" | "soon" = "soon") => {
       const rules = latest.current?.rules[app]
       if (latest.current && rules) change(app, { ...latest.current, rules: { ...latest.current.rules, [app]: { ...rules, ...patch } } }, at)
     },
@@ -199,35 +208,13 @@ function Waiting({ error, onRetry }: { error: string | null; onRetry: () => void
   return error ? <ErrorRow message={error} onRetry={onRetry} /> : <LoadingRow label="Reading your Dating settings" />
 }
 
-/** A switch as a row of a grouped list: its name on the left, muted, the switch on the right. */
-function SwitchRow({ id, label, checked, onCheckedChange }: { id: string; label: string; checked: boolean; onCheckedChange: (on: boolean) => void }) {
-  return (
-    <div className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm">
-      <Label htmlFor={id} className="min-w-0 flex-1 font-normal text-muted-foreground">
-        {label}
-      </Label>
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
-    </div>
-  )
-}
-
-/** A short line under a group's list, for what a field needs said. */
-function GroupNote({ children }: { children: React.ReactNode }) {
-  return <p className="px-0.5 text-xs text-muted-foreground">{children}</p>
-}
-
-/** The first words of a typed value, or None. */
-function shortWords(text: string): { value: string; empty: boolean } {
-  const trimmed = text.trim()
-  return trimmed ? { value: trimmed, empty: false } : { value: "None", empty: true }
-}
-
 /**
  * The You tab: what the AI is told about the member, the voice it writes in,
  * and who they are looking for. Typed once, for every app.
  */
 export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
   const { error, read, setYou, commit } = store
+  const [trying, setTrying] = React.useState(false)
   useReadOnOpen(read)
   const values = store.values?.you
   if (!values) return <Waiting error={error} onRetry={read} />
@@ -292,8 +279,22 @@ export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
             onCommit={commit}
           />
         </PickRow>
+        <SwitchRow
+          id="date-look-at-photos"
+          label="The AI looks at photos they send"
+          checked={values.lookAtPhotos}
+          onCheckedChange={(on) => setYou({ lookAtPhotos: on }, "now")}
+        />
+        <RowButton label="Try your voice" value={<MessageCircleIcon className="size-4" aria-hidden />} open={trying} onClick={() => setTrying(true)} />
       </PickGroup>
-      <PickGroup title="Dates" after={<GroupNote>Once they said yes to a date, the AI offers two of these evenings and a place. That draft always waits for your Send, and only you set the time.</GroupNote>}>
+      <TryVoiceDialog open={trying} onClose={() => setTrying(false)} />
+      <PickGroup title="Busy hours" after={<GroupNote>Inside these hours an automatic reply waits twice as long as it would have.</GroupNote>}>
+        <BusyTimesRows times={values.busyTimes} onChange={(busyTimes) => setYou({ busyTimes }, "now")} />
+      </PickGroup>
+      <PickGroup
+        title="Dates"
+        after={<GroupNote>Once they said yes to a date, the AI offers two of these evenings and one of your places. That draft always waits for your Send, and only you set the time.</GroupNote>}
+      >
         <PickRow label="Free evenings" value={eveningWords(values.freeEvenings)} empty={!values.freeEvenings.length}>
           <fieldset className="grid gap-3">
             <legend className="mb-3 text-sm font-medium">Evenings you are free</legend>
@@ -313,11 +314,22 @@ export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
           <LinesField
             id="date-usual-places"
             label="Usual places"
-            hint={`One a line, ${MAX_USUAL_PLACES} at most. The AI offers the first, and all of them are there to pick when you set a date's time.`}
-            placeholder="Bar Lucca, Ossington"
+            hint={`One a line, ${MAX_USUAL_PLACES} at most: the name, a comma, then a few words about it. The AI picks the one that suits what they told you, and all of them are there to pick when you set a date's time.`}
+            placeholder="Bar Lucca, wine, quiet"
             lines={values.usualPlaces}
             limits={{ max: MAX_USUAL_PLACES, longest: 120, what: "places" }}
             onChange={(usualPlaces) => setYou({ usualPlaces })}
+            onCommit={commit}
+          />
+        </PickRow>
+        <PickRow label="Dates a week" value={values.datesPerWeek === null ? "No limit" : String(values.datesPerWeek)} empty={values.datesPerWeek === null}>
+          <LimitField
+            id="date-dates-week"
+            label="Dates a week"
+            hint="With this many dates set in the next 7 days, the AI suggests no new one. A yes already given goes on."
+            max={14}
+            value={values.datesPerWeek}
+            onChange={(datesPerWeek) => setYou({ datesPerWeek })}
             onCommit={commit}
           />
         </PickRow>
@@ -375,25 +387,31 @@ export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
 }
 
 /**
- * The Rules tab: the one monthly AI cap, then each app's own Rules, picked by
- * its name at the top of them. With one app there is nothing to pick.
+ * The Rules tab: the one monthly AI cap, then each dating app's own Rules,
+ * picked by its name at the top of them, with Chat apps beside them (Part 9
+ * of "features/12").
  */
 export function DatingRulesTab({
   store,
-  apps,
-  app,
-  onApp,
+  data,
+  tab,
+  onTab,
+  onChanged,
 }: {
   store: DatingSettingsStore
-  /** The apps set up. */
-  apps: DatingApp[]
-  /** The app whose Rules show. */
-  app: DatingApp | undefined
-  onApp: (app: DatingApp) => void
+  data: DatingDashboard
+  /** What shows under the cap. */
+  tab: RulesTab
+  onTab: (tab: RulesTab) => void
+  /** A chat app was set up or tested, so the dashboard reads again. */
+  onChanged: () => void
 }) {
   const { values, error, read, setCap, commit } = store
   useReadOnOpen(read)
   if (!values) return <Waiting error={error} onRetry={read} />
+  const apps = data.apps.map((item) => item.app)
+  const chatApps = tab === "chat-apps" || isChatApp(tab)
+  const app: DatingApp | undefined = chatApps ? undefined : apps.find((item) => item === tab)
   const rules = app ? values.rules[app] : undefined
   return (
     <div className="grid gap-3 p-3">
@@ -407,23 +425,21 @@ export function DatingRulesTab({
           <NumberField id="date-spend-cap" label="Monthly cap, in dollars" value={values.you.spendCapDollars} min={0} max={1_000} onChange={setCap} onCommit={commit} />
         </PickRow>
       </PickGroup>
-      {app && apps.length > 1 ? (
-        <Tabs value={app} onValueChange={(next) => onApp(next as DatingApp)}>
-          <TabsList aria-label="Whose Rules">
-            {apps.map((item) => (
-              <TabsTrigger key={item} value={item}>
-                {DATING_APP_WORDS[item].name}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      ) : null}
+      <Tabs value={chatApps ? "chat-apps" : tab} onValueChange={(next) => onTab(next as RulesTab)}>
+        <TabsList aria-label="Whose Rules">
+          {apps.map((item) => (
+            <TabsTrigger key={item} value={item}>
+              {appName(item)}
+            </TabsTrigger>
+          ))}
+          <TabsTrigger value="chat-apps">Chat apps</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {chatApps ? <ChatAppsTab data={data} store={store} open={isChatApp(tab) ? tab : null} onOpen={(next: ChatApp | null) => onTab(next ?? "chat-apps")} onChanged={onChanged} /> : null}
       {app && rules ? (
         // Keyed by the app, so an open box of one app's never holds the other's number.
         <AppRules key={app} app={app} values={rules} set={(patch, at) => store.setRules(app, patch, at)} commit={commit} />
-      ) : apps.length ? null : (
-        <p className="text-sm text-muted-foreground">Each app you add gets Rules of its own here.</p>
-      )}
+      ) : null}
     </div>
   )
 }
@@ -528,24 +544,11 @@ function AppRules({
               ? values.replyPace === "theirs"
                 ? `The AI sends its replies without waiting for you, about as long after theirs as they take to answer you, and always ${values.replyDelayMin} to ${values.replyDelayMax} minutes after. A new chat gets a random wait between the two.`
                 : `The AI sends its replies without waiting for you, ${values.replyDelayMin} to ${values.replyDelayMax} minutes after theirs.`
-              : "You click Send from phone on each reply."}
+              : "You click Send on each reply."}
           </GroupNote>
         }
       >
-        <SwitchRow id="date-automate" label="The AI sends replies by itself" checked={values.automate} onCheckedChange={(on) => set({ automate: on }, "now")} />
-        <PickRow label="Reply after" value={`${values.replyDelayMin} to ${values.replyDelayMax} min`}>
-          <div className="grid grid-cols-2 gap-3">
-            <NumberField id="date-delay-min" label="Soonest, in minutes" value={values.replyDelayMin} min={0} max={1_440} onChange={(value) => set({ replyDelayMin: value })} onCommit={commit} />
-            <NumberField id="date-delay-max" label="Latest, in minutes" value={values.replyDelayMax} min={0} max={1_440} onChange={(value) => set({ replyDelayMax: value })} onCommit={commit} />
-          </div>
-        </PickRow>
-        <PickMenuRow
-          label="Reply pace"
-          value={REPLY_PACE_WORDS[values.replyPace]}
-          options={REPLY_PACES.map((pace) => ({ value: pace, label: REPLY_PACE_WORDS[pace] }))}
-          selected={values.replyPace}
-          onPick={(pace) => set({ replyPace: pace as ReplyPace }, "now")}
-        />
+        <ReplyRows id="date" values={values} set={set} commit={commit} />
         <PickRow label="Suggest a date after" value={messagesEach(values.dateAfter)}>
           <NumberField
             id="date-date-after"
@@ -608,33 +611,17 @@ function AppRules({
           />
         </PickRow>
         <PickRow label="Likes a day" value={values.likesPerDay === null ? "No limit" : String(values.likesPerDay)} empty={values.likesPerDay === null}>
-          <LikesPerDayField value={values.likesPerDay} onChange={(likesPerDay) => set({ likesPerDay })} onCommit={commit} />
-        </PickRow>
-        <PickRow label="Messages an hour" value={String(values.messagesPerHour)}>
-          <NumberField
-            id="date-messages-hour"
-            label="Messages an hour"
-            value={values.messagesPerHour}
-            min={1}
-            max={100}
-            onChange={(value) => set({ messagesPerHour: value })}
+          <LimitField
+            id="date-likes-day"
+            label="Likes a day"
+            hint="Likes and Super Likes since midnight on the phone's own clock. At this number the AI stops swiping until midnight. Your own Like on a card still goes through."
+            max={2_000}
+            value={values.likesPerDay}
+            onChange={(likesPerDay) => set({ likesPerDay })}
             onCommit={commit}
           />
         </PickRow>
-        <PickMenuRow
-          label="Quiet from"
-          value={hourWords(values.quietStart)}
-          options={HOURS}
-          selected={String(values.quietStart)}
-          onPick={(hour) => set({ quietStart: Number(hour) }, "now")}
-        />
-        <PickMenuRow
-          label="Quiet until"
-          value={hourWords(values.quietEnd)}
-          options={HOURS}
-          selected={String(values.quietEnd)}
-          onPick={(hour) => set({ quietEnd: Number(hour) }, "now")}
-        />
+        <MessageLimitRows id="date" values={values} set={set} commit={commit} />
       </PickGroup>
     </>
   )
@@ -732,6 +719,13 @@ function messagesEach(count: number): string {
   return `${count} ${count === 1 ? "message" : "messages"} each`
 }
 
+/** "Monday to Friday", "Every day", or the days by name. */
+function dayRangeWords(days: readonly number[]): string {
+  if (days.length === 7) return "Every day"
+  if (days.length === 5 && !days.includes(0) && !days.includes(6)) return "Monday to Friday"
+  return eveningWords(days)
+}
+
 /** "Thu, Sat", from Monday on. */
 function eveningWords(evenings: readonly number[]): string {
   if (evenings.length === 7) return "Every evening"
@@ -742,26 +736,42 @@ function eveningWords(evenings: readonly number[]): string {
   )
 }
 
-/** Likes a day: a number, or left empty for no limit, which it starts as (Tyler, 24 Dec 2026: "No limit until I set one"). */
-function LikesPerDayField({ value, onChange, onCommit }: { value: number | null; onChange: (value: number | null) => void; onCommit: () => void }) {
+/** Likes a day and Dates a week: a number, or left empty for no limit, which both start as (Tyler, 24 Dec 2026: "No limit until I set one"). */
+function LimitField({
+  id,
+  label,
+  hint,
+  max,
+  value,
+  onChange,
+  onCommit,
+}: {
+  id: string
+  label: string
+  hint: string
+  max: number
+  value: number | null
+  onChange: (value: number | null) => void
+  onCommit: () => void
+}) {
   const [text, setText] = React.useState(value === null ? "" : String(value))
   const read = (typed: string): number | null | undefined => {
     if (!typed.trim()) return null
     const count = Number(typed)
-    return Number.isInteger(count) && count >= 1 && count <= 2_000 ? count : undefined
+    return Number.isInteger(count) && count >= 1 && count <= max ? count : undefined
   }
   const wrong = read(text) === undefined
   return (
     <div className="grid gap-2">
-      <FieldLabel htmlFor="date-likes-day" hint="Likes and Super Likes since midnight on the phone's own clock. At this number the AI stops swiping until midnight. Your own Like on a card still goes through.">
-        Likes a day
+      <FieldLabel htmlFor={id} hint={hint}>
+        {label}
       </FieldLabel>
       <Input
-        id="date-likes-day"
+        id={id}
         type="number"
         inputMode="numeric"
         min={1}
-        max={2_000}
+        max={max}
         value={text}
         placeholder="No limit"
         aria-invalid={wrong || undefined}
@@ -771,7 +781,7 @@ function LikesPerDayField({ value, onChange, onCommit }: { value: number | null;
           if (next !== undefined) onChange(next)
         }}
         onBlur={() => {
-          if (wrong) showErrorToast("Enter a whole number from 1 to 2000 for Likes a day, or leave it empty for no limit. The last valid value is still in use.")
+          if (wrong) showErrorToast(`Enter a whole number from 1 to ${max} for ${label}, or leave it empty for no limit. The last valid value is still in use.`)
           else onCommit()
         }}
       />
@@ -831,7 +841,7 @@ function LearnedFromRow() {
                   <span className="grid min-w-0 flex-1 gap-0.5 text-sm">
                     <span className="break-words whitespace-pre-line">{message.text}</span>
                     <span className="text-xs text-muted-foreground">
-                      To {message.theirName} on {DATING_APP_WORDS[message.app].name}
+                      To {message.theirName} on {appName(message.app)}
                     </span>
                   </span>
                   <Button type="button" variant="ghost" size="icon-sm" aria-label={`Drop "${message.text}"`} disabled={dropping !== null} onClick={() => void drop(message.id)}>
@@ -846,6 +856,61 @@ function LearnedFromRow() {
         <p className="text-sm text-muted-foreground">Messages you type yourself, or change before you send, show here.</p>
       )}
     </PickRow>
+  )
+}
+
+/** Busy hours under You (part 27 of "features/12"): a row for each, its days and hours in the box it opens, and Add under them. */
+function BusyTimesRows({ times, onChange }: { times: BusyTime[]; onChange: (times: BusyTime[]) => void }) {
+  const change = (index: number, patch: Partial<BusyTime>) => onChange(times.map((time, at) => (at === index ? { ...time, ...patch } : time)))
+  return (
+    <>
+      {times.map((time, index) => (
+        <PickRow key={index} label={dayRangeWords(time.days)} value={`${hourWords(time.start)} to ${hourWords(time.end)}`}>
+          <fieldset className="grid gap-3">
+            <legend className="mb-3 text-sm font-medium">Days</legend>
+            {WEEK_FROM_MONDAY.map((day) => (
+              <Label key={day} htmlFor={`date-busy-${index}-${day}`} className="font-normal">
+                <Checkbox
+                  id={`date-busy-${index}-${day}`}
+                  checked={time.days.includes(day)}
+                  onCheckedChange={(on) => {
+                    const days = WEEK_FROM_MONDAY.filter((item) => (item === day ? on === true : time.days.includes(item)))
+                    // The last day stays: Remove these hours is how a time goes.
+                    if (days.length) change(index, { days })
+                  }}
+                />
+                {WEEKDAY_WORDS[day]}
+              </Label>
+            ))}
+          </fieldset>
+          <div className="grid grid-cols-2 gap-3">
+            {(["start", "end"] as const).map((side) => (
+              <div key={side} className="grid gap-2">
+                <Label htmlFor={`date-busy-${index}-${side}`}>{side === "start" ? "From" : "Until"}</Label>
+                <Select value={String(time[side])} onValueChange={(hour) => change(index, { [side]: Number(hour) })}>
+                  <SelectTrigger id={`date-busy-${index}-${side}`} className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {HOURS.filter((hour) => hour.value !== String(time[side === "start" ? "end" : "start"])).map((hour) => (
+                      <SelectItem key={hour.value} value={hour.value}>
+                        {hour.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ))}
+          </div>
+          <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => onChange(times.filter((_, at) => at !== index))}>
+            Remove these hours
+          </Button>
+        </PickRow>
+      ))}
+      {times.length < MAX_BUSY_TIMES ? (
+        <RowButton label="Add busy hours" value={<PlusIcon className="size-4" aria-hidden />} open={false} onClick={() => onChange([...times, { days: [1, 2, 3, 4, 5], start: 9, end: 17 }])} />
+      ) : null}
+    </>
   )
 }
 

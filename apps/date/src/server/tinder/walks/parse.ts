@@ -199,7 +199,7 @@ export function promptsOf(sections: ProfileSection[]): ProfilePrompt[] {
 }
 
 /** A message on screen. A photo, voice note and the like has words saying what it is, such as "Sent a photo". */
-export type Bubble = { direction: "in" | "out"; text: string; kind?: MessageKind }
+export type Bubble = { direction: "in" | "out"; text: string; kind?: MessageKind; /** Where it is on the screen it was read from. */ at?: Bounds }
 
 /**
  * A message that is not words, told by its spoken label (part 17 of
@@ -233,13 +233,32 @@ export function readBubbles(screen: ScreenRead, input: ScreenNode | null, app: A
     const text = node.text.trim()
     if (!text) {
       const media = node.desc.trim() && node.bounds[2] - node.bounds[0] >= screen.screenWidth * MEDIA_MIN_WIDTH ? MEDIA_LABELS.find((label) => label.pattern.test(node.desc)) : undefined
-      if (media) bubbles.push({ direction, text: MESSAGE_KIND_WORDS[media.kind], kind: media.kind })
+      if (media) bubbles.push({ direction, text: MESSAGE_KIND_WORDS[media.kind], kind: media.kind, at: node.bounds })
       continue
     }
     if (app.chatChromeLines.some((pattern) => pattern.test(text)) || skip(text)) continue
-    bubbles.push({ direction, text })
+    bubbles.push({ direction, text, at: node.bounds })
   }
   return bubbles
+}
+
+/** Under a message of ours, an app says one of these about it. */
+const DELIVERY_LINE = /^(seen|read|delivered|received|sent|pending|đã xem|đã nhận|đã gửi)\b/i
+
+/**
+ * What the app says about our newest message once they read it, such as "Seen
+ * 9:16 PM", or empty (part 58 of "features/12"). Only while our message is the
+ * newest: the lowest such line on the screen is that message's own.
+ */
+export function seenWords(screen: ScreenRead, input: ScreenNode | null, app: AppScreens): string {
+  if (!app.seenLine) return ""
+  const bottom = input ? input.bounds[1] : screen.screenHeight
+  const said = screen.nodes
+    .filter((node) => isVisible(node, screen) && node.bounds[3] <= bottom && node.bounds[1] > screen.screenHeight * 0.1)
+    .map((node) => ({ words: node.text.trim() || node.desc.trim(), foot: node.bounds[3] }))
+  const lowest = said.filter(({ words }) => DELIVERY_LINE.test(words) && words.length <= 40).sort((a, b) => b.foot - a.foot)[0]
+  const newest = readBubbles(screen, input, app).at(-1)
+  return lowest && newest?.direction === "out" && lowest.foot >= (newest.at?.[1] ?? 0) && app.seenLine.test(lowest.words) ? lowest.words.replace(/^(read|đã xem)/i, "Seen").slice(0, 60) : ""
 }
 
 function sameBubble(a: Bubble, b: Bubble): boolean {

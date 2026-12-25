@@ -1,9 +1,13 @@
+import { sql } from "drizzle-orm"
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar, type AnyPgColumn } from "drizzle-orm/pg-core"
 
 import type {
+  AnyApp,
   CardFlag,
   CardSource,
+  ChatApp,
   DateOutcome,
+  DatingApp,
   DraftKind,
   MatchFlag,
   OpenerStyle,
@@ -28,7 +32,9 @@ import { customShellUsers, customShellWorkspaces } from "@/server/schema"
  * app's account (`accountId`, `drizzle/0108_date_profiles.sql`), and goes with it.
  * Facebook Dating's additions (task "facebook/01") are `drizzle/0115` to
  * `drizzle/0122`, and what task "features/10" added `drizzle/0155` to
- * `drizzle/0168`, named beside each field, as is `drizzle/0170` of "features/11". Stored fields are never renamed.
+ * `drizzle/0168`, named beside each field, as is `drizzle/0170` of "features/11".
+ * A lead's chats outside the dating app are `drizzle/0171` on (task
+ * "features/12"). Stored fields are never renamed.
  */
 
 /** One section of a profile as Tinder lays it out, such as "About me" or "Interests". */
@@ -44,6 +50,12 @@ export type ProfileHandles = { instagram?: string; spotifyArtists?: string[]; an
  */
 export type MatchFact = { id: string; text: string; edited: boolean; deleted?: boolean }
 
+/** A joke the two share (part 36 of "features/12"). `usedAt` is when a message of ours last brought it back, so the same one is not used twice in a week. */
+export type SharedJoke = { id: string; text: string; edited: boolean; deleted?: boolean; usedAt?: string }
+
+/** Something they said is coming up, with its day, such as an interview on "2099-01-06" (part 38). `asked` once the AI asked how it went. */
+export type ComingUp = { id: string; what: string; day: string; asked?: boolean }
+
 /** The last draft that went, with its other choices, for Undo. `newestId` is the chat's newest message when it went, null in a chat with none. */
 export type DraftBefore = {
   draft: string
@@ -54,6 +66,10 @@ export type DraftBefore = {
   namesDay: boolean
   madeAt: string | null
   forMessageId: string | null
+  /** The chat it answered. Not there in one kept before leads had more than one. */
+  chatId?: string | null
+  english?: string
+  why?: string
   newestId: string | null
 }
 
@@ -160,6 +176,8 @@ export const dateProfiles = pgTable(
     seenOnAccountId: varchar("seen_on_account_id", { length: 36 }),
     seenOnProfileId: varchar("seen_on_profile_id", { length: 36 }).references((): AnyPgColumn => dateProfiles.id, { onDelete: "set null" }),
     seenOnOutcome: varchar("seen_on_outcome", { length: 10 }).$type<SeenOutcome>(),
+    /** The dating app the card came from, once that app was deleted here and its chat went on in a chat app (0171). */
+    fromApp: varchar("from_app", { length: 10 }).$type<DatingApp>(),
     /** The member said the AI's swipe on this card was the wrong call (0168). The swipe on the app stays as it was. */
     wrongCallAt: timestamp("wrong_call_at", { withTimezone: true }),
     /** Later: the lead waits on nobody until this moment (0163). */
@@ -322,6 +340,52 @@ export const dateMatches = pgTable(
     /** The phone reported them to Facebook as a scam and unmatched (0122, part 20). */
     reportedAt: timestamp("reported_at", { withTimezone: true }),
     sample: boolean("sample").notNull().default(false),
+    /** The chat the draft answers, one of the lead's in a chat app. Null is the dating app's own (0171). */
+    draftChatId: varchar("draft_chat_id", { length: 36 }).references((): AnyPgColumn => dateChats.id),
+    /** The dating app the lead came from, once that app was deleted here. The lead is its chat app's account's since (0171). */
+    fromApp: varchar("from_app", { length: 10 }).$type<DatingApp>(),
+    /**
+     * Everything below came with chats outside the dating app (0172). The AI
+     * suggested the move once; or they wanted it before a yes, with the line
+     * that says so; or the member chose Stay on Tinder.
+     */
+    moveSuggestedAt: timestamp("move_suggested_at", { withTimezone: true }),
+    wantsMoveAt: timestamp("wants_move_at", { withTimezone: true }),
+    wantsMoveLine: text("wants_move_line").notNull().default(""),
+    stayHereAt: timestamp("stay_here_at", { withTimezone: true }),
+    /** Their username in each app that goes by one, as they wrote it. Their number is `theirNumber`. */
+    theirUsernames: jsonb("their_usernames").$type<Partial<Record<ChatApp, string>>>().notNull().default({}),
+    /** The member answered on their own phone, so the AI writes nothing in the dating app's chat until then. A chat app's own is on its chat. */
+    aiQuietUntil: timestamp("ai_quiet_until", { withTimezone: true }),
+    /** Their time zone, from where they said they live, and the member's own pick over it. */
+    zoneSaid: varchar("zone_said", { length: 64 }).notNull().default(""),
+    zonePicked: varchar("zone_picked", { length: 64 }).notNull().default(""),
+    /** The draft in English when it is in another language, and why the AI wrote it. */
+    draftEnglish: text("draft_english").notNull().default(""),
+    draftWhy: varchar("draft_why", { length: 300 }).notNull().default(""),
+    jokes: jsonb("jokes").$type<SharedJoke[]>().notNull().default([]),
+    comingUp: jsonb("coming_up").$type<ComingUp[]>().notNull().default([]),
+    /** What a long chat's older messages said, and how many of them it covers. */
+    chatSummary: text("chat_summary").notNull().default(""),
+    summaryCovers: integer("summary_covers").notNull().default(0),
+    /** They suggested meeting, or can't make the day agreed, with the line that says so. */
+    askedOutAt: timestamp("asked_out_at", { withTimezone: true }),
+    askedOutLine: text("asked_out_line").notNull().default(""),
+    otherDayAt: timestamp("other_day_at", { withTimezone: true }),
+    otherDayLine: text("other_day_line").notNull().default(""),
+    /** When the AI last started a message nobody asked for. There is one at most between two of theirs. */
+    unaskedAt: timestamp("unasked_at", { withTimezone: true }),
+    /** The date's day the one warm note before it was written for, and what was written after a date that went well. */
+    warmDay: varchar("warm_day", { length: 10 }).notNull().default(""),
+    afterDateAt: timestamp("after_date_at", { withTimezone: true }),
+    secondDateAt: timestamp("second_date_at", { withTimezone: true }),
+    /** The date's map link as the member checked it, three questions to ask in person, and what the member noted after it. */
+    dateMap: text("date_map").notNull().default(""),
+    briefQuestions: jsonb("brief_questions").$type<string[]>().notNull().default([]),
+    dateNote: text("date_note").notNull().default(""),
+    /** Catch me up's three lines, and the newest message when they were written. */
+    catchUp: jsonb("catch_up").$type<string[]>().notNull().default([]),
+    catchUpFor: varchar("catch_up_for", { length: 36 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -331,7 +395,69 @@ export const dateMatches = pgTable(
   ]
 )
 
-/** One message in a match's conversation, theirs or ours, in the order Tinder shows them. */
+/**
+ * A lead's chat in one chat app, such as WhatsApp (task "features/12", part
+ * 1). The dating app's own chat has no row: its messages have no chat, and its
+ * unread and reading are on the match. A place in the conversation, what is
+ * unread, and what the notes were read through are each one chat's own; the
+ * draft, the facts, the date and the star are the lead's.
+ */
+export const dateChats = pgTable(
+  "date_chats",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    matchId: varchar("match_id", { length: 36 })
+      .notNull()
+      .references((): AnyPgColumn => dateMatches.id, { onDelete: "cascade" }),
+    /** The chat app's own row, for its phone, its Rules and its stop. */
+    accountId: varchar("account_id", { length: 36 })
+      .notNull()
+      .references(() => dateAccounts.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    app: varchar("app", { length: 10 }).$type<ChatApp>().notNull(),
+    /** Their number with its country, such as "+14165550134", or their username. */
+    address: varchar("address", { length: 80 }).notNull(),
+    /** What the phone saved them as, such as "Noor (Tinder)", or empty while no contact was made. */
+    contactName: varchar("contact_name", { length: 160 }).notNull().default(""),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    /** The member went back to the dating app. A message from them here after it opens the chat again. */
+    leftAt: timestamp("left_at", { withTimezone: true }),
+    lastReadAt: timestamp("last_read_at", { withTimezone: true }),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
+    /** They wrote, and the phone has not read it yet. */
+    needsRead: boolean("needs_read").notNull().default(false),
+    unreadCount: integer("unread_count").notNull().default(0),
+    messagesFromThem: integer("messages_from_them").notNull().default(0),
+    messagesFromUs: integer("messages_from_us").notNull().default(0),
+    notesReadThrough: integer("notes_read_through").notNull().default(0),
+    yesAfter: integer("yes_after").notNull().default(0),
+    /** When the phone saved them as a contact (0172, with the rest below). */
+    contactSavedAt: timestamp("contact_saved_at", { withTimezone: true }),
+    /** When their number was first looked up here, and when it turned out not to be on the app. */
+    lookedUpAt: timestamp("looked_up_at", { withTimezone: true }),
+    unreachableAt: timestamp("unreachable_at", { withTimezone: true }),
+    /** Their name and picture as this app shows them, for the check after the move. */
+    shownName: varchar("shown_name", { length: 160 }).notNull().default(""),
+    shownPhotoId: varchar("shown_photo_id", { length: 36 }),
+    /** That picture is the same one as a photo of their card (`looksSame`). Null while there is nothing to hold it against. */
+    shownPhotoSame: boolean("shown_photo_same"),
+    blockedAt: timestamp("blocked_at", { withTimezone: true }),
+    /** The member answered on their own phone, so the AI writes nothing here until then. */
+    aiQuietUntil: timestamp("ai_quiet_until", { withTimezone: true }),
+    /** Our first message sits under Requests until they accept it (Instagram). */
+    waitsForAccept: boolean("waits_for_accept").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("ux_date_chats_match_app").on(table.matchId, table.app), index("ix_date_chats_account").on(table.accountId, table.lastMessageAt.desc())]
+)
+
+/** One message in a lead's conversation, theirs or ours, in the order its app shows them. */
 export const dateMessages = pgTable(
   "date_messages",
   {
@@ -342,6 +468,8 @@ export const dateMessages = pgTable(
     matchId: varchar("match_id", { length: 36 })
       .notNull()
       .references(() => dateMatches.id, { onDelete: "cascade" }),
+    /** Its chat in a chat app. Null is the dating app's own (0171). Read through `inChat` in `store.ts`. */
+    chatId: varchar("chat_id", { length: 36 }).references(() => dateChats.id, { onDelete: "cascade" }),
     direction: varchar("direction", { length: 3 }).$type<"in" | "out">().notNull(),
     sentBy: varchar("sent_by", { length: 10 }).$type<MessageSender>().notNull(),
     /** A photo, voice note, sticker, video or GIF is kept as what it was, with words saying so in `text` (0121, part 17). */
@@ -357,16 +485,84 @@ export const dateMessages = pgTable(
     namesDay: boolean("names_day").notNull().default(false),
     /** The member's × on Learned from: never an example of their voice (0159). */
     voiceDropped: boolean("voice_dropped").notNull().default(false),
-    /** Its place in the conversation; larger is later. */
+    /** Its place in its own chat; larger is later. Two chats of one lead are put together by time, never by this. */
     position: integer("position").notNull(),
     /** The AI's draft as it stood when the member pressed Send. Equal to `text` means sent unchanged. */
     draftText: text("draft_text"),
     /** An opener's kind, carried from the draft it was sent from. */
     openerStyle: varchar("opener_style", { length: 20 }).$type<OpenerStyle>(),
     sentAt: timestamp("sent_at", { withTimezone: true }),
+    /** A message with the status "later" goes to the phone at this time; `heldAt` once they wrote first, so it waits for the member (0172, with the rest below). */
+    sendAt: timestamp("send_at", { withTimezone: true }),
+    heldAt: timestamp("held_at", { withTimezone: true }),
+    /** Messages sent together: one Send drafts, or the short messages of one answer. */
+    batchId: varchar("batch_id", { length: 36 }),
+    /** The draft it was sent from, for the ten seconds with Undo. Gone once it goes. */
+    undo: jsonb("undo").$type<DraftBefore>(),
+    /** The message in English when it is in another language, and what "What did they mean?" said. */
+    english: text("english").notNull().default(""),
+    meaning: text("meaning").notNull().default(""),
+    /** The photo in it: theirs, opened by the phone, or one the member sends. */
+    photoId: varchar("photo_id", { length: 36 }),
+    takenBackAt: timestamp("taken_back_at", { withTimezone: true }),
+    /** Our reaction to a message of theirs. */
+    reaction: varchar("reaction", { length: 16 }).notNull().default(""),
+    /** "Seen 9:16 PM", as the app said it under our message. */
+    seenWords: varchar("seen_words", { length: 60 }).notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("ix_date_messages_match").on(table.matchId, table.position)]
+  (table) => [index("ix_date_messages_match").on(table.matchId, table.position), index("ix_date_messages_chat").on(table.chatId, table.position).where(sql`${table.chatId} is not null`)]
+)
+
+/**
+ * An unknown sender in a chat app who may be a lead (part 14 of
+ * "features/12"). Kept only while a lead was given that app's number and has
+ * not written. Not a lead deletes the name and the words; the scrambled mark
+ * stays, so that sender is never asked about again.
+ */
+export const dateStrangers = pgTable(
+  "date_strangers",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    accountId: varchar("account_id", { length: 36 })
+      .notNull()
+      .references(() => dateAccounts.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    senderMark: varchar("sender_mark", { length: 64 }).notNull(),
+    sender: varchar("sender", { length: 160 }).notNull().default(""),
+    words: text("words").notNull().default(""),
+    notALeadAt: timestamp("not_a_lead_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("ux_date_strangers_sender").on(table.accountId, table.senderMark), index("ix_date_strangers_member").on(table.userId, table.workspaceId)]
+)
+
+/**
+ * Somebody the member had Date forget (part 61 of "features/12"): their name
+ * scrambled with the server's key and their picture's fingerprint, so the next
+ * read of the app's chat list does not bring them back. Nothing here is readable.
+ */
+export const dateForgotten = pgTable(
+  "date_forgotten",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    app: varchar("app", { length: 10 }).$type<AnyApp>().notNull(),
+    nameMark: varchar("name_mark", { length: 64 }).notNull(),
+    pictureMark: varchar("picture_mark", { length: 16 }).notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("ix_date_forgotten_member").on(table.userId, table.workspaceId, table.nameMark)]
 )
 
 /** The member's own profile on the app as last read, and the AI's suggestions for it. One per app. */

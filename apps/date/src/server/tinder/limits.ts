@@ -1,12 +1,12 @@
-import { and, desc, eq, gt, gte, inArray, isNotNull, sql } from "drizzle-orm"
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 
-import { FACEBOOK_PACE, type DatingApp, type WalkKind } from "@/lib/dating/options"
+import { FACEBOOK_PACE, type AnyApp, type WalkKind } from "@/lib/dating/options"
 import { hourWords } from "@/lib/dating/phone-clock"
 import { inHourWindow, type DatingSettings } from "@/lib/dating/settings"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { sha256Hex } from "@/server/phone/signing"
 
-import { dateMatches, dateMessages, dateProfiles } from "./schema"
+import { dateChats, dateMatches, dateMessages, dateProfiles } from "./schema"
 
 /**
  * The limits that keep the account looking like one person with a phone.
@@ -25,7 +25,7 @@ import { dateMatches, dateMessages, dateProfiles } from "./schema"
  */
 
 /** Whose limits these are: the app's account, the app, and its phone's clock. */
-export type LimitOwner = { accountId: string; app: DatingApp; timeZone: string }
+export type LimitOwner = { accountId: string; app: AnyApp; timeZone: string }
 
 /** The walks that swipe a card, and so count against the swipe limits. */
 export const SWIPE_WALKS: readonly WalkKind[] = ["like", "super-like", "pass"]
@@ -34,12 +34,12 @@ export const SWIPE_WALKS: readonly WalkKind[] = ["like", "super-like", "pass"]
 export const SWIPE_GAP_MS = { min: 4_000, max: 9_000 } as const
 
 /** The gap between swipes on this app. */
-function swipeGap(app: DatingApp): { min: number; max: number } {
+function swipeGap(app: AnyApp): { min: number; max: number } {
   return app === "facebook" ? FACEBOOK_PACE.gapMs : SWIPE_GAP_MS
 }
 
 /** The swipes allowed a day and an hour on this app: its Rules, never over Facebook's pace on Facebook. */
-export function swipeLimits(app: DatingApp, settings: Pick<DatingSettings, "swipesPerDay" | "swipesPerHour">): { perDay: number; perHour: number } {
+export function swipeLimits(app: AnyApp, settings: Pick<DatingSettings, "swipesPerDay" | "swipesPerHour">): { perDay: number; perHour: number } {
   if (app !== "facebook") return { perDay: settings.swipesPerDay, perHour: settings.swipesPerHour }
   return { perDay: Math.min(settings.swipesPerDay, FACEBOOK_PACE.swipesPerDay), perHour: Math.min(settings.swipesPerHour, FACEBOOK_PACE.swipesPerHour) }
 }
@@ -143,7 +143,7 @@ function quietEndsAt(settings: Pick<DatingSettings, "quietEnd">, timeZone: strin
  * Facebook. Worked out from the swipe itself, so asking twice gives the same
  * answer and the gap still varies from swipe to swipe.
  */
-export function swipeGapAfter(profileId: string, app: DatingApp): number {
+export function swipeGapAfter(profileId: string, app: AnyApp): number {
   const gap = swipeGap(app)
   const draw = Number.parseInt(sha256Hex(profileId).slice(0, 8), 16) / 0xffffffff
   return Math.round(gap.min + draw * (gap.max - gap.min))
@@ -179,7 +179,8 @@ export async function recentSwipes(
  * Messages of ours that went, or are going, from this app in the last hour,
  * and the oldest of them. A message written down already (`written`) has its
  * place in the hour, so for that one only those before it count: it never
- * stands in its own way, and neither do the others of one Send drafts.
+ * stands in its own way, and neither do the others of one Send drafts. What
+ * went in a chat app counts there, and never against the lead's dating app.
  */
 export async function recentMessages(
   accountId: string,
@@ -192,9 +193,10 @@ export async function recentMessages(
     .select({ id: dateMessages.id, at: dateMessages.createdAt })
     .from(dateMessages)
     .innerJoin(dateMatches, eq(dateMatches.id, dateMessages.matchId))
+    .leftJoin(dateChats, eq(dateChats.id, dateMessages.chatId))
     .where(
       and(
-        eq(dateMatches.accountId, accountId),
+        or(and(isNull(dateMessages.chatId), eq(dateMatches.accountId, accountId)), eq(dateChats.accountId, accountId)),
         eq(dateMatches.sample, false),
         eq(dateMessages.direction, "out"),
         inArray(dateMessages.status, ["sending", "sent", "unsure"]),
@@ -267,7 +269,7 @@ export async function walkRefusal(
       }
     }
   }
-  if (kind === "send-message") {
+  if (kind === "send-message" || kind === "send-photo") {
     const messages = await recentMessages(owner.accountId, db, now, written)
     if (messages.lastHour >= settings.messagesPerHour && messages.oldest) {
       const until = new Date(messages.oldest.getTime() + HOUR_MS)

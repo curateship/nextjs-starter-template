@@ -37,7 +37,14 @@ export function needsWords(lead: LeadListItem): { words: string; urgent: boolean
   if (lead.waiting === "draft") return { words: "Review draft", urgent: false }
   if (lead.waiting === "flag") return { words: "Reply yourself", urgent: true }
   if (lead.waiting === "question") return { words: "Answer the AI", urgent: true }
+  if (lead.waiting === "stranger") return { words: `Is it ${lead.name}?`, urgent: true }
   if (lead.waiting === "after") return { words: "How did it go?", urgent: true }
+  if (lead.waiting === "held") return { words: "Send it anyway?", urgent: true }
+  if (lead.waiting === "move") return { words: "Wants to move", urgent: true }
+  if (lead.waiting === "other-day") return { words: "Wants another day", urgent: true }
+  if (lead.waiting === "asked-out") return { words: "They asked you out", urgent: true }
+  if (lead.waiting === "unreachable") return { words: "Can't reach them", urgent: true }
+  if (lead.waiting === "ask-move") return { words: "Move them over?", urgent: false }
   if (lead.waiting === "time") return { words: "Set the time", urgent: true }
   // Met on another app and matched or chatted there: Like or Pass is the member's (part 15 of "facebook/01").
   if (lead.waiting === "decide") return { words: "Your call", urgent: true }

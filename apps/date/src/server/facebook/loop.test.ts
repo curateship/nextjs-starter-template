@@ -123,7 +123,7 @@ describe("Facebook Dating in the loop", () => {
   }
 
   async function row(account: DatingAccount) {
-    return (await db.select().from(dateAccounts).where(eq(dateAccounts.id, account.id)))[0]
+    return (await db.select().from(dateAccounts).where(eq(dateAccounts.id, account.id)))[0] as DatingAccount
   }
 
   async function fresh(account: DatingAccount) {

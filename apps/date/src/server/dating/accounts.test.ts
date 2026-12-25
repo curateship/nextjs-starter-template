@@ -22,7 +22,7 @@ import { DEFAULT_DATING_RULES, DEFAULT_DATING_YOU } from "@/lib/dating/settings"
 import { datePhones, datePictures } from "@/server/phone/schema"
 import { insertAccount, saveTestSettings } from "@/server/tinder/fixtures/accounts"
 import { checkWalkAllowed } from "@/server/tinder/jobs"
-import { dateMatches, dateMessages, dateProfiles, dateSamePeople, dateWalks } from "@/server/tinder/schema"
+import { dateMatches, dateMessages, dateOwnProfiles, dateProfiles, dateSamePeople, dateWalks } from "@/server/tinder/schema"
 import { customShellAiUsageEvents } from "@/server/schema"
 
 import { accountCounts, addApp, deleteApp, listAccounts, ownApp, setAppPaused, setEverythingPaused, type DatingAccount } from "./accounts"
@@ -272,7 +272,7 @@ describe("the member's apps", () => {
     tinder = await insertAccount(db, { ...member, phoneId })
     facebook = await insertAccount(db, { ...member, name: "Facebook", app: "facebook" })
     // Made in the same instant the order of the two would be a coin toss; Facebook Dating is the later one.
-    ;[facebook] = await db.update(dateAccounts).set({ createdAt: new Date(tinder.createdAt.getTime() + 1_000) }).where(eq(dateAccounts.id, facebook.id)).returning()
+    ;[facebook] = (await db.update(dateAccounts).set({ createdAt: new Date(tinder.createdAt.getTime() + 1_000) }).where(eq(dateAccounts.id, facebook.id)).returning()) as DatingAccount[]
   })
 
   afterEach(async () => {
@@ -421,7 +421,7 @@ describe("the member's apps", () => {
     })
 
     it("refuses swiping hours that overlap the other app's on the same phone, naming it", async () => {
-      ;[facebook] = await db.update(dateAccounts).set({ phoneId }).where(eq(dateAccounts.id, facebook.id)).returning()
+      ;[facebook] = (await db.update(dateAccounts).set({ phoneId }).where(eq(dateAccounts.id, facebook.id)).returning()) as DatingAccount[]
       await saveDatingRules(tinder, { ...DEFAULT_DATING_RULES, scheduleStart: 19, scheduleEnd: 22 }, db, T0)
       await expect(saveDatingRules(facebook, { ...DEFAULT_DATING_RULES, scheduleStart: 21, scheduleEnd: 23 }, db, T0)).rejects.toThrow(
         "Tinder swipes on this phone from 7:00 PM to 10:00 PM. Pick hours that don't overlap it."
@@ -431,7 +431,7 @@ describe("the member's apps", () => {
       await saveDatingRules(facebook, { ...DEFAULT_DATING_RULES, scheduleStart: 22, scheduleEnd: 23 }, db, T0)
       expect((await readDatingRules(facebook.id, db)).scheduleStart).toBe(22)
       // An app on another phone is never in the way.
-      ;[facebook] = await db.update(dateAccounts).set({ phoneId: null }).where(eq(dateAccounts.id, facebook.id)).returning()
+      ;[facebook] = (await db.update(dateAccounts).set({ phoneId: null }).where(eq(dateAccounts.id, facebook.id)).returning()) as DatingAccount[]
       await saveDatingRules(facebook, { ...DEFAULT_DATING_RULES, scheduleStart: 19, scheduleEnd: 22 }, db, T0)
     })
   })
@@ -447,6 +447,9 @@ describe("the member's apps", () => {
       for (const account of [tinder, facebook]) expect(await aiSpendStopped(spendOwner(account), 20, db, T0)).toMatch(/^Spend cap reached, \$20 this month across your apps\./)
       expect(await memberSpendStopped(member, 20, db, T0)).toMatch(/^Spend cap reached/)
       expect((await loadDashboard(member, db, T0)).spend).toMatchObject({ dollars: 21, capDollars: 20 })
+      // The leads who moved cost AI too, and every app's part adds up to the total.
+      await spend(member, "whatsapp", 2)
+      expect(await monthSpend(member, db, T0)).toEqual({ dollars: 23, byApp: [{ app: "tinder", dollars: 12 }, { app: "facebook", dollars: 9 }, { app: "whatsapp", dollars: 2 }] })
     })
 
     it("counts a question about every app in the total, and never another member's or another site's spend", async () => {
@@ -577,13 +580,15 @@ describe("the member's apps", () => {
       await card(tinder, { name: "Ruth" })
       const match = await chat(tinder, { profileId: null })
       await db.insert(dateMessages).values({ id: uuid(), userId: member.userId, matchId: match, direction: "in", sentBy: "them", text: "Hi", hash: "h", position: 1 })
+      // A photo sent in a chat goes with the app too.
+      await db.insert(dateMessages).values({ id: uuid(), userId: member.userId, matchId: match, direction: "in", sentBy: "them", kind: "photo", text: "Sent a photo", hash: "p", position: 2, photoId: await picture("c".repeat(64)) })
       await saveTestSettings(tinder, { aboutMe: "I bake.", spendCapDollars: 33 }, db, T0)
       await card(facebook, { photoIds: [shared] })
       await chat(facebook)
       await db.insert(dateGoogleCalendars).values({ ...member, email: "me@example.com", refreshTokenEncrypted: "secret" })
       await db.insert(schema.customShellSavedViews).values({ id: uuid(), userId: member.userId, screen: `dating:${member.workspaceId}`, name: "Waiting", filters: { app: "tinder" }, createdAt: T0, updatedAt: T0 })
 
-      expect(await accountCounts(tinder.id, db)).toEqual({ leads: 3, chats: 1 })
+      expect(await accountCounts(tinder.id, db)).toEqual({ leads: 3, chats: 1, staying: 0 })
       await deleteApp(tinder, db, T0)
 
       expect(await db.select().from(dateAccounts)).toMatchObject([{ id: facebook.id }])
@@ -600,10 +605,15 @@ describe("the member's apps", () => {
       await expect(fresh(tinder)).rejects.toThrow("Tinder is not set up any more.")
     })
 
-    it("keeps the phone while the other app still runs on it", async () => {
+    it("keeps the phone while the other app still runs on it, and a photo of the member's own that is on both profiles", async () => {
       await db.update(dateAccounts).set({ phoneId }).where(eq(dateAccounts.id, facebook.id))
+      const [onBoth, onTinder] = [uuid(), uuid()]
+      await db.insert(datePictures).values([onBoth, onTinder].map((id) => ({ id, userId: member.userId, kind: "photo" as const, sha256: id })))
+      const profile = (accountId: string, photoIds: string[]) => ({ accountId, phoneId, userId: member.userId, workspaceId: member.workspaceId, photoIds })
+      await db.insert(dateOwnProfiles).values([profile(tinder.id, [onBoth, onTinder]), profile(facebook.id, [onBoth])])
       await deleteApp(tinder, db, T0)
       expect((await db.select().from(datePhones)).map((phone) => phone.id)).toEqual([phoneId])
+      expect((await db.select().from(datePictures)).map((row) => row.id)).toEqual([onBoth])
     })
   })
 })

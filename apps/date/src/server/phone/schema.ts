@@ -1,6 +1,6 @@
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
 
-import type { PhoneActionKind, PhoneActionStatus } from "@/lib/dating/options"
+import type { ChatApp, PhoneActionKind, PhoneActionStatus, PhoneSkill } from "@/lib/dating/options"
 import { customShellUsers, customShellWorkspaces } from "@/server/schema"
 
 /**
@@ -55,6 +55,10 @@ export const datePhones = pgTable(
     /** The versions whose buttons a check last found. A phone reporting another version is checked again before it swipes. */
     tinderVersionChecked: varchar("tinder_version_checked", { length: 60 }).notNull().default(""),
     facebookVersionChecked: varchar("facebook_version_checked", { length: 60 }).notNull().default(""),
+    /** The chat apps on the phone and their versions, the app its texts are in, and what its Date app knows how to do (0172). */
+    chatAppVersions: jsonb("chat_app_versions").$type<Partial<Record<ChatApp, string>>>().notNull().default({}),
+    smsPackage: varchar("sms_package", { length: 120 }).notNull().default(""),
+    can: jsonb("can").$type<PhoneSkill[]>().notNull().default([]),
     /** The "Date is in control" switch in the dashboard's Phone panel. Off, the phone is handed nothing. */
     inControl: boolean("in_control").notNull().default(true),
     /** The same switch on the phone itself, as it last reported. */

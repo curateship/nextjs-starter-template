@@ -3,7 +3,7 @@ import { and, desc, eq, ne } from "drizzle-orm"
 import type { WalkKind } from "@/lib/dating/options"
 import { findNode } from "@/server/tinder/screen"
 import { dateMatches, dateWalks } from "@/server/tinder/schema"
-import { NO_DRAFT } from "@/server/tinder/store"
+import { endDatingChat } from "@/server/tinder/store"
 import { confirmUnmatch, matchFor, openConversation, readConversation, readMatches, readMatchProfile, sendMessage, unmatch } from "@/server/tinder/walks/chat"
 import { backToTabs, labelChecker } from "@/server/tinder/walks/check"
 import { StopScreenError, WalkError, type WalkContext, type WalkKit, type WalkRunner } from "@/server/tinder/walks/kit"
@@ -85,10 +85,7 @@ async function reportScam(ctx: WalkContext, kit: WalkKit, input: Record<string, 
     seen = await kit.tap(kit.need(again, FACEBOOK_WORDS.chatMenu, "the conversation's menu"), 900)
   }
   await confirmUnmatch(kit, seen, match.theirName)
-  await ctx.db
-    .update(dateMatches)
-    .set({ ...NO_DRAFT, unmatchedAt: now, unmatchedBy: "member", updatedAt: now })
-    .where(eq(dateMatches.id, match.id))
+  await endDatingChat(match.id, "member", ctx.db, now)
   return { matchId: match.id, reported: true, unmatched: true }
 }
 

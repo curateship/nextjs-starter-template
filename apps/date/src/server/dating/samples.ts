@@ -1,14 +1,15 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 
-import { DATING_APPS, type CardFlag, type CardSource, type DatingApp, type MatchFlag, type MessageKind } from "@/lib/dating/options"
+import { appName, CHAT_APP_WORDS, DATING_APPS, type CardFlag, type CardSource, type DatingApp, type MatchFlag, type MessageKind } from "@/lib/dating/options"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { datePictures } from "@/server/phone/schema"
 import { sha256Hex } from "@/server/phone/signing"
-import { dateMatches, dateMessages, dateProfiles } from "@/server/tinder/schema"
+import { dateChats, dateMatches, dateMessages, dateProfiles, dateStrangers } from "@/server/tinder/schema"
 
 import { messageHash } from "@/server/tinder/store"
 
+import { listChatAccounts, type ChatAccount } from "./accounts"
 import { memberIsOwner } from "./members"
 import { dateAccounts } from "./schema"
 
@@ -21,6 +22,10 @@ import { dateAccounts } from "./schema"
  * marked as a sample: the AI never reads one and no button on one reaches a
  * phone. Their pictures are simple drawings in `public/sample/dating/`, not
  * photos of anybody.
+ *
+ * For the chat apps (task "features/12") Maya asks to go on in WhatsApp. With
+ * a chat app set up, Sofia's chat has moved there after her yes, and a new
+ * number wrote there that may be Noor's.
  *
  * Facebook Dating's samples have Facebook's extras (part 8 of "facebook/01"):
  * a like that came with a comment on Likes you, a card with mutual friends, a
@@ -91,6 +96,43 @@ type SampleChat = {
   ended?: string
   /** They said yes to the date: their line, number, and the time and place set, in days from now. */
   accepted?: { line: string; number: string; inDays: number | null; place: string; brief: string[] }
+  /** Their line asking to go on in a chat app. */
+  wantsMove?: string
+  /** With a chat app set up: the chat goes on there, in their number or username there. */
+  moved?: { number: string; username: string; messages: Array<["in" | "out", string]> }
+  /** With a chat app set up: a new number wrote there that may be theirs. */
+  wrote?: { sender: string; words: string }
+}
+
+/** Sofia's date once she moved: her yes and number on Tinder, then the first messages in the chat app. */
+function sofiaMoved(chat: SampleChat): SampleChat {
+  return {
+    ...chat,
+    messages: chat.messages.slice(0, 10),
+    moved: {
+      number: "+16475550182",
+      username: "sofia.plays",
+      messages: [
+        ["out", "Hi Sofia, it's me from Tinder. Gerald says hello"],
+        ["in", "Ha! Tell him he's grounded"],
+        ["out", "Board game cafe on Bloor, then?"],
+        ["in", "Yes! At 7? I'll bring my game face"],
+      ],
+    },
+  }
+}
+
+/** Noor once she was given the member's number, and somebody new wrote in the chat app. */
+function noorMoving(chat: SampleChat, app: string): SampleChat {
+  const { draft: _draft, ...rest } = chat
+  return {
+    ...rest,
+    messages: [...chat.messages, ["out", "We should fix that properly. Drink after a climb sometime?"], ["in", "Yes, let's! Next week?"], ["out", `Next week it is. I'm easier to catch on ${app}, +1 416 555 0100`]],
+    proposed: true,
+    accepted: { line: "Yes, let's! Next week?", number: "", inDays: null, place: "", brief: [] },
+    unread: 0,
+    wrote: { sender: "~Noor", words: "Found you! It's Noor, the one who fell off the V3" },
+  }
 }
 
 const CHATS: SampleChat[] = [
@@ -100,7 +142,10 @@ const CHATS: SampleChat[] = [
       ["out", "A croissant split is a big commitment. Almond or plain?"],
       ["in", "Almond, obviously. Plain is for cowards"],
       ["out", "Bold. Where's the best one in the city?"],
+      ["in", "Long answer. Are you on WhatsApp? I'm hardly ever on here"],
     ],
+    wantsMove: "Long answer. Are you on WhatsApp? I'm hardly ever on here",
+    unread: 1,
   },
   {
     name: "Ines",
@@ -139,7 +184,7 @@ const CHATS: SampleChat[] = [
       ["out", "I'm the one falling off the purple route"],
       ["in", "I've definitely watched you fall then"],
     ],
-    draft: "We should fix that properly. Drink after a climb sometime? I'm on 416 555 0100 if that's easier",
+    draft: "We should fix that properly. Drink after a climb sometime?",
     proposed: false,
     facts: ["Climbs at Basecamp, sometimes the Junction", "Fell off a V3 onto a missing crash pad"],
     unread: 1,
@@ -163,7 +208,7 @@ const CHATS: SampleChat[] = [
       ["in", "Gerald has let me down twice this week but I believe in him"],
       ["out", "Board game rec while Gerald rises?"],
       ["in", "Cascadia, every time. I'll teach you, I'm very patient and only slightly competitive"],
-      ["out", "Deal. Coffee and a game sometime? I'm on 416 555 0100"],
+      ["out", "Deal. Coffee and a game sometime?"],
       ["in", "Yes! I'd love that. I'm 647 555 0182, text me and we'll pick a day"],
       ["out", "Texting you now"],
       ["in", "Got it! Thursday works for me, there's a board game cafe on Bloor I love"],
@@ -319,7 +364,10 @@ export async function addSamples(account: SampleOwner, db: CustomShellDb = defau
   await removeSamples(account, db)
   const { userId, workspaceId } = account
   const met = account.app === "facebook" ? await tinderSamples(account, db) : new Map<string, { id: string; accountId: string }>()
-  const { cards, chats } = account.app === "facebook" ? facebookSamples(met.size > 0) : { cards: CARDS, chats: CHATS }
+  const samples = account.app === "facebook" ? facebookSamples(met.size > 0) : { cards: CARDS, chats: CHATS }
+  const [chatAccount] = await listChatAccounts(account, db)
+  const { cards } = samples
+  const chats = chatAccount ? samples.chats.map((chat) => (chat.name === "Sofia" ? sofiaMoved(chat) : chat.name === "Noor" && chat.draft ? noorMoving(chat, appName(chatAccount.app)) : chat)) : samples.chats
 
   const pictureIds = new Map<string, string>()
   for (let drawing = 0; drawing < DRAWN.length; drawing += 1) {
@@ -425,6 +473,8 @@ export async function addSamples(account: SampleOwner, db: CustomShellDb = defau
       dateAcceptedAt: accepted ? lastAt : null,
       dateAcceptedLine: accepted?.line ?? "",
       theirNumber: accepted?.number ?? "",
+      wantsMoveAt: chat.wantsMove ? lastAt : null,
+      wantsMoveLine: chat.wantsMove ?? "",
       dateAt,
       datePlace: dateAt ? (accepted?.place ?? "") : "",
       briefLines: accepted?.brief ?? [],
@@ -451,7 +501,58 @@ export async function addSamples(account: SampleOwner, db: CustomShellDb = defau
         createdAt: at,
       })
     }
+    if (chatAccount) await addInChatApp(chatAccount, matchId, chat, db, now)
   }
+}
+
+/** Marks a sample's new number, with whose it may be. A real one's mark is scrambled, so the two never meet. */
+export const SAMPLE_SENDER = "sample:"
+
+/** What a sample has in the chat app: a chat that moved there, or a new number that may be theirs. */
+async function addInChatApp(account: ChatAccount, matchId: string, sample: SampleChat, db: CustomShellDb, now: Date): Promise<void> {
+  const { id: accountId, userId, workspaceId, app } = account
+  const { moved, wrote } = sample
+  if (wrote) await db.insert(dateStrangers).values({ id: uuid(), accountId, userId, workspaceId, senderMark: `${SAMPLE_SENDER}${matchId}`, ...wrote, createdAt: now })
+  if (!moved) return
+  const id = uuid()
+  const at = (index: number) => new Date(now.getTime() - (moved.messages.length - index) * 9 * 60_000)
+  const fromThem = moved.messages.filter(([direction]) => direction === "in").length
+  await db.insert(dateChats).values({
+    id,
+    matchId,
+    accountId,
+    userId,
+    workspaceId,
+    app,
+    address: CHAT_APP_WORDS[app].by === "number" ? moved.number : moved.username,
+    startedAt: at(-1),
+    lastReadAt: now,
+    lastMessageAt: at(moved.messages.length - 1),
+    unreadCount: 1,
+    messagesFromThem: fromThem,
+    messagesFromUs: moved.messages.length - fromThem,
+    createdAt: at(-1),
+    updatedAt: now,
+  })
+  await db.insert(dateMessages).values(
+    moved.messages.map(([direction, text], index) => ({
+      id: uuid(),
+      userId,
+      matchId,
+      chatId: id,
+      direction,
+      sentBy: direction === "in" ? ("them" as const) : ("member" as const),
+      kind: "text" as const,
+      text,
+      hash: messageHash(text),
+      status: "sent" as const,
+      position: index + 1,
+      sentAt: at(index),
+      createdAt: at(index),
+    }))
+  )
+  // The lead's last change is its newest message in any chat, as it is for a real one.
+  await db.update(dateMatches).set({ lastMessageAt: at(moved.messages.length - 1) }).where(eq(dateMatches.id, matchId))
 }
 
 /**
@@ -459,7 +560,8 @@ export async function addSamples(account: SampleOwner, db: CustomShellDb = defau
  * drawings go once no app of the member's has samples left.
  */
 export async function removeSamples(account: SampleOwner, db: CustomShellDb = defaultDb): Promise<void> {
-  await db.delete(dateMatches).where(and(eq(dateMatches.accountId, account.id), eq(dateMatches.sample, true)))
+  const gone = await db.delete(dateMatches).where(and(eq(dateMatches.accountId, account.id), eq(dateMatches.sample, true))).returning({ id: dateMatches.id })
+  if (gone.length) await db.delete(dateStrangers).where(and(memberIsOwner(dateStrangers, account), inArray(dateStrangers.senderMark, gone.map((match) => `${SAMPLE_SENDER}${match.id}`))))
   await db.delete(dateProfiles).where(and(eq(dateProfiles.accountId, account.id), eq(dateProfiles.sample, true)))
   const [left] = await db
     .select({ id: dateProfiles.id })

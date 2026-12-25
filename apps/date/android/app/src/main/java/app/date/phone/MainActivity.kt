@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -30,7 +31,9 @@ import kotlinx.coroutines.withContext
  * Date's one screen on the phone: the server's address and the code that pairs
  * the phone, then the "Date is in control" switch and when the server last
  * answered. While Date is off in Accessibility settings it says what that
- * switch lets Date do and opens the settings.
+ * switch lets Date do and opens the settings. Once paired, Notifications and
+ * Contacts each say what Date does with them, with Allow beside them until
+ * they are given.
  */
 class MainActivity : Activity() {
 
@@ -47,6 +50,9 @@ class MainActivity : Activity() {
     private lateinit var pairSection: LinearLayout
     private lateinit var pairedSection: LinearLayout
     private lateinit var accessSection: LinearLayout
+    private lateinit var chatAppsSection: LinearLayout
+    private lateinit var notificationsButton: Button
+    private lateinit var contactsButton: Button
     private lateinit var serverField: EditText
     private lateinit var codeField: EditText
     private lateinit var pairButton: Button
@@ -66,6 +72,9 @@ class MainActivity : Activity() {
         pairSection = findViewById(R.id.pairSection)
         pairedSection = findViewById(R.id.pairedSection)
         accessSection = findViewById(R.id.accessSection)
+        chatAppsSection = findViewById(R.id.chatAppsSection)
+        notificationsButton = findViewById(R.id.notificationsButton)
+        contactsButton = findViewById(R.id.contactsButton)
         serverField = findViewById(R.id.serverField)
         codeField = findViewById(R.id.codeField)
         pairButton = findViewById(R.id.pairButton)
@@ -81,6 +90,10 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.accessButton).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
+        notificationsButton.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        contactsButton.setOnClickListener { requestPermissions(Contacts.PERMISSIONS, CONTACTS_REQUEST) }
         controlSwitch.setOnCheckedChangeListener { _, checked ->
             if (!settingSwitch) store.switchOn = checked
         }
@@ -150,6 +163,8 @@ class MainActivity : Activity() {
     /** Forgets the key on this phone only. The Phone screen's Unpair cancels it on the server too. */
     private fun unpairHere() {
         store.forgetPairing()
+        Listening.forget()
+        SharedPhoto.deleteAll(this)
         stopService(Intent(this, LinkService::class.java))
         LinkStatus.reset()
         say("This phone forgot its key. Press Unpair on the Phone screen of the dashboard as well, or pair again with a new code.")
@@ -174,6 +189,9 @@ class MainActivity : Activity() {
         pairSection.visibility = if (pairing == null) View.VISIBLE else View.GONE
         pairedSection.visibility = if (pairing == null) View.GONE else View.VISIBLE
         accessSection.visibility = if (accessibilityOn()) View.GONE else View.VISIBLE
+        chatAppsSection.visibility = if (pairing == null) View.GONE else View.VISIBLE
+        showAllowed(notificationsButton, ChatApps.hearsNotifications(this))
+        showAllowed(contactsButton, Contacts.allowed(this))
 
         val server = pairing?.server ?: store.server
         httpWarning.text = if (server.startsWith("http://")) {
@@ -199,6 +217,20 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showAllowed(button: Button, allowed: Boolean) {
+        button.isEnabled = !allowed
+        button.setText(if (allowed) R.string.allowed else R.string.allow)
+    }
+
+    /** Android asks about contacts once or twice and then stays silent, so a no opens Date's own page in the settings. */
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // Nothing answered: the question was interrupted, and can be asked again.
+        if (requestCode != CONTACTS_REQUEST || grantResults.isEmpty() || Contacts.allowed(this)) return
+        if (Contacts.PERMISSIONS.any { shouldShowRequestPermissionRationale(it) }) return
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+
     private fun say(words: String) {
         messageLine.text = words
     }
@@ -220,5 +252,6 @@ class MainActivity : Activity() {
 
     private companion object {
         const val NOTIFICATIONS_REQUEST = 1
+        const val CONTACTS_REQUEST = 2
     }
 }

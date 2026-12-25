@@ -77,10 +77,14 @@ class LinkService : Service() {
     private suspend fun checkInLoop(api: PhoneApi, store: SecureStore) {
         val backoff = Backoff()
         while (currentCoroutineContext().isActive) {
+            // Whether or not the server answers.
+            SharedPhoto.deleteOld(this)
             val waitMs = try {
                 val reply = api.post("/api/phone/check-in", DeviceInfo.checkIn(this, store.switchOn))
                 LinkStatus.answered()
                 watched.value = reply.optBoolean("watched", false)
+                Listening.update(reply.optJSONArray("listen"))
+                ChatListenerService.instance?.lookAgain()
                 backoff.reset()
                 reply.optInt("checkInSeconds", 15).coerceIn(5, 300) * 1000L
             } catch (refusal: PhoneApi.Unpaired) {
@@ -114,7 +118,7 @@ class LinkService : Service() {
                 backoff.reset()
                 watched.value = reply.optBoolean("watched", watched.value)
                 val action = reply.optJSONObject("action") ?: continue
-                val outcome = service.runner.run(action)
+                val outcome = service.runner.run(action, api)
                 sendResult(api, action.optString("id"), outcome)
             } catch (refusal: PhoneApi.Unpaired) {
                 forgetAndStop(store, refusal.message)
@@ -203,6 +207,8 @@ class LinkService : Service() {
     /** The server no longer knows this phone: forget the key, stop, and let the screen say Pair again. */
     private fun forgetAndStop(store: SecureStore, words: String?) {
         store.forgetPairing()
+        Listening.forget()
+        SharedPhoto.deleteAll(this)
         LinkStatus.unpairedWords = words ?: "The server no longer knows this phone."
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one folder a chat app may be lent a file from: the photo being sent. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

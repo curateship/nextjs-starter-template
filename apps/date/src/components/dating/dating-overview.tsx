@@ -13,8 +13,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { DATING_WIDGET_OFFER, findDatingWidget, type DatingWidgetId } from "@/lib/dating/dating-page"
-import { CHAT_END_WORDS, ENDS_NEEDS_CHATS, HOUR_NEEDS_LIKES, listedEnds, perHundredLikes, suggestionWords } from "@/lib/dating/insights"
-import { BAND_NEEDS_LIKES, DATING_APP_WORDS, OPENER_STYLE_WORDS, type DatingApp } from "@/lib/dating/options"
+import { CHAT_END_WORDS, ENDS_NEEDS_CHATS, HOUR_NEEDS_LIKES, listedEnds, MOVES_NEEDED, perHundredLikes, suggestionWords } from "@/lib/dating/insights"
+import { BAND_NEEDS_LIKES, appName, OPENER_STYLE_WORDS, type AnyApp, type DatingApp } from "@/lib/dating/options"
 import { hourWords } from "@/lib/dating/phone-clock"
 import { cn } from "@/lib/utils"
 
@@ -93,6 +93,7 @@ function WidgetBody({
   if (id === "ends") return <Ends data={data} />
   if (id === "passes") return <Passes data={data} />
   if (id === "hours") return <Hours data={data} onChangeRules={onChangeRules} />
+  if (id === "moves") return <AfterMove data={data} />
   return <Compare data={data} onChangeRules={onChangeRules} />
 }
 
@@ -135,7 +136,9 @@ function Today({
 /** The month's AI spend on every app against the one cap, where it is heading from the 5th on, and what each app's part of it was. */
 function Spend({ data }: { data: DatingDashboard }) {
   const { dollars: spent, capDollars, byApp } = data.spend
-  const spentOn = (app: DatingApp) => byApp.find((part) => part.app === app)?.dollars ?? 0
+  // A chat app's part is said once one is set up: the leads who moved there cost AI too.
+  const everyApp = [...data.apps, ...data.chatApps]
+  const spentOn = (app: AnyApp) => byApp.find((part) => part.app === app)?.dollars ?? 0
   return (
     <>
       {/* The month's spend against its cap, drawn as Today draws its swipes. */}
@@ -148,7 +151,7 @@ function Spend({ data }: { data: DatingDashboard }) {
         ]}
       />
       {data.spend.pace ? <p className="text-sm">{data.spend.pace}</p> : null}
-      {data.apps.length > 1 ? <Note>{data.apps.map(({ app }) => `${DATING_APP_WORDS[app].name} ${dollars(spentOn(app))}`).join(" · ")}</Note> : null}
+      {everyApp.length > 1 ? <Note>{everyApp.map(({ app }) => `${appName(app)} ${dollars(spentOn(app))}`).join(" · ")}</Note> : null}
     </>
   )
 }
@@ -250,7 +253,7 @@ function Compare({ data, onChangeRules }: { data: DatingDashboard; onChangeRules
             </TableHead>
             {rows.map((row) => (
               <TableHead key={row.app} className="h-auto px-1.5 pb-2 text-right align-bottom text-xs whitespace-normal">
-                {DATING_APP_WORDS[row.app].name}
+                {appName(row.app)}
               </TableHead>
             ))}
           </TableRow>
@@ -329,6 +332,30 @@ function Hours({ data, onChangeRules }: { data: DatingDashboard; onChangeRules: 
         <p className="text-sm text-muted-foreground">No likes given yet.</p>
       )}
       <Note>Matches from every like so far, by the hour the like was given, on the phone's clock. Samples are not counted.</Note>
+    </>
+  )
+}
+
+/** After the move (part 57 of "features/12"): for each chat app, how many leads moved there, how many wrote there, and how many had or have a date. */
+function AfterMove({ data }: { data: DatingDashboard }) {
+  const { afterMove } = data
+  return (
+    <>
+      {afterMove.length ? (
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5 text-sm tabular-nums">
+          {afterMove.map(({ app, moved, answered, dates }) => (
+            <li key={app} className="grid gap-0.5">
+              <span className="font-medium">{appName(app)}</span>
+              <span className="text-muted-foreground">
+                {moved < MOVES_NEEDED ? `${moved} moved, not enough yet` : `${moved} moved, ${answered} answered there, ${dates} ${dates === 1 ? "date" : "dates"}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">Nobody moved to a chat app yet.</p>
+      )}
+      <Note>A chat app needs {MOVES_NEEDED} leads who moved there before its numbers show. Samples are not counted.</Note>
     </>
   )
 }

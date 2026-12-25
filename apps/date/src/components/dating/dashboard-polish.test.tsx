@@ -5,13 +5,13 @@ import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { FactTags } from "@/components/dating/chat-cards"
+import { drawnChat, drawnLead, drawnMatch, drawnMessage, drawnReplyActions } from "@/components/dating/fixtures/drawn"
 import { LeadPanel, type LeadActions } from "@/components/dating/lead-panel"
 import { appsOnPhone } from "@/components/dating/phone-apps"
-import { ReplyBox, type ReplyActions } from "@/components/dating/reply-box"
+import { ReplyBox } from "@/components/dating/reply-box"
 import { useVisiblePolling } from "@/components/dating/use-visible-polling"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { DatingDashboard, MatchDetail } from "@/lib/api/dating/dashboard"
-import type { LeadListItem } from "@/lib/dating/leads"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -24,74 +24,9 @@ import type { LeadListItem } from "@/lib/dating/leads"
 
 const at = new Date("2099-01-01T19:00:00Z")
 
-function match(over: Partial<MatchDetail> = {}): MatchDetail {
-  return {
-    id: "m1",
-    app: "tinder",
-    theirName: "Vera",
-    photoId: null,
-    matchedAt: at,
-    messages: [],
-    draft: "The AI's own line.",
-    draftMadeAt: at,
-    draftSendAt: null,
-    draftProposesDate: false,
-    flagged: null,
-    askQuestion: "",
-    aiError: "",
-    draftHeld: false,
-    aiBusy: false,
-    dateProposedAt: null,
-    unmatchedAt: null,
-    messagesFromThem: 0,
-    messagesFromUs: 0,
-    draftKind: "reply",
-    draftChoices: [],
-    facts: [{ id: "f1", text: "Her sourdough starter is called Gerald", edited: false }],
-    otherFacts: [],
-    memberNote: "",
-    aiOff: false,
-    endedAt: null,
-    endedLine: "",
-    movedToTextAt: null,
-    unmatchedBy: null,
-    nudgedAt: null,
-    dateAcceptedAt: null,
-    dateAcceptedLine: "",
-    theirNumber: "",
-    dateAt: null,
-    datePlace: "",
-    briefLines: [],
-    briefMadeAt: null,
-    briefError: "",
-    dateOutcome: null,
-    trend: { trend: "too_early", reason: "" },
-    sample: false,
-    profile: null,
-    pending: [],
-    reportedAt: null,
-    canReport: false,
-    draftWaits: false,
-    canUndoDraft: false,
-    inGoogleCalendar: false,
-    ...over,
-  }
-}
-
-function replyActions(over: Partial<ReplyActions> = {}): ReplyActions {
-  return {
-    send: vi.fn(async () => true),
-    showThree: vi.fn(async () => true),
-    tone: vi.fn(async () => true),
-    dismissDraft: vi.fn(async () => true),
-    undoDraft: vi.fn(),
-    tidy: vi.fn(async () => null),
-    setAiDrafts: vi.fn(),
-    saveNote: vi.fn(async () => true),
-    openRules: vi.fn(),
-    ...over,
-  }
-}
+/** Vera with a draft waiting and one thing she said. */
+const match = (over: Partial<MatchDetail> = {}) =>
+  drawnMatch({ draft: "The AI's own line.", draftMadeAt: at, facts: [{ id: "f1", text: "Her sourdough starter is called Gerald", edited: false }], ...over })
 
 let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
@@ -142,7 +77,7 @@ async function key(target: HTMLElement, init: KeyboardEventInit) {
 
 describe("the reply box", () => {
   it("brings back what was typed with Undo after Use this (part 25)", async () => {
-    await mount(<ReplyBox match={match()} automate={false} busy={null} actions={replyActions()} />)
+    await mount(<ReplyBox match={match()} chat={drawnChat()} busy={null} actions={drawnReplyActions()} onChat={vi.fn()} />)
     const box = host.querySelector("textarea") as HTMLTextAreaElement
     await type(box, "my own words")
     await click(button("Use this"))
@@ -155,33 +90,33 @@ describe("the reply box", () => {
   })
 
   it("offers no Undo when the box was empty, since there is nothing to bring back", async () => {
-    await mount(<ReplyBox match={match()} automate={false} busy={null} actions={replyActions()} />)
+    await mount(<ReplyBox match={match()} chat={drawnChat()} busy={null} actions={drawnReplyActions()} onChat={vi.fn()} />)
     await click(button("Use this"))
     expect(text()).not.toContain("Undo")
   })
 
   it("sends on Cmd+Enter and on Ctrl+Enter, and leaves Enter alone a new line (part 29)", async () => {
-    const actions = replyActions()
-    await mount(<ReplyBox match={match()} automate={false} busy={null} actions={actions} />)
+    const actions = drawnReplyActions()
+    await mount(<ReplyBox match={match()} chat={drawnChat()} busy={null} actions={actions} onChat={vi.fn()} />)
     const box = host.querySelector("textarea") as HTMLTextAreaElement
     await type(box, "see you at seven")
     await key(box, { key: "Enter" })
     expect(actions.send).not.toHaveBeenCalled()
     await key(box, { key: "Enter", metaKey: true })
-    expect(actions.send).toHaveBeenCalledWith("see you at seven")
+    expect(actions.send).toHaveBeenCalledWith("see you at seven", { at: null, english: "", photo: null })
     await type(box, "and bring the dog")
     await key(box, { key: "Enter", ctrlKey: true })
-    expect(actions.send).toHaveBeenLastCalledWith("and bring the dog")
+    expect(actions.send).toHaveBeenLastCalledWith("and bring the dog", { at: null, english: "", photo: null })
   })
 
   it("says a sample reaches no phone, in a line and not an error (part 35)", async () => {
-    await mount(<ReplyBox match={match({ sample: true })} automate={false} busy={null} actions={replyActions()} />)
+    await mount(<ReplyBox match={match({ sample: true })} chat={drawnChat()} busy={null} actions={drawnReplyActions()} onChat={vi.fn()} />)
     expect(text()).toContain("This is a sample. Nothing reaches a phone.")
   })
 
   it("opens Rules from the line under a draft that sends itself (part 38)", async () => {
-    const actions = replyActions()
-    await mount(<ReplyBox match={match({ draftSendAt: at })} automate busy={null} actions={actions} />)
+    const actions = drawnReplyActions()
+    await mount(<ReplyBox match={match({ draftSendAt: at, draftAutomate: true })} chat={drawnChat()} busy={null} actions={actions} onChat={vi.fn()} />)
     expect(text()).toContain("switch automate off in Rules.")
     await click(button("Rules"))
     expect(actions.openRules).toHaveBeenCalledTimes(1)
@@ -216,39 +151,7 @@ describe("What they told you", () => {
   })
 })
 
-const vera: LeadListItem = {
-  app: "tinder",
-  apps: ["tinder"],
-  halves: [],
-  id: "m1",
-  profileId: null,
-  matchId: "m1",
-  name: "Vera",
-  age: 29,
-  photoId: null,
-  score: null,
-  swipe: "none",
-  swipedBy: null,
-  status: "chatting",
-  overWhy: null,
-  waiting: null,
-  lastLine: "",
-  lastLineOurs: false,
-  movedToText: false,
-  changedAt: at,
-  unreadCount: 0,
-  trend: "too_early",
-  dateAccepted: false,
-  dateAt: null,
-  datePlace: "",
-  sample: false,
-  source: null,
-  laterUntil: null,
-  starred: false,
-  canPutOff: true,
-  secondLook: false,
-  draft: "",
-}
+const vera = drawnLead()
 
 function leadPanel(over: Partial<React.ComponentProps<typeof LeadPanel>> = {}) {
   return (
@@ -259,9 +162,10 @@ function leadPanel(over: Partial<React.ComponentProps<typeof LeadPanel>> = {}) {
       onRetry={vi.fn()}
       profile={null}
       match={null}
-      chatApp={null}
-      onChatApp={vi.fn()}
-      automate={false}
+      chat={undefined}
+      onChat={vi.fn()}
+      strangers={[]}
+      others={[]}
       likeAbove={70}
       calendarConnected={false}
       swipeable={false}
@@ -274,7 +178,7 @@ function leadPanel(over: Partial<React.ComponentProps<typeof LeadPanel>> = {}) {
 }
 
 describe("a Second Look card's foot", () => {
-  const lena: LeadListItem = { ...vera, app: "facebook", apps: ["facebook"], name: "Lena", matchId: null, profileId: "m1", status: "passed", waiting: "second-look", secondLook: true }
+  const lena = { ...vera, app: "facebook" as const, apps: ["facebook" as const], name: "Lena", matchId: null, profileId: "m1", status: "passed" as const, waiting: "second-look" as const, secondLook: true }
   const like = () => [...host.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Like")
 
   it("likes them on Facebook's Second Look", async () => {
@@ -293,7 +197,7 @@ describe("a Second Look card's foot", () => {
 
 describe("the lead's header", () => {
   it("says the status before the app in a narrow panel, where a long app name would cut it off, and keeps a month's capital", async () => {
-    await mount(leadPanel({ lead: { ...vera, app: "facebook", apps: ["facebook"], changedAt: new Date("2025-10-22T12:00:00Z") } }))
+    await mount(leadPanel({ lead: { ...vera, app: "facebook", apps: ["facebook"], places: [{ ...vera.places[0], app: "facebook" }], changedAt: new Date("2025-10-22T12:00:00Z") } }))
     const line = host.querySelector("h2")?.nextElementSibling as HTMLElement
     const [narrow, wide] = [...line.children].map((part) => part.textContent ?? "")
     expect(narrow).toBe("Chatting, Facebook Dating")
@@ -302,8 +206,11 @@ describe("the lead's header", () => {
 })
 
 describe("the Chat tab (features/11)", () => {
-  const said = (id: string, over: Partial<MatchDetail["messages"][number]> = {}) => ({ id, direction: "in" as const, sentBy: "them" as const, kind: "text" as const, text: `line ${id}`, status: "sent" as const, error: "", sentAt: at, createdAt: at, ...over })
-  const open = (over: Partial<MatchDetail>) => leadPanel({ match: match({ draft: "", ...over }) })
+  const said = drawnMessage
+  const open = (over: Partial<MatchDetail>) => {
+    const shown = match({ draft: "", ...over })
+    return leadPanel({ chat: shown.chats[0], match: shown })
+  }
 
   it("puts a message that did not go back in the box, keeps what the box held behind Undo, and never offers one that may have gone (part 3)", async () => {
     await mount(open({ messages: [said("1", { direction: "out", sentBy: "member", text: "see you at seven", status: "unsure" })] }))

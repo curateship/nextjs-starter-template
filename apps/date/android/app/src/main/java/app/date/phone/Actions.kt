@@ -3,8 +3,11 @@ package app.date.phone
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.app.ActivityManager
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Path
+import android.net.Uri
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlin.coroutines.resume
@@ -19,8 +22,9 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
 /**
- * Runs one plain action the server handed the phone: open an app, read the
- * screen, tap, swipe, type, back, home, take a picture or close an app. Everything that
+ * Runs one plain action the server handed the phone: open an app or a chat from
+ * its link, read the screen, tap, swipe, type, back, home, take a picture, close
+ * an app, save or delete a contact, or share a photo to an app. Everything that
  * knows what Tinder looks like is on the server; this only does what it is
  * told and says what happened, in words when it could not.
  *
@@ -34,12 +38,13 @@ class ActionRunner(private val service: DateAccessibilityService) {
     /** A step that could not be done, with the reason in words for the dashboard. */
     private class StepFailed(message: String) : Exception(message)
 
-    suspend fun run(action: JSONObject): Outcome {
+    /** [api] is the link the action came over, which a photo to share is fetched with. */
+    suspend fun run(action: JSONObject, api: PhoneApi): Outcome {
         val kind = action.optString("kind")
         val payload = action.optJSONObject("payload") ?: JSONObject()
         val limit = action.optInt("timeLimitSeconds", 30).coerceIn(1, 600)
         return try {
-            withTimeout(limit * 1000L) { perform(kind, payload) }
+            withTimeout(limit * 1000L) { perform(kind, payload, api) }
         } catch (timeout: TimeoutCancellationException) {
             Outcome(false, null, "Took longer than $limit seconds on the phone.", null)
         } catch (cancelled: CancellationException) {
@@ -51,7 +56,7 @@ class ActionRunner(private val service: DateAccessibilityService) {
         }
     }
 
-    private suspend fun perform(kind: String, payload: JSONObject): Outcome = when (kind) {
+    private suspend fun perform(kind: String, payload: JSONObject, api: PhoneApi): Outcome = when (kind) {
         "open-app" -> openApp(payload)
         "read-screen" -> {
             // A second look at a screen still drawing waits a moment first.
@@ -82,6 +87,10 @@ class ActionRunner(private val service: DateAccessibilityService) {
         }
         "screenshot" -> screenshot()
         "close-app" -> closeApp(payload)
+        "open-link" -> openLink(payload)
+        "save-contact" -> saveContact(payload)
+        "delete-contact" -> deleteContact(payload)
+        "share-photo" -> sharePhoto(payload, api)
         else -> throw StepFailed("This phone does not know how to \"$kind\". Update the Date app on the phone.")
     }
 
@@ -107,16 +116,96 @@ class ActionRunner(private val service: DateAccessibilityService) {
             answer.put("installed", false).put("opened", false)
             return finish(payload, answer)
         }
-        val intent = service.packageManager.getLaunchIntentForPackage(packageName)
-        if (intent == null) {
-            answer.put("installed", true).put("opened", false)
-            return finish(payload, answer)
-        }
-        // The same as tapping its icon: an app already open comes back where it was.
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        withContext(Dispatchers.Main) { service.startActivity(intent) }
-        answer.put("installed", true).put("opened", true)
+        answer.put("installed", true).put("opened", launch(packageName))
         return finish(payload, answer)
+    }
+
+    /** The same as tapping its icon: an app already open comes back where it was. False for an app with no icon. */
+    private suspend fun launch(packageName: String): Boolean {
+        val intent = service.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        return start(intent)
+    }
+
+    /** Starts another app's screen. False when the app has none for it. */
+    private suspend fun start(intent: Intent): Boolean = withContext(Dispatchers.Main) {
+        try {
+            service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (error: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    /**
+     * Opens one chat from its link, in the app named and no other. An app that
+     * does not take the link is opened from its icon, and the server looks for
+     * the chat there.
+     */
+    private suspend fun openLink(payload: JSONObject): Outcome {
+        val packageName = payload.optString("package").trim()
+        val link = payload.optString("link").trim()
+        if (packageName.isEmpty() || link.isEmpty()) throw StepFailed("No chat was named to open.")
+        val answer = JSONObject()
+        if (!DeviceInfo.isInstalled(service, packageName)) return finish(payload, answer.put("installed", false).put("opened", false))
+        val action = if (link.startsWith("smsto:")) Intent.ACTION_SENDTO else Intent.ACTION_VIEW
+        val opened = start(Intent(action, Uri.parse(link)).setPackage(packageName))
+        if (!opened) launch(packageName)
+        return finish(payload, answer.put("installed", true).put("opened", opened))
+    }
+
+    private suspend fun saveContact(payload: JSONObject): Outcome {
+        val name = payload.optString("name").trim()
+        val number = payload.optString("number").trim()
+        if (name.isEmpty() || number.isEmpty()) throw StepFailed("No contact was named to save.")
+        needContacts()
+        val answer = when (withContext(Dispatchers.IO) { Contacts.save(service, name, number) }) {
+            Contacts.Save.SAVED -> JSONObject().put("saved", true)
+            Contacts.Save.TAKEN -> JSONObject().put("taken", true)
+            Contacts.Save.FAILED -> JSONObject().put("saved", false)
+        }
+        return finish(payload, answer)
+    }
+
+    private suspend fun deleteContact(payload: JSONObject): Outcome {
+        needContacts()
+        val deleted = withContext(Dispatchers.IO) { Contacts.delete(service, payload.optString("name").trim()) }
+        return finish(payload, JSONObject().put("deleted", deleted))
+    }
+
+    private fun needContacts() {
+        if (!Contacts.allowed(service)) throw StepFailed("In the Date app on the phone, tap Allow beside Contacts first.")
+    }
+
+    /**
+     * Fetches the photo a message is waiting to send and hands it to the app,
+     * as Share does. WhatsApp and the texting app are told who it is for; the
+     * others ask, and the server picks the lead there.
+     */
+    private suspend fun sharePhoto(payload: JSONObject, api: PhoneApi): Outcome {
+        val packageName = payload.optString("package").trim()
+        if (packageName.isEmpty()) throw StepFailed("No app was named to share the photo to.")
+        val answer = JSONObject()
+        if (!DeviceInfo.isInstalled(service, packageName)) return finish(payload, answer.put("installed", false).put("opened", false))
+        val photo = withContext(Dispatchers.IO) {
+            SharedPhoto.keep(service, api.post("/api/phone/photo", JSONObject().put("photo", payload.optString("photo"))).getString("jpeg"))
+        }
+        val address = payload.optString("address").trim()
+        val intent = Intent(Intent.ACTION_SEND)
+            .setType("image/jpeg")
+            .setPackage(packageName)
+            .putExtra(Intent.EXTRA_STREAM, photo)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        intent.clipData = ClipData.newRawUri("", photo)
+        if (address.startsWith("+")) {
+            intent.putExtra("jid", "${address.drop(1)}@s.whatsapp.net")
+            intent.putExtra("address", address)
+        }
+        val opened = start(intent)
+        if (!opened) {
+            SharedPhoto.deleteAll(service)
+            throw StepFailed("The app did not take the photo.")
+        }
+        return finish(payload, answer.put("installed", true).put("opened", true))
     }
 
     /**

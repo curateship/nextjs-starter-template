@@ -14,7 +14,6 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { lockDatingPage, saveDatingPage, setDatingPageCoverPhoto } from "@/lib/api/dating/page"
 import { datingErrorMessage } from "@/lib/dating/errors"
-import type { DatingApp } from "@/lib/dating/options"
 import { PANEL_GUTTER } from "@/lib/layout/panel-gutter"
 import { pageWithBlockMoved, pageWithoutBlock, type StoredPage } from "@/lib/notes/page-body"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -23,7 +22,7 @@ import { cn } from "@/lib/utils"
 import { DatingTitle } from "./apps"
 import { DATING_BLOCKS, DatingBlocksProvider, DatingSectionsBlock, type DatingBlocks } from "./dating-blocks"
 import { AppsGroup, PhoneAndProfileGroup, type DatingMenuActions } from "./dating-menu"
-import { DatingRulesTab, DatingYouTab, GoogleCalendarGroup, useDatingSettings } from "./dating-settings"
+import { DatingRulesTab, DatingYouTab, GoogleCalendarGroup, useDatingSettings, type RulesTab } from "./dating-settings"
 import { appsToAdd } from "./phone-apps"
 
 /**
@@ -55,8 +54,9 @@ export function DatingPagePanel({
   onPageChange,
   menu,
   widgetsTab,
-  rulesApp,
-  onRulesApp,
+  rulesTab,
+  onRulesTab,
+  onChanged,
 }: {
   data: DatingDashboard
   /** Null when the page could not be read; `error` then says why. */
@@ -70,9 +70,11 @@ export function DatingPagePanel({
   /** The ⋮'s open state and tab, held by the dashboard so a widget's Manage widgets opens it at Widgets. */
   menu: TabbedMenuState
   widgetsTab: React.ReactNode
-  /** The app whose Rules the Rules tab shows, held by the dashboard so a chat's Rules opens its own app's. */
-  rulesApp: DatingApp | undefined
-  onRulesApp: (app: DatingApp) => void
+  /** Whose Rules the Rules tab shows, held by the dashboard so a chat's Rules opens its own app's. */
+  rulesTab: RulesTab
+  onRulesTab: (tab: RulesTab) => void
+  /** Something set up in the Rules tab changed the dashboard, so it is read again. */
+  onChanged: () => void
 }) {
   const [saving, setSaving] = React.useState(false)
   const settings = useDatingSettings()
@@ -184,7 +186,7 @@ export function DatingPagePanel({
       footer: page ? <LockRow locked={page.locked} busy={saving} onLock={(locked) => void change({ locked }, () => lockDatingPage(locked))} /> : undefined,
     },
     { value: "you", label: "You", content: <DatingYouTab store={settings} /> },
-    { value: "rules", label: "Rules", content: <DatingRulesTab store={settings} apps={apps} app={rulesApp} onApp={onRulesApp} /> },
+    { value: "rules", label: "Rules", content: <DatingRulesTab store={settings} data={data} tab={rulesTab} onTab={onRulesTab} onChanged={onChanged} /> },
     { value: "widgets", label: "Widgets", content: widgetsTab },
   ]
 

@@ -6,9 +6,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DatePicker } from "@/components/ui/date-picker"
 import { DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { FieldLabel } from "@/components/ui/field-label"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { mapLink, placeParts } from "@/lib/dating/chat-words"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 import { dateTimeWords, passedDateWords, planDateWords } from "./words"
@@ -18,6 +20,8 @@ export type DatePlanTarget = {
   theirName: string
   dateAt: Date | null
   datePlace: string
+  /** The map link typed for the place. Empty, Date makes one from the place. */
+  dateMap: string
   sample: boolean
   /** Whether Google Calendar is connected, which names the button that saves a new time. */
   calendarConnected: boolean
@@ -35,10 +39,13 @@ function timeOf(at: Date | null): string {
 /**
  * The date's day, time and place, typed by the member. The AI never sets
  * these (Tyler's rule, 17 Oct 2026: a firm time and place wait for him).
- * The usual places typed under You are picks under Place. Saving also writes it to Google Calendar when that is connected, and only
- * then does the button say "Add to calendar"; until then it is "Set the time
- * and place". A day or time that has passed says so and still saves, since
- * writing down an old date is allowed. Clear the time asks first.
+ * The usual places typed under You are picks under Place. The map link
+ * shows under it, to open and check first: the draft that confirms the date
+ * in a chat app ends with it (part 51 of "features/12"). Saving also writes
+ * it to Google Calendar when that is connected, and only then does the
+ * button say "Add to calendar"; until then it is "Set the time and place".
+ * A day or time that has passed says so and still saves, since writing down
+ * an old date is allowed. Clear the time asks first.
  */
 export function DatePlanDialog({
   target,
@@ -50,7 +57,7 @@ export function DatePlanDialog({
   busy: boolean
   onClose: () => void
   /** Resolves true once saved, so the window closes. */
-  onSave: (plan: { dateAt: Date | null; place: string }) => Promise<boolean>
+  onSave: (plan: { dateAt: Date | null; place: string; map: string }) => Promise<boolean>
 }) {
   return target ? <PlanWindow key={target.matchId} target={target} busy={busy} onClose={onClose} onSave={onSave} /> : null
 }
@@ -64,17 +71,26 @@ function PlanWindow({
   target: DatePlanTarget
   busy: boolean
   onClose: () => void
-  onSave: (plan: { dateAt: Date | null; place: string }) => Promise<boolean>
+  onSave: (plan: { dateAt: Date | null; place: string; map: string }) => Promise<boolean>
 }) {
   const [day, setDay] = React.useState<Date | undefined>(target.dateAt ?? undefined)
   const [time, setTime] = React.useState(timeOf(target.dateAt))
   const [place, setPlace] = React.useState(target.datePlace)
+  const [map, setMap] = React.useState(target.dateMap)
   const [dayInvalid, setDayInvalid] = React.useState(false)
   const [clearing, setClearing] = React.useState(false)
   const dayId = React.useId()
   const timeId = React.useId()
   const placeId = React.useId()
-  const dirty = (day?.toDateString() ?? "") !== (target.dateAt?.toDateString() ?? "") || time !== timeOf(target.dateAt) || place !== target.datePlace
+  const mapId = React.useId()
+  const link = map.trim() || (place.trim() ? mapLink(place) : "")
+  const dirty = (day?.toDateString() ?? "") !== (target.dateAt?.toDateString() ?? "") || time !== timeOf(target.dateAt) || place !== target.datePlace || map !== target.dateMap
+
+  /** Another place has another spot on the map, so a link typed for the last one goes. */
+  function pickPlace(next: string) {
+    setPlace(next)
+    if (next !== place) setMap("")
+  }
 
   /** The day and time as typed, or null with no day. */
   function typedAt(): Date | null {
@@ -93,7 +109,11 @@ function PlanWindow({
       showErrorToast("Pick the day of the date first.")
       return
     }
-    void onSave({ dateAt: at, place }).then((ok) => ok && onClose())
+    if (map.trim() && !/^https:\/\/\S+$/.test(map.trim())) {
+      showErrorToast("The map link has to start with https://. Leave it empty and Date makes one from the place.")
+      return
+    }
+    void onSave({ dateAt: at, place, map: map.trim() }).then((ok) => ok && onClose())
   }
 
   return (
@@ -137,10 +157,10 @@ function PlanWindow({
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor={placeId}>Place</Label>
-                    <Input id={placeId} value={place} maxLength={300} placeholder="Bar Raval, College St" onChange={(event) => setPlace(event.target.value)} />
+                    <Input id={placeId} value={place} maxLength={300} placeholder="Bar Raval, College St" onChange={(event) => pickPlace(event.target.value)} />
                     {target.usualPlaces.length ? (
                       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Your usual places">
-                        {target.usualPlaces.map((usual) => (
+                        {target.usualPlaces.map((typed) => placeParts(typed).name).map((usual) => (
                           <Button
                             key={usual}
                             type="button"
@@ -149,12 +169,23 @@ function PlanWindow({
                             aria-pressed={usual === place}
                             // A long address wraps in its button rather than pushing the window sideways.
                             className="h-auto min-h-6 max-w-full py-0.5 text-left whitespace-normal"
-                            onClick={() => setPlace(usual)}
+                            onClick={() => pickPlace(usual)}
                           >
                             {usual}
                           </Button>
                         ))}
                       </div>
+                    ) : null}
+                  </div>
+                  <div className="grid gap-2">
+                    <FieldLabel htmlFor={mapId} hint="The message that confirms the date in a chat app ends with this link. Never on a dating app, where a link can look like spam.">
+                      Map link
+                    </FieldLabel>
+                    <Input id={mapId} type="url" value={map} maxLength={500} placeholder="Made from the place when empty" onChange={(event) => setMap(event.target.value)} />
+                    {link ? (
+                      <a href={link} target="_blank" rel="noreferrer" className="justify-self-start text-sm underline underline-offset-4">
+                        Open the map to check the spot
+                      </a>
                     ) : null}
                   </div>
                 </CardContent>
@@ -194,7 +225,7 @@ function PlanWindow({
         }
         confirmLabel="Clear the time"
         loading={busy}
-        onConfirm={() => void onSave({ dateAt: null, place: "" }).then((ok) => (ok ? onClose() : setClearing(false)))}
+        onConfirm={() => void onSave({ dateAt: null, place: "", map: "" }).then((ok) => (ok ? onClose() : setClearing(false)))}
       />
     </>
   )

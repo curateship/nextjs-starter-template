@@ -4,11 +4,11 @@ import { Loader2Icon, PauseIcon, PlayIcon, Trash2Icon } from "lucide-react"
 import { PickGroup, RowButton } from "@/components/shared/notes/pick-rows"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
-import { DATING_APP_WORDS, pausedWords, stopReasonWords, type DatingApp, type PauseOf } from "@/lib/dating/options"
+import { appName, pausedWords, stopReasonWords, type AnyApp, type DatingApp, type PauseOf } from "@/lib/dating/options"
 import { dayWords } from "@/lib/dating/phone-clock"
 import { cn } from "@/lib/utils"
 
-import { appsOnPhone, type AppOnDashboard } from "./phone-apps"
+import { appsOnPhone } from "./phone-apps"
 import { whenWords } from "./words"
 
 /**
@@ -33,7 +33,7 @@ function phoneLine(data: DatingDashboard, phone: DatingDashboard["phones"][numbe
   const stopped = apps.find((app) => app.stopped)
   if (stopped?.stopped) return { line: `Stopped: ${stopReasonWords(stopped.stopped.reason, stopped.app)}`, dot: "bg-red-500" }
   const where = phone.here ? "Here" : phone.lastSeenAt ? `Away since ${whenWords(phone.lastSeenAt)}` : "Not heard from"
-  const swiping = apps.filter((app) => app.running).map((app) => `swiping ${DATING_APP_WORDS[app.app].name}, ${app.hour.swipesToday} of ${app.rules.swipesPerDay}`)
+  const swiping = apps.filter((app) => app.running).map((app) => `swiping ${appName(app.app)}, ${app.hour.swipesToday} of ${app.rules.swipesPerDay}`)
   return { line: [where, ...swiping].join(", "), dot: phone.here ? "bg-emerald-500" : "bg-muted-foreground/50" }
 }
 
@@ -74,8 +74,18 @@ export function PhoneAndProfileGroup({ data, onOpen }: { data: DatingDashboard; 
   )
 }
 
-/** An app's row: whether it is paused, with Pause or Resume, and Delete in red, which asks first. */
-function AppRow({ app, everythingPaused, actions }: { app: AppOnDashboard; everythingPaused: boolean; actions: DatingMenuActions }) {
+/** An app's row: whether it is paused, with Pause or Resume, and for a dating app Delete in red, which asks first. A chat app is never deleted. */
+function AppRow({
+  app,
+  everythingPaused,
+  actions,
+  onDelete,
+}: {
+  app: { app: AnyApp; paused: boolean; pausedUntil: string }
+  everythingPaused: boolean
+  actions: DatingMenuActions
+  onDelete?: () => void
+}) {
   const [open, setOpen] = React.useState(false)
   const busy = actions.busy === `pause:${app.app}`
   const state = app.paused ? `Paused${app.pausedUntil ? ` until ${dayWords(app.pausedUntil)}` : ""}` : everythingPaused ? "Paused" : "On"
@@ -83,7 +93,7 @@ function AppRow({ app, everythingPaused, actions }: { app: AppOnDashboard; every
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild disabled={busy}>
         <RowButton
-          label={DATING_APP_WORDS[app.app].name}
+          label={appName(app.app)}
           value={busy ? <Loader2Icon className="size-4 animate-spin" aria-label="Saving" /> : state}
           empty={state === "On"}
           open={open}
@@ -94,25 +104,32 @@ function AppRow({ app, everythingPaused, actions }: { app: AppOnDashboard; every
           {app.paused ? <PlayIcon /> : <PauseIcon />}
           {app.paused ? "Resume" : "Pause"}
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => actions.onDeleteApp(app.app)}>
-          <Trash2Icon />
-          Delete
-        </DropdownMenuItem>
+        {onDelete ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+              <Trash2Icon />
+              Delete
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )
 }
 
-/** Every app set up, a row each, and under them the pause that is on all of them. */
+/** Every app set up, the dating apps and then the chat apps, a row each, and under them the pause that is on all of them. */
 export function AppsGroup({ data, actions }: { data: DatingDashboard; actions: DatingMenuActions }) {
-  if (!data.apps.length) return null
+  if (!data.apps.length && !data.chatApps.length) return null
   return (
     <PickGroup
       title="Apps"
       after={data.everythingPaused ? <p className="px-0.5 text-xs text-muted-foreground">{pausedWords("everything", data.everythingPausedUntil)}</p> : null}
     >
       {data.apps.map((app) => (
+        <AppRow key={app.app} app={app} everythingPaused={data.everythingPaused} actions={actions} onDelete={() => actions.onDeleteApp(app.app)} />
+      ))}
+      {data.chatApps.map((app) => (
         <AppRow key={app.app} app={app} everythingPaused={data.everythingPaused} actions={actions} />
       ))}
     </PickGroup>

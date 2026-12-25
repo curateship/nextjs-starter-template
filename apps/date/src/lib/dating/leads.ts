@@ -1,5 +1,5 @@
-import type { CardSource, ChatTrend, DateOutcome, DatingApp, MatchFlag, SwipeDecision } from "@/lib/dating/options"
-import { ASK_AFTER_DATE_MS, DATING_APPS, isLike, MATCHED_SOURCES } from "@/lib/dating/options"
+import type { AnyApp, CardSource, ChatApp, ChatTrend, DateOutcome, DatingApp, MatchFlag, SwipeDecision } from "@/lib/dating/options"
+import { ANY_APPS, ASK_AFTER_DATE_MS, CHAT_APPS, DATING_APPS, HEART, isLike, MATCHED_SOURCES } from "@/lib/dating/options"
 import { readOneOf, readSearchText } from "@/lib/nav/list-search"
 
 /**
@@ -30,7 +30,7 @@ export const LEAD_STATUS_WORDS: Record<LeadStatus, string> = {
 }
 
 /** Why an over lead is over, said in its grey line. */
-export type LeadOverWhy = "ended" | "moved" | "no-spark" | "unmatched-them" | "unmatched-you"
+export type LeadOverWhy = "ended" | "moved" | "no-spark" | "unmatched-them" | "unmatched-you" | "blocked"
 
 export const LEAD_OVER_WORDS: Record<LeadOverWhy, string> = {
   ended: "The AI read it as over",
@@ -38,24 +38,65 @@ export const LEAD_OVER_WORDS: Record<LeadOverWhy, string> = {
   "no-spark": "No spark after the date",
   "unmatched-them": "They unmatched",
   "unmatched-you": "You unmatched",
+  blocked: "You blocked them",
 }
 
 /**
- * What a lead waits on the member for: a flag to look at, the AI's question,
- * how a date went ("after"), a date's time once they answered his free
- * evenings ("time"), a draft to send, a card the member decides because
- * they met this person on another app and matched or chatted there (part 15 of
- * "facebook/01", "Matched or chatted there means Tyler decides"), or a card on
- * Facebook Dating's Second Look, which the AI passed by a few points (Tyler,
- * 24 Dec 2026: "it can just be a part of the "waiting on you" status"). The
- * most urgent first, which is the one a joined person's row shows.
+ * What a lead waits on the member for, the most urgent first, which is the one
+ * a joined person's row shows:
+ *
+ * - **flag**, **question**: a flag to look at, or the AI's question.
+ * - **stranger**: a new number wrote, and this lead is the likeliest to be it.
+ * - **after**: how a date went.
+ * - **held**: a message that waited for its time, and they wrote first.
+ * - **move**: they want to go on in a chat app before a yes.
+ * - **other-day**, **asked-out**, **time**: they want another day, asked the
+ *   member out, or answered the free evenings.
+ * - **unreachable**: their number is on none of the chat apps.
+ * - **ask-move**: a yes from a lead with no score, so the move is the
+ *   member's to suggest.
+ * - **draft**: a draft to send.
+ * - **decide**: a card the member decides because they met this person on
+ *   another app and matched or chatted there (part 15 of "facebook/01",
+ *   "Matched or chatted there means Tyler decides").
+ * - **second-look**: a card on Facebook Dating's Second Look, which the AI
+ *   passed by a few points (Tyler, 24 Dec 2026: "it can just be a part of the
+ *   "waiting on you" status").
  */
-const WAITING_BY_URGENCY = ["flag", "question", "after", "time", "draft", "decide", "second-look"] as const
+const WAITING_BY_URGENCY = [
+  "flag",
+  "question",
+  "stranger",
+  "after",
+  "held",
+  "move",
+  "other-day",
+  "asked-out",
+  "time",
+  "unreachable",
+  "ask-move",
+  "draft",
+  "decide",
+  "second-look",
+] as const
 export type LeadWaiting = (typeof WAITING_BY_URGENCY)[number]
+
+/** One of a lead's chats: the dating app's own, or one in a chat app. */
+export type LeadPlace = {
+  matchId: string
+  /** The chat's id, or null for the dating app's own. */
+  chatId: string | null
+  app: AnyApp
+  /** Its newest message, or when it was opened. */
+  at: Date
+  /** It can still be written in. Not once unmatched, left, or not reachable there. */
+  open: boolean
+}
 
 /** A person on one app. */
 export type LeadHalf = {
-  app: DatingApp
+  /** The dating app they came from. For somebody added by hand it is the chat app they are on. */
+  app: AnyApp
   /** The card's id, or the chat's when Date never read the card. `?open=` holds it. */
   id: string
   profileId: string | null
@@ -86,8 +127,10 @@ export type LeadHalf = {
   changedAt: Date
   unreadCount: number
   trend: ChatTrend
-  /** The chat has moved to text. One whose date is still asked about is not Over yet, so `overWhy` does not say it. */
+  /** The chat was moved to text the old way, before 24 Dec 2026. One whose date is still asked about is not Over yet, so `overWhy` does not say it. */
   movedToText: boolean
+  /** Their chats, the open ones first and of those the one that moved last. */
+  places: LeadPlace[]
   /** They said yes to a date, and it did not fall through. */
   dateAccepted: boolean
   dateAt: Date | null
@@ -105,7 +148,7 @@ export type LeadHalf = {
  */
 export type LeadListItem = LeadHalf & {
   /** Every app this person is on, in the apps' own order. */
-  apps: DatingApp[]
+  apps: AnyApp[]
   /** A joined person's halves, the one that moved last first. Empty for anybody on one app. */
   halves: LeadHalf[]
 }
@@ -113,7 +156,7 @@ export type LeadListItem = LeadHalf & {
 /** A card as the dashboard reads it, for `buildLeads`. */
 export type LeadCard = {
   id: string
-  app: DatingApp
+  app: AnyApp
   name: string
   age: number | null
   photoId: string | null
@@ -135,7 +178,7 @@ export type LeadCard = {
 /** A chat as the dashboard reads it, for `buildLeads`. */
 export type LeadChat = {
   id: string
-  app: DatingApp
+  app: AnyApp
   profileId: string | null
   theirName: string
   photoId: string | null
@@ -166,6 +209,18 @@ export type LeadChat = {
   starred?: boolean
   trend: ChatTrend
   sample: boolean
+  /** Their chats, on the dating app and in chat apps. Left out, there is only the dating app's own. */
+  places?: Array<Omit<LeadPlace, "matchId">>
+  /** The member blocked them in a chat app. */
+  blocked?: boolean
+  /** What else it waits on the member for (task "features/12"), as `WAITING_BY_URGENCY` says. */
+  stranger?: boolean
+  held?: boolean
+  wantsMove?: boolean
+  otherDay?: boolean
+  askedOut?: boolean
+  unreachable?: boolean
+  askMove?: boolean
 }
 
 /** A date whose time passed three hours ago with no answer yet for how it went. */
@@ -173,9 +228,14 @@ function asksAfterDate(chat: { dateAccepted: boolean; dateOutcome?: DateOutcome 
   return chat.dateAccepted && !chat.dateOutcome && chat.dateAt !== null && now.getTime() - chat.dateAt.getTime() >= ASK_AFTER_DATE_MS
 }
 
-/** "How did it go?" for an open chat, as the same rule reads it, though not once either side unmatched. */
-export function asksHowItWent(match: { unmatchedAt: Date | null; dateAcceptedAt: Date | null; dateOutcome: DateOutcome | null; dateAt: Date | null }): boolean {
-  return !match.unmatchedAt && asksAfterDate({ dateAccepted: match.dateAcceptedAt !== null, dateOutcome: match.dateOutcome, dateAt: match.dateAt }, new Date())
+/** "How did it go?" for an open chat, as the same rule reads it, though not once there is no chat left with them. */
+export function asksHowItWent(match: { gone: boolean; dateAcceptedAt: Date | null; dateOutcome: DateOutcome | null; dateAt: Date | null }): boolean {
+  return !match.gone && asksAfterDate({ dateAccepted: match.dateAcceptedAt !== null, dateOutcome: match.dateOutcome, dateAt: match.dateAt }, new Date())
+}
+
+/** An unmatch, by either side, ends only the dating app's own chat: somebody who moved to WhatsApp is still there. */
+function isGone(chat: LeadChat): boolean {
+  return chat.unmatchedBy !== null && !chat.places?.some((place) => place.open)
 }
 
 /**
@@ -183,7 +243,8 @@ export function asksHowItWent(match: { unmatchedAt: Date | null; dateAcceptedAt:
  * is asked before "Moved to text" makes the lead over.
  */
 function chatStatus(chat: LeadChat, now: Date): { status: LeadStatus; overWhy: LeadOverWhy | null } {
-  if (chat.unmatchedBy) return { status: "over", overWhy: chat.unmatchedBy === "them" ? "unmatched-them" : "unmatched-you" }
+  if (chat.ended && chat.blocked) return { status: "over", overWhy: "blocked" }
+  if (isGone(chat)) return { status: "over", overWhy: chat.unmatchedBy === "them" ? "unmatched-them" : "unmatched-you" }
   if (chat.ended) return { status: "over", overWhy: "ended" }
   if (chat.dateOutcome === "no_spark") return { status: "over", overWhy: "no-spark" }
   if (chat.dateOutcome === "well") return { status: "dated", overWhy: null }
@@ -205,18 +266,35 @@ function putOff(laterUntil: Date | null | undefined, now: Date): Date | null {
 
 /**
  * What the chat waits on the member for. A draft the AI sends by itself at its
- * time is not waiting on anybody, and an over chat waits on nothing. Neither
- * does one put off with Later, unless it is flagged as a scam.
+ * time is not waiting on anybody. An over chat waits on nothing but a new
+ * number that may be them, and neither does one put off with Later, unless it
+ * is flagged as a scam.
  */
 function chatWaiting(chat: LeadChat, over: boolean, now: Date): LeadWaiting | null {
-  if (over) return null
+  if (over) return chat.stranger ? "stranger" : null
   if (putOff(chat.laterUntil, now) && chat.flagged !== "scam") return null
   if (chat.flagged === "missing_fact") return "question"
   if (chat.flagged) return "flag"
+  if (chat.stranger) return "stranger"
   if (asksAfterDate(chat, now)) return "after"
+  if (chat.held) return "held"
+  if (chat.wantsMove) return "move"
+  if (chat.otherDay) return "other-day"
+  if (chat.askedOut) return "asked-out"
   if (chat.eveningsAnswered && chat.dateAccepted && !chat.dateOutcome && !chat.dateAt) return "time"
+  if (chat.unreachable) return "unreachable"
+  if (chat.askMove) return "ask-move"
   if (chat.draft && !chat.draftSendsItself && !chat.aiOff) return "draft"
   return null
+}
+
+function placesOf(chat: LeadChat): LeadPlace[] {
+  const places = chat.places ?? [{ chatId: null, app: chat.app, at: chat.lastMessageAt ?? chat.matchedAt, open: !chat.unmatchedBy }]
+  return places.map((place) => ({ matchId: chat.id, ...place })).sort(newestOpenFirst)
+}
+
+function newestOpenFirst(a: LeadPlace, b: LeadPlace): number {
+  return Number(b.open) - Number(a.open) || b.at.getTime() - a.at.getTime()
 }
 
 /**
@@ -259,10 +337,11 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
       lastLine: chat.lastLine,
       lastLineOurs: Boolean(chat.lastLineOurs),
       movedToText: chat.movedToText,
+      places: placesOf(chat),
       changedAt: chat.lastMessageAt ?? chat.matchedAt,
       unreadCount: chat.unreadCount,
       trend: chat.trend,
-      dateAccepted: chat.dateAccepted && !chat.unmatchedBy && chat.dateOutcome !== "missed",
+      dateAccepted: chat.dateAccepted && !isGone(chat) && chat.dateOutcome !== "missed",
       dateAt: chat.dateAt,
       datePlace: chat.datePlace,
       sample: chat.sample,
@@ -296,6 +375,7 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
       lastLine: "",
       lastLineOurs: false,
       movedToText: false,
+      places: [],
       changedAt: card.swipedAt ?? card.readAt,
       unreadCount: 0,
       trend: "too_early",
@@ -344,7 +424,7 @@ function joinHalves(halves: LeadHalf[], readAt: (half: LeadHalf) => number): Lea
   const withDate = halves.find((half) => half.dateAccepted && half.dateAt) ?? halves.find((half) => half.dateAccepted)
   return {
     app: chat.app,
-    apps: DATING_APPS.filter((app) => halves.some((half) => half.app === app)),
+    apps: ANY_APPS.filter((app) => halves.some((half) => half.app === app)),
     halves,
     id: newer.id,
     profileId: newer.profileId,
@@ -366,6 +446,7 @@ function joinHalves(halves: LeadHalf[], readAt: (half: LeadHalf) => number): Lea
     lastLine: chat.lastLine,
     lastLineOurs: chat.lastLineOurs,
     movedToText: chat.movedToText,
+    places: halves.flatMap((half) => half.places).sort(newestOpenFirst),
     changedAt: halves[0].changedAt,
     unreadCount: halves.reduce((sum, half) => sum + half.unreadCount, 0),
     trend: chat.trend,
@@ -375,6 +456,11 @@ function joinHalves(halves: LeadHalf[], readAt: (half: LeadHalf) => number): Lea
     sample: halves.every((half) => half.sample),
     source: newer.source,
   }
+}
+
+/** Every app a lead is on, for its row and its header: the dating apps, then the chat apps their chat moved to. */
+export function leadApps(lead: LeadListItem): AnyApp[] {
+  return ANY_APPS.filter((app) => lead.apps.includes(app) || lead.places.some((place) => place.open && place.app === app))
 }
 
 /** Every app's half of a lead, one for somebody on one app. */
@@ -390,7 +476,17 @@ export function draftsToSend(ticked: readonly LeadListItem[]): { drafts: TickedD
   const left = new Map<string, number>()
   for (const half of ticked.flatMap(leadHalves)) {
     if (!half.matchId) continue
-    const why = half.sample ? "sample" : half.status === "over" ? "over" : half.waiting === "flag" || half.waiting === "question" ? "flagged" : half.draft ? null : "with no draft waiting"
+    const why = half.sample
+      ? "sample"
+      : half.status === "over"
+        ? "over"
+        : half.waiting === "flag" || half.waiting === "question"
+          ? "flagged"
+          : half.draft === HEART
+            ? "with a heart to send, not words"
+            : half.draft
+              ? null
+              : "with no draft waiting"
     if (why) left.set(why, (left.get(why) ?? 0) + 1)
     else drafts.push({ matchId: half.matchId, name: half.name, text: half.draft })
   }
@@ -468,6 +564,10 @@ export type LeadView = {
   real?: boolean
   /** Only the leads with a star. */
   starred?: boolean
+  /** Only the leads with no message either way for 7 days. */
+  quiet?: boolean
+  /** Only the leads with a chat in this chat app. */
+  chatApp?: ChatApp
   sort?: Exclude<LeadSort, "changed">
   /** Only when it is not the sort's own: newest, highest and A to Z come first. */
   direction?: "asc" | "desc"
@@ -480,7 +580,7 @@ export function defaultLeadDirection(sort: LeadSort): "asc" | "desc" {
 
 /** How many of the Filter's own rows are set, for its button. The app is a tab, so it is not one of them. */
 export function leadFilterCount(view: LeadView): number {
-  return [view.group, view.by, view.score, view.starred, view.over, view.real].filter((value) => value !== undefined && value !== false).length
+  return [view.group, view.by, view.score, view.chatApp, view.starred, view.quiet, view.over, view.real].filter((value) => value !== undefined && value !== false).length
 }
 
 function matchesSearch(lead: LeadListItem, words: string): boolean {
@@ -492,42 +592,68 @@ function matchesSearch(lead: LeadListItem, words: string): boolean {
     .every((word) => text.includes(word))
 }
 
+/** Leads with the searched words in one of their messages, by chat, as the server found them (part 55 of "features/12"). */
+export type FoundInMessages = ReadonlyMap<string, FoundLine>
+/** The message with the words, and the part of it to show on the row. */
+export type FoundLine = { chatId: string | null; messageId: string; line: string }
+
+const NOTHING_FOUND: FoundInMessages = new Map()
+
+/** The message a search found this lead by, or undefined when its name or last line has the words itself. */
+export function foundMessage(lead: LeadListItem, words: string | undefined, found: FoundInMessages): ({ matchId: string } & FoundLine) | undefined {
+  if (!words?.trim() || matchesSearch(lead, words)) return undefined
+  for (const { matchId } of leadHalves(lead)) {
+    const message = matchId ? found.get(matchId) : undefined
+    if (matchId && message) return { matchId, ...message }
+  }
+  return undefined
+}
+
 /** Whether a lead belongs in a group. */
 function inGroup(lead: LeadListItem, group: LeadGroup): boolean {
   return group === "waiting" ? lead.waiting !== null : lead.status === group
 }
 
+/** A chat with no message either way for this long has gone quiet (part 56 of "features/12"). */
+export const QUIET_AFTER_MS = 7 * 86_400_000
+
 /**
  * The leads the middle list shows, in its order. Over leads stay out until
- * Show over is on or the Over group is picked. With no sort picked, leads
- * waiting on the member come first, then the newest change.
+ * Show over is on or the Over group is picked, except one that a new number
+ * may be. With no sort picked, leads waiting on the member come first, then
+ * the newest change. A starred lead is first under its own heading, and first
+ * in a list sorted by a column (Tyler, 24 Dec 2026: "star user should go on
+ * top").
  */
-export function shownLeads(leads: LeadListItem[], view: LeadView): LeadListItem[] {
+export function shownLeads(leads: LeadListItem[], view: LeadView, now: Date = new Date(), found: FoundInMessages = NOTHING_FOUND): LeadListItem[] {
   const shown = leads.filter((lead) => {
     if (view.app && !lead.apps.includes(view.app)) return false
     if (view.tab === "matches" && !lead.matchId) return false
     if (view.tab === "dates" && !lead.dateAccepted) return false
-    if (lead.status === "over" && !overAsked(view)) return false
+    if (lead.status === "over" && lead.waiting === null && !overAsked(view)) return false
     if (view.group && !inGroup(lead, view.group)) return false
     if (view.by && lead.swipedBy !== view.by) return false
     if (view.score !== undefined && (lead.score === null || lead.score < view.score)) return false
     if (view.starred && !lead.starred) return false
+    if (view.quiet && !(lead.matchId && lead.status !== "over" && now.getTime() - lead.changedAt.getTime() >= QUIET_AFTER_MS)) return false
+    if (view.chatApp && !lead.places.some((place) => place.open && place.app === view.chatApp)) return false
     if (view.real && lead.sample) return false
-    if (view.q?.trim() && !matchesSearch(lead, view.q)) return false
+    if (view.q?.trim() && !matchesSearch(lead, view.q) && !foundMessage(lead, view.q, found)) return false
     return true
   })
   const sort = view.sort ?? "changed"
   const up = (view.direction ?? defaultLeadDirection(sort)) === "asc" ? 1 : -1
-  if (sort === "name") return shown.sort((a, b) => a.name.localeCompare(b.name) * up)
+  const starred = (a: LeadListItem, b: LeadListItem) => Number(b.starred) - Number(a.starred)
+  if (sort === "name") return shown.sort((a, b) => starred(a, b) || a.name.localeCompare(b.name) * up)
   // A card the AI has not scored goes last either way.
-  if (sort === "score") return shown.sort((a, b) => (a.score === null ? 1 : 0) - (b.score === null ? 1 : 0) || ((a.score ?? 0) - (b.score ?? 0)) * up)
-  return shown.sort((a, b) => Number(b.waiting !== null) - Number(a.waiting !== null) || (a.changedAt.getTime() - b.changedAt.getTime()) * up)
+  if (sort === "score") return shown.sort((a, b) => starred(a, b) || (a.score === null ? 1 : 0) - (b.score === null ? 1 : 0) || ((a.score ?? 0) - (b.score ?? 0)) * up)
+  return shown.sort((a, b) => Number(b.waiting !== null) - Number(a.waiting !== null) || starred(a, b) || (a.changedAt.getTime() - b.changedAt.getTime()) * up)
 }
 
 /** How many leads a search finds only among the ones that are over, which the list leaves out until they are asked for. */
-export function overMatches(leads: LeadListItem[], view: LeadView): number {
+export function overMatches(leads: LeadListItem[], view: LeadView, found: FoundInMessages = NOTHING_FOUND): number {
   if (!view.q?.trim() || overAsked(view)) return 0
-  return shownLeads(leads, { ...view, over: true }).filter((lead) => lead.status === "over").length
+  return shownLeads(leads, { ...view, over: true }, new Date(), found).filter((lead) => lead.status === "over").length
 }
 
 /** Whether the view asks for the leads that are over. */
@@ -535,20 +661,9 @@ export function overAsked(view: LeadView): boolean {
   return Boolean(view.over) || view.group === "over"
 }
 
-/** The chats Moved to text can move: neither moved already nor unmatched. A person on two apps may have two. */
-export function chatsToMove(leads: LeadListItem[]): Array<{ id: string; name: string; matchIds: string[] }> {
-  return leads
-    .map((lead) => ({
-      id: lead.id,
-      name: lead.name,
-      matchIds: leadHalves(lead).flatMap((half) => (half.matchId && !half.movedToText && half.overWhy !== "unmatched-them" && half.overWhy !== "unmatched-you" ? [half.matchId] : [])),
-    }))
-    .filter((lead) => lead.matchIds.length > 0)
-}
-
 /** How many leads of this view each app's tab shows, and All. A joined person is once in All and once under each of their apps. */
-export function leadAppCounts(leads: LeadListItem[], view: LeadView): Record<DatingApp | "all", number> {
-  const shown = shownLeads(leads, { ...view, app: undefined })
+export function leadAppCounts(leads: LeadListItem[], view: LeadView, found: FoundInMessages = NOTHING_FOUND): Record<DatingApp | "all", number> {
+  const shown = shownLeads(leads, { ...view, app: undefined }, new Date(), found)
   const counts = Object.fromEntries(DATING_APPS.map((app) => [app, shown.filter((lead) => lead.apps.includes(app)).length])) as Record<DatingApp, number>
   return { all: shown.length, ...counts }
 }
@@ -587,6 +702,9 @@ export function readLeadView(values: Record<string, unknown>): LeadView {
   if (readFlag(values.over)) view.over = true
   if (readFlag(values.real)) view.real = true
   if (readFlag(values.starred)) view.starred = true
+  if (readFlag(values.quiet)) view.quiet = true
+  const chatApp = readOneOf(values.chatApp, CHAT_APPS)
+  if (chatApp) view.chatApp = chatApp
   const sort = readOneOf(values.sort, LEAD_SORTS)
   if (sort && sort !== "changed") view.sort = sort
   const direction = readOneOf(values.direction, ["asc", "desc"] as const)

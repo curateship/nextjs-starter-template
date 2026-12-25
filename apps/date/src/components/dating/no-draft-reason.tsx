@@ -1,13 +1,14 @@
 import * as React from "react"
-import { FlagIcon, Loader2Icon, ShieldAlertIcon } from "lucide-react"
+import { BanIcon, FlagIcon, Loader2Icon, ShieldAlertIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
-import { DATING_APP_WORDS, MATCH_FLAG_WORDS } from "@/lib/dating/options"
+import { appName, isChatApp, MATCH_FLAG_WORDS, type ChatApp } from "@/lib/dating/options"
 
+import { BlockDialog } from "./lead-menu"
 import { whenWords } from "./words"
 
 export type NoDraftActions = {
@@ -15,6 +16,8 @@ export type NoDraftActions = {
   letDraft: () => void
   /** Resolves true when the report was put on the phone's list. */
   report: () => Promise<boolean>
+  /** Resolves true when the block was put on the phone's list. */
+  block: (app: ChatApp) => Promise<boolean>
 }
 
 /** Whether there is anything for `NoDraftReason` to say. */
@@ -25,15 +28,17 @@ export function hasNoDraftReason(match: MatchDetail): boolean {
 /**
  * Why the AI drafts nothing in this chat, with what to do about it: its
  * question and an Answer box, or the reason with Let the AI draft here again,
- * and Report and unmatch on a scam. One piece for the Chat tab, above the
+ * Report and unmatch on a scam, and Block in the chat app a scam moved to. One piece for the Chat tab, above the
  * reply box, and the AI analysis tab, so the two always say the same.
  */
 export function NoDraftReason({ match, busy, actions }: { match: MatchDetail; busy: string | null; actions: NoDraftActions }) {
   const [answer, setAnswer] = React.useState("")
   const [reporting, setReporting] = React.useState(false)
+  const [blocking, setBlocking] = React.useState<ChatApp | null>(null)
   const answerId = React.useId()
   if (!hasNoDraftReason(match)) return null
-  const appName = DATING_APP_WORDS[match.app].name
+  const onApp = appName(match.app)
+  const toBlock = match.flagged === "scam" ? match.chats.flatMap((chat) => (isChatApp(chat.app) && chat.id !== null && !chat.blocked && !chat.unreachable ? [chat.app] : [])) : []
   return (
     <>
       {match.flagged === "missing_fact" ? (
@@ -68,14 +73,22 @@ export function NoDraftReason({ match, busy, actions }: { match: MatchDetail; bu
                 <ShieldAlertIcon /> Report and unmatch
               </Button>
             ) : null}
+            {toBlock.map((app) => (
+              <Button key={app} type="button" variant="destructive" size="sm" onClick={() => setBlocking(app)}>
+                <BanIcon /> Block on {appName(app)}
+              </Button>
+            ))}
           </div>
         </div>
       ) : null}
       {match.reportedAt ? (
         <p className="text-sm text-muted-foreground">
-          Reported to {appName} as a scam {whenWords(match.reportedAt)}.
+          Reported to {onApp} as a scam {whenWords(match.reportedAt)}.
         </p>
       ) : null}
+      {toBlock.map((app) => (
+        <BlockDialog key={app} name={match.theirName} app={app} sample={match.sample} open={blocking === app} loading={busy === "block"} onClose={() => setBlocking(null)} onBlock={() => actions.block(app)} />
+      ))}
       <ConfirmDialog
         open={reporting}
         onOpenChange={setReporting}
@@ -83,7 +96,7 @@ export function NoDraftReason({ match, busy, actions }: { match: MatchDetail; bu
         description={
           match.sample
             ? "This is a sample, so nothing is sent to a phone."
-            : `The phone reports ${match.theirName} to ${appName} as a scam, then unmatches. Neither can be undone.`
+            : `The phone reports ${match.theirName} to ${onApp} as a scam, then unmatches. Neither can be undone.`
         }
         confirmLabel="Report and unmatch"
         loading={busy === "report"}

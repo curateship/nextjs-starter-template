@@ -7,8 +7,8 @@ The server half is copied from Promo's rack link and trimmed to one phone talkin
 ## The phone app
 
 - **Source** is in `android/`, Kotlin, Android 12 or newer. `android/README.md` says which phone to buy and how to build and install it.
-- **It has not been compiled.** The Mac it was written on has no Java or Android tools. The first build in Android Studio is its first check.
-- **One screen**: the server address, the six-digit code, Pair, a "Date is in control" switch, and a line saying when the server last answered.
+- **It has not been compiled**, version 1.1.0 of 24 Dec 2026 included. The Mac it was written on has no Java or Android tools. The first build in Android Studio is its first check.
+- **One screen**: the server address, the six-digit code, Pair, a "Date is in control" switch, a line saying when the server last answered, and since version 1.1.0 **Allow** beside Notifications and Contacts, each with a line on what it is for.
 - **It runs as a foreground service** with a quiet notification, so Android does not stop it.
 
 ## Pairing
@@ -26,16 +26,18 @@ Every message after pairing is signed both ways with the phone's key (`src/serve
 
 | Address | When | What |
 | --- | --- | --- |
-| `/api/phone/check-in` | every 15 seconds | battery, time zone, Tinder's and Facebook's versions, whether either is in front, the phone's own switch |
+| `/api/phone/check-in` | every 15 seconds | battery, time zone, Tinder's and Facebook's versions, whether either is in front, the phone's own switch, each chat app's version, which app its texts are in, and what it can do. The answer holds who to listen for |
 | `/api/phone/next` | in a loop | the next action, held open up to 20 seconds when nothing waits |
 | `/api/phone/result` | after each action | its answer and a picture of the screen |
 | `/api/phone/screen` | while a window watches | the newest picture of the screen |
+| `/api/phone/heard` | when a lead wrote in a chat app | which lead, and never what they wrote |
+| `/api/phone/photo` | when it is about to share a photo | asks for that one photo, which the server gives only while it is being sent |
 
 These addresses are outside `src/lib/api/`, so the shell's guard test never sees them. The signature is their only lock, and `src/server/phone/routes.test.ts` checks every one refuses a wrong signature.
 
 ## Plain actions
 
-Open an app, read the screen, tap, swipe, type, back, home, take a picture, close an app. Everything that knows what Tinder or Facebook looks like is on the server, so an update to either is a server change, not a new phone app.
+Open an app, read the screen, tap, swipe, type, back, home, take a picture, close an app. Since version 1.1.0 also open a chat from a link, save or delete a contact Date made, and share a photo into an app. Everything that knows what Tinder or Facebook looks like is on the server, so an update to either is a server change, not a new phone app.
 
 - **Reading the screen** sends every box on it, its words, label, view id and place, plus a picture. With `settleMs` it waits that long first, which is how a screen Facebook was still drawing gets a second look.
 - **Closing an app** goes to the home screen, then asks Android to end the app, which it does only for an app in the background (the `KILL_BACKGROUND_PROCESSES` permission). A frozen Facebook is closed this way, once, before a walk starts over.
@@ -45,6 +47,30 @@ Open an app, read the screen, tap, swipe, type, back, home, take a picture, clos
 - **A swipe with `holdMs`** rests the finger on its start that long first, then moves without lifting: a long press that turns into a drag, which is how a photo on the edit screen is picked up and moved. Up to 3 seconds.
 - **Each action has a time limit.** The phone gives up when it runs out; the server waits a minute more for the answer.
 - **One action at a time, in order.** Nothing is handed out while "Date is in control" is off in the dashboard's phone panel.
+
+## What the phone can do
+
+The check-in names four skills: open a link, share a photo, hear notifications, and contacts. Contacts is there only while its permission is given, and notifications only while Android has the listener running. Without it, moved leads' chats are read every 30 minutes instead.
+
+- **An older phone app** names none, so a chat app's walk is refused with "Update the Date app on the phone." Tinder and Facebook Dating go on as before.
+- **A permission not given** is said in words: "In the Date app on the phone, tap Allow beside Contacts first."
+
+## Hearing notifications
+
+Android hands the Date app every notification on the phone, so the rule for what leaves it is on the phone itself (`Listening.kt`), and the server checks the same again (`src/server/dating/phone-side.ts`). Tyler's picks of 24 Dec 2026, Parts 14 and 19 of `../../tasks/features/12-chats-outside-the-dating-app.md`.
+
+- **The server says who to listen for**, at each check-in: the leads' names and numbers in each tested chat app, and the leads expected to write from a new number.
+- **A lead wrote**: the phone tells the server which one, with no words. Date then opens and reads that chat.
+- **A number nobody saved** is told, with its first message only, and only while a lead is expected in that app. A message from before the first of them was given the number stays on the phone.
+- **A name counts as a lead's** only as a whole: "Noor S" is Noor, and "Annabelle" is not Anna.
+- **After every check-in** the phone goes over the notifications still showing, so one the server missed is told again.
+- **Everything else is dropped on the phone**: other people, groups, calls, and every app not on the list. With Contacts not allowed the phone can't tell who is saved, so it tells nothing about a new number.
+
+## Contacts and photos
+
+- **Date changes no contact it did not make.** The phone keeps a list of the ones it saved. A name the phone has already is answered as taken, and the next number is tried, "Noor 2 (Tinder)".
+- **A contact renamed on the phone** is yours from then on: Date does not delete it.
+- **A photo you send** is fetched, handed to the chat app and deleted from the phone about three minutes later. The chat app may read it again as it sends, so it can't go at once.
 
 ## A phone in a pocket
 

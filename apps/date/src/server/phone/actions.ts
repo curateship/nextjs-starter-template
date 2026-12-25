@@ -202,9 +202,17 @@ export async function cancelAbandonedActions(db: CustomShellDb = defaultDb, now:
     )
 }
 
-/** Forgets the screenshots of a walk's steps once the walk has used them. */
-export async function forgetWalkScreenshots(walkId: string, db: CustomShellDb = defaultDb): Promise<void> {
-  await db.update(datePhoneActions).set({ screenshot: null }).where(eq(datePhoneActions.walkId, walkId))
+/**
+ * Forgets the screenshots of a walk's steps once the walk has used them. In a
+ * chat app the words go too (`wordsToo`): a step's answer holds everything on
+ * the screen, which may be somebody who is no lead, and the step itself the
+ * number, the contact's name or the message.
+ */
+export async function forgetWalkScreenshots(walkId: string, db: CustomShellDb = defaultDb, wordsToo = false): Promise<void> {
+  await db
+    .update(datePhoneActions)
+    .set({ screenshot: null, ...(wordsToo ? { answer: null, payload: {} } : {}) })
+    .where(eq(datePhoneActions.walkId, walkId))
 }
 
 /** Lists kept pictures on a walk's step, so the dashboard's Phone panel's history shows them. */

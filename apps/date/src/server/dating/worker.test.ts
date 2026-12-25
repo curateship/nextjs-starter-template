@@ -272,7 +272,7 @@ describe("the AI and the swipe loop", () => {
         ["out", "Small world"],
         ["in", "We should climb sometime"],
       ])
-      answers.push({ kind: "draft", text: "We should. Drink after? My number's 555 0100", question: "", flag: "none", proposesDate: true })
+      answers.push({ kind: "draft", text: "We should. Drink after?", question: "", flag: "none", proposesDate: true })
       await draftReply(matchId, db, clock, { ask })
       expect(asked[0].text).toContain("Messages so far: 5 from the member, 5 from Noor.")
       expect(asked[0].system).toContain("Once both sides have sent at least 4 messages")

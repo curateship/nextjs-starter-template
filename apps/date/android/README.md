@@ -1,6 +1,6 @@
 # The Date phone app
 
-This is the small Android app that lets Date run Tinder on a phone. It has not been compiled yet. The Mac it was written on has no Java and no Android tools, so the first build in Android Studio is also its first check.
+This is the small Android app that lets Date run Tinder on a phone. It has not been compiled yet, version 1.1.0 included. The Mac it was written on has no Java and no Android tools, so the first build in Android Studio is also its first check.
 
 ## What it does
 
@@ -56,6 +56,12 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 5. Press Open accessibility settings, find Date in the list and switch it on.
 6. Allow notifications when the phone asks. A quiet "Date is linked" notification stays while the link runs, so Android does not stop it.
 
+7. For the chat apps, tap **Allow** beside Notifications and beside Contacts on Date's screen.
+   - Notifications lets Date hear that a lead wrote. Without it Date looks at each moved chat every 30 minutes.
+   - Contacts lets Date save a lead as "Noor (Tinder)". It never changes a contact it did not make.
+   - Android may refuse either switch for an app put on by hand. Open the phone's Settings, Apps, Date, tap the three dots and pick Allow restricted settings, then try again.
+8. Install the chat app and sign in to it by hand, with the number you give out.
+
 ## Good to know
 
 - **Unpair on this phone** forgets the key on the phone only. Press Unpair on the Phone screen as well, so the server stops trusting the old key.
@@ -67,5 +73,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 - `app/src/main/java/app/date/phone/LinkService.kt` keeps the link running and talks to the server.
 - `app/src/main/java/app/date/phone/Actions.kt` runs each step.
+- `app/src/main/java/app/date/phone/Listening.kt` decides which notification may be told to the server. `ListeningTest.kt` checks it.
 - `app/src/main/java/app/date/phone/Signing.kt` signs messages. It must match `src/server/phone/signing.ts` on the server, and `SigningTest.kt` checks that it does.
 - `app/src/main/java/app/date/phone/MainActivity.kt` is the one screen.
