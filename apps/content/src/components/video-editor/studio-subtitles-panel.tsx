@@ -269,7 +269,7 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
               ("revamp ui"). Inside the grey card a row had about 120px at the panel's narrowest and its words
               were squeezed to one letter a row. With no lines, the card's note says so (Polish/11 Part 12). */}
           {!lines.length ? null : (
-            <ul ref={list} className="-mx-3 grid" aria-label="Subtitle lines">
+            <ul ref={list} className="@container/lines -mx-3 grid" aria-label="Subtitle lines">
               {shown.map((line) => (
                 <SubtitleRow
                   key={line.id}
@@ -309,6 +309,16 @@ export function SubtitlesPanel({ back }: { back: { label: string; onClick: () =>
     </div>
   )
 }
+
+/**
+ * One line. In a list 20rem wide or more its times, its words and Delete sit
+ * side by side, as Tyler drew them on 5 Dec 2026 ("revamp ui"). In a narrower
+ * one, as at the panel's own width, that left the words a letter or two, so
+ * there the times and Delete share the first row and the words have the whole
+ * width under them (Polish/21 Part 3).
+ */
+const ROW_SHAPE =
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-1 gap-y-1 @min-[20rem]/lines:grid-cols-[auto_minmax(0,1fr)_auto] @min-[20rem]/lines:gap-x-3 @min-[20rem]/lines:gap-y-0"
 
 /** From an hour on a time reads "1:02:03.4", wider than "59:59.9". */
 const HOUR_MS = 3_600_000
@@ -356,7 +366,8 @@ function SubtitleRow({
       aria-label={label}
       aria-current={playing || undefined}
       className={cn(
-        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 px-3 py-2.5 transition-colors",
+        ROW_SHAPE,
+        "items-start px-3 py-2.5 transition-colors",
         problems?.length ? "bg-destructive/5" : playing || picked ? "bg-muted" : "hover:bg-muted/50"
       )}
       onClick={(event) => {
@@ -375,12 +386,13 @@ function SubtitleRow({
             className="mt-1"
           />
         ) : null}
-        <div className="grid">
+        {/* Side by side while both fit, else one over the other. */}
+        <div className="flex min-w-0 flex-wrap gap-x-1 @min-[20rem]/lines:grid">
           <TimeField label="Starts" value={line.startMs} wide={hourLong} onCommit={(startMs) => onChange({ startMs }, false)} />
           <TimeField label="Ends" value={line.endMs} wide={hourLong} quiet onCommit={(endMs) => onChange({ endMs }, false)} />
         </div>
       </div>
-      <div className="grid min-w-0 gap-1">
+      <div className="order-last col-span-2 grid min-w-0 gap-1 @min-[20rem]/lines:order-none @min-[20rem]/lines:col-span-1">
         <Textarea
           ref={wordsRef}
           rows={1}
@@ -467,8 +479,8 @@ function TimeField({
       inputMode="decimal"
       value={draft ?? subtitleTime(value)}
       className={cn(
-        "h-6 rounded-sm border-transparent bg-transparent px-1 font-mono text-sm shadow-none tabular-nums focus-visible:border-input dark:bg-transparent",
-        wide ? "w-[6rem]" : "w-[4.5rem]",
+        "h-6 rounded-sm border-transparent bg-transparent px-0.5 font-mono text-xs shadow-none tabular-nums focus-visible:border-input md:text-xs dark:bg-transparent @min-[20rem]/lines:px-1 @min-[20rem]/lines:text-sm",
+        wide ? "w-[4.5rem] @min-[20rem]/lines:w-[6rem]" : "w-[3.625rem] @min-[20rem]/lines:w-[4.5rem]",
         quiet ? "text-muted-foreground" : "font-medium"
       )}
       onChange={(event) => setDraft(event.target.value)}

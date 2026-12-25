@@ -69,7 +69,10 @@ From top to bottom, in New post's popover, as Tyler condensed it on 2 Dec
 3. **Description template and Write with AI on one row** ("the write with ai
    button can be one row as selecting template"). No template, or one of the
    project's; Write with AI writes the three titles, the description and the
-   tags in the picked channel's voice.
+   tags in the picked channel's voice. When any of the three boxes held words,
+   **Undo rewrite** shows under the row and puts all three boxes back as they
+   were when the AI's words landed. A second Write with AI over untouched AI
+   words still goes back to yours. It goes once the video is uploaded.
 
    2 and 3 sit in the **AI** card under the images (below), not here.
 4. **Video and Thumbnail side by side** ("video and thumbnail can be one

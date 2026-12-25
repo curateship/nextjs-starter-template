@@ -24,7 +24,9 @@ const bin = await import("./bin")
 const items = await import("@/server/archive/items")
 const { promoArchiveItems } = await import("@/server/archive/schema")
 const { createOwnedProject } = await import("@/server/video/projects")
-const { listProjectVideos } = await import("@/server/video/project-videos")
+const { createVideo, listProjectVideos, openProjectVideo, rememberOpenVideo } = await import("@/server/video/project-videos")
+const { openProjectCarousel, rememberOpenCarousel } = await import("@/server/video/carousels")
+const { makeTestCarousel, testCarouselProjectId } = await import("@/server/video/carousel-test-support")
 
 let client: PGlite
 let db: TestDatabase
@@ -74,6 +76,25 @@ describe("a finished video in the Bin", () => {
     await bin.putBackThing(user.id, owner(), db)
     expect(await listed()).toContain(videoId)
     expect((await items.listArchiveItems(user.id, { projectId }, db)).items.map((item) => item.id)).toEqual([copyId])
+  })
+
+  it("is not what its project opens on next, even as the last one open or the only one (Polish/21 Part 1)", async () => {
+    const opensOn = async () => (await openProjectVideo({ userId: user.id, projectId, person: user.id, database: db }))?.id ?? null
+    const other = await createVideo(user.id, projectId, { name: "Other walk" }, db)
+    await rememberOpenVideo(user.id, videoId, user.id, db)
+    expect(await opensOn()).toBe(videoId)
+    await bin.binThings(user.id, [owner()], db)
+    expect(await opensOn()).toBe(other.id)
+    await bin.binThings(user.id, [{ kind: "video", id: other.id }], db)
+    expect(await opensOn()).toBeNull()
+
+    const carousel = await makeTestCarousel(user.id, "Slides", db)
+    const carouselProject = await testCarouselProjectId(user.id, db)
+    const carouselOpensOn = async () => (await openProjectCarousel({ userId: user.id, projectId: carouselProject, database: db }))?.id ?? null
+    await rememberOpenCarousel(user.id, carousel.id, db)
+    expect(await carouselOpensOn()).toBe(carousel.id)
+    await bin.binThings(user.id, [{ kind: "carousel", id: carousel.id }], db)
+    expect(await carouselOpensOn()).toBeNull()
   })
 
   it("keeps a copy binned on its own before the video when the video comes back", async () => {

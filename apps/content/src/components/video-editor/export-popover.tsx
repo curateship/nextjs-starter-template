@@ -150,6 +150,7 @@ export function ExportPopover({
   const [busy, setBusy] = React.useState(false)
   const anchorRef = React.useRef<HTMLDivElement>(null)
   const nameRef = React.useRef<HTMLInputElement>(null)
+  const firstRef = React.useRef<HTMLDivElement>(null)
   const [name, setName] = React.useState(videoName)
   const previewProblems = React.useMemo(() => (open ? previewWarnings(tracks) : []), [open, tracks])
   const [shapes, setShapes] = React.useState<AspectRatio[]>([projectAspect])
@@ -159,8 +160,16 @@ export function ExportPopover({
   // name. Typing over it names only the next one — the project keeps its name.
   // The project's own shape is ticked afresh every time.
   const [wasOpen, setWasOpen] = React.useState(open)
+  // The exports drawn above the choices: any that waited or ran since the window opened. One that ends stays there
+  // until the window is shut, so the choices never jump under the mouse (Polish/21 Part 4).
+  const activeIds = jobs.filter(isExportActive).map((job) => job.id)
+  const [firstIds, setFirstIds] = React.useState(activeIds)
+  if (wasOpen === open && activeIds.some((id) => !firstIds.includes(id))) {
+    setFirstIds([...new Set([...firstIds, ...activeIds])])
+  }
   if (wasOpen !== open) {
     setWasOpen(open)
+    setFirstIds(activeIds)
     if (open) {
       const newest = jobs.reduce<RenderJobSummary | null>(
         (latest, job) =>
@@ -196,7 +205,9 @@ export function ExportPopover({
       : { ...option, note: `${option.note} · ${exportSizeWords(bytes)}` }
   })
 
-  const activeCount = jobs.filter(isExportActive).length
+  const activeCount = activeIds.length
+  const firstJobs = jobs.filter((job) => firstIds.includes(job.id))
+  const otherJobs = jobs.filter((job) => !firstIds.includes(job.id))
   // Once every ticked shape has a finished export, pressing again makes it anew. A shape never exported, or
   // whose every try failed or was stopped, makes the whole press a first export (Polish/07 Part 15).
   const verb =
@@ -249,6 +260,8 @@ export function ExportPopover({
       dismissErrorToast()
       onJobsChange(started)
       exportsChanged(videoId)
+      // Its card lands above the choices, which may be scrolled out of sight by the time Export is clicked.
+      requestAnimationFrame(() => firstRef.current?.scrollIntoView({ block: "nearest" }))
     } catch (error) {
       showErrorToast(getExportErrorMessage(error))
     } finally {
@@ -280,6 +293,43 @@ export function ExportPopover({
     } finally {
       setBusy(false)
     }
+  }
+
+  function drawJob(job: RenderJobSummary) {
+    if (isExportActive(job)) {
+      return (
+        <RunningExportCard
+          key={job.id}
+          job={job}
+          name={job.title ?? videoName}
+          picture={picture}
+          stopping={busy || stoppingId === job.id}
+          onStop={() => void handleStopOne(job)}
+        />
+      )
+    }
+    return (
+      <div key={job.id} className="grid gap-2">
+        <span className="text-sm font-medium">
+          {job.aspect}
+          {job.range ? (
+            <span className="font-normal text-muted-foreground">
+              {" "}
+              · {formatClock(job.range.start_ms)} to {formatClock(job.range.end_ms)}
+            </span>
+          ) : null}
+        </span>
+        <ExportProgress job={job} />
+        {job.status === "ready" ? (
+          <Button asChild variant="outline">
+            <a href={`/api/v1/video/exports/${job.id}/file?filename=${encodeURIComponent(job.title ?? videoName)}`} download>
+              <DownloadIcon />
+              Download the {job.aspect} file
+            </a>
+          </Button>
+        ) : null}
+      </div>
+    )
   }
 
   return (
@@ -338,6 +388,14 @@ export function ExportPopover({
                 </ul>
                 <p className="text-sm text-muted-foreground">The export can still go ahead.</p>
               </Section>
+            ) : null}
+
+            {firstJobs.length ? (
+              <div ref={firstRef}>
+                <KeepsItsHeight>
+                  <Section title={firstJobs.length > 1 ? "These exports" : "This export"}>{firstJobs.map(drawJob)}</Section>
+                </KeepsItsHeight>
+              </div>
             ) : null}
 
             <Section title="What to call it">
@@ -420,45 +478,8 @@ export function ExportPopover({
               ) : null}
             </Section>
 
-            {jobs.length ? (
-              <Section title={jobs.length > 1 ? "The latest in each shape" : "This export"}>
-                {jobs.map((job) =>
-                  isExportActive(job) ? (
-                    <RunningExportCard
-                      key={job.id}
-                      job={job}
-                      name={job.title ?? videoName}
-                      picture={picture}
-                      stopping={busy || stoppingId === job.id}
-                      onStop={() => void handleStopOne(job)}
-                    />
-                  ) : (
-                  <div key={job.id} className="grid gap-2">
-                    <span className="text-sm font-medium">
-                      {job.aspect}
-                      {job.range ? (
-                        <span className="font-normal text-muted-foreground">
-                          {" "}
-                          · {formatClock(job.range.start_ms)} to {formatClock(job.range.end_ms)}
-                        </span>
-                      ) : null}
-                    </span>
-                    <ExportProgress job={job} />
-                    {job.status === "ready" ? (
-                      <Button asChild variant="outline">
-                        <a
-                          href={`/api/v1/video/exports/${job.id}/file?filename=${encodeURIComponent(job.title ?? videoName)}`}
-                          download
-                        >
-                          <DownloadIcon />
-                          Download the {job.aspect} file
-                        </a>
-                      </Button>
-                    ) : null}
-                  </div>
-                  )
-                )}
-              </Section>
+            {otherJobs.length ? (
+              <Section title={jobs.length > 1 ? "The latest in each shape" : "This export"}>{otherJobs.map(drawJob)}</Section>
             ) : null}
 
             {/* Held at the popover's foot while the rest scrolls under it,
@@ -489,6 +510,30 @@ export function ExportPopover({
         </ScrollArea>
       </PopoverContent>
     </Popover>
+  )
+}
+
+/**
+ * Holds the tallest height its contents have had until the window is shut. A finished export's row is shorter than its
+ * card was, and without this the choices under it would move up under the mouse (Polish/21 Part 4).
+ */
+function KeepsItsHeight({ children }: { children: React.ReactNode }) {
+  const outer = React.useRef<HTMLDivElement>(null)
+  const inner = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (typeof ResizeObserver !== "function") return
+    let tallest = 0
+    const observer = new ResizeObserver(() => {
+      tallest = Math.max(tallest, inner.current?.offsetHeight ?? 0)
+      if (outer.current) outer.current.style.minHeight = `${tallest}px`
+    })
+    if (inner.current) observer.observe(inner.current)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div ref={outer}>
+      <div ref={inner}>{children}</div>
+    </div>
   )
 }
 

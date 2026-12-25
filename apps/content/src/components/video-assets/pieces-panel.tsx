@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { NoMatches } from "@/components/content-app/no-matches"
 import { CrmRowMenu } from "@/components/crm/crm-row"
 import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
 import { LoadMoreButton } from "@/components/shared/load-more-button"
@@ -56,9 +57,11 @@ import {
 } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { ChoiceRow, SectionLabel } from "@/components/video-assets/filter-menu-rows"
+import { getArchiveErrorMessage } from "@/lib/api/archive/items"
+import { BIN_LABEL, goesToBin } from "@/lib/content-app/deleting"
 import { plural } from "@/lib/format/plural"
 import { useSelection } from "@/lib/hooks/use-selection"
-import { showErrorToast } from "@/lib/toast/error-toast"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 import {
   VIDEO_SORT_LABELS,
@@ -154,6 +157,12 @@ export type PiecesAdapter<T extends PieceItem> = {
     run: (ids: string[], projectId: string) => Promise<BatchResult>
     note: string
   }
+  /**
+   * Moves finished ones to the project's Bin for 30 days, the open one's last
+   * edit saved first. Left out where there is no Bin, as in No project: there
+   * a finished one is deleted for good, and the window asks first.
+   */
+  moveToBin?: (ids: string[]) => Promise<unknown>
   deleteSummary: (ids: string[]) => Promise<{ count: number; exports: number }>
   remove: (ids: string[]) => Promise<{ deleted_ids: string[]; failed_ids?: string[] }>
   /** The delete window's sentence, once what goes is counted. */
@@ -235,6 +244,8 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
   /** A row's right-click menu, at the pointer. */
   const [rowMenu, setRowMenu] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const selection = useSelection()
+  /** Where each ticked one stood when it was ticked, since a filter can take its row off the list. */
+  const [tickedStatus, setTickedStatus] = React.useState<ReadonlyMap<string, VideoStatus>>(() => new Map())
   const reload = React.useCallback(() => setReads((count) => count + 1), [])
   // The calls change identity with every render of the editor; the list
   // reads them through a ref so it only reloads when what it asks changes.
@@ -354,6 +365,24 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
     }
   }
 
+  /** Finished ones go to the Bin without asking (Tyler, 16 Dec 2026: "Bin for 30 days"). */
+  async function moveToBin(ids: string[]) {
+    if (!adapter.moveToBin) return
+    if (ids.length === 1) setBusyId(ids[0])
+    try {
+      await adapter.moveToBin(ids)
+      selection.setSelected((current) => new Set([...current].filter((id) => !ids.includes(id))))
+      // With the open one gone, the project opens on the one it falls back to.
+      if (ids.includes(openId)) return adapter.reopenProject()
+    } catch (error) {
+      showErrorToast(getArchiveErrorMessage(error))
+    } finally {
+      setBusyId(null)
+    }
+    // After a failure too, since some may have gone before the one that failed.
+    reload()
+  }
+
   function toggleSelecting() {
     setSelecting((on) => !on)
     selection.clear()
@@ -363,7 +392,17 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
     (filters.sort !== DEFAULT_FILTERS.sort ? 1 : 0) +
     (filters.status !== "all" ? 1 : 0) +
     (filters.archived ? 1 : 0)
+  // The order is not a filter: it never hides a row.
+  const hidesSome = filters.status !== "all" || filters.archived
+  const clearFilters = () => setFilters(DEFAULT_FILTERS)
   const ticked = [...selection.selected]
+  const binned = (id: string) => {
+    const status = items?.find((item) => item.id === id)?.status ?? tickedStatus.get(id)
+    return adapter.moveToBin !== undefined && goesToBin({ kind: one, status })
+  }
+  const tickedToBin = ticked.filter(binned)
+  const tickedForGood = ticked.filter((id) => !binned(id))
+  const askToDelete = (id: string) => (binned(id) ? void moveToBin([id]) : setDeleting([id]))
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -482,7 +521,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                   <div className="mt-3 grid border-t p-2">
                     <button
                       type="button"
-                      onClick={() => setFilters(DEFAULT_FILTERS)}
+                      onClick={clearFilters}
                       className="flex h-9 items-center rounded-md px-3 text-left text-sm hover:bg-accent"
                     >
                       Clear filters
@@ -506,11 +545,11 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
             />
           ) : items === null ? null : !items?.length ? (
             <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-              {filterCount
-                ? `No ${one} matches. Clear the filter to see them all.`
-                : filters.archived
-                  ? `No hidden ${many} in this project.`
-                  : `No ${many} in this project yet. Click + to make one.`}
+              {hidesSome ? (
+                <NoMatches words="" noun={many} onClear={clearFilters} />
+              ) : (
+                `No ${many} in this project yet. Click + to make one.`
+              )}
             </p>
           ) : (
             <>
@@ -538,15 +577,33 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                           Move to project
                         </SelectedMenuRow>
                       ) : null}
-                      <SelectedMenuRow
-                        onClick={() => {
-                          menu.close()
-                          setDeleting(ticked)
-                        }}
-                        className="text-destructive"
-                      >
-                        Delete
-                      </SelectedMenuRow>
+                      {/* Finished and drafts ticked together are two rows, as on a project's Content. */}
+                      {tickedToBin.length ? (
+                        <SelectedMenuRow
+                          onClick={() => {
+                            menu.close()
+                            void moveToBin(tickedToBin)
+                          }}
+                          className="text-destructive"
+                        >
+                          {tickedForGood.length
+                            ? `Move ${tickedToBin.length} ${plural(tickedToBin.length, one, many)} to the Bin`
+                            : BIN_LABEL}
+                        </SelectedMenuRow>
+                      ) : null}
+                      {tickedForGood.length ? (
+                        <SelectedMenuRow
+                          onClick={() => {
+                            menu.close()
+                            setDeleting(tickedForGood)
+                          }}
+                          className="text-destructive"
+                        >
+                          {tickedToBin.length
+                            ? `Delete ${tickedForGood.length} ${plural(tickedForGood.length, "draft")}`
+                            : "Delete"}
+                        </SelectedMenuRow>
+                      ) : null}
                     </>
                   )}
                   pages={{}}
@@ -571,7 +628,11 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                         ticked={selection.selected.has(item.id)}
                         renaming={renamingId === item.id}
                         extraMenu={adapter.extraMenu?.(item, reload)}
-                        onTick={() => selection.toggle(item.id)}
+                        deleteLabel={binned(item.id) ? BIN_LABEL : "Delete"}
+                        onTick={() => {
+                          setTickedStatus((current) => new Map(current).set(item.id, item.status))
+                          selection.toggle(item.id)
+                        }}
                         onOpen={() => void open(item)}
                         onRename={() => setRenamingId(item.id)}
                         onRenamed={(name) => {
@@ -583,7 +644,7 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
                         onPin={() => void run(item.id, () => adapter.pin(item.id, !item.pinned))}
                         onArchive={() => void archive([item.id], !item.archived)}
                         onMove={adapter.move ? () => setMoving([item.id]) : undefined}
-                        onDelete={() => setDeleting([item.id])}
+                        onDelete={() => askToDelete(item.id)}
                         onRightClick={(x, y) => setRowMenu({ id: item.id, x, y })}
                       />
                     ))}
@@ -612,7 +673,12 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
             ...(items?.find((item) => item.id === rowMenu.id)?.status === "archived"
               ? []
               : [{ label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: () => void run(rowMenu.id, () => adapter.duplicate(rowMenu.id)) }]),
-            { label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => setDeleting([rowMenu.id]) },
+            {
+              label: binned(rowMenu.id) ? BIN_LABEL : "Delete",
+              icon: <Trash2Icon className="size-4" />,
+              destructive: true,
+              onSelect: () => askToDelete(rowMenu.id),
+            },
           ]}
           onClose={() => setRowMenu(null)}
         />
@@ -660,6 +726,7 @@ function PieceRow<T extends PieceItem>({
   ticked,
   renaming,
   extraMenu,
+  deleteLabel,
   onTick,
   onOpen,
   onRename,
@@ -682,6 +749,8 @@ function PieceRow<T extends PieceItem>({
   ticked: boolean
   renaming: boolean
   extraMenu?: React.ReactNode
+  /** "Move to the Bin" for a finished one where there is a Bin, else "Delete". */
+  deleteLabel: string
   onTick: () => void
   onOpen: () => void
   onRename: () => void
@@ -836,7 +905,7 @@ function PieceRow<T extends PieceItem>({
             {extraMenu}
             <DropdownMenuItem variant="destructive" onSelect={onDelete}>
               <Trash2Icon />
-              Delete
+              {deleteLabel}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -863,24 +932,27 @@ function MoveDialog<T extends PieceItem>({
   const [projects, setProjects] = React.useState<{ id: string; name: string }[] | null>(null)
   const [target, setTarget] = React.useState("")
   const [busy, setBusy] = React.useState(false)
+  const { failure, fail, tries, retry } = useFailedRead(ids)
   const adapterRef = React.useRef({ adapter, moveWith })
   React.useEffect(() => {
     adapterRef.current = { adapter, moveWith }
   })
 
   React.useEffect(() => {
-    if (!open) return
+    if (!ids) return
     let active = true
     adapterRef.current.moveWith
       .otherProjects()
       .then((loaded) => {
         if (active) setProjects(loaded)
       })
-      .catch((error) => showErrorToast(adapterRef.current.adapter.errorMessage(error)))
+      .catch((error) => {
+        if (active) fail(ids, adapterRef.current.adapter.errorMessage(error))
+      })
     return () => {
       active = false
     }
-  }, [open])
+  }, [ids, tries, fail])
 
   async function move() {
     if (!ids) return
@@ -913,7 +985,9 @@ function MoveDialog<T extends PieceItem>({
         <DialogBody>
           <div className="grid gap-2">
             <Label htmlFor="move-piece-project">Project</Label>
-            {projects === null ? (
+            {failure ? (
+              <ErrorRow message={failure} onRetry={retry} className="py-2" />
+            ) : projects === null ? (
               <LoadingRow label="Loading your projects" />
             ) : projects.length ? (
               <Select value={target} onValueChange={setTarget}>
@@ -949,6 +1023,19 @@ function MoveDialog<T extends PieceItem>({
   )
 }
 
+/** Why the read behind a window failed, for the rows it is open on only, and Try again, which reads once more. */
+function useFailedRead(ids: string[] | null) {
+  const [failed, setFailed] = React.useState<{ ids: string[]; message: string } | null>(null)
+  const [tries, setTries] = React.useState(0)
+  const fail = React.useCallback((forIds: string[], message: string) => setFailed({ ids: forIds, message }), [])
+  const retry = React.useCallback(() => {
+    dismissErrorToast()
+    setFailed(null)
+    setTries((count) => count + 1)
+  }, [])
+  return { failure: failed !== null && failed.ids === ids ? failed.message : null, fail, tries, retry }
+}
+
 /** Says what goes with the pieces, then deletes them. */
 function DeleteDialog<T extends PieceItem>({
   adapter,
@@ -972,6 +1059,7 @@ function DeleteDialog<T extends PieceItem>({
   } | null>(null)
   const summary = counted?.for === askedFor ? counted : null
   const [busy, setBusy] = React.useState(false)
+  const { failure, fail, tries, retry } = useFailedRead(ids)
   const adapterRef = React.useRef(adapter)
   React.useEffect(() => {
     adapterRef.current = adapter
@@ -985,11 +1073,13 @@ function DeleteDialog<T extends PieceItem>({
       .then((loaded) => {
         if (active) setCounted({ for: ids.join(","), ...loaded })
       })
-      .catch((error) => showErrorToast(adapterRef.current.errorMessage(error)))
+      .catch((error) => {
+        if (active) fail(ids, adapterRef.current.errorMessage(error))
+      })
     return () => {
       active = false
     }
-  }, [ids])
+  }, [ids, tries, fail])
 
   async function remove() {
     if (!ids) return
@@ -1017,11 +1107,17 @@ function DeleteDialog<T extends PieceItem>({
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={count === 1 ? `Delete this ${adapter.one}?` : `Delete ${count} ${adapter.many}?`}
       description={
-        summary ? adapter.describeDelete(summary) : "Counting what goes with them."
+        failure
+          ? `${count === 1 ? "It is" : "They are"} deleted for good. What goes with ${count === 1 ? "it" : "them"} could not be counted.`
+          : summary
+            ? adapter.describeDelete(summary)
+            : "Counting what goes with them."
       }
       confirmLabel="Delete"
       loading={busy}
       onConfirm={() => void remove()}
-    />
+    >
+      {failure ? <ErrorRow message={failure} onRetry={retry} className="py-2" /> : null}
+    </ConfirmDialog>
   )
 }

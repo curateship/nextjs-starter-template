@@ -116,13 +116,14 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   A template sets the shape from its platform and opens the video on the
   Templates panel with it picked ([templates.md](templates.md)). A guest is
   not offered templates.
-- **A row's right-click:** Mass select, Duplicate, and Delete under a line,
+- **A row's right-click:** Mass select, Duplicate, and Delete under a line
+  (Move to the Bin on a finished video),
   as a video draft's on a project's Content (Tyler, 5 Dec 2026: "Enable
   right click to delete and mass select", of this list too). Mass select
   turns on the tick boxes, as the header's Select does. A guest gets the browser's own
   menu.
 - **A row's menu:** Rename, Duplicate, Move to project, Pin, Hide (or Show
-  again), Send to Promo, and Delete. Hide only takes the row out of the list
+  again), Send to Promo, and Delete, or Move to the Bin on a finished video. Hide only takes the row out of the list
   and deletes nothing; it read Archive until 19 Dec 2026, when Archived became
   a status of its own. An Archived video's row has no Duplicate. It held the three hand-set statuses
   until 9 Dec 2026, when the status became worked out
@@ -137,13 +138,23 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
 - **Duplicate:** the copy goes in the same project, named "copy". It takes a
   moment before its original's last edited time, so under Last edited it sits
   right under it. Under Newest it is at the top.
-- **Move to project:** lists your other projects. The video's history,
+- **Move to project:** lists your other projects. If they can't be read, the
+  window says why, with Try again. The video's history,
   exports and briefs go with it. Its first frames and AI shots stay with the
   old project. Clips already on its timeline keep playing.
 - **Mass select:** Select in the header. Ticked videos can be hidden,
   moved or deleted in one press.
-- **Delete:** says how many videos and exports go, and that first frames, AI
-  shots and the media library stay.
+- **Delete on a draft:** asks first, and says how many videos and exports go,
+  and that first frames, AI shots and the media library stay. If they can't be
+  counted, the window says why, with Try again, and Delete still works.
+- **Move to the Bin on a finished video:** it goes to the project's Bin for 30
+  days without asking, as on the project's Content page (Tyler, 16 Dec 2026:
+  "Bin for 30 days"; this list since 25 Dec 2026). The Carousels tab does the
+  same. If it was the open one, the editor opens another. No project has no
+  Bin, so everything there is Delete and asks.
+- **Drafts and finished ones ticked together** show two rows in the Select menu,
+  "Move 1 video to the Bin" and "Delete 2 drafts".
+- **A filter that finds nothing** says so, with Clear filters under it.
 - **A long list:** 200 at a time, with Load more.
 - **Guests:** a guest sees the tab and can open any video in the project.
   Making, renaming, moving and deleting videos are the owner's alone.

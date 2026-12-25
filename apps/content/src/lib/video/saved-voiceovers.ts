@@ -39,7 +39,7 @@ export type SavedVoiceover = {
 export const VOICEOVER_SHELF_LIMIT = 100
 export const VOICEOVER_SEARCH_MAX = 200
 
-export const VOICEOVER_NO_ROOM_MESSAGE = `This project already has ${MAX_TIMELINE_TRACKS} tracks, the most it can hold. Delete an empty track to make room.`
+export const VOICEOVER_NO_ROOM_MESSAGE = `This video already has ${MAX_TIMELINE_TRACKS} tracks, the most it can hold. Delete an empty track to make room.`
 
 /** A short name for the library and the timeline, taken from what was said. */
 export function voiceoverName(script: string) {

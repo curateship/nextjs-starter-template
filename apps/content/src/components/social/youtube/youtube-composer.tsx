@@ -7,6 +7,7 @@ import { Hint } from "@/components/social/hint"
 import { OptionCard } from "@/components/social/option-card"
 import { MediaSlot } from "@/components/social/youtube/media-slot"
 import { NewPostFooter } from "@/components/social/new-post-popover"
+import { UndoRewrite } from "@/components/social/undo-rewrite"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -49,6 +50,12 @@ import { channelName } from "@/lib/social/youtube/options"
 /** The boxes whose words are kept for the video they are for. */
 const WORD_FIELDS = ["about", "title", "description", "tags"] as const
 type WordField = (typeof WORD_FIELDS)[number]
+
+/** The boxes Write with AI writes in. */
+const WRITTEN_FIELDS = ["title", "description", "tags"] as const
+type WrittenField = (typeof WRITTEN_FIELDS)[number]
+
+const NOTHING_DRAFTED = { title: "", description: "", tags: "" }
 
 const NOTHING_FILLED = { about: "", title: "", description: "" }
 
@@ -104,7 +111,8 @@ export function YoutubeComposer({
   // Half-written words are kept for the video they are for until it is posted (coming-back.md), so another
   // video starts with its own. Words typed before any video is picked are kept for the project.
   const owner = useKeptOwner()
-  const wordsKey = (field: WordField, video = pick?.item.id ?? mediaUrl) => keptKey(`youtube-${field}`, owner, projectId, video)
+  const wordsVideo = pick?.item.id ?? mediaUrl
+  const wordsKey = (field: WordField, video = wordsVideo) => keptKey(`youtube-${field}`, owner, projectId, video)
   // Nothing typed shows what the picked video fills in, which is never kept: a renamed video fills its new name.
   const filled = pick ? filledWords(pick) : NOTHING_FILLED
   const [typedAbout, setAbout, forgetAbout] = useKept<string | null>(wordsKey("about"), null, isString)
@@ -131,7 +139,9 @@ export function YoutubeComposer({
   /** The AI toggle: What the video is about, the template, Write with AI and AI-made show only while it is open. */
   const [aiTools, setAiTools] = React.useState(false)
   /** What the AI last wrote, kept beside what went out. */
-  const [drafted, setDrafted] = React.useState({ title: "", description: "" })
+  const [drafted, setDrafted] = React.useState(NOTHING_DRAFTED)
+  /** What Write with AI wrote over, for the video it was written for. A box holding null shows its filled-in words. */
+  const [before, setBefore] = React.useState<(Record<WrittenField, string | null> & { video: string; titles: string[]; drafted: typeof drafted }) | null>(null)
   const [writing, setWriting] = React.useState(false)
   const [posting, setPosting] = React.useState(false)
 
@@ -197,9 +207,9 @@ export function YoutubeComposer({
    * for the last one, and `carry` moves over words typed before any video was picked.
    */
   function startWords(video: string, carry: boolean) {
-    if (video === (pick?.item.id ?? mediaUrl)) return
+    if (video === wordsVideo) return
     setTitles([])
-    setDrafted({ title: "", description: "" })
+    setDrafted(NOTHING_DRAFTED)
     for (const field of WORD_FIELDS) {
       const key = wordsKey(field, video)
       if (readKept(key, isString)?.trim() === "") forgetKept(key)
@@ -209,6 +219,8 @@ export function YoutubeComposer({
       writeKept(key, typed)
       forgetKept(wordsKey(field, ""))
     }
+    // Undo rewrite goes with the words it is for.
+    if (carry && !pick && !mediaUrl) setBefore((current) => current && { ...current, video })
   }
 
   function applyPick(picked: ArchivePick, carry = true) {
@@ -274,16 +286,36 @@ export function YoutubeComposer({
     setWriting(true)
     try {
       const words = await writeYoutubeUploadWords({ accountId: channel.id, about, mediaUrl, templateId: template?.id ?? null })
+      // Read as the AI's words arrive, so what was typed meanwhile is kept too.
+      const held = (field: WrittenField) => readKept(wordsKey(field), isString) ?? null
+      const now = { title: held("title"), description: held("description"), tags: held("tags") }
+      const shown = [now.title ?? filled.title, now.description ?? filled.description, now.tags ?? ""]
+      const untouched = drafted.title !== "" && titles.includes(shown[0]) && shown[1] === drafted.description && shown[2] === drafted.tags
+      // A second draft over an untouched first one still goes back to the words before both.
+      if (!untouched) setBefore(shown.some((text) => text.trim()) ? { ...now, video: wordsVideo, titles, drafted } : null)
       setTitles(words.titles)
       setTitle(words.titles[0] ?? "")
       setDescription(words.description)
       setTags(words.tags.join(", "))
-      setDrafted({ title: words.titles[0] ?? "", description: words.description })
+      setDrafted({ title: words.titles[0] ?? "", description: words.description, tags: words.tags.join(", ") })
     } catch (failure) {
       showErrorToast(getYoutubeErrorMessage(failure))
     } finally {
       setWriting(false)
     }
+  }
+
+  /** Undo rewrite: the three boxes as they were before Write with AI. */
+  function undoWrite() {
+    if (!before) return
+    for (const field of WRITTEN_FIELDS) {
+      const text = before[field]
+      if (text === null) forgetKept(wordsKey(field))
+      else writeKept(wordsKey(field), text)
+    }
+    setTitles(before.titles)
+    setDrafted(before.drafted)
+    setBefore(null)
   }
 
   async function post() {
@@ -331,7 +363,8 @@ export function YoutubeComposer({
       setAiMade(false)
       setEndScreen(true)
       setPointsTo(null)
-      setDrafted({ title: "", description: "" })
+      setDrafted(NOTHING_DRAFTED)
+      setBefore(null)
       await onPosted()
     } catch (failure) {
       showErrorToast(getYoutubeErrorMessage(failure))
@@ -587,6 +620,7 @@ export function YoutubeComposer({
             Write with AI
           </Button>
         </div>
+        {before?.video === wordsVideo ? <UndoRewrite disabled={writing} onUndo={undoWrite} /> : null}
       </div>
         <div className="flex items-center gap-2">
           <Checkbox id="youtube-ai-made" checked={aiMade} onCheckedChange={(checked) => setAiMade(checked === true)} />

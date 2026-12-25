@@ -10,6 +10,7 @@ import { NewVideoPopover } from "@/components/video-editor/new-video-popover"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { useProjectSettings } from "@/components/video-editor/project-settings-context"
 import { useEditorBack } from "@/components/content-app/editor-back"
+import { binThings } from "@/lib/api/archive/items"
 import { archivedVideoPlace } from "@/lib/content-app/archived-place"
 import { getProjectErrorMessage, listProjects } from "@/lib/api/video/projects"
 import {
@@ -105,6 +106,14 @@ export function VideosPanel() {
       run: moveProjectVideos,
       note: "Its history and exports go with it. First frames and AI shots stay with this project.",
     },
+    // No project's videos have no Bin to be put back from.
+    moveToBin:
+      back && !back.noProject
+        ? async (ids) => {
+            if (ids.includes(videoId)) await saveNow()
+            await binThings(ids.map((id) => ({ kind: "video" as const, id })))
+          }
+        : undefined,
     deleteSummary: async (ids) => {
       const summary = await loadVideoDeleteSummary(ids)
       return { count: summary.videos, exports: summary.exports }

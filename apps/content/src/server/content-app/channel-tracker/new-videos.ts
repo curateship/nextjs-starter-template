@@ -1,11 +1,12 @@
-import { and, asc, desc, eq, ilike, isNotNull, isNull, lte, sql } from "drizzle-orm"
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm"
 
+import type { ChannelReads } from "@/lib/content-app/channel-tracker/new-videos"
 import type { TallyVideo } from "@/lib/content-app/channel-tracker/tally"
 import { knownTimeZone, nextLocalMinute } from "@/lib/social/waking"
 import { viralSays } from "@/lib/viral/viral"
 import { now, uuid } from "@/server/auth/security"
 import { ownedProjectId, wantedNewVideosTick } from "@/server/content-app/channel-tracker/tallies"
-import { contentChannelDailyReads, contentChannelTallies, contentChannelTallyVideos } from "@/server/content-app/schema"
+import { contentChannelDailyReads, contentChannelTallies, contentChannelTallyRuns, contentChannelTallyVideos } from "@/server/content-app/schema"
 import { db, type CustomShellDb } from "@/server/db"
 
 /**
@@ -20,9 +21,9 @@ import { db, type CustomShellDb } from "@/server/db"
  * A null project is the channels filed under none, as everywhere in the tracker.
  */
 
-/** A video on the New videos tab, with the channel it is from. */
+/** A video on the New videos tab, with the channel it is from and when that was read, for its New chip. */
 export type NewVideo = Omit<TallyVideo, "subtitleLines" | "subtitleLanguages" | "timestamps"> & {
-  channel: { tallyId: string; title: string; avatarUrl: string | null }
+  channel: { tallyId: string; title: string; avatarUrl: string | null } & ChannelReads
 }
 
 export type NewVideosPage = { videos: NewVideo[]; total: number }
@@ -69,7 +70,7 @@ export async function listNewVideos(
   )
   const [rows, [count]] = await Promise.all([
     database
-      .select({ video: contentChannelTallyVideos, tallyId: contentChannelTallies.id, title: contentChannelTallies.title, avatarUrl: contentChannelTallies.avatarUrl })
+      .select({ video: contentChannelTallyVideos, tallyId: contentChannelTallies.id, title: contentChannelTallies.title, avatarUrl: contentChannelTallies.avatarUrl, lastRunAt: contentChannelTallies.lastRunAt })
       .from(contentChannelTallyVideos)
       .innerJoin(contentChannelTallies, eq(contentChannelTallies.id, contentChannelTallyVideos.tallyId))
       .where(where)
@@ -81,9 +82,10 @@ export async function listNewVideos(
       .innerJoin(contentChannelTallies, eq(contentChannelTallies.id, contentChannelTallyVideos.tallyId))
       .where(where),
   ])
+  const before = await readsBefore([...new Set(rows.map((row) => row.tallyId))], database)
   return {
     total: count?.total ?? 0,
-    videos: rows.map(({ video, tallyId, title, avatarUrl }) => ({
+    videos: rows.map(({ video, tallyId, title, avatarUrl, lastRunAt }) => ({
       id: video.videoId,
       title: video.title,
       thumbnailUrl: video.thumbnailUrl,
@@ -95,9 +97,21 @@ export async function listNewVideos(
       postedAt: video.postedAt.toISOString(),
       roughDate: video.detail !== "exact",
       monthKnown: video.detail === "exact" || video.detail === "month",
-      channel: { tallyId, title, avatarUrl },
+      channel: { tallyId, title, avatarUrl, lastReadAt: lastRunAt?.toISOString() ?? null, readBeforeAt: before.get(tallyId)?.toISOString() ?? null },
     })),
   }
+}
+
+/** When each channel was read before its last read; one read only once has none. */
+async function readsBefore(tallyIds: string[], database: CustomShellDb): Promise<Map<string, Date | null>> {
+  if (!tallyIds.length) return new Map()
+  const ranAt = contentChannelTallyRuns.ranAt
+  const rows = await database
+    .select({ tallyId: contentChannelTallyRuns.tallyId, before: sql<Date | null>`(array_agg(${ranAt} order by ${ranAt} desc))[2]`.mapWith(ranAt) })
+    .from(contentChannelTallyRuns)
+    .where(inArray(contentChannelTallyRuns.tallyId, tallyIds))
+    .groupBy(contentChannelTallyRuns.tallyId)
+  return new Map(rows.map((row) => [row.tallyId, row.before]))
 }
 
 /** How the project's channels stand, which its page asks again while any is being read. */

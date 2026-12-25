@@ -12,6 +12,7 @@ import {
 } from "./editor-store"
 import { clipAdTemplate, layAd, placeAds } from "@/lib/video/ads"
 import { clipSchema } from "@/lib/video/timeline-schema"
+import { MAX_TIMELINE_TRACKS } from "@/lib/video/timeline-schema"
 
 function caption(id: string, startMs: number): EditorClip {
   return {
@@ -1462,11 +1463,10 @@ describe("a sticker with its sound", () => {
 
   it("lays the sound on a lane of its own at the press, with the sticker picked", () => {
     const after = editorReducer(START, {
-      type: "ADD_OVERLAY_WITH_SOUND",
+      type: "ADD_OVERLAY_WITH_SOUNDS",
       clip: sticker,
       atMs: 2_000,
-      sound: click,
-      soundAtMs: 3_100,
+      sounds: [{ clip: click, atMs: 3_100 }],
     })
     const placed = after.tracks.flatMap((track) => track.clips)
     expect(placed.find((clip) => clip.id === "sub")?.startMs).toBe(2_000)
@@ -1478,12 +1478,16 @@ describe("a sticker with its sound", () => {
 
   it("comes off with one Undo", () => {
     const after = editorReducer(START, {
-      type: "ADD_OVERLAY_WITH_SOUND",
+      type: "ADD_OVERLAY_WITH_SOUNDS",
       clip: sticker,
       atMs: 0,
-      sound: click,
-      soundAtMs: 1_100,
+      sounds: [
+        { clip: click, atMs: 1_100 },
+        { clip: { ...click, id: "ding" }, atMs: 2_200 },
+      ],
     })
+    expect(after.tracks.filter((track) => track.clips.some((clip) => clip.kind === "audio"))).toHaveLength(2)
+    expect(after.selectedClipId).toBe("sub")
     expect(editorReducer(after, { type: "UNDO" }).tracks).toEqual(START.tracks)
   })
 })
@@ -1573,6 +1577,115 @@ describe("the bell on a YouTube Subscribe sticker", () => {
     for (const track of longer.tracks) {
       track.clips.slice(1).forEach((clip, i) => expect(clip.startMs).toBeGreaterThanOrEqual(track.clips[i].startMs + track.clips[i].durationMs))
     }
+  })
+})
+
+describe("a Subscribe sticker's click and ding (Polish/21 Part 9)", () => {
+  const sound = (id: string, startMs: number, more: Partial<EditorClip> = {}): EditorClip => ({
+    id, kind: "audio", name: id, stockSound: "click", startMs, durationMs: 400, trimStartMs: 0, ...more,
+  })
+  const walk = (extra: { click?: Partial<EditorClip>; clickLane?: EditorClip[]; locked?: boolean } = {}) =>
+    createInitialEditorState({
+      aspect: "16:9",
+      tracks: [
+        { id: "stickers", muted: false, clips: [{ id: "sub", kind: "shape", name: "Subscribe button", shape: "subscribe", socialPlatform: "youtube", startMs: 5_000, durationMs: 3_500, trimStartMs: 0 }] },
+        { id: "ding-lane", muted: false, clips: [sound("ding", 7_200, { pressFor: "sub", bellPress: true })] },
+        { id: "click-lane", muted: false, locked: extra.locked, clips: [sound("click", 6_100, { pressFor: "sub", ...extra.click }), ...(extra.clickLane ?? [])] },
+        { id: "footage", muted: false, clips: [{ id: "talk", kind: "video", name: "Talk", mediaId: "talk", startMs: 0, durationMs: 60_000, trimStartMs: 0, sourceDurationMs: 60_000 }] },
+      ],
+      subtitles: [{ id: "s1", startMs: 6_100, endMs: 7_900, text: "Bloor and Yonge" }],
+      review: { marks: [{ id: "m1", startMs: 6_100, endMs: 6_400 }] },
+    } as never)
+  const at = (state: ReturnType<typeof walk>) =>
+    Object.fromEntries(state.tracks.flatMap((track) => track.clips).map((clip) => [clip.id, clip.startMs]))
+  const move = (state: ReturnType<typeof walk>, startMs: number, clipId = "sub", toTrackId = "stickers") =>
+    editorReducer(state, { type: "MOVE_CLIP", clipId, toTrackId, startMs, ripple: true })
+
+  it("go where the button goes, and one Undo puts all three back", () => {
+    const moved = move(walk(), 20_000)
+    expect(at(moved)).toMatchObject({ sub: 20_000, click: 21_100, ding: 22_200, talk: 0 })
+    expect(at(editorReducer(moved, { type: "UNDO" }))).toEqual(at(walk()))
+    // Back again: still the button's own.
+    expect(at(move(moved, 5_000))).toEqual(at(walk()))
+  })
+
+  it("leave the subtitles and marks over them alone, even when the click is a sound of your own", () => {
+    for (const click of [{}, { stockSound: undefined, mediaId: "my-click" }]) {
+      const before = walk({ click })
+      for (const after of [move(before, 20_000), editorReducer(before, { type: "DELETE_CLIPS", clipIds: ["sub"] })]) {
+        expect(after.subtitles).toBe(before.subtitles)
+        expect(after.marks).toBe(before.marks)
+      }
+    }
+  })
+
+  it("stay put once moved by hand, and on a locked lane", () => {
+    const byHand = move(walk(), 6_300, "click", "click-lane")
+    expect(at(move(byHand, 20_000))).toMatchObject({ click: 6_300, ding: 22_200 })
+    expect(at(editorReducer(byHand, { type: "DELETE_CLIP", clipId: "sub" }))).toEqual({ click: 6_300, talk: 0 })
+    expect(at(move(walk({ locked: true }), 20_000))).toMatchObject({ click: 6_100, ding: 22_200 })
+    expect(at(editorReducer(walk({ locked: true }), { type: "DELETE_CLIP", clipId: "sub" }))).toEqual({ click: 6_100, talk: 0 })
+  })
+
+  it("go with a button deleted off a locked lane, which does not move", () => {
+    const start = walk()
+    const locked = { ...start, tracks: start.tracks.map((track) => (track.id === "stickers" ? { ...track, locked: true } : track)) }
+    expect(move(locked, 20_000)).toBe(locked)
+    expect(at(editorReducer(locked, { type: "DELETE_CLIPS", clipIds: ["sub"] }))).toEqual({ talk: 0 })
+  })
+
+  it("still land when the video holds the most tracks it can, and one Undo takes all three", () => {
+    const full = createInitialEditorState({
+      aspect: "16:9",
+      tracks: Array.from({ length: MAX_TIMELINE_TRACKS }, (_, index) => ({ id: `lane-${index}`, muted: false, clips: [] })),
+    } as never)
+    const laid = editorReducer(full, {
+      type: "ADD_OVERLAY_WITH_SOUNDS",
+      clip: { id: "sub", kind: "shape", name: "Subscribe button", shape: "subscribe", socialPlatform: "youtube", startMs: 0, durationMs: 3_500, trimStartMs: 0 },
+      atMs: 2_000,
+      sounds: [
+        { clip: sound("click", 0, { pressFor: "sub" }), atMs: 3_100 },
+        { clip: sound("ding", 0, { pressFor: "sub", bellPress: true }), atMs: 4_200 },
+      ],
+    })
+    expect(at(laid)).toEqual({ sub: 2_000, click: 3_100, ding: 4_200 })
+    expect(laid.tracks).toHaveLength(MAX_TIMELINE_TRACKS)
+    expect(editorReducer(laid, { type: "UNDO" }).tracks).toEqual(full.tracks)
+  })
+
+  it("move once when picked with the button", () => {
+    const together = editorReducer(walk(), { type: "MOVE_CLIPS", clipIds: ["sub", "click", "ding"], deltaMs: 1_000, deltaLanes: 0 })
+    expect(at(together)).toMatchObject({ sub: 6_000, click: 7_100, ding: 8_200 })
+    const some = editorReducer(walk(), { type: "MOVE_CLIPS", clipIds: ["sub", "talk"], deltaMs: 1_000, deltaLanes: 0 })
+    expect(at(some)).toMatchObject({ sub: 6_000, click: 7_100, ding: 8_200, talk: 1_000 })
+  })
+
+  it("slide past a clip in the way on their lane", () => {
+    const after = move(walk({ clickLane: [sound("other", 21_000, { durationMs: 1_000 })] }), 20_000)
+    expect(at(after)).toMatchObject({ sub: 20_000, click: 20_600, other: 21_000, ding: 22_200 })
+  })
+
+  it("don't block each other on one lane", () => {
+    const state = walk({ click: { durationMs: 1_000 } })
+    const oneLane = {
+      ...state,
+      tracks: state.tracks
+        .filter((track) => track.id !== "ding-lane")
+        .map((track) => (track.id === "click-lane" ? { ...track, clips: [...track.clips, sound("ding", 7_200, { pressFor: "sub", bellPress: true })] } : track)),
+    }
+    expect(at(move(oneLane, 5_900))).toMatchObject({ sub: 5_900, click: 7_000, ding: 8_100 })
+  })
+
+  it("go with the button when it is deleted, and so do the lanes they leave empty", () => {
+    const gone = editorReducer(walk({ clickLane: [sound("other", 30_000)] }), { type: "DELETE_CLIPS", clipIds: ["sub"] })
+    expect(gone.tracks.map((track) => [track.id, track.clips.map((clip) => clip.id)])).toEqual([
+      ["stickers", []],
+      ["click-lane", ["other"]],
+      ["footage", ["talk"]],
+    ])
+    expect(at(editorReducer(gone, { type: "UNDO" }))).toMatchObject({ sub: 5_000, click: 6_100, ding: 7_200 })
+    // Deleting a sound alone leaves the button and the other sound.
+    expect(at(editorReducer(walk(), { type: "DELETE_CLIP", clipId: "click" }))).toEqual({ sub: 5_000, ding: 7_200, talk: 0 })
   })
 })
 

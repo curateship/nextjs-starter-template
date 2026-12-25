@@ -584,6 +584,9 @@ Delete on a finished video or carousel bins it for 30 days (Tyler, 16 Dec
 is `src/server/content-app/bin.ts`; drizzle/0312 adds `deleted_at` to
 videos and carousels.
 
+- **From where.** Content's page, every right panel's ⋮, and since 25 Dec 2026
+  the video and carousel editors' own list on the left, which deleted a
+  finished one for good until then ([project-videos.md](project-videos.md)).
 - **What goes.** The video or carousel and every posting copy of it, binned at
   the same moment. It leaves Content, the editors' lists, the Overview, the
   Map and the counts, and so do the thumbnails made for it, until it is put

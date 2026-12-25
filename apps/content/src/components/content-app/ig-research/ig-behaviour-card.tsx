@@ -19,6 +19,7 @@ import {
   removeIgReaderFn,
   saveIgPostsPerDayFn,
   saveIgTrackerPostsPerDayFn,
+  saveSignedOutPostsPerDayFn,
   type IgReaderView,
   type SignedOutSettings,
 } from "@/lib/api/content-app/ig-research"
@@ -26,8 +27,7 @@ import { IG_POSTS_PER_DAY } from "@/lib/viral/instagram"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 import { SignedOutFields } from "./signed-out-fields"
-
-const SAVE_DELAY_MS = 700
+import { useSavedNumber } from "./use-saved-number"
 
 type IgBehaviour = { readers: IgReaderView[]; postsPerDay: number; trackerPostsPerDay: number; signedOut: SignedOutSettings }
 
@@ -65,26 +65,57 @@ export function IgBehaviourCard({
   const [busy, setBusy] = React.useState(false)
   const [removing, setRemoving] = React.useState<IgReaderView | null>(null)
   const setSaveStatus = useReportedSaveStatus()
-  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const saved = React.useRef<number | null>(null)
-  const trackerTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const savedTracker = React.useRef<number | null>(null)
 
-  const read = React.useCallback(async () => {
-    const next = await loadIgReaders()
-    memory.held = next
-    saved.current = next.postsPerDay
-    savedTracker.current = next.trackerPostsPerDay
-    setView(next)
+  /** A change to what is shown, in the copy held for the next visit too, so a number refused after leaving is not shown again. */
+  const show = React.useCallback((change: (current: IgBehaviour) => IgBehaviour) => {
+    if (memory.held) memory.held = change(memory.held)
+    setView((current) => current && change(current))
   }, [])
+
+  const posts = useSavedNumber({
+    save: saveIgPostsPerDayFn,
+    show: (postsPerDay) => show((current) => ({ ...current, postsPerDay })),
+    setSaveStatus,
+  })
+  const trackerPosts = useSavedNumber({
+    save: saveIgTrackerPostsPerDayFn,
+    show: (trackerPostsPerDay) => show((current) => ({ ...current, trackerPostsPerDay })),
+    // Each reading account's lines say the new split.
+    onSaved: () => read(),
+    setSaveStatus,
+  })
+  const signedOutPosts = useSavedNumber({
+    save: saveSignedOutPostsPerDayFn,
+    show: (postsPerDay) => show((current) => ({ ...current, signedOut: { ...current.signedOut, postsPerDay } })),
+    // What today's reads now say.
+    onSaved: () => read(),
+    setSaveStatus,
+  })
+  const { landed: postsLanded } = posts
+  const { landed: trackerPostsLanded } = trackerPosts
+  const { landed: signedOutPostsLanded } = signedOutPosts
+
+  const hold = React.useCallback(
+    (next: IgBehaviour) => {
+      memory.held = next
+      postsLanded(next.postsPerDay)
+      trackerPostsLanded(next.trackerPostsPerDay)
+      signedOutPostsLanded(next.signedOut.postsPerDay)
+    },
+    [postsLanded, trackerPostsLanded, signedOutPostsLanded]
+  )
+
+  async function read() {
+    const next = await loadIgReaders()
+    hold(next)
+    setView(next)
+  }
 
   React.useEffect(() => {
     let live = true
     loadIgReaders().then(
       (next) => {
-        memory.held = next
-        saved.current = next.postsPerDay
-        savedTracker.current = next.trackerPostsPerDay
+        hold(next)
         if (live) setView(next)
       },
       (failure: unknown) => {
@@ -94,67 +125,7 @@ export function IgBehaviourCard({
     return () => {
       live = false
     }
-  }, [reads])
-
-  React.useEffect(
-    () => () => {
-      clearTimeout(timer.current)
-      clearTimeout(trackerTimer.current)
-    },
-    []
-  )
-
-  async function savePosts(postsPerDay: number) {
-    clearTimeout(timer.current)
-    if (postsPerDay === saved.current) return
-    setSaveStatus("saving")
-    dismissErrorToast()
-    try {
-      saved.current = await saveIgPostsPerDayFn(postsPerDay)
-      setSaveStatus("saved")
-    } catch (failure) {
-      setSaveStatus("idle")
-      const back = saved.current
-      setView((current) => (current && back !== null ? { ...current, postsPerDay: back } : current))
-      showErrorToast(getIgResearchErrorMessage(failure))
-    }
-  }
-
-  async function saveTracker(trackerPostsPerDay: number) {
-    clearTimeout(trackerTimer.current)
-    if (trackerPostsPerDay === savedTracker.current) return
-    setSaveStatus("saving")
-    dismissErrorToast()
-    try {
-      savedTracker.current = await saveIgTrackerPostsPerDayFn(trackerPostsPerDay)
-      setSaveStatus("saved")
-      // Each reading account's lines say the new split.
-      await read()
-    } catch (failure) {
-      setSaveStatus("idle")
-      const back = savedTracker.current
-      setView((current) => (current && back !== null ? { ...current, trackerPostsPerDay: back } : current))
-      showErrorToast(getIgResearchErrorMessage(failure))
-    }
-  }
-
-  function changeTracker(trackerPostsPerDay: number) {
-    if (!view) return
-    const next = { ...view, trackerPostsPerDay }
-    memory.held = next
-    setView(next)
-    clearTimeout(trackerTimer.current)
-    trackerTimer.current = setTimeout(() => void saveTracker(trackerPostsPerDay), SAVE_DELAY_MS)
-  }
-
-  function changePosts(postsPerDay: number) {
-    if (!view) return
-    const next = { ...view, postsPerDay }
-    memory.held = next
-    setView(next)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => void savePosts(postsPerDay), SAVE_DELAY_MS)
-  }
+  }, [reads, hold])
 
   async function readerChange(change: () => Promise<void>) {
     setBusy(true)
@@ -191,10 +162,9 @@ export function IgBehaviourCard({
         <>
           <SignedOutFields
             value={view.signedOut}
-            onChange={(signedOut) => {
-              if (memory.held) memory.held = { ...memory.held, signedOut }
-              setView((current) => current && { ...current, signedOut })
-            }}
+            onChange={(signedOut) => show((current) => ({ ...current, signedOut }))}
+            onPostsChange={signedOutPosts.change}
+            onPostsCommit={() => void signedOutPosts.commit(view.signedOut.postsPerDay)}
             onSaved={read}
             setSaveStatus={setSaveStatus}
           />
@@ -266,8 +236,8 @@ export function IgBehaviourCard({
             min={IG_POSTS_PER_DAY.min}
             max={IG_POSTS_PER_DAY.max}
             inputClassName="w-full sm:w-32"
-            onChange={changePosts}
-            onCommit={() => void savePosts(view.postsPerDay)}
+            onChange={posts.change}
+            onCommit={() => void posts.commit(view.postsPerDay)}
           />
           <NumberField
             id="content-instagram-tracker-posts-per-day"
@@ -277,8 +247,8 @@ export function IgBehaviourCard({
             min={0}
             max={view.postsPerDay}
             inputClassName="w-full sm:w-32"
-            onChange={changeTracker}
-            onCommit={() => void saveTracker(Math.min(view.trackerPostsPerDay, view.postsPerDay))}
+            onChange={trackerPosts.change}
+            onCommit={() => void trackerPosts.commit(Math.min(view.trackerPostsPerDay, view.postsPerDay))}
           />
         </>
       )}
