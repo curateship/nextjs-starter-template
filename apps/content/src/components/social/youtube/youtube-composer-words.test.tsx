@@ -32,6 +32,7 @@ vi.mock("@/components/social/youtube/media-slot", () => ({
 }))
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { writeYoutubeUploadWords } from "@/lib/api/social/youtube"
 
 import { YoutubeComposer } from "./youtube-composer"
 
@@ -58,7 +59,7 @@ describe("YouTube's New post keeps words per video", () => {
     host.remove()
   })
 
-  const open = (startItemId: string | null = null) =>
+  const open = (startItemId: string | null = null, channel: unknown = null) =>
     act(async () =>
       root.render(
         <TooltipProvider>
@@ -66,7 +67,7 @@ describe("YouTube's New post keeps words per video", () => {
             key={startItemId ?? "none"}
             projectId="p1"
             posts={[]}
-            channel={null}
+            channel={channel as never}
             templates={[]}
             channelPicker={null}
             onPosted={async () => {}}
@@ -112,6 +113,38 @@ describe("YouTube's New post keeps words per video", () => {
     expect(box("title").value).toBe("Queen Street at dusk")
     expect(box("description").value).toBe("Half written for A")
     expect(box("tags").value).toBe("toronto")
+  })
+
+  it("puts back what Write with AI wrote over, also after a second try, and offers nothing on empty boxes (Polish/21 Part 2)", async () => {
+    const written = (words: string) => ({ titles: [`${words} one`, `${words} two`], description: `${words} description`, tags: [words] })
+    const write = vi.mocked(writeYoutubeUploadWords)
+    const undo = () => [...host.querySelectorAll("button")].find((each) => each.textContent === "Undo rewrite")
+    await open(null, { id: "c1", handle: "walks", phone: false })
+    await act(async () => host.querySelector<HTMLElement>("#youtube-ai-tools, [aria-label='AI']")!.click())
+    await type("about", "A walk")
+    write.mockResolvedValueOnce(written("empty") as never)
+    await press("Write with AI")
+    expect(box("title").value).toBe("empty one")
+    expect(undo()).toBeUndefined()
+
+    await press("Pick a")
+    await type("tags", "toronto, dusk")
+    let land: (words: never) => void = () => undefined
+    write.mockImplementationOnce(() => new Promise((resolve) => (land = resolve)))
+    await press("Write with AI")
+    // Typed while the AI is still writing.
+    await type("description", "My own words")
+    await act(async () => land(written("first") as never))
+    await press("first two")
+    write.mockResolvedValueOnce(written("second") as never)
+    await press("Write with AI")
+    expect([box("title").value, box("description").value, box("tags").value]).toEqual(["second one", "second description", "second"])
+    write.mockRejectedValueOnce(new Error("busy"))
+    await press("Write with AI")
+    expect(box("description").value).toBe("second description")
+    await press("Undo rewrite")
+    expect([box("description").value, box("tags").value]).toEqual(["My own words", "toronto, dusk"])
+    expect(undo()).toBeUndefined()
   })
 
   it("keeps words left from before out of a video opened with Post to YouTube", async () => {

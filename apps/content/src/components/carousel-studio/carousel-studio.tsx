@@ -1187,6 +1187,7 @@ export function CarouselBuilderPage({
         {panel === "carousels" ? (
           <CarouselsPanel
             projectId={project.id}
+            noProject={project.no_project}
             openId={document.id}
             openName={document.name}
             beforeLeaving={saveBeforeLeaving}

@@ -6,11 +6,13 @@ import { DATE_OUTCOMES, DRAFT_TONES, type DateOutcome, type DraftTone } from "@/
 import { askAboutMatches, draftReply, makeDateBrief, sameKindAgain, tidyReply, type MatchAnswer } from "@/server/dating/ai"
 import {
   clearDeadMatches,
+  deadMatches,
   deleteChatPhoto,
   deleteFact,
   dismissDraft,
   restoreDraft,
   restoreFact,
+  restoreJoke,
   saveFact,
   saveJoke,
   saveNote,
@@ -18,6 +20,7 @@ import {
   setDatePlan,
   setNotOver,
   setTheirZone,
+  type DeadMatch,
 } from "@/server/dating/chats"
 import { catchMeUp, tryYourVoice, whatDidTheyMean, type VoiceAnswer, type VoiceLine } from "@/server/dating/chat-help"
 import { setDateOutcome, yesLetsMeet } from "@/server/dating/dates"
@@ -39,7 +42,7 @@ import { userGet, userPost } from "@/server/guards"
  * sample never reaches the AI or a phone.
  */
 
-export type { CalendarConnection, LearnedMessage, MatchAnswer, VoiceAnswer, VoiceLine }
+export type { CalendarConnection, DeadMatch, LearnedMessage, MatchAnswer, VoiceAnswer, VoiceLine }
 
 const SAMPLE_AI_WORDS = "This is a sample conversation, so the AI does not write for it."
 const id = z.string().min(1).max(40)
@@ -123,12 +126,23 @@ export function restoreMatchFact(matchId: string, factId: string) {
 
 const jokeFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(matchInput.extend({ jokeId: id, text: z.string().max(1_000) }))
-  .handler(async ({ data, context }) => inWords(async () => saveJoke(await requestMember(context.user.id), data.matchId, data.jokeId, data.text)))
+  .inputValidator(matchInput.extend({ jokeId: id, text: z.string().max(1_000), change: z.enum(["save", "restore"]) }))
+  .handler(async ({ data, context }) =>
+    inWords(async () => {
+      const member = await requestMember(context.user.id)
+      if (data.change === "save") await saveJoke(member, data.matchId, data.jokeId, data.text)
+      else await restoreJoke(member, data.matchId, data.jokeId)
+    })
+  )
 
 /** Changes a joke the two share. Empty words delete it. */
 export function saveMatchJoke(matchId: string, jokeId: string, text: string) {
-  return jokeFn({ data: { matchId, jokeId, text } })
+  return jokeFn({ data: { matchId, jokeId, text, change: "save" } })
+}
+
+/** Undo on a deleted joke. */
+export function restoreMatchJoke(matchId: string, jokeId: string) {
+  return jokeFn({ data: { matchId, jokeId, text: "", change: "restore" } })
 }
 
 const zoneFn = createServerFn({ method: "POST" })
@@ -314,12 +328,17 @@ export function loadLearnedMessages() {
 
 const dropLearnedFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ messageId: id }))
-  .handler(async ({ data, context }) => inWords(async () => dropLearnedMessage(await requestMember(context.user.id), data.messageId)))
+  .inputValidator(z.object({ messageId: id, dropped: z.boolean() }))
+  .handler(async ({ data, context }) => inWords(async () => dropLearnedMessage(await requestMember(context.user.id), data.messageId, data.dropped)))
 
-/** Drops one of them for good. The next message takes its place. */
+/** Drops one of them. The next message takes its place. */
 export function dropLearned(messageId: string) {
-  return dropLearnedFn({ data: { messageId } })
+  return dropLearnedFn({ data: { messageId, dropped: true } })
+}
+
+/** Undo on a dropped one: the AI learns from it again. */
+export function learnFromAgain(messageId: string) {
+  return dropLearnedFn({ data: { messageId, dropped: false } })
 }
 
 const googleFn = createServerFn({ method: "GET" })
@@ -353,9 +372,24 @@ export function askDate(question: string) {
   return askFn({ data: { question } })
 }
 
+const matchesInput = z.object({ matchIds: z.array(id).min(1).max(300) })
+
+// A POST, because the ids of 300 chats are too long for an address.
+const deadFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(matchesInput)
+  .handler(async ({ data, context }): Promise<DeadMatch[]> =>
+    inWords(async () => (await deadMatches(await requestMember(context.user.id))).filter((match) => data.matchIds.includes(match.id)))
+  )
+
+/** Which of these chats are dead, for the window that names the ones Unmatch dead chats takes. */
+export function loadDeadMatches(matchIds: string[]) {
+  return deadFn({ data: { matchIds } })
+}
+
 const clearFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ matchIds: z.array(id).min(1).max(300) }))
+  .inputValidator(matchesInput)
   .handler(async ({ data, context }): Promise<{ queued: string[]; skipped: string[]; words: string }> =>
     inWords(async () => {
       const result = await clearDeadMatches(await requestMember(context.user.id), data.matchIds)

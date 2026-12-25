@@ -21,7 +21,8 @@ type Clip = Track["clips"][number]
 /**
  * Which clip a line at `atMs` belongs to when clips are stacked: the one with
  * speech first, a voice line, then a video with sound, then the lowest
- * picture lane. Words, shapes, ads and cover sound own nothing. Null over no clip.
+ * picture lane. Words, shapes, ads, cover sound and a Subscribe sticker's own
+ * sounds own nothing. Null over no clip.
  */
 export function subtitleOwnerAt(tracks: Track[], atMs: number): Clip | null {
   let best: { clip: Clip; rank: number; lane: number } | null = null
@@ -41,7 +42,7 @@ export function subtitleOwnerAt(tracks: Track[], atMs: number): Clip | null {
 }
 
 function ownerRank(clip: Clip, track: Track): number | null {
-  if (clip.ad || clip.cover) return null
+  if (clip.ad || clip.cover || clip.pressFor) return null
   const heard = !clip.muted && !track.muted && (clip.volume ?? 1) > 0
   // A voice line: a sound that is not a stock effect and not the music,
   // which sits on a lane that ducks under the voice (background-music.ts).

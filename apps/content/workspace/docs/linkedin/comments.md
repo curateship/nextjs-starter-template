@@ -19,6 +19,11 @@ comments through a search account.
 - **Answer this instead** on a top comment writes a reply under that comment,
   where more people read on a busy post.
 - **Shorter, Warmer, Less salesy** rewrite the words in the box.
+- **Undo rewrite** shows above the buttons in the box under an answer to you
+  once Write with AI has written over your words, and puts them back, also after a
+  second try. It goes once the answer is sent. An empty box or a failed write
+  shows none. The box is `useAnswerWords` in
+  `src/components/social/use-answer-words.ts`, one for X, LinkedIn and Medium.
 - **Check rules** asks the AI whether the words break LinkedIn's
   Professional Community Policies as Promo has them written down
   (`LINKEDIN_RULES` in `src/server/social/linkedin/drafts.ts`, read on

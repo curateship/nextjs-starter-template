@@ -64,14 +64,14 @@ function button(name: string): HTMLButtonElement {
 const click = (target: HTMLElement) => act(async () => target.click())
 
 describe("the date's card", () => {
-  const card = (over: Partial<MatchDetail>, on: { onOutcome?: () => void; onWriteAgain?: () => void } = {}) => (
+  const card = (over: Partial<MatchDetail>, on: { onOutcome?: () => Promise<boolean>; onWriteAgain?: () => void } = {}) => (
     <DateBriefCard
       match={drawnMatch({ dateAcceptedAt: ago(50), ...over })}
       calendarConnected={false}
       busy={null}
       onPlan={vi.fn()}
       onOpenPhoto={vi.fn()}
-      onOutcome={on.onOutcome ?? vi.fn()}
+      onOutcome={on.onOutcome ?? vi.fn(async () => true)}
       onWriteAgain={on.onWriteAgain ?? vi.fn()}
     />
   )
@@ -83,7 +83,7 @@ describe("the date's card", () => {
     expect(asksHowItWent(drawnMatch({ dateAcceptedAt: ago(50), dateAt: ago(4), unmatchedAt: ago(1), gone: true }))).toBe(false)
     expect(asksHowItWent(drawnMatch({ dateAcceptedAt: ago(50), dateAt: ago(4), dateOutcome: "well" }))).toBe(false)
 
-    const answer = vi.fn()
+    const answer = vi.fn(async () => true)
     await mount(card({ dateAt: ago(4) }, { onOutcome: answer }))
     expect(text()).toContain("How did it go?")
     expect(buttons().map((item) => item.textContent?.trim())).toEqual(expect.arrayContaining(["Went well", "No spark", "Didn't happen"]))
@@ -135,7 +135,7 @@ const lead = (over: Partial<LeadListItem>) => drawnLead({ id: "l1", matchId: "l1
 describe("Send drafts (part 12)", () => {
   it("sends only a ticked chat with a draft the phone may send, and says what it left out", () => {
     const ticked = [
-      lead({ id: "a", matchId: "a", name: "Ana", draft: "Hi Ana" }),
+      lead({ id: "a", matchId: "a", name: "Ana", draft: "Hi Ana", draftApp: "whatsapp" }),
       lead({ id: "b", matchId: "b" }),
       lead({ id: "c", matchId: "c", waiting: "flag", draft: "No" }),
       lead({ id: "d", matchId: "d", sample: true, draft: "No" }),
@@ -144,7 +144,7 @@ describe("Send drafts (part 12)", () => {
       lead({ id: "f", matchId: null, profileId: "f" }),
     ]
     const { drafts, skipped } = draftsToSend(ticked)
-    expect(drafts).toEqual([{ matchId: "a", name: "Ana", text: "Hi Ana" }])
+    expect(drafts).toEqual([{ matchId: "a", name: "Ana", app: "whatsapp", text: "Hi Ana" }])
     expect(skipped).toBe("1 with no draft waiting, 1 flagged, 1 sample, 1 over")
   })
 

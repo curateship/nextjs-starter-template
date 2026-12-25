@@ -40,6 +40,11 @@ then the line is shown once.
   one passage.
 - **Shorter, Warmer, Less salesy** (part 24) rewrite the words in the box. A
   rewrite is stored as a draft.
+- **Undo rewrite** shows above the buttons in the box under an answer to you
+  once Write with AI has written over your words, and puts them back, also after a
+  second try. It goes once the answer is sent. An empty box or a failed write
+  shows none. The box is `useAnswerWords` in
+  `src/components/social/use-answer-words.ts`, one for X, LinkedIn and Medium.
 - **Check** (part 18) asks the AI whether the words break Medium's own rules.
 - **Up to 600 characters** (Tyler: "Up to 600 characters"), counted under the
   box.

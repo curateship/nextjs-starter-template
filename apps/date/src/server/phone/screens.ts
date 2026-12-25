@@ -37,15 +37,19 @@ type Screen = { watchedAt: number; frame: ScreenFrame | null }
 const holder = globalThis as unknown as { __datePhoneScreens?: Map<string, Screen> }
 const screens = (holder.__datePhoneScreens ??= new Map<string, Screen>())
 
-/** The window asked for a picture: the phone is being watched, and here is the newest one there is. */
-export function watchScreen(phoneId: string, now: number = Date.now()): ScreenFrame | null {
+/**
+ * The window asked for a picture: the phone is being watched, and here is the
+ * newest one there is. `ageMs` is how long ago the phone sent it, by this
+ * server's clock alone, since the browser's may be wrong.
+ */
+export function watchScreen(phoneId: string, now: number = Date.now()): { frame: ScreenFrame | null; ageMs: number } {
   let screen = screens.get(phoneId)
   if (!screen) {
     screen = { watchedAt: now, frame: null }
     screens.set(phoneId, screen)
   }
   screen.watchedAt = now
-  return screen.frame
+  return { frame: screen.frame, ageMs: screen.frame ? now - screen.frame.at : 0 }
 }
 
 /** The window closed: the phone stops sending at its next ask. */

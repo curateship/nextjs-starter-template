@@ -16,7 +16,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import { disconnectGoogleCalendar, dropLearned, loadGoogleCalendar, loadLearnedMessages, type CalendarConnection, type LearnedMessage } from "@/lib/api/dating/chats"
+import { disconnectGoogleCalendar, dropLearned, learnFromAgain, loadGoogleCalendar, loadLearnedMessages, type CalendarConnection, type LearnedMessage } from "@/lib/api/dating/chats"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
 import { loadDatingSettings, saveDatingRulesNow, saveDatingYouNow, saveMovingNow, saveSpendCapNow, type DatingSettingsRead } from "@/lib/api/dating/settings"
 import { datingErrorMessage } from "@/lib/dating/errors"
@@ -44,15 +44,16 @@ import {
   type DatingRules,
   type DatingStyle,
   type DatingYou,
-  type KnownPerson,
+  type ReadLines,
 } from "@/lib/dating/settings"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 import { ChatAppsTab } from "./chat-apps-tab"
-import { GroupNote, HOURS, MessageLimitRows, ReplyRows, shortWords, SwitchRow } from "./settings-rows"
+import { GroupNote, HOURS, MessageLimitRows, PairBox, ReplyRows, shortWords, SwitchRow } from "./settings-rows"
 import { TryVoiceDialog } from "./try-voice-dialog"
+import { useOnClose } from "./use-on-close"
 
 /**
  * The Dating settings, as tabs of the left page's ⋮ (task
@@ -65,7 +66,8 @@ import { TryVoiceDialog } from "./try-voice-dialog"
  * Every field is a grouped row, as every settings ⋮ in the design is: a short
  * list of choices drops from its row, and a typed value opens a small box.
  * Every change saves by itself: typing 700ms after the last key or when the
- * box closes, a switch or a pick at once. The page header says Saving…, Saved
+ * box closes, a switch or a pick at once. Two numbers that have to fit each
+ * other are checked when their box closes. The page header says Saving…, Saved
  * or Not saved. Tyler's choices of 17 Oct 2026 are the defaults.
  */
 
@@ -77,6 +79,9 @@ export type RulesTab = AnyApp | "chat-apps"
 
 /** What is saved by itself: You, the cap, the chat apps' order with Move at score, or one app's Rules. */
 type Part = "you" | "cap" | "moving" | AnyApp
+
+/** The boxes with one entry a line, where a line can be wrong. */
+type TypedList = "knownPeople" | "neverWords" | "usualPlaces"
 
 function partProblem(part: Part, values: DatingSettingsRead): string | null {
   if (part === "cap" || part === "moving") return null
@@ -111,6 +116,10 @@ export function useDatingSettings() {
   const unsaved = React.useRef(new Set<Part>())
   /** Goes up with every change, so a read knows one was made while it was on its way. */
   const changes = React.useRef(0)
+  /** A box with two numbers that have to fit each other is open, and what did not fit yet when it was to be saved. */
+  const pairOpen = React.useRef(false)
+  const unfit = React.useRef(new Set<Part>())
+  const [typedLists, setTypedLists] = React.useState<Partial<Record<TypedList, string>>>({})
 
   const read = React.useCallback(() => {
     if (unsaved.current.size) return
@@ -139,11 +148,16 @@ export function useDatingSettings() {
     }
   }, [])
 
-  async function save(part: Part) {
+  const save = React.useCallback(async (part: Part) => {
     clearTimeout(waiting.current.get(part))
     waiting.current.delete(part)
+    unfit.current.delete(part)
     if (!latest.current) return
     const problem = partProblem(part, latest.current)
+    if (problem && pairOpen.current) {
+      unfit.current.add(part)
+      return
+    }
     if (problem) {
       setSaveStatus({ blocked: problem })
       showErrorToast(problem)
@@ -160,7 +174,16 @@ export function useDatingSettings() {
       setSaveStatus({ blocked: words })
       showErrorToast(words)
     }
-  }
+  }, [setSaveStatus])
+
+  /** For the box of two numbers: they are left alone while it is open, and checked when it closes. */
+  const openPair = React.useCallback(() => {
+    pairOpen.current = true
+    return () => {
+      pairOpen.current = false
+      for (const part of unfit.current) void save(part)
+    }
+  }, [save])
 
   function change(part: Part, next: DatingSettingsRead, at: "now" | "soon") {
     changes.current += 1
@@ -193,6 +216,12 @@ export function useDatingSettings() {
     commit: () => {
       for (const part of [...waiting.current.keys()]) void save(part)
     },
+    openPair,
+    /** What was typed in a box of lines and is still wrong, kept for as long as the dashboard shows. */
+    typedList: (list: TypedList) => ({
+      held: typedLists[list],
+      onHold: (text: string | undefined) => setTypedLists((now) => (now[list] === text ? now : { ...now, [list]: text })),
+    }),
   }
 }
 
@@ -213,7 +242,7 @@ function Waiting({ error, onRetry }: { error: string | null; onRetry: () => void
  * and who they are looking for. Typed once, for every app.
  */
 export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
-  const { error, read, setYou, commit } = store
+  const { error, read, setYou, commit, typedList } = store
   const [trying, setTrying] = React.useState(false)
   useReadOnOpen(read)
   const values = store.values?.you
@@ -268,13 +297,14 @@ export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
           onPick={(style) => setYou({ style: style as DatingStyle }, "now")}
         />
         <PickRow label="Words the AI never uses" {...shortWords(values.neverWords.join(", "))}>
-          <LinesField
+          <ListField
             id="date-never-words"
             label="Words the AI never uses"
             hint={`One a line, ${MAX_NEVER_WORDS} at most, a word or a few together. A draft that still holds one is written again.`}
             placeholder="haha"
-            lines={values.neverWords}
-            limits={{ max: MAX_NEVER_WORDS, longest: 60, what: "words or phrases" }}
+            saved={values.neverWords.join("\n")}
+            {...typedList("neverWords")}
+            parse={(text) => parseLines(text, { max: MAX_NEVER_WORDS, longest: 60, what: "words or phrases" })}
             onChange={(neverWords) => setYou({ neverWords })}
             onCommit={commit}
           />
@@ -311,13 +341,14 @@ export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
           </fieldset>
         </PickRow>
         <PickRow label="Usual places" {...shortWords(values.usualPlaces.join(", "))}>
-          <LinesField
+          <ListField
             id="date-usual-places"
             label="Usual places"
             hint={`One a line, ${MAX_USUAL_PLACES} at most: the name, a comma, then a few words about it. The AI picks the one that suits what they told you, and all of them are there to pick when you set a date's time.`}
             placeholder="Bar Lucca, wine, quiet"
-            lines={values.usualPlaces}
-            limits={{ max: MAX_USUAL_PLACES, longest: 120, what: "places" }}
+            saved={values.usualPlaces.join("\n")}
+            {...typedList("usualPlaces")}
+            parse={(text) => parseLines(text, { max: MAX_USUAL_PLACES, longest: 120, what: "places" })}
             onChange={(usualPlaces) => setYou({ usualPlaces })}
             onCommit={commit}
           />
@@ -358,10 +389,10 @@ export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
           </div>
         </PickRow>
         <PickRow label="Ages" value={`${values.ageMin} to ${values.ageMax}`}>
-          <div className="grid grid-cols-2 gap-3">
+          <PairBox onOpen={store.openPair}>
             <NumberField id="date-age-min" label="Youngest" value={values.ageMin} min={18} max={99} onChange={(value) => setYou({ ageMin: value })} onCommit={commit} />
             <NumberField id="date-age-max" label="Oldest" value={values.ageMax} min={18} max={99} onChange={(value) => setYou({ ageMax: value })} onCommit={commit} />
-          </div>
+          </PairBox>
         </PickRow>
         <PickRow label="Furthest away" value={`${values.maxDistanceKm} km`}>
           <NumberField
@@ -379,7 +410,17 @@ export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
           value={values.knownPeople.length ? `${values.knownPeople.length} ${values.knownPeople.length === 1 ? "person" : "people"}` : "None"}
           empty={!values.knownPeople.length}
         >
-          <KnownPeopleField people={values.knownPeople} onChange={(people) => setYou({ knownPeople: people })} onCommit={commit} />
+          <ListField
+            id="date-known-people"
+            label="People I know"
+            hint="One a line, a name and an age, such as Sarah, 31. A card with that name and age is passed without the AI reading it. Names match whatever their capitals or accents."
+            placeholder="Sarah, 31"
+            saved={knownPeopleText(values.knownPeople)}
+            {...typedList("knownPeople")}
+            parse={parseKnownPeople}
+            onChange={(knownPeople) => setYou({ knownPeople })}
+            onCommit={commit}
+          />
         </PickRow>
       </PickGroup>
     </div>
@@ -438,7 +479,7 @@ export function DatingRulesTab({
       {chatApps ? <ChatAppsTab data={data} store={store} open={isChatApp(tab) ? tab : null} onOpen={(next: ChatApp | null) => onTab(next ?? "chat-apps")} onChanged={onChanged} /> : null}
       {app && rules ? (
         // Keyed by the app, so an open box of one app's never holds the other's number.
-        <AppRules key={app} app={app} values={rules} set={(patch, at) => store.setRules(app, patch, at)} commit={commit} />
+        <AppRules key={app} app={app} values={rules} set={(patch, at) => store.setRules(app, patch, at)} commit={commit} openPair={store.openPair} />
       ) : null}
     </div>
   )
@@ -450,11 +491,13 @@ function AppRules({
   values,
   set,
   commit,
+  openPair,
 }: {
   app: DatingApp
   values: DatingRules
   set: (patch: Partial<DatingRules>, at?: "now" | "soon") => void
   commit: () => void
+  openPair: DatingSettingsStore["openPair"]
 }) {
   const facebook = app === "facebook"
   const windows = swipeWindows(values)
@@ -548,7 +591,7 @@ function AppRules({
           </GroupNote>
         }
       >
-        <ReplyRows id="date" values={values} set={set} commit={commit} />
+        <ReplyRows id="date" values={values} set={set} commit={commit} openPair={openPair} />
         <PickRow label="Suggest a date after" value={messagesEach(values.dateAfter)}>
           <NumberField
             id="date-date-after"
@@ -792,12 +835,14 @@ function LimitField({
 /**
  * The messages the AI learns the member's voice from now, under the switch
  * that lets it (part 9 of "features/10"): each with who it went to and a × to
- * drop it. A dropped one stays dropped, and the next message takes its place.
+ * drop it. The next message takes its place at the end, and "Deleted" with Undo
+ * stands where it was until the tab closes.
  */
 function LearnedFromRow() {
   const [messages, setMessages] = React.useState<LearnedMessage[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
-  const [dropping, setDropping] = React.useState<string | null>(null)
+  const [dropped, setDropped] = React.useState<Array<{ message: LearnedMessage; at: number }>>([])
+  const [busy, setBusy] = React.useState<string | null>(null)
   const read = React.useCallback(
     () =>
       loadLearnedMessages().then(
@@ -811,44 +856,72 @@ function LearnedFromRow() {
   )
   React.useEffect(() => void read(), [read])
 
-  async function drop(id: string) {
-    setDropping(id)
+  async function change(id: string, work: () => Promise<unknown>, after: () => void) {
+    setBusy(id)
     dismissErrorToast()
     try {
-      await dropLearned(id)
+      await work()
+      after()
       await read()
     } catch (failure) {
       showErrorToast(datingErrorMessage(failure))
     } finally {
-      setDropping(null)
+      setBusy(null)
     }
   }
 
   const count = messages?.length ?? 0
+  const rows = (messages ?? []).filter((message) => !dropped.some((gone) => gone.message.id === message.id)).map((message) => ({ message, gone: false }))
+  for (const { message, at } of dropped) rows.splice(at, 0, { message, gone: true })
   return (
     <PickRow label="Learned from" value={messages ? (count ? `${count} ${count === 1 ? "message" : "messages"}` : "None yet") : error ? "Not read" : "Reading…"} empty={!count}>
       {error ? (
         <ErrorRow message={error} onRetry={() => void read()} />
       ) : !messages ? (
         <LoadingRow label="Reading your messages" />
-      ) : count ? (
+      ) : rows.length ? (
         <>
           <p className="text-sm text-muted-foreground">Your own words, sent lately. Drop one that doesn't sound like you, and the next takes its place.</p>
           <ScrollArea viewportClassName="max-h-80">
             <ul className="grid divide-y rounded-lg border">
-              {messages.map((message) => (
-                <li key={message.id} className="flex items-start gap-2 py-2 pr-1 pl-3">
-                  <span className="grid min-w-0 flex-1 gap-0.5 text-sm">
-                    <span className="break-words whitespace-pre-line">{message.text}</span>
-                    <span className="text-xs text-muted-foreground">
-                      To {message.theirName} on {appName(message.app)}
+              {rows.map(({ message, gone }, at) =>
+                gone ? (
+                  <li key={message.id} className="flex items-center gap-2 py-1 pr-1 pl-3 text-sm text-muted-foreground">
+                    <span className="min-w-0 flex-1 truncate">Deleted: {message.text}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-foreground"
+                      aria-label={`Undo, and learn from "${message.text}" again`}
+                      disabled={busy !== null}
+                      onClick={() => void change(message.id, () => learnFromAgain(message.id), () => setDropped((now) => now.filter((each) => each.message.id !== message.id)))}
+                    >
+                      {busy === message.id ? <Loader2Icon className="animate-spin" /> : null}
+                      Undo
+                    </Button>
+                  </li>
+                ) : (
+                  <li key={message.id} className="flex items-start gap-2 py-2 pr-1 pl-3">
+                    <span className="grid min-w-0 flex-1 gap-0.5 text-sm">
+                      <span className="break-words whitespace-pre-line">{message.text}</span>
+                      <span className="text-xs text-muted-foreground">
+                        To {message.theirName} on {appName(message.app)}
+                      </span>
                     </span>
-                  </span>
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`Drop "${message.text}"`} disabled={dropping !== null} onClick={() => void drop(message.id)}>
-                    {dropping === message.id ? <Loader2Icon className="animate-spin" /> : <XIcon />}
-                  </Button>
-                </li>
-              ))}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Drop "${message.text}"`}
+                      disabled={busy !== null}
+                      onClick={() => void change(message.id, () => dropLearned(message.id), () => setDropped((now) => [...now, { message, at }].sort((a, b) => a.at - b.at)))}
+                    >
+                      {busy === message.id ? <Loader2Icon className="animate-spin" /> : <XIcon />}
+                    </Button>
+                  </li>
+                )
+              )}
             </ul>
           </ScrollArea>
         </>
@@ -914,14 +987,22 @@ function BusyTimesRows({ times, onChange }: { times: BusyTime[]; onChange: (time
   )
 }
 
-/** A box of lines, one entry a line. It keeps what is typed; only a list that reads cleanly is saved, and what is wrong is said when the box is left. */
-function LinesField({
+/**
+ * A box of lines, one entry a line: People I know, Usual places and Words the
+ * AI never uses. Typing saves by itself while every line is right. Once one is
+ * not, nothing is saved until the box is left: then the right lines are, and
+ * what was typed stays here with what is wrong with it, also after the row was
+ * closed (part 12 of "features/13").
+ */
+function ListField<T>({
   id,
   label,
   hint,
   placeholder,
-  lines,
-  limits,
+  saved,
+  held,
+  parse,
+  onHold,
   onChange,
   onCommit,
 }: {
@@ -929,14 +1010,35 @@ function LinesField({
   label: string
   hint: string
   placeholder: string
-  lines: string[]
-  limits: Parameters<typeof parseLines>[1]
-  onChange: (lines: string[]) => void
+  /** The saved list as this box shows it. */
+  saved: string
+  /** What was typed and left with a line still wrong in it. */
+  held: string | undefined
+  parse: (text: string) => ReadLines<T>
+  onHold: (text: string | undefined) => void
+  onChange: (kept: T[]) => void
   onCommit: () => void
 }) {
-  const [text, setText] = React.useState(() => lines.join("\n"))
-  const parsed = parseLines(text, limits)
-  const problem = "problem" in parsed ? parsed.problem : null
+  const [text, setText] = React.useState(held ?? saved)
+  // A line still being typed is not wrong yet.
+  const [typing, setTyping] = React.useState(false)
+  // Beside the state, because leaving the field and closing the box can be one click.
+  const unread = React.useRef(false)
+  const { kept, problem } = parse(text)
+
+  function leave() {
+    if (!unread.current) return
+    unread.current = false
+    setTyping(false)
+    if (problem) {
+      onHold(text)
+      if (JSON.stringify(kept) !== JSON.stringify(parse(saved).kept)) onChange(kept)
+    }
+    onCommit()
+    if (problem) showErrorToast(problem)
+  }
+  useOnClose(leave)
+
   return (
     <div className="grid gap-2">
       <FieldLabel htmlFor={id} hint={hint}>
@@ -946,56 +1048,26 @@ function LinesField({
         id={id}
         rows={4}
         value={text}
-        aria-invalid={problem ? true : undefined}
+        aria-invalid={(!typing && problem !== null) || undefined}
+        aria-describedby={!typing && problem ? `${id}-problem` : undefined}
         placeholder={placeholder}
         onChange={(event) => {
           setText(event.target.value)
-          const next = parseLines(event.target.value, limits)
-          if ("lines" in next) onChange(next.lines)
+          setTyping(true)
+          unread.current = true
+          const next = parse(event.target.value)
+          if (next.problem) return
+          onHold(undefined)
+          onChange(next.kept)
         }}
-        onBlur={() => {
-          if (problem) showErrorToast(problem)
-          else onCommit()
-        }}
+        onBlur={leave}
       />
-    </div>
-  )
-}
-
-/**
- * People I know: one person a line, a name and an age, such as "Sarah, 31".
- * A card with that name and age is passed without an AI call. The box keeps
- * what is typed; only a list that reads cleanly is saved, and a line that does
- * not read is marked and named in a toast when the box is left.
- */
-function KnownPeopleField({ people, onChange, onCommit }: { people: KnownPerson[]; onChange: (people: KnownPerson[]) => void; onCommit: () => void }) {
-  const [text, setText] = React.useState(() => knownPeopleText(people))
-  const parsed = parseKnownPeople(text)
-  const problem = "problem" in parsed ? parsed.problem : null
-  return (
-    <div className="grid gap-2">
-      <FieldLabel
-        htmlFor="date-known-people"
-        hint="One a line, a name and an age, such as Sarah, 31. A card with that name and age is passed without the AI reading it. Names match whatever their capitals or accents."
-      >
-        People I know
-      </FieldLabel>
-      <Textarea
-        id="date-known-people"
-        rows={4}
-        value={text}
-        aria-invalid={problem ? true : undefined}
-        placeholder="Sarah, 31"
-        onChange={(event) => {
-          setText(event.target.value)
-          const next = parseKnownPeople(event.target.value)
-          if ("people" in next) onChange(next.people)
-        }}
-        onBlur={() => {
-          if (problem) showErrorToast(problem)
-          else onCommit()
-        }}
-      />
+      {!typing && problem ? (
+        <p id={`${id}-problem`} className="text-xs text-destructive">
+          {problem}
+          {kept.length ? " The other lines are saved." : ""}
+        </p>
+      ) : null}
     </div>
   )
 }

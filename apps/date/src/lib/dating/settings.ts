@@ -246,21 +246,25 @@ export function hourWindowsOverlap(a: { start: number; end: number }, b: { start
   return false
 }
 
+/** A box of lines read back: the ones that are right, and what is wrong with the first that is not, in words. */
+export type ReadLines<T> = { kept: T[]; problem: string | null }
+
 /**
- * A box of lines read back, one entry a line, empty lines and repeats skipped:
- * Words the AI never uses and Usual places. More than `max`, or a line that is
- * too long, is the problem, in words.
+ * One entry a line, empty lines and repeats skipped: Words the AI never uses
+ * and Usual places. A line that is too long is left out, and so are the ones
+ * past `max`.
  */
-export function parseLines(text: string, { max, longest, what }: { max: number; longest: number; what: string }): { lines: string[] } | { problem: string } {
+export function parseLines(text: string, { max, longest, what }: { max: number; longest: number; what: string }): ReadLines<string> {
   const lines: string[] = []
+  let problem: string | null = null
   for (const raw of text.split("\n")) {
     const line = raw.trim()
     if (!line || lines.some((kept) => kept.toLowerCase() === line.toLowerCase())) continue
-    if (line.length > longest) return { problem: `"${line.slice(0, 40)}…" is longer than ${longest} characters.` }
-    lines.push(line)
+    if (line.length > longest) problem ??= `"${line.slice(0, 40)}…" is longer than ${longest} characters.`
+    else lines.push(line)
   }
-  if (lines.length > max) return { problem: `The list holds ${max} ${what} at most. Take ${lines.length - max} off.` }
-  return { lines }
+  if (lines.length > max) problem ??= `The list holds ${max} ${what} at most. Take ${lines.length - max} off.`
+  return { kept: lines.slice(0, max), problem }
 }
 
 /** "Sarah, 31" for each person, one a line, as the People I know box shows them. */
@@ -270,19 +274,20 @@ export function knownPeopleText(people: KnownPerson[]): string {
 
 /**
  * The People I know box read back: one person a line, a name then an age.
- * Empty lines are skipped. A line that is not a name and an age from 18 to 99
- * is the problem, in words.
+ * Empty lines are skipped, and a line that is not a name and an age from 18 to
+ * 99 is left out.
  */
-export function parseKnownPeople(text: string): { people: KnownPerson[] } | { problem: string } {
+export function parseKnownPeople(text: string): ReadLines<KnownPerson> {
   const people: KnownPerson[] = []
+  let problem: string | null = null
   for (const raw of text.split("\n")) {
     const line = raw.trim()
     if (!line) continue
     const parsed = /^(.+?)[,\s]+(\d{1,3})$/.exec(line)
     const person = parsed ? knownPersonShape.safeParse({ name: parsed[1].replace(/,\s*$/, ""), age: Number(parsed[2]) }) : null
-    if (!person?.success) return { problem: `"${line}" is not a name and an age, such as "Sarah, 31". Ages run from 18 to 99.` }
-    people.push(person.data)
+    if (person?.success) people.push(person.data)
+    else problem ??= `"${line}" is not a name and an age, such as "Sarah, 31". Ages run from 18 to 99.`
   }
-  if (people.length > MAX_KNOWN_PEOPLE) return { problem: `The list holds ${MAX_KNOWN_PEOPLE} people at most.` }
-  return { people }
+  if (people.length > MAX_KNOWN_PEOPLE) problem ??= `The list holds ${MAX_KNOWN_PEOPLE} people at most. Take ${people.length - MAX_KNOWN_PEOPLE} off.`
+  return { kept: people.slice(0, MAX_KNOWN_PEOPLE), problem }
 }

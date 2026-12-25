@@ -64,6 +64,10 @@ The list, drawn the way Tyler drew it on 5 Dec 2026 ("revamp ui"):
 - **One row per line,** in time order: the start over the end on the left,
   "5:01.7" over a grey "5:03.7", the words in the middle, Delete on the
   right. No boxes around them until one is clicked into.
+- **In a narrow panel** the times and Delete share the first line and the words
+  sit under them at the row's full width. Side by side, the panel at its
+  narrowest left the words a letter or two wide. The drawing above starts once the list is 20rem
+  wide. At the narrowest the words get 150px (measured 25 Dec 2026).
 - **The picked or playing row is grey.** A row that needs fixing is pale red;
   a line with no words says "Missing text. Type what is said" in red, and any
   other finding is said in red under the words.

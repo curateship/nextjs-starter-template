@@ -18,8 +18,8 @@ export type SentJustNow = {
 /**
  * "Sending to Noor in 8" with Undo (part 29 of "features/12"), over the next
  * lead's reply box, since Send opens the next lead at once, and under the
- * list's header for Send drafts, which has one Undo for the lot. It goes when
- * the ten seconds are over.
+ * list's header for Send drafts, which has one Undo for the lot. Each Send has
+ * a line of its own, which goes when its ten seconds are over.
  */
 export function SendingLine({ sent, busy, className, onUndo }: { sent: SentJustNow; busy: string | null; className?: string; onUndo: () => void }) {
   const seconds = useSecondsLeft(sent.sendAt)

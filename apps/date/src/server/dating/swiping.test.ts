@@ -23,7 +23,7 @@ vi.mock("@/server/media/storage", () => ({
 
 import type { DatingAccount } from "@/server/dating/accounts"
 import { insertAccount, saveTestSettings, TEST_SETTINGS } from "@/server/tinder/fixtures/accounts"
-import { parseKnownPeople, type DatingSettings } from "@/lib/dating/settings"
+import { parseKnownPeople, parseLines, type DatingSettings } from "@/lib/dating/settings"
 import { keepPicture } from "@/server/phone/pictures"
 import { datePhones, datePictures } from "@/server/phone/schema"
 import { customShellAiUsageEvents } from "@/server/schema"
@@ -384,9 +384,15 @@ describe("swiping and scoring", () => {
       expect(asked).toHaveLength(0)
     })
 
-    it("reads the box one person a line, and names a line it cannot read", () => {
-      expect(parseKnownPeople("Sarah, 31\n\n  Ana Lucia 28 ")).toEqual({ people: [{ name: "Sarah", age: 31 }, { name: "Ana Lucia", age: 28 }] })
-      expect(parseKnownPeople("Sarah")).toEqual({ problem: '"Sarah" is not a name and an age, such as "Sarah, 31". Ages run from 18 to 99.' })
+    it("reads the box one person a line, names a line it cannot read, and keeps the others (features/13, part 12)", () => {
+      expect(parseKnownPeople("Sarah, 31\n\n  Ana Lucia 28 ")).toEqual({ kept: [{ name: "Sarah", age: 31 }, { name: "Ana Lucia", age: 28 }], problem: null })
+      expect(parseKnownPeople("Mike, 40\nSarah\nAna, 28")).toEqual({ kept: [{ name: "Mike", age: 40 }, { name: "Ana", age: 28 }], problem: '"Sarah" is not a name and an age, such as "Sarah, 31". Ages run from 18 to 99.' })
+    })
+
+    it("keeps the first lines of a list that is too long, and says how many to take off", () => {
+      const lines = Array.from({ length: 22 }, (_, index) => `word${index}`)
+      expect(parseLines(lines.join("\n"), { max: 20, longest: 60, what: "words" })).toEqual({ kept: lines.slice(0, 20), problem: "The list holds 20 words at most. Take 2 off." })
+      expect(parseLines(`haha\n${"x".repeat(61)}\nHAHA\nvibe`, { max: 20, longest: 60, what: "words" })).toEqual({ kept: ["haha", "vibe"], problem: expect.stringContaining("longer than 60 characters") })
     })
   })
 

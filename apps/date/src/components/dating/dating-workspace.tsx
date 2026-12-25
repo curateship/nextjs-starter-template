@@ -9,7 +9,6 @@ import { useWidgetLayout, type WidgetStore } from "@/components/shared/widgets/u
 import { ManageWidgetsProvider, WidgetSettings } from "@/components/shared/widgets/widget-menus"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { widgetsShown } from "@/lib/admin-dashboard/overview-widgets"
 import {
   askWhatTheyMeant,
@@ -19,9 +18,11 @@ import {
   deleteMatchFact,
   deletePhotoFromChat,
   dismissAiDraft,
+  loadDeadMatches,
   markNotOver,
   redraftWithTone,
   restoreMatchFact,
+  restoreMatchJoke,
   saveDateOutcome,
   saveDatePlan,
   saveLeadZone,
@@ -33,6 +34,7 @@ import {
   showThreeDrafts,
   tidyMyReply,
   writeBriefAgain,
+  type DeadMatch,
 } from "@/lib/api/dating/chats"
 import { deleteDatingApp, loadAppCounts, pauseDatingApp, pauseEverything } from "@/lib/api/dating/apps"
 import {
@@ -74,6 +76,7 @@ import {
   letAiStartNow,
   moveLeadBack,
   moveLeadTo,
+  sayItsThem,
   strangerIsNoLead,
   takeBackMessage,
   testChatAppNow,
@@ -122,7 +125,8 @@ import {
   type PauseOf,
 } from "@/lib/dating/options"
 import { pageGutter } from "@/lib/layout/shell-gutter"
-import { keepUnsent } from "@/lib/dating/unsent-words"
+import { PHOTO_NOT_BACK, photoBack } from "@/lib/dating/photo-to-send"
+import { bringBack, type Unsent } from "@/lib/dating/unsent-words"
 import { useListSearchNavigate } from "@/lib/nav/list-search"
 import type { StoredPage } from "@/lib/notes/page-body"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
@@ -137,7 +141,7 @@ import type { RulesTab } from "./dating-settings"
 import { DatePlanDialog, type DatePlanTarget } from "./date-plan-dialog"
 import { LeadList, type LeadRowAction } from "./lead-list"
 import { LeadPanel, type LeadActions } from "./lead-panel"
-import { AddLeadDialog, chatAppsInOrder, isTesting, MoveDialog } from "./move-dialog"
+import { AddLeadDialog, chatAppsInOrder, isTesting, MoveDialog, type MovingLead } from "./move-dialog"
 import { MyProfilePanel } from "./my-profile-panel"
 import { appsToAdd, phoneOf } from "./phone-apps"
 import { PhonePanel } from "./phone-panel"
@@ -145,7 +149,7 @@ import { PictureDialog, type OpenPicture } from "./picture-dialog"
 import type { SendWith } from "./reply-box"
 import { SendingLine, type SentJustNow } from "./sending-line"
 import { StoppedLines } from "./stopped-lines"
-import { NoAboutMeDialog, PauseDialog, SendDraftsDialog } from "./swiping-dialogs"
+import { DeadChatsDialog, NoAboutMeDialog, PauseDialog, SendDraftsDialog } from "./swiping-dialogs"
 import { useVisiblePolling } from "./use-visible-polling"
 
 export type DatingSearch = LeadView & {
@@ -250,14 +254,19 @@ export function DatingWorkspace({
   const [busy, setBusy] = React.useState<string | null>(null)
   const [picture, setPicture] = React.useState<OpenPicture | null>(null)
   const [planning, setPlanning] = React.useState<DatePlanTarget | null>(null)
-  const [clearing, setClearing] = React.useState<LeadListItem[] | null>(null)
+  // The day of a date the member just set, which the month on Dates turns to.
+  const [dateSet, setDateSet] = React.useState<Date | null>(null)
+  // The ticked chats that are dead, as the server counts them, and how many are not.
+  const [clearing, setClearing] = React.useState<{ dead: DeadMatch[]; alive: number } | null>(null)
   const [unmatching, setUnmatching] = React.useState<LeadListItem | null>(null)
   const [adding, setAdding] = React.useState(false)
   const [sending, setSending] = React.useState<LeadListItem[] | null>(null)
-  const [moving, setMoving] = React.useState<MatchDetail | null>(null)
+  const [moving, setMoving] = React.useState<MovingLead | null>(null)
   const [addingLead, setAddingLead] = React.useState(false)
-  // The Send that can still be taken back, for the Undo shown where the member is by then.
-  const [sentNow, setSentNow] = React.useState<SentJustNow | null>(null)
+  // Each Send that can still be taken back, for the Undo shown where the member is by then.
+  const [sentNow, setSentNow] = React.useState<SentJustNow[]>([])
+  const addSent = (sent: SentJustNow) => setSentNow((now) => [...now.filter((each) => new Date(each.sendAt) > new Date()), sent])
+  const dropSent = (batchId: string) => setSentNow((now) => now.filter((each) => each.batchId !== batchId))
   const [pausing, setPausing] = React.useState<PauseOf | null>(null)
   // The app Start swiping was clicked for with an empty About me.
   const [starting, setStarting] = React.useState<DatingApp | null>(null)
@@ -300,13 +309,18 @@ export function DatingWorkspace({
     let live = true
     searchEveryMessage(words).then(
       (rows) => live && setFound({ words, found: new Map(rows.map(({ matchId, ...line }) => [matchId, line])) }),
-      (error: unknown) => live && showErrorToast(datingErrorMessage(error))
+      (error: unknown) => {
+        if (!live) return
+        setFound({ words, found: NOTHING_FOUND })
+        showErrorToast(datingErrorMessage(error))
+      }
     )
     return () => {
       live = false
     }
   }, [words])
   // While new words are looked for, the last answer stays only if it is of the same words.
+  const searching = words !== "" && searched.words !== words
   const found = searched.words === words ? searched.found : NOTHING_FOUND
   const shown = shownLeads(data.leads, view, new Date(), found)
   // The rows as the list shows them, folded headings left out, and for which section and app.
@@ -397,6 +411,7 @@ export function DatingWorkspace({
 
   const active = Boolean(
     data.apps.some((item) => item.running || item.walks.current || item.walks.waiting) ||
+      data.reads.length ||
       profileValue?.aiBusy ||
       profileValue?.pendingSwipe ||
       matchValue?.aiBusy ||
@@ -719,7 +734,7 @@ export function DatingWorkspace({
     if (!onSample) {
       const went = await fetchIt("send", () => sendFromPhone(matchValue.id, shownChatId, text, { at: goesAt, english, photo }))
       if (!went) return false
-      if (!goesAt) setSentNow({ batchId: went.batchId, sendAt: went.sendAt, to: { leadId: from, matchId: matchValue.id, chatId: shownChatId, name: matchValue.theirName }, count: 1 })
+      if (!goesAt) addSent({ batchId: went.batchId, sendAt: went.sendAt, to: { leadId: from, matchId: matchValue.id, chatId: shownChatId, name: matchValue.theirName }, count: 1 })
       await reload().catch(() => {})
     }
     if (next && keys.current.open === from) {
@@ -729,19 +744,30 @@ export function DatingWorkspace({
     return !onSample
   }
 
-  /** Undo on the Send to the lead before this one: it opens again with the words in its box. Send drafts gives each lead its draft back. */
+  /** Takes a Send back, or cancels one that waits: its words and its photo, or null when it could not. */
+  const takeBackSend = async (batchId: string, matchId: string | null): Promise<Unsent | null> => {
+    const taken = await fetchIt(`undo:${batchId}`, () => undoSend(batchId, matchId))
+    dropSent(batchId)
+    if (!taken) return null
+    if (taken.some((each) => each.photo === null)) showErrorToast(PHOTO_NOT_BACK)
+    const photo = taken.find((each) => each.photo)?.photo
+    return { text: taken.flatMap((each) => each.text || []).join("\n\n"), photo: photo ? photoBack(photo) : null }
+  }
+
+  /** Undo on a Send to a lead before this one: they open again with the message in their box. Send drafts gives each lead its draft back. */
   const undoSent = async (sent: SentJustNow) => {
-    const words = await fetchIt(`undo:${sent.batchId}`, () => undoSend(sent.batchId, sent.to?.matchId ?? null))
-    setSentNow(null)
-    if (words && sent.to) {
+    const back = await takeBackSend(sent.batchId, sent.to?.matchId ?? null)
+    if (back && sent.to) {
       const { leadId, matchId, chatId } = sent.to
-      keepUnsent(matchId, chatId, words.map((each) => each.text).join("\n\n"))
+      bringBack(matchId, chatId, back)
       setChatPick({ leadId, matchId, chatId, jumpTo: null })
       setSentOnTo(leadId)
       openLead(leadId, true)
     }
     await reload().catch(() => {})
   }
+
+  const sendingLine = (sent: SentJustNow, className: string) => <SendingLine key={sent.batchId} sent={sent} busy={busy} className={className} onUndo={() => void undoSent(sent)} />
 
   const matchId = matchValue?.id ?? ""
   /** After a move the chat with the newest message shows, which is the new one. */
@@ -769,7 +795,17 @@ export function DatingWorkspace({
       return true
     },
     notOver: () => void act("not-over", () => markNotOver(matchId)),
-    moveTo: () => setMoving(matchValue),
+    moveTo: () => matchValue && setMoving({ matchId, name: matchValue.theirName, read: { value: matchValue } }),
+    // With who each chat app showed them as, so what the phone reads after this is asked about again.
+    itsThem: () =>
+      matchValue &&
+      !onSample &&
+      void act("its-them", () =>
+        sayItsThem(
+          matchId,
+          matchValue.chats.flatMap(({ id, address, shownName, shownPhotoId }) => (id ? [{ chatId: id, address, shownName, shownPhotoId }] : []))
+        )
+      ),
     backOnDatingApp: () => void act("back", () => moveLeadBack(matchId)).then(showNewest),
     stayHere: () => void act("stay", () => keepLeadHere(matchId)),
     startNow: () => void act("start-now", () => letAiStartNow(matchId)),
@@ -780,12 +816,12 @@ export function DatingWorkspace({
         const other = findLead(data.leads, joined)
         if (other) openLead(other.id)
       }),
-    notALead: (strangerId) => void act(`no-lead:${strangerId}`, () => strangerIsNoLead(strangerId)),
+    notALead: (strangerId) => act(`no-lead:${strangerId}`, () => strangerIsNoLead(strangerId)),
     send,
     undoSend: async (batchId) => {
-      const words = await fetchIt(`undo:${batchId}`, () => undoSend(batchId, matchId))
+      const back = await takeBackSend(batchId, matchId)
       await reload().catch(() => {})
-      return words ? words.map((each) => each.text).join("\n\n") : null
+      return back
     },
     sendNow: (batchId) => void act(`send-now:${batchId}`, () => sendItNow(matchId, batchId)),
     takeBack: (messageId) => act("take-back", () => takeBackMessage(matchId, messageId)),
@@ -802,6 +838,7 @@ export function DatingWorkspace({
     deleteFact: (factOf, factId) => act("fact", () => deleteMatchFact(factOf, factId)),
     restoreFact: (factOf, factId) => act("fact", () => restoreMatchFact(factOf, factId)),
     saveJoke: (jokeId, text) => act("joke", () => saveMatchJoke(matchId, jokeId, text)),
+    restoreJoke: (jokeId) => act("joke", () => restoreMatchJoke(matchId, jokeId)),
     deletePhoto: (messageId) => act("delete-photo", () => deletePhotoFromChat(matchId, messageId)),
     pickZone: (zone) => void act("zone", () => saveLeadZone(matchId, zone)),
     setAiDrafts: (on) => void act("ai-drafts", () => setAiDraftsHere(matchId, on)),
@@ -819,6 +856,9 @@ export function DatingWorkspace({
       setPlanning({
         matchId: matchValue.id,
         theirName: matchValue.theirName,
+        // Somebody who wants another day said so after their yes.
+        saidYes: matchValue.otherDay === null ? matchValue.dateAcceptedLine : "",
+        otherDay: matchValue.otherDay ?? "",
         dateAt: matchValue.dateAt,
         datePlace: matchValue.datePlace,
         dateMap: matchValue.dateMap,
@@ -827,12 +867,13 @@ export function DatingWorkspace({
         inGoogleCalendar: matchValue.inGoogleCalendar,
         usualPlaces: data.usualPlaces,
       }),
-    outcome: (outcome, note) =>
-      void fetchIt(`outcome:${outcome}`, () => saveDateOutcome(matchId, outcome, note ?? matchValue?.dateNote ?? "")).then(async (saved) => {
-        if (!saved) return
-        if (saved.googleWords) showErrorToast(saved.googleWords)
-        await reload().catch(() => {})
-      }),
+    outcome: async (outcome, note) => {
+      const saved = await fetchIt(`outcome:${outcome}`, () => saveDateOutcome(matchId, outcome, note ?? matchValue?.dateNote ?? ""))
+      if (!saved) return false
+      if (saved.googleWords) showErrorToast(saved.googleWords)
+      await reload().catch(() => {})
+      return true
+    },
     writeBriefAgain: () => !onSample && void act("brief", () => writeBriefAgain(matchId)),
     star: (on) => lead && void act("star", () => setLeadStar(recordsOf(lead), on)),
     later: (off) => lead && void act("later", () => putOffLead(recordsOf(lead), off)),
@@ -856,8 +897,19 @@ export function DatingWorkspace({
     if (action === "unmatch") setUnmatching(target)
     else if (action === "read-chat") void act("refresh", () => refreshConversation(rowMatch, newest?.chatId ?? null))
     else if (action === "back") void act("back", () => moveLeadBack(rowMatch)).then(showNewest)
-    // Move to needs what Date has to reach them with, which only the open lead is read with.
-    else void fetchIt("move-open", () => loadDatingMatch(rowMatch)).then((detail) => detail && setMoving(detail))
+    else {
+      // Move to needs what Date has to reach them with, which only the open lead is read with. A window shut before the answer stays shut.
+      setMoving({ matchId: rowMatch, name: target.name, read: null })
+      void settle(loadDatingMatch(rowMatch)).then((read) => setMoving((now) => (now?.matchId === rowMatch && !now.read ? { ...now, read } : now)))
+    }
+  }
+
+  /** The window lists what the server counts as dead, and nothing else. Samples are left out: no phone holds them, and the server refuses the whole list for one. */
+  const openClearing = (ticked: LeadListItem[]) => {
+    const halves = ticked.flatMap((item) => leadHalves(item).filter((half) => half.matchId))
+    const ids = halves.flatMap((half) => (half.matchId && !half.sample ? [half.matchId] : []))
+    if (!ids.length) return setClearing({ dead: [], alive: halves.length })
+    void fetchIt("clear-dead", () => loadDeadMatches(ids)).then((dead) => dead && setClearing({ dead, alive: halves.length - dead.length }))
   }
 
   // Whom a new number may be, beside the leads Date thinks likeliest.
@@ -894,6 +946,8 @@ export function DatingWorkspace({
         data={data}
         leads={shown}
         found={found}
+        searching={searching}
+        dateSet={dateSet}
         view={view}
         views={views}
         openId={lead?.id ?? search.open}
@@ -904,7 +958,7 @@ export function DatingWorkspace({
         }
         headingRow={<AppTabsRow data={data} view={view} found={found} onPick={pickApp} />}
         headingEnd={<PanelReopenButton side="right" label={rightShowLabel} />}
-        sending={sentNow && !sentNow.to ? <SendingLine key={sentNow.batchId} sent={sentNow} busy={busy} className="border-b" onUndo={() => void undoSent(sentNow)} /> : null}
+        sending={sentNow.filter((sent) => !sent.to).map((sent) => sendingLine(sent, "border-b"))}
         onView={setView}
         onOpen={(id) => {
           // The open lead again, now found by a message: its chat goes there.
@@ -917,7 +971,7 @@ export function DatingWorkspace({
         onPrefetch={prefetch}
         onResume={resumeApp}
         onOpenPicture={setPicture}
-        onClearDead={(ticked) => setClearing(ticked)}
+        onClearDead={openClearing}
         onSendDrafts={(ticked) => setSending(ticked)}
         onRowAction={rowAction}
         onStart={start}
@@ -997,17 +1051,18 @@ export function DatingWorkspace({
                   showLabel: rightShowLabel,
                   content:
                     panelView === "phone" ? (
-                      <PhonePanel data={data} onChanged={() => void reload().catch(() => {})} onAddApp={() => setAdding(true)} />
+                      <PhonePanel data={data} onChanged={() => void reload().catch(() => {})} onAddApp={() => setAdding(true)} onFillIn={() => showLeftMenuAt("you")} />
                     ) : panelView === "me" ? (
                       <MyProfilePanel
                         own={data.own}
+                        reading={data.reads.find((read) => read.kind === "read-own-profile")}
                         busy={busy}
                         onOpenPicture={setPicture}
                         onReadAgain={() => void act("read-own", readMyProfile)}
                         onReviewAgain={() => void act("review", reviewMyProfile)}
                         onApply={(what) => void act(`apply:${changeKey(what)}`, () => applyProfileSuggestion(what))}
                         onUndo={() => void act("undo", undoProfileApply)}
-                        onStartTest={() => void act("photo-test", startFirstPhotoTest)}
+                        onStartTest={() => act("photo-test", startFirstPhotoTest)}
                         onStopTest={() => act("photo-test", stopFirstPhotoTest)}
                       />
                     ) : (
@@ -1029,9 +1084,7 @@ export function DatingWorkspace({
                         secondLook={secondLook}
                         busy={busy}
                         typeHere={lead !== null && lead.id === sentOnTo}
-                        sending={
-                          sentNow?.to && sentNow.to.leadId !== lead?.id ? <SendingLine key={sentNow.batchId} sent={sentNow} busy={busy} className="border-t" onUndo={() => void undoSent(sentNow)} /> : null
-                        }
+                        sending={sentNow.filter((sent) => sent.to && sent.to.leadId !== lead?.id).map((sent) => sendingLine(sent, "border-t"))}
                         actions={actions}
                       />
                     ),
@@ -1068,17 +1121,17 @@ export function DatingWorkspace({
                 setSending(null)
                 // Said only when something the window listed did not go: "6 sent to the phone, 2 left: 20 messages an hour."
                 if (result.left || result.skipped) showErrorToast(result.words)
-                if (result.sent.length) setSentNow({ batchId: result.batchId, sendAt: new Date(Date.now() + UNDO_SECONDS * 1_000), to: null, count: result.sent.length })
+                if (result.sent.length) addSent({ batchId: result.batchId, sendAt: new Date(Date.now() + UNDO_SECONDS * 1_000), to: null, count: result.sent.length })
                 await reload().catch(() => {})
               })
             }
           />
           <MoveDialog
-            match={moving}
+            lead={moving}
             apps={chatAppsInOrder(data)}
             busy={busy}
             onClose={() => setMoving(null)}
-            onMove={(which, address) => act("move", () => moveLeadTo(moving?.id ?? "", which, address)).then(showNewest)}
+            onMove={(which, address) => act("move", () => moveLeadTo(moving?.matchId ?? "", which, address)).then(showNewest)}
             onTest={(which, address) => act("test-app", () => testChatAppNow(which, address))}
             onSetUp={() => {
               setMoving(null)
@@ -1088,7 +1141,7 @@ export function DatingWorkspace({
           <AddLeadDialog
             open={addingLead}
             apps={chatAppsInOrder(data)}
-            busy={busy === "add-lead"}
+            busy={busy}
             onClose={() => setAddingLead(false)}
             onAdd={async (person) => {
               const added = await fetchIt("add-lead", () => addLeadByHand(person))
@@ -1097,6 +1150,7 @@ export function DatingWorkspace({
               openLead(added)
               return true
             }}
+            onTest={(which, address) => act("test-app", () => testChatAppNow(which, address))}
             onSetUp={() => {
               setAddingLead(false)
               openRules("chat-apps")
@@ -1158,37 +1212,23 @@ export function DatingWorkspace({
               if (!saved) return false
               if (saved.googleWords.startsWith("Saved in Date, but")) showErrorToast(saved.googleWords)
               await reload().catch(() => {})
+              if (plan.dateAt) setDateSet(plan.dateAt)
               return true
             }}
           />
-          <ConfirmDialog
-            open={clearing !== null}
-            onOpenChange={(open) => !open && setClearing(null)}
-            title={clearing?.length === 1 ? "Unmatch this chat if it is dead?" : `Unmatch the dead chats among these ${clearing?.length ?? 0}?`}
-            description={`Only a chat with no message either way in 30 days is unmatched; the rest are left as they are. The phone unmatches each one through ${clearing?.length && clearing.every((item) => item.apps.length === 1 && item.app === clearing[0].app) ? appName(clearing[0].app) : "its app"}'s own menu, one at a time. An unmatch cannot be undone.`}
-            confirmLabel="Unmatch dead chats"
-            loading={busy === "clear-dead"}
-            onConfirm={() => {
-              // Samples are left out: no phone holds them, and the server refuses the whole list for one.
-              const ids = (clearing ?? []).flatMap((item) => leadHalves(item).flatMap((half) => (half.matchId && !half.sample ? [half.matchId] : [])))
-              if (!ids.length) return setClearing(null)
+          <DeadChatsDialog
+            chats={clearing}
+            busy={busy === "clear-dead"}
+            onClose={() => setClearing(null)}
+            onUnmatch={(ids) =>
               void fetchIt("clear-dead", () => clearDeadMatchesNow(ids)).then(async (result) => {
                 if (!result) return
                 setClearing(null)
+                if (result.skipped.length) showErrorToast(`${countWords(result.skipped.length, "chat")} left as ${result.skipped.length === 1 ? "it is" : "they are"}: not dead any more.`)
                 await reload().catch(() => {})
               })
-            }}
-          >
-            <ScrollArea viewportClassName="max-h-60">
-              <ul className="grid gap-1 pr-3 text-sm">
-                {(clearing ?? []).map((item) => (
-                  <li key={item.id} className="truncate font-medium">
-                    {item.name}
-                  </li>
-                ))}
-              </ul>
-            </ScrollArea>
-          </ConfirmDialog>
+            }
+          />
         </ThreePanels>
       </ManageWidgetsProvider>
     </RightCoverProvider>

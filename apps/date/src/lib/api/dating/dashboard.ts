@@ -257,7 +257,7 @@ const undoFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ batchId: z.string().min(1).max(40), matchId: z.string().min(1).max(40).nullable() }))
   .handler(async ({ data, context }) => inWords(async () => takeBackWaiting(await requestMember(context.user.id), { batchId: data.batchId, ...(data.matchId ? { matchId: data.matchId } : {}) })))
 
-/** Undo in the ten seconds, or Cancel on one that waits for its time: the words come back for the box. With no lead named it is all of a Send drafts. */
+/** Undo in the ten seconds, or Cancel on one that waits for its time: the words and the photo come back for the box. With no lead named it is all of a Send drafts. */
 export function undoSend(batchId: string, matchId: string | null = null) {
   return undoFn({ data: { batchId, matchId } })
 }

@@ -46,7 +46,7 @@ A translation takes up to 1,000 caption lines (`TRANSLATE_LINES_MAX` in
 `src/lib/video/translate.ts`). A minute of talking is about 40 lines, so that
 is about 25 minutes, while Captions goes up to 30.
 
-- **What a longer talk gets:** "This project has more than 1,000 caption
+- **What a longer talk gets:** "This video has more than 1,000 caption
   lines, which is as many as one translation takes", and nothing is sent to
   the writer.
 - **What it has already paid for:** writing the recording down, which comes

@@ -40,7 +40,9 @@ still answer Control too; Tyler left them as they are (12 Dec 2026).
   Font or Entrance.
 - **A run is one step:** typing in one box, or dragging one slider or colour.
   A pause of 0.6 seconds (`ONE_STEP_WITHIN_MS` in `src/lib/video/one-step.ts`),
-  another box, another clip or an Undo starts the next one. The carousel and
+  another box, another clip or an Undo starts the next one. A social sticker's
+  comment, name and Link in bio words count too, and the sticker's size goes
+  back with them. The carousel and
   Thumbnail editors count the same way.
 - **Your pick stays:** after Undo or Redo a picked clip is still picked, unless
   that step took the clip away.

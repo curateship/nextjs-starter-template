@@ -4,6 +4,8 @@ import { AlertTriangleIcon, AtSignIcon, ClockIcon, ExternalLinkIcon, HeartIcon, 
 import { toast } from "sonner"
 
 import { Hint } from "@/components/social/hint"
+import { UndoRewrite } from "@/components/social/undo-rewrite"
+import { useAnswerWords } from "@/components/social/use-answer-words"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -556,7 +558,8 @@ export function XIncomingAnswer({
   answered?: boolean
   onChanged: () => Promise<void>
 }) {
-  const [text, setText] = React.useState("")
+  const words = useAnswerWords()
+  const { text } = words
   const [busy, setBusy] = React.useState<null | "draft" | "send" | "undo">(null)
   const [sent, setSent] = React.useState<SentAnswer | null>(null)
   const [clock, setClock] = React.useState(() => Date.now())
@@ -580,7 +583,7 @@ export function XIncomingAnswer({
     setBusy("undo")
     try {
       await takeBackXReply(waiting.replyId)
-      setText(waiting.text)
+      words.setText(waiting.text)
       setSent(null)
       await onChanged()
     } catch (failure) {
@@ -635,9 +638,14 @@ export function XIncomingAnswer({
             className="min-h-[calc(2lh+1rem)] resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
             value={text}
             aria-invalid={length > limit || undefined}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => words.setText(event.target.value)}
             placeholder="Write your answer"
           />
+          {words.canUndo ? (
+            <div className="px-1.5 pt-1.5">
+              <UndoRewrite disabled={busy !== null} onUndo={words.undo} />
+            </div>
+          ) : null}
           <div className="flex items-center gap-1 p-1.5">
             <Button
               type="button"
@@ -647,7 +655,7 @@ export function XIncomingAnswer({
               onClick={async () => {
                 setBusy("draft")
                 try {
-                  setText(await draftXAnswer({ projectId, accountId, mine, theirs: item.text, author: item.handle }))
+                  words.land(await draftXAnswer({ projectId, accountId, mine, theirs: item.text, author: item.handle }))
                 } catch (failure) {
                   showErrorToast(getXErrorMessage(failure))
                 } finally {
@@ -672,17 +680,17 @@ export function XIncomingAnswer({
                 }
                 setBusy("send")
                 try {
-                  const words = text.trim()
-                  const queued = await sendXAnswer({ under, ...("mentionId" in under ? {} : { incomingId: item.id }), text: words })
+                  const answer = text.trim()
+                  const queued = await sendXAnswer({ under, ...("mentionId" in under ? {} : { incomingId: item.id }), text: answer })
                   if (queued.undoUntil) {
-                    setSent({ state: "undo", replyId: queued.replyId, text: words, until: new Date(queued.undoUntil).getTime() })
+                    setSent({ state: "undo", replyId: queued.replyId, text: answer, until: new Date(queued.undoUntil).getTime() })
                     setClock(Date.now())
                   } else if (queued.runAfter) {
-                    setSent({ state: "morning", replyId: queued.replyId, text: words, runAfter: new Date(queued.runAfter) })
+                    setSent({ state: "morning", replyId: queued.replyId, text: answer, runAfter: new Date(queued.runAfter) })
                   } else {
                     setSent({ state: "going" })
                   }
-                  setText("")
+                  words.clear()
                   if (queued.similarTo) toast.warning(`It still goes. ${queued.similarTo}`)
                   await onChanged()
                 } catch (failure) {

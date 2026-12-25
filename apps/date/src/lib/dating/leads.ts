@@ -93,6 +93,9 @@ export type LeadPlace = {
   open: boolean
 }
 
+/** Why our newest message to a lead has not gone: it failed, or it waits. `at` is when it goes by itself, or null when it waits for the member or the phone. */
+export type LastLineUnsent = { why: "failed" | "waiting"; at: Date | null }
+
 /** A person on one app. */
 export type LeadHalf = {
   /** The dating app they came from. For somebody added by hand it is the chat app they are on. */
@@ -119,10 +122,14 @@ export type LeadHalf = {
   secondLook: boolean
   /** The AI's draft waiting in the chat, for Send drafts. Empty when there is none, or the chat is over or flagged. */
   draft: string
+  /** The app of the chat that draft answers, or null with no draft. */
+  draftApp: AnyApp | null
   /** The chat's last line, empty for a card with no chat. */
   lastLine: string
   /** That line is the member's own or the AI's for them, so the row says "You:". */
   lastLineOurs: boolean
+  /** It is ours and has not gone, so the row says that instead. */
+  lastLineUnsent: LastLineUnsent | null
   /** When the lead last moved: its newest message, the match, the swipe, or the read. */
   changedAt: Date
   unreadCount: number
@@ -185,11 +192,13 @@ export type LeadChat = {
   lastLine: string
   /** False too when Date has only the app's chat list, which does not say who wrote. */
   lastLineOurs?: boolean
+  lastLineUnsent?: LastLineUnsent | null
   lastMessageAt: Date | null
   matchedAt: Date
   unreadCount: number
-  /** The AI's draft waiting, or empty. */
+  /** The AI's draft waiting, or empty, and the chat it answers: null for the dating app's own. */
   draft: string
+  draftChatId?: string | null
   draftSendsItself: boolean
   flagged: MatchFlag | null
   messagesFromThem: number
@@ -315,6 +324,7 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
     if (cardId) chatted.add(cardId)
     const { status, overWhy } = chatStatus(chat, now)
     const waiting = chatWaiting(chat, status === "over", now)
+    const draft = status === "over" || chat.flagged ? "" : chat.draft
     leads.push({
       app: chat.app,
       id: cardId ?? chat.id,
@@ -331,11 +341,13 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
       waiting,
       canPutOff: waiting !== null && chat.flagged !== "scam",
       secondLook: false,
-      draft: status === "over" || chat.flagged ? "" : chat.draft,
+      draft,
+      draftApp: draft ? (chat.places?.find((place) => place.chatId === (chat.draftChatId ?? null))?.app ?? chat.app) : null,
       laterUntil: putOff(chat.laterUntil, now),
       starred: Boolean(chat.starred || card?.starred),
       lastLine: chat.lastLine,
       lastLineOurs: Boolean(chat.lastLineOurs),
+      lastLineUnsent: chat.lastLineUnsent ?? null,
       movedToText: chat.movedToText,
       places: placesOf(chat),
       changedAt: chat.lastMessageAt ?? chat.matchedAt,
@@ -370,10 +382,12 @@ export function buildLeads(cards: LeadCard[], chats: LeadChat[], pairs: Readonly
       canPutOff: waiting !== null,
       secondLook,
       draft: "",
+      draftApp: null,
       laterUntil,
       starred: Boolean(card.starred),
       lastLine: "",
       lastLineOurs: false,
+      lastLineUnsent: null,
       movedToText: false,
       places: [],
       changedAt: card.swipedAt ?? card.readAt,
@@ -441,10 +455,12 @@ function joinHalves(halves: LeadHalf[], readAt: (half: LeadHalf) => number): Lea
     canPutOff: waiting !== null && halves.every((half) => half.waiting === null || half.canPutOff),
     secondLook: halves.some((half) => half.secondLook),
     draft: chat.draft,
+    draftApp: chat.draftApp,
     laterUntil: waiting ? null : (halves.find((half) => half.laterUntil)?.laterUntil ?? null),
     starred: halves.some((half) => half.starred),
     lastLine: chat.lastLine,
     lastLineOurs: chat.lastLineOurs,
+    lastLineUnsent: chat.lastLineUnsent,
     movedToText: chat.movedToText,
     places: halves.flatMap((half) => half.places).sort(newestOpenFirst),
     changedAt: halves[0].changedAt,
@@ -468,7 +484,8 @@ export function leadHalves(lead: LeadListItem): LeadHalf[] {
   return lead.halves.length ? lead.halves : [lead]
 }
 
-export type TickedDraft = { matchId: string; name: string; text: string }
+/** One draft of Send drafts, and the app of the chat it goes to. */
+export type TickedDraft = { matchId: string; name: string; app: AnyApp; text: string }
 
 /** Which of the ticked chats have a draft to send, and how many are left out and why. A person on two apps may have one in each chat. */
 export function draftsToSend(ticked: readonly LeadListItem[]): { drafts: TickedDraft[]; skipped: string } {
@@ -488,7 +505,7 @@ export function draftsToSend(ticked: readonly LeadListItem[]): { drafts: TickedD
               ? null
               : "with no draft waiting"
     if (why) left.set(why, (left.get(why) ?? 0) + 1)
-    else drafts.push({ matchId: half.matchId, name: half.name, text: half.draft })
+    else drafts.push({ matchId: half.matchId, name: half.name, app: half.draftApp ?? half.app, text: half.draft })
   }
   return { drafts, skipped: [...left].map(([why, count]) => `${count} ${why === "sample" && count > 1 ? "samples" : why}`).join(", ") }
 }

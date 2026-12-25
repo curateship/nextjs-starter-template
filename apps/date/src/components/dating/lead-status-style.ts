@@ -1,4 +1,5 @@
 import type { LeadGroup, LeadListItem, LeadStatus } from "@/lib/dating/leads"
+import { formatClockTime } from "@/lib/format/format-time"
 
 import { dateDayWords } from "./words"
 
@@ -32,7 +33,7 @@ export const LEAD_PILL: Record<LeadStatus, string> = {
   over: "text-muted-foreground",
 }
 
-/** What the lead needs from the member, as the mock's "Needs" column has it, or null. */
+/** What the lead needs from the member, as the mock's "Needs" column has it, when one put off is back, a date's day, or null. */
 export function needsWords(lead: LeadListItem): { words: string; urgent: boolean } | null {
   if (lead.waiting === "draft") return { words: "Review draft", urgent: false }
   if (lead.waiting === "flag") return { words: "Reply yourself", urgent: true }
@@ -50,6 +51,7 @@ export function needsWords(lead: LeadListItem): { words: string; urgent: boolean
   if (lead.waiting === "decide") return { words: "Your call", urgent: true }
   // Passed by the AI by a few points, on Facebook Dating. Nothing is liked until the member clicks Like.
   if (lead.waiting === "second-look") return { words: "Second look", urgent: false }
+  if (lead.laterUntil && lead.status !== "over") return { words: `Later, ${formatClockTime(lead.laterUntil)}`, urgent: false }
   if (lead.status === "date" && lead.dateAt) {
     // "Date Tue 7:00 PM", short enough for the column; the right panel has the full day.
     return { words: dateDayWords(lead.dateAt), urgent: false }

@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 
 import { DatingPicture } from "./picture"
 import type { OpenPicture } from "./picture-dialog"
+import { useKeptWords } from "./use-kept-words"
 import { dateTimeWords, planDateWords, whenWords } from "./words"
 
 function Line({ children }: { children: React.ReactNode }) {
@@ -81,21 +82,157 @@ function Tag({ text, from, deleting, deleteLabel, onChange, onDelete }: { text: 
   )
 }
 
-export type DeletedFact = {
-  /** The chat the fact is from. */
+type TagItem = {
+  /** The chat it is from. */
   matchId: string
   id: string
   text: string
-  /** Its place among the tags, which its "Deleted" keeps. */
-  place: number
+  /** The app it was said on, for a person on two. */
+  from?: string | null
+}
+
+/** A deleted fact or joke, and its place among the tags, which its "Deleted" keeps. */
+export type DeletedTag = { matchId: string; id: string; text: string; place: number }
+
+const NEW = "new"
+
+/**
+ * Facts or jokes as small tags. A click on one opens its box in its place,
+ * the width of the row, and saves the box that was open first, so two are
+ * changed one after the other (part 16 of "features/13"). When that save
+ * fails, its box stays with its words. A deleted one says "Deleted" where it
+ * was, with Undo, until another lead is opened (`deleted`, kept by the panel,
+ * since this goes with its tab).
+ */
+function TagList({
+  title,
+  label,
+  items,
+  deleted,
+  deleteLabel,
+  add,
+  empty,
+  onSave,
+  onDelete,
+  onRestore,
+}: {
+  title: string
+  /** What the box holds, for a screen reader. */
+  label: string
+  items: TagItem[]
+  deleted: DeletedTag[]
+  deleteLabel: (text: string) => string
+  /** Lets the member add one, to this chat. */
+  add?: { matchId: string; label: string; name: string; placeholder: string }
+  /** Under the title while there is none. */
+  empty?: string
+  /** Resolves true once saved. `item` is null for a new one. */
+  onSave: (matchId: string, item: TagItem | null, text: string, place: number) => Promise<boolean>
+  onDelete: (tag: DeletedTag) => Promise<boolean>
+  /** Undo: resolves true once it is back. */
+  onRestore: (tag: DeletedTag) => Promise<boolean>
+}) {
+  // One the reload has not caught up with yet is drawn once, as deleted.
+  const tags: Array<TagItem | DeletedTag> = items.filter((item) => !deleted.some((gone) => gone.id === item.id))
+  for (const gone of [...deleted].sort((a, b) => a.place - b.place)) tags.splice(gone.place, 0, gone)
+  // The tag whose box is open, NEW while one is being added, or null.
+  const [editing, setEditing] = React.useState<{ id: string; was: string; text: string } | null>(null)
+  const [busy, setBusy] = React.useState<string | null>(null)
+
+  async function run(key: string, work: () => Promise<boolean>) {
+    setBusy(key)
+    try {
+      return await work()
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  /** Saves the open box, then shuts it, or opens `next`. */
+  const save = async (next: { id: string; text: string } | null) => {
+    if (!editing) return
+    const place = tags.findIndex((tag) => tag.id === editing.id)
+    const item = items.find((each) => each.id === editing.id) ?? null
+    const matchId = item?.matchId ?? add?.matchId
+    if (!matchId || !(await run(editing.id, () => onSave(matchId, item, editing.text, place)))) return
+    setEditing(next && { ...next, was: next.text })
+  }
+  const open = (next: { id: string; text: string }) => {
+    if (editing && editing.text !== editing.was) void save(next)
+    else setEditing({ ...next, was: next.text })
+  }
+
+  const box = (id: string) =>
+    editing ? (
+      <li key={`box:${id}`} className="w-full">
+        <TagForm
+          label={id === NEW && add ? add.name : label}
+          text={editing.text}
+          busy={busy === id}
+          placeholder={add?.placeholder}
+          onText={(text) => setEditing({ ...editing, text })}
+          onSave={() => void save(null)}
+          onStop={() => setEditing(null)}
+        />
+      </li>
+    ) : null
+
+  return (
+    // One column that may shrink, so a long tag wraps rather than pushing the panel sideways.
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+      <p className="text-xs font-medium text-muted-foreground">{title}</p>
+      <ul className="flex flex-wrap gap-1.5">
+        {tags.map((tag, place) =>
+          "place" in tag ? (
+            <li key={tag.id}>
+              <Badge variant="outline" className="h-auto gap-1 py-0 pr-0 font-normal text-muted-foreground">
+                Deleted
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  aria-label={`Undo, and bring back "${tag.text}"`}
+                  disabled={busy === `restore:${tag.id}`}
+                  onClick={() => void run(`restore:${tag.id}`, () => onRestore(tag))}
+                >
+                  {busy === `restore:${tag.id}` ? <Loader2Icon className="animate-spin" /> : <Undo2Icon />}
+                  Undo
+                </Button>
+              </Badge>
+            </li>
+          ) : editing?.id === tag.id ? (
+            box(tag.id)
+          ) : (
+            <Tag
+              key={tag.id}
+              text={tag.text}
+              from={tag.from}
+              deleting={busy === `delete:${tag.id}`}
+              deleteLabel={deleteLabel(tag.text)}
+              onChange={() => open(tag)}
+              onDelete={() => void run(`delete:${tag.id}`, () => onDelete({ matchId: tag.matchId, id: tag.id, text: tag.text, place }))}
+            />
+          )
+        )}
+        {editing?.id === NEW ? (
+          box(NEW)
+        ) : add ? (
+          <li>
+            <Button type="button" variant="ghost" size="xs" onClick={() => open({ id: NEW, text: "" })}>
+              <PlusIcon /> {add.label}
+            </Button>
+          </li>
+        ) : null}
+      </ul>
+      {empty && !tags.length ? <Line>{empty}</Line> : null}
+    </div>
+  )
 }
 
 /**
  * What they told you (part 2 of "features/01-chats-and-replies"), as small
  * tags under the profile's lines (task "features/05-dashboard-layout", part
  * 12). Clicking a tag changes it, its × deletes it, and Add a fact adds one.
- * A deleted one says "Deleted" in its own place, with Undo, until another lead
- * is opened (`deleted`, kept by the panel, since this goes with its tab).
  * Escape shuts the box with the tag as it was. A tag wraps onto a second
  * line before it is cut, since a click changes it and so cannot be the way
  * to read it. A fact the member wrote or changed is theirs, and the AI never
@@ -111,108 +248,28 @@ export function FactTags({
 }: {
   match: MatchDetail
   /** The facts deleted here since the lead was opened. */
-  deleted: DeletedFact[]
+  deleted: DeletedTag[]
   /** Resolves true once saved, in the chat the fact is from. `factId` null adds one. */
   onSave: (matchId: string, factId: string | null, text: string) => Promise<boolean>
-  onDelete: (fact: DeletedFact) => Promise<boolean>
-  /** Undo: resolves true once the fact is back. */
-  onRestore: (fact: DeletedFact) => Promise<boolean>
+  onDelete: (fact: DeletedTag) => Promise<boolean>
+  onRestore: (fact: DeletedTag) => Promise<boolean>
 }) {
-  const facts = [
-    ...match.facts.map((fact) => ({ ...fact, matchId: match.id, from: null as string | null })),
-    ...match.otherFacts.flatMap((chat) => chat.facts.map((fact) => ({ ...fact, matchId: chat.matchId, from: appName(chat.app) }))),
-  ]
-  // One the reload has not caught up with yet is drawn once, as deleted.
-  const tags: Array<(typeof facts)[number] | DeletedFact> = facts.filter((fact) => !deleted.some((gone) => gone.id === fact.id))
-  for (const gone of [...deleted].sort((a, b) => a.place - b.place)) tags.splice(gone.place, 0, gone)
-  // The fact being changed, "new" while one is being added, or null.
-  const [editing, setEditing] = React.useState<string | null>(null)
-  const [text, setText] = React.useState("")
-  const [busy, setBusy] = React.useState<string | null>(null)
-
-  async function run(key: string, work: () => Promise<boolean>) {
-    setBusy(key)
-    try {
-      return await work()
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const form = (matchId: string, factId: string | null) => (
-    <TagForm
-      label={factId ? "The fact" : "A new fact"}
-      text={text}
-      busy={busy === (factId ?? "new")}
-      placeholder="Has a dog called Biscuit"
-      onText={setText}
-      onSave={() => void run(factId ?? "new", () => onSave(matchId, factId, text)).then((ok) => ok && setEditing(null))}
-      onStop={() => setEditing(null)}
-    />
-  )
-
   return (
-    // One column that may shrink, so a long fact wraps rather than pushing the panel sideways.
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
-      <p className="text-xs font-medium text-muted-foreground">What they told you</p>
-      {editing && editing !== "new" ? form(facts.find((fact) => fact.id === editing)?.matchId ?? match.id, editing) : null}
-      <ul className="flex flex-wrap gap-1.5">
-        {tags.map((fact, place) =>
-          "place" in fact ? (
-            <li key={fact.id}>
-              <Badge variant="outline" className="h-auto gap-1 py-0 pr-0 font-normal text-muted-foreground">
-                Deleted
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  aria-label={`Undo, and bring back "${fact.text}"`}
-                  disabled={busy === `restore:${fact.id}`}
-                  onClick={() => void run(`restore:${fact.id}`, () => onRestore(fact))}
-                >
-                  {busy === `restore:${fact.id}` ? <Loader2Icon className="animate-spin" /> : <Undo2Icon />}
-                  Undo
-                </Button>
-              </Badge>
-            </li>
-          ) : editing === fact.id ? null : (
-            <Tag
-              key={fact.id}
-              text={fact.text}
-              from={fact.from}
-              deleting={busy === `delete:${fact.id}`}
-              deleteLabel={`Delete "${fact.text}". The AI will not add it back.`}
-              onChange={() => {
-                setEditing(fact.id)
-                setText(fact.text)
-              }}
-              onDelete={() => void run(`delete:${fact.id}`, () => onDelete({ matchId: fact.matchId, id: fact.id, text: fact.text, place }))}
-            />
-          )
-        )}
-        {editing === "new" ? null : (
-          <li>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => {
-                setEditing("new")
-                setText("")
-              }}
-            >
-              <PlusIcon /> Add a fact
-            </Button>
-          </li>
-        )}
-      </ul>
-      {editing === "new" ? form(match.id, null) : null}
-      {tags.length ? null : (
-        <Line>
-          {match.sample ? "A sample chat the AI has not read." : `Nothing yet. The AI notes what ${match.theirName} says about themselves as the chat goes on.`}
-        </Line>
-      )}
-    </div>
+    <TagList
+      title="What they told you"
+      label="The fact"
+      items={[
+        ...match.facts.map((fact) => ({ ...fact, matchId: match.id })),
+        ...match.otherFacts.flatMap((chat) => chat.facts.map((fact) => ({ ...fact, matchId: chat.matchId, from: appName(chat.app) }))),
+      ]}
+      deleted={deleted}
+      deleteLabel={(text) => `Delete "${text}". The AI will not add it back.`}
+      add={{ matchId: match.id, label: "Add a fact", name: "A new fact", placeholder: "Has a dog called Biscuit" }}
+      empty={match.sample ? "A sample chat the AI has not read." : `Nothing yet. The AI notes what ${match.theirName} says about themselves as the chat goes on.`}
+      onSave={(matchId, fact, text) => onSave(matchId, fact?.id ?? null, text)}
+      onDelete={onDelete}
+      onRestore={onRestore}
+    />
   )
 }
 
@@ -302,43 +359,48 @@ export function ChatPhotos({ match, busy, onOpenPicture, onDelete }: { match: Ma
 
 /**
  * Jokes the two share (part 36 of "features/12"), in a row of their own under
- * What they told you. The AI finds them, and may bring one back.
+ * What they told you. The AI finds them, and may bring one back. Saving a box
+ * left empty deletes the joke, with the same Undo as its × (part 15 of
+ * "features/13").
  */
-export function JokeTags({ jokes, onSave }: { jokes: MatchDetail["jokes"]; /** Empty words delete it. Resolves true once saved. */ onSave: (jokeId: string, text: string) => Promise<boolean> }) {
-  const [editing, setEditing] = React.useState<{ id: string; text: string } | null>(null)
-  const [busy, setBusy] = React.useState<string | null>(null)
-  if (!jokes.length) return null
-  const save = async (id: string, text: string) => {
-    setBusy(id)
-    const ok = await onSave(id, text)
-    setBusy(null)
-    if (ok) setEditing(null)
-  }
+export function JokeTags({
+  match,
+  deleted,
+  onSave,
+  onDelete,
+  onRestore,
+}: {
+  match: MatchDetail
+  /** The jokes deleted here since the lead was opened. */
+  deleted: DeletedTag[]
+  onSave: (jokeId: string, text: string) => Promise<boolean>
+  onDelete: (joke: DeletedTag) => Promise<boolean>
+  onRestore: (joke: DeletedTag) => Promise<boolean>
+}) {
+  if (!match.jokes.length && !deleted.length) return null
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
-      <p className="text-xs font-medium text-muted-foreground">Jokes you share</p>
-      {editing ? (
-        <TagForm label="The joke" text={editing.text} busy={busy === editing.id} onText={(text) => setEditing({ ...editing, text })} onSave={() => void save(editing.id, editing.text)} onStop={() => setEditing(null)} />
-      ) : null}
-      <ul className="flex flex-wrap gap-1.5">
-        {jokes
-          .filter((joke) => joke.id !== editing?.id)
-          .map((joke) => (
-            <Tag key={joke.id} text={joke.text} deleting={busy === joke.id} deleteLabel={`Delete "${joke.text}"`} onChange={() => setEditing({ ...joke })} onDelete={() => void save(joke.id, "")} />
-          ))}
-      </ul>
-    </div>
+    <TagList
+      title="Jokes you share"
+      label="The joke"
+      items={match.jokes.map((joke) => ({ ...joke, matchId: match.id }))}
+      deleted={deleted}
+      deleteLabel={(text) => `Delete "${text}"`}
+      onSave={async (matchId, joke, text, place) => joke !== null && (text.trim() ? onSave(joke.id, text) : onDelete({ matchId, id: joke.id, text: joke.text, place }))}
+      onDelete={onDelete}
+      onRestore={onRestore}
+    />
   )
 }
 
 /**
  * Went well, No spark and Didn't happen (part 1 of "features/10"), with a box
  * for what to remember, which the AI gets in every draft after it as something
- * said in person (part 53 of "features/12").
+ * said in person (part 53 of "features/12"). The box is on two tabs, and holds
+ * the same words on both until one of the three saves them.
  */
-export function OutcomeForm({ match, busy, onOutcome }: { match: MatchDetail; busy: string | null; onOutcome: (outcome: DateOutcome, note: string) => void }) {
+export function OutcomeForm({ match, busy, onOutcome }: { match: MatchDetail; busy: string | null; onOutcome: (outcome: DateOutcome, note: string) => Promise<boolean> }) {
   const noteId = React.useId()
-  const [note, setNote] = React.useState(match.dateNote)
+  const [note, setNote] = useKeptWords(`date-unsent-note:${match.id}`, match.dateNote)
   return (
     <div className="grid gap-3">
       <div className="grid gap-1.5">
@@ -349,7 +411,7 @@ export function OutcomeForm({ match, busy, onOutcome }: { match: MatchDetail; bu
       </div>
       <div className="flex flex-wrap gap-2">
         {DATE_OUTCOMES.map((outcome) => (
-          <Button key={outcome} type="button" variant="outline" size="sm" disabled={busy === `outcome:${outcome}`} onClick={() => onOutcome(outcome, note)}>
+          <Button key={outcome} type="button" variant="outline" size="sm" disabled={busy === `outcome:${outcome}`} onClick={() => void onOutcome(outcome, note).then((saved) => saved && setNote(null))}>
             {busy === `outcome:${outcome}` ? <Loader2Icon className="animate-spin" /> : null}
             {DATE_OUTCOME_WORDS[outcome]}
           </Button>
@@ -384,7 +446,7 @@ export function DateBriefCard({
   onPlan: () => void
   /** One of `photos`, the set it is opened from. */
   onOpenPhoto: (id: string, photos: string[]) => void
-  onOutcome: (outcome: DateOutcome, note: string) => void
+  onOutcome: (outcome: DateOutcome, note: string) => Promise<boolean>
   /** Write it again: the three lines, from the whole chat. */
   onWriteAgain: () => void
 }) {

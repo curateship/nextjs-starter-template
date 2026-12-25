@@ -23,3 +23,20 @@ export function minuteOfTimeBox(value: string): number | null {
   const minute = Number(match[1]) * 60 + Number(match[2])
   return Number(match[1]) < 24 && Number(match[2]) < 60 ? minute : null
 }
+
+const DAY_MS = 24 * 60 * 60_000
+
+/** When a channel was last read, and the read before that one; null for a read it has not had. */
+export type ChannelReads = { lastReadAt: string | null; readBeforeAt: string | null }
+
+/**
+ * Whether a video is new as of its channel's last read, for the New chip
+ * (Tyler, 25 Dec 2026: "for new videos within the last scrape (1 day ago if
+ * its on)"). With New videos every day on, it went up in the day before the
+ * last read, however long ago the read before that was. With it off, it went
+ * up since the read before the last one, so a channel read only once has none.
+ */
+export function newAtLastRead(postedAt: string, { lastReadAt, readBeforeAt }: ChannelReads, daily: boolean): boolean {
+  if (daily) return lastReadAt !== null && Date.parse(postedAt) > Date.parse(lastReadAt) - DAY_MS
+  return readBeforeAt !== null && Date.parse(postedAt) > Date.parse(readBeforeAt)
+}

@@ -2,6 +2,7 @@ import { LEAD_STATUS_WORDS, type LeadListItem, type LeadStatus } from "@/lib/dat
 import { cn } from "@/lib/utils"
 
 import { LEAD_DOT, LEAD_PILL, needsWords } from "./lead-status-style"
+import { dateDayWords } from "./words"
 
 /** A status as a small pill with its dot. */
 export function StatusPill({ status }: { status: LeadStatus }) {
@@ -11,6 +12,13 @@ export function StatusPill({ status }: { status: LeadStatus }) {
       {LEAD_STATUS_WORDS[status]}
     </span>
   )
+}
+
+/** The same words at the head of the grey line, while the list is too narrow for the Needs column. A date's own day has its place there already. */
+export function NeedsLine({ lead }: { lead: LeadListItem }) {
+  const words = needsWords(lead)?.words
+  if (!words || (lead.dateAt && words === dateDayWords(lead.dateAt))) return null
+  return <span className="@2xl/list:hidden">{words.endsWith("?") ? words : `${words},`} </span>
 }
 
 export function NeedsBadge({ lead }: { lead: LeadListItem }) {

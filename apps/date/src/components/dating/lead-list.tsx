@@ -62,12 +62,12 @@ import { cn } from "@/lib/utils"
 import { AppPicker } from "./apps"
 import { DatesMonth, DatesSplit } from "./dates-month"
 import { LeadAvatar } from "./lead-avatar"
-import { NeedsBadge, StatusPill } from "./lead-status"
+import { NeedsBadge, NeedsLine, StatusPill } from "./lead-status"
 import { appList, appNames } from "./phone-apps"
 import type { OpenPicture } from "./picture-dialog"
 import { StoppedLines } from "./stopped-lines"
 import { useFoldedHeadings } from "./use-folded-headings"
-import { dateDayWords, nameAndAge, whenWords } from "./words"
+import { comingWords, dateDayWords, nameAndAge, phoneReadWords, whenWords } from "./words"
 
 /** The member's own saved views on this site, one set for every app. A view keeps its app's tab. */
 function viewsHere(siteId: string): SavedViewsScreen {
@@ -131,6 +131,9 @@ function headingOf(lead: LeadListItem): LeadGroup {
  *   (task "features/12"), then Unmatch in red (part 9). Cards are never swiped
  *   together, because the app swipes only the card on the phone's screen.
  * - **The header's ⋮** has Add a lead, for somebody met outside the dating apps.
+ * - **The grey line** says when our last message has not gone, and why, and
+ *   that the phone is reading the chat again. On a list too narrow for Needs
+ *   it starts with what Needs says.
  * - **Search** looks in names, last lines and every message. A row found by a
  *   message shows the line with the words, and opens at it.
  * - A lead is read as the pointer heads for its row, so it opens at once
@@ -140,6 +143,8 @@ export function LeadList({
   data,
   leads,
   found,
+  searching,
+  dateSet,
   view,
   views,
   openId,
@@ -169,6 +174,10 @@ export function LeadList({
   leads: LeadListItem[]
   /** What the search found inside messages. */
   found: FoundInMessages
+  /** The server is still looking in the messages. */
+  searching: boolean
+  /** The date the member just set, which the month on Dates turns to. */
+  dateSet: Date | null
   view: LeadView
   views: SavedView[]
   openId: string | undefined
@@ -350,6 +359,12 @@ export function LeadList({
   }
   const rightClickLead = rightClick ? leads.find((lead) => lead.id === rightClick.id) : undefined
 
+  /** The phone reads this lead's chat again: from the row's right-click, the ⋮ or the AI. */
+  const readingWords = (lead: LeadListItem): string => {
+    const reading = data.reads.find((read) => read.matchId !== null && leadHalves(lead).some((half) => half.matchId === read.matchId))
+    return reading ? `${phoneReadWords(reading)}, ` : ""
+  }
+
   const row = (lead: LeadListItem) => (
     <CrmTableRow
       key={lead.id}
@@ -380,6 +395,8 @@ export function LeadList({
               ) : null}
             </span>
             <span className="line-clamp-1 min-w-0 break-all text-xs text-muted-foreground">
+              {readingWords(lead)}
+              <NeedsLine lead={lead} />
               {showApp ? <span className="@xl/list:hidden">{appNames(leadApps(lead))}, </span> : null}
               {lead.status === "date" && lead.dateAt ? (
                 // The day leads while the Needs column, which holds it, is hidden; it says "Date", so the status is left out.
@@ -549,7 +566,7 @@ export function LeadList({
       {/* The chat apps are no tab of their own, so one that stopped is said on every tab. */}
       <StoppedLines data={data} apps={[...appsHere, ...data.chatApps]} busy={busy} onResume={onResume} onOpenPicture={onOpenPicture} />
       {sending}
-      <DatesSplit month={view.tab === "dates" ? <DatesMonth leads={view.app ? data.leads.filter((lead) => lead.apps.includes(view.app as DatingApp)) : data.leads} onOpen={onOpen} /> : null}>
+      <DatesSplit month={view.tab === "dates" ? <DatesMonth leads={view.app ? data.leads.filter((lead) => lead.apps.includes(view.app as DatingApp)) : data.leads} turnTo={dateSet} onOpen={onOpen} /> : null}>
         <div
           className="flex h-full min-h-0 flex-1 flex-col"
           onPointerOver={(event) => prefetchFrom(event.target)}
@@ -572,7 +589,7 @@ export function LeadList({
                 : null
             }
             after={overFound && leads.length ? <OverFound count={overFound} onShow={showOver} /> : undefined}
-            empty={leads.length ? undefined : overFound ? <OverFound count={overFound} onShow={showOver} /> : <EmptyWords data={data} view={view} busy={busy} onView={onView} onPairPhone={onPairPhone} onAddSamples={onAddSamples} onAddApp={onAddApp} />}
+            empty={leads.length ? undefined : overFound ? <OverFound count={overFound} onShow={showOver} /> : <EmptyWords data={data} view={view} searching={searching} busy={busy} onView={onView} onPairPhone={onPairPhone} onAddSamples={onAddSamples} onAddApp={onAddApp} />}
           >
             {grouped
               ? groups.map((entry) => (
@@ -616,11 +633,18 @@ function OverFound({ count, onShow }: { count: number; onShow: () => void }) {
   )
 }
 
-/** What the grey line under a name says when no search found it by a message: the chat's last line, "You:" before one of ours, or what happened to the card. */
+/** Before a last line of ours: "You", or that it has not gone. */
+function whoWrote({ lastLineUnsent: unsent }: LeadListItem): string {
+  if (!unsent) return "You"
+  if (unsent.why === "failed") return "Not sent"
+  return unsent.at ? `Sends ${comingWords(unsent.at)}` : "Not sent yet"
+}
+
+/** What the grey line under a name says when no search found it by a message: the chat's last line, with "You:" or why it has not gone before one of ours, or what happened to the card. */
 export function secondLine(lead: LeadListItem): string {
-  const lastLine = lead.lastLine && lead.lastLineOurs ? `You: ${lead.lastLine}` : lead.lastLine
-  // The date's day and time are in Needs, or lead this line while Needs is hidden, so the line holds the place.
-  if (lead.status === "date") return lead.datePlace || lastLine || "Said yes to a date"
+  const lastLine = lead.lastLine && lead.lastLineOurs ? `${whoWrote(lead)}: ${lead.lastLine}` : lead.lastLine
+  // The date's day and time are in Needs, or lead this line while Needs is hidden, so the line holds the place, unless a message to them has not gone.
+  if (lead.status === "date") return (lead.lastLineUnsent ? lastLine : lead.datePlace) || lastLine || "Said yes to a date"
   if (lead.matchId) return lastLine || (lead.source === "weekly" ? "Weekly surprise match" : "No messages yet")
   if (lead.waiting === "decide") return "Met on another app"
   if (lead.waiting === "second-look") return "Passed by the AI, just under your line"
@@ -635,6 +659,7 @@ const READY_APPS = DATING_APPS.filter((app) => DATING_APP_WORDS[app].ready)
 function EmptyWords({
   data,
   view,
+  searching,
   busy,
   onView,
   onPairPhone,
@@ -643,6 +668,7 @@ function EmptyWords({
 }: {
   data: DatingDashboard
   view: LeadView
+  searching: boolean
   busy: string | null
   onView: (patch: Record<string, unknown>) => void
   onPairPhone: () => void
@@ -673,6 +699,14 @@ function EmptyWords({
             Add sample data
           </Button>
         </span>
+      </span>
+    )
+  }
+  // Names are searched here and messages on the server, so no answer yet is not a no.
+  if (searching) {
+    return (
+      <span className="inline-flex items-center gap-2" aria-live="polite">
+        <Loader2Icon className="size-4 animate-spin" /> Looking in messages
       </span>
     )
   }

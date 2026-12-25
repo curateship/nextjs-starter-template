@@ -113,6 +113,11 @@ export function comingWords(value: Moment, now: Date = new Date()): string {
   return `on ${at.toLocaleDateString("en-GB", { weekday: "short" })} ${dayWords(at, now)} at ${formatClockTime(at)}`
 }
 
+/** Where a read the member asked for stands: another walk may have the phone first. */
+export function phoneReadWords({ running }: { running: boolean }): string {
+  return running ? "On the phone now" : "Waiting for the phone"
+}
+
 /** What a stopped app waits for, and what Resume does about it. */
 export function resumeWords(app: AnyApp, stopped: NonNullable<DatingDashboard["apps"][number]["stopped"]>): string {
   const onApp = appName(app)

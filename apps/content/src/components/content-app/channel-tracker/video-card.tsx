@@ -20,6 +20,7 @@ export function VideoCard({
   upright = false,
   open,
   pinned = false,
+  isNew = false,
   onOpen,
   onWatch,
   onRightClick,
@@ -31,6 +32,8 @@ export function VideoCard({
   /** It is the one on the right. */
   open: boolean
   pinned?: boolean
+  /** It wears the New chip beside its length (`newAtLastRead`). */
+  isNew?: boolean
   onOpen: () => void
   /** The play icon, which opens the video in a popup. */
   onWatch: () => void
@@ -61,9 +64,12 @@ export function VideoCard({
           {/* The length on the picture's corner, as YouTube draws it (Tyler, 29 Nov 2026: "put the video time
               here just like yt"), the same badge as Research's grid (`video-grid.tsx`). A Short read without a
               key has no length yet, so none. */}
-          {video.durationSeconds > 0 ? (
-            <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-[11px] text-white tabular-nums">{formatDuration(video.durationSeconds)}</span>
-          ) : null}
+          <span className="absolute right-1 bottom-1 flex items-center gap-1">
+            {isNew ? <NewChip /> : null}
+            {video.durationSeconds > 0 ? (
+              <span className="rounded bg-black/75 px-1 text-[11px] text-white tabular-nums">{formatDuration(video.durationSeconds)}</span>
+            ) : null}
+          </span>
         </span>
         <span className="flex min-w-0 items-start gap-1">
           {pinned ? <PinnedMark className="mt-0.5" /> : null}
@@ -74,6 +80,11 @@ export function VideoCard({
       <WatchButton title={video.title} onWatch={onWatch} />
     </div>
   )
+}
+
+/** The green chip on a video new as of its channel's last read (Tyler, 25 Dec 2026: "Add a green label chip here"), the length badge's size. */
+export function NewChip() {
+  return <span className="shrink-0 rounded bg-emerald-700 px-1 text-[11px] text-white">New</span>
 }
 
 /** The small picture before a video's title in the tracker's tables. */

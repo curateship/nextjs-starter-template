@@ -10,7 +10,7 @@ import { drawnChat, drawnLead, drawnMatch, drawnMessage, drawnReplyActions, draw
 import { laterPicks } from "@/components/dating/later-menu"
 import { LeadChat } from "@/components/dating/lead-chat"
 import type { LeadActions } from "@/components/dating/lead-panel"
-import { MoveDialog, type ChatAppRow } from "@/components/dating/move-dialog"
+import { MoveDialog, type ChatAppRow, type MovingLead } from "@/components/dating/move-dialog"
 import { slowerWords } from "@/components/dating/phone-apps"
 import { ReplyBox } from "@/components/dating/reply-box"
 import { SendingLine } from "@/components/dating/sending-line"
@@ -164,7 +164,7 @@ describe("when the draft goes", () => {
 })
 
 describe("a chat in a chat app", () => {
-  const actions = () => ({ answerStranger: vi.fn(), notALead: vi.fn(), moveTo: vi.fn(), stayHere: vi.fn(), backOnDatingApp: vi.fn(), sendNow: vi.fn(), undoSend: vi.fn(), startNow: vi.fn(), openPicture: vi.fn(), outcome: vi.fn() })
+  const actions = () => ({ answerStranger: vi.fn(), notALead: vi.fn(async () => true), moveTo: vi.fn(), stayHere: vi.fn(), backOnDatingApp: vi.fn(), sendNow: vi.fn(), undoSend: vi.fn(), startNow: vi.fn(), openPicture: vi.fn(), outcome: vi.fn(async () => true), itsThem: vi.fn(), block: vi.fn(async () => true) })
   const chat = (match: MatchDetail, on = actions(), over: Partial<React.ComponentProps<typeof LeadChat>> = {}) => (
     <LeadChat match={match} chat={match.chats[0]} strangers={[]} others={[]} busy={null} actions={on as unknown as LeadActions & React.ComponentProps<typeof LeadChat>["actions"]} onPutBack={vi.fn()} {...over} />
   )
@@ -205,14 +205,23 @@ describe("a chat in a chat app", () => {
     expect(host.querySelector("input")).toBeNull()
     await click("Yes, it's Vera")
     expect(on.answerStranger).toHaveBeenLastCalledWith("s1", "m1", "")
+    // It deletes their words for good, so it asks first, and Cancel leaves the question (features/13, part 1).
     await click("Not a lead")
+    expect(on.notALead).not.toHaveBeenCalled()
+    expect(document.querySelector("[role=dialog]")?.textContent).toContain("never asks about them again")
+    await click("Cancel")
+    expect(document.querySelector("[role=dialog]")).toBeNull()
+    expect(find("Yes, it's Vera")).toBeDefined()
+    await click("Not a lead")
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")].find((item) => item.textContent === "Not a lead")!.click())
     expect(on.notALead).toHaveBeenCalledWith("s1")
   })
 })
 
 describe("Move to", () => {
+  const moving = (match: MatchDetail): MovingLead => ({ matchId: match.id, name: match.theirName, read: { value: match } })
   const dialog = (apps: ChatAppRow[], over: Partial<React.ComponentProps<typeof MoveDialog>> = {}) => (
-    <MoveDialog match={drawnMatch({ reach: { whatsapp: "+14165550134" } })} apps={apps} busy={null} onClose={vi.fn()} onMove={vi.fn(async () => true)} onTest={vi.fn(async () => true)} onSetUp={vi.fn()} {...over} />
+    <MoveDialog lead={moving(drawnMatch({ reach: { whatsapp: "+14165550134" } }))} apps={apps} busy={null} onClose={vi.fn()} onMove={vi.fn(async () => true)} onTest={vi.fn(async () => true)} onSetUp={vi.fn()} {...over} />
   )
 
   it("moves them with the number Date has", async () => {
@@ -225,7 +234,7 @@ describe("Move to", () => {
 
   it("says what a corrected number takes with it, before the click", async () => {
     const move = vi.fn(async () => true)
-    await mount(dialog([whatsapp], { match: drawnMatch({ chats: both, reach: { whatsapp: drawnWhatsApp().address } }), onMove: move }))
+    await mount(dialog([whatsapp], { lead: moving(drawnMatch({ chats: both, reach: { whatsapp: drawnWhatsApp().address } })), onMove: move }))
     expect(text()).toContain("Their chat is on WhatsApp with this number.")
     const input = document.querySelector<HTMLInputElement>("input")!
     await act(async () => {

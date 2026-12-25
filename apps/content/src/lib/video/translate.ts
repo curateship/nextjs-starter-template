@@ -104,7 +104,7 @@ export const TRANSLATE_PAST_THE_END_MESSAGE =
 
 export const TRANSLATE_TOO_MANY_LANGUAGES_MESSAGE = `Pick up to ${TRANSLATE_LANGUAGES_AT_ONCE} languages at once`
 
-export const TRANSLATE_TOO_MANY_LINES_MESSAGE = `This project has more than ${TRANSLATE_LINES_MAX.toLocaleString("en-US")} caption lines, which is as many as one translation takes`
+export const TRANSLATE_TOO_MANY_LINES_MESSAGE = `This video has more than ${TRANSLATE_LINES_MAX.toLocaleString("en-US")} caption lines, which is as many as one translation takes`
 
 /** These reach the screen as they are. */
 export const SAFE_TRANSLATE_ERRORS = new Set([

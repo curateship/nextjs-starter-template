@@ -1,6 +1,6 @@
 # Date's docs
 
-What Date does and why, one file per part. Tyler's decisions of 17 Oct 2026 are in `../tasks/tinder/01-ai-tinder.md`, of 18 Oct 2026 in `../tasks/features/01-chats-and-replies.md`, `../tasks/features/02-swiping-and-scoring.md` and `../tasks/features/03-your-profile.md`, of 22 Oct 2026 in `../tasks/facebook/01-facebook-dating.md`, of 23 Dec 2026 in `../tasks/features/09-one-dashboard-for-all-apps.md`, and of 24 Dec 2026 in `../tasks/features/10-thirty-four-new-features.md`, and in `../tasks/Misc/misc.md` and `../tasks/features/12-chats-outside-the-dating-app.md`. They outrank the code.
+What Date does and why, one file per part. Tyler's decisions of 17 Oct 2026 are in `../tasks/tinder/01-ai-tinder.md`, of 18 Oct 2026 in `../tasks/features/01-chats-and-replies.md`, `../tasks/features/02-swiping-and-scoring.md` and `../tasks/features/03-your-profile.md`, of 22 Oct 2026 in `../tasks/facebook/01-facebook-dating.md`, of 23 Dec 2026 in `../tasks/features/09-one-dashboard-for-all-apps.md`, of 24 Dec 2026 in `../tasks/features/10-thirty-four-new-features.md`, and in `../tasks/Misc/misc.md` and `../tasks/features/12-chats-outside-the-dating-app.md`, and of 25 Dec 2026 in `../tasks/features/13-twenty-six-polish-fixes.md`. They outrank the code.
 
 - [phone/phone-link.md](phone/phone-link.md): the Date phone app, pairing, the signed messages and the plain actions a phone runs.
 - [phone/screen-window.md](phone/screen-window.md): the phone's live screen on the dashboard, and taps from it.

@@ -41,7 +41,7 @@ From the task `../tasks/features/03-your-profile.md`, 18 Oct 2026. They outrank 
 
 ## The first-photo test
 
-- **Test my first photo** starts it. It needs at least 3 photos, and only one test runs at a time. While it runs, Apply and Undo on the photo order are refused.
+- **Test my first photo** starts it, after a window that says it runs three weeks, that your photos change places, and that Undo for a photo order you applied goes, when there is one. It needs at least 3 photos, and only one test runs at a time. While it runs, Apply and Undo on the photo order are refused.
 - **Each week starts once Tinder shows that photo first.** The worker's pass asks the phone to put it first, reads it back, and the week's seven days start then (`photoTestStep`).
 - **A week counts the likes the member or the AI gave, and the matches made,** between its start and its end. Samples never count. The week running now shows its numbers so far.
 - **The card says how many likes each week had**, such as "30 matches per 100 likes (3 matches from 10 likes)". A slow week, such as a holiday, shows as few likes.

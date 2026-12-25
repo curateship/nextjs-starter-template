@@ -618,12 +618,18 @@ export function newBellSoundClip(id: string, stickerId: string): ProjectTimeline
 
 // --- A new sticker -----------------------------------------------------------
 
+function startingPlatform(kind: SocialKind, frame: Frame): SocialPlatform | undefined {
+  if (kind === "subscribe" && frame.width > frame.height) return "youtube"
+  return kind === "comment" || kind === "subscribe" ? "tiktok" : undefined
+}
+
 /**
  * A new sticker's fields: its words, look, a comment's name and picture, and a
  * box the shape of the sticker, 80% of the frame's shorter side at most (45%
  * for the Subscribe button), centred across.
  * Not in the middle, where the paused preview's Play button would take the
- * press meant for it.
+ * press meant for it. A Subscribe button starts as YouTube's on a video wider
+ * than it is tall, and as TikTok's on any other.
  */
 export function newSocialSticker(
   kind: SocialKind,
@@ -635,7 +641,7 @@ export function newSocialSticker(
     text: kind === "subscribe" ? undefined : defaultSocialText(kind),
     socialName: kind !== "comment" ? undefined : firstCharacters(profile.name, SOCIAL_NAME_MAX),
     pictureUrl: kind !== "comment" ? undefined : (profile.pictureUrl ?? undefined),
-    socialPlatform: kind === "comment" || kind === "subscribe" ? ("tiktok" as const) : undefined,
+    socialPlatform: startingPlatform(kind, frame),
     animation: "pop" as const,
   }
   const size = socialNaturalSize({ id: "new", kind: "shape", durationMs: 1, ...fields })
