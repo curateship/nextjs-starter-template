@@ -88,10 +88,10 @@ export async function changedDrafts(member: DatingMember, db: CustomShellDb): Pr
     .slice(0, CHANGED_DRAFTS)
 }
 
-/** The × on a learned message: the AI never learns from it again, and the next one takes its place. */
-export async function dropLearnedMessage(member: DatingMember, messageId: string, db: CustomShellDb = defaultDb): Promise<void> {
+/** The × on a learned message: the AI stops learning from it, and the next one takes its place. Undo puts it back. */
+export async function dropLearnedMessage(member: DatingMember, messageId: string, dropped: boolean, db: CustomShellDb = defaultDb): Promise<void> {
   const [message] = await db.select({ matchId: dateMessages.matchId }).from(dateMessages).where(eq(dateMessages.id, messageId)).limit(1)
   if (!message) throw new Error("That message is gone.")
   await ownMatch(member, message.matchId, db)
-  await db.update(dateMessages).set({ voiceDropped: true }).where(eq(dateMessages.id, messageId))
+  await db.update(dateMessages).set({ voiceDropped: dropped }).where(eq(dateMessages.id, messageId))
 }

@@ -6,16 +6,19 @@ import { Calendar } from "@/components/ui/calendar"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import type { DeadMatch } from "@/lib/api/dating/chats"
 import { draftsToSend, type LeadListItem, type TickedDraft } from "@/lib/dating/leads"
 import { appName, type PauseOf } from "@/lib/dating/options"
 import { dayWords } from "@/lib/dating/phone-clock"
 
 import { keepFocusOnWhatOpened } from "./keep-focus"
+import { dayWords as shortDay } from "./words"
 
 /**
  * The small windows task "features/10" added to the Dating dashboard: until
  * when a pause lasts (part 23), swiping with an empty About me (part 17), and
- * the drafts Send drafts would send (part 12).
+ * the drafts Send drafts would send (part 12). Unmatch dead chats came with
+ * "features/13".
  */
 
 /** The day clicked on the calendar, as "2099-01-05". */
@@ -144,8 +147,75 @@ export function SendDraftsDialog({
         <ul className="grid gap-3 pr-3 text-sm">
           {drafts.map((draft) => (
             <li key={draft.matchId} className="grid gap-0.5">
-              <span className="font-medium">{draft.name}</span>
+              <span className="font-medium">
+                {draft.name} on {appName(draft.app)}
+              </span>
               <span className="leading-relaxed whitespace-pre-line text-muted-foreground">{draft.text}</span>
+            </li>
+          ))}
+        </ul>
+      </ScrollArea>
+    </ConfirmDialog>
+  )
+}
+
+/**
+ * Unmatch dead chats, from the ticked rows: only the ones the server counts as
+ * dead, each with the day of its last message (part 22 of "features/13"). With
+ * none it says so, and there is nothing to unmatch.
+ */
+export function DeadChatsDialog({
+  chats,
+  busy,
+  onClose,
+  onUnmatch,
+}: {
+  /** The dead ones among the ticked, and how many of the ticked are not. */
+  chats: { dead: DeadMatch[]; alive: number } | null
+  busy: boolean
+  onClose: () => void
+  onUnmatch: (matchIds: string[]) => void
+}) {
+  if (!chats) return null
+  const { dead, alive } = chats
+  if (!dead.length) {
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent variant="admin">
+          <DialogHeader>
+            <DialogTitle>No dead chats</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            <DialogDescription>
+              {alive === 1 ? "This chat is not dead" : `None of these ${alive} chats is dead`}. A chat is dead after 30 days with no message either way. One that is over, dated or in another app, and a sample, is never counted.
+            </DialogDescription>
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" onClick={onClose}>
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+  const one = dead.length === 1
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={one ? "Unmatch this dead chat?" : `Unmatch these ${dead.length} dead chats?`}
+      description={`No message either way in 30 days. The phone unmatches ${one ? "it" : "each one"} through its app's own menu${one ? "" : ", one at a time"}. An unmatch cannot be undone.${alive ? ` The other ${alive === 1 ? "chat" : `${alive} chats`} you ticked ${alive === 1 ? "is" : "are"} not dead, and ${alive === 1 ? "stays" : "stay"}.` : ""}`}
+      confirmLabel={one ? "Unmatch dead chat" : "Unmatch dead chats"}
+      loading={busy}
+      onConfirm={() => onUnmatch(dead.map((chat) => chat.id))}
+    >
+      <ScrollArea viewportClassName="max-h-60">
+        <ul className="grid gap-1 pr-3 text-sm">
+          {dead.map((chat) => (
+            <li key={chat.id} className="flex min-w-0 items-baseline gap-3">
+              <span className="min-w-0 flex-1 truncate font-medium">{chat.theirName}</span>
+              <span className="shrink-0 text-muted-foreground">{chat.noMessages ? `Matched ${shortDay(chat.lastAt)}, no messages` : `Last message ${shortDay(chat.lastAt)}`}</span>
             </li>
           ))}
         </ul>

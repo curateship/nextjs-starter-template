@@ -162,6 +162,7 @@ export function drawnLead(over: Partial<LeadListItem> = {}): LeadListItem {
     waiting: null,
     lastLine: "",
     lastLineOurs: false,
+    lastLineUnsent: null,
     movedToText: false,
     changedAt: AT,
     unreadCount: 0,
@@ -177,6 +178,7 @@ export function drawnLead(over: Partial<LeadListItem> = {}): LeadListItem {
     canPutOff: true,
     secondLook: false,
     draft: "",
+    draftApp: null,
     ...over,
   }
 }
@@ -193,6 +195,7 @@ export function drawnReplyActions(over: Partial<ReplyActions> = {}): ReplyAction
     tidy: vi.fn(async () => null),
     setAiDrafts: vi.fn(),
     saveNote: vi.fn(async () => true),
+    moveTo: vi.fn(),
     openRules: vi.fn(),
     ...over,
   }

@@ -8,7 +8,8 @@ import { Textarea } from "@/components/ui/textarea"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
 import { appName, isChatApp, MATCH_FLAG_WORDS, type ChatApp } from "@/lib/dating/options"
 
-import { BlockDialog } from "./lead-menu"
+import { BlockDialog } from "./block-dialog"
+import { useKeptWords } from "./use-kept-words"
 import { whenWords } from "./words"
 
 export type NoDraftActions = {
@@ -32,7 +33,8 @@ export function hasNoDraftReason(match: MatchDetail): boolean {
  * reply box, and the AI analysis tab, so the two always say the same.
  */
 export function NoDraftReason({ match, busy, actions }: { match: MatchDetail; busy: string | null; actions: NoDraftActions }) {
-  const [answer, setAnswer] = React.useState("")
+  // The question is on two tabs, with the same words in both boxes. Another question starts empty.
+  const [answer, setAnswer] = useKeptWords(`date-unsent-answer:${match.id}:${match.askQuestion}`, "")
   const [reporting, setReporting] = React.useState(false)
   const [blocking, setBlocking] = React.useState<ChatApp | null>(null)
   const answerId = React.useId()
@@ -46,7 +48,7 @@ export function NoDraftReason({ match, busy, actions }: { match: MatchDetail; bu
           className="grid gap-2"
           onSubmit={(event) => {
             event.preventDefault()
-            void actions.answer(answer).then((ok) => ok && setAnswer(""))
+            void actions.answer(answer).then((ok) => ok && setAnswer(null))
           }}
         >
           <Label htmlFor={answerId}>{match.askQuestion || "The AI needs a fact about you."}</Label>

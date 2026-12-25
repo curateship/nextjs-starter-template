@@ -2,6 +2,7 @@ import * as React from "react"
 import { ChevronDownIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -30,7 +31,8 @@ export type QuestionActions = {
   /** Yes, let's meet: they asked the member out, and this is the yes. */
   yesLetsMeet: () => void
   answerStranger: (strangerId: string, matchId: string, address: string) => void
-  notALead: (strangerId: string) => void
+  /** Resolves true once their words are deleted. */
+  notALead: (strangerId: string) => Promise<boolean>
 }
 
 /**
@@ -122,6 +124,7 @@ function StrangerQuestion({ stranger, match, others, busy, actions }: { stranger
   const { app } = stranger
   const shown = shownAddress(app, stranger.sender)
   const [typed, setTyped] = React.useState(match.reach[app] ?? "")
+  const [dropping, setDropping] = React.useState(false)
   const from = stranger.couldBe.find((lead) => lead.matchId === match.id)?.from
   const likely = stranger.couldBe.filter((lead) => lead.matchId !== match.id)
   const rest = [...likely, ...others.filter((lead) => lead.matchId !== match.id && !likely.some((each) => each.matchId === lead.matchId))]
@@ -160,8 +163,17 @@ function StrangerQuestion({ stranger, match, others, busy, actions }: { stranger
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
-        <NoticeButtons actions={[{ label: "Not a lead", busy: busy === `no-lead:${stranger.id}`, onClick: () => actions.notALead(stranger.id) }]} />
+        <NoticeButtons actions={[{ label: "Not a lead", onClick: () => setDropping(true) }]} />
       </div>
+      <ConfirmDialog
+        open={dropping}
+        onOpenChange={setDropping}
+        title="Not a lead?"
+        description={`Date deletes what ${stranger.sender} wrote for good, and never asks about them again. The chat on the phone stays.`}
+        confirmLabel="Not a lead"
+        loading={busy === `no-lead:${stranger.id}`}
+        onConfirm={() => void actions.notALead(stranger.id).then((ok) => ok && setDropping(false))}
+      />
     </Question>
   )
 }

@@ -48,13 +48,27 @@ describe("who and where a lead is", () => {
   })
 
   it("part 16, warns about a number from elsewhere and another name, and about nothing it can't tell", () => {
-    const chat = { app: "whatsapp" as const, address: "+2348012345678", shownName: "" }
+    const chat = { app: "whatsapp" as const, address: "+2348012345678", shownName: "", shownPhotoId: null, shownPhotoSame: null, itsThem: null }
     expect(moveWarnings({ theirName: "Noor", livesIn: "Toronto" }, [chat])).toEqual([expect.stringContaining("Nigeria")])
     expect(moveWarnings({ theirName: "Noor", livesIn: "" }, [chat])).toEqual([])
     const here = { ...chat, address: "+14165550134" }
     expect(moveWarnings({ theirName: "Noor", livesIn: "Toronto" }, [{ ...here, shownName: "Noor K" }])).toEqual([])
     expect(moveWarnings({ theirName: "Noor", livesIn: "Toronto" }, [{ ...here, shownName: "🌸" }])).toEqual([])
     expect(moveWarnings({ theirName: "Noor", livesIn: "Toronto" }, [{ ...here, shownName: "Bob" }])).toEqual([expect.stringContaining("Bob")])
+  })
+
+  it("stops asking once they said It's them, until the number, the name or the photo there is another (features/13, part 6)", () => {
+    const lead = { theirName: "Noor", livesIn: "Toronto" }
+    const seen = { address: "+2348012345678", shownName: "Bob", shownPhotoId: "p1" }
+    const chat = { app: "whatsapp" as const, ...seen, shownPhotoSame: false, itsThem: seen }
+    expect(moveWarnings(lead, [{ ...chat, itsThem: null }])).toHaveLength(2)
+    expect(moveWarnings(lead, [chat])).toEqual([])
+    expect(moveWarnings(lead, [{ ...chat, address: "+447911123456" }])).toHaveLength(2)
+    expect(moveWarnings(lead, [{ ...chat, shownName: "Carl" }])).toHaveLength(2)
+    expect(moveWarnings(lead, [{ ...chat, shownPhotoId: "p2" }])).toHaveLength(2)
+    // What the phone reads after the answer is no news when it is their own name, or a picture on their card.
+    expect(moveWarnings(lead, [{ ...chat, shownName: "Noor K" }])).toEqual([])
+    expect(moveWarnings(lead, [{ ...chat, shownPhotoId: "p2", shownPhotoSame: true }])).toEqual([])
   })
 
   it("writes a number whole before it goes in a link, and never guesses a country", () => {

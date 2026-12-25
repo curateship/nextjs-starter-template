@@ -18,6 +18,10 @@ import { dateTimeWords, passedDateWords, planDateWords } from "./words"
 export type DatePlanTarget = {
   matchId: string
   theirName: string
+  /** The line they said yes with, or empty. */
+  saidYes: string
+  /** What they wrote when they want another day than the one set, or empty. */
+  otherDay: string
   dateAt: Date | null
   datePlace: string
   /** The map link typed for the place. Empty, Date makes one from the place. */
@@ -38,7 +42,8 @@ function timeOf(at: Date | null): string {
 
 /**
  * The date's day, time and place, typed by the member. The AI never sets
- * these (Tyler's rule, 17 Oct 2026: a firm time and place wait for him).
+ * these (Tyler's rule, 17 Oct 2026: a firm time and place wait for him), so
+ * the line they said yes with stands at the top to read the evening off.
  * The usual places typed under You are picks under Place. The map link
  * shows under it, to open and check first: the draft that confirms the date
  * in a chat app ends with it (part 51 of "features/12"). Saving also writes
@@ -128,6 +133,12 @@ function PlanWindow({
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="grid gap-6">
+              {/* Their own words, to read the evening off. Nothing is filled in from them. */}
+              {target.saidYes || target.otherDay ? (
+                <p className="text-sm leading-relaxed wrap-anywhere">
+                  {target.theirName} {target.otherDay ? "wants another day" : "said yes"}: &ldquo;{target.otherDay || target.saidYes}&rdquo;
+                </p>
+              ) : null}
               <Card size="sm">
                 <CardHeader>
                   <CardTitle>When and where</CardTitle>

@@ -1,13 +1,15 @@
 import * as React from "react"
-import { ImageIcon, Loader2Icon, MessageCircleQuestionIcon, Undo2Icon } from "lucide-react"
+import { CopyIcon, ImageIcon, Loader2Icon, MessageCircleQuestionIcon, Undo2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import type { MatchDetail } from "@/lib/api/dating/dashboard"
-import { appName, HEART, MESSAGE_STATUS_WORDS, REACTION_ON_ITS_WAY, UNDO_SECONDS, type AnyApp } from "@/lib/dating/options"
+import { goesNow } from "@/lib/dating/chat-words"
+import { appName, HEART, MESSAGE_STATUS_WORDS, REACTION_ON_ITS_WAY, type AnyApp } from "@/lib/dating/options"
 import { formatClockTime } from "@/lib/format/format-time"
 import { focusRing } from "@/lib/layout/focus-ring"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 import { DatingPicture } from "./picture"
@@ -17,7 +19,7 @@ import { comingWords } from "./words"
 export type Message = MatchDetail["messages"][number]
 
 export type MessageActions = {
-  /** Undo in the ten seconds, or Cancel on one that waits for its time: its words go back in the box. */
+  /** Undo in the ten seconds, or Cancel on one that waits for its time: its words and photo go back in the box. */
   undoSend: (batchId: string) => void
   /** Send now, and Send it anyway. */
   sendNow: (batchId: string) => void
@@ -27,18 +29,13 @@ export type MessageActions = {
   meaning: (messageId: string) => void
 }
 
-/** Whether a message goes in ten seconds, and not at a time the member picked. */
-function goesNow(message: Message): boolean {
-  return message.sendAt !== null && new Date(message.sendAt).getTime() - new Date(message.createdAt).getTime() <= UNDO_SECONDS * 1_000
-}
-
 /**
  * One message of the chat, as Tyler's mock of 20 Oct 2026 draws it: theirs on
  * the left with the time under it, ours on the right with "You" or "AI" and
  * the time. Task "features/12" adds its English, a photo, our heart, "Seen",
  * and one that waits: "Sending in 10" with Undo, or its time with Send now and
- * Cancel. A click on a message of theirs offers What did they mean?, and on
- * one of ours Take it back, where the app can.
+ * Cancel. A click on a message offers Copy, with What did they mean? on one of
+ * theirs, and Take it back on one of ours where the app can.
  */
 export function MessageBubble({
   message,
@@ -67,14 +64,16 @@ export function MessageBubble({
   marked?: boolean
   actions: MessageActions
   onOpenPhoto: (photoId: string) => void
-  onPutBack: (words: string) => void
+  /** Puts one that did not go back in the reply box. */
+  onPutBack: () => void
 }) {
   const [confirming, setConfirming] = React.useState(false)
   const ours = message.direction === "out"
   const later = message.status === "later"
   // Nothing about a sample is asked of the AI or the phone.
-  const asks = !ours && message.kind === "text" && !message.meaning && !sample
-  const menu = asks || (message.canTakeBack && !sample)
+  const copies = message.kind === "text"
+  const asks = !ours && copies && !message.meaning && !sample
+  const takesBack = message.canTakeBack && !sample
   const look = cn(
     "max-w-full rounded-xl px-3 py-2 text-left text-sm leading-relaxed wrap-anywhere whitespace-pre-line",
     ours ? "bg-foreground text-background" : "bg-muted",
@@ -105,7 +104,7 @@ export function MessageBubble({
           >
             <DatingPicture pictureId={photoId} alt="" className="h-48 w-36" />
           </button>
-        ) : menu ? (
+        ) : copies || takesBack ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" className={cn(look, focusRing, "cursor-pointer select-text")}>
@@ -113,15 +112,21 @@ export function MessageBubble({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align={ours ? "end" : "start"} collisionPadding={16} className="min-w-52">
+              {copies ? (
+                <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(message.text).catch(() => showErrorToast("That message could not be copied. Try again."))}>
+                  <CopyIcon /> Copy
+                </DropdownMenuItem>
+              ) : null}
               {asks ? (
                 <DropdownMenuItem disabled={busy === `meaning:${message.id}`} onSelect={() => actions.meaning(message.id)}>
                   <MessageCircleQuestionIcon /> What did they mean?
                 </DropdownMenuItem>
-              ) : (
+              ) : null}
+              {takesBack ? (
                 <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
                   <Undo2Icon /> Take it back
                 </DropdownMenuItem>
-              )}
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
@@ -164,8 +169,8 @@ export function MessageBubble({
         </p>
       ) : null}
       {/* Never on one that may have gone: sending it again would write to them twice. */}
-      {ours && message.status === "failed" && message.kind === "text" && canPutBack ? (
-        <Button type="button" variant="ghost" size="xs" onClick={() => onPutBack(message.text)}>
+      {ours && message.status === "failed" && (copies || photoId) && canPutBack ? (
+        <Button type="button" variant="ghost" size="xs" onClick={onPutBack}>
           <Undo2Icon /> Put it back in the box
         </Button>
       ) : null}

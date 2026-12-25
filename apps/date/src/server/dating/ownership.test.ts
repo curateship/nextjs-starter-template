@@ -162,6 +162,7 @@ const NAMED: Record<string, { call: () => Promise<unknown>; words: string }> = {
   undoSend: { call: () => dashboard.undoSend(ids.batch), words: "It is already on its way to the phone." },
   reactWithHeart: { call: () => dashboard.reactWithHeart(ids.match), words: "That match is gone." },
   saveMatchJoke: { call: () => chats.saveMatchJoke(ids.match, "j1", ""), words: "That match is gone." },
+  restoreMatchJoke: { call: () => chats.restoreMatchJoke(ids.match, "j1"), words: "That match is gone." },
   saveLeadZone: { call: () => chats.saveLeadZone(ids.match, "Asia/Saigon"), words: "That match is gone." },
   deletePhotoFromChat: { call: () => chats.deletePhotoFromChat(ids.match, ids.message), words: "That match is gone." },
   askWhatTheyMeant: { call: () => chats.askWhatTheyMeant(ids.match, ids.message), words: "That match is gone." },
@@ -174,6 +175,7 @@ const NAMED: Record<string, { call: () => Promise<unknown>; words: string }> = {
   blockLead: { call: () => moves.blockLead(ids.match, "whatsapp"), words: "That match is gone." },
   takeBackMessage: { call: () => moves.takeBackMessage(ids.match, ids.message), words: "That match is gone." },
   answerStranger: { call: () => moves.answerStranger(ids.stranger, ids.match), words: "That question is answered already." },
+  sayItsThem: { call: () => moves.sayItsThem(ids.match, [{ chatId: ids.chat, address: "+16475550111", shownName: "", shownPhotoId: null }]), words: "That match is gone." },
   strangerIsNoLead: { call: () => moves.strangerIsNoLead(ids.stranger), words: "That question is answered already." },
   forgetLead: { call: () => leads.forgetLead([{ cardId: ids.card, matchId: ids.match }]), words: "That match is gone." },
   markNotOver: { call: () => chats.markNotOver(ids.match), words: "That match is gone." },
@@ -182,6 +184,7 @@ const NAMED: Record<string, { call: () => Promise<unknown>; words: string }> = {
   saveDateOutcome: { call: () => chats.saveDateOutcome(ids.match, "well"), words: "That match is gone." },
   writeBriefAgain: { call: () => chats.writeBriefAgain(ids.match), words: "That match is gone." },
   dropLearned: { call: () => chats.dropLearned(ids.message), words: "That match is gone." },
+  learnFromAgain: { call: () => chats.learnFromAgain(ids.message), words: "That match is gone." },
   putOffLead: { call: () => leads.putOffLead([{ cardId: ids.card, matchId: ids.match }], true), words: "That card is gone." },
   setLeadStar: { call: () => leads.setLeadStar([{ cardId: ids.card, matchId: ids.match }], true), words: "That card is gone." },
   setWrongCall: { call: () => leads.setWrongCall(ids.card, true), words: "That card is gone." },
@@ -225,7 +228,7 @@ const THEIR_OWN = [
 ]
 
 /** What takes a list and skips what is not the member's, rather than refusing, or adds a new app of their own. */
-const CHECKED_BELOW = ["setUpChatAppNow", "testChatAppNow", "addLeadByHand", "searchEveryMessage", "clearDeadMatchesNow", "addDatingApp", "markDatingMatchSeen", "sendDraftsNow"]
+const CHECKED_BELOW = ["setUpChatAppNow", "testChatAppNow", "addLeadByHand", "searchEveryMessage", "clearDeadMatchesNow", "loadDeadMatches", "addDatingApp", "markDatingMatchSeen", "sendDraftsNow"]
 
 describe("whose it is", () => {
   it("has every server function of the dashboard on one of these lists", () => {
@@ -274,6 +277,7 @@ describe("whose it is", () => {
     for (const { as } of others) {
       Object.assign(here, as)
       expect((await chats.clearDeadMatchesNow([ids.match])).queued).toEqual([])
+      expect(await chats.loadDeadMatches([ids.match])).toEqual([])
       expect(await leads.sendDraftsNow([{ matchId: ids.match, text: "Hi" }])).toMatchObject({ sent: [] })
       await dashboard.markDatingMatchSeen(ids.match, null)
       await dashboard.markDatingMatchSeen(ids.match, ids.chat)

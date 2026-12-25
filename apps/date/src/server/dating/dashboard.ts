@@ -2,7 +2,8 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "dr
 
 import { chatTrend, TREND_NEEDS_FROM_THEM, type TrendMessage, type TrendRead } from "@/lib/dating/chat-trend"
 import { capPace, type ChatEnds, type HourNumbers, type LikeLineHint, type MovedNumbers, type PassReasons } from "@/lib/dating/insights"
-import { buildLeads, type LeadListItem } from "@/lib/dating/leads"
+import { goesNow } from "@/lib/dating/chat-words"
+import { buildLeads, type LeadChat, type LeadListItem } from "@/lib/dating/leads"
 import { openerLean } from "@/lib/dating/opener-lean"
 import {
   CHAT_APPS,
@@ -75,6 +76,12 @@ export type WalkView = {
   matchId: string | null
 }
 
+/** What the member can ask the phone to read again: the card in front, an app's chat list, one chat, or their own profile. */
+const READS = ["read-card", "read-matches", "read-conversation", "read-own-profile"] as const satisfies readonly WalkKind[]
+
+/** One of those reads waiting its turn for the phone, or on it now. */
+export type PhoneRead = { kind: (typeof READS)[number]; app: AnyApp; running: boolean; /** The chat, for one chat's read. */ matchId: string | null }
+
 export type DayTally = { day: string; swipes: number; likes: number; matches: number; messages: number; datesProposed: number }
 
 /** How liked cards of one band of scores turned out: matches, matches that replied, and dates that went well. */
@@ -128,6 +135,8 @@ export type DatingDashboard = {
   apps: AppView[]
   /** The chat apps set up, in their own order: where a lead's chat can move to. */
   chatApps: ChatAppView[]
+  /** The reads on every app's phone that are not done, for the buttons that ask for one. */
+  reads: PhoneRead[]
   /** New numbers that wrote in a chat app and may be a lead, waiting for the member's answer. */
   strangers: StrangerView[]
   /** Pause everything is on, and the day it ends by itself, or "" for until Resume. */
@@ -264,6 +273,25 @@ async function joinedRows(pairs: ReadonlyArray<readonly [string, string]>, cards
   return { cards: [...cards, ...moreCards], chats: [...chats, ...joinedChats.filter((chat) => !haveChats.has(chat.id))] }
 }
 
+/** The reads not done yet, on every app of the member's. The same one asked for twice is there once, as running when either is. */
+async function phoneReads(accounts: Array<{ id: string; app: AnyApp }>, db: CustomShellDb): Promise<PhoneRead[]> {
+  if (!accounts.length) return []
+  const rows = await db
+    .select({ kind: dateWalks.kind, status: dateWalks.status, accountId: dateWalks.accountId, input: dateWalks.input })
+    .from(dateWalks)
+    .where(and(inArray(dateWalks.accountId, accounts.map((account) => account.id)), inArray(dateWalks.kind, [...READS]), inArray(dateWalks.status, ["waiting", "running"])))
+  const reads = new Map<string, PhoneRead>()
+  for (const row of rows) {
+    const kind = READS.find((read) => read === row.kind)
+    const app = accounts.find((account) => account.id === row.accountId)?.app
+    if (!kind || !app) continue
+    const matchId = typeof row.input.matchId === "string" ? row.input.matchId : null
+    const key = `${kind}:${app}:${matchId ?? ""}`
+    reads.set(key, { kind, app, running: row.status === "running" || reads.get(key)?.running === true, matchId })
+  }
+  return [...reads.values()]
+}
+
 /** The newest cards and chats that belong to a chat app itself, with no dating app here behind them. */
 async function rowsOfChatApps(accountIds: string[], db: CustomShellDb): Promise<{ cards: CardRow[]; chats: ChatRow[] }> {
   if (!accountIds.length) return { cards: [], chats: [] }
@@ -304,7 +332,7 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
   const facebook = accounts.find((account) => account.app === "facebook")
   const tinder = accounts.find((account) => account.app === "tinder")
 
-  const [perChat, answered, trends, drafts, openers, overruled, bandsByApp, chatEnds, passReasons, hours, tally, matchCost, compare, nearMisses, [own], strangers, afterMove] = await Promise.all([
+  const [perChat, answered, trends, drafts, openers, overruled, bandsByApp, chatEnds, passReasons, hours, tally, matchCost, compare, nearMisses, [own], strangers, afterMove, reads] = await Promise.all([
     newestPerChat(chats.map((chat) => chat.id), db),
     eveningsAnswered(chats.filter((chat) => chat.eveningsOfferedAt && !chat.dateAt && !chat.dateOutcome).map((chat) => chat.id), db),
     // A chat with fewer messages from them than a trend needs is too early to tell, so its messages are not read.
@@ -324,6 +352,7 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
     tinder ? db.select().from(dateOwnProfiles).where(eq(dateOwnProfiles.accountId, tinder.id)).limit(1) : Promise.resolve([]),
     strangerViews(member, chatAccounts, db, now),
     chatAccounts.length ? afterTheMove(member, db) : Promise.resolve([]),
+    phoneReads(everyAccount, db),
   ])
   // A near miss outside the newest cards read above is a lead all the same.
   const secondLook = new Set(nearMisses.map((card) => card.id))
@@ -342,6 +371,7 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
     siteId: member.workspaceId,
     apps: loaded.map((app) => app.view),
     chatApps,
+    reads,
     strangers,
     chatAppOrder: settings.chatAppOrder,
     moveAtScore: settings.moveAtScore,
@@ -385,13 +415,13 @@ export async function loadDashboard(member: DatingMember, db: CustomShellDb = de
         profileId: row.profileId,
         theirName: row.theirName,
         photoId: row.photoId,
-        lastLine: lastLines.get(row.id)?.text ?? row.lastPreview,
         // The chat list never says who wrote its line, so only a kept message can be the member's.
-        lastLineOurs: lastLines.get(row.id)?.direction === "out",
+        ...lastLineOf(lastLines.get(row.id), row.lastPreview, now),
         lastMessageAt: row.lastMessageAt,
         matchedAt: row.matchedAt,
         ...(facts.get(row.id) as LeadChatFacts),
         draft: row.draft,
+        draftChatId: row.draftChatId,
         flagged: row.flaggedReason,
         messagesFromThem: row.messagesFromThem,
         messagesFromUs: row.messagesFromUs,
@@ -743,6 +773,27 @@ export async function loadProfileDetail(member: DatingMember, profileId: string,
   }
 }
 
+type NewestMessage = Awaited<ReturnType<typeof newestPerChat>>[number]
+
+/**
+ * A lead's last line, whose it is, and why it has not gone when it is ours
+ * and still waits or failed (part 11 of "features/13"). One in the ten
+ * seconds after Send is going, so it says nothing.
+ */
+function lastLineOf(message: NewestMessage | undefined, preview: string, now: Date): Pick<LeadChat, "lastLine" | "lastLineOurs" | "lastLineUnsent"> {
+  if (!message) return { lastLine: preview, lastLineOurs: false, lastLineUnsent: null }
+  const { status, sendAt } = message
+  // Held for the member, or its time came and the phone could not take it.
+  const stuck = message.heldAt !== null || (message.error !== "" && sendAt !== null && sendAt <= now)
+  const waits = status === "later" && (stuck || !goesNow(message))
+  const unsent = status === "failed" || waits
+  return {
+    lastLine: unsent && message.kind === "photo" ? "A photo" : message.text,
+    lastLineOurs: message.direction === "out",
+    lastLineUnsent: unsent ? { why: waits ? "waiting" : "failed", at: waits && !stuck ? sendAt : null } : null,
+  }
+}
+
 /** The newest message in every chat of each of these leads, one query for all of them. */
 export async function newestPerChat(matchIds: string[], db: CustomShellDb = defaultDb) {
   if (!matchIds.length) return []
@@ -753,7 +804,11 @@ export async function newestPerChat(matchIds: string[], db: CustomShellDb = defa
       id: dateMessages.id,
       direction: dateMessages.direction,
       status: dateMessages.status,
+      kind: dateMessages.kind,
       text: dateMessages.text,
+      error: dateMessages.error,
+      sendAt: dateMessages.sendAt,
+      heldAt: dateMessages.heldAt,
       position: dateMessages.position,
       sentAt: dateMessages.sentAt,
       createdAt: dateMessages.createdAt,

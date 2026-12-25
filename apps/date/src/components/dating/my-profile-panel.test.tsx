@@ -55,10 +55,12 @@ let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
 const applied: unknown[] = []
 const opened: OpenPicture[] = []
+const startTest = vi.fn(async () => true)
 
 beforeEach(() => {
   applied.length = 0
   opened.length = 0
+  startTest.mockClear()
   // The photos are fetched by address; the test has none to give.
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })))
 })
@@ -69,7 +71,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function mount(value: Own) {
+async function mount(value: Own, reading?: DatingDashboard["reads"][number]) {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
@@ -78,12 +80,13 @@ async function mount(value: Own) {
       <TooltipProvider>
         <MyProfilePanel
           own={value}
+          reading={reading}
           busy={null}
           onReadAgain={() => {}}
           onReviewAgain={() => {}}
           onApply={(what) => applied.push(what)}
           onUndo={() => applied.push("undo")}
-          onStartTest={() => {}}
+          onStartTest={startTest}
           onStopTest={async () => true}
           onOpenPicture={(picture) => opened.push(picture)}
         />
@@ -166,6 +169,24 @@ describe("the My profile panel", () => {
     host.remove()
     await mount({ ...applied, photoTest: { phase: "week", stopped: false, weeks: [], weekEndsAt: at, moveError: "" } })
     expect(block("Bio").textContent).toContain("A first-photo test is running, so nothing is counted for this change.")
+  })
+
+  it("asks before the first-photo test moves photos on the real profile, and says when an earlier Undo goes (features/13, part 13)", async () => {
+    await mount({ ...own, before: { kind: "photos", photoIds: ["p1", "p2", "p3"] } }, { kind: "read-own-profile", app: "tinder", running: false, matchId: null })
+    // Read it again waits its turn for the phone (part 18).
+    expect(host.textContent).toContain("Waiting for the phone")
+    const click = (words: string, within: ParentNode = document) =>
+      act(async () => [...within.querySelectorAll("button")].find((button) => button.textContent?.trim() === words)!.click())
+    await click("Test my first photo", host)
+    const asks = document.querySelector('[role="alertdialog"], [role="dialog"]')!
+    expect(asks.textContent).toContain("It runs for three weeks.")
+    expect(asks.textContent).toContain("Undo for the photo order you applied goes.")
+    expect(startTest).not.toHaveBeenCalled()
+    await click("Cancel", asks)
+    expect(startTest).not.toHaveBeenCalled()
+    await click("Test my first photo", host)
+    await click("Start the test", document.querySelector('[role="alertdialog"], [role="dialog"]')!)
+    expect(startTest).toHaveBeenCalledTimes(1)
   })
 
   it("shows the test's weeks so far with how many likes each had, and the winner at the end", async () => {

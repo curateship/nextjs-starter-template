@@ -1,12 +1,14 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import type { ShownThere } from "@/lib/dating/move-check"
 import { CHAT_APPS, type ChatApp } from "@/lib/dating/options"
 import { requestMember } from "@/server/dating/members"
 import {
   addLead,
   backOnDatingApp,
   blockInChatApp,
+  itsThem,
   joinStranger,
   moveTo,
   notALead,
@@ -112,6 +114,18 @@ const blockFn = createServerFn({ method: "POST" })
 /** Block on WhatsApp, after the confirm. */
 export function blockLead(matchId: string, app: ChatApp) {
   return blockFn({ data: { matchId, app } })
+}
+
+const itsThemFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(
+    matchInput.extend({ seen: z.array(z.object({ chatId: id, address: z.string().max(80), shownName: z.string().max(160), shownPhotoId: z.string().max(40).nullable() })).min(1).max(CHAT_APPS.length) })
+  )
+  .handler(async ({ data, context }) => inWords(async () => itsThem(await requestMember(context.user.id), data.matchId, data.seen)))
+
+/** "It's them" on the warning about who a chat app shows, with what the member was looking at. */
+export function sayItsThem(matchId: string, seen: Array<ShownThere & { chatId: string }>) {
+  return itsThemFn({ data: { matchId, seen } })
 }
 
 const takeBackFn = createServerFn({ method: "POST" })

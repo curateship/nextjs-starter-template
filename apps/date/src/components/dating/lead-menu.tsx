@@ -11,8 +11,10 @@ import { asksHowItWent, LEAD_STATUS_WORDS, leadApps, type LeadListItem } from "@
 import { appName, DATE_OUTCOME_WORDS, DATE_OUTCOMES, isChatApp, type ChatApp, type DateOutcome } from "@/lib/dating/options"
 import { ZONE_CHOICES, ZONE_FROM_WORDS, zoneCity } from "@/lib/dating/their-zone"
 
+import { BlockDialog } from "./block-dialog"
 import { datingChatOf, type ChatView } from "./lead-chat"
 import type { LeadActions } from "./lead-panel"
+import { canMove } from "./move-dialog"
 import { appNames } from "./phone-apps"
 import { dateTimeWords, whenWords } from "./words"
 
@@ -57,8 +59,6 @@ export function LeadMenu({
   const apps = leadApps(lead)
   const toBlock = match?.chats.flatMap((each) => (isChatApp(each.app) && each.id !== null && !each.blocked && !each.unreachable ? [each.app] : [])) ?? []
   const openHere = chat && isChatApp(chat.app) && chat.open && OPENS_ON_COMPUTER.includes(chat.app) ? { name: appName(chat.app), href: chatLink(chat.app, chat.address) } : null
-  // A chat that ended, or never moved, can go on in a chat app. One they are blocked in stays shut, and so does a lead with no spark.
-  const canMove = Boolean(match && outcome !== "no_spark" && !match.chats.some((each) => each.blocked))
   const run = (work: () => void) => {
     setOpen(false)
     work()
@@ -130,7 +130,7 @@ export function LeadMenu({
                       {lead.laterUntil ? null : <MenuLine>Off your list until 7:00 AM tomorrow, or until they write.</MenuLine>}
                     </>
                   ) : null}
-                  {canMove ? (
+                  {match && canMove(match) ? (
                     <MenuFooterButton icon={<MessageSquareShareIcon />} onClick={() => run(actions.moveTo)}>
                       Move to
                     </MenuFooterButton>
@@ -217,25 +217,6 @@ export function LeadMenu({
         onConfirm={() => void actions.forget().then((ok) => ok && closed())}
       />
     </>
-  )
-}
-
-/** Block on WhatsApp, from the lead's ⋮ and beside a scam flag. */
-export function BlockDialog({ name, app, sample, open, loading, onClose, onBlock }: { name: string; app: ChatApp; sample: boolean; open: boolean; loading: boolean; onClose: () => void; onBlock: () => Promise<boolean> }) {
-  return (
-    <ConfirmDialog
-      open={open}
-      onOpenChange={(next) => !next && onClose()}
-      title={`Block ${name} on ${appName(app)}?`}
-      description={
-        sample
-          ? "This is a sample, so nothing is sent to a phone."
-          : `The phone blocks them on ${appName(app)} and the lead becomes Over. The AI stops writing to them now, and what waits to be sent there is not sent. Date can't unblock them: that is in ${appName(app)}'s own settings on the phone.`
-      }
-      confirmLabel={`Block on ${appName(app)}`}
-      loading={loading}
-      onConfirm={() => void onBlock().then((ok) => ok && onClose())}
-    />
   )
 }
 

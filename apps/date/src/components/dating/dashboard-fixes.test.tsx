@@ -8,7 +8,7 @@ vi.mock("@/lib/toast/error-toast", async (original) => ({ ...(await original<obj
 const loadPhoneScreen = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/api/dating/phone", () => ({ loadPhoneScreen }))
 
-import { FactTags, type DeletedFact } from "@/components/dating/chat-cards"
+import { FactTags, type DeletedTag } from "@/components/dating/chat-cards"
 import { DatePlanDialog } from "@/components/dating/date-plan-dialog"
 import { drawnChat, drawnMatch, drawnReplyActions } from "@/components/dating/fixtures/drawn"
 import { secondLine } from "@/components/dating/lead-list"
@@ -148,7 +148,7 @@ describe("What they told you", () => {
     ]
     const restored = vi.fn()
     function Facts() {
-      const [deleted, setDeleted] = React.useState<DeletedFact[]>([])
+      const [deleted, setDeleted] = React.useState<DeletedTag[]>([])
       return (
         <FactTags
           match={drawnMatch({ facts: facts.filter((fact) => !deleted.some((gone) => gone.id === fact.id)) })}
@@ -231,7 +231,7 @@ describe("the line for a stopped app", () => {
 })
 
 describe("the date window", () => {
-  const target = { matchId: "m1", calendarConnected: true, usualPlaces: [], theirName: "Sofia", dateAt: new Date(2099, 0, 14, 19, 0), datePlace: "Bar Luce", dateMap: "", sample: false, inGoogleCalendar: true }
+  const target = { matchId: "m1", calendarConnected: true, usualPlaces: [], theirName: "Sofia", saidYes: "", otherDay: "", dateAt: new Date(2099, 0, 14, 19, 0), datePlace: "Bar Luce", dateMap: "", sample: false, inGoogleCalendar: true }
 
   it("asks before Clear the time, naming the calendar's event only when there is one (part 15)", async () => {
     const save = vi.fn(async () => true)
@@ -304,7 +304,7 @@ describe("the Phone panel", () => {
     const works = () => loadPhoneScreen.mockResolvedValueOnce({ phones: [], walks: {}, stops: {}, buttons: {}, hasSamples: false })
     const wait = () => act(async () => vi.advanceTimersByTimeAsync(4_000))
     fail()
-    await mount(<PhonePanel data={{ apps: [], chatApps: [] } as unknown as DatingDashboard} onChanged={vi.fn()} onAddApp={vi.fn()} />)
+    await mount(<PhonePanel data={{ apps: [], chatApps: [] } as unknown as DatingDashboard} onChanged={vi.fn()} onAddApp={vi.fn()} onFillIn={vi.fn()} />)
     expect(text()).toContain("The phone's page could not be loaded.")
     works()
     await click("Try again")

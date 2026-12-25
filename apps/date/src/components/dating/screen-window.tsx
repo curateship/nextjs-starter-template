@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { closePhoneScreen, pressPhoneKey, tapPhoneScreen, watchPhoneScreen, type ScreenFrame } from "@/lib/api/dating/phone"
 import { datingErrorMessage } from "@/lib/dating/errors"
+import { formatDuration } from "@/lib/format/format-time"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 /** How often the window asks for the newest picture. The phone sends about three a second. */
 const ASK_EVERY_MS = 350
 
-/** With no picture after this long, the window says why there may be none. */
+/** With no picture, or no newer one, after this long, the window says so. */
 const PATIENCE_MS = 10_000
 
 /**
@@ -22,26 +24,48 @@ const PATIENCE_MS = 10_000
  * Asking for pictures is what keeps the phone sending them; closing the window
  * tells the server to stop at once, and ten seconds without an ask stops it
  * anyway.
+ *
+ * The phone sends its screen again while nothing on it changes, so a picture
+ * that gets old means the phone stopped: it fades, and says how old it is. Its
+ * age is the server's, so a slow connection here never ages it (part 20 of
+ * "features/13").
  */
 export function ScreenWindow({ phone, onClose }: { phone: { id: string; name: string } | null; onClose: () => void }) {
-  const [frame, setFrame] = React.useState<ScreenFrame | null>(null)
+  const [shown, setShown] = React.useState<ScreenFrame | null>(null)
+  // How old that picture was when the server last answered, or failed to.
+  const [ageMs, setAgeMs] = React.useState(0)
   const [slow, setSlow] = React.useState(false)
   const phoneId = phone?.id ?? null
+  // Opened again, it never starts with the last picture from before.
+  const [openFor, setOpenFor] = React.useState(phoneId)
+  if (openFor !== phoneId) {
+    setOpenFor(phoneId)
+    setShown(null)
+    setAgeMs(0)
+    setSlow(false)
+  }
 
   React.useEffect(() => {
     if (!phoneId) return
     let live = true
     let timer: ReturnType<typeof setTimeout> | undefined
+    let takenAt: number | null = null
     const ask = () => {
       watchPhoneScreen(phoneId).then(
         (answer) => {
           if (!live) return
-          if (answer.frame) setFrame(answer.frame)
+          if (answer.frame) {
+            takenAt = Date.now() - answer.ageMs
+            setShown(answer.frame)
+          }
+          // With no picture there, as after a restart, the one on screen goes on getting older.
+          if (takenAt !== null) setAgeMs(Date.now() - takenAt)
           timer = setTimeout(ask, ASK_EVERY_MS)
         },
         (error: unknown) => {
           if (!live) return
           showErrorToast(datingErrorMessage(error))
+          if (takenAt !== null) setAgeMs(Date.now() - takenAt)
           timer = setTimeout(ask, ASK_EVERY_MS * 6)
         }
       )
@@ -56,7 +80,7 @@ export function ScreenWindow({ phone, onClose }: { phone: { id: string; name: st
     }
   }, [phoneId])
 
-  const shown = frame && phoneId ? frame : null
+  const frozen = ageMs > PATIENCE_MS
 
   const picture = React.useRef<HTMLImageElement | null>(null)
 
@@ -96,7 +120,7 @@ export function ScreenWindow({ phone, onClose }: { phone: { id: string; name: st
                   ref={picture}
                   src={`data:image/jpeg;base64,${shown.jpeg}`}
                   alt={`${phone?.name ?? "The phone"}'s screen`}
-                  className="max-h-[62vh] w-auto rounded-lg border"
+                  className={cn("max-h-[62vh] w-auto rounded-lg border transition-opacity", frozen && "opacity-40")}
                 />
               </button>
             ) : (
@@ -107,6 +131,11 @@ export function ScreenWindow({ phone, onClose }: { phone: { id: string; name: st
                   : "Waiting for the phone's first picture."}
               </p>
             )}
+            {shown && frozen ? (
+              <p className="max-w-sm text-center text-sm text-muted-foreground" role="status">
+                This picture is {formatDuration(ageMs)} old. The phone stopped sending new ones.
+              </p>
+            ) : null}
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={() => void press("back")}>
                 <ArrowLeftIcon /> Back

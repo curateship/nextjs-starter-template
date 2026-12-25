@@ -251,7 +251,7 @@ describe("dates, drafts and lead marks", () => {
     const before = await learnedMessages(t.account, null, t.db)
     expect(before).toHaveLength(10)
     expect(before.map((message) => message.text)).not.toContain("Own words 1")
-    await dropLearnedMessage(t.account, before[0].id, t.db)
+    await dropLearnedMessage(t.account, before[0].id, true, t.db)
     const after = await learnedMessages(t.account, null, t.db)
     expect(after.map((message) => message.text)).toContain("Own words 1")
     expect(after.map((message) => message.text)).not.toContain("Own words 11")
@@ -259,6 +259,9 @@ describe("dates, drafts and lead marks", () => {
     t.answers.push(draft("Hi"))
     await draftReply(id, t.db, t.clock, deps())
     expect(t.drafts()[0].system).not.toContain("Own words 11")
+    // Undo (features/13, part 15): it is learned from again, in its old place.
+    await dropLearnedMessage(t.account, before[0].id, false, t.db)
+    expect(await learnedMessages(t.account, null, t.db)).toEqual(before)
   })
 
   describe("part 10, openers lean to what works", () => {

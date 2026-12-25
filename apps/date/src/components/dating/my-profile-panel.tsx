@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
 
 import { DatingPicture } from "./picture"
 import type { OpenPicture } from "./picture-dialog"
-import { dayWords, whenWords } from "./words"
+import { dayWords, phoneReadWords, whenWords } from "./words"
 
 type Own = NonNullable<DatingDashboard["own"]>
 type PhotoTest = NonNullable<Own["photoTest"]>
@@ -30,6 +30,7 @@ type PhotoTest = NonNullable<Own["photoTest"]>
  */
 export function MyProfilePanel({
   own,
+  reading,
   busy,
   onReadAgain,
   onReviewAgain,
@@ -40,15 +41,18 @@ export function MyProfilePanel({
   onOpenPicture,
 }: {
   own: DatingDashboard["own"]
+  /** The read of the profile the phone has not done yet. */
+  reading: DatingDashboard["reads"][number] | undefined
   busy: string | null
   onReadAgain: () => void
   onReviewAgain: () => void
   onApply: (what: ProfileSuggestion) => void
   onUndo: () => void
-  onStartTest: () => void
+  onStartTest: () => Promise<boolean>
   onStopTest: () => Promise<boolean>
   onOpenPicture: (picture: OpenPicture) => void
 }) {
+  const [starting, setStarting] = React.useState(false)
   const [stopping, setStopping] = React.useState(false)
   const [menuOpen, setMenuOpen] = React.useState(false)
   const review = own?.review ?? null
@@ -113,7 +117,7 @@ export function MyProfilePanel({
       <RecordFrame
         avatar={<UserRoundIcon />}
         title="My Tinder profile"
-        line={own ? `Read ${whenWords(own.readAt)}` : "Not read yet"}
+        line={`${own ? `Read ${whenWords(own.readAt)}` : "Not read yet"}${reading ? `. ${phoneReadWords(reading)}` : ""}`}
         hideLabel="Hide my Tinder profile"
         // 14px, as a lead's panel: the frame sets no size of its own, and the cards took the page's 16px.
         bodyClassName="text-sm"
@@ -264,8 +268,8 @@ export function MyProfilePanel({
                     </Button>
                   )
                 ) : (
-                  <Button type="button" variant="outline" size="sm" disabled={busy === "photo-test"} onClick={onStartTest}>
-                    {busy === "photo-test" ? <Loader2Icon className="animate-spin" /> : <FlaskConicalIcon />}
+                  <Button type="button" variant="outline" size="sm" onClick={() => setStarting(true)}>
+                    <FlaskConicalIcon />
                     Test my first photo
                   </Button>
                 )}
@@ -274,6 +278,16 @@ export function MyProfilePanel({
           ) : null}
           </>
         }
+      />
+      <ConfirmDialog
+        open={starting}
+        onOpenChange={setStarting}
+        title="Test your first photo?"
+        description={`It runs for three weeks. Each week the phone puts another of your top 3 photos first on your real Tinder profile, so your photos change places.${own?.before && changeKey(own.before) === changeKey({ kind: "photos" }) ? " Undo for the photo order you applied goes." : ""}`}
+        confirmLabel="Start the test"
+        destructive={false}
+        loading={busy === "photo-test"}
+        onConfirm={() => void onStartTest().then((ok) => ok && setStarting(false))}
       />
       <ConfirmDialog
         open={stopping}

@@ -22,7 +22,7 @@ Since 24 Dec 2026 (section D of `../../tasks/features/12-chats-outside-the-datin
 - **In their language.** The AI answers in the language they write in. The English shows under the draft and under each message. **Tidy** turns the member's English into their language and keeps the English under it. Every check on a draft, such as whether it names a day or holds a word on the never list, reads the English too, so a Vietnamese draft that names Thursday still waits for Send.
 - **Near their length.** It is told how long their last five messages are. The 200 character limit stays.
 - **Fewer questions.** When two of our last three messages ended with a question, the next one makes a remark.
-- **Jokes.** The notes call keeps up to ten jokes the two share, in a row under What they told you. Each can be changed or deleted. The AI may bring one back, and not the same one twice in a week.
+- **Jokes.** The notes call keeps up to ten jokes the two share, in a row under What they told you. Each can be changed or deleted, and a deleted one has **Undo** in its place until you open another lead. The AI may bring one back, and not the same one twice in a week.
 - **Why it wrote this.** One grey line under the draft, such as "She mentioned her dog twice", from the same AI call.
 - **Long chats.** Past 60 messages the AI gets the last 40 or more and a summary of the rest: what they said, what the member told them and what was agreed. The full chat stays in Date.
 
@@ -56,7 +56,7 @@ Never under 5 minutes from when Date read their newest message, on every app (Ty
 
 After new messages from them, one small AI call reads the chat for facts they said about themselves, such as a job, a pet's name or weekend plans, and keeps them on the match. The same call notices a yes to a date (`dates-and-calendar.md`). It runs once per new message from them: a call that fails is not tried again until they write again, so a broken key or a bad answer never costs on a loop.
 
-- **The card shows them** on the right, under What they told you. Each one can be changed or deleted, and **Add a fact** adds the member's own. A long one wraps onto a second line, and Escape shuts a tag's box with the tag as it was.
+- **The card shows them** on the right, under What they told you. Each one can be changed or deleted, and **Add a fact** adds the member's own. A long one wraps onto a second line. A tag's box opens in the tag's place, and clicking another tag saves it first; when that fails it stays open with its words. Escape shuts it with the tag as it was.
 - **A fact the member wrote or changed is theirs.** The AI never overwrites it.
 - **A deleted fact stays deleted.** It is kept hidden, so the AI knows not to read it back off the chat. "Deleted" with **Undo** stands in its place until you open another lead.
 - **Drafts get the list**, so a reply can use what they said. A chat keeps 40 facts at most.
@@ -81,9 +81,9 @@ Drawn as Tyler's mock of 20 Oct 2026 has it (`../dating-dashboard.md`, the Chat 
 - **Send from phone** says where it goes, such as **Send on WhatsApp**, once the lead has a chat in a chat app. It is also Cmd+Enter in the box, or Ctrl+Enter on Windows. Enter alone still starts a new line. After it, the next lead under Waiting on you opens with the cursor in its box, so three drafts go one after the other: click Use this, then Cmd+Enter, on each. After the last one it goes back to the first still waiting, and with none left the lead stays open.
 - **Undo for ten seconds, Send later, and a photo**: `chat-apps.md`.
 - **On a sample** the box says "This is a sample. Nothing reaches a phone." Draft and Tidy do nothing, in place of a red error on each click. Send sends nothing and opens the next waiting lead.
-- **Tidy** puts the member's own rough words in their voice, keeping every fact and what they meant. The tidied words go back in the box to read before Send, and **Undo tidy** puts the member's own words back. Nothing is saved or sent by Tidy.
-- **Words typed and not sent** stay with their chat, in this browser tab, until they are sent or cleared (`src/lib/dating/unsent-words.ts`).
-- **A message that did not go** has **Put it back in the box** under it. What the box held comes back with Undo. A message marked unsure has no such button, because it may have gone.
+- **Tidy** puts the member's own rough words in their voice, keeping every fact and what they meant. The tidied words go back in the box to read before Send, and **Undo tidy**, beside it, puts the member's own words back. Tidy can be clicked again on what it wrote. Nothing is saved or sent by Tidy.
+- **Words typed and not sent** stay with their chat, in this browser tab, until they are sent or cleared (`src/lib/dating/unsent-words.ts`). So does a photo picked in a chat app, though it is too big for the browser's storage and goes when the page is loaded again. The answer to the AI's question and "Anything to remember?" are kept the same way until they are saved (`use-kept-words.ts`).
+- **A message that did not go** has **Put it back in the box** under it, a photo too, with the words that went with it. What the box held comes back with Undo. A message marked unsure has no such button, because it may have gone.
 - **An empty box**: Send and Tidy put the cursor in it and ask nothing.
 - **Why there is no draft** shows above the box: the AI's question with an answer box, or the flag with **Let the AI draft here again**, and **Report and unmatch** on a Facebook scam. The AI analysis tab shows the same.
 - **"17 of your last 20 drafts sent unchanged"** left the screen with the mock of 20 Oct 2026, which shows "3 drafts ready" in its place; the dashboard still works the number out (`draftsSentUnchanged`). It counts the member's last 20 sends that began as the AI's draft, or one of its three choices, and how many went out word for word. It only shows the number; Tyler chose never to have it say "ready".
@@ -94,7 +94,7 @@ In the Dating settings, "Also learn from my last 10 sent messages", on to start 
 
 The same switch decides two more things, since 24 Dec 2026:
 
-- **Learned from**, the row under it, opens those ten messages, each with who it went to and a ×. A dropped message stays dropped and the next one takes its place.
+- **Learned from**, the row under it, opens those ten messages, each with who it went to and a ×. A dropped message stays dropped and the next one takes its place at the end of the list. "Deleted" with **Undo** stands where it was until the box closes.
 - **What the member changes** teaches the AI too. Each time it writes, it is shown the last five drafts he changed before sending, from every app, each as "Draft" and "Sent".
 
 **Words the AI never uses**, one a line and 20 at most, is told to the AI for every draft, Tidy and like comment. "haha" on the list does not catch "hahaha". A draft that still holds one is asked for again, once. A second one with it shows an error instead of a draft, and a like comment is left out.
@@ -120,11 +120,11 @@ Off the screen since Tyler's mock of 20 Oct 2026, which has no place for it; the
 
 ## Unmatch dead chats
 
-Through mass select: tick chats in the lead list, then **Unmatch dead chats** in the "N selected" menu ("Clear dead" until 23 Dec 2026). A dead match has had no message from either side for 30 days, or matched 30 days ago with no message at all. Matches that are over, dated, moved to text, unmatched or samples are left out. A confirm, "Unmatch the dead chats among these 4?", lists the ticked names. Ticked samples are dropped before the server is asked. Both chats of a joined person are looked at. Then one unmatch per dead match goes on its app's phone's list, in one request, and the phone runs them one at a time. A ticked chat that is not dead, or came back to life since, is skipped and counted.
+Through mass select: tick chats in the lead list, then **Unmatch dead chats** in the "N selected" menu ("Clear dead" until 23 Dec 2026). A dead match has had no message from either side for 30 days, or matched 30 days ago with no message at all. Matches that are over, dated, moved to text, unmatched or samples are left out. The server is asked which of the ticked are dead, and the confirm lists only those, each with the day of its last message, or the day you matched and "no messages". It says how many of the ticked are not dead. When none is, it says that and has no Unmatch button. Ticked samples are dropped before the server is asked. Both chats of a joined person are looked at. Then one unmatch per dead match goes on its app's phone's list, in one request, and the phone runs them one at a time. The server checks again at the click: a chat that came back to life since is left alone, and the dashboard says so.
 
 ## Send the ticked drafts
 
-**Send drafts**, in the "N selected" menu, sends the waiting draft of each ticked chat. A confirm lists each name with its draft's words and says who is left out: samples, chats that are over, flagged chats, and chats with no draft waiting. Each draft goes once, exactly as the confirm showed it. One that changed meanwhile is skipped.
+**Send drafts**, in the "N selected" menu, sends the waiting draft of each ticked chat. A confirm lists each name with the app it goes out on, "Noor on WhatsApp", and its draft's words, and says who is left out: samples, chats that are over, flagged chats, and chats with no draft waiting. Each draft goes once, exactly as the confirm showed it. One that changed meanwhile is skipped.
 
 The messages an hour limit holds. When something the confirm listed did not go, Date says so: "6 sent to the phone, 2 left: 20 messages an hour." The two keep their drafts.
 

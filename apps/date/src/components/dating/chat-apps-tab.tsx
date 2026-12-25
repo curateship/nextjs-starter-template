@@ -180,7 +180,7 @@ function AppRow({
               <>
                 <TestRow row={row} busy={busy === "test"} onTest={(address) => void run("test", () => testChatAppNow(app, address))} />
                 <GiveRow app={app} value={rules.giveAddress} onChange={(giveAddress) => store.setRules(app, { giveAddress })} onCommit={store.commit} />
-                <ReplyRows id={`date-${app}`} values={rules} set={(patch, at) => store.setRules(app, patch, at)} commit={store.commit} />
+                <ReplyRows id={`date-${app}`} values={rules} set={(patch, at) => store.setRules(app, patch, at)} commit={store.commit} openPair={store.openPair} />
                 <MessageLimitRows id={`date-${app}`} values={rules} set={(patch, at) => store.setRules(app, patch, at)} commit={store.commit} />
               </>
             ) : (

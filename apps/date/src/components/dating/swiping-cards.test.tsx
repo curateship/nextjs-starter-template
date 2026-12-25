@@ -37,6 +37,9 @@ vi.mock("@/lib/api/dating/chats", () => ({
   dropLearned: async (id: string) => {
     learned.splice(learned.indexOf(id), 1)
   },
+  learnFromAgain: async (id: string) => {
+    learned.push(id)
+  },
 }))
 
 import { DatesMonth } from "@/components/dating/dates-month"
@@ -108,6 +111,7 @@ const facebook: DatingDashboard["apps"][number] = {
 const dashboard: DatingDashboard = {
   siteId: "site",
   apps: [tinder],
+  reads: [],
   everythingPaused: false,
   everythingPausedUntil: "",
   filledIn: { lookingFor: true, aboutMe: true },
@@ -201,7 +205,7 @@ describe("the Phone view's Swiping and the left panel", () => {
   it("shows today's swipes, the learning count and Tinder's filters, and leaves the rules to Settings", async () => {
     await mount(
       <div>
-        <SwipingDetails data={dashboard} app={tinder} />
+        <SwipingDetails data={dashboard} app={tinder} onFillIn={vi.fn()} />
         <AiDetails data={dashboard} />
       </div>
     )
@@ -215,18 +219,23 @@ describe("the Phone view's Swiping and the left panel", () => {
     expect(shown).not.toContain("Schedule")
   })
 
-  it("says why the schedule starts nothing while Looking for is empty", async () => {
+  it("says why the schedule starts nothing while Looking for is empty, with Fill it in beside it (features/13, part 7)", async () => {
+    const fillIn = vi.fn()
     const empty = { ...dashboard, filledIn: { lookingFor: false, aboutMe: true } }
     const stopped = { ...tinder, running: false, runningSince: null, startedBy: null }
     await mount(
       <div>
-        <SwipingDetails data={empty} app={stopped} />
-        <SwipingDetails data={empty} app={{ ...stopped, rules: { ...tinder.rules, windows: [] } }} />
-        <SwipingDetails data={dashboard} app={stopped} />
+        <SwipingDetails data={empty} app={stopped} onFillIn={fillIn} />
+        <SwipingDetails data={empty} app={{ ...stopped, rules: { ...tinder.rules, windows: [] } }} onFillIn={vi.fn()} />
+        <SwipingDetails data={dashboard} app={stopped} onFillIn={vi.fn()} />
       </div>
     )
     expect(text().match(/The schedule can't start swiping while Looking for is empty/g)).toHaveLength(1)
     expect(text().match(/Swiping can't start while Looking for is empty/g)).toHaveLength(1)
+    const buttons = [...host.querySelectorAll("button")].filter((button) => button.textContent === "Fill it in")
+    expect(buttons).toHaveLength(2)
+    act(() => buttons[0].click())
+    expect(fillIn).toHaveBeenCalledTimes(1)
   })
 
   it("says what a match costs, and counts liked cards by band, saying a thin band is not enough yet", async () => {
@@ -374,6 +383,20 @@ describe("the phone, the profile and the apps in the left panel's ⋮ (Misc, 24 
 })
 
 describe("the month on Dates", () => {
+  it("turns to a date the member just set, and to no other by itself (features/13, part 29)", async () => {
+    const sofia = { id: "sofia", name: "Sofia", dateAt: new Date(2099, 0, 14, 19, 0), dateAccepted: true } as Parameters<typeof DatesMonth>[0]["leads"][number]
+    const month = (turnTo: Date | null, dateAt = sofia.dateAt) => <DatesMonth leads={[{ ...sofia, dateAt }]} turnTo={turnTo} onOpen={vi.fn()} />
+    const draw = (element: React.ReactElement) => act(async () => root.render(<TooltipProvider>{element}</TooltipProvider>))
+    await mount(month(null))
+    expect(text()).toContain("January 2099 · 1 date")
+    // The phone or the AI moved it.
+    await draw(month(null, new Date(2099, 1, 3, 19, 0)))
+    expect(text()).toContain("January 2099 · 0 dates")
+    const mine = new Date(2099, 2, 5, 19, 0)
+    await draw(month(mine, mine))
+    expect(text()).toContain("March 2099 · 1 date")
+  })
+
   it("writes each date in its day, opens on the month of the next one, and opens the lead on a press", async () => {
     const open = vi.fn()
     const lead = (id: string, name: string, dateAt: Date | null, dateAccepted = true) =>
@@ -381,6 +404,7 @@ describe("the month on Dates", () => {
     await mount(
       <DatesMonth
         leads={[lead("sofia", "Sofia", new Date(2099, 0, 14, 19, 0)), lead("noor", "Noor", null), lead("amara", "Amara", new Date(2099, 0, 20, 18, 0), false)]}
+        turnTo={null}
         onOpen={open}
       />
     )
@@ -418,8 +442,10 @@ describe("the Dating settings", () => {
       })
     }
     await type("Sarah")
-    expect(box.getAttribute("aria-invalid")).toBe("true")
+    // A line still being typed is not wrong yet.
+    expect(box.getAttribute("aria-invalid")).toBeNull()
     await act(async () => box.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
+    expect(box.getAttribute("aria-invalid")).toBe("true")
     expect(showErrorToast).toHaveBeenCalledWith('"Sarah" is not a name and an age, such as "Sarah, 31". Ages run from 18 to 99.')
     expect(saved).toHaveLength(0)
 
@@ -462,7 +488,54 @@ describe("the Dating settings", () => {
     await opened("Learned from")
     expect(document.body.textContent).toContain("To Vera on Tinder")
     await act(async () => (document.querySelector('[aria-label="Drop \\"ha, deal\\""]') as HTMLButtonElement).click())
-    expect(text()).toContain("Learned from1 message")
+    expect(learned).toEqual(["see you there"])
+    // Undo stands in its place, and it comes back with the same words (features/13, part 15).
+    expect(document.body.textContent).toContain("Deleted")
+    await act(async () => (document.querySelector('[aria-label="Undo, and learn from \\"ha, deal\\" again"]') as HTMLButtonElement).click())
+    expect(learned).toContain("ha, deal")
+    expect(document.querySelector('[aria-label="Drop \\"ha, deal\\""]')).not.toBeNull()
+  })
+
+  it("saves the People I know that read, and keeps the line that does not in the box, also once it was shut (features/13, part 12)", async () => {
+    await mount(<YouTab />)
+    await opened("People I know")
+    const box = () => document.querySelector("#date-known-people") as HTMLTextAreaElement
+    await typeIn(box(), "Sarah, 31\nMaya\nLena, 28\nIris, 40")
+    // Shut with no click outside the field first.
+    await opened("People I know")
+    expect(saved.at(-1)).toMatchObject(["you", { knownPeople: [{ name: "Sarah", age: 31 }, { name: "Lena", age: 28 }, { name: "Iris", age: 40 }] }])
+    expect(showErrorToast).toHaveBeenLastCalledWith(expect.stringContaining('"Maya" is not a name and an age'))
+    await opened("People I know")
+    expect(box().value).toContain("Maya")
+    expect(document.body.textContent).toContain('"Maya" is not a name and an age')
+    await typeIn(box(), "Sarah, 31\nMaya, 30\nLena, 28\nIris, 40")
+    await leave(box())
+    expect(saved.at(-1)).toMatchObject(["you", { knownPeople: [{ name: "Sarah" }, { name: "Maya", age: 30 }, { name: "Lena" }, { name: "Iris" }] }])
+    expect(box().getAttribute("aria-invalid")).toBeNull()
+  })
+
+  it("takes both ends of Reply after before it checks them, and refuses a pair that is wrong when the box shuts (features/13, part 28)", async () => {
+    await mount(<RulesTab first="tinder" />)
+    const field = (end: "min" | "max") => document.querySelector(`input[id$="-delay-${end}"]`) as HTMLInputElement
+    // Enter saves at once, as a pause in typing does a moment later.
+    const enter = (box: HTMLElement) => act(async () => void box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    await opened("Reply after")
+    vi.mocked(showErrorToast).mockClear()
+    const before = saved.length
+    await typeIn(field("min"), "100")
+    await enter(field("min"))
+    expect(showErrorToast).not.toHaveBeenCalled()
+    expect(saved).toHaveLength(before)
+    await typeIn(field("max"), "120")
+    await enter(field("max"))
+    expect(showErrorToast).not.toHaveBeenCalled()
+    expect(saved.at(-1)).toMatchObject(["rules", "tinder", { replyDelayMin: 100, replyDelayMax: 120 }])
+    await typeIn(field("max"), "90")
+    await enter(field("max"))
+    expect(showErrorToast).not.toHaveBeenCalled()
+    await opened("Reply after")
+    expect(showErrorToast).toHaveBeenCalledWith(expect.stringContaining("shortest"))
+    expect(saved.at(-1)).toMatchObject(["rules", "tinder", { replyDelayMin: 100, replyDelayMax: 120 }])
   })
 
   it("takes Likes a day as a number or as no limit (features/10, part 21)", async () => {

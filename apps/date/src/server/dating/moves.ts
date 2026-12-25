@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm"
 
-import { checkedAddress, isNumber, wholeNumber } from "@/lib/dating/chat-address"
+import { checkedAddress, isNumber, ownNumberOf, wholeNumber } from "@/lib/dating/chat-address"
+import type { ShownThere } from "@/lib/dating/move-check"
 import { appName, CHAT_APP_WORDS, isChatApp, noPhoneWords, type ChatApp } from "@/lib/dating/options"
 import { DEFAULT_CHAT_RULES } from "@/lib/dating/settings"
 import { uuid } from "@/server/auth/security"
@@ -75,10 +76,9 @@ export async function testChatApp(member: DatingMember, app: ChatApp, typed: str
 
 /* --------------------------------- Move to --------------------------------- */
 
-/** Another number written the member's way, "416 555 0134", takes its country from the number they give out. */
 async function ownNumber(account: AppAccount, db: CustomShellDb): Promise<string> {
   const { giveAddress } = await readDatingRules(account.id, db)
-  return giveAddress.startsWith("+") ? giveAddress : account.testAddress
+  return ownNumberOf({ giveAddress, testAddress: account.testAddress })
 }
 
 /** What Date already has to reach this lead with in an app: a number they sent, or a username from their card or the chat. Null when it has none, or can't tell the number's country. */
@@ -159,7 +159,7 @@ async function startChat(match: MatchRow, account: ChatAccount, address: string,
           leftAt: null,
           unreachableAt: null,
           updatedAt: now,
-          ...(wrong ? { lookedUpAt: null, shownName: "", shownPhotoId: null, shownPhotoSame: null, contactName: saved?.contactName ?? "", contactSavedAt: saved?.contactSavedAt ?? null } : {}),
+          ...(wrong ? { lookedUpAt: null, shownName: "", shownPhotoId: null, shownPhotoSame: null, itsThem: null, contactName: saved?.contactName ?? "", contactSavedAt: saved?.contactSavedAt ?? null } : {}),
         },
       })
       .returning({ id: dateChats.id })
@@ -472,6 +472,19 @@ export async function joinStranger(member: DatingMember, strangerId: string, mat
 export async function notALead(member: DatingMember, strangerId: string, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
   const stranger = await ownStranger(member, strangerId, db)
   await db.update(dateStrangers).set({ sender: "", words: "", notALeadAt: now }).where(eq(dateStrangers.id, stranger.id))
+}
+
+/**
+ * "It's them" on the warning about who a chat app shows (part 6 of
+ * "features/13"). Kept as the member saw it, so what the phone read while they
+ * looked is still asked about.
+ */
+export async function itsThem(member: DatingMember, matchId: string, seen: Array<ShownThere & { chatId: string }>, db: CustomShellDb = defaultDb): Promise<void> {
+  const match = await ownMatch(member, matchId, db)
+  if (match.sample) throw new Error(SAMPLE_WORDS)
+  for (const { chatId, ...shown } of seen) {
+    await db.update(dateChats).set({ itsThem: shown }).where(and(eq(dateChats.id, chatId), eq(dateChats.matchId, match.id)))
+  }
 }
 
 /** Questions nobody answered in two weeks go, with the sender and the words (part 14). A mark of one said to be no lead stays, and says nothing. */

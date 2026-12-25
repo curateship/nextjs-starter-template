@@ -45,9 +45,10 @@ function monthGrid(month: string) {
  * latest one when none is ahead, so a list of past dates never sits under an
  * empty month. A date whose time has passed is grey, as of now rather than of
  * when the page was opened. Clicking a date opens that lead. Dates still waiting for a time are the rows below.
- * Drawn like Project's month grid, weeks starting on Monday.
+ * Drawn like Project's month grid, weeks starting on Monday. It turns to the
+ * month of a date the member just set (`turnTo`), and to no other by itself.
  */
-export function DatesMonth({ leads, onOpen }: { leads: LeadListItem[]; onOpen: (id: string) => void }) {
+export function DatesMonth({ leads, turnTo, onOpen }: { leads: LeadListItem[]; turnTo: Date | null; onOpen: (id: string) => void }) {
   const now = useNow(30_000)
   const today = dayKey(now)
   const byDay = React.useMemo(() => {
@@ -65,6 +66,11 @@ export function DatesMonth({ leads, onOpen }: { leads: LeadListItem[]; onOpen: (
     const days = [...byDay.keys()]
     return (days.find((day) => day >= today) ?? days[days.length - 1] ?? today).slice(0, 7)
   })
+  const [turned, setTurned] = React.useState(turnTo)
+  if (turnTo !== turned) {
+    setTurned(turnTo)
+    if (turnTo) setMonth(dayKey(turnTo).slice(0, 7))
+  }
   const [year, monthNumber] = month.split("-").map(Number)
   const inThisMonth = [...byDay.entries()].filter(([day]) => day.startsWith(month)).reduce((sum, [, list]) => sum + list.length, 0)
   const grid = monthGrid(month)

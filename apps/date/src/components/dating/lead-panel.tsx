@@ -16,10 +16,11 @@ import type { MatchDetail, ProfileDetail } from "@/lib/api/dating/dashboard"
 import { CHAT_TREND_WORDS } from "@/lib/dating/chat-trend"
 import { LEAD_STATUS_WORDS, leadApps, type LeadListItem } from "@/lib/dating/leads"
 import { ANY_APPS, appName, CARD_FLAG_WORDS, MATCHED_SOURCES, type ChatApp, type DateOutcome } from "@/lib/dating/options"
+import { bringBack, type Unsent } from "@/lib/dating/unsent-words"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
-import { CatchUp, ChatPhotos, DateBriefCard, FactTags, JokeTags, type DeletedFact } from "./chat-cards"
+import { CatchUp, ChatPhotos, DateBriefCard, FactTags, JokeTags, type DeletedTag } from "./chat-cards"
 import { KeyMark } from "./key-mark"
 import { LeadAvatar } from "./lead-avatar"
 import { LeadChat, type ChatView } from "./lead-chat"
@@ -43,8 +44,10 @@ export type LeadActions = ReplyActions & NoDraftActions & QuestionActions & Omit
   /** Resolves true when the unmatch was put on the phone's list. */
   unmatch: () => Promise<boolean>
   notOver: () => void
-  /** Undo, or Cancel, on a message that has not gone: its words, for the box, or null when it could not. */
-  undoSend: (batchId: string) => Promise<string | null>
+  /** Undo, or Cancel, on a message that has not gone: its words and photo, for the box, or null when it could not. */
+  undoSend: (batchId: string) => Promise<Unsent | null>
+  /** It's them, on the warning about who a chat app shows. */
+  itsThem: () => void
   /** Start now: the AI writes again before tomorrow, after the member answered on their own phone. */
   startNow: () => void
   /** Resolves true when the block was put on the phone's list. */
@@ -55,6 +58,8 @@ export type LeadActions = ReplyActions & NoDraftActions & QuestionActions & Omit
   pickZone: (zone: string) => void
   /** Empty words delete the joke. */
   saveJoke: (jokeId: string, text: string) => Promise<boolean>
+  /** Undo on a deleted joke. */
+  restoreJoke: (jokeId: string) => Promise<boolean>
   /** Deletes a photo of the chat for good. */
   deletePhoto: (messageId: string) => Promise<boolean>
   /** Forget this person. Resolves true once they are gone from Date. */
@@ -65,8 +70,8 @@ export type LeadActions = ReplyActions & NoDraftActions & QuestionActions & Omit
   /** Undo on a deleted fact. */
   restoreFact: (matchId: string, factId: string) => Promise<boolean>
   planDate: () => void
-  /** How the date went, or a changed answer, and what to remember of it. */
-  outcome: (outcome: DateOutcome, note?: string) => void
+  /** How the date went, or a changed answer, and what to remember of it. Resolves true once saved. */
+  outcome: (outcome: DateOutcome, note?: string) => Promise<boolean>
   /** The brief before a date, written again from the whole chat. */
   writeBriefAgain: () => void
   star: (on: boolean) => void
@@ -171,9 +176,9 @@ export function LeadPanel({
   const [tab, setTab] = React.useState<LeadTab>("chat")
   const cover = useRightCover()
   const replyBox = React.useRef<ReplyBoxHandle | null>(null)
-  // What was deleted from "What they told you" since this lead was opened, for Undo. Kept here, since the tags go with their tab.
-  const [gone, setGone] = React.useState<{ leadId: string | undefined; facts: DeletedFact[] }>({ leadId: lead?.id, facts: [] })
-  if (gone.leadId !== lead?.id) setGone({ leadId: lead?.id, facts: [] })
+  // The facts and jokes deleted since this lead was opened, for Undo. Kept here, since the tags go with their tab.
+  const [gone, setGone] = React.useState<{ leadId: string | undefined; facts: DeletedTag[]; jokes: DeletedTag[] }>({ leadId: lead?.id, facts: [], jokes: [] })
+  if (gone.leadId !== lead?.id) setGone({ leadId: lead?.id, facts: [], jokes: [] })
   if (!lead) {
     return (
       <EmptyRecord
@@ -197,7 +202,26 @@ export function LeadPanel({
   // In the apps' own order, so a chat that moves never swaps places with the one under the pointer.
   const places = [...lead.places].sort((a, b) => ANY_APPS.indexOf(a.app) - ANY_APPS.indexOf(b.app))
   const apps = appNames(leadApps(lead))
-  const undoSend = (batchId: string) => void actions.undoSend(batchId).then((words) => words && replyBox.current?.putIn(words))
+  const undoable = (kind: "facts" | "jokes", remove: (tag: DeletedTag) => Promise<boolean>, restore: (tag: DeletedTag) => Promise<boolean>): UndoableTags => ({
+    deleted: gone[kind],
+    onDelete: async (tag) => {
+      const ok = await remove(tag)
+      // Another lead may be open by now, whose own list this is not.
+      if (ok) setGone((now) => (now.leadId === lead.id ? { ...now, [kind]: [...now[kind], tag] } : now))
+      return ok
+    },
+    onRestore: async (tag) => {
+      const ok = await restore(tag)
+      if (ok) setGone((now) => ({ ...now, [kind]: now[kind].filter((item) => item.id !== tag.id) }))
+      return ok
+    },
+  })
+  /** Into the box of the chat it was written in, which by the time it comes back may not be the one on screen. */
+  const putBack = (matchId: string, chatId: string | null, back: Unsent) => {
+    const box = replyBox.current
+    if (box?.matchId === matchId && box.chatId === chatId) box.putIn(back)
+    else bringBack(matchId, chatId, back)
+  }
   return (
     <div className="@container/lead relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <RightPanelCover />
@@ -314,18 +338,8 @@ export function LeadPanel({
                     match={match}
                     busy={busy}
                     actions={actions}
-                    deleted={gone.facts}
-                    onDeleteFact={async (fact) => {
-                      const ok = await actions.deleteFact(fact.matchId, fact.id)
-                      // Another lead may be open by now, whose own list this is not.
-                      if (ok) setGone((now) => (now.leadId === lead.id ? { ...now, facts: [...now.facts, fact] } : now))
-                      return ok
-                    }}
-                    onRestoreFact={async (fact) => {
-                      const ok = await actions.restoreFact(fact.matchId, fact.id)
-                      if (ok) setGone((now) => ({ ...now, facts: now.facts.filter((item) => item.id !== fact.id) }))
-                      return ok
-                    }}
+                    facts={undoable("facts", (fact) => actions.deleteFact(fact.matchId, fact.id), (fact) => actions.restoreFact(fact.matchId, fact.id))}
+                    jokes={undoable("jokes", (joke) => actions.saveJoke(joke.id, ""), (joke) => actions.restoreJoke(joke.id))}
                   />
                 </>
               ) : shownTab === "ai" ? (
@@ -339,8 +353,8 @@ export function LeadPanel({
                   others={others}
                   jumpTo={jumpTo}
                   busy={busy}
-                  actions={{ ...actions, undoSend }}
-                  onPutBack={(words) => replyBox.current?.putIn(words)}
+                  actions={{ ...actions, undoSend: (batchId) => void actions.undoSend(batchId).then((back) => back && putBack(match.id, shownChat.id, back)) }}
+                  onPutBack={(back) => putBack(match.id, shownChat.id, back)}
                 />
               ) : null}
             </div>
@@ -401,6 +415,9 @@ export function LeadPanel({
   )
 }
 
+/** Facts or jokes that say "Deleted" with Undo, and what each click does. */
+type UndoableTags = { deleted: DeletedTag[]; onDelete: (tag: DeletedTag) => Promise<boolean>; onRestore: (tag: DeletedTag) => Promise<boolean> }
+
 /** Why a chat has no card, and whether one is on its way: the phone reads a match's profile from the chat by itself (part 15 of "features/10"). */
 function noCardWords(name: string, match: MatchDetail | null): string {
   // A lead added by hand has no dating app, so there is no card to read.
@@ -422,18 +439,16 @@ function ProfileBox({
   match,
   busy,
   actions,
-  deleted,
-  onDeleteFact,
-  onRestoreFact,
+  facts,
+  jokes,
 }: {
   lead: LeadListItem
   profile: ProfileDetail | null
   match: MatchDetail | null
   busy: string | null
   actions: LeadActions
-  deleted: DeletedFact[]
-  onDeleteFact: (fact: DeletedFact) => Promise<boolean>
-  onRestoreFact: (fact: DeletedFact) => Promise<boolean>
+  facts: UndoableTags
+  jokes: UndoableTags
 }) {
   const [index, setIndex] = React.useState(0)
   const photos = profile?.photoIds.length ? profile.photoIds : match?.profile?.photoIds.length ? match.profile.photoIds : match?.photoId ? [match.photoId] : []
@@ -533,9 +548,10 @@ function ProfileBox({
 
       {profile ? <FacebookExtras name={lead.name} profile={profile} onOpenPicture={actions.openPicture} /> : null}
 
-      {match ? <FactTags key={`facts:${match.id}`} match={match} deleted={deleted} onSave={actions.saveFact} onDelete={onDeleteFact} onRestore={onRestoreFact} /> : null}
+      {match ? <FactTags key={`facts:${match.id}`} match={match} {...facts} onSave={actions.saveFact} /> : null}
 
-      {match ? <JokeTags key={`jokes:${match.id}`} jokes={match.jokes} onSave={actions.saveJoke} /> : null}
+      {/* A joke goes back to its own chat, and a person on two apps has jokes in each. */}
+      {match ? <JokeTags key={`jokes:${match.id}`} match={match} {...jokes} deleted={jokes.deleted.filter((joke) => joke.matchId === match.id)} onSave={actions.saveJoke} /> : null}
 
       {match ? <ChatPhotos match={match} busy={busy} onOpenPicture={actions.openPicture} onDelete={actions.deletePhoto} /> : null}
 

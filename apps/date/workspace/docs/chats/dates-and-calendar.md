@@ -32,7 +32,7 @@ Two rows under You in the Dating settings: **Free evenings**, a tick for each da
 
 ## Before your date
 
-A card at the top of the dashboard's right panel on a lead with a yes: their line, their photos, when and where, their number, and three lines from the chat worth remembering. What they told you sits just below it, as tags under the profile. The three lines come from one small AI call, made when the yes is noticed and again on the day (below). **Write it again**, at the foot of the card, makes them from the whole chat on a click. A call that fails leaves the lines there were, says why on the card, and is not tried again by itself. The button under it opens the window that sets the time. It says **Add to calendar** once Google Calendar is connected, since saving then writes the event, and **Set the time and place** until then. Clicking their number copies it.
+A card at the top of the dashboard's right panel on a lead with a yes: their line, their photos, when and where, their number, and three lines from the chat worth remembering. What they told you sits just below it, as tags under the profile. The three lines come from one small AI call, made when the yes is noticed and again on the day (below). **Write it again**, at the foot of the card, makes them from the whole chat on a click. A call that fails leaves the lines there were, says why on the card, and is not tried again by itself. The button under it opens the window that sets the time, with the line they said yes with at its top, or the one asking for another day. Nothing is filled in from it. It says **Add to calendar** once Google Calendar is connected, since saving then writes the event, and **Set the time and place** until then. Clicking their number copies it.
 
 **Three things to ask in person** sit under the three lines, written by the same call.
 
@@ -52,7 +52,7 @@ Three hours after a date's time the lead waits on the member. Needs says "How di
 
 **From the date's time until you answer, the AI writes no draft and nothing goes out to that lead**, in any app. A Send later is held too. A message you type and send yourself still goes. A date with no time set changes nothing. Nothing goes out by itself to anybody else from the date's start until three hours after.
 
-**Anything to remember?**, a box with the three buttons, is a note the AI gets in every draft after it, as something said in person.
+**Anything to remember?**, a box with the three buttons, whose words stay with the lead until they are saved, is a note the AI gets in every draft after it, as something said in person.
 
 - **Went well**: the lead moves under **Dated**, a heading of its own after Date set. The AI goes on drafting, told that the date went well. It writes a short message about the evening, which waits for your Send, unless either of you wrote since the date. Three days on, with no new date, one draft suggests meeting again. The card on the Profile tab becomes "Your date", with when, where and their number.
 - **No spark**: the lead becomes Over, "No spark after the date", and the AI stops there. Unmatching stays by hand.
@@ -67,7 +67,7 @@ A window with the day, the time and the place, typed by the member. Its button h
 
 ## The month on Dates
 
-The Calendar screen until 20 Oct 2026, when Tyler folded every Dating page into the dashboard. Dates shows a full-width month with each date that has a time written in its day, "7:00 PM Sofia", opening on the month of the next date, or of the latest date when every one has passed (`src/components/dating/dates-month.tsx`). Clicking a date opens that lead. One whose time has passed is grey. Dates still waiting for a time are the rows under it. Google Calendar's connection is in the General tab of the ⋮ in the left panel's header.
+The Calendar screen until 20 Oct 2026, when Tyler folded every Dating page into the dashboard. Dates shows a full-width month with each date that has a time written in its day, "7:00 PM Sofia", opening on the month of the next date, or of the latest date when every one has passed (`src/components/dating/dates-month.tsx`). It turns to the month of a date you just set, and stays put when the AI or the phone changes one. Clicking a date opens that lead. One whose time has passed is grey. Dates still waiting for a time are the rows under it. Google Calendar's connection is in the General tab of the ⋮ in the left panel's header.
 
 ## Google Calendar
 

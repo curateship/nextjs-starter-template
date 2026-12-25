@@ -25,9 +25,10 @@ import { setDateOutcome } from "./dates"
 import { datingTest, DAY, draft, HOUR, MINUTE, NO_NOTES, T0 } from "./fixtures/dating-test"
 import { forgetPerson } from "./forget-person"
 import { afterTheMove } from "./insights"
-import { dailyTally } from "./dashboard"
+import { dailyTally, loadDashboard } from "./dashboard"
 import { strangerViews } from "./lead-chats"
-import { addLead, backOnDatingApp, blockInChatApp, chatsToRead, expectedIn, hasTheirName, joinStranger, likeliest, moveAfterYes, moveTo, notALead, setUpChatApp, startNow, stayOnDatingApp, testChatApp } from "./moves"
+import { loadMatchDetail } from "./lead-detail"
+import { addLead, backOnDatingApp, blockInChatApp, chatsToRead, expectedIn, hasTheirName, itsThem, joinStranger, likeliest, moveAfterYes, moveTo, notALead, setUpChatApp, startNow, stayOnDatingApp, testChatApp } from "./moves"
 import { heard, listenFor, photoToShare } from "./phone-side"
 import { replyPlace } from "./places"
 import { addSamplesToApps, removeSamples } from "./samples"
@@ -563,9 +564,63 @@ describe("chats outside the dating app", () => {
       expect(await t.db.select().from(datePictures)).toEqual([])
       const sent = await sendFromMember(await t.matchRow(id), "And this", t.db, t.clock, { chatId, photo })
       expect(await t.db.select().from(datePictures)).toHaveLength(1)
-      expect(await takeBackWaiting(t.account, sent, t.db, t.clock)).toEqual([{ matchId: id, text: "And this" }])
+      // The photo goes back in the box with its line (features/13, part 2), and Date keeps no copy.
+      const [back] = await takeBackWaiting(t.account, sent, t.db, t.clock)
+      expect(back).toMatchObject({ matchId: id, text: "And this" })
+      expect((await sharp(Buffer.from(back.photo ?? "", "base64")).metadata()).width).toBe(8)
       expect(await t.db.select().from(datePictures)).toEqual([])
+      // One that can't be read is said to be missing, and the words still come back.
+      const other = await sendFromMember(await t.matchRow(id), "And this", t.db, t.clock, { chatId, photo })
+      stored.clear()
+      expect(await takeBackWaiting(t.account, other, t.db, t.clock)).toEqual([{ matchId: id, text: "And this", photo: null }])
     })
+  })
+
+  it("keeps It's them for the lead's own chats, until a wrong number is put right (features/13, part 6)", async () => {
+    const whatsapp = await t.chatApp()
+    const { id, chatId } = await moved(whatsapp)
+    const other = await moved(whatsapp, "Ava")
+    const seen = { address: NOOR, shownName: "Bob", shownPhotoId: null }
+    await t.db.update(dateChats).set({ shownName: "Bob" })
+    const warnings = async (matchId: string) => (await loadMatchDetail(t.account, matchId, t.db, t.clock)).moveWarnings
+    expect(await warnings(id)).toHaveLength(1)
+    await itsThem(t.account, id, [{ chatId, ...seen }, { chatId: other.chatId, ...seen }], t.db)
+    expect(await warnings(id)).toEqual([])
+    expect(await warnings(other.id)).toHaveLength(1)
+    await t.db.update(dateChats).set({ unreachableAt: t.clock }).where(eq(dateChats.id, chatId))
+    await moveTo(t.account, id, "whatsapp", "+14165550177", t.db, t.clock)
+    expect((await chatRow(chatId)).itsThem).toBeNull()
+  })
+
+  it("says on the row why our newest line has not gone (features/13, part 11)", async () => {
+    const whatsapp = await t.chatApp()
+    const { id, chatId } = await moved(whatsapp)
+    const row = async () => (await loadDashboard(t.account, t.db, t.clock)).leads[0]
+    const goesAt = new Date(t.clock.getTime() + 2 * HOUR)
+    await sendFromMember(await t.matchRow(id), "Good morning", t.db, t.clock, { chatId, at: goesAt })
+    expect(await row()).toMatchObject({ lastLine: "Good morning", lastLineOurs: true, lastLineUnsent: { why: "waiting", at: goesAt } })
+    // Held because they wrote first: no time is promised.
+    await t.db.update(dateMessages).set({ heldAt: t.clock }).where(eq(dateMessages.text, "Good morning"))
+    expect((await row()).lastLineUnsent).toEqual({ why: "waiting", at: null })
+    await t.db.update(dateMessages).set({ status: "failed", heldAt: null, error: "The phone was off." }).where(eq(dateMessages.text, "Good morning"))
+    expect((await row()).lastLineUnsent).toEqual({ why: "failed", at: null })
+    // In its ten seconds a Send is going, and one that went is only a line.
+    t.clock = new Date(t.clock.getTime() + MINUTE)
+    await sendFromMember(await t.matchRow(id), "Second try", t.db, t.clock, { chatId })
+    expect(await row()).toMatchObject({ lastLine: "Second try", lastLineUnsent: null })
+  })
+
+  it("names the app a draft goes out on, and the reads the phone has not done (features/13, parts 9 and 18)", async () => {
+    const whatsapp = await t.chatApp()
+    const { id, chatId } = await moved(whatsapp)
+    await t.db.update(dateMatches).set({ draft: "Hey back", draftMadeAt: T0, draftChatId: chatId }).where(eq(dateMatches.id, id))
+    await queueWalk({ userId: t.userId, accountId: whatsapp.id, phoneId: t.phoneId, kind: "read-conversation", askedBy: "member", input: { matchId: id, chatId } }, t.db, t.clock)
+    await queueWalk({ userId: t.userId, accountId: t.account.id, phoneId: t.phoneId, kind: "read-matches", askedBy: "member" }, t.db, new Date(t.clock.getTime() + 1_000))
+    const seen = await loadDashboard(t.account, t.db, t.clock)
+    expect(seen.leads[0]).toMatchObject({ draft: "Hey back", draftApp: "whatsapp" })
+    expect(seen.reads).toEqual(expect.arrayContaining([{ kind: "read-conversation", app: "whatsapp", running: false, matchId: id }, { kind: "read-matches", app: "tinder", running: false, matchId: null }]))
+    await claimNextWalk(t.phoneId, t.db, t.clock)
+    expect((await loadDashboard(t.account, t.db, t.clock)).reads).toContainEqual({ kind: "read-conversation", app: "whatsapp", running: true, matchId: id })
   })
 
   it("part 17, a click on Block stops what waits, and the AI writes to them no more, whether the block waits, fails or is called off", async () => {

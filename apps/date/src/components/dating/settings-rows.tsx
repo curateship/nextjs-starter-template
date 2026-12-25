@@ -42,13 +42,24 @@ type RuleRowProps = {
   commit: () => void
 }
 
+/**
+ * Two numbers that have to fit each other, in the box their row opens: "Reply
+ * after" and Ages. One that does not fit the other yet is left alone until the
+ * box closes, since the other may be about to change (part 28 of
+ * "features/13").
+ */
+export function PairBox({ onOpen, children }: { /** Gives back what to do when it closes. */ onOpen: () => () => void; children: React.ReactNode }) {
+  React.useEffect(() => onOpen(), [onOpen])
+  return <div className="grid grid-cols-2 gap-3">{children}</div>
+}
+
 /** Whether the AI sends by itself, how long after theirs, and how that wait is picked. Never sooner than 5 minutes (Tyler, 24 Dec 2026: "Minimum wait is 5 min"). */
-export function ReplyRows({ id, values, set, commit }: RuleRowProps) {
+export function ReplyRows({ id, values, set, commit, openPair }: RuleRowProps & { openPair: () => () => void }) {
   return (
     <>
       <SwitchRow id={`${id}-automate`} label="The AI sends replies by itself" checked={values.automate} onCheckedChange={(on) => set({ automate: on }, "now")} />
       <PickRow label="Reply after" value={`${values.replyDelayMin} to ${values.replyDelayMax} min`}>
-        <div className="grid grid-cols-2 gap-3">
+        <PairBox onOpen={openPair}>
           <NumberField
             id={`${id}-delay-min`}
             label="Soonest, in minutes"
@@ -67,7 +78,7 @@ export function ReplyRows({ id, values, set, commit }: RuleRowProps) {
             onChange={(value) => set({ replyDelayMax: value })}
             onCommit={commit}
           />
-        </div>
+        </PairBox>
         <p className="text-xs text-muted-foreground">Counted from when Date read their newest message. Never under {SOONEST_REPLY_MINUTES} minutes.</p>
       </PickRow>
       <PickMenuRow
