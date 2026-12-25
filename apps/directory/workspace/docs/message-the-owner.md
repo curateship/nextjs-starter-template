@@ -15,7 +15,11 @@ email address is never shown.
   for members from a signed-out visitor, has no listing page to send from.
 
 The line sits in the listing's card of contact lines, above the claim line. It
-opens a window with the visitor's name, email and message.
+opens a window with the visitor's name, email and message. Each box says what
+is wrong under itself when it is left, and on Send the cursor goes to the
+first one (`public-forms.md`). The sentences are in
+`src/lib/directory/owner-message-sentences.ts`, and the server checks the same
+three boxes again.
 
 ## What gets sent
 

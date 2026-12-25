@@ -1,6 +1,7 @@
 import type * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 
+import { OverviewFigure } from "@/components/directory/overview-figure"
 import { WidgetCard } from "@/components/shared/widgets/widget-card"
 import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
 import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
@@ -13,6 +14,7 @@ import {
   type ListingsOverview as Overview,
 } from "@/lib/api/directory/listings-dashboard"
 import { findListingsWidget, LISTINGS_WIDGET_OFFER, type ListingsWidgetId } from "@/lib/directory/listings-dashboard-page"
+import type { ListingsSearch } from "@/lib/directory/listings-dashboard-search"
 import { formatDate } from "@/lib/format/format-time"
 import { formatMoney } from "@/lib/format/money"
 import { plural } from "@/lib/format/plural"
@@ -26,21 +28,29 @@ import { useLoad } from "@/lib/hooks/use-load"
  * placements and the plans offered, Most saved listings, and Outreach's
  * Send history. A row opens its record: a saved listing on Listings, a send
  * on Outreach (Tyler's polish pick: "Read-only rows open their listing").
+ * A big number opens what it counts (polish/21, Part 17).
  */
 export function ListingsOverview({ layout, onChange }: { layout: WidgetLayout; onChange: (layout: WidgetLayout) => void }) {
+  const navigate = useNavigate()
   const read = useLoad(loadListingsOverview, getListingsDashboardErrorMessage, { remember: "directory-listings-overview" })
+  const open = (search: ListingsSearch) => void navigate({ to: "/admin/listings", search })
 
   const draw = (id: ListingsWidgetId) => {
     if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} className="p-3" />
     if (!read.data) return <Quiet>Reading…</Quiet>
     switch (id) {
       case "featured-income":
-        return <IncomeWidget data={read.data} />
+        return <IncomeWidget data={read.data} onPress={() => open({ section: "placements" })} />
       case "featured-running":
-        return <Figure value={read.data.running.toLocaleString()} line="Featured placements running now" />
+        return <OverviewFigure value={read.data.running} line="Featured placements running now" onPress={() => open({ section: "placements" })} />
       case "plans-offered":
         return (
-          <Figure value={read.data.plansOffered.toLocaleString()} line={plansLine(read.data.plansOffered, read.data.plans)} />
+          <OverviewFigure
+            value={read.data.plansOffered}
+            line={plansLine(read.data.plansOffered, read.data.plans)}
+            // The plans are in the left ⋮, so Overview stays behind it.
+            onPress={() => open({ section: "overview", menu: "plans" })}
+          />
         )
       case "most-saved":
         return <MostSavedWidget data={read.data} />
@@ -82,16 +92,6 @@ function Quiet({ children }: { children: React.ReactNode }) {
   return <p className="p-3 text-sm text-muted-foreground">{children}</p>
 }
 
-/** One big figure and the line saying what it counts. */
-function Figure({ value, line }: { value: string; line: string }) {
-  return (
-    <div className="grid gap-1 p-3">
-      <span className="text-3xl font-semibold tabular-nums">{value}</span>
-      <span className="text-sm text-muted-foreground">{line}</span>
-    </div>
-  )
-}
-
 /** A row that opens its record, with its figure in a pill. */
 function Row({ title, line, value, onPress }: { title: string; line?: string | null; value?: string; onPress: () => void }) {
   return (
@@ -112,19 +112,19 @@ function Row({ title, line, value, onPress }: { title: string; line?: string | n
 }
 
 /** Every featured sale's money, a figure per currency. */
-function IncomeWidget({ data }: { data: Overview }) {
+function IncomeWidget({ data, onPress }: { data: Overview; onPress: () => void }) {
   if (!data.revenue.length) return <Quiet>No featured spot has been bought yet.</Quiet>
   return (
-    <div className="grid gap-2 p-3">
+    <>
       {data.revenue.map((row) => (
-        <div key={row.currency} className="grid gap-0.5">
-          <span className="text-3xl font-semibold tabular-nums">{formatMoney(row.amount, row.currency)}</span>
-          <span className="text-sm text-muted-foreground">
-            From {row.purchases.toLocaleString()} {plural(row.purchases, "purchase", "purchases")}
-          </span>
-        </div>
+        <OverviewFigure
+          key={row.currency}
+          value={formatMoney(row.amount, row.currency)}
+          line={`From ${row.purchases.toLocaleString()} ${plural(row.purchases, "purchase", "purchases")}`}
+          onPress={onPress}
+        />
       ))}
-    </div>
+    </>
   )
 }
 

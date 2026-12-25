@@ -27,7 +27,9 @@ import {
   ownerDealsFor,
   ownerListingHours,
   sendOwnerDeal,
+  sendOwnerDealAgain,
   sendOwnerDealChange,
+  withdrawOwnerDeal,
 } from "@/server/promotions/owner-requests"
 import {
   findPromotion,
@@ -385,6 +387,72 @@ describe("changing a live deal", () => {
     expect(
       await sendOwnerDealChange(otherOwnerId, id, cookie(), database, at)
     ).toEqual({ outcome: "refused", problem: "That deal is not one of yours." })
+  })
+})
+
+describe("Withdraw and Fix", () => {
+  const mine = async () => (await ownerDealsFor(ownerId, database, at)).deals[listingId] ?? []
+  const waiting = async () => (await listPromotionRequests(site.id, { status: "pending" }, database)).requests
+  const decide = (id: string, decision: "approve" | "reject", note = "") =>
+    decidePromotionRequest(site.id, id, { decision, note, reviewerId: adminId }, database, async () => ({ delivered: true }))
+
+  it("takes a waiting deal out of the queue, for its owner only", async () => {
+    await sendOwnerDeal(ownerId, claimId, cookie(), database, at)
+    const [deal] = await mine()
+    expect(await withdrawOwnerDeal(otherOwnerId, deal!.requestId, database)).toMatchObject({ withdrawn: false })
+    expect(await waiting()).toHaveLength(1)
+    expect(await withdrawOwnerDeal(ownerId, deal!.requestId, database)).toEqual({ withdrawn: true })
+    expect([await waiting(), await mine()]).toEqual([[], []])
+    await expect(decide(deal!.requestId, "approve")).rejects.toThrow("no longer exists")
+  })
+
+  it("takes a waiting change back and leaves the live deal, and nothing once it is answered", async () => {
+    const id = await sendAndApprove()
+    const requestId = (await mine())[0]!.requestId
+    expect(await withdrawOwnerDeal(ownerId, requestId, database)).toMatchObject({ withdrawn: false })
+    expect(await mine()).toHaveLength(1)
+
+    await sendOwnerDealChange(ownerId, id, cookie({ title: "Two cookies" }), database, at)
+    expect(await withdrawOwnerDeal(ownerId, requestId, database)).toEqual({ withdrawn: true })
+    expect((await mine())[0]).toMatchObject({ title: "Free cookie with any coffee", status: "approved", live: { changeWaiting: false } })
+
+    await sendOwnerDealChange(ownerId, id, cookie({ title: "Two cookies" }), database, at)
+    await decide((await waiting())[0]!.id, "approve")
+    expect(await withdrawOwnerDeal(ownerId, requestId, database)).toMatchObject({ withdrawn: false })
+    expect((await findPromotion(site.id, id, database))?.promotion.title).toBe("Two cookies")
+  })
+
+  it("puts a deal that was not approved back in the queue as the same request", async () => {
+    await sendOwnerDeal(ownerId, claimId, cookie({ smallPrint: "One each." }), database, at)
+    const requestId = (await mine())[0]!.requestId
+    // Still waiting, so there is nothing to fix yet.
+    expect(await sendOwnerDealAgain(ownerId, requestId, cookie(), database, at)).toMatchObject({ outcome: "refused" })
+    await decide(requestId, "reject", "Say which days.")
+    expect((await mine())[0]).toMatchObject({ status: "rejected", reviewNote: "Say which days.", sent: { smallPrint: "One each.", headline: "Free cookie" } })
+
+    expect(await sendOwnerDealAgain(otherOwnerId, requestId, cookie(), database, at)).toMatchObject({ outcome: "refused" })
+    expect(await sendOwnerDealAgain(ownerId, requestId, cookie({ startDate: "2026-09-01", endDate: "2026-09-20" }), database, at)).toEqual({
+      outcome: "refused",
+      problem: "That end day has been. Pick today or a later day.",
+    })
+    expect(await sendOwnerDealAgain(ownerId, requestId, cookie({ description: "Monday to Friday." }), database, at)).toMatchObject({ outcome: "sent" })
+    expect(await mine()).toHaveLength(1)
+    expect((await mine())[0]).toMatchObject({ requestId, status: "pending", reviewNote: "", sent: null })
+    expect((await waiting())[0]).toMatchObject({ id: requestId, reviewNote: "", reviewedAt: null, content: { description: "Monday to Friday." } })
+    // Sent twice at once: the second finds it waiting already.
+    expect(await sendOwnerDealAgain(ownerId, requestId, cookie(), database, at)).toMatchObject({ outcome: "refused" })
+    expect((await decide(requestId, "approve")).promotionId).toBeTruthy()
+  })
+
+  it("counts a fix towards the hourly limit", async () => {
+    await sendOwnerDeal(ownerId, claimId, cookie(), database, at)
+    const requestId = (await mine())[0]!.requestId
+    await decide(requestId, "reject")
+    for (let sent = 1; sent < OWNER_DEALS_PER_HOUR; sent++) await sendOwnerDeal(ownerId, claimId, cookie(), database, at)
+    expect(await sendOwnerDealAgain(ownerId, requestId, cookie(), database, at)).toMatchObject({
+      outcome: "refused",
+      problem: expect.stringContaining("in the last hour"),
+    })
   })
 })
 

@@ -126,7 +126,7 @@ describe("a saved list", () => {
       items: [],
       properties: [],
     }
-    await draw(<SavedListings initial={[list]} mail={[]} />)
+    await draw(<SavedListings initial={[list]} mail={[]} directoryOn />)
     await click("Delete Homes near the park")
     expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Delete "Homes near the park"?')
     expect(text()).toContain("The listings and properties themselves are not changed.")

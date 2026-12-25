@@ -45,7 +45,9 @@ Tyler's rule, 24 Nov 2026: "Same address + close name".
 - **The two listings side by side**, the older one first, each in its own
   card: status, address, phone, website, owner, saves, events, deals, jobs,
   properties and the day it was added. That is what helps pick the one to keep.
+  The website opens in a new tab when it is a web address.
 - **Keep this one** on a card asks first, because a merge cannot be undone.
+  A screen reader hears which one: "Keep Joe's Diner, the older one".
   The question says what goes, what moves and where the old address leads.
   Keeping a draft over a published listing adds that the place has no public
   page until the draft is published.

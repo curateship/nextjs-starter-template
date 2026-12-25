@@ -1,9 +1,10 @@
 # The public forms
 
-Seven forms take something from a visitor or an owner: Add your listing,
+These forms take something from a visitor or an owner: Add your listing,
 Suggest an event, the claim window ("Is this your business?"), Message the
-owner, Report a problem, an owner's event form on My listings, and the Apply
-form on a job's page. They behave alike.
+owner, Report a problem, an owner's event form on My listings, the Apply form
+on a job's page, an event's sign-up box, Claim this deal, and the email under
+an award's ballot. They behave alike.
 
 - **Send shows it is working.** While a form is sending, its button shows the
   spinning circle and cannot be pressed twice, the same as the deal buttons.
@@ -14,7 +15,9 @@ form on a job's page. They behave alike.
   says the first problem in the error message, without asking the server.
   The Apply form checks Name, Email and the employer's question as each is
   left; on Send it moves the cursor to the first box with a problem instead of
-  showing an error message, since the box already says what is wrong. What it
+  showing an error message, since the box already says what is wrong. Since
+  25 Dec 2026 Message the owner, Report a problem, the sign-up box, Claim this
+  deal and the ballot's email do the same. What the Apply form
   says about a box shows whether or not something was typed there first. Until
   23 Dec 2026 a box typed in and then cleared said nothing on Send.
 - **The message under a box never moves the boxes below it.** It is drawn in
@@ -27,8 +30,12 @@ form on a job's page. They behave alike.
   60, link 2000, message 1000. The Apply form's: note 3,000 and the answer to
   the employer's question 1,000. Boxes that may be left empty say
   "(optional)", the Apply form's Note included.
-- **A window starts empty each time it opens.** The claim, message and report
-  windows forget what was typed when they are cancelled.
+- **A window starts empty each time it opens.** The claim, message, report
+  and Suggest an event windows forget what was typed when they are cancelled.
+- **Cancel on a page asks first** once something has been typed, on Add your
+  listing and on the Suggest an event page: "Leave this form?" with Keep
+  editing and Leave. An empty form just leaves. A window asks the same through
+  its own "Discard changes" question.
 - **No message pops up when a form works**, by the app's rule
   (`no-success-toasts.md`). The form changes instead. After "Send it again"
   on Add your listing, a line under the button reads "Sent again to x@y."
@@ -50,7 +57,7 @@ viewing and Apply to rent. They draw a box's problem with the same
 - **Book a viewing and Apply to rent start empty** each time they open, after
   "Discard changes" too.
 - **They share one rule for when a box speaks up,** `useLeftBoxes` in
-  `src/lib/real-estate/use-left-boxes.ts`.
+  `src/lib/hooks/use-left-boxes.ts`.
 
 `real-estate-enquiries.md` covers what each one takes and its limits. Post a
 property is a page of its own, covered in `real-estate-posting.md`. Report a

@@ -154,8 +154,53 @@ describe("the ballot", () => {
     const votes = await votesFor(question.id)
     expect(votes.map((row) => [row.listingId, row.email])).toEqual([[cafe.id, "ada@example.com"]])
 
-    // The same link a second time changes nothing.
-    expect(await confirmBallot(sent.token, database, DURING)).toEqual({ outcome: "unknown" })
+    // The same link a second time says so, names the award, and counts nothing more.
+    expect(await confirmBallot(sent.token, database, DURING)).toEqual({
+      outcome: "already",
+      award: { title: "Best of 2026", slug: award.slug, open: true },
+    })
+    expect(await confirmBallot(sent.token, database, AFTER)).toMatchObject({ outcome: "already", award: { open: false } })
+    expect(await votesFor(question.id)).toHaveLength(1)
+    // Taken off the site, there is no page to send anybody back to.
+    await updateAward(alpha.id, award.id, { status: "draft" }, database, DURING)
+    expect(await confirmBallot(sent.token, database, DURING)).toEqual({ outcome: "already", award: null })
+  })
+
+  it("counts one vote when the link is opened twice at the same moment", async () => {
+    const patios = await category(alpha, "Patios")
+    const cafe = await place(alpha, "Cafe Uno", [patios.id])
+    const award = await vote(alpha, [["Best patio", patios.id]])
+    const question = award.questions[0]!
+    const sent = await castBallot(
+      alpha.id,
+      { awardId: award.id, picks: [{ questionId: question.id, listingId: cafe.id }], email: "ada@example.com", newsletter: false },
+      { ip: "1.1.1.1", checkEmail: realEmail },
+      database,
+      DURING
+    )
+    if (sent.outcome !== "sent") throw new Error(sent.problem)
+    const both = await Promise.all([confirmBallot(sent.token, database, DURING), confirmBallot(sent.token, database, DURING)])
+    expect(both.map((result) => result.outcome).sort()).toEqual(["already", "counted"])
+    expect(await votesFor(question.id)).toHaveLength(1)
+  })
+
+  it("points a link that ran out back to the award, and says voting closed once it has", async () => {
+    const patios = await category(alpha, "Patios")
+    const cafe = await place(alpha, "Cafe Uno", [patios.id])
+    const award = await vote(alpha, [["Best patio", patios.id]])
+    const sent = await castBallot(
+      alpha.id,
+      { awardId: award.id, picks: [{ questionId: award.questions[0]!.id, listingId: cafe.id }], email: "ada@example.com", newsletter: false },
+      { ip: "1.1.1.1", checkEmail: realEmail },
+      database,
+      DURING
+    )
+    if (sent.outcome !== "sent") throw new Error(sent.problem)
+    expect(await confirmBallot(sent.token, database, new Date("2026-12-20T12:00:00Z"))).toEqual({
+      outcome: "expired",
+      award: { title: "Best of 2026", slug: award.slug, open: true },
+    })
+    expect(await confirmBallot(sent.token, database, AFTER)).toMatchObject({ outcome: "closed", awardSlug: award.slug })
   })
 
   it("refuses a listing outside the question's category, a draft and another site's", async () => {
@@ -549,6 +594,64 @@ describe("the admin's vote", () => {
     await expect(updateAward(alpha.id, made.id, { status: "published" }, database, BEFORE)).rejects.toThrow(
       "Add at least one question with a category before publishing."
     )
+  })
+
+  it("ends voting early only when that exact closing time was confirmed", async () => {
+    const patios = await category(alpha, "Patios")
+    const award = await vote(alpha, [["Best patio", patios.id]])
+    const past = { closesDate: "2026-12-10", closesTime: "01:00" }
+
+    await expect(updateAward(alpha.id, award.id, past, database, DURING)).rejects.toThrow(/would end voting now/)
+    await expect(
+      updateAward(alpha.id, award.id, { ...past, endsVotingAt: "2026-12-09T01:00" }, database, DURING)
+    ).rejects.toThrow(/would end voting now/)
+    expect((await findAwardForEdit(alpha.id, award.id, database, DURING))?.stage).toBe("open")
+
+    // A later closing time needs no word.
+    await updateAward(alpha.id, award.id, { closesDate: "2027-01-05" }, database, DURING)
+
+    await updateAward(alpha.id, award.id, { ...past, endsVotingAt: "2026-12-10T01:00" }, database, DURING)
+    const ended = await findAwardForEdit(alpha.id, award.id, database, DURING)
+    expect(ended?.stage).toBe("closed")
+    expect(ended?.award.resultsAt).not.toBeNull()
+    // Its words still save afterwards.
+    await updateAward(alpha.id, award.id, { ...past, title: "Best of the year" }, database, DURING)
+  })
+
+  it("needs a category for every question before publishing, and names the ones without", async () => {
+    const patios = await category(alpha, "Patios")
+    const made = await createAward(alpha.id, { title: "Best of 2026" }, database, BEFORE)
+    const questions = [
+      { title: "Best patio", categoryId: patios.id },
+      { title: "Best brunch", categoryId: null },
+      { title: "Best pizza", categoryId: null },
+    ]
+    await updateAward(alpha.id, made.id, { ...WHEN, questions }, database, BEFORE)
+    await expect(updateAward(alpha.id, made.id, { status: "published" }, database, BEFORE)).rejects.toThrow(
+      "Pick a category for Best brunch and Best pizza before publishing."
+    )
+  })
+
+  it("still saves an award published before that rule, and puts one taken down mid-vote back up", async () => {
+    const patios = await category(alpha, "Patios")
+    const cafe = await place(alpha, "Cafe Uno", [patios.id])
+    const award = await vote(alpha, [["Best patio", patios.id]])
+    // A question added after publishing, with no category yet.
+    await updateAward(
+      alpha.id,
+      award.id,
+      { questions: [...award.questions.map(({ id, title, categoryId }) => ({ id, title, categoryId })), { title: "Best brunch", categoryId: null }] },
+      database,
+      BEFORE
+    )
+    const old = await findAwardForEdit(alpha.id, award.id, database, DURING)
+    expect(old?.questions.map((question) => question.categoryId)).toEqual([patios.id, null])
+    await updateAward(alpha.id, award.id, { title: "Best of the year" }, database, DURING)
+
+    await sendAndConfirm(alpha, award.id, [{ questionId: award.questions[0]!.id, listingId: cafe.id }], "ada@example.com")
+    await updateAward(alpha.id, award.id, { status: "draft" }, database, DURING)
+    const back = await updateAward(alpha.id, award.id, { status: "published" }, database, DURING)
+    expect(back.status).toBe("published")
   })
 
   it("keeps another site's vote out of reach", async () => {

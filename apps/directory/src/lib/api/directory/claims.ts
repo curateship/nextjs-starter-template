@@ -22,6 +22,7 @@ import {
   type ClaimSummary,
   type EditRequestSummary,
   type OwnedListing,
+  withdrawOwnerEdit,
 } from "@/server/directory/claims"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import { tellAdminsAboutEditRequest } from "@/server/directory/notify"
@@ -375,6 +376,16 @@ const proposeListingChangeFn = createServerFn({ method: "POST" })
     await tellAdminsAboutEditRequest(result.workspaceId, result.listingTitle)
     return { id: result.id }
   })
+
+const withdrawChangeFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ requestId: z.string().min(1).max(36) }))
+  .handler(async ({ data, context }) => withdrawOwnerEdit(context.user.id, data.requestId))
+
+/** "Withdraw change": the owner's own change, taken back while it still waits for the admin. */
+export function withdrawMyListingChange(requestId: string) {
+  return withdrawChangeFn({ data: { requestId } })
+}
 
 /** An owner asking for a change. Nothing reaches the public page until approved. */
 export function proposeListingChange(input: {

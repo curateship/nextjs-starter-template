@@ -14,6 +14,7 @@ import {
   renameSaveCollectionAsAdmin,
   savedCollectionForWorkspace,
   savedCollectionPageForWorkspace,
+  savedAmong,
   savedCollectionsForUser,
   saveImpactForListings,
   saveStateFor,
@@ -390,6 +391,33 @@ describe("saved listings", () => {
         (row) => row.id === weekend.id
       )?.items
     ).toEqual([])
+  })
+
+  it("tells a page's bookmarks what this account saved on this site, and nobody else's", async () => {
+    const [user, other] = await Promise.all([insertUser(database), insertUser(database)])
+    const [alpha, beta] = await Promise.all([
+      insertWorkspace(database),
+      insertWorkspace(database),
+    ])
+    const [kept, plain, theirs, elsewhere] = await Promise.all([
+      published(alpha.id, "Kept"),
+      published(alpha.id, "Plain"),
+      published(alpha.id, "Theirs"),
+      published(beta.id, "Elsewhere"),
+    ])
+    const save = (siteId: string, userId: string, listingId: string, name: string) =>
+      createSaveCollection(siteId, userId, { listingId, name }, database)
+    // In two lists, and still one answer.
+    await save(alpha.id, user.id, kept!.id, "Weekend")
+    await save(alpha.id, user.id, kept!.id, "Birthdays")
+    await save(alpha.id, other.id, theirs!.id, "Weekend")
+    await save(beta.id, user.id, elsewhere!.id, "Weekend")
+
+    const ids = [kept, plain, theirs, elsewhere].map((listing) => listing!.id)
+    expect(await savedAmong(alpha.id, user.id, ids, database)).toEqual([kept!.id])
+    expect(await savedAmong(beta.id, user.id, ids, database)).toEqual([elsewhere!.id])
+    expect(await savedAmong(alpha.id, user.id, [plain!.id], database)).toEqual([])
+    expect(await savedAmong(alpha.id, user.id, [], database)).toEqual([])
   })
 
   it("counts saves for the admin and delete warning", async () => {

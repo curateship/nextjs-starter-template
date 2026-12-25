@@ -2,7 +2,11 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { describeAuthError } from "@/lib/api/error-message"
+import { SAVED_IDS_PER_READ } from "@/lib/directory/saved-marks-limit"
+import { findCurrentUser } from "@/server/auth/security"
 import { adminGet, adminPost, userGet, userPost } from "@/server/guards"
+import { readPageVisibility } from "@/server/content/pages"
+import { visitorSite } from "@/server/directory/public"
 import {
   createSaveCollection,
   deleteSaveCollection,
@@ -14,6 +18,7 @@ import {
   savedCollectionForWorkspace,
   savedCollectionPageForWorkspace,
   savedCollectionsForUser,
+  savedAmong,
   saveStateFor,
   setSaveCollectionPublic,
   setSaveCollectionPublicAsAdmin,
@@ -57,6 +62,24 @@ export function loadSaveState(listingId: string) {
   return loadSaveStateFn({ data: { listingId } })
 }
 
+const readSavedHereFn = createServerFn({ method: "GET" })
+  .inputValidator(
+    z.object({ ids: z.array(z.string().uuid()).max(SAVED_IDS_PER_READ) })
+  )
+  .handler(async ({ data }): Promise<string[] | null> => {
+    // The account first: with nobody signed in there is no cookie, so this
+    // answers without reading the database at all.
+    const user = await findCurrentUser().catch(() => null)
+    if (!user) return null
+    const workspaceId = await visitorWorkspaceId()
+    return workspaceId ? savedAmong(workspaceId, user.id, data.ids) : []
+  })
+
+/** Which of these listings and properties this visitor has saved here, or null with nobody signed in. */
+export function loadSavedHere(ids: string[]) {
+  return readSavedHereFn({ data: { ids } })
+}
+
 const setSavedFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(
@@ -94,6 +117,20 @@ const loadMySavedFn = createServerFn({ method: "GET" })
 
 export function loadMySaved() {
   return loadMySavedFn()
+}
+
+const directoryIsOnFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .handler(async (): Promise<boolean> => {
+    const site = await visitorSite()
+    if (!site) return false
+    // The visitor is signed in, so a directory kept for members is open to them.
+    return (await readPageVisibility(site.id, "/directory")) !== "off"
+  })
+
+/** Whether the visited address has a directory a signed-in visitor can be sent to. */
+export function loadDirectoryIsOn() {
+  return directoryIsOnFn()
 }
 
 const removeFromSavedFn = createServerFn({ method: "POST" })

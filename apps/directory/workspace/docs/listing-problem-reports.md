@@ -27,6 +27,10 @@ The window asks for two things and offers a third.
 - **Their email**, optional. It is there so an admin can ask a follow-up
   question by hand. Nothing is ever sent to it automatically.
 
+A box with a problem says so under itself, and Send report moves the cursor
+there (`public-forms.md`). The sentences are `reportProblems` in
+`src/lib/directory/report-reasons.ts`, which the server refuses with too.
+
 No account is needed. The person who drove to a bakery the site said was open on
 Sunday and found it shut is the one most likely to know, and they have no reason
 to have signed up.

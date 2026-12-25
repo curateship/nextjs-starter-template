@@ -11,6 +11,7 @@ import {
   listingsOwnedBy,
   pendingEditRequestCount,
   requestOwnerEdit,
+  withdrawOwnerEdit,
   reviewClaim,
   reviewEditRequest,
   verifyClaim,
@@ -131,6 +132,14 @@ describe("a claim is invisible until the address is confirmed", () => {
       listingId,
     })
     expect((await listClaims(alpha, {}, database)).claims).toHaveLength(1)
+  })
+
+  it("says a link opened a second time is already confirmed", async () => {
+    const { claim: made, token } = await claim(joe)
+    await verifyClaim(token, database)
+    expect(await verifyClaim(token, database)).toEqual({ outcome: "already", waiting: true })
+    await reviewClaim(alpha, made.id, { decision: "approve", reviewerId: admin }, database)
+    expect(await verifyClaim(token, database)).toEqual({ outcome: "already", waiting: false })
   })
 
   it("refuses to be reviewed while it is unconfirmed", async () => {
@@ -447,6 +456,50 @@ describe("changes an owner asks for", () => {
     const waiting = await listEditRequests(alpha, { status: "pending" }, database)
     expect(waiting).toHaveLength(1)
     expect(waiting[0]?.changes).toEqual({ title: "Joe's Cafe" })
+  })
+
+  it("come back to the owner's boxes while they wait, and say so when they were not made", async () => {
+    const claimId = await ownItAll()
+    const mine = async () => (await listingsOwnedBy(joe, database))[0]!
+    expect(await mine()).toMatchObject({ pendingRequestId: null, pendingChanges: null, changeRefused: null })
+
+    const links = { address: "2 High Street", menuLinks: [], socialLinks: [{ name: "Site", url: "https://joes.example" }] }
+    const { id } = await requestOwnerEdit(joe, claimId, { hours: { monday: weekdays }, contactLinks: links }, database)
+    const waiting = await mine()
+    expect(waiting).toMatchObject({ pendingRequestId: id, changeRefused: null })
+    expect(waiting.pendingChanges).toEqual({ hours: { ...closedWeek, monday: weekdays }, contactLinks: expect.objectContaining({ address: "2 High Street" }) })
+    // The card compares the two as text, so the keys have to come back in one order.
+    expect(Object.keys(waiting.pendingChanges!.hours!)).toEqual(Object.keys(waiting.hours))
+    expect(Object.keys(waiting.pendingChanges!.contactLinks!)).toEqual(Object.keys(waiting.contactLinks))
+
+    await reviewEditRequest(alpha, id, { decision: "reject", note: "Send a photo of the sign.", reviewerId: admin }, database)
+    expect(await mine()).toMatchObject({ pendingRequestId: null, pendingChanges: null, changeRefused: "Send a photo of the sign." })
+
+    // A newer change takes the answer's place, and an approved one says nothing.
+    const again = await requestOwnerEdit(joe, claimId, { title: "Joe's Cafe" }, database)
+    expect(await mine()).toMatchObject({ pendingRequestId: again.id, changeRefused: null })
+    await reviewEditRequest(alpha, again.id, { decision: "approve", reviewerId: admin }, database)
+    expect(await mine()).toMatchObject({ title: "Joe's Cafe", pendingRequestId: null, changeRefused: null })
+  })
+
+  it("can be withdrawn by their owner while they wait, and by nobody else", async () => {
+    const claimId = await ownItAll()
+    const { id } = await requestOwnerEdit(joe, claimId, { title: "Joe's Cafe" }, database)
+    expect(await withdrawOwnerEdit(sam, id, database)).toMatchObject({ withdrawn: false })
+    expect(await pendingEditRequestCount(alpha, database)).toBe(1)
+
+    expect(await withdrawOwnerEdit(joe, id, database)).toEqual({ withdrawn: true })
+    expect(await pendingEditRequestCount(alpha, database)).toBe(0)
+    expect((await findListing(alpha, listingId, database))?.title).toBe("Joe's Diner")
+    // The admin's screen still showed it, and neither answer goes through.
+    for (const decision of ["approve", "reject"] as const) {
+      await expect(reviewEditRequest(alpha, id, { decision, reviewerId: admin }, database)).rejects.toThrow("That request no longer exists.")
+    }
+
+    const answered = await requestOwnerEdit(joe, claimId, { title: "Joe's Cafe" }, database)
+    await reviewEditRequest(alpha, answered.id, { decision: "approve", reviewerId: admin }, database)
+    expect(await withdrawOwnerEdit(joe, answered.id, database)).toEqual({ withdrawn: false, problem: "That change is not waiting any more." })
+    expect((await findListing(alpha, listingId, database))?.title).toBe("Joe's Cafe")
   })
 
   it("refuse hours from somebody who does not own the listing", async () => {

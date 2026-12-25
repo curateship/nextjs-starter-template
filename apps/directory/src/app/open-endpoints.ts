@@ -45,6 +45,8 @@ export const appOpenEndpoints: Record<string, string> = {
     "The search box on the public directory offers a few matches as a visitor types, so it has to answer without an account. It reads published listings and non-empty categories on the visited site only, returns names and addresses that are already on the public pages, and is rate limited per address.",
   "directory/public.ts:readRecentlyViewedFn":
     "The Recently viewed row on the public directory asks for fresh cards for up to eight listing ids the visitor's own browser remembers. It answers with published listings on the visited site only, in the shape the browse page already shows, and nothing at all while the directory is switched off or kept for members and the reader is signed out.",
+  "directory/saves.ts:readSavedHereFn":
+    "The bookmarks on a public page ask this once the page has drawn, to show which listings and properties a signed-in visitor has saved, so it cannot refuse somebody who is not signed in. It takes at most fifty ids, changes nothing, and answers with the ones in the caller's own lists on the visited site. Somebody with no account gets nothing at all, without the database being read.",
   "directory/old-addresses.ts:findCurrentAddressFn":
     "An address a listing, event, post, deal, job or guide used to have has to keep working for anyone holding the old link, signed in or not. It answers for the visited site only, follows the kind's own page switch (nothing while the page is off, or kept for members and the reader is signed out), and returns an address only when a record with a public page sits there now.",
   "directory/public.ts:readGuideFn":

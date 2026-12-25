@@ -8,7 +8,7 @@ import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-tabl
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListPager, NO_MATCH_LINE, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type MenuAction, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
-import { QueueStatusFilter, useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
+import { QueueStatusFilter, useAskFirst, useKeptNotes, WaitedChip, type AnswerProps } from "@/components/directory/listings-dashboard/queue-parts"
 import { DuplicateWarning } from "@/components/directory/submission-parts"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
@@ -59,6 +59,7 @@ export function SubmissionsSection({ data, search, frame, onChanged }: SectionPr
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [rejecting, setRejecting] = React.useState<Submission[] | null>(null)
+  const notes = useKeptNotes()
   const [run, busy] = useAsyncAction(getAdminSubmissionErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -221,7 +222,11 @@ export function SubmissionsSection({ data, search, frame, onChanged }: SectionPr
           submission={openRow}
           listing={openRow.listingId ? (data.listings[openRow.listingId] ?? null) : null}
           duplicates={data.duplicates[openRow.id] ?? []}
-          onDecided={() => void onChanged()}
+          {...notes.noteFor(openRow.id)}
+          onDecided={() => {
+            notes.drop([openRow.id])
+            void onChanged()
+          }}
         />
       ) : (
         <EmptyRecord
@@ -268,6 +273,8 @@ export function SubmissionsSection({ data, search, frame, onChanged }: SectionPr
             }
             setRejecting(null)
             selection.setSelected(new Set(refused.map(({ row }) => row.id)))
+            // The kept ones keep their note too.
+            notes.drop(rejecting.filter((asked) => !refused.some(({ row }) => row.id === asked.id)).map((asked) => asked.id))
             await onChanged()
             const problem = batchOutcome({ asked: rejecting, refused, verb: "rejected", nameOf: (row) => row.businessName })
             if (problem) throw problem
@@ -288,15 +295,15 @@ function SubmissionRecord({
   submission,
   listing,
   duplicates,
+  note,
+  setNote,
   onDecided,
 }: {
   submission: Submission
   listing: { title: string; slug: string } | null
   duplicates: SubmissionsPage["duplicates"][string]
-  onDecided: () => void
-}) {
+} & AnswerProps) {
   const navigate = useNavigate()
-  const [note, setNote] = React.useState("")
   const [run, busy] = useAsyncAction(getAdminSubmissionErrorMessage)
   const decided = submission.status !== "pending_review"
 

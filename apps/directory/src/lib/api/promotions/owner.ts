@@ -15,7 +15,9 @@ import {
   ownerDealsFor,
   ownerListingHours,
   sendOwnerDeal,
+  sendOwnerDealAgain,
   sendOwnerDealChange,
+  withdrawOwnerDeal,
   type OwnerDeal,
   type OwnerDealContent,
   type OwnerDeals,
@@ -97,6 +99,31 @@ export function sendChangeToMyDeal(
   input: OwnerDealInput & { promotionId: string }
 ) {
   return sendChangeFn({ data: input })
+}
+
+const requestInput = z.object({ requestId: z.string().min(1).max(36) })
+
+const sendAgainFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(contentInput.extend(requestInput.shape))
+  .handler(async ({ data, context }): Promise<Sent> => {
+    const { requestId, ...input } = data
+    return answer(await sendOwnerDealAgain(context.user.id, requestId, input), "new")
+  })
+
+/** "Fix": a deal that was not approved, back into the admin's queue. */
+export function sendMyDealAgain(input: OwnerDealInput & { requestId: string }) {
+  return sendAgainFn({ data: input })
+}
+
+const withdrawFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(requestInput)
+  .handler(async ({ data, context }) => withdrawOwnerDeal(context.user.id, data.requestId))
+
+/** "Withdraw": a deal, or a change to a live one, taken back while it still waits for the admin. */
+export function withdrawMyDeal(requestId: string) {
+  return withdrawFn({ data: { requestId } })
 }
 
 const endDealFn = createServerFn({ method: "POST" })

@@ -92,7 +92,13 @@ each can change.
     the vote is proved ("We email you a link, and your votes count once you
     tap it. One vote per email in each category."), then the email box, the
     newsletter box and the button, which counts the picks: "Send my vote",
-    "Send my 2 votes". After sending, the card says to check their email.
+    "Send my 2 votes". A wrong email says so under its box, and the cursor
+    goes there.
+  - **After sending,** the card says to check their email, with two ways out
+    of a lost or mistyped one. **Send it again** emails a second link for the
+    same picks. Either link works, and only one of them counts. **Use another
+    email** brings the ballot back with every pick kept. Both count towards
+    the eight ballots an hour below.
 
   Picking in every question is optional. No count or order shows anywhere
   while voting is open, to the public or to admins: the A to Z list is the
@@ -100,8 +106,14 @@ each can change.
 - **The email** has one link, "Count my vote". Tapping it counts every pick
   on that ballot. If the email has already voted in one of the questions, the
   first vote there stands and the page says so. A pick whose place has since
-  left the ballot does not count, and the page says that too. The link lasts
-  three days and works once. A link tapped after voting closed counts nothing.
+  left the ballot does not count, and the page says that too. A link tapped
+  after voting closed counts nothing.
+- **The link lasts three days and counts once.** Tapping it again says "That
+  is already counted", with a button back to the award, or to the results once
+  voting has closed. A link older than three days has a "Vote again in
+  <award>" button. Links used before 25 Dec 2026 say "We do not recognise that
+  link" on a second tap, because their record was emptied on the first. The
+  link from Add your listing works the same way (`verify-link.ts`).
 - **Once voting has closed,** the page shows each question's winner and
   finalists as listing cards, in order, without numbers.
 - **The newsletter box.** A voter who ticks it is added to the site's
@@ -135,7 +147,13 @@ The open award on the right saves by itself:
 - **The award:** its title, its address part and its intro.
 - **Voting days:** when it opens and closes, in the site's time zone.
 - **Questions:** each a title and a category, with how many places are on its
-  ballot now. Publishing needs at least one question with a category.
+  ballot now. Publishing needs a category on every question, because the page
+  leaves out a question without one and voting then fixes it that way. The
+  message names the questions, and each one missing a category is marked "Pick
+  a category". On a published award, a question without a category says it is
+  left off the page. An award taken down after voting started can be published
+  again with one such question in it, since its category can't be picked any
+  more.
 - **Results,** once voting has closed: how many people voted, and each
   question's places with their vote counts.
 
@@ -144,6 +162,22 @@ question asks about are fixed, and questions can no longer be added or taken
 away. They can still be renamed, and the closing time can still move until the
 results are in. "Started" means the award is published and its opening time
 has passed, or somebody has already sent a ballot.
+
+**Ending the vote asks first.** While voting is open, two things stop it, and
+each opens a question naming the award:
+
+- **A closing day or time that has already gone** ends voting now: the winners
+  are picked, their owners are emailed, and the closing time is fixed. A past
+  time is not saved before the answer, and Cancel puts back the one that was
+  there. The question waits until the time box is left, because typing 10:30
+  over 20:00 passes through 01:00. The server refuses a past closing time that
+  was not confirmed, so an old tab can't end the vote either. Moving the
+  closing later asks nothing.
+- **Unpublish,** in the footer or as Draft in the ⋮, takes the award's page
+  down, and vote links nobody has opened yet stop working. Votes already
+  counted stay.
+
+Before voting opens and after it closes, Unpublish works on one click.
 
 Duplicate copies an award's intro and questions into a new draft, for next
 year's. Delete removes the award with every vote cast in it and the badges it

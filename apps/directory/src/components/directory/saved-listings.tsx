@@ -8,6 +8,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
+import { BrowseDirectoryButton } from "@/components/directory/browse-directory-button"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { RealEstateMailCard } from "@/components/real-estate/real-estate-mail-card"
 import { CharacterCount } from "@/components/shared/character-count"
@@ -60,10 +61,13 @@ type SiteSection = {
 export function SavedListings({
   initial,
   mail,
+  directoryOn,
 }: {
   initial: SavedCollection[]
   /** Each site's alerts and saved-property switch. A site is here from the first alert or saved property on it. */
   mail: SiteRealEstateMail[]
+  /** This address has a directory to look in, so the empty page can link to it. */
+  directoryOn: boolean
 }) {
   const [collections, setCollections] = React.useState(initial)
   const [renaming, setRenaming] = React.useState<SavedCollection | null>(null)
@@ -78,9 +82,11 @@ export function SavedListings({
         <CardHeader>
           <CardTitle>No saved listings yet</CardTitle>
           <CardDescription>
-            Open a directory listing and use Save to keep it here.
+            Open a listing in the directory and click its bookmark to keep it
+            here.
           </CardDescription>
         </CardHeader>
+        {directoryOn ? <BrowseDirectoryButton /> : null}
       </Card>
     )
   }

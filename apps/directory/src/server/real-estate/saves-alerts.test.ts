@@ -8,6 +8,7 @@ import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cac
 import {
   publicSavedProfile,
   removeSavedItemAsAdmin,
+  savedAmong,
   savedCollectionForWorkspace,
   savedCollectionPageForWorkspace,
   savedCollectionsForUser,
@@ -112,6 +113,9 @@ describe("saving a property", () => {
     const saved = await save(id)
     expect(saved).toMatchObject({ emails: true, lists: [{ saved: true, itemCount: 1 }] })
     await setListingSaved(alpha.id, visitor.id, { collectionId: list.id, listingId: realty.id, saved: true }, database)
+
+    // A page's bookmarks ask about both kinds in one go.
+    expect((await savedAmong(alpha.id, visitor.id, [id, realty.id, "nothing"], database)).sort()).toEqual([id, realty.id].sort())
 
     const [mine] = await savedCollectionsForUser(visitor.id, database)
     expect(mine!.items.map((item) => item.title)).toEqual(["Harbour Realty"])

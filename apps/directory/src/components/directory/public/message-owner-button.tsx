@@ -4,6 +4,7 @@ import {
   MailIcon,
 } from "lucide-react"
 
+import { FieldProblem } from "@/components/directory/public/field-problem"
 import { CharacterCount } from "@/components/shared/character-count"
 import { LISTING_ROW_CLASS } from "@/components/directory/public/listing-contact-links"
 import {
@@ -31,11 +32,12 @@ import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { messageOwner } from "@/lib/api/directory/owner-messages"
-import { getOwnerMessageErrorMessage } from "@/lib/directory/owner-message-sentences"
+import { getOwnerMessageErrorMessage, ownerMessageProblems } from "@/lib/directory/owner-message-sentences"
 import {
   OWNER_MESSAGE_MAX,
   OWNER_MESSAGE_NAME_MAX,
 } from "@/lib/directory/field-lengths"
+import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -118,6 +120,9 @@ function MessageOwnerDialog({
   const [email, setEmail] = React.useState("")
   const [message, setMessage] = React.useState("")
   const [sending, setSending] = React.useState(false)
+  const boxes = useLeftBoxes<"name" | "email" | "message">()
+  const wrong = ownerMessageProblems({ name, email, message })
+  const problems = boxes.shown(wrong)
   const humanCheckRef = React.useRef<HumanCheckHandle>(null)
 
   // Empty each time it opens, the way the claim and report windows are: a
@@ -129,12 +134,20 @@ function MessageOwnerDialog({
     setName("")
     setEmail("")
     setMessage("")
+    boxes.startAgain()
   }
 
   const dirty = Boolean(name.trim() || email.trim() || message.trim())
 
   async function send() {
     dismissErrorToast()
+    boxes.checkAll()
+    // The reason is under the box, so the cursor goes there rather than a toast.
+    const first = Object.keys(wrong)[0]
+    if (first) {
+      document.getElementById(`owner-message-${first}`)?.focus()
+      return
+    }
     setSending(true)
     try {
       const humanCheckToken = humanCheckSiteKey
@@ -191,9 +204,10 @@ function MessageOwnerDialog({
                   never shown on the site.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="grid gap-4">
+              {/* The 4px gives the last box's message its full height above the card's edge. */}
+              <CardContent className="grid gap-4 pb-1">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="grid gap-2">
+                  <div className="relative grid content-start gap-2">
                     <FieldLabel htmlFor="owner-message-name">
                       Your name
                     </FieldLabel>
@@ -203,10 +217,14 @@ function MessageOwnerDialog({
                       maxLength={OWNER_MESSAGE_NAME_MAX}
                       value={name}
                       disabled={sending}
+                      aria-invalid={Boolean(problems.name)}
+                      aria-describedby={problems.name ? "owner-message-name-problem" : undefined}
+                      onBlur={() => boxes.leave("name")}
                       onChange={(event) => setName(event.target.value)}
                     />
+                    <FieldProblem id="owner-message-name" problem={problems.name ?? null} />
                   </div>
-                  <div className="grid gap-2">
+                  <div className="relative grid content-start gap-2">
                     <FieldLabel htmlFor="owner-message-email">
                       Your email
                     </FieldLabel>
@@ -217,8 +235,12 @@ function MessageOwnerDialog({
                       maxLength={255}
                       value={email}
                       disabled={sending}
+                      aria-invalid={Boolean(problems.email)}
+                      aria-describedby={problems.email ? "owner-message-email-problem" : undefined}
+                      onBlur={() => boxes.leave("email")}
                       onChange={(event) => setEmail(event.target.value)}
                     />
+                    <FieldProblem id="owner-message-email" problem={problems.email ?? null} />
                   </div>
                 </div>
               </CardContent>
@@ -228,21 +250,25 @@ function MessageOwnerDialog({
               <CardHeader>
                 <CardTitle>Your message</CardTitle>
               </CardHeader>
-              <CardContent className="grid gap-4">
-                <div className="grid gap-2">
+              <CardContent className="grid gap-4 pb-1">
+                <div className="relative grid gap-2">
                   <div className="flex items-center justify-between gap-2">
-                    <FieldLabel htmlFor="owner-message-text">Message</FieldLabel>
+                    <FieldLabel htmlFor="owner-message-message">Message</FieldLabel>
                     <CharacterCount value={message} max={OWNER_MESSAGE_MAX} />
                   </div>
                   <Textarea
-                    id="owner-message-text"
+                    id="owner-message-message"
                     rows={1}
                     maxLength={OWNER_MESSAGE_MAX}
                     placeholder="Do you take bookings for a group of twelve on a Saturday?"
                     value={message}
                     disabled={sending}
+                    aria-invalid={Boolean(problems.message)}
+                    aria-describedby={problems.message ? "owner-message-message-problem" : undefined}
+                    onBlur={() => boxes.leave("message")}
                     onChange={(event) => setMessage(event.target.value)}
                   />
+                  <FieldProblem id="owner-message-message" problem={problems.message ?? null} />
                 </div>
                 <HumanCheck ref={humanCheckRef} siteKey={humanCheckSiteKey} />
               </CardContent>
@@ -258,7 +284,7 @@ function MessageOwnerDialog({
             >
               Cancel
             </Button>
-            {/* Kept enabled: the server says what is missing in a sentence. */}
+            {/* Kept enabled: the boxes say what is missing when it is clicked. */}
             <Button
               type="button"
               disabled={sending}

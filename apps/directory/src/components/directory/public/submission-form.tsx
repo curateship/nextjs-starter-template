@@ -1,6 +1,6 @@
 import { Loader2Icon } from "lucide-react"
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { CharacterCount } from "@/components/shared/character-count"
 import { FieldProblem } from "@/components/directory/public/field-problem"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -48,6 +49,10 @@ export function ListingSubmissionForm({ form }: { form: SubmissionForm }) {
   const [sent, setSent] = React.useState(false)
   /** Where the last "Send it again" went, said on the card instead of a toast. */
   const [resentTo, setResentTo] = React.useState<string | null>(null)
+  const [leaving, setLeaving] = React.useState(false)
+  const navigate = useNavigate()
+  const leave = () => void navigate({ to: "/directory" })
+  const dirty = chosen.length > 0 || Object.values(values).some((value) => value.trim())
   /** Which fields have been left, so nothing is marked wrong while it is typed. */
   const [touched, setTouched] = React.useState<Set<SubmissionFieldName>>(
     new Set()
@@ -254,10 +259,19 @@ export function ListingSubmissionForm({ form }: { form: SubmissionForm }) {
           {sending ? <Loader2Icon className="animate-spin" /> : null}
           Send it in
         </Button>
-        <Button asChild variant="ghost">
-          <Link to="/directory">Cancel</Link>
+        <Button type="button" variant="ghost" disabled={sending} onClick={() => (dirty ? setLeaving(true) : leave())}>
+          Cancel
         </Button>
       </div>
+      <ConfirmDialog
+        open={leaving}
+        onOpenChange={setLeaving}
+        title="Leave this form?"
+        description="What you typed is not kept."
+        confirmLabel="Leave"
+        cancelLabel="Keep editing"
+        onConfirm={leave}
+      />
     </form>
   )
 }

@@ -62,27 +62,34 @@ export function cleanSignUpName(raw: string): string {
 }
 
 /**
- * The first thing wrong with a name and email, or null when both are fine.
- * A visitor is asked for their own name; an admin adding somebody by hand is
- * asked for theirs (polish/16, Part 40).
+ * What is wrong with a name and an email, each under its own box. A visitor
+ * is asked for their own name; an admin adding somebody by hand is asked for
+ * theirs (polish/16, Part 40).
  */
-export function signUpProblem(
+export function signUpProblems(
   input: {
     name: string
     email: string
   },
   whose: "your" | "their" = "your"
-): string | null {
+): { name?: string; email?: string } {
+  const problems: { name?: string; email?: string } = {}
   // Checked as it would be kept, so a name of nothing but invisible
   // characters is not saved as a blank one.
-  if (!cleanSignUpName(input.name)) return `Enter ${whose} name.`
+  if (!cleanSignUpName(input.name)) problems.name = `Enter ${whose} name.`
   if (
     CONTROL_CHARACTERS.test(input.email.trim()) ||
     !looksLikeEmail(input.email)
   ) {
-    return "Enter a valid email address."
+    problems.email = "Enter a valid email address."
   }
-  return null
+  return problems
+}
+
+/** The first thing wrong with a name and email, or null when both are fine. */
+export function signUpProblem(...asked: Parameters<typeof signUpProblems>): string | null {
+  const problems = signUpProblems(...asked)
+  return problems.name ?? problems.email ?? null
 }
 
 /**

@@ -6,6 +6,7 @@ import {
   getClaimErrorMessage,
   loadMyListings,
 } from "@/lib/api/directory/claims"
+import { loadDirectoryIsOn } from "@/lib/api/directory/saves"
 import { loadMyListingEvents } from "@/lib/api/events/submissions"
 import { loadMyListingJobs } from "@/lib/api/jobs/owner"
 import { loadMyListingProperties } from "@/lib/api/real-estate/owner"
@@ -61,14 +62,16 @@ export const Route = createFileRoute("/_authenticated/my-listings")({
       loadMyListingJobs(),
       loadMyListingProperties(),
     ])
-    return { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties }
+    // Only an empty page has a use for the way to the directory.
+    const directoryOn = !listings.length && (await loadDirectoryIsOn())
+    return { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, directoryOn }
   },
   component: MyListingsRoute,
   errorComponent: routeErrorComponent(getClaimErrorMessage),
 })
 
 function MyListingsRoute() {
-  const { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties } = Route.useLoaderData()
+  const { listings, ownerEvents, ownerDeals, ownerJobs, ownerProperties, directoryOn } = Route.useLoaderData()
   return (
     <MyListings
       listings={listings}
@@ -76,6 +79,7 @@ function MyListingsRoute() {
       ownerDeals={ownerDeals}
       ownerJobs={ownerJobs}
       ownerProperties={ownerProperties}
+      directoryOn={directoryOn}
       checkout={Route.useSearch()}
     />
   )

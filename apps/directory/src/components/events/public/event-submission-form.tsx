@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 import {
   ImagePlus,
   Loader2Icon,
@@ -21,6 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DatePicker } from "@/components/ui/date-picker"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -175,7 +176,10 @@ export function EventSubmissionFields({
  */
 export function EventSubmissionForm({ form }: { form: FormInfo }) {
   const box = useEventSubmission(form)
-  const { values, sending, sent, startAgain } = box
+  const { values, photo, dirty, sending, sent, startAgain } = box
+  const [leaving, setLeaving] = React.useState(false)
+  const navigate = useNavigate()
+  const leave = () => void navigate({ to: "/events" })
 
   if (sent) {
     return (
@@ -218,10 +222,19 @@ export function EventSubmissionForm({ form }: { form: FormInfo }) {
           {sending ? <Loader2Icon className="animate-spin" /> : null}
           Send suggestion
         </Button>
-        <Button asChild variant="ghost">
-          <Link to="/events">Cancel</Link>
+        <Button type="button" variant="ghost" disabled={sending} onClick={() => (dirty ? setLeaving(true) : leave())}>
+          Cancel
         </Button>
       </div>
+      <ConfirmDialog
+        open={leaving}
+        onOpenChange={setLeaving}
+        title="Leave this form?"
+        description={photo ? "What you typed and the photo you picked are not kept." : "What you typed is not kept."}
+        confirmLabel="Leave"
+        cancelLabel="Keep editing"
+        onConfirm={leave}
+      />
     </form>
   )
 }

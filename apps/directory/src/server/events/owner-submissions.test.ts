@@ -454,7 +454,7 @@ describe("an owner changing an event", () => {
     })
   })
 
-  it("refuses somebody else's event and a turned-down one", async () => {
+  it("refuses somebody else's event, and puts a turned-down one back in the queue", async () => {
     const submission = await sent()
     expect(
       await changeOwnerEvent(otherOwnerId, submission.id, openMic(), database, at)
@@ -462,12 +462,28 @@ describe("an owner changing an event", () => {
     await reviewEventSubmission(
       siteId,
       submission.id,
-      { decision: "reject", reviewerId: adminId },
+      { decision: "reject", note: "Which stage?", reviewerId: adminId },
       database
     )
     expect(
-      await changeOwnerEvent(ownerId, submission.id, openMic(), database, at)
+      await changeOwnerEvent(ownerId, submission.id, openMic({ startDate: "2026-09-01" }), database, at)
     ).toMatchObject({ outcome: "refused" })
+    // The same name sent again as a new event is waiting, so a fix would make two.
+    const twin = await sent()
+    expect(await changeOwnerEvent(ownerId, submission.id, openMic(), database, at)).toMatchObject({
+      outcome: "refused",
+      problem: expect.stringContaining("already sent an event with that name"),
+    })
+    await withdrawOwnerEvent(ownerId, twin.id, database, at)
+
+    expect(
+      await changeOwnerEvent(ownerId, submission.id, openMic({ description: "On the back stage." }), database, at)
+    ).toMatchObject({ outcome: "sent", fixed: true, submission: { id: submission.id, status: "pending" } })
+    const mine = (await ownerEventsFor(ownerId, database, at)).events[listingId]!
+    expect(mine).toHaveLength(1)
+    expect(mine[0]).toMatchObject({ id: submission.id, status: "pending", reviewNote: "", description: "On the back stage." })
+    const { eventId } = await reviewEventSubmission(siteId, submission.id, { decision: "approve", reviewerId: adminId }, database)
+    expect(eventId).toBeTruthy()
   })
 })
 

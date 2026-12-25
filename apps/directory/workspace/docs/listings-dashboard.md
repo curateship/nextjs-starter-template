@@ -207,6 +207,10 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   many properties are free. A listing can get each invitation once, and the
   right panel and the send history say which one went
   (`real-estate-posting.md`).
+- **An invitation names who it goes to.** Sending one asks "Invite Joe's
+  Diner?" and says "joe@diner.com gets one email, asking them to claim their
+  listing. It can't be taken back." Sending several says how many. Over 50,
+  the window counts as it goes: "Sending 100 of 200".
 - **Outreach keeps the unsent rows ticked.** Invitations go one listing after
   another, and a send that stops partway leaves the rows it never reached
   ticked, so Send invitations can carry on from there. A failed send's reason
@@ -216,6 +220,13 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   on one report each open an "Are you sure?" window naming who is emailed,
   from the footer, the ⋮ and Submissions' "Reject, point to it". Approve
   and Mark fixed do not ask. `useAskFirst` in `queue-parts.tsx` draws it.
+- **A note belongs to its own request.** The note under Submissions, Claims,
+  Owner changes and Deals from owners stays with the row it was typed for.
+  Click another row and its box is empty; come back and the note is there. It
+  goes once that request is answered, when another dashboard is opened from
+  the left menu, or on a reload. An answer that failed keeps it. Rejecting
+  ticked rows sends no notes, and drops the ones typed for them.
+  `useKeptNotes` in `queue-parts.tsx` holds them.
 - **One word for waiting.** Every queue's status reads Waiting, Approved and
   Rejected (Owner changes said "Needs review" and "Applied" until
   24 Nov 2026), the word the age chip uses. Only the words on screen changed;
@@ -314,6 +325,12 @@ opens the first row, and after that the dashboard remembers the record.
   then says its last changes were not saved. An address part
   saves when its box is left, never mid-word, because it moves the public
   page.
+- **A number field keeps what is typed.** 1.5, -3, .5 and 1,500 all save as
+  themselves. Letters say "That isn't a number." under the box, and nothing
+  half-typed is saved: the record keeps the number it had. Until 25 Dec 2026
+  the box threw away a point or a minus as it was typed, so 1.5 saved as 15
+  and -3 as 3. The same box is on events, jobs, properties and an owner's
+  own form (`listing-custom-fields.tsx`).
 - **The record ⋮** has a General tab of grouped rows, then actions, then the
   red one under a line.
 - **A listing's fields are lines in the panel** (see "The open listing"
@@ -496,7 +513,9 @@ are what used to sit above or beside the old tables:
 
 - Featured income, Running placements and Plans offered, from the Featured
   page's three cards. Plans offered says it in words under the figure: "2 of 3
-  plans on sale.", or "None on sale. 1 plan is switched off."
+  plans on sale.", or "None on sale. 1 plan is switched off." Featured income
+  and Running placements open Placements, and Plans offered opens the plans in
+  the ⋮.
 - Most saved listings, from the Saves page. A row opens the listing. Under the
   name is how many people saved it, and the pill on the right says how many
   saves ("3 saves"), so the two numbers never read as one.

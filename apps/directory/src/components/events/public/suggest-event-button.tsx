@@ -46,8 +46,11 @@ export function SuggestEventButton() {
   const [open, setOpen] = React.useState(false)
   const [form, setForm] = React.useState<FormInfo | null>(null)
   const [loading, setLoading] = React.useState(false)
+  /** Counts the openings: each one draws the form afresh, so it starts empty. */
+  const [opening, setOpening] = React.useState(0)
 
   async function openIt() {
+    setOpening((was) => was + 1)
     setOpen(true)
     if (form || loading) return
     setLoading(true)
@@ -78,6 +81,7 @@ export function SuggestEventButton() {
       </Button>
       {form ? (
         <SuggestEventDialog
+          key={opening}
           open={open}
           form={form}
           onClose={() => setOpen(false)}

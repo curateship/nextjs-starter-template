@@ -40,7 +40,7 @@ import {
   type RentalApplicationInput,
   type RentalApplicationProblems,
 } from "@/lib/real-estate/rental-application-fields"
-import { useLeftBoxes } from "@/lib/real-estate/use-left-boxes"
+import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 const EMPTY: RentalApplicationInput = {

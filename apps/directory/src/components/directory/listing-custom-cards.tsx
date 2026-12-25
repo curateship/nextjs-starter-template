@@ -41,13 +41,16 @@ export function ListingCustomCards({
                   tone={blank ? "empty" : "plain"}
                   wide={field.type === "richText" || field.type === "repeater"}
                 >
-                  <CustomFieldControl
-                    section={section}
-                    field={field}
-                    value={value}
-                    disabled={false}
-                    onChange={(next) => onChange({ ...values, [section.slug]: { ...answers, [field.key]: next } })}
-                  />
+                  {/* A number's message is 16px tall, and this box leaves 12px under the last field. */}
+                  <div className={field.type === "number" ? "pb-1" : undefined}>
+                    <CustomFieldControl
+                      section={section}
+                      field={field}
+                      value={value}
+                      disabled={false}
+                      onChange={(next) => onChange({ ...values, [section.slug]: { ...answers, [field.key]: next } })}
+                    />
+                  </div>
                 </PropertyBoxRow>
               )
             })}
