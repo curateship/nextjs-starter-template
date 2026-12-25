@@ -11,6 +11,7 @@ import {
 import { RecordFrame } from "@/components/crm/record-frame"
 import { Figures } from "@/components/content-app/channel-tracker/tally-parts"
 import { useVaultProject, VaultProjectProvider } from "@/components/content-app/ig-research/vault-project"
+import { InstagramEmbed } from "@/components/content-app/instagram-embed"
 import { DetailNote, DetailRow, DetailRows } from "@/components/dashboard-page/detail-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { Button } from "@/components/ui/button"
@@ -122,7 +123,7 @@ export function IgPostRecord({
                 ...(post.kind === "reel" ? [{ label: "Length", value: formatDuration(post.durationSeconds) || "-" }] : []),
               ]}
             />
-            <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-3">
+            <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)]">
               <PanelCard icon={<ImageIcon />} storageId="ig-tally-post-details" title="This post">
                 <DetailRows>
                   <DetailRow label="Posted" value={formatDateTime(post.postedAt)} />
@@ -187,17 +188,14 @@ function PostMedia({ post, sample, network }: { post: IgPost; sample: boolean; n
       </div>
     )
   }
+  if (network === "instagram") return <InstagramEmbed kind={post.kind === "reel" ? "reel" : "p"} code={post.code} title={post.title} className="rounded-xl border" />
   return (
     <iframe
-      src={
-        network === "tiktok"
-          ? `https://www.tiktok.com/embed/v2/${encodeURIComponent(post.code)}`
-          : `https://www.instagram.com/${post.kind === "reel" ? "reel" : "p"}/${encodeURIComponent(post.code)}/embed/`
-      }
+      src={`https://www.tiktok.com/embed/v2/${encodeURIComponent(post.code)}`}
       title={post.title}
       allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
       allowFullScreen
-      className={cn("w-full rounded-xl border-0 bg-black", post.kind === "reel" ? "aspect-[9/16] max-h-[60vh]" : "aspect-[4/5] max-h-[60vh]")}
+      className="aspect-[9/16] max-h-[60vh] w-full rounded-xl border-0 bg-black"
     />
   )
 }

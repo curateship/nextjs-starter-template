@@ -416,12 +416,13 @@ export const appServerOptions: AppServerOptions = {
         name: "content-channel-tracker-keyless",
         tick: () => import("@/server/content-app/channel-tracker/tallies").then((tallies) => tallies.keylessTallyTick()),
       },
-      // Queues IG Account Tracker's reads on the reading accounts, one account at a time for each person, out of the
-      // tracker's share of their day: accounts pasted together first, then daily checks, weekly runs and older posts,
-      // those three only with VIRAL_WATCH_ENABLED=1 (`workspace/docs/ig-account-tracker.md`). The reads run on the browser program.
+      // Queues IG Account Tracker's reads, one account at a time for each person: accounts pasted together first, then
+      // daily checks, weekly runs and older posts, those three only with VIRAL_WATCH_ENABLED=1
+      // (`workspace/docs/ig-account-tracker.md`). A read with no Instagram account runs here, one at a time and not
+      // waited for; what Instagram won't show that way runs on the browser program, on a reading account.
       {
         name: "content-ig-account-tracker",
-        tick: () => import("@/server/content-app/ig-tracker/schedule").then((schedule) => schedule.igTrackerTick()),
+        tick: () => import("@/server/content-app/ig-tracker/schedule").then(async (schedule) => void (await schedule.igTrackerTick())),
       },
       // Reads TikTok Account Tracker's accounts with yt-dlp, one at a time and not waited for, handing a read TikTok
       // refuses to a TikTok account's phone. Pressed reads always; daily checks, weekly runs and older videos only with

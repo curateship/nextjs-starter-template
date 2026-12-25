@@ -54,6 +54,7 @@ import type { FinderId } from "@/lib/video/walk-edit-settings"
 import { markBetween, savedReview, withChoice, withoutChoices, type ReviewChoices, type ReviewMark } from "@/lib/video/review-marks"
 import { layCover, withoutCover, type CoveredStretch, type CoverPiece } from "@/lib/video/cover-music"
 import { findTurnOnCc, newTurnOnCcClip } from "@/lib/video/turn-on-cc"
+import { BELL_PRESS_MS, newBellSoundClip, type SocialPlatform } from "@/lib/video/social-stickers"
 import { patchClipStretch } from "@/lib/video/review-list"
 import {
   MAX_TIMELINE_TRACKS,
@@ -155,6 +156,9 @@ export type EditorAction =
   // Picked clips dragged together, by one time and one lane offset
   // (planGroupMove).
   | { type: "MOVE_CLIPS"; clipIds: string[]; deltaMs: number; deltaLanes: number }
+  // Which app's button a Subscribe sticker is. YouTube's has a bell, so its
+  // ding comes and goes with it (social-stickers.md).
+  | { type: "SET_SUBSCRIBE_APP"; clipId: string; platform: SocialPlatform }
   // `transient` skips the undo snapshot — for edits that arrive in a stream
   // (typing into a text clip, dragging a slider) so one undo does not step
   // back a single character.
@@ -1163,6 +1167,33 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
           : placeClipInNewTrack(placed, action.sound, action.soundAtMs)
       // One step back takes both away, and the sticker stays the one picked.
       return { ...withSound, past: placed.past, selectedClipId: action.clip.id }
+    }
+
+    case "SET_SUBSCRIBE_APP": {
+      const sticker = findClip(state.tracks, action.clipId)?.clip
+      if (!sticker || sticker.socialPlatform === action.platform) return state
+      const isBell = (clip: EditorClip) => clip.bellPress && clip.pressFor === sticker.id
+      const tracks = state.tracks
+        // The ding's own lane goes with it, so switching back and forth never piles up empty lanes.
+        .filter((track) => !track.clips.length || !track.clips.every(isBell))
+        .map((track) => ({
+          ...track,
+          clips: track.clips
+            .filter((clip) => !isBell(clip))
+            .map((clip) => (clip.id === sticker.id ? { ...clip, socialPlatform: action.platform } : clip)),
+        }))
+      const changed = pushUndo(state, tracks)
+      // A sticker gone before its bell is pressed has nothing to ring.
+      if (action.platform !== "youtube" || sticker.durationMs <= BELL_PRESS_MS) return changed
+      const bell = newBellSoundClip(editorId(), sticker.id)
+      const atMs = sticker.startMs + BELL_PRESS_MS
+      // Not on the click's lane: a longer click sound chosen later would run into it.
+      const withBell =
+        tracks.length >= MAX_TIMELINE_TRACKS
+          ? placeClip(changed, bell, atMs)
+          : placeClipInNewTrack(changed, bell, atMs)
+      // One step back takes both away, and the sticker stays the one picked.
+      return { ...withBell, past: changed.past, selectedClipId: state.selectedClipId }
     }
 
     case "ADD_TRACK":

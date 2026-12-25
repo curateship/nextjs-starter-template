@@ -18,6 +18,7 @@ import {
   InfoIcon,
 } from "lucide-react"
 
+import { InstagramEmbed } from "@/components/content-app/instagram-embed"
 import { PanelCard } from "@/components/shared/panel-card"
 import { EmptyRecord } from "@/components/crm/record-frame"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
@@ -318,7 +319,7 @@ function PlayerBody({
 
           {/* Everything under the player is a card, like the AI's (Tyler, 4 Nov 2026: "all these should be in cards"). */}
           {/* No space under the last card either: it sits straight on the footer's line (Tyler, 13 Dec 2026: "fix gap"). */}
-          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] gap-3.75 pt-3.75", PANEL_GUTTER, "pb-0")}>
+          <div data-side-panel-body="" className={cn("grid grid-cols-[minmax(0,1fr)] pt-3.75", PANEL_GUTTER, "pb-0")}>
           {/* What is said comes first, right under the video, and a click on a line plays from it (Tyler, 4 Nov
               2026: "the what is said card should be under video and clicking on the text takes me to that part of
               the video"). */}
@@ -480,16 +481,7 @@ function Player({
     )
   }
   if (video.platform === "instagram") {
-    return (
-      <iframe
-        // Instagram's own embed: free, and a reel plays there without a reading account.
-        src={`https://www.instagram.com/${video.kind === "carousel" ? "p" : "reel"}/${encodeURIComponent(video.platformVideoId)}/embed/`}
-        title={video.title}
-        allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
-        allowFullScreen
-        className="aspect-[9/16] max-h-[60vh] w-full border-0 bg-black"
-      />
-    )
+    return <InstagramEmbed kind={video.kind === "carousel" ? "p" : "reel"} code={video.platformVideoId} title={video.title} />
   }
   const platform = creatorPlatformLabels[video.platform]
   return (

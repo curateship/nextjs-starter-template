@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises"
 import type { Agent, IncomingHttpHeaders } from "node:http"
 import { request as httpsRequest } from "node:https"
 import { connect, isIP, type LookupFunction } from "node:net"
+import { createGunzip } from "node:zlib"
 
 import { HttpsProxyAgent } from "https-proxy-agent"
 import { SocksProxyAgent } from "socks-proxy-agent"
@@ -178,6 +179,8 @@ export type ThroughOptions = {
   timeoutMs?: number
   /** Stop reading the answer past this many bytes; a page's first part says enough. */
   maxBytes?: number
+  /** Ask for the answer compressed, for pages read in bulk through a proxy that may charge by data. */
+  gzip?: boolean
 }
 
 export type ThroughAnswer = { status: number; body: string; headers: IncomingHttpHeaders }
@@ -195,13 +198,15 @@ export function requestThrough(url: string, agent: Agent | undefined, options: T
       {
         agent,
         method: options.method ?? "GET",
-        headers: { ...options.headers, ...(options.body ? { "content-length": String(options.body.length) } : {}) },
+        headers: { ...options.headers, ...(options.gzip ? { "accept-encoding": "gzip" } : {}), ...(options.body ? { "content-length": String(options.body.length) } : {}) },
         timeout: timeoutMs,
       },
       (res) => {
         let data = ""
-        res.setEncoding("utf8")
-        res.on("data", (chunk: string) => {
+        const zipped = options.gzip === true && res.headers["content-encoding"] === "gzip"
+        const body = zipped ? res.pipe(createGunzip()) : res
+        body.setEncoding("utf8")
+        body.on("data", (chunk: string) => {
           data += chunk
           if (options.maxBytes && data.length >= options.maxBytes) res.destroy()
         })
@@ -209,8 +214,18 @@ export function requestThrough(url: string, agent: Agent | undefined, options: T
           clearTimeout(deadline)
           resolve({ status: res.statusCode ?? 0, body: data, headers: res.headers })
         }
-        res.on("end", finish)
-        res.on("close", finish)
+        body.on("end", finish)
+        if (zipped) {
+          // Half a compressed page is no page: a connection cut short is a failure, not a short answer.
+          const broken = () => {
+            clearTimeout(deadline)
+            reject(new Error("The answer was cut short."))
+          }
+          body.on("error", broken)
+          res.on("aborted", broken)
+        } else {
+          res.on("close", finish)
+        }
       }
     )
     // One deadline for the whole test, connecting included, and it settles

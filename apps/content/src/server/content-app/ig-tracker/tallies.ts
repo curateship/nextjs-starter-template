@@ -20,9 +20,10 @@ import {
 import { keptNotes } from "@/lib/viral/notes"
 import { viralSays } from "@/lib/viral/viral"
 import { now, uuid } from "@/server/auth/security"
-import { igPostsLeftToday, listIgReaders, NO_IG_READER_MESSAGE } from "@/server/content-app/ig-research/readers"
+import { listIgReaders, NO_IG_READER_MESSAGE } from "@/server/content-app/ig-research/readers"
 import { FAILED_WAIT_MS } from "@/server/content-app/ig-tracker/read"
 import { ensureSampleIgTally } from "@/server/content-app/ig-tracker/sample"
+import { clickedReserve, noReaderWords, signedOutWay, trackerDay } from "@/server/content-app/ig-tracker/signed-out-way"
 import type { ProjectMedian } from "@/lib/content-app/channel-tracker/project-sums"
 import {
   contentIgTallies,
@@ -44,9 +45,11 @@ import { promoJobs, promoProjects } from "@/server/social/schema"
  * gone.
  *
  * A tally shows as soon as it is made and is kept once Save is pressed, as a
- * YT tally is. Instagram is read by IG Research's reading accounts, out of the
- * tracker's own share of their day (`readers.ts`), one read at a time as a
- * job on the browser program's queue (`ig_account`, `read.ts`).
+ * YT tally is. Instagram is read with no account when it can be, waiting on
+ * the tally for the worker (`signed-out.ts`). What Instagram won't show that
+ * way is read by IG Research's reading accounts, out of the tracker's own
+ * share of their day (`readers.ts`), one read at a time as a job on the
+ * browser program's queue (`ig_account`, `read.ts`).
  *
  * TikTok Account Tracker's tallies are here too, under `network` (Features
  * task Part 3; `workspace/docs/tiktok-account-tracker.md`). Their reads wait
@@ -89,29 +92,78 @@ async function projectNames(ownerId: string, database: CustomShellDb) {
 
 // ---- Reading ----------------------------------------------------------------------------------------------
 
+/** The start of the worker's own mark in `readJobId`, on a read it does itself with no job, kept to a job id's 36 letters. */
+export const WORKER_MARK = "w:"
+
+/** True when the tally's read is the worker's: waiting for it, or running in it. */
+const isWorkerRead = (tally: Pick<ContentIgTallyRow, "readJobId" | "readKind">) =>
+  tally.readKind !== null && (tally.readJobId === null || tally.readJobId.startsWith(WORKER_MARK))
+
 /**
- * Queues one read of the tally on a reading account, out of the tracker's
- * share of its day. A tally reads one thing at a time, so a read already
- * waiting is left to finish. Refused when there is no reading account or
- * every one has used the tracker's share today; the refusal is kept on the
- * tally in plain words, and thrown for a read somebody pressed.
+ * Queues one read of the tally. A tally reads one thing at a time, so a read
+ * already waiting is left to finish. Instagram is read with no account when
+ * it can be, else on a reading account, out of the tracker's share of its
+ * day. Refused when neither can; the refusal is kept on the tally in plain
+ * words, and thrown for a read somebody clicked.
+ *
+ * Filling in older posts waits rather than take a reading account's posts
+ * when all it needs is time: the day's number to start again, or Instagram's
+ * hour of rest to pass. It also leaves part of the day for clicked reads
+ * (`clickedReserve`).
  */
 export async function queueIgRead(
-  tally: Pick<ContentIgTallyRow, "id" | "ownerId" | "readJobId" | "network">,
+  tally: Pick<ContentIgTallyRow, "id" | "ownerId" | "readJobId" | "readKind" | "network" | "hiddenUntil">,
   kind: IgReadKind,
   database: CustomShellDb = db,
   at: Date = now(),
   pressed = true
 ): Promise<string | null> {
   if (tally.network === "tiktok") {
-    // Waits on the tally for the worker; a read already waiting or running is left to finish.
-    await database
-      .update(contentIgTallies)
-      .set({ readKind: kind, readError: null, readErrorAt: null, readWaitUntil: null, updatedAt: at })
-      .where(and(eq(contentIgTallies.id, tally.id), isNull(contentIgTallies.readKind)))
+    await waitForWorker(tally.id, kind, database, at)
     return null
   }
+  if (isWorkerRead(tally)) return null
   if (tally.readJobId && (await jobWaiting(tally.readJobId, database))) return null
+  const way = await signedOutWay(tally.ownerId, database, at)
+  // An account hidden from everyone signed out is still asked for that way when there is no reading account.
+  const hidden = tally.hiddenUntil !== null && tally.hiddenUntil > at && (await listIgReaders(tally.ownerId, database, at)).length > 0
+  const waits = kind === "fill" && !hidden && (way.ready ? way.left <= clickedReserve(way.perDay) : way.passes)
+  if (waits) {
+    await database.update(contentIgTallies).set({ readWaitUntil: new Date(at.getTime() + FAILED_WAIT_MS) }).where(eq(contentIgTallies.id, tally.id))
+    return null
+  }
+  if (way.ready && !hidden) {
+    // A job that ended without letting go of the tally no longer holds it.
+    if (tally.readJobId) await database.update(contentIgTallies).set({ readJobId: null, readKind: null }).where(and(eq(contentIgTallies.id, tally.id), eq(contentIgTallies.readJobId, tally.readJobId)))
+    await waitForWorker(tally.id, kind, database, at)
+    return null
+  }
+  const refused = await queueReaderJob(tally, kind, way.ready ? "" : way.words, database, at)
+  if (refused && pressed) throw viralSays(refused)
+  return refused
+}
+
+/** Leaves the read on the tally for the worker; one already waiting or running is left to finish. */
+async function waitForWorker(id: string, kind: IgReadKind, database: CustomShellDb, at: Date): Promise<void> {
+  await database
+    .update(contentIgTallies)
+    .set({ readKind: kind, readError: null, readErrorAt: null, readWaitUntil: null, updatedAt: at })
+    .where(and(eq(contentIgTallies.id, id), isNull(contentIgTallies.readKind)))
+}
+
+/**
+ * Puts the read on a reading account's queue, or keeps on the tally why it
+ * can't be: `why` it was not read with no account, when there is no reading
+ * account at all, else the reading accounts' own words. Answers the refusal.
+ */
+async function queueReaderJob(
+  tally: Pick<ContentIgTallyRow, "id" | "ownerId">,
+  kind: IgReadKind,
+  why: string,
+  database: CustomShellDb,
+  at: Date,
+  noReaderWaitMs: number = FAILED_WAIT_MS
+): Promise<string | null> {
   try {
     const jobId = await queueJob(tally.ownerId, "ig_account", { tallyId: tally.id, kind }, database)
     await database
@@ -120,15 +172,29 @@ export async function queueIgRead(
       .where(eq(contentIgTallies.id, tally.id))
     return null
   } catch (error) {
-    // A refusal from the reading accounts (none, or all resting) says why in its own words.
-    const message = error instanceof Error ? error.message : NO_IG_READER_MESSAGE
+    const said = error instanceof Error ? error.message : NO_IG_READER_MESSAGE
+    const noReader = said === NO_IG_READER_MESSAGE
+    const message = noReader && why ? noReaderWords(why) : said
     await database
       .update(contentIgTallies)
-      .set({ readJobId: null, readKind: null, readError: message, readErrorAt: at, readWaitUntil: new Date(at.getTime() + FAILED_WAIT_MS), updatedAt: at })
+      .set({ readJobId: null, readKind: null, readError: message, readErrorAt: at, readWaitUntil: new Date(at.getTime() + (noReader ? noReaderWaitMs : FAILED_WAIT_MS)), updatedAt: at })
       .where(eq(contentIgTallies.id, tally.id))
-    if (pressed) throw viralSays(message)
     return message
   }
+}
+
+/**
+ * A read with no account that came to nothing goes to a reading account, if
+ * the worker still holds it by its `mark`. `why` is said on the tally when
+ * there is no reading account, and the tick then waits `noReaderWaitMs`.
+ */
+export async function handToReadingAccount(tally: ContentIgTallyRow, mark: string, why: string, database: CustomShellDb, at: Date, noReaderWaitMs?: number): Promise<void> {
+  const [held] = await database
+    .select({ id: contentIgTallies.id })
+    .from(contentIgTallies)
+    .where(and(eq(contentIgTallies.id, tally.id), eq(contentIgTallies.readJobId, mark)))
+    .limit(1)
+  if (held) await queueReaderJob(tally, tally.readKind ?? "first", why, database, at, noReaderWaitMs)
 }
 
 /** True while the job is waiting or running. */
@@ -144,7 +210,7 @@ async function jobWaiting(jobId: string, database: CustomShellDb): Promise<boole
  * once are saved straight away and wait their turn in the tracker's number
  * (Part 15), the list showing them as "Waiting to be read".
  *
- * With no reading account, or none with the tracker's posts left today, the
+ * When it can be read neither with no account nor on a reading account, the
  * tally is still made, as IG Research's projects are, and `refused` says why
  * nothing was read; the tally says it too.
  */
@@ -180,7 +246,7 @@ export async function startIgTallies(
       .where(and(isNull(contentIgTallies.savedAt), lt(contentIgTallies.createdAt, new Date(at.getTime() - UNSAVED_KEEP_MS))))
     const id = uuid()
     await database.insert(contentIgTallies).values({ id, ownerId, network, projectId, handle, name: `@${handle}`, createdAt: at, updatedAt: at })
-    const refused = await queueIgRead({ id, ownerId, readJobId: null, network }, "first", database, at, false)
+    const refused = await queueIgRead({ id, ownerId, readJobId: null, readKind: null, hiddenUntil: null, network }, "first", database, at, false)
     return { id, added: 1, existing: 0, refused }
   }
 
@@ -204,8 +270,8 @@ export async function startIgTallies(
       }))
     )
   }
-  const readers = network === "tiktok" ? [true] : await listIgReaders(ownerId, database, at)
-  return { id: null, added: fresh.length, existing: read.handles.length - fresh.length, refused: readers.length ? null : NO_IG_READER_MESSAGE }
+  const refused = network === "tiktok" ? null : (await trackerDay(ownerId, database, at)).refused
+  return { id: null, added: fresh.length, existing: read.handles.length - fresh.length, refused }
 }
 
 /**
@@ -293,13 +359,13 @@ export async function setIgDailyCheck(ownerId: string, id: string, on: boolean, 
       .where(
         and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.network, "instagram"), eq(contentIgTallies.dailyCheck, true), isNotNull(contentIgTallies.savedAt))
       )
-    const { perDay, readers } = await igPostsLeftToday(ownerId, database, at, "tracker")
-    const room = dailyChecksRoom(readers ? perDay : 0)
+    const { perDay } = await trackerDay(ownerId, database, at)
+    const room = dailyChecksRoom(perDay)
     if (checks + 1 > room) {
       throw viralSays(
         room
-          ? `The tracker reads ${perDay} posts a day, which holds ${room} daily ${room === 1 ? "check" : "checks"} of 12 posts. Switch one off, or raise the tracker's number under Instagram in Settings → Behaviour.`
-          : "The tracker has no posts a day to check with. Add a reading account, or raise the tracker's number, under Instagram in Settings → Behaviour."
+          ? `The tracker reads ${perDay} posts a day, which holds ${room} daily ${room === 1 ? "check" : "checks"} of 12 posts. Switch one off, or raise "Posts a day read with no account" under Instagram in Settings → Behaviour.`
+          : "The tracker has no posts a day to check with. Raise \"Posts a day read with no account\", or add a reading account, under Instagram in Settings → Behaviour."
       )
     }
   }
@@ -360,18 +426,18 @@ function engagementFrom(sums: readonly SumRow[], followers: number | null, netwo
   return (engaged / counted / followers) * 100
 }
 
-/** Whether a tally's read is waiting or running, by its job: a job that ended without saying so does not hold it. */
+/** Which tallies have a read waiting or running: one of the worker's by its mark, one on a reading account by its job, which does not hold it once ended. */
 async function readingIds(rows: readonly Pick<ContentIgTallyRow, "id" | "readJobId" | "readKind" | "network">[], database: CustomShellDb): Promise<Set<string>> {
-  // A TikTok read waits on the tally itself until the worker has written it.
-  const tiktok = rows.filter((row) => row.network === "tiktok" && row.readKind).map((row) => row.id)
-  const jobIds = rows.flatMap((row) => (row.network === "instagram" && row.readJobId ? [row.readJobId] : []))
-  if (!jobIds.length) return new Set(tiktok)
+  // Every TikTok read is the worker's until it is written, also one handed to a phone.
+  const worker = rows.filter((row) => (row.network === "tiktok" ? row.readKind : isWorkerRead(row))).map((row) => row.id)
+  const jobIds = rows.flatMap((row) => (row.network === "instagram" && row.readJobId && !isWorkerRead(row) ? [row.readJobId] : []))
+  if (!jobIds.length) return new Set(worker)
   const live = await database
     .select({ id: promoJobs.id })
     .from(promoJobs)
     .where(and(inArray(promoJobs.id, jobIds), inArray(promoJobs.status, ["queued", "running"])))
   const liveIds = new Set(live.map((job) => job.id))
-  return new Set([...tiktok, ...rows.filter((row) => row.readJobId && liveIds.has(row.readJobId)).map((row) => row.id)])
+  return new Set([...worker, ...rows.filter((row) => row.readJobId && liveIds.has(row.readJobId)).map((row) => row.id)])
 }
 
 /**
@@ -485,7 +551,8 @@ function postFromRow(row: ContentIgTallyPostRow, network: TrackerNetwork): IgPos
  * How far the filling-in of older posts has got (Part 3), and about how many
  * days it has left: the posts left of this account and of every saved account
  * ahead of it, over the tracker's posts a day once the daily checks and the
- * weekly runs have had theirs.
+ * weekly runs have had theirs. Those are the ones read with no account, unless
+ * Instagram hides this account from everyone signed out.
  */
 async function fillOf(row: ContentIgTallyRow, read: number, database: CustomShellDb, at: Date): Promise<IgFill> {
   const total = row.mediaCount
@@ -506,7 +573,9 @@ async function fillOf(row: ContentIgTallyRow, read: number, database: CustomShel
         .groupBy(contentIgTallyPosts.tallyId)
     : []
   const postsAhead = ahead.reduce((sum, other) => sum + Math.max(0, (other.mediaCount ?? 0) - (known.find((each) => each.tallyId === other.id)?.posts ?? 0)), 0)
-  const { perDay } = await igPostsLeftToday(row.ownerId, database, at, "tracker")
+  const day = await trackerDay(row.ownerId, database, at)
+  const readersPerDay = day.perDay - day.signedOutPerDay
+  const perDay = row.hiddenUntil && row.hiddenUntil > at ? readersPerDay : day.signedOutPerDay - clickedReserve(day.signedOutPerDay) || readersPerDay
   const fillPerDay = perDay - trackerDailyNeed(saved.length, saved.filter((other) => other.dailyCheck).length)
   return { read, total, done: false, days: total === null ? null : fillDays(total - read, postsAhead, fillPerDay) }
 }
@@ -558,12 +627,9 @@ export async function loadIgTally(ownerId: string, id: string, database: CustomS
     ),
     reading: reading.has(row.id),
     readKind: reading.has(row.id) ? row.readKind : null,
-    // An account waiting its turn with no reading account to read it says so, rather than waiting for ever.
+    // An account waiting its turn that nothing can read says so, rather than waiting for ever.
     readError:
-      row.readError ??
-      (row.network === "instagram" && !runs.length && !reading.has(row.id) && !row.isSample && !(await listIgReaders(ownerId, database, at)).length
-        ? NO_IG_READER_MESSAGE
-        : null),
+      row.readError ?? (row.network === "instagram" && !runs.length && !reading.has(row.id) && !row.isSample ? (await trackerDay(ownerId, database, at)).refused : null),
     fill: await fillOf(row, own.length, database, at),
     formats: row.formats,
     pinnedPosts: posts.filter((post) => post.keptOnTopAt !== null).map((post) => post.code),

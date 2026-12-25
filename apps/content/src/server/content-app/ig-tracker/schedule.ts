@@ -2,8 +2,9 @@ import { and, asc, eq, isNotNull, isNull, lt, notInArray, or, sql } from "drizzl
 
 import type { IgReadKind, TrackerNetwork } from "@/lib/content-app/ig-tracker/ig-tally"
 import { now } from "@/server/auth/security"
-import { igPostsLeftToday } from "@/server/content-app/ig-research/readers"
 import { FAILED_WAIT_MS } from "@/server/content-app/ig-tracker/read"
+import { claimSignedOutRead, instagramFetch, readSignedOut } from "@/server/content-app/ig-tracker/signed-out"
+import { trackerDay } from "@/server/content-app/ig-tracker/signed-out-way"
 import { queueIgRead } from "@/server/content-app/ig-tracker/tallies"
 import { contentIgTallies, type ContentIgTallyRow } from "@/server/content-app/schema"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
@@ -14,7 +15,9 @@ import { backgroundReadsEnabled } from "@/server/viral/watch-switch"
  * IG Account Tracker's own tick (`workspace/docs/ig-account-tracker.md`),
  * every pass of the ticker. Each person's tracker reads one account at a time,
  * so a pass queues at most one read a person, and only while the tracker has
- * posts left today on a reading account. The order each day:
+ * posts left today, with no account or on a reading account. The pass then
+ * starts one waiting read with no account (`signed-out.ts`). The order each
+ * day:
  *
  * 1. **Accounts pasted several at once** and not read yet (Part 15). These
  *    were pressed, so like a pasted YT channel they read whether or not
@@ -34,7 +37,8 @@ import { backgroundReadsEnabled } from "@/server/viral/watch-switch"
 const DAY_MS = 24 * 60 * 60 * 1000
 const WEEK_MS = 7 * DAY_MS
 
-export async function igTrackerTick(at: Date = now(), database: CustomShellDb = defaultDb): Promise<void> {
+/** `reading` is the read this pass started, handed back inside an object so that nobody waits for it by awaiting the pass. */
+export async function igTrackerTick(at: Date = now(), database: CustomShellDb = defaultDb, fetcher: typeof instagramFetch = instagramFetch): Promise<{ reading: Promise<void> | null }> {
   await settleEndedReads(at, database)
   const owners = await database
     .selectDistinct({ ownerId: contentIgTallies.ownerId })
@@ -47,6 +51,10 @@ export async function igTrackerTick(at: Date = now(), database: CustomShellDb = 
     } catch (error) {
       console.error("IG Account Tracker's tick failed for one person", ownerId, error)
     }
+  }
+  const claimed = await claimSignedOutRead(at, database)
+  return {
+    reading: claimed && readSignedOut(claimed, database, fetcher).catch((error: unknown) => console.error("An Instagram tally's read failed to finish", claimed.id, error)),
   }
 }
 
@@ -80,11 +88,11 @@ async function tickOwner(ownerId: string, background: boolean, at: Date, databas
   const [waiting] = await database
     .select({ id: contentIgTallies.id })
     .from(contentIgTallies)
-    .where(and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.network, "instagram"), isNotNull(contentIgTallies.readJobId)))
+    .where(and(eq(contentIgTallies.ownerId, ownerId), eq(contentIgTallies.network, "instagram"), or(isNotNull(contentIgTallies.readJobId), isNotNull(contentIgTallies.readKind))))
     .limit(1)
   if (waiting) return
-  const { left, readers } = await igPostsLeftToday(ownerId, database, at, "tracker")
-  if (!readers || left <= 0) return
+  const { left } = await trackerDay(ownerId, database, at)
+  if (left <= 0) return
   const next = await nextRead(ownerId, background, at, database)
   if (next) await queueIgRead(next.tally, next.kind, database, at, false)
 }
@@ -126,7 +134,7 @@ export async function nextRead(
   )
   if (weekly) return { tally: weekly, kind: "weekly" }
   const fill = await first(
-    and(isNotNull(contentIgTallies.lastRunAt), eq(contentIgTallies.fillDone, false), eq(contentIgTallies.isPrivate, false), isNotNull(contentIgTallies.fillCursor)),
+    and(isNotNull(contentIgTallies.lastRunAt), eq(contentIgTallies.fillDone, false), eq(contentIgTallies.isPrivate, false), or(isNotNull(contentIgTallies.fillCursor), isNotNull(contentIgTallies.signedOutCursor))),
     asc(contentIgTallies.createdAt)
   )
   if (fill) return { tally: fill, kind: "fill" }

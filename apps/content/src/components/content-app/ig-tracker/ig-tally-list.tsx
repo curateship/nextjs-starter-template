@@ -588,7 +588,7 @@ const NO_PICK = "none"
 
 /**
  * Tally an account: the accounts box and the project, as every New dropdown
- * is drawn. One account opens straight away and reads on a reading account;
+ * is drawn. One account opens straight away and is read at once;
  * several at once (Part 15) are saved and wait their turn on the list. A
  * wrong one refuses the whole box with its sentence, so nothing is half made.
  */
@@ -684,7 +684,7 @@ function NewIgTally({
       {busy ? (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-          {network === "tiktok" ? "Adding it." : "Asking a reading account to read it."}
+          Adding it.
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">

@@ -52,6 +52,14 @@ assumed. Don't ask for it first.
   others with a good statement hook". No hour, "5PM" or "Friday" in either.
   "At night" and "after dark" are fine. The vibe subtitles still say the hour
   and the weekday.
+- **The subtitles wait for the text on the picture.** The first subtitle
+  starts 2 seconds after the "Turn on CC" text is gone, and after the
+  Subscribe sticker is gone when the video has one. Tyler, 24 Dec 2026: "the
+  subtitles text needs to wait for 2 seconds to appear after the turn on
+  subtitles text and subscribe and bell".
+- **The Subscribe sticker waits for the text.** It comes in 2 seconds after
+  the "Turn on CC" text does. Tyler, 24 Dec 2026: "the subscribe and bell
+  graphic appear too fast after the turn on cc text. make it wait 2 secs".
 - **No highlights preview.** The video starts on the walk at 0:00. Tyler
   lays the preview himself with the editor's Clip preview tool, which also
   lays its fade-in and "In this video..." and moves the subtitles and the
@@ -212,11 +220,16 @@ the way a friend would mention it in passing.
 
 ### 5. Intro and outro
 
-- **Intro subtitle,** at 0:00 for about 4.5 seconds: one line setting the
-  scene from the weather, season and route, with no month in it. Tyler's
-  example said "This is Toronto in December." until the 18 Dec 2026 rule;
-  it reads now: "Rain, holiday lights and the Mink Mile. / This is Toronto
-  after dark." The first 📍 subtitle follows it.
+- **Intro,** always the first subtitles: 2 seconds after the "Turn on CC"
+  text is gone (step 6), so from 0:08.5 of the walk. Two subtitles of about
+  4 seconds each. One says hi and where he is, the other where he is walking
+  to today: "Hi! I'm in downtown Toronto, / on Bay Street just south of
+  Queen." then "Today I'm walking over to Yonge Street, / then up toward
+  Dundas Square." No month in either. Tyler, 24 Dec 2026: "the first text
+  starts too arubptly. should say where i am and where im walking to today".
+- **Then the first 📍 subtitle.** A place that has gone out of view by then
+  keeps its subtitle, with a pointer back: "The stone block we passed on the
+  left."
 - **Outro:** two subtitles on the last 9 seconds, ending 0.5 seconds before
   the end. One thanks the viewer for walking along, and one asks them to
   subscribe for the next walk. If the last tour subtitle runs into them,
@@ -246,6 +259,15 @@ picture tells them to, right after the preview.
   color: "#ffffff", strokeColor: "#000000", strokeWidth: 4, x: 0.5, y: 0.12 }`.
 - **Once:** if the timeline already has a text clip with these words, leave
   it as it is.
+- **With a Subscribe sticker:** lay one only when Tyler asks. It goes under
+  the text, starts 2 seconds after the text does (`startMs` 3500) and runs
+  4.5 seconds, which its mouse needs for both clicks. Keep the text up until
+  the sticker goes (`durationMs` 6500), so the first subtitle starts at
+  0:10. The Subscribe click sound goes 1.1 seconds into the sticker. The bell
+  gets a soft ding at 2.2 seconds: the first 0.8 seconds of the "Chime"
+  starter sound (`durationMs` 800, `fadeOutMs` 700, `volume` 0.2). Tyler,
+  24 Dec 2026: "the bell should sounds like a bell sound". The starter
+  sound called "Ding" at volume 0.4 was "too oxnoxious", so don't use it.
 - **By hand:** the editor has the same text as a tile, Elements → Social →
   "Turn on CC" (`apps/content/workspace/docs/social-stickers.md`).
 

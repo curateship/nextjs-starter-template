@@ -968,7 +968,7 @@ function VideoRecord({
                 { label: "Length", value: lengthWords(video.durationSeconds) },
               ]}
             />
-            <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)] gap-3">
+            <div data-side-panel-body="" className="grid grid-cols-[minmax(0,1fr)]">
               <PanelCard icon={<ClapperboardIcon />} storageId="channel-tally-video-details" title="This video">
                 <DetailRows>
                   <DetailRow

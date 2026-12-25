@@ -11,6 +11,7 @@ import {
   type EditorTrack,
 } from "./editor-store"
 import { clipAdTemplate, layAd, placeAds } from "@/lib/video/ads"
+import { clipSchema } from "@/lib/video/timeline-schema"
 
 function caption(id: string, startMs: number): EditorClip {
   return {
@@ -1518,6 +1519,60 @@ describe("a Subscribe click's link to its sticker", () => {
   it("stays with the first piece of a split", () => {
     const after = editorReducer(withClick, { type: "SPLIT_CLIP", clipId: "click", atMs: 1_300 })
     expect(clicks(after).map((clip) => clip.pressFor)).toEqual(["sub", undefined])
+  })
+})
+
+describe("the bell on a YouTube Subscribe sticker", () => {
+  const start = createInitialEditorState({
+    aspect: "16:9",
+    tracks: [
+      {
+        id: "stickers",
+        muted: false,
+        clips: [
+          { id: "sub", kind: "shape", name: "Subscribe button", shape: "subscribe", socialPlatform: "tiktok", startMs: 5_000, durationMs: 3_500, trimStartMs: 0 },
+        ],
+      },
+      {
+        id: "click-lane",
+        muted: false,
+        clips: [{ id: "click", kind: "audio", name: "Click", stockSound: "click", pressFor: "sub", startMs: 6_100, durationMs: 40, trimStartMs: 0 }],
+      },
+    ],
+  })
+  const bells = (state: typeof start) => state.tracks.flatMap((track) => track.clips).filter((clip) => clip.bellPress)
+  const youtube = editorReducer({ ...start, selectedClipId: "sub" }, { type: "SET_SUBSCRIBE_APP", clipId: "sub", platform: "youtube" })
+
+  it("brings its ding at the bell's press, on a lane of its own", () => {
+    expect(bells(youtube)).toEqual([expect.objectContaining({ kind: "audio", stockSound: "chime", pressFor: "sub", startMs: 7_200 })])
+    expect(youtube.tracks.map((track) => track.clips.map((clip) => clip.name))).toEqual([["Subscribe button"], ["Click"], ["Soft ding (bell)"]])
+    expect(youtube.selectedClipId).toBe("sub")
+    expect(bells(youtube).every((clip) => clipSchema.safeParse(clip).success)).toBe(true)
+  })
+
+  it("goes with one Undo, or with another app's button", () => {
+    expect(editorReducer(youtube, { type: "UNDO" }).tracks).toEqual(start.tracks)
+    const instagram = editorReducer(youtube, { type: "SET_SUBSCRIBE_APP", clipId: "sub", platform: "instagram" })
+    expect(bells(instagram)).toEqual([])
+    expect(instagram.tracks.map((track) => track.clips.map((clip) => clip.id))).toEqual([["sub"], ["click"]])
+  })
+
+  it("never lays a second one", () => {
+    expect(editorReducer(youtube, { type: "SET_SUBSCRIBE_APP", clipId: "sub", platform: "youtube" })).toBe(youtube)
+  })
+
+  it("stays away when the sticker is gone before the bell is pressed", () => {
+    const short = editorReducer(start, { type: "UPDATE_CLIP", clipId: "sub", patch: { durationMs: 2_000 } })
+    const after = editorReducer(short, { type: "SET_SUBSCRIBE_APP", clipId: "sub", platform: "youtube" })
+    expect(after.tracks[0].clips[0].socialPlatform).toBe("youtube")
+    expect(bells(after)).toEqual([])
+  })
+
+  it("is not run into by a longer click sound", () => {
+    const longer = editorReducer(youtube, { type: "UPDATE_CLIP", clipId: "click", patch: { stockSound: "riser", durationMs: 2_000 } })
+    for (const track of longer.tracks) {
+      track.clips.slice(1).forEach((clip, i) => expect(clip.startMs).toBeGreaterThanOrEqual(track.clips[i].startMs + track.clips[i].durationMs))
+    }
   })
 })
 
