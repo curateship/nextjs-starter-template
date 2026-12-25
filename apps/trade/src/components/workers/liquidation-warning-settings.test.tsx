@@ -4,6 +4,13 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ invalidate: vi.fn() }),
+}))
+const status = vi.hoisted(() => vi.fn())
+vi.mock("@/components/shell/shell-layout", () => ({
+  useShellRuntime: () => ({ reportSaveStatus: status }),
+}))
 vi.mock("@/lib/api/trade/liquidation-warning-settings", () => ({
   getLiquidationWarningLoadErrorMessage: vi.fn(() => "Could not load"),
   getLiquidationWarningSaveErrorMessage: vi.fn(() => "Could not save"),
@@ -14,7 +21,6 @@ vi.mock("@/lib/toast/error-toast", () => ({
   dismissErrorToast: vi.fn(),
   showErrorToast: vi.fn(),
 }))
-vi.mock("sonner", () => ({ toast: { success: vi.fn() } }))
 
 import { LiquidationWarningSettings } from "@/components/workers/liquidation-warning-settings"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -35,6 +41,14 @@ function enter(input: HTMLInputElement, value: string) {
   setValue?.call(input, value)
   input.dispatchEvent(new InputEvent("input", { bubbles: true }))
 }
+
+// The browser sends no form here: two boxes and no button.
+const pressEnter = (input: HTMLInputElement) =>
+  act(async () => {
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+    )
+  })
 
 beforeEach(() => {
   ;(
@@ -94,13 +108,12 @@ describe("liquidation warning settings", () => {
       "Leave both blank to switch off the account default"
     )
 
-    await act(async () => {
-      enter(usd!, "5.1")
-      enter(pct!, "")
-      host.querySelector("form")!.requestSubmit()
-    })
+    expect(host.querySelector("button")).toBeNull()
+    await act(async () => enter(usd!, "5.1"))
+    await act(async () => enter(pct!, ""))
+    await pressEnter(pct!)
 
-    expect(saveLiquidationWarningSettings).toHaveBeenCalledWith({
+    expect(saveLiquidationWarningSettings).toHaveBeenCalledExactlyOnceWith({
       usd: 5.1,
       pct: null,
     })
@@ -121,14 +134,50 @@ describe("liquidation warning settings", () => {
     const pct = host.querySelector<HTMLInputElement>(
       "#liquidation-warning-pct"
     )!
-    await act(async () => {
-      enter(pct, "101")
-      host.querySelector("form")!.requestSubmit()
-    })
-
-    expect(saveLiquidationWarningSettings).not.toHaveBeenCalled()
+    await act(async () => enter(pct, "101"))
     expect(pct.getAttribute("aria-invalid")).toBe("true")
     expect(showErrorToast).not.toHaveBeenCalled()
+    await pressEnter(pct)
+
+    expect(saveLiquidationWarningSettings).not.toHaveBeenCalled()
+    expect(showErrorToast).toHaveBeenCalledWith(
+      "Enter positive amounts. Out of 100 cannot be above 100."
+    )
+    expect(pct.value).toBe("101")
+  })
+
+  it("saves a good distance beside a wrong one, which keeps its last saved number", async () => {
+    vi.mocked(saveLiquidationWarningSettings).mockResolvedValue({
+      usd: 20,
+      pct: 50,
+    })
+    await act(async () => {
+      root.render(
+        <TooltipProvider>
+          <LiquidationWarningSettings initialValue={{ usd: 12, pct: 50 }} />
+        </TooltipProvider>
+      )
+    })
+    const box = (name: string) =>
+      host.querySelector<HTMLInputElement>(`#liquidation-warning-${name}`)!
+    await act(async () => enter(box("pct"), "500"))
+    await act(async () => enter(box("usd"), "20"))
+    await act(async () => {
+      box("usd").focus()
+      box("usd").blur()
+    })
+    expect(saveLiquidationWarningSettings).toHaveBeenCalledExactlyOnceWith({
+      usd: 20,
+      pct: 50,
+    })
+    expect(box("pct").value).toBe("500")
+    expect(box("pct").getAttribute("aria-invalid")).toBe("true")
+
+    // Put back to what the account already holds, it is not sent again.
+    await act(async () => enter(box("pct"), "50"))
+    await pressEnter(box("pct"))
+    expect(box("pct").getAttribute("aria-invalid")).toBeNull()
+    expect(saveLiquidationWarningSettings).toHaveBeenCalledOnce()
   })
 
   it("offers to try the load again after a failure", async () => {

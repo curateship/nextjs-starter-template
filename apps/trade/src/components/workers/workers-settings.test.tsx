@@ -291,6 +291,37 @@ describe("the risky switches ask first", () => {
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
   })
 
+  it("draws Real money as one row that ends in its named switch", async () => {
+    await show(dashboard({ enabled: true, paused: false }, true))
+    const row = switchFor("real-money").closest(".grid")!
+    expect(row.querySelector("h3")?.textContent).toBe("Real money")
+    expect(row.textContent?.match(/Real money/g)).toHaveLength(1)
+    expect(row.textContent?.endsWith("On")).toBe(true)
+    expect(
+      document.getElementById(
+        switchFor("real-money").getAttribute("aria-labelledby")!
+      )?.textContent
+    ).toBe("Real money")
+
+    const locked = dashboard({ enabled: true, paused: false }, false)
+    locked.realMoney.masterAllowed = false
+    await act(async () => root.unmount())
+    root = createRoot(host)
+    await show(locked)
+    expect(switchFor("real-money")).toBeNull()
+    expect(host.textContent).toContain("The server has locked real money off.")
+  })
+
+  it("says Not reported once when no price feed has reported", async () => {
+    const data = dashboard({ enabled: true, paused: false }, false)
+    data.workers[0].figures = [
+      { label: "Build", value: "built today" },
+      { label: "Prices", value: "Not reported" },
+    ]
+    await show(data)
+    expect(host.textContent?.match(/Not reported/g)).toHaveLength(1)
+  })
+
   it("asks before real money goes on, never before it goes off", async () => {
     await show(dashboard({ enabled: true, paused: false }, false))
     vi.mocked(changeRealMoneySwitch).mockResolvedValue(

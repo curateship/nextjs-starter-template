@@ -250,3 +250,44 @@ describe("several take-profit levels", () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("saving the stop and exit from the keyboard", () => {
+  it("saves like the button, refuses a wrong number, and sends nothing while one is saving", async () => {
+    const onSave = vi.fn(async () => true)
+    const show = (busy: boolean) =>
+      act(async () =>
+        root.render(
+          <TooltipProvider>
+            <BracketsDialog
+              position={position}
+              fills={[]}
+              busy={busy}
+              onSave={onSave}
+              onClose={() => {}}
+            />
+          </TooltipProvider>
+        )
+      )
+    // jsdom does not turn Enter into a submit, so this sends the submit itself.
+    const enter = () =>
+      act(async () =>
+        document
+          .querySelector<HTMLInputElement>("#brackets-stop")!
+          .form!.requestSubmit()
+      )
+    await show(false)
+    await type("#brackets-stop", "150")
+    await enter()
+    expect(onSave).not.toHaveBeenCalled()
+    expect(document.getElementById("brackets-refusal")?.textContent).toContain(
+      "Stop loss %"
+    )
+
+    await type("#brackets-stop", "2")
+    await enter()
+    expect(onSave).toHaveBeenCalledOnce()
+    await show(true)
+    await enter()
+    expect(onSave).toHaveBeenCalledOnce()
+  })
+})

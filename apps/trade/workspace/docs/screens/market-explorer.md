@@ -5,13 +5,39 @@ Markets at `/admin/markets` compares mainnet markets across exchanges.
 - Each exchange loads independently. A failed exchange keeps its name and a
   Try again button, which asks that exchange alone. The account's minimum
   volume applies before rows reach the page, and the count names the hidden rows.
-- Search, filters, sorting, columns, grouping and named views belong to the
+- Filters, sorting, columns, grouping and named views belong to the
   account. `trade_prefs.market_explorer` stores the settings. Migration
   `0166_trade_market_explorer.sql` adds the column. A failed save shows a toast
   and restores the last confirmed settings.
-- Clear filters keeps the chosen columns, sort and grouping.
+- **The search is for this visit only.** Typing narrows the list and saves
+  nothing. Leaving the page, or picking another saved view, empties the box.
+  The stored `search` field is kept and always saved empty, so text saved
+  before 25 Dec 2026 no longer narrows the list.
+- Clear filters keeps the chosen columns, sort and grouping. It also empties
+  the search.
+- **24h volume at least** offers Any, $1m, $10m, $100m and Custom. The box for
+  your own amount shows only under Custom. It starts at the amount already set,
+  so picking Custom changes no rows until a number is typed. A saved view with
+  an amount of its own opens on Custom.
+- **Naming a view.** Save view ends with Create view, and Rename view with Save
+  changes. Enter does the same as either button. An empty name says "Type a
+  name for the view." and a repeated one says "You already have a view with
+  that name." The box stays red until the name changes.
 - Exchange and Market always show. Open interest starts hidden. A hidden
   sorted column falls back to 24h volume. Narrow screens hide secondary figures.
+- **On a phone, Price comes straight after Market**, so the exchange, the market
+  and the price all fit without sliding. The column order the account saved is
+  not changed, and a view with Price switched off still has no price. The words
+  beside a market move under its name, and a long exchange name takes a second
+  line, because a phone has no hover to read the rest of it.
+- **The arrows beside each column in View** move it past the next column in the
+  list. The arrow that has nowhere to go is grey. The keyboard stays on the
+  same column after a move, also when its arrow has just turned grey.
+- **Lighter's markets show no kind.** Lighter does not say what any of its
+  markets is, so Trade files them all as other. Its own protocol file says so,
+  through `marketKinds: false`, and the page never checks the name. Ticking
+  crypto, or any kind but other, hides them, and Filters then says "Lighter
+  gives no kind for its markets. Tick other to see them."
 - The header uses the same shared toolbar as Newsletter. The icon, title and
   count sit left; search, Filters and View sit right. Exchanges live in Filters.
   View contains saved views, Table/Map, columns, grouping, live sorting,

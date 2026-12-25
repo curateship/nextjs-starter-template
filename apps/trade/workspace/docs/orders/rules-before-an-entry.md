@@ -25,6 +25,11 @@ New rule adds one and opens it. The row's buttons copy it (the copy starts
 switched off, so one condition never warns twice), open it, or delete it.
 Everything saves 700ms after the last change, with no Save button.
 
+On a phone the table slides inside its own card, and the page stays as wide as
+the screen. The sentence shown when there are no rules wraps to fit. Settings
+sizes its panel to what is inside it, so the table sits in `ScreenWideTable`,
+which Following uses too.
+
 A rule's window has:
 
 - **Name.** Shown in the window and on the Journal row. 1 to 40 letters, with

@@ -112,6 +112,8 @@ function symbolOf(data: Pick<Data, "markets">, marketKey: string): string {
  * "Show fewer" folds the list back to this many.
  */
 const FIRST_FILLS = 100
+/** The same for the coin's earlier trades. */
+const FIRST_EARLIER = 50
 
 /**
  * Puts a box's top back at the top of the panel it scrolls in. The panel's own
@@ -842,6 +844,8 @@ function EarlierTrades({
   actions: DetailsActions
 }) {
   const hiddenPnl = useHiddenPnlClass()
+  const [all, setAll] = React.useState(false)
+  const list = React.useRef<HTMLUListElement>(null)
   const earlier = React.useMemo(
     () =>
       data.trades
@@ -891,8 +895,8 @@ function EarlierTrades({
               </AreaChart>
             </ChartContainer>
           ) : null}
-          <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 text-[13px]">
-            {earlier.slice(0, 50).map((trade) => (
+          <ul ref={list} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 text-[13px]">
+            {(all ? earlier : earlier.slice(0, FIRST_EARLIER)).map((trade) => (
               <li key={trade.id}>
                 <button
                   type="button"
@@ -910,6 +914,20 @@ function EarlierTrades({
               </li>
             ))}
           </ul>
+          {earlier.length > FIRST_EARLIER ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="justify-self-start"
+              onClick={() => {
+                if (all) bringTopBack(list.current)
+                setAll(!all)
+              }}
+            >
+              {all ? "Show fewer" : `Show all ${earlier.length.toLocaleString()}`}
+            </Button>
+          ) : null}
         </>
       )}
     </PanelCard>

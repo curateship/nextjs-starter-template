@@ -11,7 +11,8 @@ server" or draws empty setting rows while four browser requests finish. Aster
 checks its saved margin against the exchange after the page is visible.
 
 The Trading engine card puts its six figures in two rows of three. Price feeds
-sit beneath them as one chip per exchange. An error appears above the figures
+sit beneath them as one chip per exchange, or one chip saying Not reported when
+no feed has reported yet. An error appears above the figures
 and can be dismissed with a small ghost button. Dismiss hides that occurrence
 for the current page visit. A later failure with the same words appears again.
 The engine sends the error time with its heartbeat; refreshing the heartbeat
@@ -37,8 +38,11 @@ status below. The title row uses the compact spacing left after the subheader
 was removed. The page does not print a separate "Read just now" line because
 Last heard from already gives the useful time.
 
-The Safety card holds Real money, the liquidation warning, and the real-money
-switch in separate horizontal rows. The Orders card holds Aster margin and the
+The Safety card has two rows. Real money comes first, with its switch and the
+word On or Off at the end of the row. When the server has locked real money off,
+that sentence stands where the switch would be. The liquidation warning is the
+row under it, and its two distances save themselves with no Save button
+(`../wallets/liquidation-warning.md`). The Orders card holds Aster margin and the
 choice between resting and watched plain orders in the same row style. Each row
 puts its control on the right when there is room and beneath the words on a
 narrow screen. The wallet, dollar-distance, and out-of-100 controls keep their

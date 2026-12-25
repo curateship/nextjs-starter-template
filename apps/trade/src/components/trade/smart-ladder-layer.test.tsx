@@ -994,3 +994,208 @@ it("hides the price shortcut over DCA rung controls and restores it clear of the
   await move(140)
   expect(shortcut()).not.toBeNull()
 })
+
+describe("moving a DCA ladder with the arrow keys", () => {
+  const handle = (label: string) =>
+    host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
+  async function key(label: string, name: string) {
+    const event = new KeyboardEvent("keydown", {
+      key: name,
+      bubbles: true,
+      cancelable: true,
+    })
+    handle(label).focus()
+    await act(async () => void handle(label).dispatchEvent(event))
+    return event.defaultPrevented
+  }
+  const MOVE = "Move the whole DCA ladder from rung 1"
+  const RESIZE = "Expand or contract the DCA ladder"
+  const STOP = "Move DCA stop loss"
+  const SUMMARY = "Move the whole DCA ladder from summary"
+  const EXIT = "Move the whole exit ladder from rung 2's exit"
+
+  // One screen pixel is one dollar here, so a key moves a line by $8.
+  async function drawPreview(tool: string | null = null) {
+    const moves = {
+      onMove: vi.fn(),
+      onResize: vi.fn(),
+      onMoveStop: vi.fn(),
+      onMoveExit: vi.fn(),
+    }
+    await act(async () =>
+      root.render(
+        <SmartLadderLayer
+          surface={surface}
+          colors={colors}
+          marketKey="market"
+          ladders={[]}
+          preview={{
+            anchorPx: 110,
+            rungs: [
+              { px: 100, dollars: 250 },
+              { px: 90, dollars: 500 },
+            ],
+            stopPct: 10,
+            exitGapPct: 0,
+            ...moves,
+          }}
+          tool={tool}
+          walletName={() => "Wallet"}
+        />
+      )
+    )
+    return moves
+  }
+
+  it("moves each handle one step up or down, through the same path as a drag", async () => {
+    const moves = await drawPreview()
+    expect(await key(MOVE, "ArrowUp")).toBe(true)
+    expect(moves.onMove.mock.lastCall?.[0]).toBeCloseTo(118.8, 9)
+    await key(MOVE, "ArrowDown")
+    expect(moves.onMove.mock.lastCall?.[0]).toBeCloseTo(101.2, 9)
+
+    await key(RESIZE, "ArrowUp")
+    expect(moves.onResize).toHaveBeenLastCalledWith(98)
+    await key(RESIZE, "ArrowDown")
+    expect(moves.onResize).toHaveBeenLastCalledWith(82)
+
+    await key(STOP, "ArrowUp")
+    expect(moves.onMoveStop).toHaveBeenLastCalledWith(89)
+    await key(STOP, "ArrowDown")
+    expect(moves.onMoveStop).toHaveBeenLastCalledWith(73)
+
+    await key(EXIT, "ArrowUp")
+    expect(moves.onMoveExit).toHaveBeenLastCalledWith(0, 118)
+  })
+
+  it("leaves other keys alone, and every key while a paint tool is held", async () => {
+    const moves = await drawPreview()
+    for (const name of ["Escape", "Enter", "ArrowLeft", "Tab"])
+      expect(await key(MOVE, name)).toBe(false)
+    expect(moves.onMove).not.toHaveBeenCalled()
+
+    const held = await drawPreview("trend")
+    expect(await key(MOVE, "ArrowUp")).toBe(false)
+    expect(held.onMove).not.toHaveBeenCalled()
+  })
+
+  function placed(patch: object = {}) {
+    return {
+      id: "ladder",
+      walletId: "wallet",
+      marketKey: "market",
+      kind: "dca",
+      status: "active",
+      flowRunId: null,
+      createdAt: 1,
+      updatedAt: 1,
+      plan: {
+        anchorPx: 110,
+        steppedDown: 0,
+        reclaim: null,
+        rungs: [100, 90].map((px) => ({
+          px,
+          sz: 1,
+          status: "waiting",
+          orderId: null,
+          sellOrderId: null,
+        })),
+        exitRungs: [],
+        takeProfit: null,
+        // The stop sits at $84.60, so one step up would put it over the last buy.
+        stopLoss: { mode: "lastRung", pct: 6, base: null },
+        ...patch,
+      },
+    } as unknown as SmartLadder
+  }
+  async function drawPlaced(
+    ladder: SmartLadder,
+    reshape: (ladder: SmartLadder, change: object) => Promise<boolean>,
+    readOnly = false
+  ) {
+    await act(async () =>
+      root.render(
+        <SmartLadderLayer
+          surface={surface}
+          colors={colors}
+          marketKey="market"
+          ladders={[ladder]}
+          preview={null}
+          tool={null}
+          readOnly={readOnly}
+          walletName={() => "Wallet"}
+          onReshapeLadder={reshape}
+        />
+      )
+    )
+  }
+
+  it("sends one move at a time for a placed ladder and keeps the keyboard on the handle", async () => {
+    let finish!: (saved: boolean) => void
+    const reshape = vi.fn(
+      () => new Promise<boolean>((resolve) => (finish = resolve))
+    )
+    const ladder = placed()
+    await drawPlaced(ladder, reshape)
+
+    await key(SUMMARY, "ArrowUp")
+    expect(reshape).toHaveBeenCalledExactlyOnceWith(ladder, {
+      anchorPx: expect.closeTo(118.8, 9),
+    })
+    // A held key repeats while the exchange is still answering.
+    expect(await key(SUMMARY, "ArrowUp")).toBe(true)
+    await key(MOVE, "ArrowDown")
+    expect(reshape).toHaveBeenCalledOnce()
+
+    handle(SUMMARY).focus()
+    await act(async () => finish(false))
+    expect(document.activeElement).toBe(handle(SUMMARY))
+    await key(SUMMARY, "ArrowDown")
+    expect(reshape).toHaveBeenCalledTimes(2)
+    await act(async () => finish(true))
+  })
+
+  it("sends nothing for a price the ladder cannot take, and stays ready", async () => {
+    const reshape = vi.fn(async () => true)
+    await drawPlaced(placed(), reshape)
+    await key(STOP, "ArrowUp")
+    expect(reshape).not.toHaveBeenCalled()
+    await key(STOP, "ArrowDown")
+    expect(reshape).toHaveBeenCalledOnce()
+  })
+
+  it("moves the exits of a ladder that has bought, one at a time, and none when it is read only", async () => {
+    let finish!: (saved: boolean) => void
+    const reshape = vi.fn(
+      () => new Promise<boolean>((resolve) => (finish = resolve))
+    )
+    const ladder = placed({
+      rungs: [100, 90].map((px) => ({
+        px,
+        sz: 2,
+        status: "filled",
+        sellOrderId: null,
+      })),
+      exitRungs: [
+        { status: "waiting", orderId: "exit-1", armedSz: 2 },
+        { status: "waiting", orderId: null, armedSz: 0 },
+      ],
+      takeProfit: { mode: "exitLadder", pct: null, exitGapPct: 0 },
+      stopLoss: null,
+    })
+    await drawPlaced(ladder, reshape)
+    await key(EXIT, "ArrowUp")
+    await key(EXIT, "ArrowUp")
+    expect(reshape).toHaveBeenCalledExactlyOnceWith(ladder, {
+      exitIndex: 0,
+      exitPx: 118,
+    })
+    await act(async () => finish(true))
+
+    await drawPlaced(ladder, reshape, true)
+    expect(handle(EXIT)).toBeNull()
+    await drawPlaced(placed(), reshape, true)
+    expect(handle(MOVE)).toBeNull()
+    expect(handle(SUMMARY)).toBeNull()
+  })
+})

@@ -1,7 +1,8 @@
 # Dialog button wording
 
-Editing a wallet ends with Save changes. Creating a market folder uses Create
-folder in both the inline form and the management window. The management
+Editing a wallet ends with Save changes. Saving a new Markets view ends with
+Create view, and renaming one with Save changes. Creating a market folder uses
+Create folder in both the inline form and the management window. The management
 window ends with a primary Done button because its changes save as they happen.
 
 A window that asks before doing something names the thing on its button, never

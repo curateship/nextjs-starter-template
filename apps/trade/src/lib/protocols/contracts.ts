@@ -455,6 +455,11 @@ export type MarketPickerCapabilities = {
   funding: boolean
   openInterest: boolean
   /**
+   * False where the exchange gives no kind for any of its markets, so every
+   * row is filed as "other". Left out where it does give them.
+   */
+  marketKinds?: false
+  /**
    * True where the venue can find a market that is not in the loaded list,
    * by name or address — an open network lists more coins than any list
    * holds. The picker then offers a lookup when a search matches nothing.

@@ -186,6 +186,7 @@ function BracketsForm({
         : null
 
   const save = async () => {
+    if (busy) return
     setAttempted(true)
     if (badTarget || badStop || tooMuch) return
     const savedTargets = parsedTargets.map((target) => ({
@@ -203,7 +204,14 @@ function BracketsForm({
   }
 
   return (
-    <>
+    <form
+      noValidate
+      className="flex min-h-0 flex-1 flex-col"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void save()
+      }}
+    >
       <DialogHeader>
         <DialogTitle>Stop and exit for {symbol}</DialogTitle>
         <DialogDescription>
@@ -397,17 +405,16 @@ function BracketsForm({
           Cancel
         </Button>
         <Button
-          type="button"
+          type="submit"
           className="shrink-0"
           aria-describedby={refusal ? "brackets-refusal" : undefined}
           disabled={busy}
-          onClick={() => void save()}
         >
           {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
           Save changes
         </Button>
       </DialogFooter>
-    </>
+    </form>
   )
 }
 

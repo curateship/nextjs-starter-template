@@ -56,10 +56,14 @@ import {
   clearExplorerFilters,
   EXPLORER_COLUMNS,
   EXPLORER_LABELS,
+  type ExplorerColumn,
   type ExplorerPrefs,
   type ExplorerView,
 } from "@/lib/trade/market-explorer"
 import { showErrorToast } from "@/lib/toast/error-toast"
+
+/** The amounts "24h volume at least" offers by name. */
+const VOLUME_PRESETS = [0, 1e6, 1e7, 1e8]
 
 function Choice({
   label,
@@ -125,6 +129,7 @@ function Amount({
 export function ExplorerControls({
   prefs,
   change,
+  setSearch,
   opening,
   venues,
   summary,
@@ -136,6 +141,7 @@ export function ExplorerControls({
   summary?: React.ReactNode
   prefs: ExplorerPrefs
   change: (prefs: ExplorerPrefs) => void
+  setSearch: (search: string) => void
   opening: ExplorerOpening
   venues: readonly ExplorerVenue[]
 }) {
@@ -143,7 +149,12 @@ export function ExplorerControls({
     "create" | "rename" | "delete" | null
   >(null)
   const [name, setName] = React.useState("")
+  const [nameRefused, setNameRefused] = React.useState(false)
+  // Custom was picked while Filters is open, so $0 or $1m can still be typed.
+  const [customVolume, setCustomVolume] = React.useState(false)
   const view = prefs.current
+  const customVolumeShown =
+    customVolume || !VOLUME_PRESETS.includes(view.minimumVolume)
   const active = prefs.views.find((one) => one.id === prefs.activeView)
   const selectedExchanges = opening.availableVenues.filter((venue) =>
     view.exchanges.includes(venue.protocol)
@@ -165,18 +176,48 @@ export function ExplorerControls({
       )
     ),
   ].sort()
+  // Lighter files every market as "other", so ticking any other kind hides
+  // them all. Said here, or they would go missing with no reason given.
+  const withoutKinds =
+    view.categories.length > 0 && !view.categories.includes("other")
+      ? venues.filter(
+          (venue) =>
+            view.exchanges.includes(venue.protocol) &&
+            venue.catalog?.picker.marketKinds === false
+        )
+      : []
+  // The columns the list below offers. Open interest is left out when no
+  // chosen exchange gives it, though it can still be in the saved order.
+  const offered = (column: ExplorerColumn) =>
+    column !== "openInterestUsd" ||
+    venues.some((venue) => venue.catalog?.picker.openInterest)
+  const shownColumns = view.columns.filter(offered)
+  function moveColumn(column: ExplorerColumn, past: ExplorerColumn) {
+    update({
+      columns: view.columns.map((one) =>
+        one === column ? past : one === past ? column : one
+      ),
+    })
+  }
+  function openNaming(kind: "create" | "rename", startingName: string) {
+    setName(startingName)
+    setNameRefused(false)
+    setEditing(kind)
+  }
   function saveView() {
     const trimmed = name.trim()
-    if (
-      editing !== "delete" &&
-      (!trimmed ||
-        prefs.views.some(
-          (one) =>
-            one.name.toLowerCase() === trimmed.toLowerCase() &&
-            (editing === "create" || one.id !== prefs.activeView)
-        ))
-    ) {
-      showErrorToast("Give the view a unique name.")
+    const taken = prefs.views.some(
+      (one) =>
+        one.name.toLowerCase() === trimmed.toLowerCase() &&
+        (editing === "create" || one.id !== prefs.activeView)
+    )
+    if (!trimmed || taken) {
+      setNameRefused(true)
+      showErrorToast(
+        taken
+          ? "You already have a view with that name."
+          : "Type a name for the view."
+      )
       return
     }
     if (editing === "create") {
@@ -192,20 +233,22 @@ export function ExplorerControls({
         activeView: id,
         views: [...prefs.views, { id, name: trimmed, view }],
       })
-    } else if (editing === "rename") {
+    } else {
       change({
         ...prefs,
         views: prefs.views.map((one) =>
           one.id === prefs.activeView ? { ...one, name: trimmed } : one
         ),
       })
-    } else {
-      change({
-        ...prefs,
-        activeView: "all",
-        views: prefs.views.filter((one) => one.id !== prefs.activeView),
-      })
     }
+    setEditing(null)
+  }
+  function deleteView() {
+    change({
+      ...prefs,
+      activeView: "all",
+      views: prefs.views.filter((one) => one.id !== prefs.activeView),
+    })
     setEditing(null)
   }
   return (
@@ -224,9 +267,13 @@ export function ExplorerControls({
             placeholder="Search markets"
             value={view.search}
             maxLength={120}
-            onChange={(event) => update({ search: event.target.value })}
+            onChange={(event) => setSearch(event.target.value)}
           />
-          <Popover>
+          <Popover
+            onOpenChange={(open) => {
+              if (open) setCustomVolume(false)
+            }}
+          >
             <PopoverTrigger asChild>
               <Button variant="outline">
                 Filters{" "}
@@ -284,13 +331,20 @@ export function ExplorerControls({
                         {category}
                       </label>
                     ))}
+                    {withoutKinds.map((venue) => (
+                      <p
+                        key={venue.protocol}
+                        className="text-sm text-muted-foreground"
+                      >
+                        {venue.protocolLabel} gives no kind for its markets.
+                        Tick other to see them.
+                      </p>
+                    ))}
                   </div>
                   <Choice
                     label="24h volume at least"
                     value={
-                      [0, 1e6, 1e7, 1e8].includes(view.minimumVolume)
-                        ? String(view.minimumVolume)
-                        : "custom"
+                      customVolumeShown ? "custom" : String(view.minimumVolume)
                     }
                     options={[
                       ["0", "Any"],
@@ -299,17 +353,23 @@ export function ExplorerControls({
                       ["100000000", "$100m"],
                       ["custom", "Custom"],
                     ]}
-                    onChange={(value) =>
-                      update({
-                        minimumVolume: value === "custom" ? 1 : Number(value),
-                      })
-                    }
+                    onChange={(value) => {
+                      setCustomVolume(value === "custom")
+                      if (value !== "custom")
+                        update({ minimumVolume: Number(value) })
+                    }}
                   />
-                  <Amount
-                    label="Minimum 24h volume in dollars"
-                    value={view.minimumVolume}
-                    onChange={(minimumVolume) => update({ minimumVolume })}
-                  />
+                  {customVolumeShown && (
+                    <Amount
+                      label="Minimum 24h volume in dollars"
+                      value={view.minimumVolume}
+                      onChange={(minimumVolume) => {
+                        // Typing can pass through a preset on its way.
+                        setCustomVolume(true)
+                        update({ minimumVolume })
+                      }}
+                    />
+                  )}
                   <Choice
                     label="24h move direction"
                     value={view.moveDirection}
@@ -431,7 +491,10 @@ export function ExplorerControls({
                   />
                   <Button
                     variant="outline"
-                    onClick={() => update(clearExplorerFilters(view))}
+                    onClick={() => {
+                      setCustomVolume(false)
+                      update(clearExplorerFilters(view))
+                    }}
                   >
                     Clear filters
                   </Button>
@@ -487,20 +550,14 @@ export function ExplorerControls({
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem
-                          onSelect={() => {
-                            setName("")
-                            setEditing("create")
-                          }}
+                          onSelect={() => openNaming("create", "")}
                         >
                           Save view
                         </DropdownMenuItem>
                         {active && (
                           <>
                             <DropdownMenuItem
-                              onSelect={() => {
-                                setName(active.name)
-                                setEditing("rename")
-                              }}
+                              onSelect={() => openNaming("rename", active.name)}
                             >
                               Rename view
                             </DropdownMenuItem>
@@ -592,13 +649,7 @@ export function ExplorerControls({
                           (column) => !view.columns.includes(column)
                         ),
                       ]
-                        .filter(
-                          (column) =>
-                            column !== "openInterestUsd" ||
-                            venues.some(
-                              (venue) => venue.catalog?.picker.openInterest
-                            )
-                        )
+                        .filter(offered)
                         .map((column) => (
                           <div key={column} className="flex items-center gap-2">
                             <label className="flex flex-1 items-center gap-2 text-sm">
@@ -626,35 +677,34 @@ export function ExplorerControls({
                             </label>
                             {view.columns.includes(column) && (
                               <>
-                                {[-1, 1].map((step) => (
-                                  <Button
-                                    key={step}
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label={`Move ${EXPLORER_LABELS[column]} ${step < 0 ? "left" : "right"}`}
-                                    onClick={() => {
-                                      const columns = [...view.columns]
-                                      const index = columns.indexOf(column)
-                                      const target = index + step
-                                      if (
-                                        target < 0 ||
-                                        target >= columns.length
-                                      )
-                                        return
-                                      ;[columns[index], columns[target]] = [
-                                        columns[target],
-                                        columns[index],
-                                      ]
-                                      update({ columns })
-                                    }}
-                                  >
-                                    {step < 0 ? (
-                                      <ArrowUpIcon />
-                                    ) : (
-                                      <ArrowDownIcon />
-                                    )}
-                                  </Button>
-                                ))}
+                                {[-1, 1].map((step) => {
+                                  const past =
+                                    shownColumns[
+                                      shownColumns.indexOf(column) + step
+                                    ]
+                                  return (
+                                    // Greyed without `disabled`, which would
+                                    // drop the keyboard off the column the
+                                    // moment it reached the end.
+                                    <Button
+                                      key={step}
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`Move ${EXPLORER_LABELS[column]} ${step < 0 ? "up" : "down"}`}
+                                      aria-disabled={!past || undefined}
+                                      className="aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+                                      onClick={() => {
+                                        if (past) moveColumn(column, past)
+                                      }}
+                                    >
+                                      {step < 0 ? (
+                                        <ArrowUpIcon />
+                                      ) : (
+                                        <ArrowDownIcon />
+                                      )}
+                                    </Button>
+                                  )
+                                })}
                               </>
                             )}
                           </div>
@@ -680,29 +730,46 @@ export function ExplorerControls({
                 {editing === "rename" ? "Rename view" : "Save view"}
               </DialogTitle>
             </DialogHeader>
-            <DialogBody>
-              <Card size="sm">
-                <CardContent className="grid gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="explorer-view-name">View name</Label>
-                    <Input
-                      id="explorer-view-name"
-                      maxLength={40}
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            </DialogBody>
-            <DialogFooter>
-              <Button variant="outline" size="lg" onClick={requestClose}>
-                Cancel
-              </Button>
-              <Button size="lg" onClick={saveView}>
-                Save changes
-              </Button>
-            </DialogFooter>
+            <form
+              className="flex min-h-0 flex-1 flex-col"
+              onSubmit={(event) => {
+                event.preventDefault()
+                saveView()
+              }}
+            >
+              <DialogBody>
+                <Card size="sm">
+                  <CardContent className="grid gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="explorer-view-name">View name</Label>
+                      <Input
+                        id="explorer-view-name"
+                        maxLength={40}
+                        value={name}
+                        aria-invalid={nameRefused || undefined}
+                        onChange={(event) => {
+                          setName(event.target.value)
+                          setNameRefused(false)
+                        }}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+              </DialogBody>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={requestClose}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" size="lg">
+                  {editing === "rename" ? "Save changes" : "Create view"}
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         )}
       </FormDialog>
@@ -714,7 +781,7 @@ export function ExplorerControls({
         title="Delete view"
         description={`Delete ${active?.name ?? "this view"}? Your current filters stay on screen.`}
         confirmLabel="Delete view"
-        onConfirm={saveView}
+        onConfirm={deleteView}
       />
     </>
   )
