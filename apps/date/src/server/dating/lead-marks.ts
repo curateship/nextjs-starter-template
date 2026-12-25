@@ -1,5 +1,6 @@
-import { eq } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 
+import { isRepeat } from "@/lib/dating/options"
 import { dayAfter, phoneDay, phoneMoment } from "@/lib/dating/phone-clock"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { dateMatches, dateProfiles } from "@/server/tinder/schema"
@@ -59,18 +60,23 @@ export async function starLead(member: DatingMember, records: LeadRecord[], on: 
   })
 }
 
-/** A card the AI liked or passed by its own score, which the member can say was wrong. */
+/** A card the AI liked or passed by its own score, or swiped as it was before, which the member can say was wrong. */
 export function canBeWrongCall(card: Pick<typeof dateProfiles.$inferSelect, "swipe" | "swipedBy" | "aiScore" | "aiFlags">): boolean {
-  return card.swipe !== "none" && card.swipedBy === "ai" && judgedByAi(card)
+  return card.swipe !== "none" && card.swipedBy === "ai" && (judgedByAi(card) || isRepeat(card))
 }
 
 /**
  * Wrong call on a card the AI swiped, and Right after all to take it back.
  * The swipe on the app stays; the score learns the opposite from it
- * (`overruledCards`).
+ * (`overruledCards`). On a card swiped as it was before it ends the
+ * repeating, so the AI reads them as new the next time. The first card is
+ * marked with it when the AI's score decided that one, and is the only one
+ * of the two the AI learns from.
  */
 export async function markWrongCall(member: DatingMember, cardId: string, wrong: boolean, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
   const card = await ownCard(member, cardId, db)
   if (card.sample || !canBeWrongCall(card)) throw new Error(`The AI's score did not decide ${card.name}'s card, so there is nothing to learn from it.`)
-  await db.update(dateProfiles).set({ wrongCallAt: wrong ? now : null, updatedAt: now }).where(eq(dateProfiles.id, card.id))
+  const [first] = isRepeat(card) && card.swipedBeforeId ? await db.select().from(dateProfiles).where(eq(dateProfiles.id, card.swipedBeforeId)).limit(1) : []
+  const marked = [card.id, ...(first && canBeWrongCall(first) ? [first.id] : [])]
+  await db.update(dateProfiles).set({ wrongCallAt: wrong ? now : null, updatedAt: now }).where(inArray(dateProfiles.id, marked))
 }

@@ -1,16 +1,19 @@
-import { and, asc, desc, eq, getTableColumns, gt, inArray, isNull, lte, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, getTableColumns, gt, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
 import { burstsOf, suggestsMoving } from "@/lib/dating/chat-words"
+import { needsATime, slotsInWords, type DateSlot } from "@/lib/dating/date-slots"
 import { namesADay } from "@/lib/dating/date-talk"
-import { MESSAGE_KIND_WORDS, type CardSource, type DraftKind, type MessageSender, type OpenerStyle, type SwipeDecision } from "@/lib/dating/options"
+import { MATCHED_SOURCES, MESSAGE_KIND_WORDS, MUTUAL_FRIENDS_PASS, plainName, type CardSource, type DraftKind, type MessageSender, type OpenerStyle, type SwipeDecision } from "@/lib/dating/options"
+import { phoneDay } from "@/lib/dating/phone-clock"
 import { uuid } from "@/server/auth/security"
 import { db as defaultDb, type CustomShellDb } from "@/server/db"
-import { hashDistance } from "@/server/phone/pictures"
+import { hashDistance, SAME_FACE_BITS } from "@/server/phone/pictures"
 import { datePhones } from "@/server/phone/schema"
 import { sha256Hex } from "@/server/phone/signing"
 import { dateAccounts } from "@/server/dating/schema"
 import { scrambled } from "@/server/dating/scramble"
+import { appZone } from "@/server/dating/zone"
 
 import {
   dateChats,
@@ -28,6 +31,7 @@ import {
   type SeenOutcome,
 } from "./schema"
 import { phoneHour, phoneMidnight } from "./limits"
+import { swipedBefore } from "./swiped-before"
 import type { Bubble } from "./walks/parse"
 
 /**
@@ -60,14 +64,6 @@ export type CardRecord = {
   mutualNames?: string[]
   sharedGroups?: string[]
   instagramPhotoIds?: string[]
-}
-
-/** How many of 64 bits two pictures of one person may differ by: a chat picture, or a first photo on two apps. */
-const SAME_FACE_BITS = 12
-
-/** A name as it is compared: no accents, no capitals, no spaces round it. */
-export function plainName(name: string): string {
-  return name.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase()
 }
 
 /**
@@ -141,7 +137,7 @@ export type RecordOwner = { userId: string; workspaceId: string; phoneId: string
 /**
  * Saves a card that was read. The same person read again before anyone
  * swiped is the same card, updated; once a card has been swiped, the person
- * coming round again is a new card.
+ * coming round again is a new card, which says what the last swipe came to.
  */
 export async function saveCard(
   owner: RecordOwner,
@@ -151,6 +147,9 @@ export async function saveCard(
 ): Promise<string> {
   const fingerprint = sha256Hex(`${card.name.toLowerCase()}|${card.age ?? ""}|${card.firstPhotoSha}`)
   const seen = await seenElsewhere(owner, { ...card, fingerprint }, db)
+  const matched = MATCHED_SOURCES.includes(card.source ?? "card")
+  const ruledOut = (card.mutualFriends ?? 0) >= MUTUAL_FRIENDS_PASS || seen?.outcome === "passed"
+  const before = matched ? null : await swipedBefore(owner.accountId, { ...card, fingerprint }, ruledOut, db)
   const values = {
     name: card.name.slice(0, 120),
     age: card.age,
@@ -175,6 +174,9 @@ export async function saveCard(
     seenOnAccountId: seen?.accountId ?? null,
     seenOnProfileId: seen?.profileId ?? null,
     seenOnOutcome: seen?.outcome ?? null,
+    swipedBeforeId: before?.id ?? null,
+    swipedBefore: before?.outcome ?? null,
+    swipedBeforeAt: before?.at ?? null,
     readAt: now,
     updatedAt: now,
   }
@@ -185,7 +187,9 @@ export async function saveCard(
       and(
         eq(dateProfiles.accountId, owner.accountId),
         eq(dateProfiles.fingerprint, fingerprint),
-        eq(dateProfiles.swipe, "none")
+        eq(dateProfiles.swipe, "none"),
+        // A match's own card is never the one in front, also once they unmatched and came round again.
+        matched ? undefined : notInArray(dateProfiles.source, [...MATCHED_SOURCES])
       )
     )
     .orderBy(desc(dateProfiles.readAt))
@@ -494,6 +498,7 @@ export async function saveConversation(
   const [match] = await db.select().from(dateMatches).where(eq(dateMatches.id, matchId)).limit(1)
   if (!match) throw new Error("That match is gone.")
   const kept = await db.select().from(dateMessages).where(and(eq(dateMessages.matchId, matchId), inChat(chatId))).orderBy(asc(dateMessages.position))
+  const today = match.dateAcceptedAt ? phoneDay(await appZone(match, db), now) : ""
 
   const settled = new Map<string, { status: "sent" | "failed"; error?: string }>()
   const order: Array<{ id: string; isNew?: Bubble }> = []
@@ -546,8 +551,8 @@ export async function saveConversation(
     if (entry.isNew) {
       if (entry.isNew.direction === "in") newFromThem += 1
       // Typed by the member in the app itself, a day still counts as offered.
-      const namesDay = entry.isNew.direction === "out" && offersADay(match, entry.isNew.text)
-      offered ||= namesDay
+      const slots = entry.isNew.direction === "out" ? daysItOffers(match, entry.isNew.text, today) : null
+      offered ||= slots !== null
       await db.insert(dateMessages).values({
         id: entry.id,
         userId: match.userId,
@@ -559,7 +564,8 @@ export async function saveConversation(
         text: entry.isNew.text,
         hash: messageHash(entry.isNew.text),
         status: "sent",
-        namesDay,
+        namesDay: slots !== null,
+        slots,
         position,
         sentAt: now,
         createdAt: now,
@@ -567,6 +573,8 @@ export async function saveConversation(
       continue
     }
     const change = settled.get(entry.id)
+    // One the phone was unsure of went after all, with the day it offers.
+    offered ||= change?.status === "sent" && kept.some((message) => message.id === entry.id && message.namesDay)
     await db
       .update(dateMessages)
       .set({
@@ -575,7 +583,7 @@ export async function saveConversation(
       })
       .where(eq(dateMessages.id, entry.id))
   }
-  if (offered) await db.update(dateMatches).set({ eveningsOfferedAt: now }).where(eq(dateMatches.id, matchId))
+  if (offered) await db.update(dateMatches).set(offerWent(match, now)).where(eq(dateMatches.id, matchId))
   await noteRead(chatId, db, now)
   await refreshMatchCounts(matchId, { newFromThem, chatId }, db, now)
   if (newFromThem) await holdWaitingMessages(matchId, db, now)
@@ -774,6 +782,7 @@ export const NO_DRAFT = {
   draftSendAt: null,
   draftProposesDate: false,
   draftNamesDay: false,
+  draftSlots: null,
   draftWaits: false,
   draftBefore: null,
   draftChoices: [],
@@ -799,6 +808,7 @@ export function draftToBringBack(match: typeof dateMatches.$inferSelect, newestI
     chatId: match.draftChatId,
     english: match.draftEnglish,
     why: match.draftWhy,
+    slots: match.draftSlots,
     newestId,
   }
 }
@@ -814,6 +824,7 @@ export async function draftBack(before: DraftBefore, db: CustomShellDb, now: Dat
     draftOpenerStyle: before.openerStyle,
     draftProposesDate: before.proposesDate,
     draftNamesDay: before.namesDay,
+    draftSlots: before.slots ?? null,
     draftMadeAt: before.madeAt ? new Date(before.madeAt) : now,
     draftForMessageId: before.forMessageId,
     draftChatId: chatId,
@@ -911,7 +922,7 @@ export async function createOutgoingMessages(
     .orderBy(desc(dateMessages.position))
     .limit(1)
   // An answer in short messages offers a day when the whole of it does; the first of them carries the mark.
-  const namesDay = offersADay(match, parts.join("\n\n"), details.english)
+  const slots = match.dateAcceptedAt ? daysItOffers(match, parts.join("\n\n"), phoneDay(await appZone(match, db), details.sendAt ?? now), details.english) : null
   const rows = lines.map((line, index) => ({
     id: uuid(),
     userId: match.userId,
@@ -931,7 +942,8 @@ export async function createOutgoingMessages(
     proposesDate: details.proposesDate && index === 0,
     draftText: lines.length === 1 ? details.draftText?.trim() || null : draftPart(details.draftText, index),
     openerStyle: index === 0 ? (details.openerStyle ?? null) : null,
-    namesDay: namesDay && index === 0,
+    namesDay: slots !== null && index === 0,
+    slots: index === 0 ? slots : null,
     position: (last?.position ?? 0) + 1 + index,
     createdAt: now,
   }))
@@ -959,14 +971,28 @@ async function holdWaitingMessages(matchId: string, db: CustomShellDb, now: Date
 }
 
 /**
- * Whether a message of ours offers a day to somebody who said yes and has no
- * time set: the AI's offer of the member's evenings, or their own words. Once
- * one is sent the AI offers no more, and an answer waits on the member to set
- * the time.
+ * The times a message of ours offers somebody who said yes and has no time
+ * set, or can't make the one that is: the AI's offer of the member's free
+ * times, or their own words. Null when it offers none, and no slots when it
+ * offers only a place. Once one is sent the AI offers no more, and an answer
+ * waits on the member to set the time. "Thursday it is" to somebody who
+ * picked Thursday offers nothing new.
  */
-function offersADay(match: typeof dateMatches.$inferSelect, words: string, english = ""): boolean {
-  if (!match.dateAcceptedAt || match.dateOutcome || match.dateAt) return false
-  return namesADay(words) || namesADay(english) || (match.draftNamesDay && match.draftKind !== "confirm" && words === match.draft.trim())
+function daysItOffers(match: typeof dateMatches.$inferSelect, text: string, sentOn: string, english = ""): DateSlot[] | null {
+  if (!match.dateAcceptedAt || match.dateOutcome || !needsATime(match)) return null
+  const asDrafted = text === match.draft.trim()
+  const slots = slotsInWords(`${text}\n${english}`, sentOn, match.draftSlots ?? [], asDrafted)
+  const pick = match.datePick
+  if (pick && slots.length && slots.every((slot) => slot.day === pick.day)) return null
+  if (namesADay(text) || namesADay(english)) return slots
+  // A place alone, in the AI's own words. Another day is offered only by naming one.
+  return !match.otherDayAt && match.draftNamesDay && match.draftKind !== "confirm" && asDrafted ? slots : null
+}
+
+/** What a message that offered a day leaves on the lead once it went. A pick from before it is no answer to it, and one to somebody who can't make the day is one of their two rounds. */
+export function offerWent(match: typeof dateMatches.$inferSelect, now: Date): Partial<typeof dateMatches.$inferInsert> {
+  const round = match.otherDayAt && !match.otherDayOfferedAt ? { otherDayOfferedAt: now, otherDayRounds: match.otherDayRounds + 1 } : {}
+  return { eveningsOfferedAt: now, datePick: null, ...round }
 }
 
 /** Settles one message of ours after a send walk. */
@@ -984,7 +1010,10 @@ export async function settleMessage(
     .returning({ matchId: dateMessages.matchId, chatId: dateMessages.chatId, text: dateMessages.text, proposesDate: dateMessages.proposesDate, namesDay: dateMessages.namesDay })
   if (!message) return
   if (status === "sent") {
-    if (message.namesDay) await db.update(dateMatches).set({ eveningsOfferedAt: now }).where(eq(dateMatches.id, message.matchId))
+    if (message.namesDay) {
+      const [match] = await db.select().from(dateMatches).where(eq(dateMatches.id, message.matchId)).limit(1)
+      if (match) await db.update(dateMatches).set(offerWent(match, now)).where(eq(dateMatches.id, match.id))
+    }
     if (message.proposesDate) {
       // After a date that went well the next one is suggested afresh.
       const oneMore = and(eq(dateMatches.dateOutcome, "well"), lte(dateMatches.dateProposedAt, dateMatches.dateOutcomeAt))

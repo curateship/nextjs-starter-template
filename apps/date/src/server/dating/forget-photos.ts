@@ -5,7 +5,7 @@ import { deletePictures } from "@/server/phone/pictures"
 import { datePictures } from "@/server/phone/schema"
 import { dateChats, dateMatches, dateMessages, dateOwnProfiles, dateProfiles } from "@/server/tinder/schema"
 
-import { decideSwipe } from "./ai"
+import { decideSwipe, judgedByAi } from "./ai"
 import { readDatingSettings } from "./settings"
 
 /**
@@ -59,7 +59,7 @@ export async function forgetPassedPhotos(db: CustomShellDb = defaultDb, now: Dat
   for (const row of rows) {
     if (row.swipedBy === "member") {
       if (!likeLines.has(row.accountId)) likeLines.set(row.accountId, (await readDatingSettings(row.accountId, db)).likeAbove)
-      if (decideSwipe(row, { likeAbove: likeLines.get(row.accountId) as number }) === "like") continue
+      if (judgedByAi(row) && decideSwipe(row, { likeAbove: likeLines.get(row.accountId) as number }) === "like") continue
     }
     forget.push(row)
   }

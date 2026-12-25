@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import type { MatchDetail, ProfileDetail } from "@/lib/api/dating/dashboard"
 import { chatLink, OPENS_ON_COMPUTER } from "@/lib/dating/chat-address"
 import { asksHowItWent, LEAD_STATUS_WORDS, leadApps, type LeadListItem } from "@/lib/dating/leads"
-import { appName, DATE_OUTCOME_WORDS, DATE_OUTCOMES, isChatApp, type ChatApp, type DateOutcome } from "@/lib/dating/options"
+import { appName, DATE_OUTCOME_WORDS, DATE_OUTCOMES, isChatApp, isRepeat, type ChatApp, type DateOutcome } from "@/lib/dating/options"
 import { ZONE_CHOICES, ZONE_FROM_WORDS, zoneCity } from "@/lib/dating/their-zone"
 
 import { BlockDialog } from "./block-dialog"
@@ -27,6 +27,13 @@ function clockThere(zone: string): string {
 const WORKED_OUT = "auto"
 
 type Confirming = "unmatch" | "forget" | ChatApp
+
+/** What Wrong call, or taking it back, does to what the AI does next. */
+function wrongCallWords({ flags, swipe, wrongCall }: ProfileDetail): string {
+  if (isRepeat({ aiFlags: flags })) return wrongCall ? "The AI reads them as new the next time." : "The AI stops repeating this, and reads them as new the next time. The swipe stays."
+  if (wrongCall) return `The AI learns that this ${swipe === "pass" ? "pass" : "like"} was wrong.`
+  return `The AI learns that you would have ${swipe === "pass" ? "liked" : "passed"}. The swipe stays.`
+}
 
 /**
  * The lead's ⋮, the design's tabbed menu (20.4rem): the lead's facts as
@@ -149,9 +156,7 @@ export function LeadMenu({
                         {profile.wrongCall ? "Right after all" : "Wrong call"}
                       </MenuFooterButton>
                       <MenuLine>
-                        {profile.wrongCall
-                          ? `The AI learns that this ${profile.swipe === "pass" ? "pass" : "like"} was wrong.`
-                          : `The AI learns that you would have ${profile.swipe === "pass" ? "liked" : "passed"}. The swipe stays.`}
+                        {wrongCallWords(profile)}
                       </MenuLine>
                     </>
                   ) : null}

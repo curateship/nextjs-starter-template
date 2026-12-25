@@ -1,7 +1,8 @@
-import { and, eq, gt, gte, isNull, lte, ne, sql } from "drizzle-orm"
+import { and, eq, gt, gte, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm"
 
 import { endsWithQuestion, placeParts } from "@/lib/dating/chat-words"
-import { daysOffered, nextFreeEvenings } from "@/lib/dating/date-talk"
+import { nextDayNamed, nextFreeSlots, partOfDay, pickedTime, slotsInWords, type DatePick, type DateSlot, type Taken } from "@/lib/dating/date-slots"
+import { namesADay } from "@/lib/dating/date-talk"
 import { appName, isChatApp } from "@/lib/dating/options"
 import { phoneDay } from "@/lib/dating/phone-clock"
 import type { DatingSettings } from "@/lib/dating/settings"
@@ -19,16 +20,13 @@ import { readDatingSettings } from "./settings"
 
 /**
  * What one draft is told beside the conversation (task "features/12"): the
- * move it offers after a yes, the evenings and places still free to offer,
- * whether the week has room for another date, and how the other person writes.
+ * move it offers after a yes, the times and places still free to offer, what
+ * they picked of them, whether the week has room for another date, and how the other person writes.
  */
 
 type MatchRow = typeof dateMatches.$inferSelect
 
 const DAY_MS = 86_400_000
-
-/** A date that starts from this hour on takes the evening. */
-const EVENING_FROM = 16
 
 /** A joke is not brought back again for this long. */
 const JOKE_REST_MS = 7 * DAY_MS
@@ -53,20 +51,36 @@ export async function moveToOffer(match: MatchRow, conversation: Pick<Conversati
   return { ask: ready.map((account) => appName(account.app)) }
 }
 
+/** The times a message offered. One from before 0174 kept none, so its days are read off its words. */
+function slotsOf(message: { slots: DateSlot[] | null; text: string; english: string; sentAt: Date | null }, timeZone: string): DateSlot[] {
+  return message.slots ?? (message.sentAt ? slotsInWords(`${message.text}\n${message.english}`, phoneDay(timeZone, message.sentAt), [], false) : [])
+}
+
 /**
- * The evenings still free to offer this lead: the member's own, without one
- * that has a date on it or was offered to somebody who has not answered yet
- * (part 48).
+ * The times still free to offer this lead: the member's own, without a day
+ * off, one that has a date on it or that somebody picked, or one offered to
+ * somebody who has not answered yet (part 48). A date or an offer takes its evening or its
+ * afternoon, and the other is still free. Somebody who can't make the day is
+ * never given it again, or any other that was offered to them for this yes.
  */
-export async function eveningsToOffer(match: MatchRow, settings: Pick<DatingSettings, "freeEvenings">, timeZone: string, db: CustomShellDb, now: Date): Promise<string[]> {
+export async function slotsToOffer(
+  match: MatchRow,
+  settings: Pick<DatingSettings, "freeEvenings" | "freeAfternoons" | "usualEveningTime" | "usualAfternoonTime" | "daysOff">,
+  timeZone: string,
+  db: CustomShellDb,
+  now: Date
+): Promise<DateSlot[]> {
   const others = and(memberIsOwner(dateMatches, match), ne(dateMatches.id, match.id), eq(dateMatches.sample, false))
-  const [dates, offers] = await Promise.all([
+  const offer = { slots: dateMessages.slots, text: dateMessages.text, english: dateMessages.english, sentAt: dateMessages.sentAt }
+  const wentOut = and(eq(dateMessages.namesDay, true), eq(dateMessages.status, "sent"))
+  const soon = and(gt(dateMatches.dateAt, now), lte(dateMatches.dateAt, new Date(now.getTime() + 8 * DAY_MS)))
+  const [dates, offers, offeredThem] = await Promise.all([
     db
-      .select({ at: dateMatches.dateAt })
+      .select({ at: dateMatches.dateAt, pick: dateMatches.datePick })
       .from(dateMatches)
-      .where(and(others, isNull(dateMatches.dateOutcome), gt(dateMatches.dateAt, now), lte(dateMatches.dateAt, new Date(now.getTime() + 8 * DAY_MS)))),
+      .where(and(others, isNull(dateMatches.dateOutcome), or(soon, isNotNull(dateMatches.datePick)))),
     db
-      .select({ text: sql<string>`concat(${dateMessages.text}, ' ', ${dateMessages.english})`, at: dateMessages.sentAt })
+      .select(offer)
       .from(dateMessages)
       .innerJoin(dateMatches, eq(dateMatches.id, dateMessages.matchId))
       .where(
@@ -74,18 +88,62 @@ export async function eveningsToOffer(match: MatchRow, settings: Pick<DatingSett
           others,
           isNull(dateMatches.unmatchedAt),
           isNull(dateMatches.endedAt),
-          eq(dateMessages.namesDay, true),
-          eq(dateMessages.status, "sent"),
+          wentOut,
           gte(dateMessages.sentAt, new Date(now.getTime() - 7 * DAY_MS)),
           sql`not exists (select 1 from "date_messages" "answer" where "answer"."match_id" = ${dateMessages.matchId} and "answer"."direction" = 'in' and "answer"."created_at" > ${dateMessages.sentAt})`
         )
       ),
+    match.otherDayAt && match.dateAcceptedAt
+      ? db
+          .select(offer)
+          .from(dateMessages)
+          .where(and(eq(dateMessages.matchId, match.id), wentOut, gte(dateMessages.sentAt, match.dateAcceptedAt)))
+      : [],
   ])
-  const taken = new Set([
-    ...dates.flatMap(({ at }) => (at && phoneHour(timeZone, at) >= EVENING_FROM ? [phoneDay(timeZone, at)] : [])),
-    ...offers.flatMap(({ text, at }) => (at ? daysOffered(text, phoneDay(timeZone, at)) : [])),
-  ])
-  return nextFreeEvenings(settings.freeEvenings, phoneDay(timeZone, now), taken)
+  const wholeDay = (day: string): Taken => ({ day, part: "day" })
+  const taken: Taken[] = [
+    ...settings.daysOff.map(wholeDay),
+    ...dates.flatMap(({ at }) => (at ? [{ day: phoneDay(timeZone, at), part: partOfDay(phoneHour(timeZone, at)) }] : [])),
+    ...dates.flatMap(({ pick }) => (pick ? [{ day: pick.day, part: partOfDay(Number(pick.time.slice(0, 2))) }] : [])),
+    ...offers.flatMap((message) => slotsOf(message, timeZone)),
+    ...offeredThem.flatMap((message) => slotsOf(message, timeZone)).map((slot) => wholeDay(slot.day)),
+    ...(match.otherDayAt && match.dateAt ? [wholeDay(phoneDay(timeZone, match.dateAt))] : []),
+  ]
+  return nextFreeSlots(settings, phoneDay(timeZone, now), taken)
+}
+
+/** The last message that offered them a time for this yes, and all its words when it went as a few short ones. Null when none did. */
+export function lastOffer(match: Pick<MatchRow, "dateAcceptedAt">, messages: Conversation["messages"], timeZone: string): { slots: DateSlot[]; words: string } | null {
+  const { dateAcceptedAt } = match
+  if (!dateAcceptedAt) return null
+  const offer = messages.filter((message) => message.direction === "out" && message.namesDay && (message.sentAt ?? message.createdAt) >= dateAcceptedAt).at(-1)
+  if (!offer) return null
+  const parts = offer.batchId ? messages.filter((message) => message.batchId === offer.batchId) : [offer]
+  return { slots: slotsOf(offer, timeZone), words: parts.map((part) => `${part.text}\n${part.english}`).join("\n") }
+}
+
+/**
+ * The time they picked, for the window where the member sets it (Tyler, 25
+ * Dec 2026: "Answer fills the date"). The AI only says which of the offered
+ * times, or a weekday nobody offered; the day is worked out here. The place is
+ * the usual one the offer named, and none when it named two and they no one of
+ * them. Null when their line picks nothing.
+ */
+export function pickFrom(
+  said: { pickedNumber: number; pickedDay: string; pickedTime: string },
+  line: Conversation["messages"][number],
+  offer: ReturnType<typeof lastOffer>,
+  usualPlaces: readonly string[],
+  timeZone: string
+): DatePick | null {
+  const named = namesADay(line.text) ? nextDayNamed(said.pickedDay, phoneDay(timeZone, line.sentAt ?? line.createdAt)) : null
+  const slot = offer?.slots[said.pickedNumber - 1] ?? (named ? (offer?.slots.find((each) => each.day === named) ?? { day: named, part: "day" as const, time: "" }) : null)
+  if (!slot) return null
+  const placesIn = (words: string) => usualPlaces.map((place) => placeParts(place).name).filter((name) => words.toLowerCase().includes(name.toLowerCase()))
+  const offered = placesIn(offer?.words ?? "")
+  const theirs = placesIn(line.text)
+  const place = theirs.length === 1 ? theirs[0] : offered.length === 1 ? offered[0] : ""
+  return { day: slot.day, time: pickedTime(slot, line.text, said.pickedTime), place, line: line.text.slice(0, 1_000) }
 }
 
 /** The usual places as the AI is given them: "Bar Lucca (wine, quiet)". It picks one and never makes one up. */

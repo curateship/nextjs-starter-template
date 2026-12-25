@@ -12,6 +12,7 @@ import {
   datingYouShape,
   hourWindowsOverlap,
   moveAtScoreShape,
+  pauseSwipingShape,
   rulesShapeOf,
   spendCapShape,
   swipeWindows,
@@ -110,21 +111,23 @@ export async function scheduleClash(
   return null
 }
 
-/** Writes some of the member's own values, worked out from what is kept, over it. A second save at the same moment waits, so neither drops the other's. */
-async function keepMemberValues(
+/** Writes some of the member's own values, worked out from what is kept, over it, and returns those. A second save at the same moment waits, so neither drops the other's. */
+export async function keepMemberValues<Change extends Partial<DatingMemberSettings>>(
   member: DatingMember,
-  change: (kept: DatingMemberSettings) => Partial<DatingMemberSettings>,
+  change: (kept: DatingMemberSettings) => Change,
   db: CustomShellDb,
   now: Date
-): Promise<void> {
+): Promise<Change> {
   // The row first: a member who never saved anything has none. The lock then keeps a second save waiting for this one.
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     await tx.insert(dateMembers).values({ userId: member.userId, workspaceId: member.workspaceId, updatedAt: now }).onConflictDoNothing()
     const [row] = await tx.select({ values: dateMembers.values }).from(dateMembers).where(memberIs(member)).for("update")
+    const changed = change(readThrough(datingMemberShape, row.values))
     await tx
       .update(dateMembers)
-      .set({ values: { ...row.values, ...change(readThrough(datingMemberShape, row.values)) }, updatedAt: now })
+      .set({ values: { ...row.values, ...changed }, updatedAt: now })
       .where(memberIs(member))
+    return changed
   })
 }
 
@@ -153,6 +156,12 @@ export async function saveDatingYou(member: DatingMember, values: DatingYou, db:
 export async function saveSpendCap(member: DatingMember, dollars: number, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
   const spendCapDollars = spendCapShape.parse(dollars)
   await keepMemberValues(member, () => ({ spendCapDollars }), db, now)
+}
+
+/** Saves how many waiting leads hold the swiping, across every app, or null for no limit (part 6 of "features/14"). */
+export async function savePauseSwiping(member: DatingMember, leads: number | null, db: CustomShellDb = defaultDb, now: Date = new Date()): Promise<void> {
+  const pauseSwipingAt = pauseSwipingShape.parse(leads)
+  await keepMemberValues(member, () => ({ pauseSwipingAt }), db, now)
 }
 
 /** Saves how leads move to a chat app: the member's order of the apps, and the score from which the AI suggests it (parts 9 and 11 of "features/12"). */

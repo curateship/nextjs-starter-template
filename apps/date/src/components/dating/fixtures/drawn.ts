@@ -119,6 +119,8 @@ export function drawnMatch(over: Partial<MatchDetail> = {}): MatchDetail {
     unreachableOn: [],
     askedOut: null,
     otherDay: null,
+    otherDayAt: null,
+    datePick: null,
     moveWarnings: [],
     zone: { zone: "America/Toronto", from: "phone" },
     dateAt: null,

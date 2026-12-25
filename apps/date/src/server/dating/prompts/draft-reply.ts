@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { offerWords, type DateSlot } from "@/lib/dating/date-slots"
 import { OPENER_STYLE_WORDS, OPENER_STYLES, type DateOutcome, type DraftTone, type OpenerStyle } from "@/lib/dating/options"
 import { DATING_STYLE_WORDS, type DatingSettings } from "@/lib/dating/settings"
 
@@ -26,7 +27,9 @@ import { DATING_STYLE_WORDS, type DatingSettings } from "@/lib/dating/settings"
  * confirming a date the member set, when to suggest a date as each app's
  * Rules say, the member's changed drafts and never-words, and the kind of
  * first message that gets the most answers. The AI still never settles a time
- * or a place: a message that names a day waits for the member's Send.
+ * or a place: a message that names a day waits for the member's Send. Since
+ * 25 Dec 2026 (task "features/14") the offer may name an afternoon and the
+ * member's usual time, and two other days when they can't make the first.
  *
  * And from 24 Dec 2026 too (task "features/12-chats-outside-the-dating-app"):
  * the chat goes on in WhatsApp and the other chat apps. The member's number is
@@ -125,7 +128,7 @@ export const NO_LEARNING: DraftLearning = { sends: [], changed: [], openerLean: 
 /** Naming a day or a place, by what is written: only a message told to offer or to confirm may. */
 function dayRule(mode: DraftMode, offers: boolean): string {
   if (mode === "confirm" || mode === "warm") return "Name only the day, time and place given with the question, exactly as they are given."
-  if (offers) return "Never name a day, a time or a place except the ones the question gives to offer, and offer them as a question: the member settles the date."
+  if (offers) return "Never name a day, a time or a place except the ones the question gives to offer, exactly as they are given, and offer them as a question: the member settles the date. Where a day comes with no time, name none."
   return "Never name a day, a time or a place: the member settles those."
 }
 
@@ -189,9 +192,9 @@ export type DateForAi = {
   outcome: DateOutcome | null
   /** They said yes, and it is not answered for yet. */
   on: boolean
-  /** The free evenings and the usual places this message offers. Null when it offers nothing. A place may say what it is like: "Bar Lucca (wine, quiet)". */
-  offer: { evenings: string[]; places: string[] } | null
-  /** Evenings were offered already, and the member has not set the time. */
+  /** The free times and the usual places this message offers. Null when it offers nothing. A place may say what it is like: "Bar Lucca (wine, quiet)". */
+  offer: { slots: DateSlot[]; places: string[] } | null
+  /** Times were offered already, and the member has not set one. */
   offered: boolean
   /** The date to confirm, in words: "today at 7:30 PM", and where. */
   confirm: { when: string; place: string } | null
@@ -199,7 +202,7 @@ export type DateForAi = {
   ahead?: { when: string } | null
   /** What the member noted after the last one, as something said in person. */
   note?: string
-  /** They want another day than the one agreed. */
+  /** They can't make the day agreed, or the ones offered, and no other was offered since. */
   otherDay?: boolean
 }
 
@@ -289,18 +292,20 @@ function dateLines(date: DateForAi | null): string[] {
   if (date.outcome === "well") return ["They have been on a date, and the member says it went well. Keep the conversation warm.", ...note]
   if (date.outcome === "missed") return ["They had agreed a date, and it did not happen. Do not blame anyone for it."]
   if (!date.on) return note
-  if (date.otherDay) return ["They can't make the day that was agreed, or want another. Say that is fine. Do not offer or agree a new day or time: the member settles it."]
+  if (date.otherDay && !date.offer) return ["They can't make the day that was agreed, or want another. Say that is fine. Do not offer or agree a new day or time: the member settles it."]
   if (date.ahead) return [`The date: ${date.ahead.when}.`]
   if (date.offer) {
-    const { evenings, places } = date.offer
+    const { slots, places } = date.offer
     const place = places.length > 1 ? `one of these places, the one that suits what they told the member: ${places.join("; ")}` : places.length ? `this place: ${places[0]}` : ""
-    const what = [evenings.length ? `these evenings: ${evenings.join(" or ")}` : "", place].filter(Boolean).join(", and ")
+    const what = [slots.length ? offerWords(slots) : "", place].filter(Boolean).join(", and ")
     return [
-      `They said yes to meeting, and no time is set. In this message, offer ${what}. Ask whether it suits them. Do not say it is settled.`,
+      date.otherDay
+        ? `They still want to meet, and can't make the day that was agreed, or the ones offered. Say that is fine, and in the same message offer ${what} instead. Ask whether it suits them. Do not say it is settled. If they only asked for another hour on the same day, offer nothing and agree nothing: say you will check and get back to them.`
+        : `They said yes to meeting, and no time is set. In this message, offer ${what}. Ask whether it suits them. Do not say it is settled.`,
       ...(places.length ? ["Give the place by its name only. What is in brackets is for you to choose by. Never offer another place."] : []),
     ]
   }
-  if (date.offered) return ["They said yes to meeting, and evenings were already offered. Do not offer or agree a day or a time: the member settles it."]
+  if (date.offered) return ["They said yes to meeting, and days were already offered. Do not offer or agree a day or a time: the member settles it."]
   return ["They said yes to meeting. The member settles when and where."]
 }
 

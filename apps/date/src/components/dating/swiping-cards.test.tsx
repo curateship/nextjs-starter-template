@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
@@ -21,11 +21,12 @@ vi.mock("@/lib/api/dating/settings", async () => {
   }
   return {
     loadDatingSettings: async () => ({
-      you: { ...DEFAULT_DATING_YOU, spendCapDollars: 20 },
+      you: { ...DEFAULT_DATING_YOU, spendCapDollars: 20, pauseSwipingAt: null },
       rules: { tinder: DEFAULT_DATING_RULES, facebook: { ...DEFAULT_DATING_RULES, swipesPerDay: 50, swipesPerHour: 20 } },
     }),
     saveDatingYouNow: keep("you"),
     saveSpendCapNow: keep("cap"),
+    savePauseSwipingNow: keep("pause"),
     saveDatingRulesNow: keep("rules"),
   }
 })
@@ -71,6 +72,8 @@ const tinder: DatingDashboard["apps"][number] = {
   app: "tinder",
   paused: false,
   pausedUntil: "",
+  hold: null,
+  startsAt: null,
   swipesAgain: false,
   phoneId: "phone",
   running: true,
@@ -116,6 +119,7 @@ const dashboard: DatingDashboard = {
   everythingPausedUntil: "",
   filledIn: { lookingFor: true, aboutMe: true },
   usualPlaces: [],
+  daysOff: [],
   phones: [
     {
       id: "phone",
@@ -385,7 +389,7 @@ describe("the phone, the profile and the apps in the left panel's ⋮ (Misc, 24 
 describe("the month on Dates", () => {
   it("turns to a date the member just set, and to no other by itself (features/13, part 29)", async () => {
     const sofia = { id: "sofia", name: "Sofia", dateAt: new Date(2099, 0, 14, 19, 0), dateAccepted: true } as Parameters<typeof DatesMonth>[0]["leads"][number]
-    const month = (turnTo: Date | null, dateAt = sofia.dateAt) => <DatesMonth leads={[{ ...sofia, dateAt }]} turnTo={turnTo} onOpen={vi.fn()} />
+    const month = (turnTo: Date | null, dateAt = sofia.dateAt) => <DatesMonth leads={[{ ...sofia, dateAt }]} daysOff={[]} turnTo={turnTo} onOpen={vi.fn()} onMarkDays={vi.fn()} />
     const draw = (element: React.ReactElement) => act(async () => root.render(<TooltipProvider>{element}</TooltipProvider>))
     await mount(month(null))
     expect(text()).toContain("January 2099 · 1 date")
@@ -404,16 +408,94 @@ describe("the month on Dates", () => {
     await mount(
       <DatesMonth
         leads={[lead("sofia", "Sofia", new Date(2099, 0, 14, 19, 0)), lead("noor", "Noor", null), lead("amara", "Amara", new Date(2099, 0, 20, 18, 0), false)]}
+        daysOff={[]}
         turnTo={null}
         onOpen={open}
+        onMarkDays={vi.fn()}
       />
     )
     expect(text()).toContain("January 2099 · 1 date")
     const day = host.querySelector('[aria-label$="January 14: 1 date"]') as HTMLElement
     expect(day.textContent).toContain("7:00 PM Sofia")
     expect(text()).not.toContain("Amara")
-    await act(async () => (day.querySelector("button") as HTMLButtonElement).click())
+    await act(async () => (day.querySelector("li button") as HTMLButtonElement).click())
     expect(open).toHaveBeenCalledWith("sofia")
+  })
+})
+
+describe("what holds the swiping", () => {
+  const card = (over: Partial<typeof tinder>) => mount(<SwipingDetails data={dashboard} app={{ ...tinder, ...over }} onFillIn={vi.fn()} />)
+  const again = () => {
+    act(() => root.unmount())
+    host.remove()
+  }
+
+  it("says how many leads need the member and when it goes on, or until when a break lasts (features/14, parts 6 and 7)", async () => {
+    await card({ hold: { why: "leads", leads: 10, goesOnAt: 9 } })
+    expect(text()).toContain("Waiting: 10 leads need you. Swiping goes on at 9.")
+    again()
+    await card({ hold: { why: "leads", leads: 1, goesOnAt: 0 } })
+    expect(text()).toContain("Waiting: 1 lead needs you. Swiping goes on at 0.")
+    again()
+    await card({ hold: { why: "break", until: new Date(2099, 0, 1, 20, 12) } })
+    expect(text()).toContain("On a break until 8:12 PM.")
+  })
+
+  it("says when the schedule starts, today or tomorrow", async () => {
+    vi.useFakeTimers({ now: new Date(2099, 0, 1, 12, 0), toFake: ["Date"] })
+    const waits = { running: false, runningSince: null, startedBy: null }
+    await card({ ...waits, startsAt: new Date(2099, 0, 1, 19, 13) })
+    expect(text()).toContain("Swiping starts at 7:13 PM.")
+    again()
+    await card({ ...waits, startsAt: new Date(2099, 0, 2, 19, 4) })
+    expect(text()).toContain("Swiping starts tomorrow at 7:04 PM.")
+    vi.useRealTimers()
+  })
+})
+
+/** Task "features/14", part 1. The clock stands on Thursday 1 January 2099. */
+describe("days off on the month", () => {
+  const mark = vi.fn()
+  const month = (daysOff: string[], leads: Parameters<typeof DatesMonth>[0]["leads"] = []) => <DatesMonth leads={leads} daysOff={daysOff} turnTo={null} onOpen={vi.fn()} onMarkDays={mark} />
+  const number = (day: string) => host.querySelector(`button[aria-label^="${day}"]`) as HTMLButtonElement
+  /** Opened by the keyboard, then one of its lines. */
+  const pick = async (day: string, line: string) => {
+    await act(async () => number(day).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    const item = [...document.querySelectorAll('[role="menuitem"]')].find((each) => each.textContent === line) as HTMLElement
+    expect(item, line).toBeDefined()
+    await act(async () => item.click())
+  }
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(2099, 0, 1, 12, 0), toFake: ["Date"] })
+    mark.mockClear()
+  })
+  afterEach(() => void vi.useRealTimers())
+
+  it("marks a day or the rest of its week as not free, and offers nothing on a day that passed", async () => {
+    await mount(month([]))
+    await pick("Tuesday, January 6", "Not free this day")
+    expect(mark).toHaveBeenLastCalledWith(["2099-01-06"], true)
+    await pick("Tuesday, January 6", "Away this week")
+    expect(mark).toHaveBeenLastCalledWith(["2099-01-05", "2099-01-06", "2099-01-07", "2099-01-08", "2099-01-09", "2099-01-10", "2099-01-11"], true)
+    // This week began before today.
+    await pick("Friday, January 2", "Away this week")
+    expect(mark).toHaveBeenLastCalledWith(["2099-01-01", "2099-01-02", "2099-01-03", "2099-01-04"], true)
+    vi.setSystemTime(new Date(2099, 0, 10, 12, 0))
+    await act(async () => root.render(<TooltipProvider key="later">{month([])}</TooltipProvider>))
+    expect(number("Friday, January 9")).toBeNull()
+    expect(number("Saturday, January 10")).not.toBeNull()
+  })
+
+  it("shows a day off beside a date already set on it, and takes the day or the week back", async () => {
+    const week = ["2099-01-05", "2099-01-06", "2099-01-07", "2099-01-08", "2099-01-09", "2099-01-10", "2099-01-11"]
+    const sofia = { id: "sofia", name: "Sofia", dateAt: new Date(2099, 0, 6, 19, 0), dateAccepted: true } as Parameters<typeof DatesMonth>[0]["leads"][number]
+    await mount(month(week, [sofia]))
+    const day = host.querySelector('[role="group"][aria-label="Tuesday, January 6: not free, 1 date"]') as HTMLElement
+    expect(day.textContent).toBe("6Not freeSofia7:00 PM Sofia")
+    await pick("Tuesday, January 6, not free", "Free again")
+    expect(mark).toHaveBeenLastCalledWith(["2099-01-06"], false)
+    await pick("Tuesday, January 6, not free", "Back this week")
+    expect(mark).toHaveBeenLastCalledWith(week, false)
   })
 })
 
@@ -494,6 +576,42 @@ describe("the Dating settings", () => {
     await act(async () => (document.querySelector('[aria-label="Undo, and learn from \\"ha, deal\\" again"]') as HTMLButtonElement).click())
     expect(learned).toContain("ha, deal")
     expect(document.querySelector('[aria-label="Drop \\"ha, deal\\""]')).not.toBeNull()
+  })
+
+  it("saves the afternoons, a usual time once its box shuts, and Pause swiping at (features/14, parts 2 and 6)", async () => {
+    await mount(<YouTab />)
+    await opened("Free afternoons")
+    expect(document.querySelector("#date-afternoon-3")).toBeNull()
+    await act(async () => (document.querySelector("#date-afternoon-6") as HTMLButtonElement).click())
+    expect(saved.at(-1)).toMatchObject(["you", { freeAfternoons: [6] }])
+    expect(text()).toContain("Free afternoonsSat")
+    await opened("Free afternoons")
+
+    // On the way to 7:30 PM the box holds 7:30 AM, which is no evening.
+    vi.mocked(showErrorToast).mockClear()
+    await opened("Usual evening time")
+    const time = document.querySelector("#date-usual-evening") as HTMLInputElement
+    const before = saved.length
+    await typeIn(time, "07:30")
+    await act(async () => new Promise<void>((done) => setTimeout(done, 750)))
+    expect(saved).toHaveLength(before)
+    expect(showErrorToast).not.toHaveBeenCalled()
+    await typeIn(time, "19:30")
+    await opened("Usual evening time")
+    expect(text()).toContain("Usual evening time7:30 PM")
+    await act(async () => new Promise<void>((done) => setTimeout(done, 750)))
+    expect(saved.at(-1)).toMatchObject(["you", { usualEveningTime: "19:30" }])
+
+    act(() => root.unmount())
+    host.remove()
+    await mount(<RulesTab first="tinder" />)
+    expect(text()).toContain("Pause swiping atNo limit")
+    await opened("Pause swiping at")
+    const number = document.querySelector("#date-pause-swiping") as HTMLInputElement
+    await typeIn(number, "10")
+    await leave(number)
+    expect(saved.at(-1)).toEqual(["pause", 10])
+    expect(text()).toContain("Pause swiping at10 leads waiting")
   })
 
   it("saves the People I know that read, and keeps the line that does not in the box, also once it was shut (features/13, part 12)", async () => {

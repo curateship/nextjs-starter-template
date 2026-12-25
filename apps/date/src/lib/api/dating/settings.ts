@@ -2,10 +2,11 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { ANY_APPS, type AnyApp, type ChatApp } from "@/lib/dating/options"
-import { chatAppOrderShape, datingRulesShape, datingYouShape, moveAtScoreShape, spendCapShape, type DatingMemberSettings, type DatingRules, type DatingYou } from "@/lib/dating/settings"
+import { chatAppOrderShape, datingRulesShape, datingYouShape, daysOffShape, moveAtScoreShape, pauseSwipingShape, spendCapShape, type DatingMemberSettings, type DatingRules, type DatingYou } from "@/lib/dating/settings"
 import { listAccounts, listChatAccounts, ownApp } from "@/server/dating/accounts"
+import { markDaysOff } from "@/server/dating/days-off"
 import { requestMember } from "@/server/dating/members"
-import { readMemberSettings, rulesByAccount, saveDatingRules, saveDatingYou, saveMoving, saveSpendCap } from "@/server/dating/settings"
+import { readMemberSettings, rulesByAccount, saveDatingRules, saveDatingYou, saveMoving, savePauseSwiping, saveSpendCap } from "@/server/dating/settings"
 import { inWords } from "@/server/dating/words"
 import { userGet, userPost } from "@/server/guards"
 
@@ -50,6 +51,26 @@ const saveCapFn = createServerFn({ method: "POST" })
 /** Saves the one monthly cap on AI spend. */
 export function saveSpendCapNow(dollars: number) {
   return saveCapFn({ data: { dollars } })
+}
+
+const savePauseFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ leads: pauseSwipingShape }))
+  .handler(async ({ data, context }) => inWords(async () => savePauseSwiping(await requestMember(context.user.id), data.leads)))
+
+/** Saves how many waiting leads hold the swiping, or null for no limit. */
+export function savePauseSwipingNow(leads: number | null) {
+  return savePauseFn({ data: { leads } })
+}
+
+const markDaysFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ days: daysOffShape.min(1).max(7), off: z.boolean() }))
+  .handler(async ({ data, context }): Promise<string[]> => inWords(async () => markDaysOff(await requestMember(context.user.id), data.days, data.off)))
+
+/** Marks a day or a week as not free, or as free again. Returns every day that is off. */
+export function markDaysOffNow(days: string[], off: boolean) {
+  return markDaysFn({ data: { days, off } })
 }
 
 const saveMovingFn = createServerFn({ method: "POST" })

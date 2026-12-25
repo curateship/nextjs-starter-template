@@ -71,9 +71,20 @@ Facebook Dating is slower, Tyler's choice of 22 Oct 2026 ("50 a day"), because a
 | New numbers looked up in chat apps, over every app | 2 an hour |
 | Quiet hours, on the phone's own clock | 1am to 7am |
 
+- **Pause swiping at**, a row of the Rules tab beside the Monthly cap, holds the swiping on every app while that many leads wait on the member. It starts empty, which is no limit. See below.
 - **Quiet hours stop every walk.** The swipe loop pauses through them.
 - **A walk a limit stops is refused before anything is written**, with which limit and when it is allowed again, such as "Quiet hours on the phone, 1:00 AM to 7:00 AM. Allowed again at 7:00 AM."
 - **Samples never count**, in any of them.
 - **A message on its way has its place in the hour.** It is written down before it is sent, and only the messages before it count against it. Until 24 Dec 2026 it counted itself, so the 20th message of an hour was refused with only 19 gone.
 - **The gap only delays a swipe**: it waits its turn on the list.
 - **Hitting the daily or hourly swipe limit ends the swipe loop**, saying so in the Swiping section of the dashboard's phone panel, with when it is allowed again, such as "150 swipes today, the most allowed. Allowed again at 12:00 AM." A Like, a Super Like and a Pass all count. With a swiping schedule, the schedule starts the loop again once an hourly limit allows (`../ai/swiping-and-scoring.md`).
+
+## Pause swiping when leads pile up
+
+**Pause swiping at** is one number for every app (Tyler, 25 Dec 2026: "One for all apps"), such as 10. While 10 leads need the member, no app takes a new card, and swiping goes on by itself at 9 ("Once under the number"). The Swiping card says "Waiting: 10 leads need you. Swiping goes on at 9."
+
+- **It is a hold, not a stop.** The app stays on, the card in hand is swiped first, and chats are still read and answered. The end of the swiping hours still ends it.
+- **What counts** is every lead whose chat waits on the member, on every dating app and chat app, a person on two apps once: the same rule as Needs in the list.
+- **What does not**: a lead put off with Later, a draft that sends itself, a sample, and a card that waits with no chat, since swiping makes those.
+- **Start swiping while at the number** switches the app on, and it waits at once with the same line. The member's own Like on a card still goes through.
+- **The count is at most a minute old** (`src/server/dating/waiting-leads.ts`), so swiping goes on within a minute of the last answer.

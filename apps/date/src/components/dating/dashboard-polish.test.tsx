@@ -11,7 +11,7 @@ import { appsOnPhone } from "@/components/dating/phone-apps"
 import { ReplyBox } from "@/components/dating/reply-box"
 import { useVisiblePolling } from "@/components/dating/use-visible-polling"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import type { DatingDashboard, MatchDetail } from "@/lib/api/dating/dashboard"
+import type { DatingDashboard, MatchDetail, ProfileDetail } from "@/lib/api/dating/dashboard"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -192,6 +192,33 @@ describe("a Second Look card's foot", () => {
   it("is gone once the card is off Second Look", async () => {
     await mount(leadPanel({ lead: { ...lena, waiting: null, secondLook: false } }))
     expect(like()).toBeUndefined()
+  })
+})
+
+describe("somebody already swiped here (features/14, part 5)", () => {
+  const at = new Date(2099, 11, 3, 12)
+  const card: ProfileDetail = {
+    ...({ photoIds: [], instagramPhotoIds: [], sections: [], handles: {}, mutualNames: [], sharedGroups: [], read: [], dealbreakers: [], seenOn: null } as unknown as ProfileDetail),
+    id: "p1",
+    app: "tinder",
+    source: "card",
+    name: "Vera",
+    flags: [],
+    swipe: "none",
+    readAt: at,
+  }
+  it.each([
+    [{ outcome: "passed", flags: ["passed_here"], swipe: "pass" }, "You passed them here on December 3. Passed again."],
+    [{ outcome: "liked", flags: ["liked_here"], swipe: "like" }, "You liked them here on December 3. Liked again."],
+    [{ outcome: "liked", flags: ["known_person"], swipe: "pass" }, "You liked them here on December 3."],
+    [{ outcome: "matched", flags: [], swipe: "none" }, "You matched with them here on December 3. Like or Pass is yours; the AI leaves it."],
+  ])("says what came of them before: %o", async ({ outcome, flags, swipe }, words) => {
+    vi.useFakeTimers({ now: new Date(2099, 11, 25, 12), toFake: ["Date"] })
+    const profile = { ...card, flags, swipe, before: { outcome, at } } as ProfileDetail
+    await mount(leadPanel({ lead: { ...vera, matchId: null, profileId: "p1" }, profile }))
+    const line = [...host.querySelectorAll("p")].find((one) => one.textContent?.startsWith("You "))
+    expect(line?.textContent).toBe(words)
+    vi.useRealTimers()
   })
 })
 

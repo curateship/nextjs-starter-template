@@ -212,7 +212,7 @@ export type LeadChat = {
   datePlace: string
   /** How the date went, or null while it is on or not answered for yet. */
   dateOutcome?: DateOutcome | null
-  /** His free evenings were offered and their answer is the newest message. */
+  /** The free times were offered and their answer is the newest message. */
   eveningsAnswered?: boolean
   laterUntil?: Date | null
   starred?: boolean
@@ -226,20 +226,23 @@ export type LeadChat = {
   stranger?: boolean
   held?: boolean
   wantsMove?: boolean
+  /** They want another day, and none was offered since. */
   otherDay?: boolean
+  /** They can't make the time that is set, whatever was offered since. */
+  dateOff?: boolean
   askedOut?: boolean
   unreachable?: boolean
   askMove?: boolean
 }
 
-/** A date whose time passed three hours ago with no answer yet for how it went. */
-function asksAfterDate(chat: { dateAccepted: boolean; dateOutcome?: DateOutcome | null; dateAt: Date | null }, now: Date): boolean {
-  return chat.dateAccepted && !chat.dateOutcome && chat.dateAt !== null && now.getTime() - chat.dateAt.getTime() >= ASK_AFTER_DATE_MS
+/** A date whose time passed three hours ago with no answer yet for how it went. One they could not make never was. */
+function asksAfterDate(chat: { dateAccepted: boolean; dateOutcome?: DateOutcome | null; dateAt: Date | null; dateOff?: boolean }, now: Date): boolean {
+  return chat.dateAccepted && !chat.dateOutcome && !chat.dateOff && chat.dateAt !== null && now.getTime() - chat.dateAt.getTime() >= ASK_AFTER_DATE_MS
 }
 
 /** "How did it go?" for an open chat, as the same rule reads it, though not once there is no chat left with them. */
-export function asksHowItWent(match: { gone: boolean; dateAcceptedAt: Date | null; dateOutcome: DateOutcome | null; dateAt: Date | null }): boolean {
-  return !match.gone && asksAfterDate({ dateAccepted: match.dateAcceptedAt !== null, dateOutcome: match.dateOutcome, dateAt: match.dateAt }, new Date())
+export function asksHowItWent(match: { gone: boolean; dateAcceptedAt: Date | null; dateOutcome: DateOutcome | null; dateAt: Date | null; otherDayAt: Date | null }): boolean {
+  return !match.gone && asksAfterDate({ dateAccepted: match.dateAcceptedAt !== null, dateOutcome: match.dateOutcome, dateAt: match.dateAt, dateOff: match.otherDayAt !== null }, new Date())
 }
 
 /** An unmatch, by either side, ends only the dating app's own chat: somebody who moved to WhatsApp is still there. */
@@ -290,7 +293,7 @@ function chatWaiting(chat: LeadChat, over: boolean, now: Date): LeadWaiting | nu
   if (chat.wantsMove) return "move"
   if (chat.otherDay) return "other-day"
   if (chat.askedOut) return "asked-out"
-  if (chat.eveningsAnswered && chat.dateAccepted && !chat.dateOutcome && !chat.dateAt) return "time"
+  if (chat.eveningsAnswered && chat.dateAccepted && !chat.dateOutcome && (!chat.dateAt || chat.dateOff)) return "time"
   if (chat.unreachable) return "unreachable"
   if (chat.askMove) return "ask-move"
   if (chat.draft && !chat.draftSendsItself && !chat.aiOff) return "draft"
@@ -482,6 +485,11 @@ export function leadApps(lead: LeadListItem): AnyApp[] {
 /** Every app's half of a lead, one for somebody on one app. */
 export function leadHalves(lead: LeadListItem): LeadHalf[] {
   return lead.halves.length ? lead.halves : [lead]
+}
+
+/** How many of these leads wait on the member in a chat, each person once: the number Pause swiping at holds the swiping at. */
+export function countWaiting(leads: LeadListItem[]): number {
+  return leads.filter((lead) => !lead.sample && leadHalves(lead).some((half) => half.matchId !== null && half.waiting !== null)).length
 }
 
 /** One draft of Send drafts, and the app of the chat it goes to. */

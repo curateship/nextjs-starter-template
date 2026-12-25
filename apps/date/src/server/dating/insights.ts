@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm"
 
-import { CHAT_APPS, DATING_APP_WORDS, type DatingApp } from "@/lib/dating/options"
+import { CHAT_APPS, DATING_APP_WORDS, passedForAge, type DatingApp } from "@/lib/dating/options"
 import {
   CHAT_ENDS,
   dealbreakerLines,
@@ -20,7 +20,6 @@ import { db as defaultDb, type CustomShellDb } from "@/server/db"
 import { dateChats, dateMatches, dateMessages, dateProfiles } from "@/server/tinder/schema"
 
 import type { DatingAccount } from "./accounts"
-import { passedForAge } from "./ai"
 import { DEAD_AFTER_MS } from "./chats"
 import type { ScoreBand } from "./dashboard"
 import { memberIsOwner, type DatingMember } from "./members"
@@ -155,7 +154,16 @@ export async function whyPassed(accountIds: string[], dealbreakers: string, db: 
       count: sql<number>`count(*)::int`,
     })
     .from(dateProfiles)
-    .where(and(inArray(dateProfiles.accountId, accountIds), eq(dateProfiles.sample, false), eq(dateProfiles.swipe, "pass"), gte(dateProfiles.swipedAt, monthStart)))
+    .where(
+      and(
+        inArray(dateProfiles.accountId, accountIds),
+        eq(dateProfiles.sample, false),
+        eq(dateProfiles.swipe, "pass"),
+        gte(dateProfiles.swipedAt, monthStart),
+        // The pass it repeats has the reason.
+        sql`not (${dateProfiles.aiFlags} ? 'passed_here')`
+      )
+    )
     .groupBy(dateProfiles.swipedBy, dateProfiles.aiFlags, sql`coalesce(${dateProfiles.aiScore} = 0, false)`, named)
   const lines = dealbreakerLines(dealbreakers)
   const counts = new Map<string, number>()

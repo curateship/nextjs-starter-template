@@ -94,6 +94,7 @@ const dashboard = {
   phones: [],
   strangers: [],
   usualPlaces: [],
+  daysOff: [],
   leads,
   own: null,
 } as unknown as DatingDashboard

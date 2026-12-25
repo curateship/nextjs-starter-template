@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm"
 
 import { chatTrend, type TrendRead } from "@/lib/dating/chat-trend"
+import { wantsOtherDay, type DatePick } from "@/lib/dating/date-slots"
 import { moveWarnings } from "@/lib/dating/move-check"
 import type { AnyApp, CardFlag, ChatApp, DateOutcome, DraftKind, MatchFlag, MessageKind, MessageSender, MessageStatus, WalkKind } from "@/lib/dating/options"
 import type { Gate } from "@/lib/dating/send-gate"
@@ -149,9 +150,13 @@ export type MatchDetail = {
   askMove: boolean
   /** Their number is on none of these. */
   unreachableOn: ChatApp[]
-  /** They asked the member out, or want another day, with the line that says so. */
+  /** They asked the member out, or want another day than the ones there are, with the line that says so. */
   askedOut: string | null
   otherDay: string | null
+  /** When they said they can't make the time that is set, also once another was offered. Null again once the member sets a new one. */
+  otherDayAt: Date | null
+  /** The time they picked, for the window that sets it. */
+  datePick: DatePick | null
   /** What does not fit after the move, in words. */
   moveWarnings: string[]
   zone: TheirZone
@@ -366,7 +371,9 @@ export async function loadMatchDetail(member: DatingMember, matchId: string, db:
     askMove: asksToMove(row, chats.length, card?.aiScore ?? null) && (await hasTestedChatApp(member, db)),
     unreachableOn: isUnreachable(chats) ? chats.filter((chat) => chat.unreachableAt).map((chat) => chat.app) : [],
     askedOut: row.askedOutAt ? row.askedOutLine : null,
-    otherDay: row.otherDayAt ? row.otherDayLine : null,
+    otherDay: wantsOtherDay(row) ? row.otherDayLine : null,
+    otherDayAt: row.otherDayAt,
+    datePick: row.dateOutcome ? null : row.datePick,
     moveWarnings: moveWarnings({ theirName: row.theirName, livesIn: card?.livesIn ?? "" }, chats),
     zone: zones.get(row.id) as TheirZone,
     dateAt: row.dateAt,

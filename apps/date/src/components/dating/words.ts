@@ -25,6 +25,17 @@ export function dayWords(value: Moment, now: Date = new Date()): string {
   return at.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) })
 }
 
+/** The same day in full inside a sentence, "December 3", with the year when it is not this one. */
+export function longDayWords(value: Moment, now: Date = new Date()): string {
+  const at = asDate(value)
+  return at.toLocaleDateString("en-US", { month: "long", day: "numeric", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) })
+}
+
+/** "YYYY-MM-DD" of a moment in the reader's own time zone. */
+export function dayKey(at: Date) {
+  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`
+}
+
 /** Today (or later), yesterday or an older day, in the reader's own time zone. */
 function dayOf(at: Date, now: Date): "today" | "yesterday" | "older" {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()

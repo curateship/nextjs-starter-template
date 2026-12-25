@@ -8,7 +8,7 @@ import { theirZone } from "./their-zone"
 /** The rules for when something goes out by itself, and for who a lead is after the move (task "features/12"). */
 
 const NOON = new Date("2026-12-24T12:00:00Z")
-const LEAD: GateFacts["lead"] = { theirName: "Noor", starredAt: null, dateAt: null, dateOutcome: null, draftKind: "reply", draftNamesDay: false, draftWaits: false }
+const LEAD: GateFacts["lead"] = { theirName: "Noor", starredAt: null, dateAt: null, dateOutcome: null, otherDayAt: null, draftKind: "reply", draftNamesDay: false, draftWaits: false }
 const gate = (facts: Partial<GateFacts>, now = NOON) => automaticGate({ lead: LEAD, newNumber: false, readAt: null, quietUntil: null, zone: "UTC", onADateUntil: null, ...facts }, now)
 
 describe("when something may go out by itself", () => {

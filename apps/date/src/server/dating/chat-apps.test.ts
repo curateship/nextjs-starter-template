@@ -3,6 +3,8 @@ import sharp from "sharp"
 import { describe, expect, it, vi } from "vitest"
 
 const stored = vi.hoisted(() => new Map<string, Buffer>())
+// Swiping starts on the hour here, with no breaks. When it does is `swiping-times.test.ts`'s to test.
+vi.mock("@/server/dating/draw", () => import("@/server/dating/fixtures/no-draw"))
 vi.mock("@/server/media/storage", () => ({
   R2StorageNotConfiguredError: class extends Error {},
   uploadToR2: vi.fn(async (key: string, body: Buffer) => void stored.set(key, body)),
@@ -946,6 +948,10 @@ describe("chats outside the dating app", () => {
     const named = (name: string) => samples.find((match) => match.theirName === name)!
     expect(await t.db.select().from(dateChats)).toMatchObject([{ matchId: named("Sofia").id, app: "whatsapp", messagesFromThem: 2 }])
     expect(named("Maya").wantsMoveLine).toContain("Are you on WhatsApp?")
+    // The Thursday after the clock's own Thursday, and a card that came round again (features/14).
+    expect(named("Noor").datePick).toEqual({ day: "2099-01-08", time: "19:00", place: "Basecamp", line: "Thursday works! Meet at Basecamp at 7?" })
+    const elle = await t.db.select().from(dateProfiles).where(eq(dateProfiles.name, "Elle"))
+    expect(elle).toMatchObject([{ swipe: "pass", swipedBefore: "passed", swipedBeforeAt: new Date(T0.getTime() - 21 * 24 * HOUR) }])
     const asked = await strangerViews(t.account, [whatsapp], t.db, t.clock)
     expect(asked).toMatchObject([{ app: "whatsapp", sender: "~Noor", couldBe: [{ matchId: named("Noor").id, name: "Noor", from: "Tinder" }] }])
     // Nothing a sample holds goes to the phone, and a chat app set up is not a move of anybody's.

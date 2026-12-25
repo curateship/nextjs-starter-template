@@ -330,6 +330,8 @@ export const CARD_FLAGS = [
   "known_person",
   "mutual_friends",
   "passed_elsewhere",
+  "passed_here",
+  "liked_here",
 ] as const
 export type CardFlag = (typeof CARD_FLAGS)[number]
 
@@ -345,6 +347,27 @@ export const CARD_FLAG_WORDS: Record<CardFlag, string> = {
   known_person: "On your People I know list",
   mutual_friends: "3 or more mutual friends",
   passed_elsewhere: "You passed them on another app",
+  passed_here: "Passed here before",
+  liked_here: "Liked here before",
+}
+
+/**
+ * A card passed because its age is outside the member's youngest and oldest
+ * (Tyler, 24 Dec 2026), told by its score of 0. A card read before that rule
+ * has the same flag with the AI's own score, and keeps it.
+ */
+export function passedForAge(card: { aiScore: number | null; aiFlags: CardFlag[] }): boolean {
+  return card.aiScore === 0 && card.aiFlags.includes("outside_age_range")
+}
+
+/** A card swiped as the one before it was, with no AI call (part 5 of "features/14"). */
+export function isRepeat(card: { aiFlags: CardFlag[] }): boolean {
+  return card.aiFlags.includes("passed_here") || card.aiFlags.includes("liked_here")
+}
+
+/** A name as it is compared: no accents, no capitals, no spaces round it. */
+export function plainName(name: string): string {
+  return name.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase()
 }
 
 /** On What's working, a band of scores with fewer likes than this says "not enough yet" instead of its numbers. */

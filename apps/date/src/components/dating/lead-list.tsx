@@ -145,6 +145,7 @@ export function LeadList({
   found,
   searching,
   dateSet,
+  onMarkDays,
   view,
   views,
   openId,
@@ -178,6 +179,8 @@ export function LeadList({
   searching: boolean
   /** The date the member just set, which the month on Dates turns to. */
   dateSet: Date | null
+  /** Days marked on the month as not free, or free again. */
+  onMarkDays: (days: string[], off: boolean) => void
   view: LeadView
   views: SavedView[]
   openId: string | undefined
@@ -566,7 +569,7 @@ export function LeadList({
       {/* The chat apps are no tab of their own, so one that stopped is said on every tab. */}
       <StoppedLines data={data} apps={[...appsHere, ...data.chatApps]} busy={busy} onResume={onResume} onOpenPicture={onOpenPicture} />
       {sending}
-      <DatesSplit month={view.tab === "dates" ? <DatesMonth leads={view.app ? data.leads.filter((lead) => lead.apps.includes(view.app as DatingApp)) : data.leads} turnTo={dateSet} onOpen={onOpen} /> : null}>
+      <DatesSplit month={view.tab === "dates" ? <DatesMonth leads={view.app ? data.leads.filter((lead) => lead.apps.includes(view.app as DatingApp)) : data.leads} daysOff={data.daysOff} turnTo={dateSet} onOpen={onOpen} onMarkDays={onMarkDays} /> : null}>
         <div
           className="flex h-full min-h-0 flex-1 flex-col"
           onPointerOver={(event) => prefetchFrom(event.target)}

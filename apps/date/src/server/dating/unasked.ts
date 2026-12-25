@@ -47,7 +47,8 @@ export function unaskedDraft(match: MatchRow, lastAt: Date, timeZone: string, no
   const event = match.comingUp.find((each) => !each.asked && dayAfter(each.day) === today)
   if (event && phoneDay(timeZone, lastAt) < today) return { mode: "event", event }
   const { dateAt, dateOutcome, dateOutcomeAt, secondDateAt } = match
-  if (dateAt && !dateOutcome && dateAt.getTime() - now.getTime() >= WARM_WHEN_AHEAD_MS && quietFor >= WARM_AFTER_MS && match.warmDay !== phoneDay(timeZone, dateAt)) return { mode: "warm" }
+  // Nothing warm about a date they can't make, while another day is being agreed.
+  if (dateAt && !dateOutcome && !match.otherDayAt && dateAt.getTime() - now.getTime() >= WARM_WHEN_AHEAD_MS && quietFor >= WARM_AFTER_MS && match.warmDay !== phoneDay(timeZone, dateAt)) return { mode: "warm" }
   if (dateOutcome === "well" && dateOutcomeAt && (!secondDateAt || secondDateAt < dateOutcomeAt) && quietFor >= DAY_MS) {
     const since = now.getTime() - dateOutcomeAt.getTime()
     if (since >= SECOND_FROM_MS && since <= SECOND_UNTIL_MS) return { mode: "second" }

@@ -18,7 +18,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { disconnectGoogleCalendar, dropLearned, learnFromAgain, loadGoogleCalendar, loadLearnedMessages, type CalendarConnection, type LearnedMessage } from "@/lib/api/dating/chats"
 import type { DatingDashboard } from "@/lib/api/dating/dashboard"
-import { loadDatingSettings, saveDatingRulesNow, saveDatingYouNow, saveMovingNow, saveSpendCapNow, type DatingSettingsRead } from "@/lib/api/dating/settings"
+import { loadDatingSettings, saveDatingRulesNow, saveDatingYouNow, saveMovingNow, savePauseSwipingNow, saveSpendCapNow, type DatingSettingsRead } from "@/lib/api/dating/settings"
+import { AFTERNOON_DAYS, clockWords } from "@/lib/dating/date-slots"
 import { datingErrorMessage } from "@/lib/dating/errors"
 import { appName, FACEBOOK_PACE, isChatApp, type AnyApp, type ChatApp, type DatingApp } from "@/lib/dating/options"
 import { hourWords } from "@/lib/dating/phone-clock"
@@ -77,14 +78,14 @@ const SAVE_DELAY_MS = 700
 /** What the Rules tab shows under the cap: a dating app's own, or the chat apps'. A chat app's name opens it at that app. */
 export type RulesTab = AnyApp | "chat-apps"
 
-/** What is saved by itself: You, the cap, the chat apps' order with Move at score, or one app's Rules. */
-type Part = "you" | "cap" | "moving" | AnyApp
+/** What is saved by itself: You, the cap, Pause swiping at, the chat apps' order with Move at score, or one app's Rules. */
+type Part = "you" | "cap" | "pause" | "moving" | AnyApp
 
 /** The boxes with one entry a line, where a line can be wrong. */
 type TypedList = "knownPeople" | "neverWords" | "usualPlaces"
 
 function partProblem(part: Part, values: DatingSettingsRead): string | null {
-  if (part === "cap" || part === "moving") return null
+  if (part === "cap" || part === "pause" || part === "moving") return null
   if (part === "you") return datingYouProblem(values.you)
   const rules = values.rules[part]
   return rules ? datingRulesProblem(rules) : null
@@ -93,6 +94,7 @@ function partProblem(part: Part, values: DatingSettingsRead): string | null {
 async function savePart(part: Part, values: DatingSettingsRead): Promise<unknown> {
   if (part === "you") return saveDatingYouNow(values.you)
   if (part === "cap") return saveSpendCapNow(values.you.spendCapDollars)
+  if (part === "pause") return savePauseSwipingNow(values.you.pauseSwipingAt)
   if (part === "moving") return saveMovingNow({ chatAppOrder: values.you.chatAppOrder, moveAtScore: values.you.moveAtScore })
   const rules = values.rules[part]
   return rules ? saveDatingRulesNow(part, rules) : undefined
@@ -204,6 +206,9 @@ export function useDatingSettings() {
     },
     setCap: (spendCapDollars: number) => {
       if (latest.current) change("cap", { ...latest.current, you: { ...latest.current.you, spendCapDollars } }, "soon")
+    },
+    setPause: (pauseSwipingAt: number | null) => {
+      if (latest.current) change("pause", { ...latest.current, you: { ...latest.current.you, pauseSwipingAt } }, "soon")
     },
     setMoving: (patch: Partial<Pick<DatingMemberSettings, "chatAppOrder" | "moveAtScore">>, at: "now" | "soon" = "soon") => {
       if (latest.current) change("moving", { ...latest.current, you: { ...latest.current.you, ...patch } }, at)
@@ -323,23 +328,30 @@ export function DatingYouTab({ store }: { store: DatingSettingsStore }) {
       </PickGroup>
       <PickGroup
         title="Dates"
-        after={<GroupNote>Once they said yes to a date, the AI offers two of these evenings and one of your places. That draft always waits for your Send, and only you set the time.</GroupNote>}
+        after={<GroupNote>Once they said yes to a date, the AI offers two of these times and one of your places, and other times twice at most when they can't make it. A draft that names a day always waits for your Send, and only you set the time.</GroupNote>}
       >
-        <PickRow label="Free evenings" value={eveningWords(values.freeEvenings)} empty={!values.freeEvenings.length}>
-          <fieldset className="grid gap-3">
-            <legend className="mb-3 text-sm font-medium">Evenings you are free</legend>
-            {WEEK_FROM_MONDAY.map((day) => (
-              <Label key={day} htmlFor={`date-evening-${day}`} className="font-normal">
-                <Checkbox
-                  id={`date-evening-${day}`}
-                  checked={values.freeEvenings.includes(day)}
-                  onCheckedChange={(on) => setYou({ freeEvenings: WEEK_FROM_MONDAY.filter((item) => (item === day ? on === true : values.freeEvenings.includes(item))) }, "now")}
-                />
-                {WEEKDAY_WORDS[day]}
-              </Label>
-            ))}
-          </fieldset>
+        <PickRow label="Free evenings" value={values.freeEvenings.length === 7 ? "Every evening" : dayNames(values.freeEvenings)} empty={!values.freeEvenings.length}>
+          <DayTicks id="date-evening" label="Evenings you are free" days={WEEK_FROM_MONDAY} ticked={values.freeEvenings} onChange={(freeEvenings) => setYou({ freeEvenings }, "now")} />
         </PickRow>
+        <TimeRow
+          id="date-usual-evening"
+          label="Usual evening time"
+          hint="The AI offers an evening with this time. Empty, it says the evening alone."
+          value={values.usualEveningTime}
+          onOpen={store.openPair}
+          onChange={(usualEveningTime, at) => setYou({ usualEveningTime }, at)}
+        />
+        <PickRow label="Free afternoons" value={dayNames(values.freeAfternoons)} empty={!values.freeAfternoons.length}>
+          <DayTicks id="date-afternoon" label="Afternoons you are free" days={AFTERNOON_DAYS} ticked={values.freeAfternoons} onChange={(freeAfternoons) => setYou({ freeAfternoons }, "now")} />
+        </PickRow>
+        <TimeRow
+          id="date-usual-afternoon"
+          label="Usual afternoon time"
+          hint="The AI offers an afternoon with this time. Empty, it says the afternoon alone."
+          value={values.usualAfternoonTime}
+          onOpen={store.openPair}
+          onChange={(usualAfternoonTime, at) => setYou({ usualAfternoonTime }, at)}
+        />
         <PickRow label="Usual places" {...shortWords(values.usualPlaces.join(", "))}>
           <ListField
             id="date-usual-places"
@@ -466,6 +478,19 @@ export function DatingRulesTab({
           <NumberField id="date-spend-cap" label="Monthly cap, in dollars" value={values.you.spendCapDollars} min={0} max={1_000} onChange={setCap} onCommit={commit} />
         </PickRow>
       </PickGroup>
+      <PickGroup title="Waiting leads" after={<GroupNote>One number for every app. While this many leads need you no app swipes, and swiping goes on once there is one fewer. Chats are still read and answered.</GroupNote>}>
+        <PickRow label="Pause swiping at" value={leadsWaiting(values.you.pauseSwipingAt)} empty={values.you.pauseSwipingAt === null}>
+          <LimitField
+            id="date-pause-swiping"
+            label="Pause swiping at"
+            hint="Leads that need you, counted across every app. A Like you click yourself still goes through."
+            max={500}
+            value={values.you.pauseSwipingAt}
+            onChange={store.setPause}
+            onCommit={commit}
+          />
+        </PickRow>
+      </PickGroup>
       <Tabs value={chatApps ? "chat-apps" : tab} onValueChange={(next) => onTab(next as RulesTab)}>
         <TabsList aria-label="Whose Rules">
           {apps.map((item) => (
@@ -559,7 +584,7 @@ function AppRules({
         after={
           <GroupNote>
             {windows.length
-              ? `Swiping runs by itself from ${swipeWindowWords(windows)} every day, on the phone's own clock. Stop inside those hours holds it until they next start.`
+              ? `Swiping runs by itself from ${swipeWindowWords(windows)} every day, on the phone's own clock. It starts up to 20 minutes in, at another minute each day, and takes two breaks of 2 to 5 minutes an hour. Stop inside those hours holds it until they next start.`
               : "No schedule: swiping runs when you click Start swiping."}
           </GroupNote>
         }
@@ -757,29 +782,83 @@ export function GoogleCalendarGroup() {
   )
 }
 
+/** Days to tick, one a line. */
+function DayTicks({ id, label, days, ticked, onChange }: { id: string; label: string; days: readonly number[]; ticked: readonly number[]; onChange: (days: number[]) => void }) {
+  return (
+    <fieldset className="grid gap-3">
+      <legend className="mb-3 text-sm font-medium">{label}</legend>
+      {days.map((day) => (
+        <Label key={day} htmlFor={`${id}-${day}`} className="font-normal">
+          <Checkbox id={`${id}-${day}`} checked={ticked.includes(day)} onCheckedChange={(on) => onChange(days.filter((item) => (item === day ? on === true : ticked.includes(item))))} />
+          {WEEKDAY_WORDS[day]}
+        </Label>
+      ))}
+    </fieldset>
+  )
+}
+
+/** One time of day or none. A half-typed one is only checked when the box closes, as two numbers are. */
+function TimeRow({
+  id,
+  label,
+  hint,
+  value,
+  onOpen,
+  onChange,
+}: {
+  id: string
+  label: string
+  hint: string
+  value: string
+  onOpen: DatingSettingsStore["openPair"]
+  onChange: (time: string, at: "now" | "soon") => void
+}) {
+  return (
+    <PickRow label={label} value={value ? clockWords(value) : "None"} empty={!value}>
+      <PairBox onOpen={onOpen}>
+        <div className="col-span-2 grid gap-2">
+          <FieldLabel htmlFor={id} hint={hint}>
+            {label}
+          </FieldLabel>
+          <Input id={id} type="time" value={value} onChange={(event) => onChange(event.target.value, "soon")} />
+        </div>
+      </PairBox>
+      {value ? (
+        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => onChange("", "now")}>
+          Clear this time
+        </Button>
+      ) : null}
+    </PickRow>
+  )
+}
+
 /** "4 messages each", for the two rows about asking for a date. */
 function messagesEach(count: number): string {
   return `${count} ${count === 1 ? "message" : "messages"} each`
+}
+
+/** "10 leads waiting", for Pause swiping at. */
+function leadsWaiting(count: number | null): string {
+  return count === null ? "No limit" : `${count} ${count === 1 ? "lead" : "leads"} waiting`
 }
 
 /** "Monday to Friday", "Every day", or the days by name. */
 function dayRangeWords(days: readonly number[]): string {
   if (days.length === 7) return "Every day"
   if (days.length === 5 && !days.includes(0) && !days.includes(6)) return "Monday to Friday"
-  return eveningWords(days)
+  return dayNames(days)
 }
 
 /** "Thu, Sat", from Monday on. */
-function eveningWords(evenings: readonly number[]): string {
-  if (evenings.length === 7) return "Every evening"
+function dayNames(days: readonly number[]): string {
   return (
-    WEEK_FROM_MONDAY.filter((day) => evenings.includes(day))
+    WEEK_FROM_MONDAY.filter((day) => days.includes(day))
       .map((day) => WEEKDAY_WORDS[day].slice(0, 3))
       .join(", ") || "None"
   )
 }
 
-/** Likes a day and Dates a week: a number, or left empty for no limit, which both start as (Tyler, 24 Dec 2026: "No limit until I set one"). */
+/** Likes a day, Dates a week and Pause swiping at: a number, or left empty for no limit, which all three start as (Tyler, 24 Dec 2026: "No limit until I set one"). */
 function LimitField({
   id,
   label,

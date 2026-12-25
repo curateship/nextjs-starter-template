@@ -15,7 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { MatchDetail, ProfileDetail } from "@/lib/api/dating/dashboard"
 import { CHAT_TREND_WORDS } from "@/lib/dating/chat-trend"
 import { LEAD_STATUS_WORDS, leadApps, type LeadListItem } from "@/lib/dating/leads"
-import { ANY_APPS, appName, CARD_FLAG_WORDS, MATCHED_SOURCES, type ChatApp, type DateOutcome } from "@/lib/dating/options"
+import { ANY_APPS, appName, CARD_FLAG_WORDS, isLike, isRepeat, MATCHED_SOURCES, type ChatApp, type DateOutcome } from "@/lib/dating/options"
 import { bringBack, type Unsent } from "@/lib/dating/unsent-words"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
@@ -33,7 +33,7 @@ import { appNames } from "./phone-apps"
 import { DatingPicture } from "./picture"
 import type { OpenPicture } from "./picture-dialog"
 import { ReplyBox, type ReplyActions, type ReplyBoxHandle } from "./reply-box"
-import { SAMPLE_LINE, nameAndAge, onDayWords, swipeWords, whenWords } from "./words"
+import { longDayWords, SAMPLE_LINE, nameAndAge, onDayWords, swipeWords, whenWords } from "./words"
 
 export type LeadActions = ReplyActions & NoDraftActions & QuestionActions & Omit<MessageActions, "undoSend"> & {
   swipe: (decision: "like" | "pass") => void
@@ -544,6 +544,8 @@ function ProfileBox({
         <p className="text-sm text-muted-foreground">{noCardWords(lead.name, match)}</p>
       )}
 
+      {profile?.before ? <p className="rounded-md border px-3 py-2 text-sm">{beforeWords(profile, profile.before)}</p> : null}
+
       {profile ? <SeenElsewhere name={lead.name} profile={profile} joined={lead.halves.length > 0} busy={busy} onAnswer={actions.answerSame} /> : null}
 
       {profile ? <FacebookExtras name={lead.name} profile={profile} onOpenPicture={actions.openPicture} /> : null}
@@ -558,6 +560,14 @@ function ProfileBox({
       {profile ? <SwipeLine profile={profile} /> : null}
     </Shrinks>
   )
+}
+
+/** "You passed them here on December 3. Passed again.": what came of this person on this app before (part 5 of "features/14"). */
+function beforeWords({ flags, swipe }: ProfileDetail, before: NonNullable<ProfileDetail["before"]>): string {
+  const day = longDayWords(before.at)
+  if (before.outcome === "passed") return `You passed them here on ${day}.${flags.includes("passed_here") && !isLike(swipe) ? " Passed again." : ""}`
+  if (before.outcome === "liked") return `You liked them here on ${day}.${flags.includes("liked_here") && swipe !== "pass" ? " Liked again." : ""}`
+  return `You matched with them here on ${day}${before.outcome === "chatted" ? " and chatted" : ""}.${swipe === "none" ? " Like or Pass is yours; the AI leaves it." : ""}`
 }
 
 /**
@@ -734,7 +744,7 @@ function AiAnalyzed({
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {profile?.sample || match?.sample ? "A sample the AI has not read." : profile ? "Not read by the AI yet. It reads new cards on its next pass." : "The AI has only the chat."}
+            {profile?.sample || match?.sample ? "A sample the AI has not read." : isRepeat({ aiFlags: flags }) ? "Swiped as you did the last time, before the AI had read them." : profile ? "Not read by the AI yet. It reads new cards on its next pass." : "The AI has only the chat."}
           </p>
         )
       ) : (

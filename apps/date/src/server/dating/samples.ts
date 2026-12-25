@@ -24,8 +24,11 @@ import { dateAccounts } from "./schema"
  * photos of anybody.
  *
  * For the chat apps (task "features/12") Maya asks to go on in WhatsApp. With
- * a chat app set up, Sofia's chat has moved there after her yes, and a new
- * number wrote there that may be Noor's.
+ * a chat app set up, Sofia's chat has moved there after her yes, Noor picked
+ * a time for her date, and a new number wrote there that may be hers.
+ *
+ * Elle was passed three weeks before and came round again, so she was passed
+ * again with no AI call (part 5 of "features/14").
  *
  * Facebook Dating's samples have Facebook's extras (part 8 of "facebook/01"):
  * a like that came with a comment on Likes you, a card with mutual friends, a
@@ -62,6 +65,8 @@ type SampleCard = {
   sharedGroups?: string[]
   instagram?: boolean
   seenOn?: "passed" | "liked" | "matched" | "chatted"
+  /** The same person was swiped here three weeks before. */
+  swipedBefore?: "passed" | "liked"
 }
 
 const CARDS: SampleCard[] = [
@@ -74,7 +79,7 @@ const CARDS: SampleCard[] = [
   { name: "Hana", age: 26, distance: "6 kilometres away", bio: "Photos are all from one trip. I promise I leave the house.", job: "Teacher", school: "", livesIn: "Toronto", interests: ["Travel", "Swimming"], lookingFor: "Long-term, open to short", score: 63, read: ["Warm, self-aware bio.", "Photos all from one trip.", "Some outdoors, not much else to go on."], flags: ["photos_filtered"], swipe: "like", verified: false },
   { name: "Zoe", age: 35, distance: "1 kilometre away", bio: "Cellist. Coffee snob. Will walk anywhere.", job: "Musician", school: "The Royal Conservatory", livesIn: "Toronto", interests: ["Music", "Coffee", "Walking"], lookingFor: "Long-term partner", score: 70, read: ["A cellist who walks everywhere.", "Coffee dates would fit.", "Right at the top of your age range."], flags: [], swipe: "none", verified: true },
   { name: "Amara", age: 32, distance: "15 kilometres away", bio: "Kayaking, camping, and too many houseplants.", job: "Engineer", school: "University of Waterloo", livesIn: "Oakville", interests: ["Kayaking", "Camping", "Plants"], lookingFor: "Long-term partner", score: 88, read: ["Kayaks and camps.", "A strong outdoors fit.", "Lives a little further out."], flags: [], swipe: "like", verified: true },
-  { name: "Elle", age: 24, distance: "9 kilometres away", bio: "Here for a good time. Swipe right if you have a boat.", job: "", school: "", livesIn: "Toronto", interests: ["Boats", "Parties"], lookingFor: "Short-term fun", score: 18, read: ["Wants something casual.", "Little in common with what you wrote.", "Photos look heavily edited."], flags: ["photos_generated"], swipe: "pass", verified: false },
+  { name: "Elle", age: 24, distance: "9 kilometres away", bio: "Here for a good time. Swipe right if you have a boat.", job: "", school: "", livesIn: "Toronto", interests: ["Boats", "Parties"], lookingFor: "Short-term fun", score: 18, read: ["Wants something casual.", "Little in common with what you wrote.", "Photos look heavily edited."], flags: ["photos_generated", "passed_here"], swipe: "pass", verified: false, swipedBefore: "passed" },
   { name: "Noor", age: 29, distance: "3 kilometres away", bio: "Bouldering most evenings. Ask me about my worst fall.", job: "Data analyst", school: "York University", livesIn: "Toronto", interests: ["Bouldering", "Podcasts", "Ramen"], lookingFor: "Long-term partner", score: 84, read: ["Boulders most evenings.", "Shares your love of the outdoors.", "Funny, easy opener in her bio."], flags: [], swipe: "like", verified: true },
   { name: "Ruth", age: 30, distance: "7 kilometres away", bio: "Gardener, reader of very long novels, maker of very short jokes.", job: "Librarian", school: "", livesIn: "Toronto", interests: ["Gardening", "Reading"], lookingFor: "Long-term partner", score: 77, read: ["A librarian who gardens.", "Reads long novels, jokes short.", "Wants something long-term."], flags: [], swipe: "like", verified: false },
   { name: "Nina", age: 31, distance: "4 kilometres away", bio: "Ceramics on Tuesdays, burnt pancakes on Sundays.", job: "Speech therapist", school: "", livesIn: "Toronto", interests: ["Ceramics", "Brunch", "Skating"], lookingFor: "Long-term partner", score: 83, read: ["Makes ceramics and laughs at herself.", "Skates in winter, which fits you.", "Lives close by."], flags: [], swipe: "like", verified: true },
@@ -95,7 +100,7 @@ type SampleChat = {
   /** Their line saying the chat is over. */
   ended?: string
   /** They said yes to the date: their line, number, and the time and place set, in days from now. */
-  accepted?: { line: string; number: string; inDays: number | null; place: string; brief: string[] }
+  accepted?: { line: string; number: string; inDays: number | null; place: string; brief: string[]; /** The time they picked, on the next such weekday, which fills in the window that sets it. */ picked?: { weekday: number; time: string; place: string; line: string } }
   /** Their line asking to go on in a chat app. */
   wantsMove?: string
   /** With a chat app set up: the chat goes on there, in their number or username there. */
@@ -125,12 +130,12 @@ function sofiaMoved(chat: SampleChat): SampleChat {
 /** Noor once she was given the member's number, and somebody new wrote in the chat app. */
 function noorMoving(chat: SampleChat, app: string): SampleChat {
   const { draft: _draft, ...rest } = chat
+  const picked = "Thursday works! Meet at Basecamp at 7?"
   return {
     ...rest,
-    messages: [...chat.messages, ["out", "We should fix that properly. Drink after a climb sometime?"], ["in", "Yes, let's! Next week?"], ["out", `Next week it is. I'm easier to catch on ${app}, +1 416 555 0100`]],
+    messages: [...chat.messages, ["out", "We should fix that properly. Drink after a climb sometime?"], ["in", "Yes, let's! When?"], ["out", `Thursday or Saturday evening? I'm easier to catch on ${app}, +1 416 555 0100`], ["in", picked]],
     proposed: true,
-    accepted: { line: "Yes, let's! Next week?", number: "", inDays: null, place: "", brief: [] },
-    unread: 0,
+    accepted: { line: "Yes, let's! When?", number: "", inDays: null, place: "", brief: [], picked: { weekday: 4, time: "19:00", place: "Basecamp", line: picked } },
     wrote: { sender: "~Noor", words: "Found you! It's Noor, the one who fell off the V3" },
   }
 }
@@ -430,6 +435,8 @@ export async function addSamples(account: SampleOwner, db: CustomShellDb = defau
       seenOnAccountId: metOn?.accountId ?? null,
       seenOnProfileId: metOn?.id ?? null,
       seenOnOutcome: metOn ? card.seenOn : null,
+      swipedBefore: card.swipedBefore ?? null,
+      swipedBeforeAt: card.swipedBefore ? new Date(now.getTime() - 21 * 86_400_000) : null,
       sample: true,
       createdAt: readAt,
       updatedAt: readAt,
@@ -443,6 +450,7 @@ export async function addSamples(account: SampleOwner, db: CustomShellDb = defau
     const lastAt = new Date(now.getTime() - ((chats.length - index) * 20 - (account.app === "facebook" ? 5 : 0)) * 60_000)
     const fromThem = chat.messages.filter(([direction]) => direction === "in").length
     const accepted = chat.accepted
+    const picked = accepted?.picked
     const dateAt = accepted?.inDays != null ? new Date(new Date(now.getTime() + accepted.inDays * 86_400_000).setHours(19, 0, 0, 0)) : null
     await db.insert(dateMatches).values({
       id: matchId,
@@ -472,6 +480,8 @@ export async function addSamples(account: SampleOwner, db: CustomShellDb = defau
       endedLine: chat.ended ?? "",
       dateAcceptedAt: accepted ? lastAt : null,
       dateAcceptedLine: accepted?.line ?? "",
+      eveningsOfferedAt: picked ? lastAt : null,
+      datePick: picked ? { day: nextWeekday(picked.weekday, now), time: picked.time, place: picked.place, line: picked.line } : null,
       theirNumber: accepted?.number ?? "",
       wantsMoveAt: chat.wantsMove ? lastAt : null,
       wantsMoveLine: chat.wantsMove ?? "",
@@ -503,6 +513,12 @@ export async function addSamples(account: SampleOwner, db: CustomShellDb = defau
     }
     if (chatAccount) await addInChatApp(chatAccount, matchId, chat, db, now)
   }
+}
+
+/** The next such weekday after today, "2099-01-08", in the server's own time zone like the samples' other dates. */
+function nextWeekday(weekday: number, now: Date): string {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 + ((weekday - now.getDay() + 6) % 7))
+  return `${day.getFullYear()}-${`${day.getMonth() + 1}`.padStart(2, "0")}-${`${day.getDate()}`.padStart(2, "0")}`
 }
 
 /** Marks a sample's new number, with whose it may be. A real one's mark is scrambled, so the two never meet. */

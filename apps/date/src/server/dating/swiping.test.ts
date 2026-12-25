@@ -8,6 +8,8 @@ import { createTestDatabase, insertUser, insertWorkspace, type TestDatabase } fr
 
 // R2, in memory: kept pictures are written and read through it.
 const r2 = vi.hoisted(() => new Map<string, Uint8Array>())
+// Swiping starts on the hour here, with no breaks. When it does is `swiping-times.test.ts`'s to test.
+vi.mock("@/server/dating/draw", () => import("@/server/dating/fixtures/no-draw"))
 vi.mock("@/server/media/storage", () => ({
   R2StorageNotConfiguredError: class extends Error {},
   uploadToR2: vi.fn(async (key: string, data: Uint8Array) => {
@@ -177,7 +179,7 @@ describe("swiping and scoring", () => {
       await at(22)
       const stopped = await phoneRow()
       expect(stopped.running).toBe(false)
-      expect(stopped.stopWhy).toBe("Schedule: swiping ends at 10:00 PM on the phone's clock, and starts again at 7:00 PM.")
+      expect(stopped.stopWhy).toBe("Schedule: swiping ends at 10:00 PM on the phone's clock.")
     })
 
     it("never starts a phone stopped on out of likes", async () => {
@@ -291,6 +293,33 @@ describe("swiping and scoring", () => {
       // One try a day: Clara went straight to a plain like, without meeting the offer again.
       const walks = await db.select().from(dateWalks).orderBy(asc(dateWalks.createdAt))
       expect(walks.filter((walk) => walk.kind === "super-like").map((walk) => walk.result?.superLikesGone)).toEqual([true])
+    })
+  })
+
+  describe("somebody already swiped here (features/14, part 5)", () => {
+    it("passes and likes them again with no AI call, and a like made again is no Super Like", async () => {
+      phone({ cards: [fakeCard("Ines"), fakeCard("Clara"), fakeCard("Ines"), fakeCard("Clara")], chats: [], superLikesLeft: 5 })
+      await settings()
+      scores.Ines = { [FIRST_LOOK_MODEL]: 30 }
+      scores.Clara = { [FIRST_LOOK_MODEL]: 97 }
+      await startLoop(account, db, clock)
+      for (let passes = 0; passes < 12 && fake.superLiked.length < 1; passes += 1) await pass()
+      expect(asked).toHaveLength(2)
+      // The next day, with a Super Like to give again.
+      clock = new Date(clock.getTime() + DAY_MS)
+      await db.update(datePhones).set({ lastSeenAt: clock }).where(eq(datePhones.id, phoneId))
+      await startLoop(account, db, clock)
+      for (let passes = 0; passes < 12 && fake.liked.length < 1; passes += 1) await pass()
+      expect(fake.superLiked).toEqual(["Clara"])
+      expect(fake.liked).toEqual(["Clara"])
+      expect(asked).toHaveLength(2)
+      const cards = await db.select().from(dateProfiles).orderBy(asc(dateProfiles.readAt))
+      expect(cards.slice(0, 4).map((row) => [row.name, row.swipe, row.swipedBefore, row.aiScore])).toEqual([
+        ["Ines", "pass", null, 30],
+        ["Clara", "super", null, 97],
+        ["Ines", "pass", "passed", 30],
+        ["Clara", "like", "liked", 97],
+      ])
     })
   })
 

@@ -10,6 +10,8 @@ import type { CustomShellDb } from "@/server/db"
 import * as schema from "@/server/schema"
 import { createTestDatabase, insertUser, insertWorkspace, type TestDatabase } from "@/server/test-support"
 
+// Swiping starts on the hour here, with no breaks. When it does is `swiping-times.test.ts`'s to test.
+vi.mock("@/server/dating/draw", () => import("@/server/dating/fixtures/no-draw"))
 vi.mock("@/server/media/storage", () => ({
   R2StorageNotConfiguredError: class extends Error {},
   uploadToR2: vi.fn(async () => {}),

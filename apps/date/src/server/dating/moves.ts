@@ -337,6 +337,7 @@ export async function tryNextApp(chat: DateChat, db: CustomShellDb = defaultDb, 
         draftForMessageId: said[said.length - 1]?.id ?? null,
         draftChatId: id,
         draftNamesDay: failed.some((message) => message.namesDay),
+        draftSlots: failed.find((message) => message.slots)?.slots ?? null,
         updatedAt: now,
       })
       .where(eq(dateMatches.id, match.id))
