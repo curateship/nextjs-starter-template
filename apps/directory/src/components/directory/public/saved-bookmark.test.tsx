@@ -127,3 +127,29 @@ it("fills as soon as a list is ticked, on every card for that listing, and a slo
   await tick()
   expect(names().slice(0, 2)).toEqual(["Save joes", "Save joes"])
 })
+
+it("says a new list needs a name under its box, and stays open", async () => {
+  api.loadSavedHere.mockResolvedValue([])
+  api.loadSaveState.mockResolvedValue([])
+  await draw(listing("joes"))
+  const button = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
+  await act(async () => void button("Save joes").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+  await settle()
+  await act(async () => button("Create saved list").click())
+  const box = document.querySelector<HTMLInputElement>('input[aria-label="New saved list name"]')!
+  expect(document.activeElement).toBe(box)
+  expect(document.getElementById(box.getAttribute("aria-describedby")!)?.textContent).toBe("Give it a name.")
+  expect(api.createSavedList).not.toHaveBeenCalled()
+  const { showErrorToast } = await import("@/lib/toast/error-toast")
+  expect(showErrorToast).not.toHaveBeenCalled()
+
+  // Opened again, it starts with nothing marked.
+  const press = (target: Element, key: string) => act(async () => void target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })))
+  await press(document.querySelector("[role=menu]")!, "Escape")
+  await settle()
+  expect(document.querySelector("[role=menu]")).toBeNull()
+  await press(button("Save joes"), "Enter")
+  await settle()
+  expect(document.querySelector("[role=menu]")).not.toBeNull()
+  expect(document.body.textContent).not.toContain("Give it a name.")
+})

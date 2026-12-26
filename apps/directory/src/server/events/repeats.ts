@@ -19,7 +19,7 @@ import {
   sameRepeat,
   type RepeatRule,
 } from "@/lib/events/event-repeat"
-import { wallClockAt } from "@/lib/events/event-time"
+import { eventHasStarted, toClock, wallClockAt } from "@/lib/events/event-time"
 import type { BulkChange } from "@/lib/bulk-change"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
@@ -45,6 +45,7 @@ import {
   EVENT_CONTENT_TYPE,
   type EventRow,
 } from "@/server/events/schema"
+import { rescheduledNotice } from "@/server/events/schedule"
 import { holdsSignUps } from "@/server/events/sign-ups"
 import {
   forgetAddressesOf,
@@ -377,6 +378,12 @@ export type EventSave = Parameters<typeof updateEvent>[2] & {
   categoryIds?: string[]
   /** Null stops repeating; left out keeps the repeat as it is. */
   repeat?: unknown
+  /**
+   * The start the admin agreed to email everybody on the list about. It is a
+   * mark on an ordinary save, and acts only on the save that really moves the
+   * event there, so a record that saves itself over and over tells them once.
+   */
+  tellMovedTo?: { startDate: string; startTime: string } | null
 }
 
 /**
@@ -398,7 +405,7 @@ export async function saveEventAndDates(
   keptDates: string[]
   keptForSignUps: string[]
 }> {
-  const { categoryIds, repeat: rawRepeat, ...fields } = input
+  const { categoryIds, repeat: rawRepeat, tellMovedTo, ...fields } = input
   const position = await positionForSave(workspaceId, id, fields, database)
   return database.transaction(async (tx) => {
     const before = await readRow(workspaceId, id, tx)
@@ -449,6 +456,17 @@ export async function saveEventAndDates(
       if (problem) throw new Error(problem)
     }
     if (before.seriesId || (!oldRule && !newRule)) {
+      const moved = before.startDate !== event.startDate || toClock(before.startTime) !== event.startTime
+      if (
+        moved &&
+        tellMovedTo?.startDate === event.startDate &&
+        tellMovedTo.startTime === event.startTime &&
+        event.scheduleStatus === "scheduled" &&
+        !eventHasStarted(event, await siteTimeZone(workspaceId, tx), at)
+      ) {
+        await tx.update(siteEvents).set(rescheduledNotice(before)).where(eq(siteEvents.id, id))
+        event = { ...event, rescheduledFrom: { date: before.startDate, time: toClock(before.startTime) } }
+      }
       return {
         event: { ...event, repeat: newRule },
         keptDates: [],

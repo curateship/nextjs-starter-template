@@ -4,6 +4,7 @@ import { LISTING_PAGE_STATUSES } from "@/lib/directory/listing-status"
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import {
+  categories,
   directoryGuides,
   directoryListings,
   oldAddresses,
@@ -13,9 +14,9 @@ import { sitePosts } from "@/server/posts/schema"
 /**
  * Old addresses keep working.
  *
- * When a listing, event, post, deal, guide or job changes its address, the
- * address it left is kept with the one it has now. A public page asked for an address nobody
- * has looks here, and only then, and forwards with a permanent redirect.
+ * When a listing, event, post, deal, guide, job, property or category changes
+ * its address, the address it left is kept with the one it has now. A public
+ * page asked for an address nobody has looks here, and only then, and forwards with a permanent redirect.
  *
  * The admin never types a rule. The save that changes an address writes the
  * row, in the same transaction as the save, so a rename can never land without
@@ -41,6 +42,7 @@ export const OLD_ADDRESS_KINDS = [
   "guide",
   "job",
   "property",
+  "category",
 ] as const
 
 export type OldAddressKind = (typeof OLD_ADDRESS_KINDS)[number]
@@ -213,6 +215,15 @@ async function pageExists(
   if (kind === "property") {
     const { realEstatePageExists } = await import("@/server/real-estate/public")
     return realEstatePageExists(siteId, slug, database)
+  }
+  if (kind === "category") {
+    // Every category has a page.
+    const [category] = await database
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(eq(categories.workspaceId, siteId), eq(categories.slug, slug)))
+      .limit(1)
+    return Boolean(category)
   }
   const [found] = await (kind === "listing"
     ? database

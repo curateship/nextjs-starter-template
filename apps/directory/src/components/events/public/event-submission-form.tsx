@@ -126,6 +126,7 @@ export function EventSubmissionFields({
                 value={day.value}
                 disabled={day.disabled}
                 placeholder="Pick a day"
+                aria-invalid={day.problem ? true : undefined}
                 onChange={day.onChange}
               />
               <FieldProblem id="suggest-startDate" problem={day.problem} />

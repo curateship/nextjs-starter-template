@@ -436,6 +436,62 @@ describe("an owner changing an event", () => {
     })
   })
 
+  describe("approving changes only what the owner changed", () => {
+    /** The event as the admin has since made it: other words, another day, and a write-up of their own. */
+    async function editedByAdmin(eventId: string) {
+      const body = {
+        type: "doc" as const,
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Written by the admin, with a line-up." }] }],
+      }
+      await updateEvent(
+        siteId,
+        eventId,
+        {
+          title: "Open mic at Luna",
+          summary: "Our words.",
+          coverImage: "/media/ours.jpg",
+          body,
+          when: { startDate: "2026-10-02", startTime: "19:00", endDate: "2026-10-03", endTime: "01:00" },
+        },
+        database
+      )
+      return (await findEvent(siteId, eventId, database))!
+    }
+    async function approve(changes: Partial<OwnerEventInput>) {
+      const { submission, eventId } = await published()
+      const before = await editedByAdmin(eventId)
+      await changeOwnerEvent(ownerId, submission.id, openMic(changes), database, at)
+      const [change] = (await listEventSubmissions(siteId, { status: "pending" }, database)).submissions
+      await reviewEventSubmission(siteId, change!.id, { decision: "approve", reviewerId: adminId }, database)
+      return { before, change: change!, after: (await findEvent(siteId, eventId, database))! }
+    }
+
+    it("a change of time leaves the title, the summary, the write-up and the photo", async () => {
+      const { before, change, after } = await approve({ startTime: "21:00" })
+      expect(change.changes).toMatchObject({ asked: { title: false, when: true, description: false, photo: false } })
+      expect(after).toMatchObject({ startDate: "2026-09-25", startTime: "21:00", endTime: "23:00" })
+      expect(after).toMatchObject({ title: before.title, summary: before.summary, body: before.body, coverImage: before.coverImage })
+    })
+
+    it("a change of words leaves the day the admin has since moved", async () => {
+      const { before, change, after } = await approve({ description: "Bring a friend.\n\nAnd a song." })
+      expect(change.changes).toMatchObject({
+        asked: { title: false, when: false, description: true, photo: false },
+        lastDescription: "Bring a song.",
+      })
+      expect(after).toMatchObject({
+        title: before.title,
+        startDate: "2026-10-02",
+        startTime: "19:00",
+        endDate: "2026-10-03",
+        endTime: "01:00",
+        summary: "Bring a friend.",
+      })
+      expect(JSON.stringify(after.body)).toContain("And a song.")
+      expect(JSON.stringify(after.body)).not.toContain("line-up")
+    })
+  })
+
   it("shows the approved change on My listings, so Change opens with what is live", async () => {
     const { submission } = await published()
     await changeOwnerEvent(ownerId, submission.id, openMic({ title: "Open mic and band" }), database, at)

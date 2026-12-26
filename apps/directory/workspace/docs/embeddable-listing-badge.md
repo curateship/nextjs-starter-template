@@ -5,7 +5,8 @@ website. The switch is off by default and lives at **Settings → CMS → Listin
 badges**. It saves immediately when changed.
 
 An owner of a published listing opens **My listings**, chooses the small badge
-or larger card, chooses light or dark, and copies the one-line frame code. The
+or larger card, chooses light or dark, and copies the one-line frame code.
+"Copy code" reads "Copied" for two seconds. The
 badge shows the listing photo, name, site name, and a link back to the listing.
 Ratings will appear only after the separate ratings feature exists.
 

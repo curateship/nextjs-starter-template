@@ -15,6 +15,7 @@ vi.mock("@/lib/api/directory/featured", () => ({
 }))
 vi.mock("@/lib/api/events/submissions", () => ({
   sendEventForMyListing: vi.fn(),
+  loadMyEventPeople: async () => ({ signedUp: 12, waiting: 1 }),
   getEventSubmissionErrorMessage: (error: unknown) => String(error),
 }))
 vi.mock("@/lib/toast/error-toast", () => ({
@@ -22,6 +23,9 @@ vi.mock("@/lib/toast/error-toast", () => ({
   dismissErrorToast: vi.fn(),
 }))
 
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { sendEventForMyListing } from "@/lib/api/events/submissions"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import { OwnerEventsCard } from "@/components/events/owner-events"
 import type { OwnerEvent, OwnerEvents } from "@/lib/api/events/submissions"
 import type { OwnedListing } from "@/lib/api/directory/claims"
@@ -98,7 +102,7 @@ afterEach(async () => {
 
 async function show(events: OwnerEvent[]) {
   await act(async () =>
-    root.render(<OwnerEventsCard listing={listing} owner={owner(events)} />)
+    root.render(<TooltipProvider><OwnerEventsCard listing={listing} owner={owner(events)} /></TooltipProvider>)
   )
 }
 
@@ -130,4 +134,47 @@ describe("an owner's view counts", () => {
     expect(host.textContent).toContain("Waiting for approval")
     expect(host.textContent).not.toContain("all time")
   })
+})
+
+const button = (name: string) =>
+  [...document.querySelectorAll("button")].filter((each) => each.getAttribute("aria-label") === name || each.textContent?.trim() === name).at(-1)
+const click = (name: string) => act(async () => button(name)!.click())
+
+describe("who's coming", () => {
+  const people = (count: number) => Array.from({ length: count }, (_, index) => ({ name: `Guest ${index}`, email: `g${index}@x.com`, answer: "" }))
+  const names = () => [...host.querySelectorAll("li li")].length
+
+  it("opens on five of a long list, and shows them all on a click", async () => {
+    await show([ownerEvent({ signUps: { seats: null, people: people(80) } })])
+    expect(host.textContent).toContain("Who's coming: 80 signed up")
+    expect(names()).toBe(5)
+    await click("Show all 80")
+    expect(names()).toBe(80)
+    await click("Show fewer")
+    expect(names()).toBe(5)
+  })
+
+  it("shows five or fewer with no button", async () => {
+    await show([ownerEvent({ signUps: { seats: null, people: people(5) } })])
+    expect(names()).toBe(5)
+    expect(button("Show all 5")).toBeUndefined()
+  })
+})
+
+it("says how many people Withdraw leaves untold", async () => {
+  await show([ownerEvent({})])
+  await click("Withdraw Open mic")
+  expect(document.querySelector("[role=dialog]")?.textContent).toContain("Open mic comes off the Events page at once.")
+  expect(document.querySelector("[role=dialog]")?.textContent).toContain("12 people are signed up")
+})
+
+it("puts the cursor in the first wrong box of Add event, with no pop-up", async () => {
+  await show([])
+  await click("Add event")
+  await act(async () => [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")].find((each) => each.textContent?.includes("Send"))!.click())
+  const wrong = [...document.querySelectorAll<HTMLElement>("[role=dialog] [aria-invalid=true]")]
+  expect(wrong.length).toBeGreaterThan(1)
+  expect(document.activeElement).toBe(wrong[0])
+  expect(showErrorToast).not.toHaveBeenCalled()
+  expect(sendEventForMyListing).not.toHaveBeenCalled()
 })

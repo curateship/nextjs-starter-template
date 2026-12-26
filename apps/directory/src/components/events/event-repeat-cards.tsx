@@ -254,8 +254,8 @@ function RepeatSummary({
 }
 
 /**
- * A main event's later dates, soonest first, as the Later dates tab of the
- * event's ⋮. Pressing one opens it on the right, where a change applies to
+ * A main event's later dates, as the Later dates tab of the event's ⋮: what
+ * is still to come, soonest first, then the past ones, newest first. Pressing one opens it on the right, where a change applies to
  * that date only. The tab scrolls, so the list has no scroll of its own.
  */
 export function EventDatesList({
@@ -267,46 +267,57 @@ export function EventDatesList({
   disabled: boolean
   onOpenDate: (id: string) => void
 }) {
-  return (
-      <div className="grid gap-4">
-        <p className="text-sm text-muted-foreground">
-          This event is the first date. Open a later one to change it on its
-          own.
-        </p>
-          <ul className="divide-y overflow-hidden rounded-md border">
-            {series.dates.map((date) => {
-              const past = date.startDate < series.today
-              return (
-                <li key={date.id}>
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => onOpenDate(date.id)}
-                    className={cn(
-                      "flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left text-sm hover:bg-accent/40",
-                      focusRingInset
-                    )}
-                  >
-                    <span
-                      className={past ? "text-muted-foreground" : "font-medium"}
-                    >
-                      {formatEventShortDay(date.startDate)},{" "}
-                      {formatEventClock(date.startTime)}
-                    </span>
-                    {past ? <Badge variant="outline">Past</Badge> : null}
-                    {date.status === "draft" ? (
-                      <Badge variant="outline">Draft</Badge>
-                    ) : null}
-                    {date.editedAlone ? (
-                      <Badge variant="secondary">Changed on its own</Badge>
-                    ) : null}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-      </div>
+  const { coming, past } = splitDates(series)
+  const list = (dates: EventSeries["dates"], muted: boolean) => (
+    <ul className="divide-y overflow-hidden rounded-md border">
+      {dates.map((date) => (
+        <li key={date.id}>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onOpenDate(date.id)}
+            className={cn(
+              "flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left text-sm hover:bg-accent/40",
+              focusRingInset
+            )}
+          >
+            <span className={muted ? "text-muted-foreground" : "font-medium"}>
+              {formatEventShortDay(date.startDate)}, {formatEventClock(date.startTime)}
+            </span>
+            {date.status === "draft" ? <Badge variant="outline">Draft</Badge> : null}
+            {date.editedAlone ? <Badge variant="secondary">Changed on its own</Badge> : null}
+          </button>
+        </li>
+      ))}
+    </ul>
   )
+  return (
+    <div className="grid gap-4">
+      <p className="text-sm text-muted-foreground">
+        This event is the first date. Open a later one to change it on its own.
+      </p>
+      {coming.length ? list(coming, false) : <p className="text-sm">No later date is still to come.</p>}
+      {past.length ? (
+        <section className="grid gap-2" aria-labelledby="event-past-dates">
+          <h3 id="event-past-dates" className="text-sm font-medium">
+            Past
+          </h3>
+          {list(past, true)}
+        </section>
+      ) : null}
+    </div>
+  )
+}
+
+/** The dates still to come, soonest first, and the ones before the site's today, newest first. */
+function splitDates({ dates, today }: EventSeries) {
+  const byStart = [...dates].sort((a, b) =>
+    `${a.startDate}T${a.startTime}`.localeCompare(`${b.startDate}T${b.startTime}`)
+  )
+  return {
+    coming: byStart.filter((date) => date.startDate >= today),
+    past: byStart.filter((date) => date.startDate < today).reverse(),
+  }
 }
 
 /** On one date of a repeating event: whose date it is, and a way back. */

@@ -12,14 +12,12 @@ an award's ballot. They behave alike.
 - **A box is checked when it is left, and again on Send.** A box with a
   problem is outlined red and says what is wrong under itself, and Send
   stays pressable: pressing it with something missing marks every box and
-  says the first problem in the error message, without asking the server.
-  The Apply form checks Name, Email and the employer's question as each is
-  left; on Send it moves the cursor to the first box with a problem instead of
-  showing an error message, since the box already says what is wrong. Since
-  25 Dec 2026 Message the owner, Report a problem, the sign-up box, Claim this
-  deal and the ballot's email do the same. What the Apply form
-  says about a box shows whether or not something was typed there first. Until
-  23 Dec 2026 a box typed in and then cleared said nothing on Send.
+  moves the cursor to the first wrong one, without asking the server. No
+  error message pops up as well, since the box already says what is wrong.
+  Since 26 Dec 2026 every form here works this way, Add your listing, Suggest
+  an event, the claim window and Ask about this job included.
+- **Day is a button, not a box you type in.** On Suggest an event the cursor
+  lands on it without its calendar opening.
 - **The message under a box never moves the boxes below it.** It is drawn in
   the 16px gap between two boxes (`FieldProblem` in
   `src/components/directory/public/field-problem.tsx`). When it pushed the
@@ -43,6 +41,35 @@ an award's ballot. They behave alike.
   name in the line under it. A long name in the title ran under the close
   button on a phone, which is why the message and report windows moved theirs
   out too.
+
+## Add your listing's categories
+
+"Where it belongs" lists the site's categories as tick boxes. Each one sits
+under its group and a step to the right, in the order the admin's Categories
+row has. The group's own name can be ticked too. A site with no groups shows
+one plain list.
+
+## A claim whose email was lost
+
+After Send my request the listing's page says "Check your email for a link".
+Two buttons sit under those words until the link is clicked:
+
+- **Send it again** emails a fresh link and says "Sent again to x@y. Earlier
+  links no longer work." It also works after the three days a link lasts.
+- **Use another email** opens the claim window with what was typed. Sending it
+  changes the same request, emails the new address, and works out again
+  whether that address is at the listing's own website. A link sent to the
+  first address can't confirm a request that shows the second.
+- **Only their own, and only while unconfirmed.** Once the link is clicked the
+  request is with the admin, and neither button works on it any more. If
+  somebody else's claim was approved meanwhile, both say so.
+- **Five claim emails an hour** for one account, counted across a first send
+  and both buttons.
+- **An old link's page** says "That link has run out", names Send it again and
+  has a button back to the listing.
+
+The rules are `resendClaim` and `unconfirmedClaimOf` in
+`src/server/directory/claims.ts`.
 
 ## Real estate's forms
 

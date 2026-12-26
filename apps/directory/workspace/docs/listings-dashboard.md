@@ -178,8 +178,9 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   Mass select, then Duplicate where the admin makes the record (listings,
   categories, types, custom fields, guides), then Delete in red where a record
   can be deleted. A row that is a decision rather than a record (a
-  submission, claim, owner change, report, placement or outreach row) offers
-  Mass select alone.
+  submission, claim, owner change, report or placement) offers Mass select
+  and its own action where it has one. An outreach row has each invitation
+  its listing can still get, and a pair of duplicates has Not a duplicate.
 - **What Select does on each row:**
   - Listings: Set a category, Set a type, Publish, Unpublish and Delete.
   - Categories, Types, Custom fields, Guides and Saved lists: Delete.
@@ -286,6 +287,18 @@ Every row has the same header and table, the shell's `CrmListHeader` and
   Move down are in a row's right-click menu and its ⋮. New section never
   greys out: at twelve sections it opens and says "A site can have 12
   sections. Delete one to add another."
+- **A new choice or row field stays while you type it.** An empty one stays on
+  screen and is not saved until it has a name. The panel takes only the stored
+  names from a save, matched by id, so nothing being typed is replaced.
+  - A choice that had a name and was emptied holds the save: "Give every
+    choice a name to save".
+  - Two choices saying the same thing mark the second one, "Another choice
+    already says this."
+  - A reworded choice keeps its stored name, so every listing that picked it
+    keeps its answer. A choice written only in other letters, such as 寿司,
+    gets a stored name of its own.
+  - The rules are `src/lib/directory/custom-fields-draft.ts` and
+    `cleanCustomFields`.
 - **Placements** ending within seven days are tinted amber and come first.
   A property's spot is marked Property, and "Open the property" in its ⋮
   opens the spot in Admin → Real estate → Featured properties.
@@ -322,9 +335,16 @@ opens the first row, and after that the dashboard remembers the record.
   another record opens. The footer says Saving or Saved. A field the server
   would refuse (an empty name, a rating that is not a number, half a map pin)
   holds the save, and the footer says which field to fix. Leaving the record
-  then says its last changes were not saved. An address part
-  saves when its box is left, never mid-word, because it moves the public
-  page.
+  then says its last changes were not saved.
+- **The footer's red words open the box to fix** on a listing, an event and a
+  category: the ⋮ opens on the right tab with the cursor in the box.
+- **An address part saves by itself** when its box is left, never mid-word,
+  because it moves the public page. One that is taken or isn't allowed is
+  marked, with the reason under it, and everything else on the record keeps
+  saving. The header line and the page link keep the saved address until a new
+  one is accepted. Listings, events, deals, guides, categories, awards, jobs
+  and properties all work this way (`address-part.tsx`). Until 26 Dec 2026 a
+  taken address stopped every other edit from saving.
 - **A number field keeps what is typed.** 1.5, -3, .5 and 1,500 all save as
   themselves. Letters say "That isn't a number." under the box, and nothing
   half-typed is saved: the record keeps the number it had. Until 25 Dec 2026
@@ -355,7 +375,9 @@ opens the first row, and after that the dashboard remembers the record.
   (200), New event (200) and New category (120) names, a category's Name (120)
   and Page description (500), a Type's or job Kind's name, a Custom fields
   section's name, and the three claim texts in the Claims tab of the left ⋮
-  (the button 80, the two messages 300). The box stops at the cap, which is
+  (the button 80, the two messages 300), an award's questions and a custom
+  field's name. A choice and a row field show theirs only near the limit,
+  because the panel is narrow. The box stops at the cap, which is
   the same number the server checks.
 - **A saved list's addresses are cut short** with "…" so a long one never
   pushes the name out. The Duplicates row's address column stops at the same
@@ -364,7 +386,9 @@ opens the first row, and after that the dashboard remembers the record.
 - **A category's ⋮ holds its fields** (Tyler, 24 Nov 2026: "for categories.
   move this into the 3 dot dropdown"). Its General tab is one grey list, The
   category: Name, Address part, Page description, Search description, Photo
-  and Sits under. Then New category under it, Duplicate and Delete.
+  and Sits under. Then New category under it, Duplicate and Delete. The
+  header has a link to the category's page, and a renamed one's old address
+  forwards (`old-addresses.md`).
 - **Sits under opens a search box over the categories**, which scroll in a
   ScrollArea rather than the browser's own bar (Tyler, 24 Nov 2026: "this
   should use areascroll"). The tree shows by indent, typing narrows it to
@@ -387,7 +411,18 @@ opens the first row, and after that the dashboard remembers the record.
   list opens its listing on the Listings row. Events and deals open on their
   own admin pages, which are not part of Listings.
 - **A new record** starts from a small New … dropdown under its button, then
-  opens on the right.
+  opens on the right. Create with a needed box empty says why under the box
+  and puts the cursor there: a name, a deal's listing, or an event's day and
+  time. Opened again, it starts with nothing marked.
+- **A listing is picked by its name and address.** Every "Find a listing" box
+  shows the address in grey under the name, so two branches can be told apart.
+- **An email or a phone number can be clicked** on a claim, a submission, a
+  report, a deal request, an event suggestion and in Who claimed: it starts an
+  email or a call. Strangers type these, so only one plain address or one
+  plain number becomes a link (`contact-link.tsx`). Anything else stays words.
+- **A question names what goes.** "Revoke Joe's Diner's placement?" gives the
+  buyer's email, "Delete Date night?" gives the owner's name, and the × beside
+  a place in a saved list asks before taking it out.
 
 ## The open listing
 

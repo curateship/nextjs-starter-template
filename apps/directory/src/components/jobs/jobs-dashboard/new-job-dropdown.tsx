@@ -3,6 +3,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router"
 import { PlusIcon } from "lucide-react"
 
 import { ListingPicker } from "@/components/directory/listing-picker"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { Button } from "@/components/ui/button"
@@ -11,6 +12,7 @@ import { Input } from "@/components/ui/input"
 import { getJobErrorMessage, saveNewJob } from "@/lib/api/jobs/jobs"
 import type { ListingChoice } from "@/lib/api/posts/posts"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 import { JOB_PLACE_NAME_MAX, JOB_TITLE_MAX } from "@/lib/jobs/job-fields"
 
 /**
@@ -28,30 +30,34 @@ export function NewJobDropdown({ left = false }: { left?: boolean }) {
   const [title, setTitle] = React.useState("")
   const [placeName, setPlaceName] = React.useState("")
   const [listing, setListing] = React.useState<ListingChoice | null>(null)
-  const [tried, setTried] = React.useState(false)
   const [run, saving] = useAsyncAction(getJobErrorMessage)
   const id = left ? "new-job-left" : "new-job"
 
-  const submit = () =>
+  const needed = useNeededBoxes({ [`${id}-title`]: title.trim() ? undefined : "Give the job a title." })
+
+  const submit = () => {
+    if (needed.refused()) return
     void run(async () => {
-      setTried(true)
-      if (!title.trim()) throw new Error("Give the job a title first.")
       const made = await saveNewJob({ title: title.trim(), listingId: listing?.id ?? null, placeName: placeName.trim() })
       setTitle("")
       setPlaceName("")
       setListing(null)
-      setTried(false)
+      needed.startAgain()
       setOpen(false)
       await router.invalidate()
       // A new job is a draft, so it opens under Draft.
       await navigate({ to: "/admin/jobs", search: { tab: "draft", open: made.id } })
     })
+  }
 
   return (
     <NewRecordDropdown
       label="New job"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        needed.startAgain()
+        setOpen(next)
+      }}
       submitLabel="Create job"
       busy={saving}
       onSubmit={submit}
@@ -80,9 +86,10 @@ export function NewJobDropdown({ left = false }: { left?: boolean }) {
           placeholder="Line cook"
           value={title}
           disabled={saving}
-          aria-invalid={tried && !title.trim()}
+          {...needed.mark(`${id}-title`)}
           onChange={(event) => setTitle(event.target.value)}
         />
+        <BoxProblem id={`${id}-title`} words={needed.words(`${id}-title`)} />
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor={`${id}-place`} hint="One of this site's listings, or the employer's name for a place that isn't listed.">

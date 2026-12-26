@@ -26,6 +26,7 @@ import { describeListingPairMatch } from "@/lib/directory/listing-duplicates"
 import { DIRECTORY_LISTING_STATUS_LABELS, type ListingStatus } from "@/lib/directory/listing-status"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
 /**
@@ -47,6 +48,11 @@ export function DuplicatesSection({ data, search, frame, onChanged }: SectionPro
   const q = search.q ?? ""
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [merging, setMerging] = React.useState<{ keep: DuplicateSide; gone: DuplicateSide } | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastMerging = useLastValue(merging)
+  /** The pair about to be marked as two places. Nothing brings a pair back, so every way in asks. */
+  const [keepingBoth, setKeepingBoth] = React.useState<DuplicatePair | null>(null)
+  const lastKeepingBoth = useLastValue(keepingBoth)
   const [run, busy] = useAsyncAction(getDuplicatesErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -59,7 +65,9 @@ export function DuplicatesSection({ data, search, frame, onChanged }: SectionPro
   const notDuplicate = (pair: DuplicatePair) =>
     void run(async () => {
       await markPairNotDuplicate(pair.first.id, pair.second.id)
+      // The list is read again before the question closes, so the pair is gone when it does.
       await onChanged()
+      setKeepingBoth(null)
     })
 
   const rightClicked = rightClick ? data.pairs.find((pair) => pair.id === rightClick.id) : undefined
@@ -124,7 +132,7 @@ export function DuplicatesSection({ data, search, frame, onChanged }: SectionPro
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
           at={rightClick}
           massSelect={null}
-          items={[{ label: "Not a duplicate", icon: <XIcon className="size-4" />, onSelect: () => notDuplicate(rightClicked) }]}
+          items={[{ label: "Not a duplicate", icon: <XIcon className="size-4" />, onSelect: () => setKeepingBoth(rightClicked) }]}
           onClose={() => setRightClick(null)}
         />
       ) : null}
@@ -145,7 +153,7 @@ export function DuplicatesSection({ data, search, frame, onChanged }: SectionPro
           pair={openPair}
           busy={busy}
           onKeep={(keep, gone) => setMerging({ keep, gone })}
-          onNotDuplicate={() => notDuplicate(openPair)}
+          onNotDuplicate={() => setKeepingBoth(openPair)}
         />
       ) : (
         <EmptyRecord
@@ -157,29 +165,53 @@ export function DuplicatesSection({ data, search, frame, onChanged }: SectionPro
       ),
     },
     windows: (
-      <ConfirmDialog
-        open={merging !== null}
-        onOpenChange={(open) => {
-          if (!open) setMerging(null)
-        }}
-        title={merging ? `Keep ${merging.keep.title} and merge the other into it?` : ""}
-        description={merging ? mergeWords(merging.keep, merging.gone) : null}
-        confirmLabel="Merge"
-        destructive
-        loading={busy}
-        onConfirm={() =>
-          void run(async () => {
-            if (!merging) return
-            await mergeDuplicateListings(merging.keep.id, merging.gone.id)
-            // The list is read again before the question closes, so the merged pair is gone when it does.
-            await onChanged()
-            setMerging(null)
-          })
-        }
-      />
+      <>
+        <ConfirmDialog
+          open={keepingBoth !== null}
+          onOpenChange={(open) => {
+            if (!open) setKeepingBoth(null)
+          }}
+          title="Are these two different places?"
+          description={
+            <span className="wrap-anywhere">
+              {lastKeepingBoth ? `${placeWords(lastKeepingBoth.first)} and ${placeWords(lastKeepingBoth.second)} both stay as they are. ` : null}
+              They won&apos;t show here as a pair again.
+            </span>
+          }
+          confirmLabel="Not a duplicate"
+          destructive={false}
+          loading={busy}
+          onConfirm={() => {
+            if (keepingBoth) notDuplicate(keepingBoth)
+          }}
+        />
+        <ConfirmDialog
+          open={merging !== null}
+          onOpenChange={(open) => {
+            if (!open) setMerging(null)
+          }}
+          title={lastMerging ? `Keep ${lastMerging.keep.title} and merge the other into it?` : ""}
+          description={lastMerging ? mergeWords(lastMerging.keep, lastMerging.gone) : null}
+          confirmLabel="Merge"
+          destructive
+          loading={busy}
+          onConfirm={() =>
+            void run(async () => {
+              if (!merging) return
+              await mergeDuplicateListings(merging.keep.id, merging.gone.id)
+              // The list is read again before the question closes, so the merged pair is gone when it does.
+              await onChanged()
+              setMerging(null)
+            })
+          }
+        />
+      </>
     ),
   })
 }
+
+/** A place by its name and address, so two of one name can be told apart. */
+const placeWords = (side: DuplicateSide) => (side.address ? `${side.title}, ${side.address},` : side.title)
 
 /** What a merge does, said before it happens. */
 function mergeWords(keep: DuplicateSide, gone: DuplicateSide) {

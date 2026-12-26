@@ -8,6 +8,7 @@ import {
 } from "@/server/directory/slug-rules"
 import { db, type CustomShellDb } from "@/server/db"
 import { now, uuid } from "@/server/auth/security"
+import { forgetAddressesOf, releaseAddress, saveKeepingOldAddress } from "@/server/directory/old-addresses"
 import {
   categories,
   categoryRelationships,
@@ -271,6 +272,7 @@ export async function createCategory(
     .returning()
 
   if (!row) throw new Error("The category was not created.")
+  await releaseAddress(database, workspaceId, "category", [row.slug])
   clearPublicDirectoryCache(workspaceId)
   return toCategory(row, 0)
 }
@@ -314,11 +316,19 @@ export async function updateCategory(
     )
   }
 
-  const [row] = await database
-    .update(categories)
-    .set(values)
-    .where(and(eq(categories.id, id), eq(categories.workspaceId, workspaceId)))
-    .returning()
+  const thisCategory = and(eq(categories.id, id), eq(categories.workspaceId, workspaceId))
+  const row = await saveKeepingOldAddress(
+    database,
+    { siteId: workspaceId, kind: "category", changesAddress: input.slug !== undefined },
+    async (tx) => {
+      const [before] = await tx.select({ slug: categories.slug }).from(categories).where(thisCategory)
+      return before?.slug ?? null
+    },
+    async (tx) => {
+      const [updated] = await tx.update(categories).set(values).where(thisCategory).returning()
+      return updated
+    }
+  )
 
   if (!row) throw new Error("That category no longer exists.")
 
@@ -411,6 +421,7 @@ export async function deleteCategory(
       .where(
         and(eq(categories.id, id), eq(categories.workspaceId, workspaceId))
       )
+    await forgetAddressesOf(tx, workspaceId, "category", [row.slug])
   })
 
   clearPublicDirectoryCache(workspaceId)

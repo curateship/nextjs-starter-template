@@ -15,6 +15,7 @@ import {
   RENT_INCLUDES,
   readRentIncludes,
 } from "@/lib/real-estate/real-estate-fields"
+import { BoxProblem } from "@/components/shared/box-problem"
 
 /**
  * The boxes a property's lines open, drawn once for the open property on the
@@ -27,15 +28,6 @@ export type RealEstateFieldsProps = {
   draft: RealEstateDraft
   update: (patch: Partial<RealEstateDraft>) => void
   disabled?: boolean
-}
-
-/** What is wrong with what was typed, under its box. */
-export function Problem({ id, words }: { id: string; words?: string }) {
-  return words ? (
-    <p id={`${id}-problem`} role="status" className="text-xs text-destructive">
-      {words}
-    </p>
-  ) : null
 }
 
 /**
@@ -96,7 +88,7 @@ export function RealEstateTextField({
         aria-describedby={problem ? `${id}-problem` : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
-      <Problem id={id} words={problem} />
+      <BoxProblem id={id} words={problem} />
     </div>
   )
 }
@@ -153,7 +145,7 @@ export function RealEstateSelect<Value extends string>({
           ))}
         </SelectContent>
       </Select>
-      <Problem id={id} words={problem} />
+      <BoxProblem id={id} words={problem} />
     </div>
   )
 }
@@ -192,7 +184,7 @@ export function RealEstateTick({
   return problem ? (
     <div className="grid gap-2">
       {tick}
-      <Problem id={id} words={problem} />
+      <BoxProblem id={id} words={problem} />
     </div>
   ) : (
     tick

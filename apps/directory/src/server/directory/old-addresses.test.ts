@@ -2,6 +2,7 @@ import { PGlite } from "@electric-sql/pglite"
 import { drizzle } from "drizzle-orm/pglite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
+import { createCategory, deleteCategory, updateCategory } from "@/server/directory/categories"
 import {
   createListing,
   deleteListings,
@@ -14,7 +15,7 @@ import { createPost, deletePosts, updatePost } from "@/server/posts/posts"
 import {
   createPromotion,
   deletePromotions,
-  updatePromotion,
+  movePromotion,
   type PromotionInput,
 } from "@/server/promotions/promotions"
 import {
@@ -262,12 +263,7 @@ describe("events, posts and deals", () => {
       status: "published",
     }
     const made = await createPromotion(alpha, owner.id, input, database)
-    await updatePromotion(
-      alpha,
-      made.id,
-      { ...input, slug: "pasta-tuesdays-2099" },
-      database
-    )
+    await movePromotion(alpha, made.id, "pasta-tuesdays-2099", database)
     expect(
       await currentAddressFor(alpha, "promotion", "pasta-tuesdays", database)
     ).toBe("pasta-tuesdays-2099")
@@ -283,13 +279,40 @@ describe("events, posts and deals", () => {
       { ...input, listingId: again.id },
       database
     )
-    await updatePromotion(
-      alpha,
-      second.id,
-      { ...input, listingId: again.id, slug: "pasta-again" },
-      database
-    )
+    await movePromotion(alpha, second.id, "pasta-again", database)
     await deletePromotions(alpha, [second.id], database)
+    expect(await rows()).toEqual([])
+  })
+})
+
+describe("a renamed category", () => {
+  const forwards = (slug: string) => currentAddressFor(alpha, "category", slug, database)
+
+  it("forwards its old address, once each, and never in a loop", async () => {
+    const made = await createCategory(alpha, { name: "Bakeries", slug: "bakeries" }, database)
+    await updateCategory(alpha, made.id, { slug: "bakers" }, database)
+    await updateCategory(alpha, made.id, { slug: "bread" }, database)
+    expect([await forwards("bakeries"), await forwards("bakers"), await forwards("bread")]).toEqual(["bread", "bread", null])
+    await updateCategory(alpha, made.id, { slug: "bakeries" }, database)
+    expect([await forwards("bakeries"), await forwards("bakers")]).toEqual([null, "bakeries"])
+    expect(await currentAddressFor(beta, "category", "bakers", database)).toBeNull()
+  })
+
+  it("gives the old address to a new category, and forgets a deleted one's", async () => {
+    const made = await createCategory(alpha, { name: "Bakeries", slug: "bakeries" }, database)
+    await updateCategory(alpha, made.id, { slug: "bakers" }, database)
+    const next = await createCategory(alpha, { name: "Bakeries", slug: "bakeries" }, database)
+    expect(await forwards("bakeries")).toBeNull()
+    await updateCategory(alpha, next.id, { slug: "cakes" }, database)
+    expect(await forwards("bakeries")).toBe("cakes")
+    await deleteCategory(alpha, next.id, database)
+    expect(await forwards("bakeries")).toBeNull()
+    expect((await rows()).filter((row) => row.current === "cakes")).toEqual([])
+  })
+
+  it("keeps no forward for a save that leaves the address alone", async () => {
+    const made = await createCategory(alpha, { name: "Bakeries", slug: "bakeries" }, database)
+    await updateCategory(alpha, made.id, { name: "Bakers" }, database)
     expect(await rows()).toEqual([])
   })
 })

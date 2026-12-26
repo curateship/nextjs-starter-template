@@ -20,6 +20,7 @@ import {
   useOpenFirstRow,
   type SectionProps,
 } from "@/components/directory/listings-dashboard/section-parts"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { CharacterCount } from "@/components/shared/character-count"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PickMenuRow } from "@/components/shared/notes/pick-rows"
@@ -51,6 +52,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -85,6 +87,10 @@ export function SavedSection({ data, search, frame, onChanged }: SectionProps<Da
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [deleting, setDeleting] = React.useState<AdminSavedCollectionSummary[] | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastDeleting = useLastValue(deleting)
+  /** The list the window asks about, when it asks about one. */
+  const one = lastDeleting?.length === 1 ? lastDeleting[0]! : null
   const [run, busy] = useAsyncAction(getSaveErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
   const listKey = `${q}|${sort}|${direction}|${page.page}`
@@ -249,9 +255,17 @@ export function SavedSection({ data, search, frame, onChanged }: SectionProps<Da
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title={deleting && deleting.length > 1 ? `Delete ${deleting.length} saved lists?` : "Delete this saved list?"}
-        description="The people who made them lose them, and a public one's page stops existing. The listings in them stay."
-        confirmLabel={deleting && deleting.length > 1 ? `Delete ${deleting.length} lists` : "Delete list"}
+        title={one ? <WrappedTitle>Delete {one.name}?</WrappedTitle> : `Delete ${lastDeleting?.length ?? 0} saved lists?`}
+        description={
+          one ? (
+            <span className="wrap-anywhere">
+              {`${one.ownerName} made it and loses it${one.isPublic ? ", and its public page stops existing" : ""}. The listings in it stay.`}
+            </span>
+          ) : (
+            "The people who made them lose them, and a public one's page stops existing. The listings in them stay."
+          )
+        }
+        confirmLabel={lastDeleting && lastDeleting.length > 1 ? `Delete ${lastDeleting.length} lists` : "Delete list"}
         destructive
         loading={busy}
         onConfirm={() =>
@@ -320,6 +334,9 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
         showErrorToast(getSaveErrorMessage(error))
       })
   }
+  // It is somebody else's list, and nothing here puts a place back, so the × asks first.
+  const [taking, setTaking] = React.useState<{ id: string; title: string; kind: "listing" | "property" } | null>(null)
+  const lastTaking = useLastValue(taking)
   const remove = (listingId: string) => {
     const was = items
     setItems((current) => current.filter((item) => item.id !== listingId))
@@ -399,7 +416,7 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
                       <span className="min-w-0 flex-1 truncate">{item.title}</span>
                       {item.address ? <span className="hidden max-w-[45%] min-w-0 truncate text-xs text-muted-foreground @xs:inline">{item.address}</span> : null}
                     </button>
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Take ${item.title} out of the list`} onClick={() => remove(item.id)}>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Take ${item.title} out of the list`} onClick={() => setTaking({ id: item.id, title: item.title, kind: "listing" })}>
                       <XIcon className="size-4" />
                     </Button>
                   </div>
@@ -432,7 +449,7 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Take ${item.title} out of the list`}
-                      onClick={() => removeProperty(item.id)}
+                      onClick={() => setTaking({ id: item.id, title: item.title, kind: "property" })}
                     >
                       <XIcon className="size-4" />
                     </Button>
@@ -441,6 +458,25 @@ function SavedListForm({ list, actions, onChanged }: { list: AdminSavedCollectio
               </div>
             </PanelCard>
           ) : null}
+          <ConfirmDialog
+            open={taking !== null}
+            onOpenChange={(open) => {
+              if (!open) setTaking(null)
+            }}
+            title={<WrappedTitle>Take {lastTaking?.title} out of this list?</WrappedTitle>}
+            description={
+              <span className="wrap-anywhere">
+                {`${list.ownerName} saved it in ${name.trim() || "Untitled list"}. Only they can put it back. The ${lastTaking?.kind ?? "listing"} itself stays.`}
+              </span>
+            }
+            confirmLabel="Take it out"
+            onConfirm={() => {
+              if (!taking) return
+              if (taking.kind === "listing") remove(taking.id)
+              else removeProperty(taking.id)
+              setTaking(null)
+            }}
+          />
         </>
       }
       footer={

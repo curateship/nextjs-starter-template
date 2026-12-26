@@ -52,6 +52,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useBulkChange } from "@/lib/hooks/use-bulk-change"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
 
 type Data = Extract<ListingsLoaded, { section: "listings" }>
@@ -90,6 +91,8 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [confirm, setConfirm] = React.useState<DeleteImpact | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastConfirm = useLastValue(confirm)
   const [run, busy] = useAsyncAction(getListingErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
   /** Bumped when a bulk change reaches the open listing, so its record is read again. */
@@ -403,9 +406,9 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
           onOpenChange={(open) => {
             if (!open) setConfirm(null)
           }}
-          title={confirm && confirm.ids.length === 1 ? "Delete this listing?" : `Delete ${confirm?.ids.length ?? 0} listings?`}
-          description={confirm ? deleteWords(confirm) : null}
-          confirmLabel={confirm && confirm.ids.length > 1 ? `Delete ${confirm.ids.length} listings` : "Delete listing"}
+          title={lastConfirm && lastConfirm.ids.length === 1 ? "Delete this listing?" : `Delete ${lastConfirm?.ids.length ?? 0} listings?`}
+          description={lastConfirm ? deleteWords(lastConfirm) : null}
+          confirmLabel={lastConfirm && lastConfirm.ids.length > 1 ? `Delete ${lastConfirm.ids.length} listings` : "Delete listing"}
           destructive
           loading={busy}
           onConfirm={() =>

@@ -51,3 +51,6 @@ export function scheduleBannerText(
   }
   return null
 }
+
+/** Why an event can't go back on: its start has passed by the site's own clock. */
+export const PICK_A_DAY_TO_COME = "Pick a day still to come."

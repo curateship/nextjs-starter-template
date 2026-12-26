@@ -14,7 +14,7 @@ import {
 } from "@/lib/events/sign-up-fields"
 import { TICKETS_URL_MAX } from "@/lib/events/tickets-url"
 import { SCHEDULE_STATUSES } from "@/lib/events/schedule-status"
-import { changeEventSchedule, type ScheduleChange } from "@/server/events/schedule"
+import { changeEventSchedule, peopleStillToCome, type ScheduleChange } from "@/server/events/schedule"
 import { cleanCustomValues, type CustomSection, type CustomValues } from "@/lib/directory/custom-fields"
 import { listCustomSections } from "@/server/directory/custom-sections"
 import {
@@ -29,7 +29,7 @@ import {
   activeEventSpot,
   prepareFeaturedEventsForDeletion,
 } from "@/server/directory/featured"
-import { directoryGeocodingKey } from "@/server/directory/settings"
+import { siteTimeZone, directoryGeocodingKey } from "@/server/directory/settings"
 import { categoryIdsFor } from "@/server/directory/content-categories"
 import {
   createEvent,
@@ -165,6 +165,8 @@ export type EventForEdit = {
   /** The site's own event fields, and this event's answers cleaned against them. */
   customSections: CustomSection[]
   customValues: CustomValues
+  /** The site's own, which says whether a start has passed. */
+  timeZone: string
 }
 
 const loadEventForEditFn = createServerFn({ method: "GET" })
@@ -187,6 +189,7 @@ const loadEventForEditFn = createServerFn({ method: "GET" })
       waitingList,
       customSections,
       rawCustomValues,
+      timeZone,
     ] = await Promise.all([
       listingChoicesForBody(site, event.body),
       seriesForEdit(site, event),
@@ -198,6 +201,7 @@ const loadEventForEditFn = createServerFn({ method: "GET" })
       listWaitingList(site, event.id),
       listCustomSections(site, undefined, "event"),
       eventCustomValues(site, event.id),
+      siteTimeZone(site),
     ])
     return {
       event,
@@ -211,6 +215,7 @@ const loadEventForEditFn = createServerFn({ method: "GET" })
       waitingList,
       customSections,
       customValues: cleanCustomValues(customSections, rawCustomValues),
+      timeZone,
     }
   })
 
@@ -276,6 +281,7 @@ const updateEventFn = createServerFn({ method: "POST" })
       categoryIds: z.array(idInput).max(50).optional(),
       // Checked by `parseRepeatRule`, which refuses anything else in words.
       repeat: z.unknown().optional(),
+      tellMovedTo: z.object({ startDate: z.string().max(10), startTime: z.string().max(8) }).nullable().optional(),
     })
   )
   .handler(async ({ data, context }): Promise<SavedEvent> => {
@@ -326,6 +332,8 @@ export function saveEvent(input: {
   categoryIds?: string[]
   /** Null stops repeating; left out keeps the repeat as it is. */
   repeat?: RepeatRule | null
+  /** The start the admin agreed to email everybody on the list about. */
+  tellMovedTo?: { startDate: string; startTime: string } | null
 }) {
   return updateEventFn({ data: input })
 }
@@ -381,6 +389,16 @@ const deleteEventsFn = createServerFn({ method: "POST" })
 /** One request for the whole selection; the result counts honestly. */
 export function removeEvents(ids: string[]) {
   return deleteEventsFn({ data: { ids } })
+}
+
+const loadEventDeleteImpactFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(z.object({ ids: z.array(idInput).min(1).max(500) }))
+  .handler(async ({ data, context }) => peopleStillToCome(await workspaceIdForRequest(context.user.id), data.ids))
+
+/** Who is on the lists of these events and their later dates, for the delete question. */
+export function loadEventDeleteImpact(ids: string[]) {
+  return loadEventDeleteImpactFn({ data: { ids } })
 }
 
 /**

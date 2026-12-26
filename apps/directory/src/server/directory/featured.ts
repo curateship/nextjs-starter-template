@@ -459,34 +459,38 @@ export async function saveFeaturedPlan(
   return planFrom(created, categoryName)
 }
 
+/** Which of these plans somebody has bought or started to, so they can't be deleted. */
+async function plansSold(workspaceId: string, planIds: string[], database: CustomShellDb): Promise<string[]> {
+  if (!planIds.length) return []
+  const [bought, started] = await Promise.all([
+    database
+      .selectDistinct({ id: directoryFeaturedEntitlements.planId })
+      .from(directoryFeaturedEntitlements)
+      .where(
+        and(
+          eq(directoryFeaturedEntitlements.workspaceId, workspaceId),
+          inArray(directoryFeaturedEntitlements.planId, planIds)
+        )
+      ),
+    database
+      .selectDistinct({ id: directoryFeaturedCheckouts.planId })
+      .from(directoryFeaturedCheckouts)
+      .where(
+        and(
+          eq(directoryFeaturedCheckouts.workspaceId, workspaceId),
+          inArray(directoryFeaturedCheckouts.planId, planIds)
+        )
+      ),
+  ])
+  return [...new Set([...bought, ...started].map((row) => row.id))]
+}
+
 export async function deleteFeaturedPlan(
   workspaceId: string,
   id: string,
   database: CustomShellDb = db
 ) {
-  const [used, checkout] = await Promise.all([
-    database
-      .select({ id: directoryFeaturedEntitlements.id })
-      .from(directoryFeaturedEntitlements)
-      .where(
-        and(
-          eq(directoryFeaturedEntitlements.workspaceId, workspaceId),
-          eq(directoryFeaturedEntitlements.planId, id)
-        )
-      )
-      .limit(1),
-    database
-      .select({ id: directoryFeaturedCheckouts.id })
-      .from(directoryFeaturedCheckouts)
-      .where(
-        and(
-          eq(directoryFeaturedCheckouts.workspaceId, workspaceId),
-          eq(directoryFeaturedCheckouts.planId, id)
-        )
-      )
-      .limit(1),
-  ])
-  if (used[0] || checkout[0]) {
+  if ((await plansSold(workspaceId, [id], database)).length) {
     throw new Error("Archive this plan instead because a checkout or purchase already uses it.")
   }
 
@@ -625,7 +629,7 @@ export async function featuredAdminOverview(
   // polish pick, 18 Nov 2026). A category plan counts the spots its category
   // has sold or is holding for a checkout, the same count that greys a sold
   // out plan; a plan with no spot limit counts the placements running on it.
-  const [categoryTaken, neighbourhoodTaken, runningRows] = await Promise.all([
+  const [categoryTaken, neighbourhoodTaken, runningRows, soldPlanIds] = await Promise.all([
     categorySpotsTaken(
       workspaceId,
       plans.flatMap((plan) => (plan.categoryId && plan.kind === "listing" ? [plan.categoryId] : [])),
@@ -650,6 +654,7 @@ export async function featuredAdminOverview(
         )
       )
       .groupBy(directoryFeaturedEntitlements.planId),
+    plansSold(workspaceId, plans.map((plan) => plan.id), database),
   ])
   const running = new Map(runningRows.map((row) => [row.planId, row.running]))
   const spotsTaken: Record<string, number> = {}
@@ -666,6 +671,8 @@ export async function featuredAdminOverview(
     revenue: revenueRows,
     /** Per plan id: the spots its category has taken, or the placements running on a plan with no limit. */
     spotsTaken,
+    /** The plans bought, or being paid for, which can't be deleted. */
+    soldPlanIds,
   }
 }
 

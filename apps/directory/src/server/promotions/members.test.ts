@@ -263,14 +263,14 @@ describe("the Members only tick", () => {
       updatePromotion(
         site.id,
         plain.id,
-        { ...deal(), slug: plain.slug },
+        deal(),
         database
       )
     ).rejects.toThrow(NO_MEMBERSHIPS_TO_JOIN)
     const saved = await updatePromotion(
       site.id,
       kept.id,
-      { ...deal({ title: "Half-price wine, Mondays" }), slug: kept.slug },
+      deal({ title: "Half-price wine, Mondays" }),
       database
     )
     expect(saved.membersOnly).toBe(true)

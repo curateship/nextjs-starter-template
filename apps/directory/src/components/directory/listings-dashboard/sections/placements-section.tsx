@@ -12,6 +12,7 @@ import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelCard } from "@/components/shared/panel-card"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { batchOutcome } from "@/components/directory/listings-dashboard/batch-outcome"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { TableCell } from "@/components/ui/table"
 import { getFeaturedErrorMessage, revokeFeatured, type loadFeaturedAdmin } from "@/lib/api/directory/featured"
@@ -21,6 +22,7 @@ import { formatMoney } from "@/lib/format/money"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { cn } from "@/lib/utils"
 
@@ -69,6 +71,10 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [revoking, setRevoking] = React.useState<Placement[] | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastRevoking = useLastValue(revoking)
+  /** The placement the window asks about, when it asks about one. */
+  const one = lastRevoking?.length === 1 ? lastRevoking[0]! : null
   const [run, busy] = useAsyncAction(getFeaturedErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
   useClearSelectionOnListChange(selection.setSelected, `${q}|${data.page}`)
@@ -233,9 +239,16 @@ export function PlacementsSection({ data, search, frame, onChanged }: SectionPro
         onOpenChange={(open) => {
           if (!open) setRevoking(null)
         }}
-        title={revoking && revoking.length > 1 ? `Revoke ${revoking.length} placements?` : "Revoke this placement?"}
-        description="The Featured badge and the top spot stop at once, and a monthly placement is never charged again. This does not refund what was already paid."
-        confirmLabel={revoking && revoking.length > 1 ? `Revoke ${revoking.length}` : "Revoke placement"}
+        title={
+          one ? <WrappedTitle>Revoke {one.title}&apos;s placement?</WrappedTitle> : `Revoke ${lastRevoking?.length ?? 0} placements?`
+        }
+        description={
+          <span className="wrap-anywhere">
+            {one ? `${one.buyerEmail} bought it. ` : null}
+            The Featured badge and the top spot stop at once, and a monthly placement is never charged again. This does not refund what was already paid.
+          </span>
+        }
+        confirmLabel={lastRevoking && lastRevoking.length > 1 ? `Revoke ${lastRevoking.length}` : "Revoke placement"}
         destructive
         loading={busy}
         onConfirm={() =>

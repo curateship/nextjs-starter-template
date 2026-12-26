@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import type { DealClaim } from "@/lib/api/promotions/claims"
 import { formatDate, formatDateTime } from "@/lib/format/format-time"
+import { ContactLink } from "@/components/directory/contact-link"
 
 /**
  * Who claimed a deal, first to claim first: their name, email, code, day and
@@ -33,7 +34,7 @@ export function WhoClaimedList({
           <div className="grid min-w-0 flex-1 gap-0.5">
             <span className="truncate text-sm font-medium">{claim.name}</span>
             <span className="truncate text-xs text-muted-foreground">
-              {claim.email} · {formatDate(claim.createdAt)}
+              <ContactLink value={claim.email} /> · {formatDate(claim.createdAt)}
             </span>
             <span className="truncate text-xs text-muted-foreground">
               {claim.usedAt

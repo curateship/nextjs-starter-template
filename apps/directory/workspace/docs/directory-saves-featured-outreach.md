@@ -34,9 +34,34 @@
   listing invitation to the same address twice. There are two invitations, to
   claim the listing and to post properties, and each is counted on its own.
 - Send invitation asks first, naming the listing and the address it goes to.
-  A send of more than 50 says how far it has got in the same window.
+  A send of more than 50 says how far it has got in the same window. A row's
+  right-click menu has Send invitation and Invite to post properties too, each
+  only when that listing can still get one, behind the same question.
+- **A new list in the Save menu needs a name.** With none, "Give it a name."
+  shows under the box, the cursor goes there and the menu stays open. Rename
+  on Saved listings says the same in its window.
+- **Copy link on a public list** reads "Copied" for two seconds.
+- **The admin's Saved lists asks before taking a place out.** The list is
+  somebody else's and only they can put the place back, so the × names the
+  place, the list and whose it is first. A visitor's own Saved listings page
+  stays one click.
 - Navigation uses in-app routing, so moving between pages does not reload the
   whole document.
+
+## A featured plan's window
+
+- **Each box says what it takes** when it is wrong, under itself, with the
+  cursor in the first wrong one:
+  - Price: above 0, up to 1,000,000, with at most two decimals.
+  - Currency: three letters, such as CAD.
+  - Days: a whole number from 1 to 3650.
+  - Priority: a whole number from -10,000 to 10,000. Its tooltip says "The
+    higher number shows first."
+  - Spots: a whole number from 1 to 100.
+- **A plan somebody has bought, or started to, can't be deleted.** Delete is
+  left off, and the window says to take it off sale instead. A checkout that
+  was started and never finished counts, because the server refuses that too.
+- **Delete names the plan** in its question.
 
 ## Featured status on My listings
 

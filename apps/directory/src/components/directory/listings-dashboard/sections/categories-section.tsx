@@ -8,15 +8,18 @@ import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-f
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingThumbnail } from "@/components/directory/listings-dashboard/listing-thumbnail"
 import { PickSearchRow, RowText } from "@/components/directory/pick-search-row"
+import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
 import {
   AutoSaveWords,
   NoMatches,
   PickGroup,
   RecordMenu,
   useAutoSave,
+  useOpenInMenu,
   useOpenFirstRow,
   type SectionProps,
 } from "@/components/directory/listings-dashboard/section-parts"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { CharacterCount } from "@/components/shared/character-count"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { ImageUpload } from "@/components/shared/image-upload"
@@ -24,6 +27,7 @@ import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { PickRow } from "@/components/shared/notes/pick-rows"
 import { PanelCard } from "@/components/shared/panel-card"
+import { RecordPreviewLink } from "@/components/shared/record-preview-link"
 import { MiddleHeading, PanelReopenButton } from "@/components/shared/three-panels"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -45,12 +49,13 @@ import {
 import { getListingErrorMessage, loadCategoryListings } from "@/lib/api/directory/listings"
 import { categoryTreeOrder } from "@/lib/directory/category-tree"
 import { CATEGORY_DESCRIPTION_MAX, CATEGORY_NAME_MAX } from "@/lib/directory/field-lengths"
-import { slugFromTitle } from "@/lib/directory/slugs"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
+import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
 /** Where the categories with no parent and no children sit. */
@@ -122,6 +127,8 @@ export function CategoriesSection({ data, search, frame, onChanged }: SectionPro
   const [confirm, setConfirm] = React.useState<
     { categories: Category[]; children: number; listings: number; posts: number; events: number } | null
   >(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastConfirm = useLastValue(confirm)
   const [run, busy] = useAsyncAction(getCategoryErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -371,27 +378,27 @@ export function CategoriesSection({ data, search, frame, onChanged }: SectionPro
         onOpenChange={(open) => {
           if (!open) setConfirm(null)
         }}
-        title={confirm && confirm.categories.length > 1 ? `Delete ${confirm.categories.length} categories?` : "Delete this category?"}
+        title={lastConfirm && lastConfirm.categories.length > 1 ? `Delete ${lastConfirm.categories.length} categories?` : "Delete this category?"}
         description={
-          confirm
+          lastConfirm
             ? [
-                confirm.categories.length === 1
-                  ? `${confirm.categories[0]!.name} goes for good.`
-                  : `${confirm.categories.length} categories go for good.`,
-                confirm.children
-                  ? `${confirm.children} ${plural(confirm.children, "subcategory moves", "subcategories move")} up a level.`
+                lastConfirm.categories.length === 1
+                  ? `${lastConfirm.categories[0]!.name} goes for good.`
+                  : `${lastConfirm.categories.length} categories go for good.`,
+                lastConfirm.children
+                  ? `${lastConfirm.children} ${plural(lastConfirm.children, "subcategory moves", "subcategories move")} up a level.`
                   : null,
-                confirm.listings
-                  ? `${confirm.listings} ${plural(confirm.listings, "listing loses", "listings lose")} the tag. The listings themselves stay.`
+                lastConfirm.listings
+                  ? `${lastConfirm.listings} ${plural(lastConfirm.listings, "listing loses", "listings lose")} the tag. The listings themselves stay.`
                   : null,
-                confirm.posts ? `${confirm.posts} ${plural(confirm.posts, "post loses", "posts lose")} the tag too.` : null,
-                confirm.events ? `${confirm.events} ${plural(confirm.events, "event loses", "events lose")} the tag too.` : null,
+                lastConfirm.posts ? `${lastConfirm.posts} ${plural(lastConfirm.posts, "post loses", "posts lose")} the tag too.` : null,
+                lastConfirm.events ? `${lastConfirm.events} ${plural(lastConfirm.events, "event loses", "events lose")} the tag too.` : null,
               ]
                 .filter(Boolean)
                 .join(" ")
             : null
         }
-        confirmLabel={confirm && confirm.categories.length > 1 ? `Delete ${confirm.categories.length} categories` : "Delete category"}
+        confirmLabel={lastConfirm && lastConfirm.categories.length > 1 ? `Delete ${lastConfirm.categories.length} categories` : "Delete category"}
         destructive
         loading={busy}
         onConfirm={() =>
@@ -457,23 +464,28 @@ function NewCategoryDropdown({
 }) {
   const [name, setName] = React.useState("")
   const [run, saving] = useAsyncAction(getCategoryErrorMessage)
+  const needed = useNeededBoxes({ "new-category-name": name.trim() ? undefined : "Give the category a name." })
   const choices = parentChoicesFor(categories, null)
   return (
     <NewRecordDropdown
       label="New category"
       open={state.open}
-      onOpenChange={(open) => onStateChange({ open, parentId: open ? state.parentId : null })}
+      onOpenChange={(open) => {
+        needed.startAgain()
+        onStateChange({ open, parentId: open ? state.parentId : null })
+      }}
       submitLabel="Create category"
       busy={saving}
-      onSubmit={() =>
+      onSubmit={() => {
+        if (needed.refused()) return
         void run(async () => {
-          if (!name.trim()) throw new Error("Give the category a name first.")
           const made = await saveNewCategory({ name: name.trim(), parentId: state.parentId })
           setName("")
+          needed.startAgain()
           onStateChange({ open: false, parentId: null })
           await onCreated(made)
         })
-      }
+      }}
       trigger={
         <DashboardToolbarButton type="button" aria-label="New category">
           <PlusIcon className="size-4" />
@@ -492,8 +504,10 @@ function NewCategoryDropdown({
           value={name}
           maxLength={CATEGORY_NAME_MAX}
           disabled={saving}
+          {...needed.mark("new-category-name")}
           onChange={(event) => setName(event.target.value)}
         />
+        <BoxProblem id="new-category-name" words={needed.words("new-category-name")} />
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor="new-category-parent">Sits under</FieldLabel>
@@ -546,15 +560,13 @@ function CategoryRecord({
   onDelete: () => void
 }) {
   const [name, setName] = React.useState(category.name)
-  const [slug, setSlug] = React.useState(category.slug)
-  const [savedSlug, setSavedSlug] = React.useState(category.slug)
   const [description, setDescription] = React.useState(category.description)
   const [metaDescription, setMetaDescription] = React.useState(category.metaDescription)
   const [featuredImage, setFeaturedImage] = React.useState(category.featuredImage)
   const [parentId, setParentId] = React.useState(category.parentId)
   const ready = name.trim().length > 0
   const auto = useAutoSave({
-    value: { name, slug: savedSlug, description, metaDescription, featuredImage, parentId },
+    value: { name, description, metaDescription, featuredImage, parentId },
     ready,
     message: getCategoryErrorMessage,
     save: async (next) => {
@@ -562,6 +574,17 @@ function CategoryRecord({
       onSaved()
     },
   })
+  const address = useAddressPart({
+    id: "category-slug",
+    saved: category.slug,
+    save: async (slug) => {
+      const saved = await saveCategory({ id: category.id, slug })
+      onSaved()
+      return saved.slug
+    },
+    message: getCategoryErrorMessage,
+  })
+  const { menu, openBox } = useOpenInMenu()
   const parentName = categories.find((row) => row.id === parentId)?.name
   return (
     <RecordFrame
@@ -572,135 +595,134 @@ function CategoryRecord({
       line={parentName ? `Under ${parentName}` : "Top level"}
       hideLabel="Hide the category"
       actions={
-        <RecordMenu
-          label="Category menu"
-          groups={
-            <PickGroup title="The category">
-              <PickRow label="Name" value={name.trim() ? <RowText>{name.trim()}</RowText> : "None"} empty={!ready}>
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <FieldLabel htmlFor="category-name">Name</FieldLabel>
-                    <CharacterCount value={name} max={CATEGORY_NAME_MAX} />
-                  </div>
-                  <Input
-                    id="category-name"
-                    value={name}
-                    maxLength={CATEGORY_NAME_MAX}
-                    aria-invalid={!ready}
-                    onChange={(event) => setName(event.target.value)}
-                  />
+        <>
+          <RecordPreviewLink word="category" path={`/directory/category/${address.address}`} published />
+          <RecordMenu
+            label="Category menu"
+            menu={menu}
+            groups={
+              <PickGroup title="The category">
+                <div id="category-name-row">
+                  <PickRow label="Name" value={name.trim() ? <RowText>{name.trim()}</RowText> : "None"} empty={!ready}>
+                    <div className="grid gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <FieldLabel htmlFor="category-name">Name</FieldLabel>
+                        <CharacterCount value={name} max={CATEGORY_NAME_MAX} />
+                      </div>
+                      <Input
+                        id="category-name"
+                        value={name}
+                        maxLength={CATEGORY_NAME_MAX}
+                        aria-invalid={!ready}
+                        onChange={(event) => setName(event.target.value)}
+                      />
+                    </div>
+                  </PickRow>
                 </div>
-              </PickRow>
-              <PickRow label="Address part" value={<RowText>{savedSlug}</RowText>}>
-                <div className="grid gap-2">
-                  <FieldLabel htmlFor="category-slug" hint="The category page's address part, like coffee-tea.">
-                    Address part
-                  </FieldLabel>
-                  <Input
-                    id="category-slug"
-                    value={slug}
-                    onChange={(event) => setSlug(event.target.value)}
-                    onBlur={() => {
-                      const next = slug.trim() || slugFromTitle(name)
-                      setSlug(next)
-                      setSavedSlug(next)
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") event.currentTarget.blur()
-                    }}
-                  />
-                </div>
-              </PickRow>
-              <PickRow
-                label="Page description"
-                value={description.trim() ? <RowText>{description.trim()}</RowText> : "None"}
-                empty={!description.trim()}
-              >
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <FieldLabel htmlFor="category-description" hint="Shown at the top of the category's public page. Optional.">
-                      Page description
-                    </FieldLabel>
-                    <CharacterCount value={description} max={CATEGORY_DESCRIPTION_MAX} />
-                  </div>
-                  <Textarea
-                    id="category-description"
-                    rows={4}
-                    maxLength={CATEGORY_DESCRIPTION_MAX}
-                    value={description}
-                    className="resize-none"
-                    onChange={(event) => setDescription(event.target.value)}
-                  />
-                </div>
-              </PickRow>
-              <PickRow
-                label="Search description"
-                value={metaDescription.trim() ? <RowText>{metaDescription.trim()}</RowText> : "None"}
-                empty={!metaDescription.trim()}
-              >
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <FieldLabel htmlFor="category-meta" hint="What a search result shows under the category title. Optional.">
-                      Search description
-                    </FieldLabel>
-                    <CharacterCount value={metaDescription} max={300} />
-                  </div>
-                  <Textarea
-                    id="category-meta"
-                    rows={4}
-                    maxLength={300}
-                    value={metaDescription}
-                    className="resize-none"
-                    onChange={(event) => setMetaDescription(event.target.value)}
-                  />
-                </div>
-              </PickRow>
-              <PickRow
-                label="Photo"
-                value={featuredImage ? <img src={featuredImage} alt="" className="size-6 rounded-md object-cover" /> : "None"}
-                empty={!featuredImage}
-              >
-                <ImageUpload
-                  label="Photo"
-                  hint="Shown on the category's card and at the top of its page."
-                  value={featuredImage}
-                  aspect="square"
-                  fit="cover"
-                  className="max-w-24"
-                  onChange={(url) => setFeaturedImage(url)}
+                <AddressPartRow
+                  part={address}
+                  title={name}
+                  hint="The category page's address part, like coffee-tea. Changing it changes the page's address. Old links forward to the new one."
                 />
-              </PickRow>
-              <PickSearchRow
-                label="Sits under"
-                value={parentName ?? "Nothing"}
-                empty={!parentName}
-                searchLabel="Search categories"
-                noMatch="No category matches."
-                choices={[
-                  { value: "top", label: "Nothing, it is top level" },
-                  ...parentChoicesFor(categories, category).map(({ category: row, depth }) => ({
-                    value: row.id,
-                    label: row.name,
-                    depth,
-                  })),
-                ]}
-                selected={parentId ?? "top"}
-                onPick={(value) => setParentId(value === "top" ? null : value)}
-              />
-            </PickGroup>
-          }
-          actions={[
-            { label: "New category under it", icon: <PlusIcon className="size-4" />, onSelect: onNewUnder },
-            { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: onDuplicate, disabled: busy },
-            { label: "Delete category", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: onDelete, disabled: busy },
-          ]}
-        />
+                <PickRow
+                  label="Page description"
+                  value={description.trim() ? <RowText>{description.trim()}</RowText> : "None"}
+                  empty={!description.trim()}
+                >
+                  <div className="grid gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <FieldLabel htmlFor="category-description" hint="Shown at the top of the category's public page. Optional.">
+                        Page description
+                      </FieldLabel>
+                      <CharacterCount value={description} max={CATEGORY_DESCRIPTION_MAX} />
+                    </div>
+                    <Textarea
+                      id="category-description"
+                      rows={4}
+                      maxLength={CATEGORY_DESCRIPTION_MAX}
+                      value={description}
+                      className="resize-none"
+                      onChange={(event) => setDescription(event.target.value)}
+                    />
+                  </div>
+                </PickRow>
+                <PickRow
+                  label="Search description"
+                  value={metaDescription.trim() ? <RowText>{metaDescription.trim()}</RowText> : "None"}
+                  empty={!metaDescription.trim()}
+                >
+                  <div className="grid gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <FieldLabel htmlFor="category-meta" hint="What a search result shows under the category title. Optional.">
+                        Search description
+                      </FieldLabel>
+                      <CharacterCount value={metaDescription} max={300} />
+                    </div>
+                    <Textarea
+                      id="category-meta"
+                      rows={4}
+                      maxLength={300}
+                      value={metaDescription}
+                      className="resize-none"
+                      onChange={(event) => setMetaDescription(event.target.value)}
+                    />
+                  </div>
+                </PickRow>
+                <PickRow
+                  label="Photo"
+                  value={featuredImage ? <img src={featuredImage} alt="" className="size-6 rounded-md object-cover" /> : "None"}
+                  empty={!featuredImage}
+                >
+                  <ImageUpload
+                    label="Photo"
+                    hint="Shown on the category's card and at the top of its page."
+                    value={featuredImage}
+                    aspect="square"
+                    fit="cover"
+                    className="max-w-24"
+                    onChange={(url) => setFeaturedImage(url)}
+                  />
+                </PickRow>
+                <PickSearchRow
+                  label="Sits under"
+                  value={parentName ?? "Nothing"}
+                  empty={!parentName}
+                  searchLabel="Search categories"
+                  noMatch="No category matches."
+                  choices={[
+                    { value: "top", label: "Nothing, it is top level" },
+                    ...parentChoicesFor(categories, category).map(({ category: row, depth }) => ({
+                      value: row.id,
+                      label: row.name,
+                      depth,
+                    })),
+                  ]}
+                  selected={parentId ?? "top"}
+                  onPick={(value) => setParentId(value === "top" ? null : value)}
+                />
+              </PickGroup>
+            }
+            actions={[
+              { label: "New category under it", icon: <PlusIcon className="size-4" />, onSelect: onNewUnder },
+              { label: "Duplicate", icon: <CopyIcon className="size-4" />, onSelect: onDuplicate, disabled: busy },
+              { label: "Delete category", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: onDelete, disabled: busy },
+            ]}
+          />
+        </>
       }
       body={<CategoryListingsCard key={category.id} categoryId={category.id} />}
       footer={
         <>
           <FooterState>
-            <AutoSaveWords state={auto.state} ready={ready} why="Give it a name to save" />
+            <AutoSaveWords
+              state={address.saving ? "saving" : auto.state}
+              ready={ready && !address.problem}
+              why={ready ? ADDRESS_WHY : "Give it a name to save"}
+              onFix={() => {
+                const box = ready ? address.id : "category-name"
+                openBox({ row: `${box}-row`, box })
+              }}
+            />
             <span className="text-muted-foreground">
               · {category.listingCount.toLocaleString()} {plural(category.listingCount, "listing", "listings")}
             </span>

@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog"
 import { CharacterCount } from "@/components/shared/character-count"
 import { FieldProblem } from "@/components/directory/public/field-problem"
+import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { LISTING_ROW_CLASS } from "@/components/directory/public/listing-contact-links"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { CLAIM_MESSAGE_MAX } from "@/lib/directory/field-lengths"
@@ -31,9 +32,16 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { getClaimErrorMessage, submitClaim } from "@/lib/api/directory/claims"
+import {
+  getClaimErrorMessage,
+  loadMyUnconfirmedClaim,
+  sendClaimLinkAgain,
+  submitClaim,
+} from "@/lib/api/directory/claims"
 import { looksLikeEmail } from "@/lib/directory/submission-fields"
 import type { PublicClaimState } from "@/lib/api/directory/public"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /**
@@ -102,10 +110,7 @@ export function ClaimButton({
 
   if (sent || claim.mine === "pending_verification") {
     return (
-      <p className={messageClass}>
-        Check your email for a link confirming the address. Nobody looks at the
-        request until you click it.
-      </p>
+      <WaitingForLink listingId={listingId} listingTitle={listingTitle} asRow={asRow} messageClass={messageClass} />
     )
   }
 
@@ -163,82 +168,157 @@ export function ClaimButton({
   )
 }
 
+/**
+ * A claim whose email nobody has confirmed yet, and the two ways out of a
+ * lost or mistyped one (task polish/38, Part 1): the link again, or another
+ * address. Both stop the link sent before.
+ */
+function WaitingForLink({
+  listingId,
+  listingTitle,
+  asRow,
+  messageClass,
+}: {
+  listingId: string
+  listingTitle: string
+  asRow: boolean
+  messageClass: string
+}) {
+  const [sentTo, setSentTo] = React.useState<string | null>(null)
+  const [typed, setTyped] = React.useState<ClaimValues | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastTyped = useLastValue(typed)
+  const [run, busy] = useAsyncAction(getClaimErrorMessage)
+  return (
+    <div className={asRow ? `${messageClass} flex-wrap` : "grid gap-2"}>
+      <p className={asRow ? "basis-full" : messageClass}>
+        Check your email for a link confirming the address. Nobody looks at the request until you click it.
+      </p>
+      <div className="flex flex-wrap items-center gap-2 text-foreground">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              setSentTo(null)
+              setSentTo((await sendClaimLinkAgain({ listingId })).sentTo)
+            })
+          }
+        >
+          {busy ? <Loader2Icon className="animate-spin" /> : null}
+          Send it again
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              const mine = await loadMyUnconfirmedClaim(listingId)
+              if (!mine) throw new Error("That request is already confirmed, or is gone. Reload the page to see where it stands.")
+              setTyped(mine)
+            })
+          }
+        >
+          Use another email
+        </Button>
+        <p role="status" className="text-xs text-muted-foreground">
+          {sentTo ? `Sent again to ${sentTo}. Earlier links no longer work.` : null}
+        </p>
+      </div>
+      <ClaimDialog
+        open={typed !== null}
+        listingId={listingId}
+        listingTitle={listingTitle}
+        replacing={lastTyped}
+        onClose={() => setTyped(null)}
+        onSent={(email) => {
+          setTyped(null)
+          setSentTo(email)
+        }}
+      />
+    </div>
+  )
+}
+
+type ClaimValues = {
+  contactEmail: string
+  claimantName: string
+  roleTitle: string
+  phone: string
+  proofUrl: string
+  message: string
+}
+
+const EMPTY_CLAIM: ClaimValues = { contactEmail: "", claimantName: "", roleTitle: "", phone: "", proofUrl: "", message: "" }
+
 function ClaimDialog({
   open,
   listingId,
   listingTitle,
+  replacing = null,
   onClose,
   onSent,
 }: {
   open: boolean
   listingId: string
   listingTitle: string
+  /** The unconfirmed claim this one takes the place of, which fills the boxes. */
+  replacing?: ClaimValues | null
   onClose: () => void
-  onSent: () => void
+  onSent: (email: string) => void
 }) {
-  const [contactEmail, setContactEmail] = React.useState("")
-  const [claimantName, setClaimantName] = React.useState("")
-  const [roleTitle, setRoleTitle] = React.useState("")
-  const [phone, setPhone] = React.useState("")
-  const [proofUrl, setProofUrl] = React.useState("")
-  const [message, setMessage] = React.useState("")
+  const [values, setValues] = React.useState(EMPTY_CLAIM)
+  /** What the boxes opened with, so closing asks only when something was typed. */
+  const [opened, setOpened] = React.useState(EMPTY_CLAIM)
   const [sending, setSending] = React.useState(false)
-  /** Which required boxes have been left, so nothing is marked while typed. */
-  const [touched, setTouched] = React.useState<Set<"email" | "name">>(new Set())
+  const boxes = useLeftBoxes<"email" | "name">()
+  const { contactEmail, claimantName, roleTitle, phone, proofUrl, message } = values
+  const set = (box: keyof ClaimValues) => (words: string) => setValues((was) => ({ ...was, [box]: words }))
 
   const [openedFor, setOpenedFor] = React.useState<string | null>(null)
   const key = open ? listingId : null
   if (openedFor !== key) {
     setOpenedFor(key)
-    setContactEmail("")
-    setClaimantName("")
-    setRoleTitle("")
-    setPhone("")
-    setProofUrl("")
-    setMessage("")
-    setTouched(new Set())
+    // Left as it is while the window closes.
+    if (open) {
+      setValues(replacing ?? EMPTY_CLAIM)
+      setOpened(replacing ?? EMPTY_CLAIM)
+      boxes.startAgain()
+    }
   }
 
-  function problemWith(field: "email" | "name"): string | null {
-    if (field === "name") return claimantName.trim() ? null : "Your name is needed."
-    const email = contactEmail.trim()
-    if (!email) return "An email is needed, so we can check it is yours."
-    return looksLikeEmail(email) ? null : "That does not look like an email address."
+  const email = contactEmail.trim()
+  const wrong: Partial<Record<"email" | "name", string>> = {
+    ...(!email
+      ? { email: "An email is needed, so we can check it is yours." }
+      : looksLikeEmail(email)
+        ? {}
+        : { email: "That does not look like an email address." }),
+    ...(claimantName.trim() ? {} : { name: "Your name is needed." }),
   }
-  const emailProblem = touched.has("email") ? problemWith("email") : null
-  const nameProblem = touched.has("name") ? problemWith("name") : null
+  const problems = boxes.shown(wrong)
 
-  const dirty = Boolean(
-    contactEmail.trim() ||
-    claimantName.trim() ||
-    roleTitle.trim() ||
-    phone.trim() ||
-    proofUrl.trim() ||
-    message.trim()
-  )
+  const dirty = (Object.keys(values) as (keyof ClaimValues)[]).some((box) => values[box].trim() !== opened[box].trim())
 
   async function send() {
     dismissErrorToast()
-    // Checked here as well as by the server: a round trip to be told the name
-    // was left blank is a worse answer than saying so now.
-    setTouched(new Set(["email", "name"]))
-    const firstProblem = problemWith("email") ?? problemWith("name")
-    if (firstProblem) {
-      showErrorToast(firstProblem)
+    boxes.checkAll()
+    // The reason is under the box, so the cursor goes there rather than a toast.
+    const first = Object.keys(wrong)[0]
+    if (first) {
+      document.getElementById(`claim-${first}`)?.focus()
       return
     }
     setSending(true)
     try {
-      await submitClaim({
-        listingId,
-        contactEmail,
-        claimantName,
-        roleTitle,
-        phone,
-        message,
-        proofUrl,
-      })
-      onSent()
+      if (replacing) {
+        onSent((await sendClaimLinkAgain({ listingId, change: values })).sentTo)
+      } else {
+        await submitClaim({ listingId, ...values })
+        onSent(email)
+      }
     } catch (error) {
       // The server's own words: they are sentences somebody can act on —
       // "Somebody already looks after this listing" — not codes.
@@ -258,8 +338,9 @@ function ClaimDialog({
                 report and message windows took it out too. */}
             <DialogTitle>Claim this business</DialogTitle>
             <DialogDescription>
-              For {listingTitle}. We email the address you give to check it is
-              yours, then somebody reads the request by hand.
+              {replacing
+                ? `For ${listingTitle}. We email a new link to the address you give, and the one we sent before stops working.`
+                : `For ${listingTitle}. We email the address you give to check it is yours, then somebody reads the request by hand.`}
             </DialogDescription>
           </DialogHeader>
 
@@ -280,10 +361,10 @@ function ClaimDialog({
                   autoComplete="email"
                   max={255}
                   value={contactEmail}
-                  onChange={setContactEmail}
+                  onChange={set("contactEmail")}
                   disabled={sending}
-                  problem={emailProblem}
-                  onBlur={() => setTouched((was) => new Set(was).add("email"))}
+                  problem={problems.email}
+                  onBlur={() => boxes.leave("email")}
                 />
                 <ClaimField
                   id="claim-name"
@@ -291,10 +372,10 @@ function ClaimDialog({
                   autoComplete="name"
                   max={200}
                   value={claimantName}
-                  onChange={setClaimantName}
+                  onChange={set("claimantName")}
                   disabled={sending}
-                  problem={nameProblem}
-                  onBlur={() => setTouched((was) => new Set(was).add("name"))}
+                  problem={problems.name}
+                  onBlur={() => boxes.leave("name")}
                 />
                 <ClaimField
                   id="claim-role"
@@ -302,7 +383,7 @@ function ClaimDialog({
                   placeholder="Owner"
                   max={120}
                   value={roleTitle}
-                  onChange={setRoleTitle}
+                  onChange={set("roleTitle")}
                   disabled={sending}
                 />
                 <ClaimField
@@ -311,7 +392,7 @@ function ClaimDialog({
                   type="tel"
                   max={60}
                   value={phone}
-                  onChange={setPhone}
+                  onChange={set("phone")}
                   disabled={sending}
                 />
               </CardContent>
@@ -330,7 +411,7 @@ function ClaimDialog({
                   placeholder="https://"
                   max={2000}
                   value={proofUrl}
-                  onChange={setProofUrl}
+                  onChange={set("proofUrl")}
                   disabled={sending}
                 />
                 <div className="grid gap-2">
@@ -344,7 +425,7 @@ function ClaimDialog({
                     maxLength={CLAIM_MESSAGE_MAX}
                     value={message}
                     disabled={sending}
-                    onChange={(event) => setMessage(event.target.value)}
+                    onChange={(event) => set("message")(event.target.value)}
                   />
                 </div>
               </CardContent>
@@ -368,7 +449,7 @@ function ClaimDialog({
               onClick={() => void send()}
             >
               {sending ? <Loader2Icon className="animate-spin" /> : null}
-              Send my request
+              {replacing ? "Send a new link" : "Send my request"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 
 import {
   DirectoryBreadcrumbs,
@@ -19,6 +19,7 @@ import { PostGrid } from "@/components/posts/public/post-grid"
 import { Button } from "@/components/ui/button"
 import { loadDirectoryCategory } from "@/lib/api/directory/public"
 import { requirePageVisible } from "@/lib/api/content/pages"
+import { forwardOldAddress } from "@/lib/api/directory/old-addresses"
 import {
   categoryJsonLd,
   directoryDescription,
@@ -90,7 +91,7 @@ export const Route = createFileRoute("/directory_/category/$slug")({
       }),
     ])
 
-    if (!page) throw notFound()
+    if (!page) return forwardOldAddress("category", params.slug)
     return page
   },
   head: ({ loaderData }) => {
@@ -293,13 +294,15 @@ function CategoryRoute() {
 
           {/* A category holding only posts or events skips the "nothing here"
               card, which would be untrue with them right below it. */}
-          {listings.length || (!posts.length && !events.length) ? (
+          {listings.length || total || (!posts.length && !events.length) ? (
             <ListingGrid
               listings={listings}
               emptyMessage={
-                narrowed
-                  ? "Nothing here matches those filters. Try fewer of them."
-                  : `There is nothing in ${category.name} yet.`
+                total
+                  ? "There are no listings on this page."
+                  : narrowed
+                    ? "Nothing here matches those filters. Try fewer of them."
+                    : `There is nothing in ${category.name} yet.`
               }
             />
           ) : null}

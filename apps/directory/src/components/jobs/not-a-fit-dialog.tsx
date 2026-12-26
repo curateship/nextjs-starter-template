@@ -14,6 +14,8 @@ import {
 import { Label } from "@/components/ui/label"
 import { formatDate } from "@/lib/format/format-time"
 import { notAFitWords } from "@/lib/jobs/application-fields"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 
 /**
  * "Mark as Not a fit?", with "Email them too" left unticked (task jobs/01,
@@ -41,12 +43,16 @@ export function NotAFitDialog({
     setAskedOf(application)
     setEmailThem(false)
   }
-  const emailedAt = application?.refusalSentAt ?? null
+  // Kept while the window fades out, so it never loses the person first.
+  const asked = useLastValue(application)
+  const emailedAt = asked?.refusalSentAt ?? null
   return (
     <Dialog open={application !== null} onOpenChange={(open) => !open && !busy && onCancel()}>
       <DialogContent variant="admin" className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Mark {application?.name} as Not a fit?</DialogTitle>
+          <DialogTitle>
+            <WrappedTitle>Mark {asked?.name} as Not a fit?</WrappedTitle>
+          </DialogTitle>
           <DialogDescription>
             {emailedAt ? `They were emailed on ${formatDate(emailedAt)}, and are not emailed again.` : "They only find out if you email them."}
           </DialogDescription>

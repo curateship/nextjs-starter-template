@@ -176,6 +176,9 @@ jobs are not built yet. They are Release 2 in the same task file.
   follow that feature's switch, because posting a job already asks people to
   write.
 
+- **A box is checked when it is left, and again on Send,** which moves the
+  cursor to the first wrong one (`public-forms.md`).
+
 ## Reporting a job
 
 "Report a problem" on a job has its own four reasons: Already filled, Wrong

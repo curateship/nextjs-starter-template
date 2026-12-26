@@ -2,6 +2,7 @@ import {
   InspectorCard,
   InspectorNote,
 } from "@/components/automations/inspector-card"
+import { CharacterCount } from "@/components/shared/character-count"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -26,9 +27,12 @@ export default function DirectoryEmailFields({
     <>
       <InspectorCard title="Email">
         <div className="grid gap-1.5">
-          <FieldLabel htmlFor={`directory-email-${node.id}-subject`} className="text-xs">
-            Subject
-          </FieldLabel>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel htmlFor={`directory-email-${node.id}-subject`} className="text-xs">
+              Subject
+            </FieldLabel>
+            <CharacterCount value={subject} max={DIRECTORY_EMAIL_SUBJECT_MAX} />
+          </div>
           <Input
             id={`directory-email-${node.id}-subject`}
             maxLength={DIRECTORY_EMAIL_SUBJECT_MAX}
@@ -37,13 +41,16 @@ export default function DirectoryEmailFields({
           />
         </div>
         <div className="grid gap-1.5">
-          <FieldLabel
-            htmlFor={`directory-email-${node.id}-body`}
-            className="text-xs"
-            hint="Plain text. Each line becomes a paragraph."
-          >
-            Message
-          </FieldLabel>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel
+              htmlFor={`directory-email-${node.id}-body`}
+              className="text-xs"
+              hint="Plain text. Each line becomes a paragraph."
+            >
+              Message
+            </FieldLabel>
+            <CharacterCount value={body} max={DIRECTORY_EMAIL_BODY_MAX} />
+          </div>
           <Textarea
             id={`directory-email-${node.id}-body`}
             rows={1}

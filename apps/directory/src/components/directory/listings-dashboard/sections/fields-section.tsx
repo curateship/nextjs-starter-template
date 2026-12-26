@@ -4,7 +4,7 @@ import { ArrowDownIcon, ArrowUpIcon, CopyIcon, ListPlusIcon, PlusIcon, TextCurso
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
-import { FieldRow, fieldsSnapshot, newField } from "@/components/directory/custom-section-fields"
+import { FieldRow, newField } from "@/components/directory/custom-section-fields"
 import {
   AutoSaveWords,
   PickGroup,
@@ -13,6 +13,8 @@ import {
   useOpenFirstRow,
 } from "@/components/directory/listings-dashboard/section-parts"
 import type { CrmFrame } from "@/components/crm/crm-frame"
+import { BoxProblem } from "@/components/shared/box-problem"
+import { fieldsProblem, fieldsToSave, storedNames, withStoredNames } from "@/lib/directory/custom-fields-draft"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
@@ -50,6 +52,8 @@ import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
+import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -144,6 +148,8 @@ export function FieldsSection({
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [confirm, setConfirm] = React.useState<{ sections: CustomSectionSummary[]; used: number } | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastConfirm = useLastValue(confirm)
   const [run, busy] = useAsyncAction(getCustomSectionErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
   useClearSelectionOnListChange(selection.setSelected, q)
@@ -356,22 +362,22 @@ export function FieldsSection({
         onOpenChange={(open) => {
           if (!open) setConfirm(null)
         }}
-        title={confirm && confirm.sections.length > 1 ? `Delete ${confirm.sections.length} sections?` : "Delete this section?"}
+        title={lastConfirm && lastConfirm.sections.length > 1 ? `Delete ${lastConfirm.sections.length} sections?` : "Delete this section?"}
         description={
-          confirm
+          lastConfirm
             ? [
-                confirm.sections.length === 1
-                  ? `${confirm.sections[0]!.name} and its fields go for good.`
-                  : `${confirm.sections.length} sections and their fields go for good.`,
-                confirm.used
-                  ? `${confirm.used} ${plural(confirm.used, `${noun.one} loses`, `${noun.many} lose`)} what was filled in.`
+                lastConfirm.sections.length === 1
+                  ? `${lastConfirm.sections[0]!.name} and its fields go for good.`
+                  : `${lastConfirm.sections.length} sections and their fields go for good.`,
+                lastConfirm.used
+                  ? `${lastConfirm.used} ${plural(lastConfirm.used, `${noun.one} loses`, `${noun.many} lose`)} what was filled in.`
                   : null,
               ]
                 .filter(Boolean)
                 .join(" ")
             : null
         }
-        confirmLabel={confirm && confirm.sections.length > 1 ? `Delete ${confirm.sections.length} sections` : "Delete section"}
+        confirmLabel={lastConfirm && lastConfirm.sections.length > 1 ? `Delete ${lastConfirm.sections.length} sections` : "Delete section"}
         destructive
         loading={busy}
         onConfirm={() =>
@@ -423,23 +429,28 @@ function NewSectionDropdown({
   const [open, setOpen] = React.useState(false)
   const [name, setName] = React.useState("")
   const [run, saving] = useAsyncAction(getCustomSectionErrorMessage)
+  const needed = useNeededBoxes({ "new-section-name": name.trim() ? undefined : "Give the section a name." })
   return (
     <NewRecordDropdown
       label="New section"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        needed.startAgain()
+        setOpen(next)
+      }}
       submitLabel="Create section"
       busy={saving}
-      onSubmit={() =>
+      onSubmit={() => {
+        if (!full && needed.refused()) return
         void run(async () => {
           if (full) throw new Error(`A site can have ${MAX_CUSTOM_SECTIONS} sections. Delete one to add another.`)
-          if (!name.trim()) throw new Error("A section needs a name.")
           const made = await saveNewCustomSection({ name: name.trim(), kind })
           setName("")
+          needed.startAgain()
           setOpen(false)
           await onCreated(made.id)
         })
-      }
+      }}
       trigger={
         <DashboardToolbarButton type="button" aria-label="New section">
           <PlusIcon className="size-4" />
@@ -466,8 +477,10 @@ function NewSectionDropdown({
             placeholder={SECTION_EXAMPLES[kind]}
             value={name}
             disabled={saving}
+            {...needed.mark("new-section-name")}
             onChange={(event) => setName(event.target.value)}
           />
+          <BoxProblem id="new-section-name" words={needed.words("new-section-name")} />
         </div>
       )}
     </NewRecordDropdown>
@@ -492,17 +505,22 @@ function SectionRecord({
   const [layout, setLayout] = React.useState<CustomSectionLayout>(section.layout)
   const [fields, setFields] = React.useState<CustomField[]>(section.fields)
   const [dropping, setDropping] = React.useState<{ field: CustomField; used: number } | null>(null)
-  const unnamed = fields.some((field) => !field.label.trim())
-  const ready = name.trim().length > 0 && !unnamed
+  // Held through the window's closing fade, so its words stay.
+  const lastDropping = useLastValue(dropping)
+  const names = React.useRef(storedNames(section.fields))
+  const problem = fieldsProblem(fields)
+  const ready = name.trim().length > 0 && !problem
   const auto = useAutoSave({
-    // Compared through the saved shape, so a fresh id on an unsaved field is not an edit.
-    value: { name, layout, fields },
+    // Without the choices and row fields that are still empty, so adding one is not an edit.
+    value: { name, layout, fields: fieldsToSave(fields) },
     ready,
     message: getCustomSectionErrorMessage,
     save: async (next) => {
-      const saved = await saveCustomSection({ id: section.id, ...next })
-      // The server files new fields under keys; take them, so the next save keeps them.
-      if (fieldsSnapshot(saved.fields) !== fieldsSnapshot(next.fields)) setFields(saved.fields)
+      const saved = await saveCustomSection({ id: section.id, ...next, fields: withStoredNames(next.fields, names.current) })
+      // The server files new fields and choices under names. Only those are
+      // taken, so nothing being typed is ever replaced.
+      names.current = storedNames(saved.fields, names.current)
+      setFields((current) => withStoredNames(current, names.current))
       onSaved()
     },
   })
@@ -584,7 +602,7 @@ function SectionRecord({
                 />
               </div>
             </PanelCard>
-            <PanelCard storageId="custom-section-fields" icon={<TextCursorInputIcon />} title="Fields" meta={fields.length || undefined} openWhen={unnamed}>
+            <PanelCard storageId="custom-section-fields" icon={<TextCursorInputIcon />} title="Fields" meta={fields.length || undefined} openWhen={Boolean(problem)}>
               <div className="grid gap-4">
                 <p className="text-sm text-muted-foreground">
                   {fields.length ? noun.shows : "No fields yet. Add the first one."}
@@ -628,7 +646,7 @@ function SectionRecord({
               <AutoSaveWords
                 state={auto.state}
                 ready={ready}
-                why={!name.trim() ? "Give it a name to save" : "Name every field to save"}
+                why={!name.trim() ? "Give it a name to save" : (problem ?? undefined)}
               />
             </FooterState>
             <span className="text-sm text-muted-foreground">
@@ -644,8 +662,8 @@ function SectionRecord({
         }}
         title="Throw these answers away?"
         description={
-          dropping
-            ? `Removing ${dropping.field.label || "this field"} takes away what ${dropping.used} ${plural(dropping.used, noun.one, noun.many)} typed in for it.`
+          lastDropping
+            ? `Removing ${lastDropping.field.label || "this field"} takes away what ${lastDropping.used} ${plural(lastDropping.used, noun.one, noun.many)} typed in for it.`
             : null
         }
         confirmLabel="Remove the field"

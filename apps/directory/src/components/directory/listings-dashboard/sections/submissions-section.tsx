@@ -6,6 +6,7 @@ import { ListingsTabs } from "@/components/directory/listings-dashboard/listings
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { ContactLink } from "@/components/directory/contact-link"
 import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListPager, NO_MATCH_LINE, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type MenuAction, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
 import { QueueStatusFilter, useAskFirst, useKeptNotes, WaitedChip, type AnswerProps } from "@/components/directory/listings-dashboard/queue-parts"
@@ -31,6 +32,7 @@ import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
 type Submission = SubmissionsPage["submissions"][number]
@@ -59,6 +61,8 @@ export function SubmissionsSection({ data, search, frame, onChanged }: SectionPr
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [rejecting, setRejecting] = React.useState<Submission[] | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastRejecting = useLastValue(rejecting)
   const notes = useKeptNotes()
   const [run, busy] = useAsyncAction(getAdminSubmissionErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
@@ -249,13 +253,13 @@ export function SubmissionsSection({ data, search, frame, onChanged }: SectionPr
         onOpenChange={(open) => {
           if (!open) setRejecting(null)
         }}
-        title={rejecting && rejecting.length > 1 ? `Reject ${rejecting.length} submissions?` : "Reject this submission?"}
+        title={lastRejecting && lastRejecting.length > 1 ? `Reject ${lastRejecting.length} submissions?` : "Reject this submission?"}
         description={
-          rejecting
-            ? `Each sender gets the rejection email, so ${rejecting.length} ${plural(rejecting.length, "email goes", "emails go")} out. Nothing becomes a listing.`
+          lastRejecting
+            ? `Each sender gets the rejection email, so ${lastRejecting.length} ${plural(lastRejecting.length, "email goes", "emails go")} out. Nothing becomes a listing.`
             : null
         }
-        confirmLabel={rejecting && rejecting.length > 1 ? `Reject ${rejecting.length}` : "Reject"}
+        confirmLabel={lastRejecting && lastRejecting.length > 1 ? `Reject ${lastRejecting.length}` : "Reject"}
         destructive
         loading={busy}
         onConfirm={() =>
@@ -358,9 +362,9 @@ function SubmissionRecord({
           ) : null}
           <PanelCard storageId="submission-sent" icon={<InboxIcon />} title="What was sent">
             <DetailRows>
-              <DetailRow label="Contact email" value={submission.contactEmail || "Not given"} />
+              <DetailRow label="Contact email" value={<ContactLink value={submission.contactEmail} />} />
               <DetailRow label="Address" value={submission.address || "Not given"} />
-              <DetailRow label="Phone" value={submission.phone || "Not given"} />
+              <DetailRow label="Phone" value={<ContactLink value={submission.phone} />} />
               <DetailRow label="Website" value={<ProofLink url={submission.website} />} />
               <DetailRow label="Categories" value={submission.categoryNames.join(", ") || "None"} />
               <DetailRow label="Confirmed by email" value={submission.verifiedAt ? formatDate(submission.verifiedAt) : "Not yet"} />

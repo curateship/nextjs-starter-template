@@ -39,6 +39,7 @@ import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { payText } from "@/lib/jobs/job-fields"
 import {
   JOB_TAB_DATE_LABELS,
@@ -92,6 +93,8 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [asked, setAsked] = React.useState<Asked | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastAsked = useLastValue(asked)
   const [run, busy] = useAsyncAction(getJobErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
   /** Bumped when something other than its own fields changed the open job, so it is read again. */
@@ -356,7 +359,7 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
     </div>
   )
 
-  const words = asked ? askedWords(asked) : null
+  const words = lastAsked ? askedWords(lastAsked) : null
 
   return frame({
     ids,
@@ -409,7 +412,7 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
         title={words?.title ?? ""}
         description={words?.description}
         confirmLabel={words?.confirm ?? "Delete"}
-        destructive={asked?.what === "delete"}
+        destructive={lastAsked?.what === "delete"}
         loading={busy}
         onConfirm={() => {
           if (!asked) return

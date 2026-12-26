@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { Problem } from "@/components/real-estate/real-estate-form-fields"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -211,7 +211,7 @@ export function RealEstateSettingsCard() {
           onBlur={() => leave("free", "freeProperties", typed.free)}
           {...marked("free", "real-estate-free")}
         />
-        <Problem id="real-estate-free" words={problems.free} />
+        <BoxProblem id="real-estate-free" words={problems.free} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -231,7 +231,7 @@ export function RealEstateSettingsCard() {
             onBlur={() => leave("sale", "saleFeeCents", typed.sale)}
             {...marked("sale", "real-estate-sale-price")}
           />
-          <Problem id="real-estate-sale-price" words={problems.sale} />
+          <BoxProblem id="real-estate-sale-price" words={problems.sale} />
         </div>
         <div className="grid gap-2">
           <FieldLabel
@@ -249,7 +249,7 @@ export function RealEstateSettingsCard() {
             onBlur={() => leave("rent", "rentFeeCents", typed.rent)}
             {...marked("rent", "real-estate-rent-price")}
           />
-          <Problem id="real-estate-rent-price" words={problems.rent} />
+          <BoxProblem id="real-estate-rent-price" words={problems.rent} />
         </div>
         <div className="grid gap-2">
           <FieldLabel htmlFor="real-estate-currency" hint="Three letters, such as CAD or USD. Both prices are charged in it.">
@@ -263,7 +263,7 @@ export function RealEstateSettingsCard() {
             onBlur={() => leave("currency", "currency", typed.currency)}
             {...marked("currency", "real-estate-currency")}
           />
-          <Problem id="real-estate-currency" words={problems.currency} />
+          <BoxProblem id="real-estate-currency" words={problems.currency} />
         </div>
       </div>
 
@@ -283,7 +283,7 @@ export function RealEstateSettingsCard() {
           onBlur={() => leave("rate", "mortgageRateBps", typed.rate)}
           {...marked("rate", "real-estate-rate")}
         />
-        <Problem id="real-estate-rate" words={problems.rate} />
+        <BoxProblem id="real-estate-rate" words={problems.rate} />
       </div>
 
       <p className="text-sm text-muted-foreground">
