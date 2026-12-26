@@ -28,3 +28,21 @@ export function spellTags(typed: readonly string[], onThisTrip: readonly string[
     )
   )
 }
+
+/**
+ * What a tag renamed on every trip will be called, and whether that joins it
+ * with a tag already there (Travel features 8, part 9). A name another tag has
+ * in other capitals takes that tag's spelling, as `spellTags` does, and
+ * changing only a tag's own capitals joins nothing. `trips` is every trip's
+ * tags, the ones in the Bin included.
+ */
+export function renamedTag(from: string, to: string, trips: readonly (readonly string[])[]) {
+  const others = trips.map((tags) => tags.filter((tag) => !hasTag([tag], from)))
+  const [tag] = spellTags([to], [], others)
+  return { tag, joins: others.some((tags) => hasTag(tags, tag)) }
+}
+
+/** One trip's tags with a tag renamed, or gone when `to` is null. A trip that had both keeps one. */
+export function replaceTag(tags: readonly string[], from: string, to: string | null) {
+  return onePerTag(tags.flatMap((tag) => (hasTag([tag], from) ? (to === null ? [] : [to]) : [tag])))
+}

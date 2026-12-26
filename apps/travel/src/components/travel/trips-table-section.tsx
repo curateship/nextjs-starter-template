@@ -22,6 +22,7 @@ import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { RatingValue } from "@/components/travel/stars"
 import { CoverImage } from "@/components/travel/cover-image"
+import { CountryFlag } from "@/components/travel/country-flag"
 import { CopyTripDialog } from "@/components/travel/copy-trip-dialog"
 import { BinGoesLine } from "@/components/travel/local-day"
 import { NewTripDialog } from "@/components/travel/new-trip-dialog"
@@ -47,7 +48,7 @@ import { countdown, formatTripDates } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { TRIP_STATUS_DOT, TRIP_STATUS_LABEL } from "@/lib/travel/rules"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
-import { MONTH_GROUPS, monthGroupOf, NO_TAGS_LINE, tabOf, usualCurrency, yearGroupsOf } from "@/lib/travel/trips-lists"
+import { MONTH_GROUPS, monthGroupOf, NO_TAGS_LINE, tabOf, tripCountryGroupsOf, usualCurrency, yearGroupsOf } from "@/lib/travel/trips-lists"
 import { TRIP_TABS, type TripTab, type TripsSearch } from "@/lib/travel/trips-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -71,13 +72,15 @@ const NO_MATCH: Record<TripTab, string> = {
  * in, in the dashboard's one header and table shape.
  *
  * - **Header:** Upcoming, Past, Archived and Bin as tabs with their counts;
- *   then search, Mass select and Filter (one tag) as buttons of their own,
+ *   then search, Mass select and Filter (one tag, and on Past how it folds)
+ *   as buttons of their own,
  *   never in a ⋮ (Tyler: "Search and mass select as well as bin is no longer
  *   goes into the dropdown"), and New trip, which opens the New trip window.
  * - **Table:** each trip's cover, name, destination and tags, its dates with
  *   the countdown, days, status and the average of its stars. Upcoming folds
  *   into This month, Next month, Later and No dates, and Past by year
- *   (Travel features 6, part 16). Pressing the trip
+ *   (Travel features 6, part 16) or by country, where a trip through two has a
+ *   row under each (Travel features 8, part 2). Pressing the trip
  *   already on the right opens its page.
  * - **Right:** the picked trip (`TripRecord`), with Copy, Archive and Delete
  *   at its foot, so the table has no actions column.
@@ -98,6 +101,8 @@ export function TripsTableSection({
   const tab: TripTab = search.show ?? "upcoming"
   const q = search.q ?? ""
   const tag = search.tag ?? ""
+  // Past alone folds by country; Places keeps its own Group in the same key (Travel features 8, part 2).
+  const byCountry = tab === "past" && search.group === "country"
   // A sort picked lives in the address, so a reload or coming back keeps it. With none there, each tab has its own
   // order: Past the latest trip first and the Bin the last one deleted (Travel polish 7, part 20).
   const naturalDirection = (column: Column) => (column === "rating" || column === "days" ? "desc" : "asc")
@@ -171,19 +176,20 @@ export function TripsTableSection({
       })
   }, [direction, found, sort, tab])
 
-  // Upcoming folds by month and Past by year; every other tab is one list.
-  const groups = tab === "upcoming"
-    ? MONTH_GROUPS.map((label) => ({ label, rows: rows.filter((trip) => monthGroupOf(trip) === label) })).filter(
-        (group) => group.rows.length > 0
-      )
-    : tab === "past"
-      ? yearGroupsOf(rows)
-      : [{ label: null, rows }]
-  const ids = groups.flatMap((group) => (group.label && folds.folded(group.label) ? [] : group.rows)).map((trip) => trip.id)
-  const openNext = useOpenNext(
-    groups.flatMap((group) => group.rows).map((trip) => trip.id),
-    ids
-  )
+  // Upcoming folds by month and Past by year or by country; every other tab is one list.
+  const groups: { key: string; label: string | null; rows: TripListRow[] }[] = byCountry
+    ? tripCountryGroupsOf(rows)
+    : tab === "upcoming"
+      ? MONTH_GROUPS.map((label) => ({ key: label, label, rows: rows.filter((trip) => monthGroupOf(trip) === label) })).filter(
+          (group) => group.rows.length > 0
+        )
+      : tab === "past"
+        ? yearGroupsOf(rows).map((group) => ({ key: group.label, ...group }))
+        : [{ key: "all", label: null, rows }]
+  // By country, a trip can have two rows, and is still one trip to tick, count and step past.
+  const idsOf = (held: typeof groups) => [...new Set(held.flatMap((group) => group.rows).map((trip) => trip.id))]
+  const ids = idsOf(groups.filter((group) => !folds.folded(group.key)))
+  const openNext = useOpenNext(idsOf(groups), ids)
   const openId = search.open
   const openTrip = trips.find((trip) => trip.id === openId) ?? null
 
@@ -379,7 +385,12 @@ export function TripsTableSection({
         }}
         massSelect={readOnly ? null : { on: massSelect, onToggle: () => toggleMassSelect() }}
         filter={
-          <FilterPopover count={tag ? 1 : 0} onClear={() => setListSearch({ tag: undefined })} save={null} contentClassName="w-60">
+          <FilterPopover
+            count={(tag ? 1 : 0) + (byCountry ? 1 : 0)}
+            onClear={() => setListSearch({ tag: undefined, ...(byCountry ? { group: undefined } : {}) })}
+            save={null}
+            contentClassName="w-60"
+          >
             {allTags.length === 0 && !tag ? (
               // A dropdown holding "Every tag" alone filters nothing, so the Tags block's own line shows (Travel polish 4, part 28).
               <p className="text-sm text-muted-foreground">{NO_TAGS_LINE}</p>
@@ -400,6 +411,22 @@ export function TripsTableSection({
                 </Select>
               </FilterRow>
             )}
+            {tab === "past" ? (
+              <FilterRow id="trips-group" label="Group">
+                <Select
+                  value={byCountry ? "country" : "year"}
+                  onValueChange={(value) => setListSearch({ group: value === "country" ? "country" : undefined })}
+                >
+                  <SelectTrigger id="trips-group" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="year">By year</SelectItem>
+                    <SelectItem value="country">By country</SelectItem>
+                  </SelectContent>
+                </Select>
+              </FilterRow>
+            ) : null}
           </FilterPopover>
         }
         primary={
@@ -455,16 +482,16 @@ export function TripsTableSection({
         }
       >
         {groups.map((group) => (
-          <React.Fragment key={group.label ?? "all"}>
+          <React.Fragment key={group.key}>
             {group.label ? (
               <CrmGroupRow
                 label={group.label}
                 count={group.rows.length}
-                folded={folds.folded(group.label)}
-                onToggle={() => folds.toggle(group.label!)}
+                folded={folds.folded(group.key)}
+                onToggle={() => folds.toggle(group.key)}
               />
             ) : null}
-            {group.label && folds.folded(group.label)
+            {group.label && folds.folded(group.key)
               ? null
               : group.rows.map((trip) => (
                   <CrmTableRow
@@ -489,6 +516,7 @@ export function TripsTableSection({
                         />
                       }
                     >
+                      {trip.country ? <CountryFlag code={trip.country} /> : null}
                       {trip.destination ? (
                         <span className="hidden min-w-0 truncate text-xs text-muted-foreground @lg:inline">{trip.destination}</span>
                       ) : null}
@@ -553,7 +581,7 @@ export function TripsTableSection({
       label: "Trip",
       showLabel: "Show the trip",
       content: openTrip ? (
-        <TripRecord key={openTrip.id} trip={openTrip} busy={busy} actions={actionsFor(openTrip)} />
+        <TripRecord key={openTrip.id} trip={openTrip} busy={busy} actions={actionsFor(openTrip)} readFor={allTags.join("\n")} />
       ) : (
         <EmptyRecord
           title="Trip"

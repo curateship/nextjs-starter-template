@@ -21,6 +21,12 @@ His picks of 23 Dec 2026, for Places (Travel features 7):
 - **Where a place ticked Been here shows:** "Saved and Been".
 - **Country and city in Filter's Group:** "Country, cities inside".
 
+His picks of 26 Dec 2026, for countries (Travel features 8):
+
+- **What the World map colours:** "Been and planned".
+- **Where the World map goes on Overview:** "Replace Map at the start".
+- **A trip through two countries, in Past by country:** "Under both".
+
 The rules of 12 Nov 2026 replaced the one of 6 Nov 2026 that the Trips table
 stays a table. The table is still there, as the middle of the Trips section.
 
@@ -36,6 +42,21 @@ stays a table. The table is still there, as the middle of the Trips section.
   - **Tags** lists every tag on the person's trips with how many trips carry
     it. Pressing one opens Trips narrowed to that tag; pressing it again lets
     it go. It took the place of the Trips table's tag dropdown.
+    - Right-clicking a tag, or its ⋮, has Rename and Delete. The ⋮ takes the
+      number's place while the tag is pointed at or reached by keyboard, and
+      always on a phone. Both change every
+      trip that has the tag, Archived and the Bin included, so a trip put back
+      later has the new name. Only your own trips change.
+    - Rename opens a small window, and Enter saves. A name another tag already
+      has asks first, such as "Join Beach with Seaside?", and a trip that had
+      both keeps one, spelled as the tag already there. Changing only the
+      capitals, "beach" to "Beach", doesn't ask.
+    - Delete asks first and deletes no trip.
+    - Neither can be undone, so each window says how many trips change. That
+      counts the Bin, which the number beside the tag leaves out: "3 trips (1
+      in the Bin)".
+    - A Trips table narrowed to the tag follows its new name, or shows every
+      trip again after Delete. With no signal a tag has neither.
 - **A new page** starts with Dashboards, then Tags.
 - **While the page is read,** or when it could not be, the Dashboards block is
   drawn on its own, since it is the only way between the sections.
@@ -61,7 +82,10 @@ shows once, and each person's layout is their own. A widget's ⋮ and an empty
 spot change it, and so does the left ⋮'s Widgets tab.
 
 - **The layout to start with:**
-  - Top row: Next trip, Map and Year.
+  - Top row: Next trip, World map and Year. The World map took Map's place on
+    26 Dec 2026, since it needs no Google key. Only someone who has never
+    changed their Overview gets the new start; a saved layout stays as it is,
+    and Map is still there to add.
   - Bottom row: Must do, Weather, Holidays and Best rated.
 - **Next trip:** the trip that's on today, with "Day 2 of 4" and Open today.
   When none is on, the soonest dated trip still to come, with its countdown
@@ -85,6 +109,34 @@ spot change it, and so does the left ⋮'s Widgets tab.
     error and Try again above them.
   - It needs `GOOGLE_MAPS_BROWSER_KEY` ([Outside services](outside-services.md)),
     and loads Google Maps only while the widget is on Overview.
+- **World map:** every country, with where you have been in the strong colour,
+  the countries on trips still to come in a lighter one, and the ones marked
+  Want to go in violet, since amber is a booked trip's dot (Tyler, 26 Dec
+  2026). It needs no Google key.
+  - **Been** is exactly what the Countries widget lists, so the two always show
+    the same number. **Planned** is the countries of every trip that hasn't
+    ended and isn't archived or in the Bin: its destination's, and any its
+    cards' addresses name. A country that is more than one of these shows as
+    Been first, then Planned, then Want to go. The rules are
+    `beenCountriesOf` and `mapStatesOf` in `src/lib/travel/trips-lists.ts`.
+  - Pointing at a country names it, such as "🇯🇵 Japan · Been". The key under the
+    map counts each colour.
+  - **Clicking a country marks it** Been or Want to go, for a country you went
+    to before Travel or mean to see. Clear takes the mark off. A country that is
+    Been because of your places says so, such as "Been, from 4 places", with
+    nothing to clear: untick the places to change it. The colour changes at
+    once, and goes back with the reason if it can't be saved.
+  - **Find a country** does the same from a list you type into, for the
+    keyboard, a phone, and countries a dot wide. Enter takes the first match.
+  - 72 places too small to draw, such as Singapore, are dots, bigger once
+    they have a colour. A Been country whose name Travel doesn't know, or an
+    island that isn't drawn, is counted as "1 not on the map".
+  - With no signal it only shows.
+  - The shapes are `src/lib/travel/world-shapes.json`, 28 KB to load and read
+    only while the widget shows. `scripts/world-shapes.mjs` made them from
+    Natural Earth's free map and says how to make them again. The marks are
+    `travel_country_marks`, one row per person and country
+    (`drizzle/0141_travel_country_marks.sql`).
 - **Year:** the year's months across the top and each dated trip as a bar
   across its days. A bar opens its trip, and the arrows step a year at a time.
   Pressing the year between the arrows goes back to the year it opened on.
@@ -110,8 +162,12 @@ spot change it, and so does the left ⋮'s Widgets tab.
   trip, the ones already past are left out and today's line ends with "Today".
   Once all are past it says "No more public holidays during Tokyo."
 - **Best rated:** places given stars on any trip, most stars first.
-- **Countries:** the countries and cities been to, from the places marked
-  Done and the saved places ticked Been here. The country is the last part of
+- **Countries:** the countries and cities been to, each with its flag, from the
+  places marked Done, the saved places ticked Been here and the countries marked
+  Been on the World map. One that is there only because you marked it says
+  "Marked by you". A Flight card's address never counts, since it is often
+  where you changed planes. A country written two ways, "USA" and "United
+  States", is one country. The country is the last part of
   the address and the city the part before it, with its postcode and state
   dropped, so "Tokyo 144-0041, Japan" is Japan and Tokyo, "75001 Paris, France"
   is France and Paris, and "Toronto, ON M5V 3L9, Canada" is Canada and Toronto.
@@ -153,6 +209,12 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
   - Past folds into years, newest first (Travel features 6, part 16). A trip
     over New Year sits under the year it started. Sorting a column sorts inside
     each year.
+  - Past can fold by country instead, from Filter's Group, A to Z with its flag
+    and "No country" last. A trip through two countries is under both, and still
+    counts as one trip in the tab's number, Mass select and Select all. Its
+    countries are its destination's and the ones its cards' addresses name;
+    Ideas and Flight cards are left out. The choice is in the address
+    (`?group=country`), so a reload keeps it.
   - **Each tab starts in its own order.** Upcoming and Archived start with the
     soonest trip, and Past with the one that started last. The Bin starts with
     the trip deleted last, so none of its headings has an arrow until one is
@@ -168,14 +230,25 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
     such as "No upcoming trips match. 1 in Past.", and a click on "1 in Past"
     opens Past with the search kept.
   - Mass select.
-  - Filter, with one tag. While no trip has a tag it shows the Tags block's
+  - Filter, with one tag, and on Past with Group (By year or By country). While
+    no trip has a tag it shows the Tags block's
     own line, "No tags yet. Trip settings in a trip's ⋮ gives it some.", and
     no dropdown.
   - New trip.
 - **The columns,** each sorting when its heading is pressed. The sort is kept
   in the address (`?order=days&direction=asc`), so a reload keeps it, and it
   carries over from tab to tab:
-  - Trip: the cover, name, destination and tags.
+  - Trip: the cover, name, destination with its country's flag, and tags.
+    - The country comes from the destination. One that ends in a country's name,
+      "Kyoto, Japan", is that country; otherwise Open-Meteo's place search is
+      asked ([Outside services](outside-services.md)). A destination it can't
+      place, such as "Paris and London", has no flag.
+    - It is kept on the trip (`destination_country`,
+      `drizzle/0140_travel_trip_country.sql`), and found again when the
+      destination changes. Trips from before 26 Dec 2026 get theirs the next
+      time the dashboard is opened with a signal.
+    - A flag shows as two letters, such as "JP", on a computer whose own letters
+      have no flags, which is Windows.
   - Dates, with a countdown under them ("in 12 days", "on now", "ended
     yesterday"). "No dates" sorts last whichever way. The column is never
     narrower than "19 to 23 Jan 2027".
@@ -551,6 +624,11 @@ signal" line above it ([Working without signal](working-without-signal.md)).
   - `trips-page-panel.tsx` and `trips-blocks.tsx`.
   - Kept in `travel_trips_pages`, one row per person, with the Overview
     layout and the hidden sections (`drizzle/0126_travel_trips_dashboard.sql`).
+- **Countries and flags:** `src/lib/travel/countries.ts` knows every country's
+  code, name and flag. A trip's own is found in
+  `src/server/travel/trip-destination.ts`.
+- **Tags:** `trip-tag-windows.tsx`, `src/server/travel/trip-tags.ts` and the
+  spelling rules in `src/lib/travel/tags.ts`.
 - **Trips:** `trips-table-section.tsx` and `trip-record.tsx`. Opening the next
   row, here and in Places, is `use-open-next.ts`.
 - **Places:** `places-section.tsx`, `new-place.tsx`, `places-map.tsx`,
@@ -561,7 +639,8 @@ signal" line above it ([Working without signal](working-without-signal.md)).
   - Tests: `features-7.test.tsx` and `trips-lists.test.ts`.
   - Saved places' bin is `travel_saved_places.deleted_at`
     (`drizzle/0126_travel_trips_dashboard.sql`).
-- **Overview:** `trips-overview.tsx` and `trips-map.tsx`.
+- **Overview:** `trips-overview.tsx`, `trips-map.tsx` and `world-map.tsx`, with
+  the marks in `src/server/travel/country-marks.ts`.
 - **The server:** `src/server/travel/trips-dashboard.ts`, through
   `src/lib/api/travel/trips-dashboard.ts`.
   - Saved places' New place, bin and Add to a trip are in

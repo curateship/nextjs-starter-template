@@ -4,6 +4,7 @@ import { MAX_COVER_IMAGES } from "@/lib/notes/page-cover"
 import {
   CURRENCIES,
   DAY_PARTS,
+  MAX_TAG_LENGTH,
   MAX_TRIP_DAYS,
   TIME_PATTERN,
   TRAVEL_MODES,
@@ -60,6 +61,8 @@ export const createTripSchema = z.object({
 })
 export type CreateTripInput = z.infer<typeof createTripSchema>
 
+export const tagSchema = z.string().trim().min(1).max(MAX_TAG_LENGTH, `A tag can be at most ${MAX_TAG_LENGTH} characters.`)
+
 export const updateTripSchema = z.object({
   tripId: id,
   name: name.optional(),
@@ -79,7 +82,7 @@ export const updateTripSchema = z.object({
   descriptionLocked: z.boolean().optional(),
   travelMode: z.enum(TRAVEL_MODES).optional(),
   tags: z
-    .array(z.string().trim().min(1).max(30, "A tag can be at most 30 characters."))
+    .array(tagSchema)
     .max(10, "A trip can have at most 10 tags.")
     .optional(),
 })

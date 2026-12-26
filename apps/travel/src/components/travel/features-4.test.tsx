@@ -371,6 +371,8 @@ describe("the Year tab (part 9)", () => {
     id: "t1",
     name: "Tokyo",
     destination: "Tokyo",
+    country: null,
+    countries: [],
     days: 5,
     startDate: "2099-03-01",
     currency: "JPY",

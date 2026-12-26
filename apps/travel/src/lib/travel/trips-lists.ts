@@ -1,6 +1,7 @@
 import type { SavedPlace } from "@/lib/api/travel/saved-places"
 import type { TripPlace } from "@/lib/api/travel/trips-dashboard"
 import type { TripListRow } from "@/lib/api/travel/trips"
+import { countryCodeOf, countryName, flagAndName, type CountryMark } from "@/lib/travel/countries"
 import { addDays, countdown, daysBetween, todayIn, tripHasEnded } from "@/lib/travel/dates"
 import { CURRENCIES, type Currency } from "@/lib/travel/rules"
 import { placeNameKey, samePlace } from "@/lib/travel/same-place"
@@ -74,6 +75,22 @@ export function yearGroupsOf<T extends Pick<TripListRow, "startDate">>(rows: rea
     byYear.set(year, [...(byYear.get(year) ?? []), row])
   }
   return [...byYear].sort(([a], [b]) => b.localeCompare(a)).map(([label, held]) => ({ label, rows: held }))
+}
+
+/**
+ * Past by country (Travel features 8, part 2): a fold per country, A to Z,
+ * and "No country" last. A trip through France and the UK has a row under each
+ * (Tyler, 26 Dec 2026: "Under both"). The rows keep the order they came in.
+ */
+export function tripCountryGroupsOf<T extends Pick<TripListRow, "countries">>(rows: readonly T[]): { key: string; label: string; rows: T[] }[] {
+  const codes = [...new Set(rows.flatMap((row) => row.countries))].sort((a, b) => countryName(a).localeCompare(countryName(b)))
+  const groups = codes.map((code) => ({
+    key: `country:${code}`,
+    label: flagAndName(code),
+    rows: rows.filter((row) => row.countries.includes(code)),
+  }))
+  const none = rows.filter((row) => row.countries.length === 0)
+  return none.length ? [...groups, { key: "country", label: "No country", rows: none }] : groups
 }
 
 /**
@@ -156,6 +173,20 @@ export function whereFromAddress(address: string | null | undefined): { country:
   // A postcode or a state on its own: the town is the part before, unless that is a street with its number.
   const before = parts[parts.length - 3]
   return { country, city: before && !/\d/.test(before) ? townOf(before) : null }
+}
+
+/** A country as an address names it: its code, or null for a name no country has, and its name to show. */
+export type Country = { code: string | null; name: string }
+
+/**
+ * The country and city of an address, "日本" and "Japan" being one country
+ * (Travel features 8, part 1). A name no country has keeps its spelling.
+ */
+export function countryAt(address: string | null | undefined): (Country & { city: string | null }) | null {
+  const where = whereFromAddress(address)
+  if (!where) return null
+  const code = countryCodeOf(where.country)
+  return { code, name: code ? countryName(code) : where.country, city: where.city }
 }
 
 /**
@@ -293,8 +324,80 @@ export function placeFacts(row: PlaceRow) {
   }
 }
 
+/** One country been to: the cities its places name, and how many places say it, which is none for one marked by hand. */
+export type BeenCountry = Country & { cities: string[]; places: number }
+
+/**
+ * The countries been to, one rule for the Countries widget and the World map
+ * so their numbers always agree (Travel features 8, part 3): each card marked
+ * Done, and each saved place ticked Been here, with trips in the bin left out,
+ * and then each country marked Been by hand (part 4). A Flight card doesn't
+ * count, so a change of planes in Frankfurt isn't a visit to Germany.
+ * `unknown` is how many have no address that names a country.
+ */
+export function beenCountriesOf(
+  places: readonly TripPlace[],
+  saved: readonly SavedPlace[],
+  trips: readonly TripListRow[],
+  marks: readonly CountryMark[]
+): { countries: BeenCountry[]; unknown: number } {
+  const kept = new Set(trips.filter((trip) => tabOf(trip) !== "bin").map((trip) => trip.id))
+  const cards = places.filter((place) => place.done && !place.flight && kept.has(place.tripId))
+  const addresses = [
+    ...cards.map((card) => card.place?.address),
+    // One also visited on a trip adds only an address, so it is never a second place with none.
+    ...saved
+      .filter((place) => place.been && (whereFromAddress(place.place?.address) || !cards.some((card) => wasAt(card, place))))
+      .map((place) => place.place?.address),
+  ]
+  const countries = new Map<string, Country & { cities: Set<string>; places: number }>()
+  let unknown = 0
+  for (const address of addresses) {
+    const where = countryAt(address)
+    if (!where) {
+      unknown += 1
+      continue
+    }
+    const held = countries.get(where.name) ?? { code: where.code, name: where.name, cities: new Set<string>(), places: 0 }
+    if (where.city) held.cities.add(where.city)
+    held.places += 1
+    countries.set(where.name, held)
+  }
+  for (const { country: code, mark } of marks) {
+    const name = countryName(code)
+    if (mark === "been" && !countries.has(name)) countries.set(name, { code, name, cities: new Set(), places: 0 })
+  }
+  return {
+    countries: [...countries.values()]
+      .map((country) => ({ ...country, cities: [...country.cities].sort() }))
+      .sort((a, b) => b.cities.length - a.cities.length || a.name.localeCompare(b.name)),
+    unknown,
+  }
+}
+
+/** What a country is on the World map, the strongest first: a country been to stays that while a trip back is planned. */
+export const MAP_STATES = ["been", "planned", "want"] as const
+export type MapState = (typeof MAP_STATES)[number]
+
+/**
+ * The World map's countries (Travel features 8, parts 3 and 4; Tyler, 26 Dec
+ * 2026: "Been and planned"). Planned is every country on a trip in the
+ * Upcoming tab, dated or not.
+ */
+export function mapStatesOf(
+  been: readonly BeenCountry[],
+  trips: readonly TripListRow[],
+  marks: readonly CountryMark[]
+): Map<string, MapState> {
+  const states = new Map<string, MapState>()
+  for (const { country, mark } of marks) if (mark === "want") states.set(country, "want")
+  for (const trip of trips) if (tabOf(trip) === "upcoming") for (const code of trip.countries) states.set(code, "planned")
+  for (const { code } of been) if (code) states.set(code, "been")
+  return states
+}
+
 /** One country's fold and the city folds inside it. A place with no country has no city either, so its fold holds one unnamed city. */
-export type CountryGroup = { country: string | null; cities: { city: string | null; rows: PlaceRow[] }[] }
+export type CountryGroup = { country: Country | null; cities: { city: string | null; rows: PlaceRow[] }[] }
 
 /**
  * Places' By country (Travel features 7, part 5; Tyler, 23 Dec 2026:
@@ -303,21 +406,23 @@ export type CountryGroup = { country: string | null; cities: { city: string | nu
  * Countries widget does, so the two always agree. The rows keep their order.
  */
 export function countryGroupsOf(rows: readonly PlaceRow[]): CountryGroup[] {
-  const countries = new Map<string | null, Map<string | null, PlaceRow[]>>()
+  const countries = new Map<string, { country: Country | null; cities: Map<string | null, PlaceRow[]> }>()
   for (const row of rows) {
-    const where = whereFromAddress(placeFacts(row).place?.address)
-    const country = where?.country ?? null
+    const where = countryAt(placeFacts(row).place?.address)
+    // By its shown name, which one country's every spelling shares.
+    const key = where?.name ?? ""
+    const held = countries.get(key) ?? { country: where && { code: where.code, name: where.name }, cities: new Map<string | null, PlaceRow[]>() }
     const city = where?.city ?? null
-    const cities = countries.get(country) ?? new Map<string | null, PlaceRow[]>()
-    cities.set(city, [...(cities.get(city) ?? []), row])
-    countries.set(country, cities)
+    held.cities.set(city, [...(held.cities.get(city) ?? []), row])
+    countries.set(key, held)
   }
-  const byName = ([a]: [string | null, unknown], [b]: [string | null, unknown]) =>
-    a === null ? 1 : b === null ? -1 : a.localeCompare(b)
-  return [...countries].sort(byName).map(([country, cities]) => ({
-    country,
-    cities: [...cities].sort(byName).map(([city, held]) => ({ city, rows: held })),
-  }))
+  const byName = (a: string | null, b: string | null) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b))
+  return [...countries.values()]
+    .sort((a, b) => byName(a.country?.name ?? null, b.country?.name ?? null))
+    .map(({ country, cities }) => ({
+      country,
+      cities: [...cities].sort(([a], [b]) => byName(a, b)).map(([city, held]) => ({ city, rows: held })),
+    }))
 }
 
 /**

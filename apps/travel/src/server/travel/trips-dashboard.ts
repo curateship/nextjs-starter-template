@@ -10,7 +10,7 @@ import type { TripsSection } from "@/lib/travel/trips-search"
 import { DEFAULT_TRIPS_WIDGETS, TRIPS_WIDGET_IDS } from "@/lib/travel/trips-widgets"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
-import { travelActivities, travelSavedPlaces, travelTrips, travelTripsPages } from "@/server/travel/schema"
+import { travelActivities, travelActivityTypes, travelSavedPlaces, travelTrips, travelTripsPages } from "@/server/travel/schema"
 
 /**
  * The Trips dashboard's own records (Tyler, 12 Nov 2026: "one cohesive 3
@@ -221,6 +221,8 @@ export type TripPlace = {
   /** The trip's first day, for "last time you went"; null for a trip with no dates. */
   tripStart: string | null
   day: number | null
+  /** A card of the built-in Flight type, whatever it is renamed to: it is no visit to the country it names. */
+  flight: boolean
 }
 
 const TRIP_PLACES_MAX = 2000
@@ -243,9 +245,11 @@ export async function listTripPlaces(userId: string, database: Pick<CustomShellD
       tripName: travelTrips.name,
       tripStart: travelTrips.startDate,
       day: travelActivities.day,
+      flight: sql<boolean>`${travelActivityTypes.builtin} is not distinct from 'flight'`,
     })
     .from(travelActivities)
     .innerJoin(travelTrips, eq(travelTrips.id, travelActivities.tripId))
+    .leftJoin(travelActivityTypes, eq(travelActivityTypes.id, travelActivities.typeId))
     .where(
       and(
         eq(travelTrips.ownerUserId, userId),

@@ -66,6 +66,7 @@ export type TripsSearch = {
   tag?: string
   /** One activity type's id: Places shows only places of that type. */
   type?: string
+  /** Places' folds. The Trips table reads "country" alone, on Past (Travel features 8, part 2). */
   group?: PlaceGroup
   sort?: PlaceSort
   /** The Trips table's column sorted by, and which way; the tab's own order when absent. */

@@ -12,6 +12,7 @@ import { NewTripDialog } from "@/components/travel/new-trip-dialog"
 import { TripsMap } from "@/components/travel/trips-map"
 import { TripsYearView } from "@/components/travel/trips-year-view"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
+import { WorldMap } from "@/components/travel/world-map"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -24,13 +25,16 @@ import {
   type TripPlace,
   type TripsOverview as OverviewFigures,
 } from "@/lib/api/travel/trips-dashboard"
+import { loadCountryMarks, markCountry } from "@/lib/api/travel/country-marks"
 import { loadSavedPlaces, type SavedPlace } from "@/lib/api/travel/saved-places"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { useLoad } from "@/lib/hooks/use-load"
 import { countdown, dateOfDay, formatDayDate, formatTripDates, todayIn, todaysDay } from "@/lib/travel/dates"
+import { flagAndName, type CountryMark } from "@/lib/travel/countries"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { formatMoney } from "@/lib/travel/rules"
-import { dayOfTripLine, nextTripOf, tabOf, undatedTripOf, usualCurrency, wasAt, whereFromAddress } from "@/lib/travel/trips-lists"
+import { showErrorToast } from "@/lib/toast/error-toast"
+import { beenCountriesOf, dayOfTripLine, mapStatesOf, nextTripOf, tabOf, undatedTripOf, usualCurrency } from "@/lib/travel/trips-lists"
 import { findTripsWidget, TRIPS_WIDGET_OFFER, type TripsWidgetId } from "@/lib/travel/trips-widgets"
 
 /** The most rows a list widget shows; the rest are a scroll away in their section. */
@@ -55,7 +59,7 @@ export function TripsOverview({
   const wants = (...ids: TripsWidgetId[]) => ids.some((id) => shown.has(id))
   // Read only when a widget that needs them is on Overview.
   const needsFigures = wants("must-do", "ideas", "money", "next-money")
-  const needsPlaces = wants("best-rated", "countries")
+  const needsPlaces = wants("best-rated", "countries", "world-map")
   const figures = useLoad(
     () => (needsFigures ? loadTripsOverviewFigures() : Promise.resolve(null)),
     getTravelErrorMessage,
@@ -65,11 +69,28 @@ export function TripsOverview({
     keys: [needsPlaces],
     remember: "trips-trip-places",
   })
-  const needsSaved = wants("countries")
+  // The World map and Countries count the same countries from the same three reads.
+  const needsSaved = wants("countries", "world-map")
   const saved = useLoad(() => (needsSaved ? loadSavedPlaces() : Promise.resolve(null)), getTravelErrorMessage, {
     keys: [needsSaved],
     remember: "trips-saved-places",
   })
+  const marks = useLoad(() => (needsSaved ? loadCountryMarks() : Promise.resolve(null)), getTravelErrorMessage, {
+    keys: [needsSaved],
+    remember: "trips-country-marks",
+  })
+  const readOnly = useTravelOffline()
+  // The colour changes at once, and goes back with the reason if it can't be saved.
+  const markOne = (country: string, mark: CountryMark["mark"] | null) => {
+    const put = (next: CountryMark["mark"] | null | undefined) =>
+      marks.setData((current) => [...(current ?? []).filter((each) => each.country !== country), ...(next ? [{ country, mark: next }] : [])])
+    const was = marks.data?.find((each) => each.country === country)?.mark
+    put(mark)
+    markCountry(country, mark).catch((error: unknown) => {
+      put(was)
+      showErrorToast(getTravelErrorMessage(error))
+    })
+  }
   const nextTrip = React.useMemo(() => nextTripOf(trips), [trips])
   // With no dated trip to come, the widgets about the next trip name one that only needs its dates
   // (Travel polish 7, part 12). It is for their words alone: nothing is read for it.
@@ -89,6 +110,10 @@ export function TripsOverview({
         return <NextTripWidget trip={nextTrip} undated={undated} trips={trips} />
       case "map":
         return <TripsMap />
+      case "world-map":
+        return (
+          <WorldMapWidget places={places} saved={saved} marks={marks} trips={trips} onMark={readOnly ? null : markOne} />
+        )
       case "year":
         return <YearWidget trips={trips} />
       case "must-do":
@@ -117,7 +142,7 @@ export function TripsOverview({
       case "best-rated":
         return <BestRatedWidget read={places} />
       case "countries":
-        return <CountriesWidget places={places} saved={saved} trips={trips} />
+        return <CountriesWidget places={places} saved={saved} marks={marks} trips={trips} />
       case "money":
         return <MoneyThisYearWidget read={figures} trips={trips} />
       case "next-money":
@@ -436,69 +461,62 @@ function BestRatedWidget({ read }: { read: Read<TripPlace[]> }) {
   )
 }
 
-/**
- * The countries and cities been to, from the places marked Done and the saved
- * places ticked Been here (Travel features 7, part 4). A place with no
- * address that says its country isn't counted, and the widget says how many
- * those are rather than guessing.
- */
-function CountriesWidget({
-  places,
-  saved,
-  trips,
-}: {
-  places: Read<TripPlace[]>
-  saved: Read<SavedPlace[]>
-  trips: readonly TripListRow[]
-}) {
-  // Drawn once both are read, so the count never grows as the second one lands.
-  const read: Read<{ places: TripPlace[]; saved: SavedPlace[] }> = {
-    data: places.data && saved.data ? { places: places.data, saved: saved.data } : null,
-    error: places.error ?? saved.error,
+/** What the World map and Countries both read, whole once all three have come, so a count never grows as the last lands. */
+type BeenReads = { places: Read<TripPlace[]>; saved: Read<SavedPlace[]>; marks: Read<CountryMark[]> }
+
+function beenRead({ places, saved, marks }: BeenReads): Read<{ places: TripPlace[]; saved: SavedPlace[]; marks: CountryMark[] }> {
+  return {
+    data: places.data && saved.data && marks.data ? { places: places.data, saved: saved.data, marks: marks.data } : null,
+    error: places.error ?? saved.error ?? marks.error,
     retry: () => {
       places.retry()
       saved.retry()
+      marks.retry()
     },
   }
+}
+
+/** The World map (Travel features 8, part 3), its Been counted by the Countries widget's own rule. */
+function WorldMapWidget({
+  trips,
+  onMark,
+  ...reads
+}: BeenReads & { trips: readonly TripListRow[]; onMark: ((country: string, mark: CountryMark["mark"] | null) => void) | null }) {
   return (
-    <Loaded read={read}>
-      {({ places, saved }) => {
-        const kept = new Set(trips.filter((trip) => tabOf(trip) !== "bin").map((trip) => trip.id))
-        const cards = places.filter((place) => place.done && kept.has(place.tripId))
-        const done = [
-          ...cards.map((card) => card.place?.address),
-          // One also visited on a trip adds only an address, so it is never a second place with none.
-          ...saved
-            .filter((place) => place.been && (whereFromAddress(place.place?.address) || !cards.some((card) => wasAt(card, place))))
-            .map((place) => place.place?.address),
-        ]
-        const countries = new Map<string, Set<string>>()
-        let unknown = 0
-        for (const address of done) {
-          const where = whereFromAddress(address)
-          if (!where) {
-            unknown += 1
-            continue
-          }
-          const cities = countries.get(where.country) ?? new Set<string>()
-          if (where.city) cities.add(where.city)
-          countries.set(where.country, cities)
-        }
-        if (countries.size === 0) return <Quiet>Mark places Done on a trip, or tick Been here on a saved place, to count where you've been.</Quiet>
-        const cityCount = [...countries.values()].reduce((sum, cities) => sum + cities.size, 0)
+    <Loaded read={beenRead(reads)}>
+      {({ places, saved, marks }) => {
+        const been = beenCountriesOf(places, saved, trips, marks).countries
+        return <WorldMap been={been} states={mapStatesOf(been, trips, marks)} marks={marks} onMark={onMark} />
+      }}
+    </Loaded>
+  )
+}
+
+/**
+ * The countries and cities been to, from the places marked Done, the saved
+ * places ticked Been here (Travel features 7, part 4) and the countries marked
+ * Been on the World map (Travel features 8, part 4). A place with no address
+ * that says its country isn't counted, and the widget says how many those are
+ * rather than guessing.
+ */
+function CountriesWidget({ trips, ...reads }: BeenReads & { trips: readonly TripListRow[] }) {
+  return (
+    <Loaded read={beenRead(reads)}>
+      {({ places, saved, marks }) => {
+        const { countries, unknown } = beenCountriesOf(places, saved, trips, marks)
+        if (countries.length === 0) return <Quiet>Mark places Done on a trip, or tick Been here on a saved place, to count where you've been.</Quiet>
+        const cityCount = countries.reduce((sum, country) => sum + country.cities.length, 0)
         return (
           <Scroll>
             <p className="px-1.5 pb-1.5 text-sm">
-              {countries.size} {countries.size === 1 ? "country" : "countries"}, {cityCount} {cityCount === 1 ? "city" : "cities"}
+              {countries.length} {countries.length === 1 ? "country" : "countries"}, {cityCount} {cityCount === 1 ? "city" : "cities"}
             </p>
-            {[...countries.entries()]
-              .sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]))
-              .map(([country, cities]) => (
-                <div key={country} className="grid gap-0.5 px-1.5 py-1.5">
-                  <span className="truncate text-sm">{country}</span>
-                  <span className="text-xs text-muted-foreground">{[...cities].sort().join(", ") || "No city named"}</span>
-                </div>
-              ))}
+            {countries.map(({ code, name, cities, places }) => (
+              <div key={name} className="grid gap-0.5 px-1.5 py-1.5">
+                <span className="truncate text-sm">{code ? flagAndName(code) : name}</span>
+                <span className="text-xs text-muted-foreground">{cities.join(", ") || (places ? "No city named" : "Marked by you")}</span>
+              </div>
+            ))}
             {unknown ? (
               <p className="px-1.5 pt-1.5 text-xs text-muted-foreground">
                 {unknown} {unknown === 1 ? "place has" : "places have"} no address to read a country from.

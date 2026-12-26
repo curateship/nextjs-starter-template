@@ -101,6 +101,17 @@ describe("the picked trip's cards", () => {
     expect(titles()).toHaveLength(4)
   })
 
+  it("reads the trip again once a tag is renamed, so Trip settings can't put the old one back (Travel features 8, part 9)", async () => {
+    vi.mocked(loadTrip).mockResolvedValue(page)
+    const drawFor = (readFor: string) =>
+      act(async () => root.render(<TooltipProvider><TripRecord trip={row()} actions={[]} busy={false} readFor={readFor} /></TooltipProvider>))
+    await drawFor("Beach\nFood")
+    await drawFor("Beach\nFood")
+    expect(loadTrip).toHaveBeenCalledTimes(1)
+    await drawFor("Food\nSand")
+    expect(loadTrip).toHaveBeenCalledTimes(2)
+  })
+
   it("shows a trip in the Bin as Details alone, with no Open trip", async () => {
     await draw(row({ deletedAt: "2099-01-01T00:00:00.000Z" }))
     expect(titles()).toEqual(["Details"])

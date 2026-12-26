@@ -48,10 +48,22 @@ calendar next checks the link.
 - **One event per activity on a day with a start time.** Ideas, activities
   with no time, binned activities and anything past the trip's last day are
   left out.
-- **The time is local to the trip.** A trip with a time zone sends its times
-  in that zone. A 9:30 breakfast in Tokyo is 9:30 for a phone in Tokyo, and
-  shows as 00:30 on a phone still set to London time. A trip with no time zone
-  sends times with no zone, and the phone reads them as its own local time.
+- **The time is local to where the card is** (Travel features 8, part 5). A 9:30
+  breakfast in Tokyo is 9:30 for a phone in Tokyo, and shows as 00:30 on a phone
+  still set to London time. On a trip from Paris to London, a 10:00 breakfast in
+  London is 10:00 in London. Until 26 Dec 2026 every card used the trip's own
+  time zone, so that one showed at 9:00.
+  - A card's time zone is the first of these there is: its own place's, the last
+    card before it that day with a place on the map, where you slept the night
+    before, then the trip's own. So a flight with no address leaves on the clock
+    of the place you woke up in.
+  - **A time zone picked by hand in Trip settings covers the whole trip,** and
+    every card uses it.
+  - A place whose clock reads the same as the trip's that day, as Brussels does
+    on a trip to Paris, keeps the trip's time zone.
+  - With none of them, the time is sent with no zone, and the phone reads it as
+    its own local time.
+  - Today, the countdown and Past still go by the trip's own time zone.
 - **An event lasts the activity's length**, or an hour when none is set.
 - **The event's title is the activity's name.** Its location is the place's
   name and address.
@@ -67,5 +79,6 @@ calendar next checks the link.
   their own schedules, and Google can take several hours, so this is a
   request, not a promise.
 
-The code is `src/server/travel/calendar.ts`, served by
+The code is `src/server/travel/calendar.ts`, with the time zones in
+`card-time-zones.ts` beside it, served by
 `src/routes/api/travel/calendar/$token.ts`.

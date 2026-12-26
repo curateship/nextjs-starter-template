@@ -62,11 +62,14 @@ export function TripRecord({
   trip,
   actions,
   busy,
+  readFor = "",
 }: {
   trip: TripListRow
   /** The table's own: Open trip, Copy, Archive and Delete, or Put back and Delete for good. */
   actions: RowMenuItem[]
   busy: boolean
+  /** Every tag in use. The trip is read again when they change, or its Trip settings would offer a tag just renamed. */
+  readFor?: string
 }) {
   const router = useRouter()
   const navigate = useNavigate()
@@ -75,7 +78,7 @@ export function TripRecord({
   // A trip opened before starts from its last read and reads again behind it (Travel polish 7, part 19). One in
   // the Bin starts from nothing, or its cards would show there for a moment.
   const read = useLoad(() => (binned ? Promise.resolve(null) : loadTrip(trip.id)), getTravelErrorMessage, {
-    keys: [trip.id, binned],
+    keys: [trip.id, binned, readFor],
     remember: binned ? undefined : `trip-record:${trip.id}`,
   })
   const page = binned ? null : read.data

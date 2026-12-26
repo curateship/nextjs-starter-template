@@ -7,8 +7,8 @@ import { now, uuid } from "@/server/auth/security"
 import { copyActivityPhotos } from "@/server/travel/activity-photos"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireActivity, requireTrip, type ActivityRow, type TripRow } from "@/server/travel/access"
-import { travelActivities, travelTrips } from "@/server/travel/schema"
-import { dayAfterMove, dayInfoAfterMove, readDayInfo } from "@/lib/travel/trip-days"
+import { travelActivities, travelActivityTypes, travelTrips } from "@/server/travel/schema"
+import { dayAfterMove, dayInfoAfterMove, dayInfoAfterSwap, placeSwap, readDayInfo } from "@/lib/travel/trip-days"
 import { MAX_ACTIVITIES, writePositions } from "@/server/travel/trips"
 
 type Tx = Parameters<Parameters<CustomShellDb["transaction"]>[0]>[0]
@@ -155,6 +155,54 @@ export async function moveDay(
     await renumberDays(trip, (day) => dayAfterMove(day, from, to), tx)
     const dayInfo = dayInfoAfterMove(readDayInfo(trip), from, to)
     await tx.update(travelTrips).set({ dayInfo, updatedAt: now() }).where(eq(travelTrips.id, trip.id))
+  })
+}
+
+/**
+ * Swaps two days (Travel features 8, part 7): their cards and descriptions
+ * trade, except the cards `placeSwap` keeps on their day, and no other day
+ * changes. Cards in the bin trade by the same rule, so one put back later
+ * finds its own day.
+ */
+export async function swapDays(
+  userId: string,
+  input: { tripId: string; from: number; to: number },
+  database: CustomShellDb = db
+) {
+  const trip = await requireTrip(userId, input.tripId, database)
+  const { from, to } = input
+  if (from < 1 || from > trip.days || to < 1 || to > trip.days) throw new Error(TRAVEL_ERRORS.dayOutOfRange)
+  if (from === to) return
+  await database.transaction(async (tx) => {
+    const at = now()
+    const cards = await tx
+      .select({
+        id: travelActivities.id,
+        day: travelActivities.day,
+        position: travelActivities.position,
+        startTime: travelActivities.startTime,
+        durationMinutes: travelActivities.durationMinutes,
+        dayPart: travelActivities.dayPart,
+        nights: travelActivities.nights,
+        deletedAt: travelActivities.deletedAt,
+        builtin: travelActivityTypes.builtin,
+      })
+      .from(travelActivities)
+      .leftJoin(travelActivityTypes, eq(travelActivityTypes.id, travelActivities.typeId))
+      .where(and(eq(travelActivities.tripId, trip.id), inArray(travelActivities.day, [from, to])))
+    const dayOf = new Map(cards.map((card) => [card.id, card.day]))
+    // The bin's cards are placed apart, so they never leave a gap in a day's numbers.
+    for (const each of [cards.filter((card) => !card.deletedAt), cards.filter((card) => card.deletedAt)]) {
+      for (const [id, { day, position }] of placeSwap(each, from, to)) {
+        const moved = dayOf.get(id) !== day
+        await tx
+          .update(travelActivities)
+          .set({ day, position, ...(moved ? { updatedAt: at } : {}) })
+          .where(eq(travelActivities.id, id))
+      }
+    }
+    const dayInfo = dayInfoAfterSwap(readDayInfo(trip), from, to)
+    await tx.update(travelTrips).set({ dayInfo, updatedAt: at }).where(eq(travelTrips.id, trip.id))
   })
 }
 

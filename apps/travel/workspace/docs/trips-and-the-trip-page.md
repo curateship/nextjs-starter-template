@@ -55,7 +55,10 @@ Tyler, 6 Nov 2026: "New trip + destination change".
 - **The list in Trip settings → Time zone** shows the time now in each zone on
   the right, such as "9:05 PM", and this computer's time beside "Where I am".
   The times are worked out once, as the list opens.
-- **A time zone picked in Trip settings → Time zone is never changed.**
+- **A time zone picked in Trip settings → Time zone is never changed,** and it
+  covers the whole trip: the phone calendar uses it for every card. While it is
+  the one Travel filled in, each card uses the time zone of where it is
+  ([The phone calendar](phone-calendar.md)).
   `travel_trips.time_zone_guessed` remembers which kind it is
   (`drizzle/0105_travel_time_zone_guessed.sql`). The sample trip's Asia/Tokyo
   counts as filled in.
@@ -63,7 +66,8 @@ Tyler, 6 Nov 2026: "New trip + destination change".
   first answer. A destination it can't place leaves the time zone as it was.
 - The time zone decides Today on the board, the phone calendar's times and
   which hour the rain at a card's hour reads from.
-- The code is `guessTripTimeZone` in `src/server/travel/trip-time-zone.ts`,
+- The code is `readTripDestination` in `src/server/travel/trip-destination.ts`,
+  which finds the destination's country for its flag in the same search. It is
   called by the New trip and Trip settings endpoints in
   `src/lib/api/travel/trips.ts`.
 

@@ -12,6 +12,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core"
 
+import type { CountryMark } from "@/lib/travel/countries"
 import type {
   DayInfo,
   DayPart,
@@ -44,6 +45,9 @@ export const travelTrips = pgTable("travel_trips", {
     .references(userRef, { onDelete: "cascade" }),
   name: text("name").notNull(),
   destination: text("destination"),
+  /** The destination's country as two letters, and the destination it was looked up for (`drizzle/0140_travel_trip_country.sql`). */
+  destinationCountry: varchar("destination_country", { length: 2 }),
+  destinationCountryFor: text("destination_country_for"),
   days: smallint("days").notNull(),
   startDate: date("start_date", { mode: "string" }),
   currency: varchar("currency", { length: 3 }).notNull(),
@@ -196,6 +200,20 @@ export const travelTripsPages = pgTable("travel_trips_pages", {
   sections: jsonb("sections").$type<{ hidden?: unknown; order?: unknown }>().notNull(),
   updatedAt: updatedAt(),
 })
+
+/** Countries marked by hand on the World map, one row per person and country (`drizzle/0141_travel_country_marks.sql`). */
+export const travelCountryMarks = pgTable(
+  "travel_country_marks",
+  {
+    ownerUserId: varchar("owner_user_id", { length: 36 })
+      .notNull()
+      .references(userRef, { onDelete: "cascade" }),
+    country: varchar("country", { length: 2 }).notNull(),
+    mark: varchar("mark", { length: 8 }).$type<CountryMark["mark"]>().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.ownerUserId, table.country] })]
+)
 
 export const travelRouteTimes = pgTable(
   "travel_route_times",

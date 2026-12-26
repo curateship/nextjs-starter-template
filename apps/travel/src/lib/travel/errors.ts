@@ -54,6 +54,8 @@ export const TRAVEL_ERRORS = {
   pictureNeedsCredit: "An Unsplash photo needs its photographer's credit. Pick it again from the search.",
   pictureNotYours: "That picture isn't in your media library. Upload it again.",
   unknownTimeZone: "The server doesn't know that time zone. Pick a nearby city in the same zone.",
+  tagNotFound: "No trip has that tag any more.",
+  unknownCountry: "Travel doesn't know that country. Pick one from the list.",
   tooManySearches: "That's a lot of searches in a short while. Wait a few minutes, then try again.",
   noteNotFound: "That note no longer exists.",
   tooManyNotes: "A trip can hold at most 200 notes. Delete one to write another.",

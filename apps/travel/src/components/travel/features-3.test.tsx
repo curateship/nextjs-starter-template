@@ -327,6 +327,7 @@ describe("the board (Travel features 3, parts 8 and 10)", () => {
               folded={false}
               count={0}
               onFold={() => {}}
+              onMoveDay={() => {}} onSwapDay={() => {}} rainOn={() => null}
               onCopyDay={() => {}} dayDone={false} onMarkDone={() => {}}
               onBestOrder={() => {}}
               onFillDay={() => {}}

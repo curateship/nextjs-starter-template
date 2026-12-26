@@ -38,6 +38,7 @@ import type { Activity } from "@/lib/api/travel/trips"
 import { boardColumns, columnKey, draggedCards, formatWhen, placeCards } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
 import { landingColumn, scrollBoxTo, type DayJump } from "@/lib/travel/landing"
+import { daysShowing } from "@/lib/travel/trip-days"
 import { listFoldsKey } from "@/lib/travel/panel-keys"
 import { formatMoney } from "@/lib/travel/rules"
 import type { ListOrder } from "@/lib/travel/trip-search"
@@ -92,12 +93,15 @@ export function TripListView({
   onToggleSelected,
   onSelectMany,
   onMassSelect,
+  hideEmpty = false,
   jump,
   sort,
   direction,
   onSort,
 }: {
   activities: Activity[]
+  /** Filter's Empty days is on Hide (Travel features 8, part 8). */
+  hideEmpty?: boolean
   jump: DayJump
   /** The column sorted by, and which way. The trip page's address holds them (Travel polish 7, part 4). */
   sort: Column
@@ -154,14 +158,14 @@ export function TripListView({
             }
             return ((a.costCents ?? -1) - (b.costCents ?? -1)) * sign || a.title.localeCompare(b.title)
           })
-    const days = Array.from({ length: trip.days }, (_, index) => index + 1).map((day) => ({
+    const days = daysShowing(trip.days, activities, { hideEmpty, today }).map((day) => ({
       key: columnKey(day),
       day,
       label: dayLabel(day, trip.startDate, today),
       ...rowsOf(columnKey(day)),
     }))
     return [...days, { key: columnKey(null), day: null, label: "Ideas", ...rowsOf(columnKey(null)) }]
-  }, [activities, all, direction, sort, today, trip.days, trip.startDate, typesById])
+  }, [activities, all, direction, hideEmpty, sort, today, trip.days, trip.startDate, typesById])
 
   // The List opens on the open activity's day, or today's, read once so a click or a drag never moves it
   // (Travel polish 5, part 22). A frame later, once the folded days are read, so the rows above are their real height.

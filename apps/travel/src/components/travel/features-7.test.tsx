@@ -21,6 +21,7 @@ import type { TripsSearch } from "@/lib/travel/trips-search"
 
 /** Travel features 7 (Tyler's picks of 23 Dec 2026): the Places section and Overview, with the server answered here. */
 
+vi.mock("@/lib/api/travel/country-marks", () => ({ loadCountryMarks: vi.fn(async () => []), markCountry: vi.fn() }))
 vi.mock("@/lib/api/travel/maps-link", () => ({ fillSavedPlace: vi.fn(), makeSavedPlaceFromLink: vi.fn() }))
 vi.mock("@/lib/api/travel/saved-places", () => ({
   addGoAgain: vi.fn(),
@@ -604,17 +605,17 @@ describe("By country (part 5)", () => {
   it("folds by country with the cities inside, and each stays shut after a reload", async () => {
     saved = some()
     await draw({ group: "country", sort: "name" })
-    expect(list()).toEqual(["France1", "Paris1", "Louvre", "Japan3", "Kyoto1", "Tofu", "Tokyo2", "Curry", "Ramen", "No country1", "Mine"])
+    expect(list()).toEqual(["🇫🇷 France1", "Paris1", "Louvre", "🇯🇵 Japan3", "Kyoto1", "Tofu", "Tokyo2", "Curry", "Ramen", "No country1", "Mine"])
     await click("Fold Tokyo")
-    await click("Fold France")
-    const shut = ["France1", "Japan3", "Kyoto1", "Tofu", "Tokyo2", "No country1", "Mine"]
+    await click("Fold 🇫🇷 France")
+    const shut = ["🇫🇷 France1", "🇯🇵 Japan3", "Kyoto1", "Tofu", "Tokyo2", "No country1", "Mine"]
     expect(list()).toEqual(shut)
     act(() => root.render(null))
     await draw({ group: "country", sort: "name" })
     expect(list()).toEqual(shut)
-    await click("Fold Japan")
-    expect(list()).toEqual(["France1", "Japan3", "No country1", "Mine"])
-    await click("Open Japan")
+    await click("Fold 🇯🇵 Japan")
+    expect(list()).toEqual(["🇫🇷 France1", "🇯🇵 Japan3", "No country1", "Mine"])
+    await click("Open 🇯🇵 Japan")
     expect(list()).toEqual(shut)
   })
 

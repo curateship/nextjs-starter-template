@@ -166,7 +166,8 @@ The lines, in order:
   is loaded once per trip page and shared by both panels (`useTripWeather`,
   `src/components/travel/day-weather.tsx`; the words are `weatherRow` in
   `src/lib/travel/weather.ts`).
-- **Holiday,** when the day is a public holiday there, read only.
+- **Holiday,** when the day is a public holiday in the country you are in that
+  day, read only ([Outside services](outside-services.md)).
 - **Place:** the place's name, underlined. It opens a Google Maps link first (see below), then a search for the
   address. With Google on, picking a suggestion
   saves the place and fills its opening hours, website and phone. A spinner turns

@@ -131,6 +131,7 @@ vi.mock("@/lib/api/travel/saved-places", () => ({
   saveAsPlace: vi.fn(async () => ({ id: "saved" })),
   saveManyAsPlaces: vi.fn(async () => undefined),
 }))
+vi.mock("@/lib/api/travel/country-marks", () => ({ loadCountryMarks: vi.fn(async () => []), markCountry: vi.fn() }))
 vi.mock("@/lib/api/travel/services", () => ({
   fillSavedPhoto: vi.fn(async () => ({ photoUrl: "https://media.example/google.jpg" })),
   fillPlacePhoto: vi.fn(async () => ({ photo: true })),

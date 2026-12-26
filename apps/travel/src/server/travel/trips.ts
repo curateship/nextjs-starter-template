@@ -22,12 +22,14 @@ import {
 } from "@/server/travel/access"
 import {
   travelActivities,
+  travelActivityTypes,
   travelTripNotes,
   travelTrips,
 } from "@/server/travel/schema"
 import { SKY_COVER } from "@/lib/notes/page-cover"
 import type { SavedView } from "@/lib/saved-views"
 import { readDayInfo } from "@/lib/travel/trip-days"
+import { countryAt } from "@/lib/travel/trips-lists"
 import { ALL_TRIPS_VIEW_SCREEN, shownTripViews, tripViewScreen } from "@/lib/travel/trip-views"
 import { deleteSavedViewsFor, listSavedViews } from "@/server/saved-views"
 import { storedNotes } from "@/lib/travel/notes"
@@ -46,6 +48,10 @@ export type TripListRow = {
   id: string
   name: string
   destination: string | null
+  /** The destination's country as two letters, or null while it isn't known (Travel features 8, part 1). */
+  country: string | null
+  /** Every country the trip goes to: the destination's, then those its days' addresses name (part 2). */
+  countries: string[]
   days: number
   startDate: string | null
   currency: string
@@ -63,7 +69,11 @@ export type TripListRow = {
   createdAt: string
 }
 
-export type TripsPage = { trips: TripListRow[] }
+export type TripsPage = {
+  trips: TripListRow[]
+  /** Some trip's destination was never looked up for its country, or the search failed (`fillTripCountries`). */
+  countriesDue: boolean
+}
 
 export type Activity = Omit<ActivityRow, "createdAt" | "updatedAt" | "deletedAt"> & {
   updatedAt: string
@@ -72,7 +82,19 @@ export type Activity = Omit<ActivityRow, "createdAt" | "updatedAt" | "deletedAt"
 /** One of a trip's notes, from the note icon beside its cog, pinned or not (Travel features 4, part 7). */
 export type TripNote = { id: string; body: string; pinned: boolean; createdAt: string; updatedAt: string }
 
-export type Trip = Omit<TripRow, "ownerUserId" | "createdAt" | "updatedAt" | "archivedAt" | "deletedAt" | "calendarToken" | "timeZoneGuessed"> & {
+/** What a trip's row holds that its page never shows. */
+type ServerOnly =
+  | "ownerUserId"
+  | "createdAt"
+  | "updatedAt"
+  | "archivedAt"
+  | "deletedAt"
+  | "calendarToken"
+  | "timeZoneGuessed"
+  | "destinationCountry"
+  | "destinationCountryFor"
+
+export type Trip = Omit<TripRow, ServerOnly> & {
   archived: boolean
   hasCalendarLink: boolean
 }
@@ -100,7 +122,18 @@ export type TripPage = {
 }
 
 function toTrip(row: TripRow): Trip {
-  const { ownerUserId: _owner, createdAt: _created, updatedAt: _updated, archivedAt, deletedAt: _deleted, calendarToken, timeZoneGuessed: _guessed, ...rest } = row
+  const {
+    ownerUserId: _owner,
+    createdAt: _created,
+    updatedAt: _updated,
+    archivedAt,
+    deletedAt: _deleted,
+    calendarToken,
+    timeZoneGuessed: _guessed,
+    destinationCountry: _country,
+    destinationCountryFor: _countryFor,
+    ...rest
+  } = row
   return { ...rest, archived: archivedAt !== null, hasCalendarLink: calendarToken !== null }
 }
 
@@ -109,25 +142,62 @@ export function toActivity(row: ActivityRow): Activity {
   return { ...rest, updatedAt: updatedAt.toISOString() }
 }
 
-export async function loadTripsPage(userId: string, database: CustomShellDb = db): Promise<TripsPage> {
+/**
+ * The countries in the addresses on each trip's days (Travel features 8, part
+ * 2). Ideas, the bin and Flight cards say nothing, so a change of planes in
+ * Frankfurt doesn't make it a trip to Germany.
+ */
+async function countriesOnDays(userId: string, database: CustomShellDb) {
   const rows = await database
-    .select({
-      trip: travelTrips,
-      activityCount: sql<number>`count(${travelActivities.id}) filter (where ${travelActivities.deletedAt} is null)`.mapWith(Number),
-      rating: sql<number | null>`avg(${travelActivities.rating}) filter (where ${travelActivities.deletedAt} is null and ${travelActivities.rating} is not null)`.mapWith(
-        (value: string | null) => (value === null ? null : Math.round(Number(value) * 10) / 10)
-      ),
-    })
-    .from(travelTrips)
-    .leftJoin(travelActivities, eq(travelActivities.tripId, travelTrips.id))
-    .where(eq(travelTrips.ownerUserId, userId))
-    .groupBy(travelTrips.id)
-    .orderBy(desc(travelTrips.createdAt))
+    .selectDistinct({ tripId: travelActivities.tripId, address: sql<string>`${travelActivities.place}->>'address'` })
+    .from(travelActivities)
+    .innerJoin(travelTrips, eq(travelTrips.id, travelActivities.tripId))
+    .leftJoin(travelActivityTypes, eq(travelActivityTypes.id, travelActivities.typeId))
+    .where(
+      and(
+        eq(travelTrips.ownerUserId, userId),
+        isNull(travelActivities.deletedAt),
+        isNotNull(travelActivities.day),
+        sql`${travelActivities.place}->>'address' <> ''`,
+        sql`${travelActivityTypes.builtin} is distinct from 'flight'`
+      )
+    )
+  const byTrip = new Map<string, Set<string>>()
+  for (const { tripId, address } of rows) {
+    const code = countryAt(address)?.code
+    if (code) byTrip.set(tripId, (byTrip.get(tripId) ?? new Set()).add(code))
+  }
+  return byTrip
+}
+
+export async function loadTripsPage(userId: string, database: CustomShellDb = db): Promise<TripsPage> {
+  const [onDays, rows] = await Promise.all([
+    countriesOnDays(userId, database),
+    database
+      .select({
+        trip: travelTrips,
+        activityCount: sql<number>`count(${travelActivities.id}) filter (where ${travelActivities.deletedAt} is null)`.mapWith(Number),
+        rating: sql<number | null>`avg(${travelActivities.rating}) filter (where ${travelActivities.deletedAt} is null and ${travelActivities.rating} is not null)`.mapWith(
+          (value: string | null) => (value === null ? null : Math.round(Number(value) * 10) / 10)
+        ),
+      })
+      .from(travelTrips)
+      .leftJoin(travelActivities, eq(travelActivities.tripId, travelTrips.id))
+      .where(eq(travelTrips.ownerUserId, userId))
+      .groupBy(travelTrips.id)
+      .orderBy(desc(travelTrips.createdAt)),
+  ])
+  // One looked up for another destination says nothing of this one.
+  const looked = (trip: TripRow) => trip.destinationCountryFor === trip.destination
+  const countryOf = (trip: TripRow) => (trip.destination && looked(trip) ? trip.destinationCountry : null)
   return {
+    countriesDue: rows.some(({ trip }) => trip.destination && !looked(trip)),
     trips: rows.map(({ trip, activityCount, rating }) => ({
       id: trip.id,
       name: trip.name,
       destination: trip.destination,
+      country: countryOf(trip),
+      countries: [...new Set([countryOf(trip) ?? [], ...(onDays.get(trip.id) ?? [])].flat())],
       days: trip.days,
       startDate: trip.startDate,
       currency: trip.currency,

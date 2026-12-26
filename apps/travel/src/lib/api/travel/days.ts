@@ -15,6 +15,7 @@ import {
   moveDay,
   removeDay,
   setTripEnd,
+  swapDays,
 } from "@/server/travel/days"
 
 
@@ -41,6 +42,11 @@ const moveDayFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ tripId: id, from: day, to: day }))
   .handler(async ({ data, context }) => moveDay(context.user.id, data))
+
+const swapDaysFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ tripId: id, from: day, to: day }))
+  .handler(async ({ data, context }) => swapDays(context.user.id, data))
 
 const copyDayFn = createServerFn({ method: "POST" })
   .middleware([userPost])
@@ -87,6 +93,10 @@ export function saveTripEnd(tripId: string, endDate: string, activities: "bin" |
 }
 export function moveTripDay(tripId: string, from: number, to: number) {
   return moveDayFn({ data: { tripId, from, to } })
+}
+/** Trades two days' cards and descriptions, hotels and flights left where they are (Travel features 8, part 7). */
+export function swapTripDays(tripId: string, from: number, to: number) {
+  return swapDaysFn({ data: { tripId, from, to } })
 }
 export function copyTripDay(tripId: string, from: number, to: number) {
   return copyDayFn({ data: { tripId, from, to } })
