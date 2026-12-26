@@ -75,11 +75,20 @@ the height of the widget", then "just that widget").
 - **What moves:** that widget and the one under it. Making Profit calendar
   taller makes the spot under it shorter and leaves PnL Graph alone. With
   different numbers of columns in the two rows, the whole row moves.
+- **A whole column:** the gap between two columns is dragged left or right, and
+  both widgets in the column get wider or narrower together (Tyler, same day:
+  "just make it drag whole col"). With different numbers of columns, each row's
+  columns move on their own.
 - **Saved:** with the layout, per account, once per drag. The Bots Overview
-  keeps its own heights the same way.
-- **The rest** (how far it goes, double-click for half, the keyboard, what puts
-  the heights back) is the shell's and is in the repo's
-  `docs/shell/admin-blocks-and-widgets.md` under "A widget's own height".
+  keeps its own sizes the same way.
+- **The rest** (how far each goes, double-click for even, the keyboard, what
+  puts the sizes back) is the shell's and is in the repo's
+  `docs/shell/admin-blocks-and-widgets.md` under "A widget's own height" and "A
+  column's own width".
+- **Under about 300px wide** Profit calendar's days overlap and All trades'
+  page buttons run off its edge. With 2 columns on a laptop or wider, a
+  dragged one stops at 320px, before that happens. With 3 or 4 it can go lower:
+  on an Overview 1150px wide, one of 3 columns goes down to about 285px.
 
 Each widget's ⋮ holds that widget's own options, then Manage widgets under a
 line (Tyler, 10 Nov 2026: "remove the widget management out of the widget

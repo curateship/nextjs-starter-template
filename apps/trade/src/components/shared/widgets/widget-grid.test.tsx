@@ -83,49 +83,62 @@ describe("an app's own widget grid", () => {
   })
 })
 
+const onChange = vi.fn()
+
+function show(layout: WidgetLayout) {
+  act(() =>
+    root.render(
+      <WidgetGrid
+        offer={offer}
+        layout={layout}
+        onChange={onChange}
+        drawWidget={(id) => <section data-widget={id}>{id}</section>}
+      />
+    )
+  )
+}
+const grid = () => host.querySelector<HTMLElement>("[data-widget-grid]")!
+/** The edges to drag: a widget's height is a horizontal line, a column's width a vertical one. */
+const edges = (line: "horizontal" | "vertical") => [
+  ...host.querySelectorAll<HTMLElement>(`[role="separator"][aria-orientation="${line}"]`),
+]
+function mouse(target: HTMLElement, type: string, at: { clientX?: number; clientY?: number }) {
+  act(() => {
+    target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...at }))
+  })
+}
+function key(target: HTMLElement, type: "keydown" | "keyup", name: string) {
+  act(() => {
+    target.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, key: name }))
+  })
+}
+
+beforeEach(() => {
+  onChange.mockReset()
+  HTMLElement.prototype.setPointerCapture = vi.fn()
+})
+afterEach(() => vi.restoreAllMocks())
+
 /** Dragging a top widget's bottom edge (Tyler, 26 Dec 2026: "just that widget"). */
 describe("a widget's height", () => {
   const two: WidgetLayout = {
     top: { columns: 2, spots: ["pnl", "bots"] },
     bottom: { columns: 2, spots: [null, null] },
   }
-  const onChange = vi.fn()
 
   beforeEach(() => {
-    onChange.mockReset()
-    // jsdom lays nothing out: a grid 1000px tall, its top widgets at half.
+    // jsdom lays nothing out: a grid 1000px tall, each top widget as tall as
+    // the grid says it is.
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      return { height: this.hasAttribute("data-widget-grid") ? 1000 : 500 } as DOMRect
+      const share = /--widget-top-\d/.exec(this.style.getPropertyValue("--widget-share"))
+      const height = share ? 1000 * Number(grid().style.getPropertyValue(share[0])) : 1000
+      return { height } as DOMRect
     })
-    HTMLElement.prototype.setPointerCapture = vi.fn()
   })
-  afterEach(() => vi.restoreAllMocks())
 
-  function show(layout: WidgetLayout) {
-    act(() =>
-      root.render(
-        <WidgetGrid
-          offer={offer}
-          layout={layout}
-          onChange={onChange}
-          drawWidget={(id) => <section data-widget={id}>{id}</section>}
-        />
-      )
-    )
-  }
-  const handles = () => [...host.querySelectorAll<HTMLElement>('[role="separator"]')]
-  const grid = () => host.querySelector<HTMLElement>("[data-widget-grid]")!
+  const handles = () => edges("horizontal")
   const heights = () => [0, 1].map((index) => grid().style.getPropertyValue(`--widget-top-${index}`))
-  function pointer(target: HTMLElement, type: string, clientY: number) {
-    act(() => {
-      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientY }))
-    })
-  }
-  function key(target: HTMLElement, type: "keydown" | "keyup", name: string) {
-    act(() => {
-      target.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, key: name }))
-    })
-  }
+  const pointer = (target: HTMLElement, type: string, clientY: number) => mouse(target, type, { clientY })
 
   it("makes only the widget dragged taller, and saves once when it is let go", () => {
     show(two)
@@ -196,5 +209,109 @@ describe("a widget's height", () => {
   it("has nothing to drag with one row", () => {
     show(seed)
     expect(handles()).toHaveLength(0)
+  })
+})
+
+/** Dragging the gap between two columns (Tyler, 26 Dec 2026: "just make it drag whole col"). */
+describe("a column's width", () => {
+  const two: WidgetLayout = {
+    top: { columns: 2, spots: ["pnl", "bots"] },
+    bottom: { columns: 2, spots: [null, null] },
+  }
+  const owners = () => [...host.querySelectorAll<HTMLElement>("[data-widget-columns]")]
+  const widths = (owner: HTMLElement) =>
+    [0, 1, 2].map((index) => owner.style.getPropertyValue(`--widget-column-${index}`)).filter(Boolean)
+  const pointer = (target: HTMLElement, type: string, clientX: number) => mouse(target, type, { clientX })
+
+  beforeEach(() => {
+    // jsdom lays nothing out: 1500px of columns, each as wide as the grid says
+    // it is, on a page whose rem is 16px.
+    const real = window.getComputedStyle.bind(window)
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      if (element === document.documentElement) return { fontSize: "16px" } as CSSStyleDeclaration
+      if (!element.hasAttribute("data-widget-columns")) return real(element, pseudo)
+      const shares = widths(element as HTMLElement).map(parseFloat)
+      return { gridTemplateColumns: shares.map((share) => `${share * 15}px`).join(" ") } as CSSStyleDeclaration
+    })
+  })
+
+  it("moves one set of columns for both rows, and saves once when it is let go", () => {
+    show(two)
+    expect(edges("vertical")).toHaveLength(1)
+    expect(owners()).toEqual([grid()])
+    const [edge] = edges("vertical")
+    pointer(edge, "pointerdown", 750)
+    pointer(edge, "pointermove", 800)
+    pointer(edge, "pointermove", 900)
+    expect(widths(grid())).toEqual(["60fr", "40fr"])
+    expect(onChange).not.toHaveBeenCalled()
+
+    pointer(edge, "pointerup", 900)
+    expect(onChange.mock.calls).toEqual([[{ ...two, columnShares: [[60, 40]] }]])
+  })
+
+  it("moves only its own row's columns when the rows have different numbers", () => {
+    const uneven: WidgetLayout = { ...two, bottom: { columns: 3, spots: [null, null, null] } }
+    show(uneven)
+    expect(edges("vertical").map((edge) => edge.getAttribute("aria-label"))).toEqual([
+      "Width of column 1 in the top row",
+      "Width of column 1 in the bottom row",
+      "Width of column 2 in the bottom row",
+    ])
+    const last = edges("vertical")[2]
+    pointer(last, "pointerdown", 1000)
+    pointer(last, "pointermove", 1075)
+    const [top, bottom] = owners()
+    expect(widths(top)).toEqual(["50fr", "50fr"])
+    expect(widths(bottom).map((width) => Math.round(parseFloat(width)))).toEqual([33, 38, 28])
+    pointer(last, "pointerup", 1075)
+    expect(onChange.mock.calls[0][0].columnShares).toEqual([[50, 50], [33.3, 38.3, 28.4]])
+  })
+
+  it("works with one row", () => {
+    show(seed)
+    const [edge] = edges("vertical")
+    pointer(edge, "pointerdown", 750)
+    pointer(edge, "pointermove", 600)
+    pointer(edge, "pointerup", 600)
+    expect(onChange.mock.calls).toEqual([[{ ...seed, columnShares: [[40, 60]] }]])
+  })
+
+  it("leaves nothing of the drag behind when it ends a pixel from even", () => {
+    const thirds: WidgetLayout = { top: { columns: 3, spots: [null, null, null] }, bottom: { columns: 0, spots: [] } }
+    show(thirds)
+    const before = widths(grid())
+    const [edge] = edges("vertical")
+    pointer(edge, "pointerdown", 500)
+    pointer(edge, "pointermove", 501)
+    expect(widths(grid())).not.toEqual(before)
+    pointer(edge, "pointerup", 501)
+    expect(onChange.mock.calls).toEqual([[thirds]])
+    expect(widths(grid())).toEqual(before)
+  })
+
+  it("stops at 320px for either column, by mouse and by arrow key", () => {
+    show(two)
+    const [edge] = edges("vertical")
+    pointer(edge, "pointerdown", 750)
+    pointer(edge, "pointermove", -500)
+    // 320 of 1500px.
+    expect(widths(grid())).toEqual(["21.3fr", "78.7fr"])
+    key(edge, "keydown", "Escape")
+    expect(widths(grid())).toEqual(["50fr", "50fr"])
+
+    for (let press = 0; press < 40; press++) key(edge, "keydown", "ArrowRight")
+    key(edge, "keyup", "ArrowRight")
+    expect(onChange.mock.calls).toEqual([[{ ...two, columnShares: [[78.7, 21.3]] }]])
+  })
+
+  it("goes back to even on a double-click, and leaves the up and down arrows alone", () => {
+    show({ ...two, columnShares: [[70, 30]], topShares: [60, 50] })
+    const [edge] = edges("vertical")
+    key(edge, "keydown", "ArrowDown")
+    key(edge, "keyup", "ArrowDown")
+    expect(onChange).not.toHaveBeenCalled()
+    pointer(edge, "dblclick", 750)
+    expect(onChange.mock.calls).toEqual([[{ ...two, topShares: [60, 50] }]])
   })
 })

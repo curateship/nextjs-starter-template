@@ -3,10 +3,10 @@ import { z } from "zod"
 
 import { ADMIN_PAGE_SIDES, type AdminPageSide } from "@/lib/admin-dashboard/admin-page"
 import {
-  topSharesSchema,
   WIDGET_BOARDS,
   type WidgetBoard,
   type WidgetLayout,
+  widgetSizeFields,
 } from "@/lib/admin-dashboard/overview-widgets"
 import { PAGE_MAX_LENGTH, type StoredPage } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
@@ -102,7 +102,7 @@ const saveWidgetsFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       board: boardSchema,
-      layout: z.object({ top: rowSchema, bottom: rowSchema, topShares: topSharesSchema }),
+      layout: z.object({ top: rowSchema, bottom: rowSchema, ...widgetSizeFields }),
     })
   )
   .handler(async ({ data, context }): Promise<WidgetLayout> => {

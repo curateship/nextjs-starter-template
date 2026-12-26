@@ -43,14 +43,15 @@ import { saveTradingOverviewLayout } from "@/lib/api/trade/trading-overview"
 
 /**
  * Each Overview's save names the fields it takes, and drops the rest without
- * a word. One that left out the heights would snap a widget back to half the
- * moment it was let go.
+ * a word. One that left out the sizes would snap a widget or a column back to
+ * even the moment it was let go.
  */
-describe("a widget's height gets past every Overview's save", () => {
+describe("a dragged size gets past every Overview's save", () => {
   const layout = {
     top: { columns: 2, spots: [null, null] },
     bottom: { columns: 2, spots: [null, null] },
     topShares: [50, 72.5],
+    columnShares: [[62.5, 37.5]],
   }
 
   it.each([

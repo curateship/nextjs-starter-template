@@ -42,7 +42,7 @@ sat in thirteen app folders, and nothing read them.
 - `admin-blocks-and-widgets.md` — how an app adds its own "/" blocks to the
   Admin dashboard's pages and its own widgets to Overview, from its
   `src/app/options.ts`, without editing the shell, and how a widget's height
-  is dragged and saved.
+  and a column's width are dragged and saved.
 - `settings-saving.md` — how the Settings screen saves: the 700ms auto-save,
   the queue, and the two rules that stop one card's save undoing another
   card's edit.

@@ -342,7 +342,8 @@ right").
 - **Members** open their own Overview: the reads ask only for a signed-in
   person (`src/lib/api/trade/trading-overview.ts`).
 - **Wide**, the two rows share the height and a long list scrolls inside its
-  card. A top widget's bottom edge drags to change that widget's height
+  card. A top widget's bottom edge drags to change that widget's height, and
+  the gap between two columns to change the whole column's width
   (`trading-overview.md`). **Narrow**, the widgets stack at their own height and Overview
   scrolls.
 

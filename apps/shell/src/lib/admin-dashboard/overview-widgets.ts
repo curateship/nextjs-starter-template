@@ -28,7 +28,8 @@ import { appAdminWidgets, appCrmWidgets } from "@/lib/app-options"
  * - Each column is a spot holding one widget, or nothing (Empty). A widget
  *   shows once: placing it in a second spot takes it out of the first.
  * - A widget over another can be made taller or shorter, and the one under it
- *   takes the rest (`topShares`).
+ *   takes the rest (`topShares`). A whole column can be made wider or
+ *   narrower, and the one after it takes the rest (`columnShares`).
  * - The layout is the site's, one for every admin, saved in
  *   `admin_widget_layouts`, one per dashboard (`WidgetBoard`).
  *
@@ -143,23 +144,38 @@ export type WidgetLayout = {
    * Left out while every widget is at half.
    */
   topShares?: number[]
+  /**
+   * How wide each column is, out of 100 (Tyler, 26 Dec 2026: "just make it
+   * drag whole col"). One list when both rows have the same number of columns
+   * or there is one row, so a column moves top and bottom together. With
+   * different numbers no column runs through both rows, so there are two
+   * lists, the top row's and the bottom row's. Left out while every column is
+   * even.
+   */
+  columnShares?: number[][]
 }
 export type WidgetRowName = "top" | "bottom"
 
 /**
- * `topShares` as a save sends it, for the shell's own save and for each app's
- * grid of its own. A save that leaves it out of its fields loses the heights.
+ * The dragged sizes as a save sends them, to spread beside `top` and `bottom`
+ * in the shell's own save and in each app's grid of its own. A save that
+ * leaves them out of its fields loses what was dragged.
  */
-export const topSharesSchema = z.array(z.number()).max(4).optional()
+export const widgetSizeFields = {
+  topShares: z.array(z.number()).max(4).optional(),
+  columnShares: z.array(z.array(z.number()).max(4)).max(2).optional(),
+}
 
-/**
- * How many columns the grid needs for both rows to sit in it, each widget
- * taking an equal number of them: 2 over 2 needs two, 2 over 3 needs six.
- */
-export function gridColumns({ top, bottom }: Pick<WidgetLayout, "top" | "bottom">) {
-  let columns = top.columns
-  while (bottom.columns > 0 && columns % bottom.columns !== 0) columns += top.columns
-  return columns
+type Rows = Pick<WidgetLayout, "top" | "bottom">
+
+/** Whether the columns run through the whole grid: the same number in both rows, or one row. */
+export function columnsLineUp({ top, bottom }: Rows) {
+  return bottom.columns === 0 || top.columns === bottom.columns
+}
+
+/** To a tenth, which is about a pixel, so what is drawn is what is saved. */
+export function toTenth(share: number) {
+  return Math.round(share * 10) / 10
 }
 
 /** Half each, what a widget has until its edge is dragged. */
@@ -169,9 +185,9 @@ export const MIN_TOP_SHARE = 10
 export const MAX_TOP_SHARE = 90
 
 /** How many heights a layout has: one per column, one for the whole row, or none with one row. */
-function shareCount(layout: Pick<WidgetLayout, "top" | "bottom">) {
+function shareCount(layout: Rows) {
   if (layout.bottom.columns === 0) return 0
-  return layout.top.columns === layout.bottom.columns ? layout.top.columns : 1
+  return columnsLineUp(layout) ? layout.top.columns : 1
 }
 
 /** Which of `topShares` a spot goes by: its own column's, or the row's one. */
@@ -179,9 +195,8 @@ export function shareIndex(layout: WidgetLayout, spot: number) {
   return shareCount(layout) === 1 ? 0 : spot
 }
 
-/** To a tenth, which is about a pixel, so what is drawn is what is saved. */
-export function clampTopShare(share: number) {
-  return Math.round(Math.min(MAX_TOP_SHARE, Math.max(MIN_TOP_SHARE, share)) * 10) / 10
+function clampTopShare(share: number) {
+  return toTenth(Math.min(MAX_TOP_SHARE, Math.max(MIN_TOP_SHARE, share)))
 }
 
 /** Every top height a layout draws with, half where none was dragged. */
@@ -194,16 +209,88 @@ export function topShareVariable(index: number) {
   return `--widget-top-${index}`
 }
 
-/** Sets the heights, and leaves them out again once every one is half. */
-function withTopShares({ top, bottom }: WidgetLayout, shares: number[]): WidgetLayout {
-  return shares.some((share) => share !== EVEN_SHARE) ? { top, bottom, topShares: shares } : { top, bottom }
+/** The least a column can be saved at, out of 100. What it is drawn at is `COLUMN_LEAST`. */
+export const MIN_COLUMN_SHARE = 5
+
+/**
+ * The narrowest a column is drawn: 20rem, about a phone, which every widget
+ * already has to fit. Where even columns are not much wider than that, it is
+ * three quarters of an even one, so there is still something to drag.
+ */
+export const COLUMN_LEAST = { rem: 20, ofEven: 0.75 }
+
+/** How many columns each list of widths is for. */
+function columnCounts(layout: Rows) {
+  return columnsLineUp(layout) ? [layout.top.columns] : [layout.top.columns, layout.bottom.columns]
+}
+
+/** Which list of widths a row goes by: the one both share, or its own. */
+function columnListIndex(layout: Rows, name: WidgetRowName) {
+  return name === "top" || columnsLineUp(layout) ? 0 : 1
+}
+
+function allColumnShares(layout: WidgetLayout): number[][] {
+  return columnCounts(layout).map(
+    (count, index) => layout.columnShares?.[index] ?? Array.from({ length: count }, () => 100 / count)
+  )
+}
+
+/** Every column's width in a row, even where none was dragged. */
+export function columnShares(layout: WidgetLayout, name: WidgetRowName): number[] {
+  return allColumnShares(layout)[columnListIndex(layout, name)]
+}
+
+/** The CSS variable a column's width is kept in, as `45fr`. */
+export function columnVariable(index: number) {
+  return `--widget-column-${index}`
+}
+
+/**
+ * The grid's columns in CSS, from those variables, each held at its least. The
+ * least is the grid's own work and not only the drag's, so a column dragged
+ * narrow on a big screen is not squeezed further on a small one.
+ */
+export function columnTracks(count: number) {
+  const even = `(100% - var(--widget-gap) * ${count - 1}) / ${count}`
+  const least = `min(${COLUMN_LEAST.rem}rem, ${even} * ${COLUMN_LEAST.ofEven})`
+  return Array.from({ length: count }, (_, index) => `minmax(${least}, var(${columnVariable(index)}))`).join(" ")
+}
+
+/** An edge moved: the share before it is set, the one after it takes the rest, and the others stay. */
+export function moveEdge(shares: number[], edge: number, share: number, least: number): number[] {
+  const both = shares[edge] + shares[edge + 1]
+  const before = toTenth(Math.max(least, Math.min(both - least, share)))
+  return shares.map((was, at) => (at === edge ? before : at === edge + 1 ? toTenth(both - before) : was))
+}
+
+/** Thirds do not round to a whole 100, so even is within a tenth. */
+function isEven(shares: number[]) {
+  return Math.max(...shares) - Math.min(...shares) < 0.15
+}
+
+/** Sets what was dragged, and leaves out whichever of the two is back to even. */
+function withSizes({ top, bottom }: Rows, heights: number[], widths: number[][]): WidgetLayout {
+  return {
+    top,
+    bottom,
+    ...(heights.some((share) => share !== EVEN_SHARE) ? { topShares: heights } : {}),
+    ...(widths.every(isEven) ? {} : { columnShares: widths.map((shares) => shares.map(toTenth)) }),
+  }
 }
 
 /** One top widget made taller or shorter; the one under it takes the rest. */
 export function setTopShare(layout: WidgetLayout, index: number, share: number): WidgetLayout {
-  return withTopShares(
+  const heights = topShares(layout).map((was, at) => (at === index ? clampTopShare(share) : was))
+  return withSizes(layout, heights, allColumnShares(layout))
+}
+
+/** A row's columns made wider or narrower, which is both rows' where they line up. */
+export function setColumnShares(layout: WidgetLayout, name: WidgetRowName, shares: number[]): WidgetLayout {
+  const index = columnListIndex(layout, name)
+  return withSizes(
     layout,
-    topShares(layout).map((was, at) => (at === index ? clampTopShare(share) : was))
+    topShares(layout),
+    allColumnShares(layout).map((was, at) => (at === index ? shares : was))
   )
 }
 
@@ -235,8 +322,8 @@ function readColumns(value: unknown, allowed: readonly number[], fallback: numbe
  * A stored or sent layout made safe: columns within their range, exactly one
  * spot per column, widgets nobody knows (an app's that was taken away)
  * emptied, and a widget shown twice kept only in its first spot. Heights are
- * kept within their range, and only when there is one for every column they
- * belong to.
+ * kept within their range, and heights and widths only when there is one for
+ * every column they belong to.
  * `known` is every widget id there is; the server passes the same list.
  * `defaults` is the dashboard's starting layout, which a row never saved
  * reads as.
@@ -265,19 +352,34 @@ export function cleanWidgetLayout(
     return { columns, spots }
   }
   const layout = { top: row("top", TOP_ROW_COLUMNS), bottom: row("bottom", BOTTOM_ROW_COLUMNS) }
-  const shares = raw.topShares
-  if (!Array.isArray(shares) || shares.length !== shareCount(layout)) return layout
-  return withTopShares(
-    layout,
-    shares.map((share) => (typeof share === "number" && Number.isFinite(share) ? clampTopShare(share) : EVEN_SHARE))
-  )
+  return withSizes(layout, readTopShares(raw.topShares, layout), readColumnShares(raw.columnShares, layout))
+}
+
+function readTopShares(value: unknown, layout: Rows): number[] {
+  const stored = Array.isArray(value) && value.length === shareCount(layout) ? value : null
+  return topShares(layout).map((even, index) => {
+    const share: unknown = stored?.[index]
+    return typeof share === "number" && Number.isFinite(share) ? clampTopShare(share) : even
+  })
+}
+
+/** A list that does not fill the width, or squeezes a column to nothing, reads as even columns. */
+function readColumnShares(value: unknown, layout: Rows): number[][] {
+  const even = allColumnShares(layout)
+  if (!Array.isArray(value) || value.length !== even.length) return even
+  return even.map((fallback, index) => {
+    const list: unknown = value[index]
+    if (!Array.isArray(list) || list.length !== fallback.length) return fallback
+    if (!list.every((share): share is number => typeof share === "number" && share >= MIN_COLUMN_SHARE)) return fallback
+    return Math.abs(list.reduce((sum, share) => sum + share, 0) - 100) < 1 ? list : fallback
+  })
 }
 
 /**
  * A row given a new number of columns. Spots that stay keep their widget;
  * new ones start Empty, and the ones taken away go with their widgets. Every
- * height goes back to half, since a new number of columns puts other widgets
- * over each other.
+ * height goes back to half and every column to even, since a new number of
+ * columns puts other widgets over each other.
  */
 export function setRowColumns(layout: WidgetLayout, name: WidgetRowName, columns: number): WidgetLayout {
   const current = layout[name]
@@ -288,8 +390,8 @@ export function setRowColumns(layout: WidgetLayout, name: WidgetRowName, columns
 
 /**
  * A widget (or Empty, null) put in one spot. The widget leaves any other
- * spot it was in, so it still shows once. Heights belong to the spots, so
- * they stay as they are.
+ * spot it was in, so it still shows once. Heights and widths belong to the
+ * spots, so they stay as they are.
  */
 export function placeWidget(
   layout: WidgetLayout,

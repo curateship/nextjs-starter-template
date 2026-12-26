@@ -104,19 +104,49 @@ app draws with `WidgetGrid`.
 - **Back to half:** a double-click on the gap. Escape during a drag puts the
   widget back where it was.
 - **With the keyboard:** Tab to the gap, then the up and down arrows.
-- **Changing a row's columns** puts every height back to half, since other
-  widgets then sit over each other. Placing or removing a widget keeps them.
+- **Changing a row's columns** puts every height back to half and every column
+  back to even, since other widgets then sit over each other. Placing or
+  removing a widget keeps both.
 - **Narrow, or a phone:** the widgets stack at their own height, with nothing
   to drag. A saved height waits for the wide screen.
 - **What is saved:** `topShares` in the layout, one number out of 100 for each
   column, and left out while every widget is at half. No migration was needed,
   since a layout is one JSON value. One drag is one save, when it is let go.
 
-The handle is `src/components/shared/widgets/widget-height-handle.tsx`, and
-the rules are in `src/lib/admin-dashboard/overview-widgets.ts`.
-
 A widget has to cope with being 176px tall. Its body scrolls in a `ScrollArea`
 or shrinks, or its foot is cut off where nobody can reach it.
+
+## A column's own width
+
+On a wide Overview, the gap between two columns is dragged left or right to
+make the whole column wider or narrower (Tyler, 26 Dec 2026: "I want to be able
+to drag horizontally too but I think it wouldnt work with individual widget but
+rather the whole col. So just make it drag whole col"). It works wherever the
+height does, and with one row as well.
+
+- **What moves:** the column before the gap, top and bottom widget together,
+  and the column after it, which takes the rest. Any other columns stay as they
+  are, and so do the heights.
+- **Different numbers of columns:** with 2 on top and 3 below, no column runs
+  through both rows, so each row has widths of its own and its gaps move only
+  that row.
+- **Where to grab it:** anywhere down the gap. When the gutter is under 12px,
+  the rest of the 12px is on the column after it, because the one before has
+  its widgets' scroll bars along that edge.
+- **How far it goes:** 320px (20rem) for either column, about a phone's width,
+  which every widget already has to fit. Where even columns are not much wider
+  than that, it is three quarters of an even one, so 3 or 4 columns still move
+  on a laptop. The least holds on a smaller screen too, so a column dragged
+  narrow on a big one is not squeezed further.
+- **Back to even:** a double-click on the gap evens the two columns beside it.
+  Escape, the left and right arrows, and the narrow layout work as they do for
+  a height.
+- **What is saved:** `columnShares` in the layout, each column's width out of
+  100. It is one list while the rows have the same number of columns, two when
+  they do not, and left out while every column is even.
+
+Both edges are `src/components/shared/widgets/widget-edge-handle.tsx`, and the
+rules are in `src/lib/admin-dashboard/overview-widgets.ts`.
 
 ## Widgets on the CRM's Overview
 
@@ -169,9 +199,9 @@ const widgets = useWidgetLayout(store, seedFromTheRoute)
   `placeWidget`, `setRowColumns` and `widgetsShown` in
   `src/lib/admin-dashboard/overview-widgets.ts` work on it as they do on
   Admin's. The app's server cleans what it stores with `cleanWidgetLayout`
-  and its own list of ids. The save's input check has to name
-  `topShares: topSharesSchema` beside `top` and `bottom`, because it drops any
-  field it does not name, and a dragged widget would then jump back to half
+  and its own list of ids. The save's input check has to spread
+  `...widgetSizeFields` beside `top` and `bottom`, because it drops any field
+  it does not name, and a dragged widget or column would then jump back to even
   the moment it was let go.
 - **A widget's ⋮** (`WidgetMenu`, drawn as `<WidgetMenu title={label} />`)
   holds the widget's own options, then, under a line, Manage widgets (Tyler,
