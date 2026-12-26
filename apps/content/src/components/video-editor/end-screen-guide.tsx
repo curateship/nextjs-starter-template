@@ -2,7 +2,7 @@ import * as React from "react"
 
 import { useEditorRuntime } from "@/components/video-editor/editor-store"
 import { useProjectSettings } from "@/components/video-editor/project-settings-context"
-import { useOutroLength } from "@/components/video-editor/use-outro-length"
+import { useOutroLength } from "@/components/video-editor/use-intro-outro"
 import { END_SCREEN_ASPECT, END_SCREEN_BOXES, inEndScreen } from "@/lib/video/end-screen"
 import type { AspectRatio } from "@/lib/video/timeline-schema"
 
@@ -19,7 +19,7 @@ export function EndScreenGuide({ aspect, durationMs }: { aspect: AspectRatio; du
   const { clock, videoId } = useEditorRuntime()
   const { project } = useProjectSettings()
   const wide = aspect === END_SCREEN_ASPECT
-  const outroMs = useOutroLength(videoId, project.outro_media_id, wide)
+  const outroMs = useOutroLength(videoId, project, wide)
   const showing = React.useSyncExternalStore(
     clock.subscribe,
     () => wide && inEndScreen(clock.getTime(), durationMs, outroMs),

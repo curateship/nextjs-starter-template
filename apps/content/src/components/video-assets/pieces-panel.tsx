@@ -611,7 +611,8 @@ export function PiecesPanel<T extends PieceItem>({ adapter }: { adapter: PiecesA
               ) : null}
 
               {groupPieces(items).map(([group, rows]) => (
-                <section key={group} aria-label={groupLabel(group)} className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+                // Room under each group's last row, which sets the groups apart with no line between them.
+                <section key={group} aria-label={groupLabel(group)} className="grid grid-cols-[minmax(0,1fr)] gap-1.5 pb-3">
                   <StatusHeading group={group} count={counts[group] ?? rows.length} />
                   <ul className="grid gap-1">
                     {rows.map((item) => (

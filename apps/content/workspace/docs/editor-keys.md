@@ -12,7 +12,9 @@ still answer Control too; Tyler left them as they are (12 Dec 2026).
 ## The video editor's keys
 
 - **Space** plays and pauses. With a file showing in the player, it plays the
-  file instead (media-preview.md).
+  file instead (media-preview.md). On the six dots of a row in a list, reached
+  with Tab, it picks the row up or puts it down, and on a dropdown it opens it.
+  Neither plays the video. After a mouse drag it plays as usual.
 - **Left and Right arrows** step one frame back or forward. **Shift** with an
   arrow steps one second. **Home** goes to the start and **End** to the end.
   With a file showing in the player, they step the file.

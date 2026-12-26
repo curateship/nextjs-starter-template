@@ -7,7 +7,7 @@ back to the list. None opens a window, and every tool is drawn the same way
 
 - **Subtitles and words:** Subtitles, Captions, Transcript, Languages.
 - **Cut and trim:** Tighten, Trim clips.
-- **For YouTube:** Clip preview, Description, Ads.
+- **For YouTube:** Clip preview, Description, Ads, End screen.
 
 Tyler, 8 Dec 2026: "Move ads and subtitles into tools. Categorize tools into
 sections. Captions, tightens and another language opens in the panel instead
@@ -33,7 +33,11 @@ So they are two more tools in the list. The task is
   CC button. Its heading keeps the line count, with Add line, Upload a
   file, Download and Select as icons beside it.
 - **Ads** ([ads.md](ads.md)) are the sponsor clips and text ads, with the
-  shelf, Place ads and the totals, in two cards: Your ads and This video.
+  shelf, Place ads and the totals, in three cards: Your ads, This video and
+  YouTube ad breaks.
+- **End screen** ([youtube/end-screen.md](youtube/end-screen.md)) puts a backdrop
+  under YouTube's end screen: the last 20 seconds go darker, with an outline
+  round YouTube's two spots.
 - **Captions** ([caption-look.md](caption-look.md),
   [word-by-word-captions.md](word-by-word-captions.md)) and **Tighten** came
   from the Transcript panel's "Whole video" card. Tighten works on one clip:
@@ -134,7 +138,7 @@ etcc..)".
   to just "Languages""), and read "Translate" at the panel's narrowest. A
   draft's ⋮ still says Another language, because that menu already has a
   Languages tab, which lists the copies.
-- **Captions, Tighten, Ads, Languages and Description have their main
+- **Captions, Tighten, Ads, Languages, End screen and Description have their main
   button in the heading, with its words,** as in Tyler's pictures of 20 Dec
   2026 ("revamp the caption tool ui", "revamp ads tool", "revamp tighten
   tool", "revamp discription tool ui"): Write captions with its price, Tighten
@@ -154,12 +158,16 @@ etcc..)".
   button joins the name at 320px instead of 288px, and the line under the heading
   stays at every width: the price, the languages still to translate, and while
   it runs what it is doing, with the button counting the time.
+- **End screen's Add the backdrop** is in the heading too, at the same width as
+  Languages' (Tyler, 26 Dec 2026, with an arrow from the button to the heading:
+  "move the button here"). It goes once the backdrop is on, and Take it off is
+  under the words.
 - **Every other button sits at the foot of the card it belongs to, with its
   words.** No footer and no icon-only buttons:
   - Languages' Add as captions under the translated lines, and Try
     again under Made.
   - Clip preview's Play under Clips.
-  - Ads' Place ads beside Where, under the ad it places.
+  - Ads' Place ads beside Paid and where it goes, under the ad it places.
   - Transcript's Transcribe again last in its card, away from Cut and Fix,
     because it always pays.
 - **A main step's button is filled, full width,** with the price in its
@@ -191,8 +199,8 @@ etcc..)".
   Above them sit the All / Needs fixing filter, and while Select is on,
   Select all and Delete in words.
 - **What Ads' ⋮ held is the This video card:** how many times Place ads puts
-  an ad in, the totals and the warning, Copy ad break times, Swap, and Take
-  every ad off.
+  an ad in, the totals and the warning, and Take every ad off. Swap is under an
+  ad clicked in its list.
 - **There is no Cancel.** The arrow back keeps what a tool holds.
 - **Clip preview's clip rows keep their picture** at the panel's narrowest,
   smaller, with the row drawn tighter around it.

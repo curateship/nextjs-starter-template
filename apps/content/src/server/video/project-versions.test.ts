@@ -340,6 +340,20 @@ describe("video history", () => {
     expect(bars).toEqual([true, false])
   })
 
+  it("keeps two cuts that differ only by the end screen backdrop as two, and puts it back", async () => {
+    const project = await newVideo("Walk")
+    const endScreenBackdrop = { video: "Watch next", subscribe: "" }
+    await saveAt(project, new Date("2026-10-18T17:00:00Z"), timelineOf(5))
+    await saveAt(project, new Date("2026-10-19T09:00:00Z"), { ...timelineOf(5), endScreenBackdrop })
+    await saveAt(project, new Date("2026-10-19T10:00:00Z"), timelineOf(5))
+
+    const versions = await listOwnedVideoVersions(user.id, project.id, database)
+    const read = await Promise.all(
+      versions.map((version) => readOwnedVideoVersion(user.id, project.id, version.id, database))
+    )
+    expect(read.map((one) => one.timeline.endScreenBackdrop)).toEqual([endScreenBackdrop, undefined])
+  })
+
   it("shows nobody else a video's versions", async () => {
     const project = await newVideo("Reel")
     await saveAt(project, new Date("2026-10-18T17:00:00Z"), timelineOf(5))

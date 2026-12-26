@@ -382,7 +382,7 @@ export function actionsToTracks(
       }
       if (file.kind === "audio" && action.crossfade && lengthMs < toMs - fromMs) {
         const [first, second] = layAudioRepeats(
-          { mediaId: file.mediaId, name: file.name, url: file.url ?? "", sourceDurationMs: lengthMs },
+          [{ mediaId: file.mediaId, name: file.name, url: file.url ?? "", sourceDurationMs: lengthMs }],
           { fromMs, toMs, crossfadeMs: action.crossfade * 1000, volume: action.volume ?? 1 }
         )
         const role: Role = action.role === "ambience" ? "ambience" : action.role === "effects" ? "effects" : "music"

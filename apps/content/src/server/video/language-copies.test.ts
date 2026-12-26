@@ -238,6 +238,18 @@ describe("making a video in another language", () => {
     await expect(check(original.id)).rejects.toThrow(QUEUE_FULL_MESSAGE)
   })
 
+  it("keeps the end screen backdrop and the ad break minutes", async () => {
+    const original = await myShort()
+    const kept = { endScreenBackdrop: { video: "Watch next", subscribe: "" }, adBreakMinutes: 12 }
+    await writeVideoTimeline(user.id, original.id, { ...TALK, ...kept } as never, 2, database)
+    const made = await make(original.id, "Spanish")
+    const [row] = await database
+      .select()
+      .from(videoProjectVideos)
+      .where(eq(videoProjectVideos.id, made.video.id))
+    expect(requireCanonicalTimeline(row.timeline)).toMatchObject(kept)
+  })
+
   it("puts a copy made from a copy with the first original", async () => {
     const original = await myShort()
     const spanish = await make(original.id, "Spanish")

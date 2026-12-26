@@ -18,8 +18,8 @@ import { formatClock } from "@/lib/video/timeline-utils"
  * the tool's name, and at most one thing at its right end that fits at the
  * panel's narrowest: Trim clips' count and Clip preview's Play (Tyler, 19 Dec
  * 2026, from his pictures of the two). Subtitles and Description have icons there instead, each named on hover. The
- * main step of Captions, Tighten, Ads, Languages and Description is in the heading too, with its words (`mainAction`;
- * Tyler, 20 Dec 2026, from his pictures of them); Description's is under its icons. Any other
+ * main step of Captions, Tighten, Ads, Languages, End screen and Description is in the heading too, with its words
+ * (`mainAction`; Tyler, 20 Dec 2026, from his pictures of them, End screen's on 26 Dec); Description's is under its icons. Any other
  * tool's main step is a `ToolRunButton` at the foot of its card, never a footer (Tyler, 8 Dec 2026: "There's still footer
  * buttons that should be icons in the panel headers instead", then "the
  * icons in header need text too. also if it doesnt belong in the header then

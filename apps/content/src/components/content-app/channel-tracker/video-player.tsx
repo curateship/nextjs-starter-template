@@ -2,7 +2,6 @@ import * as React from "react"
 import { PlayIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
-import { Button } from "@/components/ui/button"
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog"
 import { Hint } from "@/components/video-assets/hint"
 import type { TallyVideo } from "@/lib/content-app/channel-tracker/tally"
@@ -40,14 +39,16 @@ export function VideoPlayer({ video, sample, popup = false }: { video: PlayableV
 }
 
 /**
- * The popup a video plays in, opened by the play icon on its card or row (Tyler, 24 Dec 2026: "Add an icon
- * here on hover over that opens the video in a popup modal"). It is the player alone over the darkened page,
+ * The popup a video plays in, opened by a click on its card's picture or by the play icon at the end of its
+ * row (Tyler, 24 Dec 2026: "opens the video in a popup modal"). It is the player alone over the darkened page,
  * with no window around it ("it should just only show the youtube player"), so a click beside it or Escape
  * closes it. `watch` opens it, and `popup` is drawn beside the list.
  */
 export function useVideoPopup(sample: boolean) {
   const [video, watch] = React.useState<PlayableVideo | null>(null)
   const last = useLastValue(video)
+  // What was clicked to open it, which has the focus again once it closes.
+  const opener = React.useRef<Element | null>(null)
   const popup = (
     <Dialog open={video !== null} onOpenChange={(open) => (open ? undefined : watch(null))}>
       {last ? (
@@ -58,7 +59,12 @@ export function useVideoPopup(sample: boolean) {
             // The keyboard starts on the popup, not in YouTube's player, which would keep Escape to itself.
             onOpenAutoFocus={(event) => {
               event.preventDefault()
+              opener.current = document.activeElement
               if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              if (opener.current instanceof HTMLElement) opener.current.focus()
             }}
             className={cn(
               "fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 outline-none",
@@ -76,31 +82,12 @@ export function useVideoPopup(sample: boolean) {
   return { watch, popup }
 }
 
-const WATCH_HINT = "Watch in a popup"
-
-/** The play icon at the top right of a card's picture, shown while the card is pointed at, and always on a touch screen. Its card is the `group/video`. */
-export function WatchButton({ title, onWatch }: { title: string; onWatch: () => void }) {
-  return (
-    <Hint label={WATCH_HINT}>
-      <Button
-        type="button"
-        size="icon-sm"
-        aria-label={`Watch ${title} in a popup`}
-        onClick={onWatch}
-        className="absolute top-2.5 right-2.5 bg-black/75 text-white opacity-0 transition-opacity group-hover/video:opacity-100 hover:bg-black focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-      >
-        <PlayIcon className="size-4 fill-current" />
-      </Button>
-    </Hint>
-  )
-}
-
-/** The same in a table's last column (`CrmTableRow`'s `buttons`). */
+/** The play icon in a table's last column (`CrmTableRow`'s `buttons`). */
 export function watchRowButton(title: string, onWatch: () => void) {
   return {
     label: `Watch ${title} in a popup`,
     icon: (
-      <Hint label={WATCH_HINT}>
+      <Hint label="Watch in a popup">
         <span className="grid size-7 place-items-center">
           <PlayIcon className="size-4 text-muted-foreground" />
         </span>

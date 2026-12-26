@@ -9,9 +9,10 @@ import { cn } from "@/lib/utils"
  * A status's name over its group, in small capitals after its dot
  * (`workspace/docs/content-status.md`): over a group of cards on Content, and
  * over a group of rows in the editors' Videos and Carousels lists. There it
- * has a line and how many are in the group at its end (Tyler, 24 Dec 2026:
- * "Add label divider with amount here"), and the pinned rows have a heading
- * of their own, since they stay on top whatever their status.
+ * has how many are in the group beside it, in a grey pill as the panel's own
+ * heading has (Tyler, 26 Dec 2026: "move the amount to be beside the label
+ * with bg"), and no line since the same day ("remove border"). The pinned rows
+ * have a heading of their own, since they stay on top whatever their status.
  */
 export function StatusHeading({ group, count }: { group: ContentStatus | "pinned"; count?: number }): React.ReactNode {
   return (
@@ -23,10 +24,9 @@ export function StatusHeading({ group, count }: { group: ContentStatus | "pinned
       )}
       {groupLabel(group)}
       {count === undefined ? null : (
-        <>
-          <span aria-hidden className="min-w-0 flex-1 border-t" />
-          <span className="shrink-0 tabular-nums">{count.toLocaleString("en-US")}</span>
-        </>
+        <span className="shrink-0 rounded-full bg-muted px-2 leading-5 font-medium tracking-normal text-foreground tabular-nums">
+          {count.toLocaleString("en-US")}
+        </span>
       )}
     </h3>
   )

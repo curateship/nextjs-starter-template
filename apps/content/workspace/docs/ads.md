@@ -13,9 +13,9 @@ moved it into Tools ("Move ads and subtitles into tools",
 Tools list. With no ads on the shelf it says "No ads yet. Each one stays
 here for every video."
 
-Its layout follows Tyler's picture of 20 Dec 2026 ("revamp ads tool"): Add an
-ad in the heading, then two white cards, Your ads with how many there are, and
-This video.
+Its layout follows Tyler's picture of 26 Dec 2026 ("revamp ads ui"): Add an ad
+in the heading, then three white cards. Your ads has how many there are, This
+video has its ads on a bar and in a list, and YouTube ad breaks is last.
 
 A guest sent from Project does not get Ads, the same as Sounds.
 
@@ -69,32 +69,34 @@ option that drops down after clicking the ad" and "Put the add text add to the
   folds open to the words, the look, Add at playhead, Save to shelf and Write
   with AI. Under its line are Upload a sponsor clip (a video or sound file),
   From your media (the media library picker) and AI sponsor read.
-- **Pressing an ad on the shelf** drops its placing options down under it:
+- **Every ad on the shelf shows its options** on one line under its name: Paid,
   where it goes (Equal parts, Where viewers stay, At the start or At the end)
-  and Place ads beside that. The first ad's options are open on arrival, as in
-  the picture. At the start and At the end were buttons of their own until 20
-  Dec 2026. They are not remembered for next time, because each press adds one
-  more ad there. How many times Place ads puts it in is set once for the video, in the
-  This video card (Tyler, 4 Nov 2026, put it in the ⋮; on 8 Dec 2026 the ⋮
-  went: "therees not enough things to require this"). Pressing it again folds them away. Where is a picker rather
-  than two tabs, because "Where viewers stay" alone is wider than the panel at
-  its narrowest.
-- **The This video card** says "None placed yet." until an ad is on the
-  timeline. It is about this video's ads: Ads in this video (how
-  many Place ads puts in), the totals, the warning, Copy ad break times and Swap,
-  then Take every ad off in red. It was the heading's ⋮ until 8 Dec 2026.
+  and Place ads. Until 26 Dec 2026 a click on an ad dropped them down, for one
+  ad at a time.
+  - Where it goes is each ad's own, and Equal parts or Where viewers stay is
+    kept for next time. At the start and At the end are not, because each click
+    adds one more ad there.
+  - The line wraps when the panel is narrow, or when "Where viewers stay" is
+    picked. At the panel's very narrowest those three words end in "…".
+- **Under the name is what it is and how long it plays:** "Video, 8s". The
+  length is read from the file by the browser, so a file that will not open has
+  none.
+- **The This video card** is about this video's ads: how many Place ads puts in,
+  where they are, and what they add up to
+  ([below](#what-the-this-video-card-shows)). It was the heading's ⋮ until 8 Dec
+  2026 (Tyler: "therees not enough things to require this").
 - **Add an ad** is the heading's button, on a row of its own under the heading
   until the panel is dragged wider. It opens the + menu above, over the video.
   From 8 to 20 Dec 2026 it was the Your ads card's button.
-- **Paid** is a tick under the placing options: "Somebody pays you for this
-  ad." See [Paid ads](#paid-ads).
-- **Each row** also drags onto the timeline, has a + to lay it at the playhead,
-  and a bin to take it off the shelf. Taking it off keeps the file in the
+- **Paid** is a tick on each ad: "Somebody pays you for this ad.", shown when
+  you point at it. See [Paid ads](#paid-ads).
+- **Each ad's top line** drags onto the timeline, by its six dots or anywhere
+  else on it, and has a + to lay the ad at the playhead and a bin to take it off the shelf. Taking it off keeps the file in the
   media library and leaves ads already in videos alone.
 
 ## Placing ads
 
-Press a shelf ad, say how many, then **Place ads**.
+Say how many in the This video card, then **Place ads** on the ad you want.
 
 - **Equal parts.** The video is split into one more part than there are ads,
   and an ad goes between each: 3 ads in a 12 minute video land at 3:00, 6:00
@@ -106,8 +108,8 @@ Press a shelf ad, say how many, then **Place ads**.
   of its spot, read off the captions' word times on the timeline. With no
   pause near, it at least moves to the end of the word it fell in. A video with
   no captions keeps the equal spots.
-- **How many** is the This video card's "Ads in this video", stepped with −
-  and + or typed. It starts on what the length rules give the video (below),
+- **How many** is the number in the This video card's heading, "3 ads", stepped
+  with − and + or typed. Changing it moves nothing until Place ads. It starts on what the length rules give the video (below),
   with "Settings suggests 2" under it, and can be changed before pressing. A video
   under the No ads under length is suggested 0, so the box goes down to 0, and
   Place ads with 0 places none and says "No ads to place."
@@ -115,8 +117,8 @@ Press a shelf ad, say how many, then **Place ads**.
   averaged over the viewer curves of the YouTube videos in this video's
   project (Tyler: "This video's project"), still at pauses and outside the clear
   ends. With fewer than 2 curves it says so and uses equal parts.
-- **Pressing it again** takes the ads it placed before off and lays a fresh set.
-  Ads you put down by hand stay.
+- **Pressing it again**, on the same ad or another, takes the ads it placed
+  before off and lays a fresh set. Ads you put down by hand stay.
 - **At the start and At the end** put the picked ad at 0:00 or after the last
   of the video, on purpose, past the clear ends.
 
@@ -194,16 +196,78 @@ Part 6).
 - **Music under an ad** already drops by itself, because ducking lowers a music
   lane under anything else making sound.
 
-## What the This video card reports
+## What the This video card shows
 
-- **In this video:** "3 ads placed · 1:30 of ads · 12:00 video". Past the limit set in
-  Settings it warns in red.
-- **Copy ad break times** copies where each ad that is not text starts, such as
-  "3:02, 6:10, 9:05", for YouTube Studio's ad breaks. Under 8 minutes it adds
-  that YouTube only allows ad breaks from 8 minutes.
-- **Swap** turns every ad from one shelf ad into the one pressed on the shelf,
-  in its place and mode. A different length moves the video after a pause ad.
-- **Take every ad off** removes them all, closing every gap.
+From Tyler's picture of 26 Dec 2026. With no ads on the timeline it says "None
+placed yet."
+
+- **The bar** is the whole video, ads included, with a black mark as wide as
+  each ad is long and the ad's number over it. Where two numbers would overlap,
+  the later one is left out and its mark stays.
+- **The list** has every ad in the order they play: its number, its name, and
+  "2:00 to 2:08, 8s".
+  - **A click** picks the ad on the timeline and moves the playhead to it, as in
+    Clip preview's list.
+  - **Dragging one by its six dots** trades places: the moments that have an ad
+    stay the same, and the ads move between them (`reorderAds`). Each keeps its
+    own length, so the video after a longer one moves, and the subtitles move
+    with it. Trading with an ad you put down by hand makes both of them yours, so
+    later edits and Place ads leave both where they are. With the ads locked, or
+    with one ad playing over another that stops the video, it says so and moves
+    nothing.
+  - **×** takes that one ad off and closes its gap.
+- **Swap** is under the ad you click, when the shelf has another
+  one. It turns every ad from the same shelf ad into the one you pick, in its
+  place and mode. A different length moves the video after a pause ad. Until 26
+  Dec 2026 it had a line of its own in this card.
+- **Too many ads:** past the limit set in Settings, a red box under the bar says
+  "Too many ads. Settings allows 15 out of every 100 seconds, and this video has
+  27." The last number is rounded up, so a video just over the limit never reads
+  as the limit itself.
+- **Along the foot:** "31s of ads in 8:00", and **Take every ad off**, which
+  removes them all and closes every gap.
+- **Each change is one Undo.**
+
+## YouTube ad breaks
+
+A card under This video that finds good moments for YouTube's own ads, to paste
+into YouTube Studio. Tyler picked it on 26 Dec 2026. It took the place of Copy ad
+break times, which copied where his own ads start, and left the project's intro
+out of the times.
+
+- **How often:** one every 8 minutes to start with (Tyler: "Every 8 minutes"),
+  from 3 to 60. The number is saved with the video, and each change is one Undo.
+- **Where each one goes:** "Just before a new place". Around 8:00, 16:00 and so
+  on it takes the nearest 📍 subtitle within 2 minutes and uses the last whole
+  second before it. The ad plays, then the walk comes back with the new place.
+- **With no 📍 near,** it uses the nearest cut between two pieces of footage, and
+  with no cut the nearest second with no subtitle.
+- **Never on a subtitle.** The whole second that is shown and copied is the one
+  checked.
+- **Never close together.** Two breaks are at least half the minutes apart, so 4
+  minutes at "every 8", and below every 4 minutes the search shrinks to that half.
+- **Away from his own ads:** at least 2 minutes from the start and the end of
+  each, text ads too (Tyler: "Away from sponsor ads").
+- **A break with no spot** is left out, and its row says why.
+- **After Place ads there is usually no room.** The settings start at one of his
+  ads every 4 minutes, and no moment between two of those is 2 minutes from both.
+  The card then shows one line in place of the rows.
+- **The ends stay clear:** the first minute, the last 30 seconds, the intro and
+  the outro. A video just over 8 minutes gets one, halfway if 8:00 is too near
+  the end.
+- **The times are the exported video's.** The intro is counted first, and a line
+  says so. A click on a time moves the playhead to that moment on the timeline.
+  An export with the intro switched off starts earlier by the intro's length.
+- **When the intro's or outro's length can't be read,** the card says so with Try
+  again and gives no times.
+- **Under 8 minutes,** intro and outro included, it lists nothing: YouTube allows
+  ad breaks from 8 minutes.
+- **Nothing is drawn or saved.** The spots are worked out from the video as it is
+  now (`src/lib/video/ad-breaks.ts`), so every edit moves them.
+
+YouTube's help page says you type a start time for each ad break, which is why
+each row has its own copy button: https://support.google.com/youtube/answer/6175006.
+How Studio wants a time typed has not been seen in a signed-in Studio.
 
 ## Settings → App settings → Ads
 

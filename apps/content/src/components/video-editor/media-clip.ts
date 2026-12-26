@@ -59,7 +59,7 @@ const LEVEL_WAIT_MS = 4000
  * now, and a drop that would wait longer than four seconds lands as recorded
  * while the measuring carries on for the next drop.
  */
-async function arrivalLevel(mediaId: string): Promise<number | undefined> {
+export async function arrivalLevel(mediaId: string): Promise<number | undefined> {
   const measured = loadLoudness([mediaId]).then(
     (loudness) => levelDbFor(loudness[mediaId]),
     () => undefined

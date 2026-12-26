@@ -271,6 +271,16 @@ describe("saving", () => {
     expect((await versions())[0]).toMatchObject({ reason: "claude", durationMs: 4_000, editedBy: "Claude" })
   })
 
+  it("keeps the end screen backdrop and the ad break minutes it read", async () => {
+    const kept = { endScreenBackdrop: { video: "Watch next", subscribe: "" }, adBreakMinutes: 12 }
+    const saved = await writeVideoTimeline(user.id, draft.id, { ...(await stored()), ...kept }, draft.version, db)
+    const { timeline } = (await open()).body
+    timeline.tracks[1].clips[0].durationMs = 4_000
+    expect((await saveTimeline(timeline, saved.version)).status).toBe(200)
+    expect(await stored()).toMatchObject(kept)
+    expect((await stored()).tracks[1].clips[0].durationMs).toBe(4_000)
+  })
+
   it("refuses a timeline built on an older version, and says which one it is at", async () => {
     const [held] = (await stored()).tracks[1].clips
     await writeVideoTimeline(user.id, draft.id, walk([{ ...held, durationMs: 9_000 }]), draft.version, db)

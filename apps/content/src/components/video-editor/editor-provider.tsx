@@ -34,6 +34,8 @@ function serializeTimeline(timeline: ProjectTimeline) {
     subtitles: timeline.subtitles,
     frameRate: timeline.frameRate,
     review: timeline.review,
+    adBreakMinutes: timeline.adBreakMinutes,
+    endScreenBackdrop: timeline.endScreenBackdrop,
   })
 }
 
@@ -160,6 +162,8 @@ export function EditorProvider({
   const marks = useEditorStoreSelector(store, (snapshot) => snapshot.state.marks)
   const reviewKept = useEditorStoreSelector(store, (snapshot) => snapshot.state.reviewKept)
   const reviewChoices = useEditorStoreSelector(store, (snapshot) => snapshot.state.reviewChoices)
+  const adBreakMinutes = useEditorStoreSelector(store, (snapshot) => snapshot.state.adBreakMinutes)
+  const endScreenBackdrop = useEditorStoreSelector(store, (snapshot) => snapshot.state.endScreenBackdrop)
   // The version this editor's saves are built on. It moves forward with every
   // accepted save; a refusal means somebody else wrote first.
   const versionRef = React.useRef(document.version)
@@ -316,6 +320,8 @@ export function EditorProvider({
       ...(subtitles.length ? { subtitles } : {}),
       ...(frameRate ? { frameRate } : {}),
       ...(review ? { review } : {}),
+      ...(adBreakMinutes ? { adBreakMinutes } : {}),
+      ...(endScreenBackdrop ? { endScreenBackdrop } : {}),
     }
     const serialized = serializeTimeline(snapshot)
     // Nothing has actually changed — opening a project is not an edit, and
@@ -342,7 +348,21 @@ export function EditorProvider({
     const timer = setTimeout(() => void saveNow(), AUTOSAVE_DEBOUNCE_MS)
 
     return () => clearTimeout(timer)
-  }, [saveNow, store, tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept, reviewChoices, locked])
+  }, [
+    saveNow,
+    store,
+    tracks,
+    aspect,
+    progressBar,
+    subtitles,
+    frameRate,
+    marks,
+    reviewKept,
+    reviewChoices,
+    adBreakMinutes,
+    endScreenBackdrop,
+    locked,
+  ])
 
   // Work still inside the debounce window when the editor closes — going back
   // to the list, say — is sent on the way out.

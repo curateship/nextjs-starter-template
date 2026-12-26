@@ -53,6 +53,10 @@ import { subtitlesFollowEdit } from "@/lib/video/subtitle-follow"
 import type { FinderId } from "@/lib/video/walk-edit-settings"
 import { markBetween, savedReview, withChoice, withoutChoices, type ReviewChoices, type ReviewMark } from "@/lib/video/review-marks"
 import { layCover, withoutCover, type CoveredStretch, type CoverPiece } from "@/lib/video/cover-music"
+import { AD_BREAK_MINUTES } from "@/lib/video/ad-breaks"
+import { musicRefusal } from "@/lib/video/background-music"
+import type { EndScreenBackdrop } from "@/lib/video/end-screen-backdrop"
+import { withoutClips } from "@/lib/video/songs-in-video"
 import { findTurnOnCc, newTurnOnCcClip } from "@/lib/video/turn-on-cc"
 import { soundsOnTheirPress } from "@/lib/video/press-sounds"
 import { BELL_PRESS_MS, newBellSoundClip, type SocialPlatform } from "@/lib/video/social-stickers"
@@ -113,6 +117,14 @@ export type EditorState = {
   marks: ReviewMark[]
   reviewKept: string[]
   reviewChoices: ReviewChoices
+  // How many minutes apart the Ads tool looks for YouTube ad breaks, or null
+  // for the usual 8 (ad-breaks.ts). Undone with the lanes.
+  adBreakMinutes: number | null
+  // The backdrop under YouTube's end screen, or none (end-screen-backdrop.ts).
+  // Undone with the lanes. `endScreenBefore` is how it was before a run of
+  // typing still under way, as `subtitlesBefore` is; null outside one.
+  endScreenBackdrop: EndScreenBackdrop | null
+  endScreenBefore: { was: EndScreenBackdrop | null } | null
   // Where I was pressed, while its O is still to come. Not saved and not
   // undone: it is a mark being made.
   markStartMs: number | null
@@ -128,13 +140,11 @@ export type EditorState = {
   future: EditorHistoryEntry[]
 }
 
-export type EditorHistoryEntry = {
-  tracks: EditorTrack[]
-  subtitles: Subtitle[]
-  marks: ReviewMark[]
-  reviewKept: string[]
-  reviewChoices: ReviewChoices
-}
+/** Everything Undo puts back. */
+export type EditorHistoryEntry = Pick<
+  EditorState,
+  "tracks" | "subtitles" | "marks" | "reviewKept" | "reviewChoices" | "adBreakMinutes" | "endScreenBackdrop"
+>
 
 export type EditorAction =
   | { type: "ADD_CLIP"; clip: EditorClip; atMs: number; trackId?: string }
@@ -282,9 +292,13 @@ export type EditorAction =
   | { type: "INSERT_CAPTIONS"; captions: EditorClip[] }
   // A music track under the whole project, on a lane of its own at the bottom
   // with ducking on (see background-music.ts). One action, one undo.
-  // `blended` is the second lane of a track laid with Blend the repeats
-  // (background-music.ts layAudioRepeats): both lanes go in as one Undo.
-  | { type: "ADD_MUSIC_TRACK"; clips: EditorClip[]; blended?: EditorClip[] }
+  // `blended` is the second lane of a track laid with Blend the repeats, or of
+  // Music one after another (background-music.ts layAudioRepeats): both lanes
+  // go in as one Undo. `replacing` is the music it takes the place of.
+  | { type: "ADD_MUSIC_TRACK"; clips: EditorClip[]; blended?: EditorClip[]; replacing?: string[] }
+  // Swap a song (songs-in-video.ts works the tracks out, so it can say why
+  // when it cannot), as one undo step.
+  | { type: "SWAP_SONG"; tracks: EditorTrack[] }
   | { type: "DELETE_CLIP"; clipId: string }
   // Every clip picked with Shift or Cmd at once, as one undo step.
   | { type: "DELETE_CLIPS"; clipIds: string[] }
@@ -314,6 +328,10 @@ export type EditorAction =
   | { type: "SET_ASPECT"; aspect: AspectRatio }
   | { type: "SET_PROGRESS_BAR"; progressBar: ProgressBar | null }
   | { type: "SET_FRAME_RATE"; frameRate: RenderFrameRate | null }
+  | { type: "SET_AD_BREAK_MINUTES"; minutes: number }
+  // Put on, taken off (null), or its words changed. `transient` is a letter
+  // typed: the whole run of typing is one undo step.
+  | { type: "SET_END_SCREEN_BACKDROP"; backdrop: EndScreenBackdrop | null; transient?: boolean }
   // Every change to the subtitles made by hand (subtitles.ts works the new
   // list out). `transient` is typing or a drag still under way: one Undo
   // takes the whole run back.
@@ -403,6 +421,9 @@ export function createInitialEditorState(
     marks: timeline?.review?.marks ?? [],
     reviewKept: timeline?.review?.kept ?? [],
     reviewChoices: timeline?.review?.choices ?? {},
+    adBreakMinutes: timeline?.adBreakMinutes ?? null,
+    endScreenBackdrop: timeline?.endScreenBackdrop ?? null,
+    endScreenBefore: null,
     markStartMs: null,
     copiedLook: null,
     cutMode: false,
@@ -662,6 +683,8 @@ function historyEntry(state: EditorState): EditorHistoryEntry {
     marks: state.marks,
     reviewKept: state.reviewKept,
     reviewChoices: state.reviewChoices,
+    adBreakMinutes: state.adBreakMinutes,
+    endScreenBackdrop: state.endScreenBefore ? state.endScreenBefore.was : state.endScreenBackdrop,
   }
 }
 
@@ -671,6 +694,7 @@ function pushUndo(state: EditorState, tracks: EditorTrack[]): EditorState {
     ...state,
     tracks,
     subtitlesBefore: null,
+    endScreenBefore: null,
     past: [...state.past.slice(-UNDO_LIMIT + 1), historyEntry(state)],
     future: [],
   }
@@ -890,6 +914,19 @@ function pasteClips(
   }
 }
 
+/**
+ * Actions the subtitles and the Review marks never follow. Undo, Redo and an
+ * earlier version bring their own back, and a change of music moves no footage.
+ */
+const LINES_STAY = new Set<EditorAction["type"]>([
+  "UNDO",
+  "REDO",
+  "DROP_LAST_STEP",
+  "RESTORE_TIMELINE",
+  "ADD_MUSIC_TRACK",
+  "SWAP_SONG",
+])
+
 /** Actions that are an edit to the ads themselves, so the placed ads are not spread out again after them. */
 const AD_EDITS = new Set<EditorAction["type"]>([
   "EDIT_ADS",
@@ -931,16 +968,13 @@ function afterEdit(state: EditorState, action: EditorAction, next: EditorState) 
 /**
  * The subtitles over the clips an edit moved, cut or deleted, moved, cut or
  * deleted with them (subtitle-follow.ts), after the ads have taken their
- * places. Undo, Redo and an earlier version bring their own subtitles back.
+ * places.
  */
 function withSubtitlesFollowing(state: EditorState, action: EditorAction, next: EditorState) {
   if (
     next.tracks === state.tracks ||
     next.subtitles !== state.subtitles ||
-    action.type === "UNDO" ||
-    action.type === "REDO" ||
-    action.type === "DROP_LAST_STEP" ||
-    action.type === "RESTORE_TIMELINE"
+    LINES_STAY.has(action.type)
   ) {
     return next
   }
@@ -959,10 +993,7 @@ function withMarksFollowing(state: EditorState, action: EditorAction, next: Edit
   if (
     !next.marks.length ||
     next.tracks === state.tracks ||
-    action.type === "UNDO" ||
-    action.type === "REDO" ||
-    action.type === "DROP_LAST_STEP" ||
-    action.type === "RESTORE_TIMELINE"
+    LINES_STAY.has(action.type)
   ) {
     return next
   }
@@ -1425,23 +1456,20 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
     }
 
     case "ADD_MUSIC_TRACK": {
-      if (!action.clips.length || state.tracks.length >= MAX_TIMELINE_TRACKS) {
-        return state
-      }
-      const music: EditorTrack = {
-        ...newTrack(),
-        duck: true,
-        clips: action.clips,
-      }
-      const blended: EditorTrack[] =
-        action.blended?.length && state.tracks.length + 1 < MAX_TIMELINE_TRACKS
-          ? [{ ...newTrack(), duck: true, clips: action.blended }]
-          : []
+      const kept = action.replacing?.length ? withoutClips(state.tracks, action.replacing) : state.tracks
+      // Both lanes of a blend or neither: one alone would lose every other song.
+      if (musicRefusal(kept, action.clips, action.blended)) return state
+      const music = [action.clips, action.blended ?? []]
+        .filter((clips) => clips.length)
+        .map((clips): EditorTrack => ({ ...newTrack(), duck: true, clips }))
       return {
-        ...pushUndo(state, [...state.tracks, music, ...blended]),
+        ...pushUndo(state, [...kept, ...music]),
         selectedClipId: action.clips[0].id,
       }
     }
+
+    case "SWAP_SONG":
+      return { ...pushUndo(state, action.tracks), selectedClipId: null }
 
     case "DUPLICATE_CLIP": {
       const found = findClip(state.tracks, action.clipId)
@@ -1889,6 +1917,24 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
     case "SET_FRAME_RATE":
       return { ...state, frameRate: action.frameRate }
 
+    case "SET_AD_BREAK_MINUTES":
+      if (action.minutes === (state.adBreakMinutes ?? AD_BREAK_MINUTES)) return state
+      return { ...pushUndo(state, state.tracks), adBreakMinutes: action.minutes }
+
+    case "SET_END_SCREEN_BACKDROP":
+      if (action.transient) {
+        return {
+          ...state,
+          endScreenBackdrop: action.backdrop,
+          endScreenBefore: state.endScreenBefore ?? { was: state.endScreenBackdrop },
+        }
+      }
+      // Typed and typed back: nothing changed, so there is nothing to undo.
+      if (state.endScreenBefore && JSON.stringify(state.endScreenBefore.was) === JSON.stringify(action.backdrop)) {
+        return { ...state, endScreenBackdrop: state.endScreenBefore.was, endScreenBefore: null }
+      }
+      return { ...pushUndo(state, state.tracks), endScreenBackdrop: action.backdrop }
+
     case "SET_SUBTITLES":
       if (action.subtitles === state.subtitles) return state
       return action.transient
@@ -2062,6 +2108,8 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         marks: action.timeline.review?.marks ?? [],
         reviewKept: action.timeline.review?.kept ?? [],
         reviewChoices: action.timeline.review?.choices ?? {},
+        adBreakMinutes: action.timeline.adBreakMinutes ?? null,
+        endScreenBackdrop: action.timeline.endScreenBackdrop ?? null,
         aspect: action.timeline.aspect,
         progressBar: action.timeline.progressBar ?? null,
         frameRate: action.timeline.frameRate ?? null,
@@ -2074,11 +2122,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       if (!previous) return state
       return {
         ...state,
-        tracks: previous.tracks,
-        subtitles: previous.subtitles,
-        marks: previous.marks,
-        reviewKept: previous.reviewKept,
-        reviewChoices: previous.reviewChoices,
+        ...previous,
         past: state.past.slice(0, -1),
       }
     }
@@ -2088,12 +2132,9 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       if (!previous) return state
       return {
         ...state,
-        tracks: previous.tracks,
-        subtitles: previous.subtitles,
-        marks: previous.marks,
-        reviewKept: previous.reviewKept,
-        reviewChoices: previous.reviewChoices,
+        ...previous,
         subtitlesBefore: null,
+        endScreenBefore: null,
         past: state.past.slice(0, -1),
         future: [historyEntry(state), ...state.future],
         ...picksStillOn(state, previous.tracks),
@@ -2105,12 +2146,9 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       if (!next) return state
       return {
         ...state,
-        tracks: next.tracks,
-        subtitles: next.subtitles,
-        marks: next.marks,
-        reviewKept: next.reviewKept,
-        reviewChoices: next.reviewChoices,
+        ...next,
         subtitlesBefore: null,
+        endScreenBefore: null,
         past: [...state.past, historyEntry(state)],
         future: state.future.slice(1),
         ...picksStillOn(state, next.tracks),
@@ -2209,6 +2247,8 @@ export function createEditorStore(
           nextState.aspect !== snapshot.state.aspect ||
           nextState.progressBar !== snapshot.state.progressBar ||
           nextState.frameRate !== snapshot.state.frameRate ||
+          nextState.adBreakMinutes !== snapshot.state.adBreakMinutes ||
+          nextState.endScreenBackdrop !== snapshot.state.endScreenBackdrop ||
           nextState.subtitles !== snapshot.state.subtitles)
       ) {
         onLockedEdit()
@@ -2266,7 +2306,8 @@ type EditorContextValue = {
 
 /** The timeline as the editor holds it now, as it is saved. */
 export function timelineOf(store: EditorStore): ProjectTimeline {
-  const { tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept, reviewChoices } = store.getSnapshot().state
+  const { tracks, aspect, progressBar, subtitles, frameRate, marks, reviewKept, reviewChoices, adBreakMinutes, endScreenBackdrop } =
+    store.getSnapshot().state
   const review = savedReview(marks, reviewKept, reviewChoices)
   return {
     tracks,
@@ -2275,6 +2316,8 @@ export function timelineOf(store: EditorStore): ProjectTimeline {
     ...(subtitles.length ? { subtitles } : {}),
     ...(frameRate ? { frameRate } : {}),
     ...(review ? { review } : {}),
+    ...(adBreakMinutes ? { adBreakMinutes } : {}),
+    ...(endScreenBackdrop ? { endScreenBackdrop } : {}),
   }
 }
 

@@ -55,6 +55,8 @@ again.
   about 12 dB under it while somebody talks. The Volume slider on each clip
   changes it.
 - **Laying a second track** adds a second music lane. The first one stays.
+  For songs that follow each other, see
+  [Music one after another](#music-one-after-another).
 
 ## When the lengths do not match
 
@@ -74,7 +76,8 @@ The music always covers the video from its first moment to its last. How long
 - **An empty project** has no length to cover, so the track is laid once at its
   own length.
 - **Refusals:** a track so short it would need more than 500 pieces, or a
-  timeline that already has 50 lanes, gets a message instead of an edit.
+  timeline without room for every lane the music needs, gets a message instead
+  of an edit. Blended music needs two lanes, and goes in on both or not at all.
 
 ## Blend the repeats
 
@@ -95,6 +98,66 @@ instead (`layAudioRepeats` in `src/lib/video/background-music.ts`):
   too short to be worth playing is dropped and the copy before it runs on to
   the end instead.
 - Both lanes go in as one Undo.
+
+## Music one after another
+
+Tick several songs and they play in that order, each fading into the next.
+Tyler picked it on 26 Dec 2026.
+
+- **How:** Select at the top of the Music tab turns each song's + and trash can
+  into a tick box. The number beside a tick is where the song plays, and
+  unticking one closes up the numbers. **Play one after another** sits at the
+  panel's foot. Afterwards the ticks clear and Select closes.
+- **Fewer than two ticked** says "Tick two or more songs."
+- **The blend** is the one Blend the repeats uses, on two lanes: 3 seconds, and
+  never more than a third of the shorter of the two songs that meet. That switch
+  has no say here and is hidden while Select is on; these songs always blend.
+- **Songs that end before the video** start again from the first, in the same
+  order (Tyler: "Start again from the first").
+- **The end:** the last song is cut where the video ends and fades out over 2
+  seconds. A leftover too short to be worth playing is dropped.
+- **Music already in the video** opens a small window, each time (Tyler: "Ask me
+  each time"). **Replace the music** takes every song out and puts these in.
+  **Keep both** plays these on top. Either is one Undo.
+- **What Replace takes out:** see [What counts as music](#what-counts-as-music).
+  Clip preview's own music stays.
+- **A song whose length can't be read** is named, and nothing is added.
+- **An empty video** gets each song once.
+
+The + on one song asks nothing and works as it always has.
+
+## Swap a song
+
+With music in the video, the Music tab opens with **In this video**: one row for
+each song, how long it plays in total, and **Swap**. Picking another song from
+the Music list changes it everywhere in the video as one Undo. Tyler picked it on
+26 Dec 2026.
+
+- **It covers the same stretch** (Tyler: "Cover the same stretch"). An old song
+  that covered 12 minutes gives way to a 5 minute song twice in full, then 2
+  minutes with a fade out. A longer song is cut where the old one ended.
+- **A stretch** is one unbroken run of the old song, also when its repeats blend
+  across two lanes or one clip loops. The new song starts from its top in each
+  stretch.
+- **Kept:** the first piece's fade in, the last piece's fade out, the volume and
+  the mute. Where the old volume changed partway, the new song changes at the
+  same moment. A song that arrived evened out
+  ([even-out-clip-volume.md](even-out-clip-volume.md)) is swapped for one evened
+  out the same way.
+- **Its repeats blend only if the old ones did.**
+- **In the middle of a list,** the songs either side stay where they are and
+  still blend into the new one. Its own repeats sit back to back on its lane.
+- **Clip preview's music changes too** when it is the same song, at the same place
+  and length, and still belongs to the preview.
+- **With no other song on the list** it says "Upload another song first."
+
+## What counts as music
+
+For Replace the music and In this video (`src/lib/video/songs-in-video.ts`): a
+sound clip whose file is on the Music list, or that sits on a lane with "Duck
+under voice" on. Never a voice AI made, a starter sound, an ad, Cover's street
+sound or a sticker's click. A file on the timeline but off the Music list still
+shows, by its file name.
 
 ## The fade
 
