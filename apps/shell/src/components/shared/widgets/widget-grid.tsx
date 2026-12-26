@@ -2,13 +2,20 @@ import * as React from "react"
 
 import { AdditionBoundary } from "@/components/shared/widgets/addition-boundary"
 import { WidgetCard } from "@/components/shared/widgets/widget-card"
+import { WidgetHeightHandle } from "@/components/shared/widgets/widget-height-handle"
 import { EmptySpot, WidgetMenu, type Spot } from "@/components/shared/widgets/widget-menus"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { pageGutter } from "@/lib/layout/shell-gutter"
 import type { AdminAddition, AdminAdditionProps } from "@/lib/admin-dashboard/admin-additions"
 import {
   appWidgetId,
+  gridColumns,
+  offeredWidgets,
+  setTopShare,
+  shareIndex,
   SHELL_WIDGET_IDS,
+  topShares,
+  topShareVariable,
   type WidgetBoard,
   type WidgetLayout,
   type WidgetRowName,
@@ -29,9 +36,12 @@ import { cn } from "@/lib/utils"
  *
  * - **Wide:** the rows share the height, so the whole of Overview fits with
  *   no page scroll, and a long list scrolls inside its own card ("Fill the
- *   panel").
+ *   panel"). Dragging a top widget's bottom edge makes that widget taller and
+ *   the one under it shorter (Tyler, 26 Dec 2026: "I want to be able to drag
+ *   vertically ... to change the height of the widget", "just that widget").
+ *   With different numbers of columns in the two rows, the whole row moves.
  * - **Narrow, or a phone:** one widget under another at its own height, and
- *   Overview scrolls.
+ *   Overview scrolls. There is nothing to drag.
  *
  * A spot holding a widget draws `drawWidget`'s card, or the app's widget of
  * that id; an empty one is pressed to add a widget there.
@@ -52,41 +62,79 @@ export function WidgetGrid({
 }) {
   const names: WidgetRowName[] = layout.bottom.columns > 0 ? ["top", "bottom"] : ["top"]
   const rows = names.map((name) => ({ name, ...layout[name] }))
+  const twoRows = rows.length === 2
+  const columns = gridColumns(layout)
+  const shares = topShares(layout)
+  const shareStyle = Object.fromEntries(shares.map((share, index) => [topShareVariable(index), share / 100]))
+  const nameOf = (id: string | null, index: number) =>
+    offeredWidgets(source).find((choice) => choice.id === id)?.label ?? `top spot ${index + 1}`
   return (
     // Stacked on a narrow dashboard, the cards scroll in the shared scroll
     // area. Wide, the grid is exactly the box's height, so nothing scrolls:
-    // the viewport's inner box is given the height for `h-full` to read.
+    // the viewport's inner box is given the height for `h-full` to read. Only
+    // a window too short for two 11rem widgets scrolls. 11rem is a card's
+    // heading and the biggest figures any widget puts under it.
     <ScrollArea className="@container min-h-0 flex-1" viewportClassName="@3xl:[&>div]:h-full">
       <div
-        style={{ gap: pageGutter }}
+        data-widget-grid=""
+        style={
+          { gap: pageGutter, "--widget-gap": pageGutter, "--widget-columns": columns, ...shareStyle } as React.CSSProperties
+        }
         className={cn(
           // The site's gutter between the cards, from Settings → Styling, the
           // same gap the panels keep between themselves (Tyler, 8 Nov 2026:
           // "the widgets doesnt follow the gutter settings"), and none round
           // them: the cards' own edges line up with the left panel's.
-          "grid grid-cols-[minmax(0,1fr)] @3xl:h-full",
-          rows.length === 2 ? "@3xl:grid-rows-2" : "@3xl:grid-rows-1"
+          "grid grid-cols-[minmax(0,1fr)] @3xl:h-full @3xl:grid-rows-[minmax(0,1fr)] @3xl:[grid-template-columns:repeat(var(--widget-columns),minmax(0,1fr))]",
+          twoRows && "@3xl:min-h-[calc(22rem+var(--widget-gap))]"
         )}
       >
         {rows.map((row) => (
-          <div
-            key={row.name}
-            className="grid grid-cols-[minmax(0,1fr)] @3xl:min-h-0 @3xl:[grid-template-columns:repeat(var(--widget-columns),minmax(0,1fr))]"
-            style={{ "--widget-columns": row.columns, gap: pageGutter } as React.CSSProperties}
-          >
+          // Wide, a row is not a box: every widget sits straight in the grid's
+          // one row, a top one hanging from its top and a bottom one standing
+          // on its foot, so each can have a height of its own and neither row
+          // covers the other.
+          <div key={row.name} className="grid grid-cols-[minmax(0,1fr)] @3xl:contents" style={{ gap: pageGutter }}>
             {row.spots.map((id, index) => {
               const menu: WidgetMenuProps = { ...source, layout, spot: { row: row.name, index }, onChange }
-              if (!id) return <EmptySpot key={`empty-${index}`} {...menu} />
-              const drawn = drawWidget?.(id, menu)
+              const share = shareIndex(layout, index)
+              const top = row.name === "top"
+              const span = columns / row.columns
               return (
-                <React.Fragment key={id}>
-                  {drawn ??
-                    (source.board && days ? (
+                <div
+                  key={id ?? `empty-${index}`}
+                  style={
+                    {
+                      gridColumn: `${index * span + 1} / span ${span}`,
+                      "--widget-share": top
+                        ? `var(${topShareVariable(share)})`
+                        : `(1 - var(${topShareVariable(share)}))`,
+                    } as React.CSSProperties
+                  }
+                  className={cn(
+                    // Not there at all when stacked, so a widget is its own height.
+                    "contents @3xl:relative @3xl:row-start-1 @3xl:grid @3xl:min-w-0 @3xl:grid-cols-[minmax(0,1fr)] @3xl:grid-rows-[minmax(0,1fr)]",
+                    twoRows
+                      ? "@3xl:h-[calc((100%-var(--widget-gap))*var(--widget-share))] @3xl:max-h-[calc(100%-var(--widget-gap)-11rem)] @3xl:min-h-44"
+                      : "@3xl:h-full",
+                    !top && "@3xl:self-end"
+                  )}
+                >
+                  {(id ? drawWidget?.(id, menu) : null) ??
+                    (id && source.board && days ? (
                       <AppWidget id={id} board={source.board} days={days} menu={menu} />
                     ) : (
                       <EmptySpot {...menu} />
                     ))}
-                </React.Fragment>
+                  {twoRows && top ? (
+                    <WidgetHeightHandle
+                      label={nameOf(id, index)}
+                      index={share}
+                      share={shares[share]}
+                      onChange={(next) => onChange(setTopShare(layout, share, next))}
+                    />
+                  ) : null}
+                </div>
               )
             })}
           </div>

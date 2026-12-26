@@ -14,6 +14,7 @@ import {
   WorkflowIcon,
   type LucideIcon,
 } from "lucide-react"
+import { z } from "zod"
 
 import { appAdminWidgets, appCrmWidgets } from "@/lib/app-options"
 
@@ -26,6 +27,8 @@ import { appAdminWidgets, appCrmWidgets } from "@/lib/app-options"
  *   none (one row) or 1 to 4.
  * - Each column is a spot holding one widget, or nothing (Empty). A widget
  *   shows once: placing it in a second spot takes it out of the first.
+ * - A widget over another can be made taller or shorter, and the one under it
+ *   takes the rest (`topShares`).
  * - The layout is the site's, one for every admin, saved in
  *   `admin_widget_layouts`, one per dashboard (`WidgetBoard`).
  *
@@ -128,8 +131,81 @@ export const TOP_ROW_COLUMNS = [1, 2, 3, 4] as const
 export const BOTTOM_ROW_COLUMNS = [0, 1, 2, 3, 4] as const
 
 export type WidgetRow = { columns: number; spots: (string | null)[] }
-export type WidgetLayout = { top: WidgetRow; bottom: WidgetRow }
-export type WidgetRowName = keyof WidgetLayout
+export type WidgetLayout = {
+  top: WidgetRow
+  bottom: WidgetRow
+  /**
+   * How much of the height each top widget takes, out of 100; the widget
+   * under it takes the rest. One number per column when both rows have the
+   * same number of columns, so each widget has a height of its own (Tyler, 26
+   * Dec 2026: "just that widget"). With different numbers a widget sits over
+   * parts of two others, so there is one number and the whole row moves.
+   * Left out while every widget is at half.
+   */
+  topShares?: number[]
+}
+export type WidgetRowName = "top" | "bottom"
+
+/**
+ * `topShares` as a save sends it, for the shell's own save and for each app's
+ * grid of its own. A save that leaves it out of its fields loses the heights.
+ */
+export const topSharesSchema = z.array(z.number()).max(4).optional()
+
+/**
+ * How many columns the grid needs for both rows to sit in it, each widget
+ * taking an equal number of them: 2 over 2 needs two, 2 over 3 needs six.
+ */
+export function gridColumns({ top, bottom }: Pick<WidgetLayout, "top" | "bottom">) {
+  let columns = top.columns
+  while (bottom.columns > 0 && columns % bottom.columns !== 0) columns += top.columns
+  return columns
+}
+
+/** Half each, what a widget has until its edge is dragged. */
+export const EVEN_SHARE = 50
+/** The least and most of the height a top widget can take, out of 100. */
+export const MIN_TOP_SHARE = 10
+export const MAX_TOP_SHARE = 90
+
+/** How many heights a layout has: one per column, one for the whole row, or none with one row. */
+function shareCount(layout: Pick<WidgetLayout, "top" | "bottom">) {
+  if (layout.bottom.columns === 0) return 0
+  return layout.top.columns === layout.bottom.columns ? layout.top.columns : 1
+}
+
+/** Which of `topShares` a spot goes by: its own column's, or the row's one. */
+export function shareIndex(layout: WidgetLayout, spot: number) {
+  return shareCount(layout) === 1 ? 0 : spot
+}
+
+/** To a tenth, which is about a pixel, so what is drawn is what is saved. */
+export function clampTopShare(share: number) {
+  return Math.round(Math.min(MAX_TOP_SHARE, Math.max(MIN_TOP_SHARE, share)) * 10) / 10
+}
+
+/** Every top height a layout draws with, half where none was dragged. */
+export function topShares(layout: WidgetLayout): number[] {
+  return Array.from({ length: shareCount(layout) }, (_, index) => layout.topShares?.[index] ?? EVEN_SHARE)
+}
+
+/** The CSS variable the grid keeps one of those heights in, from 0 to 1. */
+export function topShareVariable(index: number) {
+  return `--widget-top-${index}`
+}
+
+/** Sets the heights, and leaves them out again once every one is half. */
+function withTopShares({ top, bottom }: WidgetLayout, shares: number[]): WidgetLayout {
+  return shares.some((share) => share !== EVEN_SHARE) ? { top, bottom, topShares: shares } : { top, bottom }
+}
+
+/** One top widget made taller or shorter; the one under it takes the rest. */
+export function setTopShare(layout: WidgetLayout, index: number, share: number): WidgetLayout {
+  return withTopShares(
+    layout,
+    topShares(layout).map((was, at) => (at === index ? clampTopShare(share) : was))
+  )
+}
 
 /** What a site's Admin Overview starts with: two charts on top, three lists under them. */
 export const DEFAULT_WIDGET_LAYOUT: WidgetLayout = {
@@ -158,7 +234,9 @@ function readColumns(value: unknown, allowed: readonly number[], fallback: numbe
 /**
  * A stored or sent layout made safe: columns within their range, exactly one
  * spot per column, widgets nobody knows (an app's that was taken away)
- * emptied, and a widget shown twice kept only in its first spot.
+ * emptied, and a widget shown twice kept only in its first spot. Heights are
+ * kept within their range, and only when there is one for every column they
+ * belong to.
  * `known` is every widget id there is; the server passes the same list.
  * `defaults` is the dashboard's starting layout, which a row never saved
  * reads as.
@@ -186,22 +264,32 @@ export function cleanWidgetLayout(
     })
     return { columns, spots }
   }
-  return { top: row("top", TOP_ROW_COLUMNS), bottom: row("bottom", BOTTOM_ROW_COLUMNS) }
+  const layout = { top: row("top", TOP_ROW_COLUMNS), bottom: row("bottom", BOTTOM_ROW_COLUMNS) }
+  const shares = raw.topShares
+  if (!Array.isArray(shares) || shares.length !== shareCount(layout)) return layout
+  return withTopShares(
+    layout,
+    shares.map((share) => (typeof share === "number" && Number.isFinite(share) ? clampTopShare(share) : EVEN_SHARE))
+  )
 }
 
 /**
  * A row given a new number of columns. Spots that stay keep their widget;
- * new ones start Empty, and the ones taken away go with their widgets.
+ * new ones start Empty, and the ones taken away go with their widgets. Every
+ * height goes back to half, since a new number of columns puts other widgets
+ * over each other.
  */
 export function setRowColumns(layout: WidgetLayout, name: WidgetRowName, columns: number): WidgetLayout {
   const current = layout[name]
+  if (columns === current.columns) return layout
   const spots = Array.from({ length: columns }, (_, index) => current.spots[index] ?? null)
-  return { ...layout, [name]: { columns, spots } }
+  return { top: layout.top, bottom: layout.bottom, [name]: { columns, spots } }
 }
 
 /**
  * A widget (or Empty, null) put in one spot. The widget leaves any other
- * spot it was in, so it still shows once.
+ * spot it was in, so it still shows once. Heights belong to the spots, so
+ * they stay as they are.
  */
 export function placeWidget(
   layout: WidgetLayout,
@@ -213,7 +301,7 @@ export function placeWidget(
     ...row,
     spots: row.spots.map((spot) => (id !== null && spot === id ? null : spot)),
   })
-  const next = { top: clear(layout.top), bottom: clear(layout.bottom) }
+  const next = { ...layout, top: clear(layout.top), bottom: clear(layout.bottom) }
   next[name] = { ...next[name], spots: next[name].spots.map((spot, at) => (at === index ? id : spot)) }
   return next
 }

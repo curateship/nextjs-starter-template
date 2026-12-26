@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
+import { topSharesSchema, type WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 import { BOTS_PAGE_LOCKED, BOTS_PAGE_TOO_LONG } from "@/lib/bots/bots-page"
 import { BOTS_VIEWS, type BotsView } from "@/lib/bots/bots-search"
 import { BOTS_WIDGET_IDS } from "@/lib/bots/bots-widgets"
@@ -83,7 +83,7 @@ const row = z.object({ columns: z.number().int().min(0).max(4), spots: z.array(s
 
 const saveLayoutFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ top: row, bottom: row }))
+  .inputValidator(z.object({ top: row, bottom: row, topShares: topSharesSchema }))
   .handler(({ context, data }) => saveBotsWidgets(context.user.id, data))
 
 export function loadBotsPage() {

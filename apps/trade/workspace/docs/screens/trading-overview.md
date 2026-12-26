@@ -28,6 +28,11 @@ card. Its layout copies the design Tyler sent on 23 Sep 2026
   to the same width never showed it, because Chrome fills the box (Tyler,
   23 Nov 2026: "its fine when I resize the brwoser but for somr reason the
   safari mobile browser still shows the gap").
+- **The chart shrinks with the card.** On a wide Overview the chart goes down
+  to 96px as the card is dragged shorter, and below that the figures and chart
+  scroll inside the card. Before 26 Dec 2026 the chart was never under 256px,
+  so a card under about 450px tall cut the dates off with no way to reach
+  them. Stacked on a phone it is 256px, as before.
 - **The header is centred:** the figure and the wallets button share one
   middle at every width. Top-aligned, the figure sat 4px higher than the
   button on a phone (Tyler, 23 Nov 2026: "This needs to be aligned in the
@@ -62,6 +67,19 @@ at their own height and Overview scrolls. Each person keeps their own layout
 (`trade_prefs.overview_widgets`), starting with PnL Graph and Active Trades on
 top and Running bots and All trades under them. The card's heading holds the
 name, the count and the widget's ⋮. Widgets are the site's gutter apart.
+
+A top widget's bottom edge is dragged up or down to change its height (Tyler,
+26 Dec 2026: "for widgets, I want to be able to drag vertically ... to change
+the height of the widget", then "just that widget").
+
+- **What moves:** that widget and the one under it. Making Profit calendar
+  taller makes the spot under it shorter and leaves PnL Graph alone. With
+  different numbers of columns in the two rows, the whole row moves.
+- **Saved:** with the layout, per account, once per drag. The Bots Overview
+  keeps its own heights the same way.
+- **The rest** (how far it goes, double-click for half, the keyboard, what puts
+  the heights back) is the shell's and is in the repo's
+  `docs/shell/admin-blocks-and-widgets.md` under "A widget's own height".
 
 Each widget's ⋮ holds that widget's own options, then Manage widgets under a
 line (Tyler, 10 Nov 2026: "remove the widget management out of the widget

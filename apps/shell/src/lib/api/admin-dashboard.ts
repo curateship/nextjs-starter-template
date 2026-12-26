@@ -2,7 +2,12 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { ADMIN_PAGE_SIDES, type AdminPageSide } from "@/lib/admin-dashboard/admin-page"
-import { WIDGET_BOARDS, type WidgetBoard, type WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
+import {
+  topSharesSchema,
+  WIDGET_BOARDS,
+  type WidgetBoard,
+  type WidgetLayout,
+} from "@/lib/admin-dashboard/overview-widgets"
 import { PAGE_MAX_LENGTH, type StoredPage } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
 import {
@@ -94,7 +99,12 @@ const rowSchema = z.object({
 
 const saveWidgetsFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ board: boardSchema, layout: z.object({ top: rowSchema, bottom: rowSchema }) }))
+  .inputValidator(
+    z.object({
+      board: boardSchema,
+      layout: z.object({ top: rowSchema, bottom: rowSchema, topShares: topSharesSchema }),
+    })
+  )
   .handler(async ({ data, context }): Promise<WidgetLayout> => {
     const workspaceId = await workspaceIdForRequest(context.user.id)
     return saveWidgetLayout(workspaceId, data.board, data.layout)

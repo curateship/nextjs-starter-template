@@ -289,6 +289,17 @@ describe("the Trade dashboard's Overview layout", () => {
     expect(await loadTradingOverviewWidgets(theirs.id)).toEqual(saved)
     expect(await loadTradingOverviewWidgets(mine.id)).toEqual(DEFAULT_TRADING_WIDGET_LAYOUT)
   })
+
+  it("keeps the height a widget was dragged to", async () => {
+    const { id } = await insertUser(database)
+    const layout = {
+      top: { columns: 2, spots: ["equity", "profit-calendar"] },
+      bottom: { columns: 2, spots: [null, null] },
+      topShares: [50, 72.5],
+    }
+    expect(await saveTradingOverviewWidgets(id, layout)).toEqual(layout)
+    expect(await loadTradingOverviewWidgets(id)).toEqual(layout)
+  })
 })
 
 describe("where a bare /trade opens", () => {

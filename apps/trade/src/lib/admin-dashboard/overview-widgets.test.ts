@@ -4,13 +4,17 @@ import { describe, expect, it } from "vitest"
 import {
   appWidgetId,
   cleanWidgetLayout,
+  gridColumns,
   noWidgetsText,
   offeredWidgets,
   DEFAULT_CRM_WIDGET_LAYOUT,
   DEFAULT_WIDGET_LAYOUT,
   placeWidget,
   setRowColumns,
+  setTopShare,
+  shareIndex,
   SHELL_WIDGET_IDS,
+  topShares,
   widgetsShown,
   widgetChoices,
 } from "@/lib/admin-dashboard/overview-widgets"
@@ -114,6 +118,57 @@ describe("Overview's widget layout", () => {
     expect(widgetsShown(DEFAULT_WIDGET_LAYOUT)).toBe(5)
     expect(widgetsShown(placeWidget(DEFAULT_WIDGET_LAYOUT, "top", 0, null))).toBe(4)
     expect(widgetsShown(setRowColumns(DEFAULT_WIDGET_LAYOUT, "bottom", 0))).toBe(2)
+  })
+
+  it("finds a number of columns both rows fit into", () => {
+    const columns = (top: number, bottom: number) =>
+      gridColumns({ top: { columns: top, spots: [] }, bottom: { columns: bottom, spots: [] } })
+    expect([columns(2, 2), columns(2, 0), columns(2, 3), columns(4, 2), columns(3, 4), columns(1, 4)]).toEqual([
+      2, 2, 6, 4, 12, 4,
+    ])
+  })
+
+  describe("a widget's own height", () => {
+    const even = setRowColumns(DEFAULT_WIDGET_LAYOUT, "bottom", 2)
+
+    it("moves one widget and the one under it, and leaves the others at half", () => {
+      const taller = setTopShare(even, 1, 70)
+      expect(topShares(taller)).toEqual([50, 70])
+      expect([shareIndex(taller, 0), shareIndex(taller, 1)]).toEqual([0, 1])
+      expect(taller.top).toEqual(even.top)
+    })
+
+    it("has one height for the whole row when a widget sits over parts of two others", () => {
+      const taller = setTopShare(DEFAULT_WIDGET_LAYOUT, 0, 70)
+      expect(taller.topShares).toEqual([70])
+      expect([0, 1, 2].map((spot) => shareIndex(taller, spot))).toEqual([0, 0, 0])
+    })
+
+    it("has none with one row", () => {
+      expect(topShares(setRowColumns(even, "bottom", 0))).toEqual([])
+    })
+
+    it("stays between a tenth and nine tenths, and is left out again back at half", () => {
+      expect(setTopShare(even, 0, 99).topShares).toEqual([90, 50])
+      expect(setTopShare(even, 0, 1).topShares).toEqual([10, 50])
+      expect(setTopShare(setTopShare(even, 0, 70), 0, 50)).toEqual({ top: even.top, bottom: even.bottom })
+    })
+
+    it("stays when a widget is placed or removed, and starts over when a row's columns change", () => {
+      const taller = setTopShare(even, 1, 70)
+      expect(placeWidget(taller, "top", 0, "devices").topShares).toEqual([50, 70])
+      expect(placeWidget(taller, "bottom", 1, null).topShares).toEqual([50, 70])
+      expect(setRowColumns(taller, "top", 2).topShares).toEqual([50, 70])
+      expect(setRowColumns(taller, "top", 3).topShares).toBeUndefined()
+    })
+
+    it("is read back as saved, and dropped when it does not fit the columns", () => {
+      const taller = setTopShare(even, 1, 70)
+      expect(cleanWidgetLayout(taller, known)).toEqual(taller)
+      expect(cleanWidgetLayout({ ...even, topShares: [70] }, known)).toEqual(even)
+      expect(cleanWidgetLayout({ ...even, topShares: "tall" }, known)).toEqual(even)
+      expect(cleanWidgetLayout({ ...even, topShares: ["70", 400] }, known).topShares).toEqual([50, 90])
+    })
   })
 
   it("offers an app's own list in place of a board's, with its own empty words", () => {
