@@ -2,6 +2,8 @@ import * as React from "react"
 import { isBoolean, keptKey, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import { EMPTY_NOTE } from "@/components/video-editor/empty-note"
 import {
+  ListChecksIcon,
+  ListMusicIcon,
   Loader2Icon,
   PauseIcon,
   PlayIcon,
@@ -22,13 +24,19 @@ import {
 } from "@/lib/api/video/music"
 import {
   layAudioRepeats,
+  laySongList,
+  MUSIC_PICK_TWO_MESSAGE,
   MUSIC_UNREADABLE_MESSAGE,
   musicRefusal,
   planMusicClips,
+  type MusicSource,
 } from "@/lib/video/background-music"
+import { songClipIds, withoutClips } from "@/lib/video/songs-in-video"
 import { loadMediaDurationMs, formatClock } from "@/lib/video/timeline-utils"
-import { showErrorToast } from "@/lib/toast/error-toast"
+import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -59,6 +67,8 @@ import {
 } from "@/lib/video/ai-music"
 import { withEstimate } from "@/lib/video/ai-estimates"
 import { Hint } from "@/components/video-assets/hint"
+import { PanelGroup } from "@/components/video-editor/panel-group"
+import { SongsInVideoGroup } from "@/components/video-editor/songs-in-video-group"
 import { SoundsTabActions } from "@/components/video-editor/sounds-tabs"
 import {
   timelineDurationMs,
@@ -89,6 +99,11 @@ export function MusicPanel() {
   const [uploading, setUploading] = React.useState(false)
   const [playingId, setPlayingId] = React.useState<string | null>(null)
   const [making, setMaking] = React.useState(false)
+  // Music one after another: the songs ticked, in the order they were ticked. Null while Select is off.
+  const [ticked, setTicked] = React.useState<string[] | null>(null)
+  const [layingList, setLayingList] = React.useState(false)
+  // The songs waiting on Replace the music or Keep both, when the video already has music.
+  const [asking, setAsking] = React.useState<MusicSource[] | null>(null)
   const fileRef = React.useRef<HTMLInputElement>(null)
 
   React.useEffect(() => {
@@ -108,6 +123,8 @@ export function MusicPanel() {
   }, [refresh])
 
   const music = files ?? []
+  // A song taken off the list since it was ticked is let go of.
+  const tickedSongs = (ticked ?? []).flatMap((id) => music.find((file) => file.id === id) ?? [])
   const beatStatuses = useBeatStatuses(music.map((file) => file.id))
 
   async function layUnder(file: MusicShelfFile) {
@@ -130,9 +147,9 @@ export function MusicPanel() {
       const projectMs = timelineDurationMs(tracks)
       const [clips, blended] =
         blend && projectMs > sourceDurationMs
-          ? layAudioRepeats(source, { fromMs: 0, toMs: projectMs })
+          ? layAudioRepeats([source], { fromMs: 0, toMs: projectMs })
           : [planMusicClips(source, projectMs), []]
-      const refusal = musicRefusal(tracks, clips)
+      const refusal = musicRefusal(tracks, clips, blended)
       if (refusal) {
         showErrorToast(refusal)
         return
@@ -141,6 +158,56 @@ export function MusicPanel() {
     } finally {
       setBusyId(null)
     }
+  }
+
+  function toggleTick(file: MusicShelfFile) {
+    setTicked((now) => (now?.includes(file.id) ? now.filter((id) => id !== file.id) : [...(now ?? []), file.id]))
+  }
+
+  /** The clips of music in the video now, Clip preview's own left out. */
+  function musicNow() {
+    return songClipIds(store.getSnapshot().state.tracks, new Set(music.map((file) => file.id)))
+  }
+
+  async function playTicked() {
+    if (tickedSongs.length < 2) {
+      showErrorToast(MUSIC_PICK_TWO_MESSAGE)
+      return
+    }
+    if (store.refuseIfLocked()) return
+    dismissErrorToast()
+    setLayingList(true)
+    try {
+      const songs: MusicSource[] = []
+      for (const file of tickedSongs) {
+        try {
+          const sourceDurationMs = await loadMediaDurationMs(file.url, "audio")
+          songs.push({ mediaId: file.id, name: file.original_name, url: file.url, sourceDurationMs })
+        } catch {
+          showErrorToast(`${file.original_name} could not be read, so nothing was added.`)
+          return
+        }
+      }
+      if (musicNow().length) setAsking(songs)
+      else laySongs(songs, false)
+    } finally {
+      setLayingList(false)
+    }
+  }
+
+  function laySongs(songs: MusicSource[], replace: boolean) {
+    setAsking(null)
+    const { tracks } = store.getSnapshot().state
+    const replacing = replace ? musicNow() : []
+    const kept = withoutClips(tracks, replacing)
+    const [clips, blended] = laySongList(songs, timelineDurationMs(kept))
+    const refusal = musicRefusal(kept, clips, blended)
+    if (refusal) {
+      showErrorToast(refusal)
+      return
+    }
+    dispatch({ type: "ADD_MUSIC_TRACK", clips, blended, replacing })
+    setTicked(null)
   }
 
   // A track AI made is on the Music list already; it goes under the video
@@ -191,6 +258,21 @@ export function MusicPanel() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <SoundsTabActions>
+        {music.length ? (
+          <Hint label={ticked ? "Done selecting" : "Select songs"}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={ticked ? "Done selecting" : "Select songs"}
+              aria-pressed={ticked !== null}
+              className={cn(ticked && "bg-accent")}
+              onClick={() => setTicked(ticked ? null : [])}
+            >
+              <ListChecksIcon />
+            </Button>
+          </Hint>
+        ) : null}
         <DropdownMenu>
           <Hint label="Add music" disabled={uploading}>
             <DropdownMenuTrigger asChild>
@@ -232,15 +314,23 @@ export function MusicPanel() {
 
       <ScrollArea className="min-h-0 flex-1">
         <div className="grid gap-3 p-3">
-          <div className="grid gap-1">
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="music-blend">Blend the repeats</Label>
-              <Switch id="music-blend" checked={blend} onCheckedChange={setBlend} />
-            </div>
+          {ticked ? (
             <p className="text-xs text-muted-foreground">
-              A track shorter than the video fades into its next copy instead of cutting, on two tracks.
+              Tick songs in the order they should play. Each fades into the next, and they start again from the first
+              until the video ends.
             </p>
-          </div>
+          ) : (
+            <div className="grid gap-1">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="music-blend">Blend the repeats</Label>
+                <Switch id="music-blend" checked={blend} onCheckedChange={setBlend} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                A track shorter than the video fades into its next copy instead of cutting, on two tracks.
+              </p>
+            </div>
+          )}
+          {files && !ticked ? <SongsInVideoGroup music={music} /> : null}
           {loadFailed ? (
             <ErrorRow
               message="The music shelf could not be loaded."
@@ -248,20 +338,24 @@ export function MusicPanel() {
             />
           ) : files === null ? null : (
             music.length ? (
-              <ul className="grid gap-3">
-                {music.map((file) => (
-                  <MusicRow
-                    key={file.id}
-                    file={file}
-                    busy={busyId === file.id}
-                    playing={playingId === file.id}
-                    beats={beatStatuses.get(file.id)}
-                    onPlayingChange={setPlayingId}
-                    onAdd={() => void layUnder(file)}
-                    onRemove={() => void takeOffShelf(file)}
-                  />
-                ))}
-              </ul>
+              <PanelGroup title="Your music">
+                <ul className="grid gap-3">
+                  {music.map((file) => (
+                    <MusicRow
+                      key={file.id}
+                      file={file}
+                      busy={busyId === file.id}
+                      playing={playingId === file.id}
+                      beats={beatStatuses.get(file.id)}
+                      place={ticked ? ticked.indexOf(file.id) + 1 : null}
+                      onTick={() => toggleTick(file)}
+                      onPlayingChange={setPlayingId}
+                      onAdd={() => void layUnder(file)}
+                      onRemove={() => void takeOffShelf(file)}
+                    />
+                  ))}
+                </ul>
+              </PanelGroup>
             ) : (
               <p className={EMPTY_NOTE}>
                 No music yet. Upload a track with the + above.
@@ -270,8 +364,67 @@ export function MusicPanel() {
           )}
         </div>
       </ScrollArea>
+      {ticked ? (
+        <div className="border-t p-3">
+          {/* The words wrap at the panel's narrowest, where one line of them is wider than the button. */}
+          <Button
+            type="button"
+            className="h-auto min-h-8 w-full py-1.5 whitespace-normal"
+            disabled={layingList}
+            onClick={() => void playTicked()}
+          >
+            {layingList ? <Loader2Icon className="animate-spin" /> : <ListMusicIcon />}
+            <span className="min-w-0">Play one after another</span>
+          </Button>
+        </div>
+      ) : null}
+      <MusicAlreadyDialog
+        open={asking !== null}
+        onCancel={() => setAsking(null)}
+        onKeep={() => asking && laySongs(asking, false)}
+        onReplace={() => asking && laySongs(asking, true)}
+      />
       <MakeMusicDialog open={making} onOpenChange={setMaking} onMade={made} />
     </div>
+  )
+}
+
+/** Asked only when songs one after another go into a video that has music (Tyler, 26 Dec 2026: "Ask me each time"). */
+function MusicAlreadyDialog({
+  open,
+  onCancel,
+  onKeep,
+  onReplace,
+}: {
+  open: boolean
+  onCancel: () => void
+  onKeep: () => void
+  onReplace: () => void
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onCancel())}>
+      <DialogContent variant="admin">
+        <DialogHeader>
+          <DialogTitle>This video already has music</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <DialogDescription>
+            Replace the music takes out every song in the video and puts these in. Keep both plays these on top of it.
+          </DialogDescription>
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button type="button" variant="outline" onClick={onKeep}>
+            Keep both
+          </Button>
+          <Button type="button" onClick={onReplace}>
+            Replace the music
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -380,6 +533,8 @@ function MusicRow({
   busy,
   playing,
   beats,
+  place,
+  onTick,
   onPlayingChange,
   onAdd,
   onRemove,
@@ -389,6 +544,9 @@ function MusicRow({
   playing: boolean
   /** Where finding its beats stands; clips snap to them (beat-snapping.md). */
   beats: BeatStatus | undefined
+  /** Where it plays among the ticked songs, from 1, and 0 when it isn't ticked. Null while Select is off. */
+  place: number | null
+  onTick: () => void
   onPlayingChange: (mediaId: string | null) => void
   onAdd: () => void
   onRemove: () => void
@@ -423,7 +581,12 @@ function MusicRow({
   }
 
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-1 rounded-lg border p-2">
+    <li
+      className={cn(
+        "relative grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-1 rounded-lg border p-2",
+        place ? "border-primary" : undefined
+      )}
+    >
       <Button
         type="button"
         variant="secondary"
@@ -443,30 +606,50 @@ function MusicRow({
         </span>
         <BeatLine status={beats} onRetry={() => forgetBeats(file.id)} />
       </div>
-      <Hint label="Add to video" disabled={busy}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={busy}
-          aria-label={`Add ${file.original_name} to the video`}
-          onClick={onAdd}
-        >
-          {busy ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
-        </Button>
-      </Hint>
-      <Hint label="Remove from Music" disabled={busy}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={busy}
-          aria-label={`Remove ${file.original_name} from Music`}
-          onClick={onRemove}
-        >
-          <Trash2Icon />
-        </Button>
-      </Hint>
+      {place === null ? (
+        <>
+          <Hint label="Add to video" disabled={busy}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={busy}
+              aria-label={`Add ${file.original_name} to the video`}
+              onClick={onAdd}
+            >
+              {busy ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
+            </Button>
+          </Hint>
+          <Hint label="Remove from Music" disabled={busy}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={busy}
+              aria-label={`Remove ${file.original_name} from Music`}
+              onClick={onRemove}
+            >
+              <Trash2Icon />
+            </Button>
+          </Hint>
+        </>
+      ) : (
+        // The number is the order it plays in. The box covers the row but for the play button.
+        <label className="col-span-2 flex cursor-pointer items-center gap-1.5 after:absolute after:inset-y-0 after:right-0 after:left-12">
+          <span className="text-xs font-medium tabular-nums" aria-hidden="true">
+            {place || null}
+          </span>
+          <Checkbox
+            checked={place > 0}
+            onCheckedChange={onTick}
+            aria-label={place > 0 ? `${file.original_name}, plays ${place}` : `Tick ${file.original_name}`}
+            // Space ticks the focused box instead of reaching the editor's play-and-pause key.
+            onKeyDown={(event) => {
+              if (event.code === "Space") event.stopPropagation()
+            }}
+          />
+        </label>
+      )}
       <audio
         hidden
         ref={audioRef}

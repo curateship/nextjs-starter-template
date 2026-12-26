@@ -262,8 +262,9 @@ the coming Thursdays are always on the calendar.
   changed on their own and makes no more. The past dates stay, and so does any
   future date changed on its own.
 - **Deleting the main event** deletes every date with it, and the warning
-  counts them: "Trivia night and its 7 later dates go for good." Deleting one
-  date deletes only that date.
+  counts them: "Trivia night and its 7 later dates go for good." It also
+  counts everybody signed up for a date that is not over yet: "12 people are
+  signed up and won't be told." Deleting one date deletes only that date.
 - **A date somebody signed up for is never deleted by a repeat change.**
   Changing the repeat, the start day, or stopping the repeat keeps that date,
   and a message after saving names it, like "Thu, Oct 15 has people signed
@@ -275,10 +276,11 @@ the coming Thursdays are always on the calendar.
   says "Repeats" beside its status, and under its title "Every Thursday · 7
   more dates coming". After the repeat is stopped it says "No longer repeats ·
   12 later dates". The Date column is the main event's own day.
-- **Later dates:** the main event's record lists every later date, soonest
-  first, marked "Past", "Draft" or "Changed on its own" where that is true.
+- **Later dates:** the main event's record lists every later date, marked "Past", "Draft" or "Changed on its own" where that is true.
   Clicking one opens that date on the right; whatever was typed is saved
-  first.
+  first. The ones still to come are at the top, soonest first, and the past
+  ones follow under "Past", newest first. The site's own today decides which
+  is which. With none left it says "No later date is still to come."
 - **One date's record** has no repeat of its own. Its Repeat row says whose
   date it is and has an "Open main event" button.
 
@@ -336,7 +338,8 @@ address. Typing a place by hand still works for places that are not listed.
 - **Where it lives:** `listing_id` on `events`; `livePlaceName` and
   `livePlaceAddress` in `src/server/events/events.ts` are the one rule every
   read uses; `keepListingPlaceOnEvents` runs inside the listings delete. The
-  picker is `src/components/directory/listing-picker.tsx`.
+  picker is `src/components/directory/listing-picker.tsx`, which shows each
+  listing's address in grey under its name, so two branches can be told apart.
 - **Not built:** listings have no "permanently closed" state, so there is
   nothing yet to warn an admin about. That question from task 10 waits until
   listings can be marked closed.
@@ -639,6 +642,11 @@ the Events page and in the month with a Cancelled label, and Google is told.
   same day and time just puts it back on. The event keeps its length: a 7 to
   10 PM concert moved to 8:30 PM ends at 11:30 PM, one moved to 11 PM ends at
   2 AM the next day, and a three-day festival stays three days.
+- **A start that has passed is refused,** by the site's own clock: "Pick a day
+  still to come." shows under Day, and nothing is saved or emailed. Today is
+  fine until its start time. The server refuses it too. A repeat's main event
+  has no Day box there, so its window says the day has gone and to change it
+  in When and where first.
 - **Picking the status it already has** does nothing, so it never sends a
   second email.
 - **A repeating event:** each date is its own, the same as its seats and its
@@ -647,6 +655,31 @@ the Events page and in the month with a Cancelled label, and Google is told.
   neither undoes it nor deletes it. The main event goes back on its own day
   only, because its day is what the repeat counts from; its day changes in
   When and where.
+
+### Moving an event people signed up for
+
+A new day or start time in the event's record asks first when somebody is
+signed up or on the waiting list. With nobody on the list it saves as always.
+
+- **"Move Park concert?"** holds both the day and the start time, so changing
+  the two sends one email. The time box asks only once it is left.
+- **The tick, "Email the 12 people signed up",** is on to start with. On, they
+  get the "New date" email and the page says "Rescheduled from …". Off, nobody
+  is told, which is the way to fix a typo in the time.
+- **Cancel puts the old day and time back.**
+- **A new start that has already gone** has no tick, and nobody is emailed.
+- **Approving an owner's change** that moves the event has the same tick, in a
+  card called The people on its list.
+- **One date of a repeat** asks like any other event. **A repeat's main event
+  asks nothing:** its day remakes the later dates, and the ones with sign-ups
+  stay on their own days, so there is no one list of people to tell.
+- **A postponed or cancelled event** moves without the question. Going back to
+  Scheduled is what tells people.
+
+The question is `src/components/events/event-move-question.tsx`. The save
+carries the agreed start as `tellMovedTo`, and `saveEventAndDates` acts on it
+only when that save really moves the event there, so a record that saves itself
+over and over tells people once.
 
 ### What visitors see
 
@@ -1435,6 +1468,13 @@ about each new suggestion.
   says now struck through, and what they asked for under it. "Approve the
   change" writes it onto the event and its dates still to come, which stay published; Reject keeps the
   event as it is. The owner is emailed either way.
+- **Approving changes only what the owner changed** since they last sent it,
+  never everything their window held. The title goes by itself, the day and
+  times go together, and the photo goes by itself. A new description replaces
+  the summary and the whole write-up, and the window says so. So a change of
+  time alone leaves the write-up an admin wrote word for word, and a change of
+  words alone leaves a day the admin has since moved. When nothing differs the
+  window says approving leaves the event as it is.
 
 ### Approving and rejecting
 
@@ -1508,6 +1548,8 @@ They go into the same queue, and every one is read by an admin.
   with "See its page", or "Not approved" with the admin's note. A published
   event also shows its views, as "12 views in 30 days · 48 all time".
   "View counts" below says where those numbers come from.
+- **A refused Send** puts the cursor in the first wrong box from the top, with
+  the reason under each one and no error message.
 - **Only their own.** An owner sees the events their own account sent, never
   another owner's. A listing that changes hands shows its new owner none of
   the old owner's events.
@@ -1530,14 +1572,16 @@ They go into the same queue, and every one is read by an admin.
   change still waiting for it goes too. If an admin has made it repeat, its
   dates still to come go down with it, and dates already past stay as a
   record, the same rule as any edit to a repeating event. An admin can
-  publish it again.
+  publish it again. The question says how many people are signed up and won't
+  be told, those the owner's own list leaves out included.
 - **Who's coming:** a published event of theirs that takes sign-ups lists
   "12 of 20 seats taken", then each person's name and email, and their answer
   to the event's question when it asks one. Read only: removing somebody
   stays with the site's admins. Only events this account sent, read on the
   server for those events alone. For a repeating event it is everyone across
   its dates, as "N signed up" with no seat count, because each date has its
-  own seats.
+  own seats. More than five people show as the first five and "Show all 80",
+  which turns into "Show fewer".
 - **Only people the box told.** A sign-up made while the box said "The host
   sees your name and email." is marked so (`host_told`, from
   `drizzle/0157_cms_event_pages.sql`), and only those reach the owner's list.
@@ -1852,7 +1896,8 @@ read on every visit, after the page cache, so the count is never stale.
   kept it for super admins only.
 - **Add a person:** a button under the list opens a Name and an Email box,
   and the question's box when there is one, for a booking taken by phone.
-  Both are required, and they are checked the way the public box checks them.
+  Both are required, and they are checked the way the public box checks them,
+  with the reason under the box and the cursor in the first wrong one.
   The same email twice is refused with "sam@example.com is already on this
   event's list." It takes a seat under the same lock as a visitor, so the
   count is right. On a full event it says "Every seat is taken." and offers

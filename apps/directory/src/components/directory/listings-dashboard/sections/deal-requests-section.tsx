@@ -34,6 +34,7 @@ import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { dealAdminDaysText } from "@/lib/promotions/deal-days"
 import { dealContentLines } from "@/lib/promotions/deal-content"
@@ -69,6 +70,8 @@ export function DealRequestsSection({ data, search, frame, onChanged }: SectionP
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [refusing, setRefusing] = React.useState<PromotionRequest[] | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastRefusing = useLastValue(refusing)
   const notes = useKeptNotes()
   const [run, busy] = useAsyncAction(getPromotionRequestErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
@@ -250,13 +253,13 @@ export function DealRequestsSection({ data, search, frame, onChanged }: SectionP
         onOpenChange={(open) => {
           if (!open) setRefusing(null)
         }}
-        title={refusing && refusing.length > 1 ? `Reject ${refusing.length} requests?` : "Reject this request?"}
+        title={lastRefusing && lastRefusing.length > 1 ? `Reject ${lastRefusing.length} requests?` : "Reject this request?"}
         description={
-          refusing
-            ? `Nothing goes live. Each owner is emailed, so ${refusing.length} ${plural(refusing.length, "email goes", "emails go")} out.`
+          lastRefusing
+            ? `Nothing goes live. Each owner is emailed, so ${lastRefusing.length} ${plural(lastRefusing.length, "email goes", "emails go")} out.`
             : null
         }
-        confirmLabel={refusing && refusing.length > 1 ? `Reject ${refusing.length}` : "Reject"}
+        confirmLabel={lastRefusing && lastRefusing.length > 1 ? `Reject ${lastRefusing.length}` : "Reject"}
         destructive
         loading={busy}
         onConfirm={() =>
@@ -377,7 +380,7 @@ function DealRequestRecord({ request, note, setNote, onDecided }: { request: Pro
           <PanelCard storageId="deal-request-owner" icon={<UserRoundIcon />} title="Who sent it">
             <div className="grid gap-4">
               <Detail label="Name" value={request.ownerName} />
-              <Detail label="Email" value={request.ownerEmail} />
+              <Detail label="Email" value={request.ownerEmail} contact />
               <Detail label="Listing" value={request.listingTitle} />
             </div>
           </PanelCard>

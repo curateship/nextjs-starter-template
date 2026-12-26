@@ -5,6 +5,7 @@ import { PanelCard } from "@/components/shared/panel-card"
 import { SavingDocument } from "@/components/viral/saving-document"
 import { getViralErrorMessage } from "@/lib/api/viral/viral"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { cn } from "@/lib/utils"
 
 /**
  * Each channel's or account's notes as last typed on this page, by tally. The
@@ -24,6 +25,18 @@ function watch(watcher: () => void) {
   watchers.add(watcher)
   return () => watchers.delete(watcher)
 }
+
+/**
+ * The same space under the words as over them (Tyler, 26 Dec 2026: "Remove the
+ * extra space here"). The editor draws its hint with no height, so where a
+ * narrow panel wraps it the second line would lie over the next card: here the
+ * hint has its height, and takes no width, so the cursor still starts on the left.
+ */
+const AS_TALL_AS_ITS_WORDS = cn(
+  "[&_.page-rte_.tiptap]:!min-h-0 [&_.page-rte_.tiptap]:!pb-0 [&_.page-rte_.tiptap>*:last-child]:!mb-0",
+  "[&_.tiptap_p.is-editor-empty:first-child]:flow-root",
+  "[&_.tiptap_p.is-editor-empty:first-child]:before:!-mr-[100%] [&_.tiptap_p.is-editor-empty:first-child]:before:!h-auto [&_.tiptap_p.is-editor-empty:first-child]:before:!w-full"
+)
 
 /**
  * Notes, the first card of a tracked channel's or account's panel, picked or
@@ -56,7 +69,13 @@ export function TallyNotesCard({ id, notes, save }: { id: string; notes: string;
     <PanelCard icon={<NotebookPenIcon />} storageId="tally-notes" title="Notes">
       {/* No box (Tyler, 19 Dec 2026: "remove the border in notes field"); -mx-1 lines the words up with the cards below. */}
       <div className="-mx-1" onInput={() => setTouched(true)}>
-        <SavingDocument key={shown.turn} value={shown.notes} placeholder="What they do well, and what to try" onSave={onSave} />
+        <SavingDocument
+          key={shown.turn}
+          value={shown.notes}
+          placeholder="What they do well, and what to try"
+          onSave={onSave}
+          className={AS_TALL_AS_ITS_WORDS}
+        />
       </div>
     </PanelCard>
   )

@@ -33,6 +33,7 @@ import {
   listPromotions,
   reopenPromotion,
   setPromotionsStatus,
+  movePromotion,
   updatePromotion,
   type PromotionForEdit,
   type PromotionInput,
@@ -186,7 +187,7 @@ export function saveNewPromotion(input: PromotionInput) {
 
 const updatePromotionFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(promotionInput.extend({ id: idInput, slug: z.string().max(160) }))
+  .inputValidator(promotionInput.omit({ slug: true }).extend({ id: idInput }))
   .handler(async ({ data, context }): Promise<SitePromotion> => {
     const { id, ...rest } = data
     return updatePromotion(
@@ -196,8 +197,20 @@ const updatePromotionFn = createServerFn({ method: "POST" })
     )
   })
 
-export function savePromotion(input: PromotionInput & { id: string; slug: string }) {
+export function savePromotion(input: Omit<PromotionInput, "slug"> & { id: string }) {
   return updatePromotionFn({ data: input })
+}
+
+const movePromotionFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(z.object({ id: idInput, slug: z.string().max(160) }))
+  .handler(async ({ data, context }): Promise<SitePromotion> =>
+    movePromotion(await workspaceIdForRequest(context.user.id), data.id, data.slug)
+  )
+
+/** Saves a deal's address on its own, so one that is taken never stops the rest. */
+export function savePromotionAddress(input: { id: string; slug: string }) {
+  return movePromotionFn({ data: input })
 }
 
 const duplicatePromotionFn = createServerFn({ method: "POST" })

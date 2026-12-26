@@ -358,14 +358,20 @@ and has no tabs (Tyler: "we dont need tabs in the 3 dotted dropdown").
 
 ## Watch in a popup
 
-Tyler, 24 Dec 2026, of a video's card: "Add an icon here on hover over that
-opens the video in a popup modal". The play icon at the top right of the
-picture shows while the card is pointed at or reached with the keyboard, and
-always on a touch screen. It plays the video over the darkened page, upright
-for a Short, with nothing around the player (Tyler: "it should just only show
-the youtube player"). A click beside it or Escape closes it. It leaves the video on the right as it was. In the list layout
-the same icon is at the end of the row. A tally's Videos and a project's New
-videos both have it (`video-player.tsx`, `video-card.tsx`).
+A click on a video card's picture plays the video over the darkened page. A
+click anywhere else on the card opens it in the right panel. Tyler, 26 Dec
+2026: "Remove the hover play icon and instead make clicking on the image open
+up the youtube player. Clicking on the card (below image) open the right panel
+as usual". The hover icon was his own pick of 24 Dec 2026.
+
+- **The player alone,** upright for a Short, with nothing around it (Tyler, 24
+  Dec 2026: "it should just only show the youtube player"). A click beside it or
+  Escape closes it. It leaves the video on the right as it was.
+- **In the list layout** a play icon at the end of the row does the same, and a
+  click anywhere else on the row opens the video on the right.
+- **With the keyboard** a card has two stops, its picture and then its words.
+- A tally's Videos and a project's New videos both have it (`video-card.tsx`,
+  `video-player.tsx`).
 
 ## Pins
 
@@ -410,7 +416,8 @@ write notes for the channel". Each channel has one set, on all three trackers.
   when the channel is picked on the list and when it is opened.
 - **The Vault's own editor,** saved as it is typed (`tally-notes.tsx`). It has
   no border, so the words sit straight on the card (Tyler, 19 Dec 2026: "remove
-  the border in notes field").
+  the border in notes field"). The box is as tall as its words, or as its hint
+  when empty, and grows as you type (26 Dec 2026: "Remove the extra space here").
 - **A run** never touches the notes.
 - **A failed save** says so and keeps the words in the box.
 - **A channel just pasted** shows no Notes until YouTube says which channel it
@@ -872,16 +879,11 @@ trackers always agree.
   too few videos to say goes by views.
 - **On the right:** a video's This video card says "Against the usual",
   "Outlier, 4.2x usual", or "Too few videos to say".
-- **The bell:** after a run of a saved tally, each video that is an outlier
-  now and was not before the run rings the bell once ("New YouTube outlier
-  from <channel>"), with the video's title and how far past the usual it is
-  (Tyler, 4 Dec 2026: "Once per new outlier"). A press opens the tally on
-  that video. The bell's own id is the tally and the video, so one video
-  never rings twice. A tally's first run, an unsaved tally and the sample
-  ring nothing. Every run counts, the weekly run and Run again alike, and a
-  read without a key rings from its quick read's rounded views
-  (`ringNewVideoOutliers` in `channel-tracker/outlier-bell.ts`, called from
-  `writeRunRows` in `tallies.ts`).
+- **No bell.** A new outlier here rings nothing (Tyler, 26 Dec 2026, of "New
+  YouTube outlier from <channel>": "Remove this outlier notification"). It rang
+  once for each new outlier from 4 to 26 Dec 2026, and those bells stay in the
+  list and still open their video. IG and TikTok Account Tracker keep theirs
+  ([ig-account-tracker.md](ig-account-tracker.md)).
 
 ## Effort
 

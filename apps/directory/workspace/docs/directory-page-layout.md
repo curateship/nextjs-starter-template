@@ -17,6 +17,7 @@ page is 1152px at its widest.
   listing card draws in the directory. A listing with no photo has nowhere to
   hang it and keeps the stars, on the card's top line beside its social links.
   Either way the rating is printed once.
+- **The categories under the name are links** to each category's page.
 - **The photo is flush with the top of the card.** The card drops its top
   padding for a photo, or a strip of card shows above it.
 - **The narrow column, on the right**, holds the listing's card: photo, and
@@ -165,6 +166,9 @@ button, the distance and the Search button. Under it is one line — how many
 listings there are on the left, then a Filters button, then the order — and
 the cards fill the whole width below it, four across on a wide
 screen.
+
+A page number past the last one says "There are no listings on this page.",
+here and on a category's page. It used to say the directory was empty.
 
 The filters ran down a 16rem column on the left of the page until 27 Sep 2026,
 when Tyler asked for them to sit at the top in buttons that drop down. A column

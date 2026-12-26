@@ -184,7 +184,7 @@ describe("the admin's switch", () => {
     await updatePromotion(
       site.id,
       featured.id,
-      { ...content({ title: "Featured one", endDate: "2030-02-01" }), listingId, status: "published", slug: featured.slug, featured: true },
+      { ...content({ title: "Featured one", endDate: "2030-02-01" }), listingId, status: "published", featured: true },
       database
     )
 
@@ -201,7 +201,7 @@ describe("the admin's switch", () => {
     await updatePromotion(
       site.id,
       deal.id,
-      { ...content({ title: "Kept again" }), listingId, status: "published", slug: deal.slug },
+      { ...content({ title: "Kept again" }), listingId, status: "published" },
       database
     )
     const [stored] = await database
@@ -471,12 +471,11 @@ describe("an owner paying", () => {
     it("moves the end with the admin's and the owner's new last day", async () => {
       const id = await ownerDeal({ endDate: "2030-01-10" })
       await pay(id, longPlan)
-      const [deal] = await database.select().from(sitePromotions).where(eq(sitePromotions.id, id))
 
       await updatePromotion(
         site.id,
         id,
-        { ...content({ endDate: "2030-01-20" }), listingId, status: "published", slug: deal!.slug },
+        { ...content({ endDate: "2030-01-20" }), listingId, status: "published" },
         database
       )
       let [spot] = await database.select().from(directoryFeaturedEntitlements)
@@ -501,11 +500,10 @@ describe("an owner paying", () => {
       const { spot } = await pay(id)
       // Thirty days from today comes long before 2030.
       expect(spot.endsAt.getTime()).toBe(spot.paidEndsAt!.getTime())
-      const [deal] = await database.select().from(sitePromotions).where(eq(sitePromotions.id, id))
       await updatePromotion(
         site.id,
         id,
-        { ...content({ endDate: null }), listingId, status: "published", slug: deal!.slug },
+        { ...content({ endDate: null }), listingId, status: "published" },
         database
       )
       const [after] = await database.select().from(directoryFeaturedEntitlements)

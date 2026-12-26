@@ -6,6 +6,7 @@ import {
   type EditorClip,
   type EditorState,
 } from "@/components/video-editor/editor-store"
+import { adsOf, clipAdTemplate, layAd, moveAd } from "@/lib/video/ads"
 import { DEFAULT_CLIP_PREVIEW_RECIPE } from "@/lib/video/clip-preview-recipe"
 import { subtitleOwnerAt, subtitlesFollowEdit } from "@/lib/video/subtitle-follow"
 import type { Subtitle } from "@/lib/video/subtitles"
@@ -253,5 +254,46 @@ describe("a line that runs over a cut", () => {
       { makeId: () => "new" }
     )
     expect(after.map(({ startMs, endMs, text }) => [startMs, endMs, text])).toEqual([[14_000, 15_000, "Snow on the way"]])
+  })
+})
+
+describe("an ad that stops the video taken off or moved", () => {
+  let made = 0
+  const newId = () => `made-${(made += 1)}`
+  const sponsor = clipAdTemplate({ shelfId: "s", name: "Sponsor", mediaId: "sponsor", url: "u", fileType: "video", durationMs: 10_000, paid: false })
+  // Either side of ads at 0:20 and 0:50, in the recording's own time.
+  const lines = [line("one", 5_000, 7_000), line("two", 25_000, 27_000), line("three", 45_000, 47_000)]
+
+  function withAds(...spots: number[]) {
+    const start = editorWith([[video("walk", 0, 60_000)]], lines)
+    return spots.reduce((state, atMs) => {
+      const laid = layAd(state.tracks, sponsor, atMs, newId)
+      if ("refusal" in laid) throw new Error(laid.refusal)
+      return editorReducer(state, { type: "EDIT_ADS", tracks: laid.tracks })
+    }, start)
+  }
+  const starts = (state: EditorState) => state.subtitles.map((one) => [one.id, one.startMs])
+
+  it("keeps the lines after it, moved back with the video", () => {
+    const state = withAds(20_000, 50_000)
+    expect(starts(state)).toEqual([["one", 5_000], ["two", 35_000], ["three", 65_000]])
+    const [first, second] = adsOf(state.tracks)
+    const once = editorReducer(state, { type: "DELETE_CLIP", clipId: first.clip.id })
+    expect(starts(once)).toEqual([["one", 5_000], ["two", 25_000], ["three", 55_000]])
+    expect(editorReducer(once, { type: "DELETE_CLIP", clipId: second.clip.id }).subtitles).toEqual(lines)
+  })
+
+  it("keeps the lines it is dragged past", () => {
+    const state = withAds(20_000)
+    const moved = moveAd(state.tracks, adsOf(state.tracks)[0].clip.id, 50_000, newId)
+    if (!Array.isArray(moved)) throw new Error(moved.refusal)
+    expect(starts(editorReducer(state, { type: "EDIT_ADS", tracks: moved }))).toEqual([["one", 5_000], ["two", 25_000], ["three", 55_000]])
+  })
+
+  it("still drops the lines of a deleted clip when another copy of the file is on the timeline", () => {
+    const copy = { mediaId: "walk" }
+    const before = [{ id: "lane", muted: false, clips: [video("a", 0, 20_000, copy), video("b", 20_000, 40_000, { ...copy, trimStartMs: 20_000 })] }]
+    const after = [{ ...before[0], clips: before[0].clips.slice(0, 1) }]
+    expect(subtitlesFollowEdit(before, after, lines, { makeId: newId }).map((one) => one.id)).toEqual(["one"])
   })
 })

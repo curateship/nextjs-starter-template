@@ -728,7 +728,8 @@ async function runJob(job: ClaimedJob) {
     // 3 minutes (shorts-from-a-walk.md).
     const drawn =
       job.range_start_ms !== null && job.range_end_ms !== null
-        ? timelineStretch(whole, job.range_start_ms, job.range_end_ms)
+        ? // A part's end is not the video's, so it has no end screen.
+          { ...timelineStretch(whole, job.range_start_ms, job.range_end_ms), endScreenBackdrop: undefined }
         : job.with_intro_outro && !video.shortOf
           ? withIntroOutro(whole, await introOutroParts(job.user_id, video.projectId, db, video))
           : whole

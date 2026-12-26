@@ -1,9 +1,10 @@
-import { and, asc, eq, gt, inArray, isNotNull, lt, sql } from "drizzle-orm"
+import { and, asc, count, eq, gt, inArray, isNotNull, lt, or, sql } from "drizzle-orm"
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core"
 
 import { addDays } from "@/lib/events/event-repeat"
-import { formatEventClock, formatEventDay, toClock } from "@/lib/events/event-time"
+import { eventHasStarted, formatEventClock, formatEventDay, toClock, wallClockAt } from "@/lib/events/event-time"
 import {
+  PICK_A_DAY_TO_COME,
   readScheduleStatus,
   type ScheduleNotice,
   type ScheduleStatus,
@@ -11,10 +12,11 @@ import {
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { moveEventSpotEnd } from "@/server/directory/featured"
+import { siteTimeZone } from "@/server/directory/settings"
 import { sendDirectoryEmail } from "@/server/directory/mail"
 import { clearPublicDirectoryCache } from "@/server/directory/public-cache"
 import { directorySiteUrl } from "@/server/directory/site-url"
-import { cleanEventWhen, toEvent, type SiteEvent } from "@/server/events/events"
+import { cleanEventWhen, notOverOn, toEvent, type SiteEvent } from "@/server/events/events"
 import { eventSignUps, siteEvents } from "@/server/events/schema"
 import { customShellWorkspaces } from "@/server/schema"
 
@@ -48,14 +50,17 @@ export type ScheduleChange = {
  * Going back to scheduled from cancelled or postponed takes the day and time
  * it goes ahead on. A different day or time moves the event there, keeps
  * where it was for the "Rescheduled from" note, and the notice says
- * rescheduled. The same day and time is "back on". A scheduled event's date is
- * changed in the record as always, and sends nothing.
+ * rescheduled. The same day and time is "back on". A start that has already
+ * passed by the site's own clock is refused, so nobody is told an event is
+ * going ahead on a day that has gone. A scheduled event's date is changed in
+ * the record, which asks whether to tell people (`rescheduledNotice`).
  */
 export async function changeEventSchedule(
   workspaceId: string,
   id: string,
   change: ScheduleChange,
-  database: CustomShellDb = db
+  database: CustomShellDb = db,
+  at: Date = now()
 ): Promise<SiteEvent> {
   const result = await database.transaction(async (tx) => {
     // Locked, so two admins pressing at once make one change, not two notices.
@@ -68,6 +73,10 @@ export async function changeEventSchedule(
 
     const was = readScheduleStatus(row.scheduleStatus)
     if (was === change.status) return { row, moved: false }
+    if (change.status === "scheduled") {
+      const goesAhead = change.when ?? { startDate: row.startDate, startTime: row.startTime }
+      if (eventHasStarted(goesAhead, await siteTimeZone(workspaceId, tx), at)) throw new Error(PICK_A_DAY_TO_COME)
+    }
 
     const values: PgUpdateSetSource<typeof siteEvents> = {
       scheduleStatus: change.status,
@@ -96,8 +105,7 @@ export async function changeEventSchedule(
             ),
           })
         )
-        values.rescheduledFromDate = row.startDate
-        values.rescheduledFromTime = row.startTime
+        Object.assign(values, rescheduledNotice(row))
         notice = "rescheduled"
         moved = true
       }
@@ -133,6 +141,70 @@ export async function changeEventSchedule(
   if (result.moved) await moveEventSpotEnd(workspaceId, id, event, database)
   clearPublicDirectoryCache(workspaceId)
   return event
+}
+
+/**
+ * What an event's row takes when it moves and everybody on its list is to be
+ * told: the next notice pass emails each of them once, and the page says
+ * "Rescheduled from" the start it had.
+ */
+export function rescheduledNotice(was: { startDate: string; startTime: string }) {
+  return {
+    notice: "rescheduled" as const,
+    noticeNumber: sql`${siteEvents.noticeNumber} + 1`,
+    rescheduledFromDate: was.startDate,
+    rescheduledFromTime: was.startTime,
+  }
+}
+
+/** How many are on each event's list: with a seat, and waiting for one. */
+export async function peopleOnLists(
+  eventIds: string[],
+  database: CustomShellDb = db
+): Promise<Map<string, { signedUp: number; waiting: number }>> {
+  const lists = new Map<string, { signedUp: number; waiting: number }>()
+  if (!eventIds.length) return lists
+  const rows = await database
+    .select({ eventId: eventSignUps.eventId, status: eventSignUps.status, people: count() })
+    .from(eventSignUps)
+    .where(and(inArray(eventSignUps.eventId, eventIds), inArray(eventSignUps.status, ON_THE_LIST)))
+    .groupBy(eventSignUps.eventId, eventSignUps.status)
+  for (const row of rows) {
+    const list = lists.get(row.eventId) ?? { signedUp: 0, waiting: 0 }
+    if (row.status === "confirmed") list.signedUp += row.people
+    else list.waiting += row.people
+    lists.set(row.eventId, list)
+  }
+  return lists
+}
+
+/**
+ * How many people would come to nothing if these events went away: everybody
+ * on the list of each one, and of each one's later dates, that is not over.
+ * Whoever came to a date that has been has nothing to be told.
+ */
+export async function peopleStillToCome(
+  workspaceId: string,
+  eventIds: string[],
+  database: CustomShellDb = db,
+  at: Date = now()
+): Promise<{ signedUp: number; waiting: number }> {
+  const clock = wallClockAt(await siteTimeZone(workspaceId, database), at)
+  const events = await database
+    .select({ id: siteEvents.id })
+    .from(siteEvents)
+    .where(
+      and(
+        eq(siteEvents.workspaceId, workspaceId),
+        or(inArray(siteEvents.id, eventIds), inArray(siteEvents.seriesId, eventIds)),
+        notOverOn(siteEvents, clock)
+      )
+    )
+  const lists = await peopleOnLists(events.map((event) => event.id), database)
+  return [...lists.values()].reduce(
+    (sum, list) => ({ signedUp: sum.signedUp + list.signedUp, waiting: sum.waiting + list.waiting }),
+    { signedUp: 0, waiting: 0 }
+  )
 }
 
 /** Minutes on a wall clock, counted as if every day were 24 hours long. */

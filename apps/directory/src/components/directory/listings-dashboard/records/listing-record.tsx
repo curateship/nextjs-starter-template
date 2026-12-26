@@ -27,12 +27,14 @@ import { MapPinFields } from "@/components/directory/listing-details-fields"
 import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
 import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
+import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
 import {
   AutoSaveWords,
   PickGroup,
   RecordMenu,
   SavesWhenLeft,
   useAutoSave,
+  useOpenInMenu,
   type MenuAction,
 } from "@/components/directory/listings-dashboard/section-parts"
 import { RowText } from "@/components/directory/pick-search-row"
@@ -92,7 +94,6 @@ import { waitedText } from "@/lib/directory/listings-dashboard-page"
 import type { ListingsSection } from "@/lib/directory/listings-dashboard-search"
 import { hasWords, listingGaps, type NeedsWorkGap } from "@/lib/directory/needs-work"
 import { LISTING_REPORT_REASON_LABELS } from "@/lib/directory/report-reasons"
-import { slugFromTitle } from "@/lib/directory/slugs"
 import { formatEventShortDay } from "@/lib/events/event-time"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
@@ -239,7 +240,6 @@ function ListingForm({
 }) {
   const listing = record.listing
   const [title, setTitle] = React.useState(listing.title)
-  const [slug, setSlug] = React.useState(listing.slug)
   const [metaDescription, setMetaDescription] = React.useState(listing.metaDescription)
   const [rating, setRating] = React.useState(listing.rating === null ? "" : String(listing.rating))
   const [typeId, setTypeId] = React.useState(listing.typeId)
@@ -270,7 +270,6 @@ function ListingForm({
 
   const value = {
     title,
-    slug,
     metaDescription,
     rating,
     typeId,
@@ -334,6 +333,20 @@ function ListingForm({
       onSaved()
     },
   })
+
+  const pagePart = useAddressPart({
+    id: "listing-slug",
+    saved: listing.slug,
+    save: async (slug) => {
+      forgetListings()
+      const saved = await saveListing({ id: listing.id, slug })
+      forgetListings()
+      onSaved()
+      return saved.slug
+    },
+    message: getListingErrorMessage,
+  })
+  const { menu, openBox } = useOpenInMenu()
 
   const orderedCategories = React.useMemo(() => categoryTreeOrder(categories), [categories])
   const chosenCategories = orderedCategories.map(({ category }) => category).filter((category) => categoryIds.has(category.id))
@@ -400,9 +413,10 @@ function ListingForm({
         actions={
           <>
             {/* A closed listing still has its page, so the link opens it. */}
-            <RecordPreviewLink word="listing" path={`/directory/${slug}`} published={status !== "draft"} />
+            <RecordPreviewLink word="listing" path={`/directory/${pagePart.address}`} published={status !== "draft"} />
             <RecordMenu
               label="Listing menu"
+              menu={menu}
               actions={menuActions}
               groups={
                 <>
@@ -429,18 +443,11 @@ function ListingForm({
                         />
                       </div>
                     </PickRow>
-                    <PickRow label="Address part" value={<RowText>{slug}</RowText>}>
-                      <div className="grid gap-2">
-                        <FieldLabel
-                          htmlFor="listing-slug"
-                          hint="The public page's address part, like joes-diner. Changing it changes the page's address. Old links forward to the new one."
-                        >
-                          Address part
-                        </FieldLabel>
-                        {/* Never mid-word: a half-typed address would move the public page with every key. */}
-                        <SavesWhenLeft id="listing-slug" value={slug} onSave={(next) => setSlug(next.trim() || slugFromTitle(title))} />
-                      </div>
-                    </PickRow>
+                    <AddressPartRow
+                      part={pagePart}
+                      title={title}
+                      hint="The public page's address part, like joes-diner. Changing it changes the page's address. Old links forward to the new one."
+                    />
                     <PickRow label="Display order" value={displayOrder.toLocaleString()}>
                       <div className="grid gap-2">
                         <FieldLabel htmlFor="listing-display-order">Display order</FieldLabel>
@@ -644,10 +651,10 @@ function ListingForm({
           <>
             <FooterState>
               <AutoSaveWords
-                state={auto.state}
-                ready={ready}
-                why={ratingInvalid ? "Fix the rating to save" : "Fix the map pin to save"}
-                onFix={fix}
+                state={pagePart.saving ? "saving" : auto.state}
+                ready={ready && !pagePart.problem}
+                why={ratingInvalid ? "Fix the rating to save" : mapProblem ? "Fix the map pin to save" : ADDRESS_WHY}
+                onFix={ready ? () => openBox({ row: `${pagePart.id}-row`, box: pagePart.id }) : fix}
               />
             </FooterState>
             {status === "published" ? (

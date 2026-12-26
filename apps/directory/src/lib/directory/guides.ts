@@ -11,6 +11,15 @@ export const MAX_GUIDE_LISTINGS = 100
 export type GuideStatus = "draft" | "published"
 
 /**
+ * What stops a draft guide from being published, or null. The page shows only
+ * published listings, so a guide holding none but drafts is an empty page. A
+ * guide already public stays up when its last listing is taken out.
+ */
+export function guidePublishProblem(publishedListings: number): string | null {
+  return publishedListings ? null : "Add a published listing first."
+}
+
+/**
  * A published guide as a card: on the Guides page and in a front page row of
  * the newest guides.
  */

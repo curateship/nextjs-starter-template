@@ -1,6 +1,6 @@
 import * as React from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { CalendarIcon, ClockIcon, MapPinIcon } from "lucide-react"
+import { CalendarIcon, ClockIcon, MapPinIcon, NavigationIcon } from "lucide-react"
 
 import { DirectoryBreadcrumbs } from "@/components/directory/public/directory-breadcrumbs"
 import { DirectoryRouteError } from "@/components/directory/public/directory-error"
@@ -13,6 +13,7 @@ import {
 } from "@/components/promotions/public/members-only"
 import { ShowCode } from "@/components/promotions/public/show-code"
 import { ReportProblemButton } from "@/components/directory/public/report-problem-button"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { requirePageVisible } from "@/lib/api/content/pages"
 import { countDealView, loadDeal } from "@/lib/api/promotions/public"
@@ -22,6 +23,7 @@ import {
   directoryHead,
   directoryTitle,
 } from "@/lib/directory/public-seo"
+import { eventDirectionsUrl } from "@/lib/events/directions"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { shownHeadline } from "@/lib/promotions/deal-headline"
 
@@ -77,6 +79,9 @@ function DealRoute() {
   // A members-only deal keeps its code, and its claims, for paying members.
   const locked = deal.membersOnly && !member && !ended
   const photo = deal.coverImage || deal.listingImage
+  const directions = ended
+    ? null
+    : eventDirectionsUrl({ position: null, placeName: deal.listingTitle, placeAddress: deal.listingAddress })
 
   // One view a page opened. The server keeps it to one per person per day, so
   // a reload or a second render does not add another.
@@ -100,6 +105,13 @@ function DealRoute() {
             <p role="status" className="text-sm font-medium">
               This deal has ended
             </p>
+            <Link
+              to="/deals"
+              search={{}}
+              className={`mt-1 inline-block rounded-sm text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground ${focusRing}`}
+            >
+              See deals on now
+            </Link>
           </CardContent>
         </Card>
       ) : null}
@@ -184,6 +196,15 @@ function DealRoute() {
               </span>
             </p>
           </div>
+
+          {directions ? (
+            <Button asChild variant="outline" className="w-fit">
+              <a href={directions} target="_blank" rel="noopener noreferrer">
+                <NavigationIcon aria-hidden="true" />
+                Directions
+              </a>
+            </Button>
+          ) : null}
 
           {deal.description ? (
             <p className="text-sm whitespace-pre-line">{deal.description}</p>

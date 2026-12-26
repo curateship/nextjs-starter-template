@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Loader2Icon, MailIcon } from "lucide-react"
 
+import { FieldProblem } from "@/components/directory/public/field-problem"
 import { LISTING_ROW_CLASS } from "@/components/directory/public/listing-contact-links"
 import { CharacterCount } from "@/components/shared/character-count"
 import { HumanCheck, type HumanCheckHandle } from "@/components/shell/human-check"
@@ -19,8 +20,9 @@ import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { askAboutThisJob, type PublicJob } from "@/lib/api/jobs/public"
+import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { OWNER_MESSAGE_MAX, OWNER_MESSAGE_NAME_MAX } from "@/lib/directory/field-lengths"
-import { getOwnerMessageErrorMessage } from "@/lib/directory/owner-message-sentences"
+import { getOwnerMessageErrorMessage, ownerMessageProblems } from "@/lib/directory/owner-message-sentences"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
@@ -38,6 +40,9 @@ export function AskAboutJob({ job, humanCheckSiteKey }: { job: PublicJob; humanC
   const [values, setValues] = React.useState(EMPTY)
   const [sending, setSending] = React.useState(false)
   const humanCheck = React.useRef<HumanCheckHandle>(null)
+  const boxes = useLeftBoxes<keyof typeof EMPTY>()
+  const wrong = ownerMessageProblems(values)
+  const problems = boxes.shown(wrong)
 
   const set = (box: keyof typeof EMPTY) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { value } = event.target
@@ -47,10 +52,18 @@ export function AskAboutJob({ job, humanCheckSiteKey }: { job: PublicJob; humanC
     setOpen(false)
     // Empty each time it opens: a question cancelled is not one to send later.
     setValues(EMPTY)
+    boxes.startAgain()
   }
 
   async function send() {
     dismissErrorToast()
+    boxes.checkAll()
+    // The reason is under the box, so the cursor goes there rather than a toast.
+    const first = Object.keys(wrong)[0]
+    if (first) {
+      document.getElementById(`ask-${first}`)?.focus()
+      return
+    }
     setSending(true)
     try {
       const token = humanCheckSiteKey ? await humanCheck.current?.getToken() : undefined
@@ -99,9 +112,10 @@ export function AskAboutJob({ job, humanCheckSiteKey }: { job: PublicJob; humanC
             </DialogHeader>
             <DialogBody>
               <Card size="sm">
-                <CardContent className="grid gap-4">
+                {/* The 4px gives the last box's message its full height above the card's edge. */}
+                <CardContent className="grid gap-4 pb-1">
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="grid gap-2">
+                    <div className="relative grid content-start gap-2">
                       <FieldLabel htmlFor="ask-name">Your name</FieldLabel>
                       <Input
                         id="ask-name"
@@ -109,10 +123,14 @@ export function AskAboutJob({ job, humanCheckSiteKey }: { job: PublicJob; humanC
                         maxLength={OWNER_MESSAGE_NAME_MAX}
                         value={values.name}
                         disabled={sending}
+                        aria-invalid={Boolean(problems.name)}
+                        aria-describedby={problems.name ? "ask-name-problem" : undefined}
+                        onBlur={() => boxes.leave("name")}
                         onChange={set("name")}
                       />
+                      <FieldProblem id="ask-name" problem={problems.name ?? null} />
                     </div>
-                    <div className="grid gap-2">
+                    <div className="relative grid content-start gap-2">
                       <FieldLabel htmlFor="ask-email">Your email</FieldLabel>
                       <Input
                         id="ask-email"
@@ -121,11 +139,15 @@ export function AskAboutJob({ job, humanCheckSiteKey }: { job: PublicJob; humanC
                         maxLength={255}
                         value={values.email}
                         disabled={sending}
+                        aria-invalid={Boolean(problems.email)}
+                        aria-describedby={problems.email ? "ask-email-problem" : undefined}
+                        onBlur={() => boxes.leave("email")}
                         onChange={set("email")}
                       />
+                      <FieldProblem id="ask-email" problem={problems.email ?? null} />
                     </div>
                   </div>
-                  <div className="grid gap-2">
+                  <div className="relative grid gap-2">
                     <div className="flex items-center justify-between gap-2">
                       <FieldLabel htmlFor="ask-message">Your question</FieldLabel>
                       <CharacterCount value={values.message} max={OWNER_MESSAGE_MAX} />
@@ -136,8 +158,12 @@ export function AskAboutJob({ job, humanCheckSiteKey }: { job: PublicJob; humanC
                       maxLength={OWNER_MESSAGE_MAX}
                       value={values.message}
                       disabled={sending}
+                      aria-invalid={Boolean(problems.message)}
+                      aria-describedby={problems.message ? "ask-message-problem" : undefined}
+                      onBlur={() => boxes.leave("message")}
                       onChange={set("message")}
                     />
+                    <FieldProblem id="ask-message" problem={problems.message ?? null} />
                   </div>
                   <HumanCheck ref={humanCheck} siteKey={humanCheckSiteKey} />
                 </CardContent>
@@ -147,7 +173,7 @@ export function AskAboutJob({ job, humanCheckSiteKey }: { job: PublicJob; humanC
               <Button type="button" variant="outline" disabled={sending} onClick={requestClose}>
                 Cancel
               </Button>
-              {/* Kept enabled: the server says what is missing in a sentence. */}
+              {/* Kept enabled: a click marks what is missing. */}
               <Button type="button" disabled={sending} onClick={() => void send()}>
                 {sending ? <Loader2Icon className="animate-spin" /> : null}
                 Send question

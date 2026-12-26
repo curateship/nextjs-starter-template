@@ -2,17 +2,12 @@ import * as React from "react"
 import { isString, keptKey, oneOf, useKept, useKeptOwner } from "@/lib/content-app/kept-in-browser"
 import {
   ChevronRightIcon,
-  ClipboardCopyIcon,
-  FilmIcon,
+  GripVerticalIcon,
   ImagesIcon,
   Loader2Icon,
-  MicIcon,
-  MinusIcon,
   PlusIcon,
-  RepeatIcon,
   SparklesIcon,
   Trash2Icon,
-  TriangleAlertIcon,
   TypeIcon,
   UploadIcon,
 } from "lucide-react"
@@ -24,7 +19,6 @@ import { FoldingMenu, MenuAction, useOpenSections } from "@/components/shared/fo
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ErrorRow } from "@/components/ui/error-row"
-import { FieldLabel } from "@/components/ui/field-label"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -37,12 +31,14 @@ import { Textarea } from "@/components/ui/textarea"
 import { Hint } from "@/components/video-assets/hint"
 import { OUTLINED_CARD_X, OutlinedCard, ToolBody, ToolPanelFrame } from "@/components/video-editor/tool-panel-frame"
 import { AdReadDialog } from "@/components/video-editor/ad-read-dialog"
+import { AdsInVideoCard } from "@/components/video-editor/ads-in-video-card"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
 import {
   useEditorRuntime,
   useEditorSelector,
 } from "@/components/video-editor/editor-store"
 import { useDragToTimeline } from "@/components/video-editor/use-drag-to-timeline"
+import { YouTubeAdBreaksCard } from "@/components/video-editor/youtube-ad-breaks-card"
 import { LengthCounter } from "@/components/video-assets/length-counter"
 import { getMediaErrorMessage, uploadMedia } from "@/lib/api/media/media"
 import {
@@ -67,14 +63,15 @@ import { withEstimate, writerCostCents } from "@/lib/video/ai-estimates"
 import {
   AD_ABOUT_MAX,
   AD_TOO_FEW_CURVES_MESSAGE,
+  DEFAULT_AD_RULES,
   DEFAULT_TEXT_AD_LOOK,
   MAX_ADS_PLACED,
   TEXT_AD_MAX,
-  adBreakTimes,
+  TEXT_AD_MS,
   adCountForLength,
-  adLoad,
   adsOf,
   clipAdTemplate,
+  formatAdClock,
   layAd,
   lengthForPlacing,
   markAdsPaid,
@@ -82,7 +79,6 @@ import {
   PAID_AD_HINT,
   placeAdAtEdge,
   placeAds,
-  removeAllAds,
   swapAds,
   textAdSafeBox,
   textAdTemplate,
@@ -91,19 +87,35 @@ import {
   type AdTemplate,
   type TextAdLook,
 } from "@/lib/video/ads"
-import { editorId, formatClock, loadMediaDurationMs } from "@/lib/video/timeline-utils"
+import { editorId, loadMediaDurationMs } from "@/lib/video/timeline-utils"
 import { cn } from "@/lib/utils"
 
 /**
  * The Ads panel (`workspace/docs/ads.md`): your ads shelf, placing an ad in
  * equal parts or where viewers stay, a text ad over the video, and what the
  * video's ads add up to. Everything it does to the timeline is one undo step.
- * Laid out as in Tyler's picture of 20 Dec 2026.
+ * Laid out as in Tyler's picture of 26 Dec 2026.
  */
 
 type Busy = "place" | "swap" | "add" | "write" | "upload" | null
 
 const STANDARD_LOOK = "standard"
+/** How many files are opened at once to read how long they are. */
+const LENGTHS_AT_ONCE = 3
+
+type Where = "equal" | "viewers"
+type Edge = "start" | "end"
+
+/** How long each file plays, by its id. A file never changes, so it is measured once and not again until the page is. */
+const lengths = new Map<string, number>()
+
+async function lengthOf(media: NonNullable<ShelfAd["media"]>) {
+  const known = lengths.get(media.id)
+  if (known !== undefined) return known
+  const measured = await loadMediaDurationMs(media.url, media.file_type)
+  lengths.set(media.id, measured)
+  return measured
+}
 
 export function AdsPanel({ back }: { back: { label: string; onClick: () => void } }) {
   const { store, dispatch, clock, videoId } = useEditorRuntime()
@@ -113,15 +125,12 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
   const [shelf, setShelf] = React.useState<AdsShelf | null>(null)
   const [loadFailed, setLoadFailed] = React.useState(false)
   const [refresh, setRefresh] = React.useState(0)
-  // The ad whose placing options show: the first one until another is pressed, null once they are folded away.
-  const [pickedByHand, setPickedId] = React.useState<string | null | undefined>(undefined)
   const [countDraft, setCountDraft] = React.useState<string | null>(null)
-  // Where ads go and the look picked are kept per person (coming-back.md).
+  // The look picked is kept per person (coming-back.md).
   const owner = useKeptOwner()
-  const [where, setWhere] = useKept<"equal" | "viewers">(keptKey("ads-where", owner), "equal", oneOf(["equal", "viewers"]))
-  // The very start or end is picked for this visit only: kept, each Place ad later on would add one more there.
-  const [edge, setEdge] = React.useState<"start" | "end" | null>(null)
   const [busy, setBusy] = React.useState<Busy>(null)
+  // The ad Place ads is laying, so the wait shows on its own button.
+  const [placingId, setPlacingId] = React.useState<string | null>(null)
   const [removingId, setRemovingId] = React.useState<string | null>(null)
   const [words, setWords] = React.useState("")
   const [keptLookId, setLookId] = useKept(keptKey("ads-look", owner), STANDARD_LOOK, isString)
@@ -135,10 +144,8 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
   const [writer, setWriter] = React.useState<WriterId | null>(null)
   const [addOpen, setAddOpen] = React.useState(false)
   const [shown, toggle] = useOpenSections<"text">()
-  const [swapFromId, setSwapFromId] = React.useState<string | null>(null)
   const fileRef = React.useRef<HTMLInputElement>(null)
-  // What has been measured once is not measured again while the editor is open.
-  const lengths = React.useRef(new Map<string, number>())
+  // What has been measured once is not measured again while the panel is open.
   const loudness = React.useRef(new Map<string, number | null>())
 
   React.useEffect(() => {
@@ -170,8 +177,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
   }, [])
 
   const ads = shelf?.ads ?? []
-  const pickedId = pickedByHand === undefined ? (ads[0]?.id ?? null) : pickedByHand
-  const picked = ads.find((ad) => ad.id === pickedId) ?? null
+  useLengthsOf(shelf?.ads)
   const rules = shelf?.rules
   const placingMs = lengthForPlacing(tracks)
   const suggested = rules ? adCountForLength(placingMs, rules) : 1
@@ -179,22 +185,6 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
   const safeBox = textAdSafeBox(aspect, captionLook.platform, safeBoxes)
   const look: TextAdLook =
     shelf?.looks.find((saved) => saved.id === lookId)?.look ?? DEFAULT_TEXT_AD_LOOK
-  const load = adLoad(tracks, rules?.limitPercent ?? 15)
-  const breaks = adBreakTimes(tracks)
-  const inVideo = adsOf(tracks)
-  // The shelf ads that are in this video, for Swap.
-  const swappable = ads.filter(
-    (ad) => ad.id !== pickedId && inVideo.some(({ clip }) => clip.ad.shelfId === ad.id)
-  )
-  const swapFrom = swappable.find((ad) => ad.id === swapFromId) ?? null
-
-  async function lengthOf(url: string, kind: "video" | "audio") {
-    const known = lengths.current.get(url)
-    if (known !== undefined) return known
-    const measured = await loadMediaDurationMs(url, kind)
-    lengths.current.set(url, measured)
-    return measured
-  }
 
   /** How loud the ad plays so it matches the voice in this video (ads.ts, matchedVolume). */
   async function volumeFor(mediaId: string) {
@@ -225,7 +215,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
     }
     const { media } = ad
     const [durationMs, volume] = await Promise.all([
-      lengthOf(media.url, media.file_type),
+      lengthOf(media),
       volumeFor(media.id),
     ])
     return clipAdTemplate({
@@ -274,8 +264,7 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
     })
   }
 
-  function place() {
-    if (!picked) return
+  function place(ad: ShelfAd, where: Where) {
     const wanted = Number.parseInt(count, 10)
     if (!Number.isFinite(wanted) || wanted < 0 || wanted > MAX_ADS_PLACED) {
       showErrorToast(`Pick between 0 and ${MAX_ADS_PLACED} ads.`)
@@ -286,8 +275,9 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
       toast("No ads to place.")
       return
     }
+    setPlacingId(ad.id)
     void run("place", async () => {
-      const template = await templateFor(picked)
+      const template = await templateFor(ad)
       const current = store.getSnapshot().state.tracks
       let spots: number[] | undefined
       if (where === "viewers") {
@@ -304,37 +294,24 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
     })
   }
 
-  function placeAtEdge(edge: "start" | "end") {
-    if (!picked) return
+  function placeAtEdge(ad: ShelfAd, edge: Edge) {
+    setPlacingId(ad.id)
     void run("place", async () => {
-      const template = await templateFor(picked)
+      const template = await templateFor(ad)
       apply(placeAdAtEdge(store.getSnapshot().state.tracks, template, edge, editorId))
     })
   }
 
-  function swapAdsFrom(from: ShelfAd) {
-    if (!picked) return
+  function swap(fromShelfId: string, to: ShelfAd) {
     void run("swap", async () => {
-      const template = await templateFor(picked)
-      apply(
-        swapAds(store.getSnapshot().state.tracks, from.id, template, editorId)
-      )
+      const template = await templateFor(to)
+      apply(swapAds(store.getSnapshot().state.tracks, fromShelfId, template, editorId))
     })
   }
 
   function stepCount(by: number) {
     const now = Number.parseInt(count, 10)
     setCountDraft(String(Math.min(MAX_ADS_PLACED, Math.max(0, (Number.isFinite(now) ? now : suggested) + by))))
-  }
-
-  function removeAll() {
-    dispatch({ type: "EDIT_ADS", tracks: removeAllAds(store.getSnapshot().state.tracks) })
-  }
-
-  function copyBreakTimes() {
-    void navigator.clipboard
-      ?.writeText(breaks.times)
-      .catch(() => showErrorToast("The times could not be copied. Select them and copy instead."))
   }
 
   async function reloadShelf() {
@@ -354,18 +331,16 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
         showErrorToast(`${file.name}: ${getMediaErrorMessage(error)}`)
         return
       }
-      const shelfId = await addClipToShelf(mediaId)
+      await addClipToShelf(mediaId)
       await reloadShelf()
-      setPickedId(shelfId)
     })
   }
 
   function addFromLibrary(url: string) {
     setPicking(false)
     void run("upload", async () => {
-      const shelfId = await addLibraryFileToShelf(url)
+      await addLibraryFileToShelf(url)
       await reloadShelf()
-      setPickedId(shelfId)
     })
   }
 
@@ -373,7 +348,6 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
     setRemovingId(ad.id)
     try {
       await removeFromShelf(ad.id)
-      if (pickedId === ad.id) setPickedId(undefined)
       await reloadShelf()
     } catch (error) {
       showErrorToast(getAdsErrorMessage(error))
@@ -402,7 +376,6 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
   async function readMade(shelfId: string) {
     try {
       const loaded = await reloadShelf()
-      setPickedId(shelfId)
       const made = loaded.ads.find((ad) => ad.id === shelfId)
       if (made) addAt(made, clock.getTime())
     } catch (error) {
@@ -431,9 +404,8 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
       return
     }
     void run("add", async () => {
-      const shelfId = await addTextToShelf(words.trim(), look)
+      await addTextToShelf(words.trim(), look)
       await reloadShelf()
-      setPickedId(shelfId)
     })
   }
 
@@ -478,44 +450,8 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
     window.setTimeout(open, 0)
   }
 
-  // What drops down under the picked shelf ad (Tyler, 4 Nov 2026: "this
-  // should be an option that drops down after clicking the ad").
-  const placeOptions = (
-    <div className="flex flex-wrap gap-2">
-      {/* A picker rather than tabs: "Where viewers stay" alone is wider than the panel when it opens at its narrowest. */}
-      <Select
-        value={edge ?? where}
-        onValueChange={(value) => {
-          if (value === "start" || value === "end") return setEdge(value)
-          setEdge(null)
-          setWhere(value as typeof where)
-        }}
-      >
-        <SelectTrigger aria-label="Where" className="min-w-32 flex-1">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="equal">Equal parts</SelectItem>
-          <SelectItem value="viewers">Where viewers stay</SelectItem>
-          <SelectItem value="start">At the start</SelectItem>
-          <SelectItem value="end">At the end</SelectItem>
-        </SelectContent>
-      </Select>
-      <Button
-        type="button"
-        variant="secondary"
-        className="grow @[16rem]/tool-body:grow-0"
-        disabled={busy !== null}
-        onClick={() => (edge ? placeAtEdge(edge) : place())}
-      >
-        {busy === "place" ? <Loader2Icon className="animate-spin" /> : null}
-        {edge ? "Place ad" : "Place ads"}
-      </Button>
-    </div>
-  )
-
   // Adds a text ad, a sponsor clip, one from the media library or an AI read (Tyler, 4 Nov 2026: "Put the add
-  // text add to the + dropdown"). It is the heading's button again since 20 Dec 2026, from his picture.
+  // text add to the + dropdown"). It is the heading's button since 20 Dec 2026, from his picture.
   const addAnAd = (
     <FoldingMenu
       label="Add an ad"
@@ -628,7 +564,6 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
     </FoldingMenu>
   )
 
-  const body = cn("grid grid-cols-[minmax(0,1fr)] gap-4 py-4", OUTLINED_CARD_X)
   return (
     <div className="flex h-full min-h-0 flex-col">
       <input
@@ -645,153 +580,49 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
       <ToolPanelFrame back={back} title="Ads" mainAction={addAnAd}>
         <ToolBody>
           <OutlinedCard title="Your ads" count={ads.length || undefined}>
-            <div className={body}>
-              {loadFailed ? (
-                <ErrorRow
-                  message="Your ads could not be loaded."
-                  onRetry={() => setRefresh((n) => n + 1)}
-                  className="py-4"
-                />
-              ) : shelf === null ? null : ads.length ? (
-                <ul className="grid gap-4">
-                  {ads.map((ad) => (
-                    <AdRow
-                      key={ad.id}
-                      ad={ad}
-                      picked={ad.id === pickedId}
-                      busy={removingId === ad.id}
-                      dragProps={dragHandlers(ad)}
-                      onPick={() => setPickedId(ad.id === pickedId ? null : ad.id)}
-                      onAdd={() => addAt(ad, clock.getTime())}
-                      onRemove={() => void takeOff(ad)}
-                    >
-                      {placeOptions}
-                      <div className="flex items-center gap-2">
-                        <Checkbox
-                          id={`ad-paid-${ad.id}`}
-                          checked={ad.paid}
-                          onCheckedChange={(checked) => void setPaid(ad, checked === true)}
-                        />
-                        <FieldLabel htmlFor={`ad-paid-${ad.id}`} hint={PAID_AD_HINT}>
-                          Paid
-                        </FieldLabel>
-                      </div>
-                    </AdRow>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-muted-foreground">No ads yet. Each one stays here for every video.</p>
-              )}
-            </div>
+            {loadFailed ? (
+              <ErrorRow
+                message="Your ads could not be loaded."
+                onRetry={() => setRefresh((n) => n + 1)}
+                className={cn("py-4", OUTLINED_CARD_X)}
+              />
+            ) : shelf === null ? null : ads.length ? (
+              <ul className="divide-y">
+                {ads.map((ad) => (
+                  <AdRow
+                    key={ad.id}
+                    ad={ad}
+                    owner={owner}
+                    busy={busy !== null}
+                    placing={busy === "place" && placingId === ad.id}
+                    removing={removingId === ad.id}
+                    dragProps={dragHandlers(ad)}
+                    onAdd={() => addAt(ad, clock.getTime())}
+                    onRemove={() => void takeOff(ad)}
+                    onPaid={(paid) => void setPaid(ad, paid)}
+                    onPlace={(where) => (where === "start" || where === "end" ? placeAtEdge(ad, where) : place(ad, where))}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <p className={cn("py-4 text-sm text-muted-foreground", OUTLINED_CARD_X)}>
+                No ads yet. Each one stays here for every video.
+              </p>
+            )}
           </OutlinedCard>
 
-          <OutlinedCard title="This video">
-            <div className={body}>
-              {/* How many ads the video gets is about the video, not one ad (Tyler, 4 Nov 2026). Place ads on a
-                  shelf ad uses it. */}
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <div className="grid gap-1">
-                  <Label htmlFor="ads-count">Ads in this video</Label>
-                  <p className="text-xs text-muted-foreground">Settings suggests {suggested}</p>
-                </div>
-                <div className="flex h-8 shrink-0 items-center rounded-lg bg-muted focus-within:ring-3 focus-within:ring-ring/50">
-                  <Button type="button" variant="ghost" size="icon" aria-label="One ad fewer" onClick={() => stepCount(-1)}>
-                    <MinusIcon />
-                  </Button>
-                  <input
-                    id="ads-count"
-                    inputMode="numeric"
-                    className="w-8 bg-transparent text-center text-sm font-semibold tabular-nums outline-none"
-                    value={count}
-                    onChange={(event) => setCountDraft(event.target.value)}
-                  />
-                  <Button type="button" variant="ghost" size="icon" aria-label="One ad more" onClick={() => stepCount(1)}>
-                    <PlusIcon />
-                  </Button>
-                </div>
-              </div>
-              {load.count ? (
-                <>
-                  <p className="text-sm text-muted-foreground tabular-nums [&_b]:font-medium [&_b]:text-foreground">
-                    <b>
-                      {load.count} {load.count === 1 ? "ad" : "ads"}
-                    </b>{" "}
-                    placed · <b>{adTime(load.adMs)}</b> of ads · <b>{formatClock(load.videoMs)}</b> video
-                  </p>
-                  {load.tooMany ? (
-                    <p className="flex items-start gap-2 text-destructive">
-                      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-                      That is more than {rules?.limitPercent ?? 15} out of every 100 seconds, the
-                      limit in Settings.
-                    </p>
-                  ) : null}
-                  {breaks.times ? (
-                    <div className="grid gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        // Its words take a second line at the panel's narrowest, where they are wider than the card.
-                        className="h-auto min-h-8 max-w-full justify-self-start py-1 text-left whitespace-normal"
-                        onClick={copyBreakTimes}
-                      >
-                        <ClipboardCopyIcon />
-                        Copy ad break times
-                      </Button>
-                      {breaks.tooShort ? (
-                        <p className="text-xs text-muted-foreground">
-                          YouTube only allows ad breaks in videos 8 minutes or longer.
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {picked && swappable.length ? (
-                    <div className="grid gap-2">
-                      <Label htmlFor="ads-swap">Swap for {picked.name}</Label>
-                      <div className="flex items-center gap-2">
-                        <Select value={swapFromId ?? ""} onValueChange={setSwapFromId}>
-                          <SelectTrigger id="ads-swap" className="min-w-0 flex-1">
-                            <SelectValue placeholder="Every ad of" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {swappable.map((ad) => (
-                              <SelectItem key={ad.id} value={ad.id}>
-                                Every {ad.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={busy !== null || !swapFrom}
-                          onClick={() =>
-                            closeAnd(() => {
-                              if (swapFrom) swapAdsFrom(swapFrom)
-                            })
-                          }
-                        >
-                          {busy === "swap" ? <Loader2Icon className="animate-spin" /> : <RepeatIcon />}
-                          Swap
-                        </Button>
-                      </div>
-                    </div>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    // Its icon lines up with the words above it.
-                    className="-ml-1 justify-self-start px-1 text-destructive hover:text-destructive"
-                    onClick={removeAll}
-                  >
-                    <Trash2Icon />
-                    Take every ad off
-                  </Button>
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">None placed yet.</p>
-              )}
-            </div>
-          </OutlinedCard>
+          <AdsInVideoCard
+            shelf={ads}
+            limitPercent={rules?.limitPercent ?? DEFAULT_AD_RULES.limitPercent}
+            suggested={suggested}
+            count={count}
+            onCount={setCountDraft}
+            onStep={stepCount}
+            swapping={busy === "swap"}
+            onSwap={swap}
+          />
+
+          <YouTubeAdBreaksCard />
         </ToolBody>
       </ToolPanelFrame>
       {ghost}
@@ -808,99 +639,148 @@ export function AdsPanel({ back }: { back: { label: string; onClick: () => void 
   )
 }
 
-/** "8 s" under a minute, "1:30" from a minute up. */
-function adTime(ms: number) {
-  return ms < 59_500 ? `${Math.round(ms / 1000)}s` : formatClock(ms)
+/** Reads how long each clip on the shelf plays, a few at a time, and draws the panel again as each one is known. */
+function useLengthsOf(ads: ShelfAd[] | undefined) {
+  const [, drawAgain] = React.useReducer((drawn: number) => drawn + 1, 0)
+  React.useEffect(() => {
+    let active = true
+    const waiting = (ads ?? []).flatMap(({ media }) => (media && !lengths.has(media.id) ? [media] : []))
+    async function next() {
+      for (let media = waiting.shift(); media && active; media = waiting.shift()) {
+        // A file that will not open says so when it is placed. Its row just has no length.
+        await lengthOf(media).catch(() => undefined)
+        if (active) drawAgain()
+      }
+    }
+    for (let i = 0; i < LENGTHS_AT_ONCE; i += 1) void next()
+    return () => {
+      active = false
+    }
+  }, [ads])
 }
 
+/** "Video, 8s". The length is left out until the file has been read. */
 function adKind(ad: ShelfAd) {
-  if (ad.kind === "text") return { Icon: TypeIcon, label: "Text ad" }
-  if (ad.read) return { Icon: MicIcon, label: `Sponsor read by ${ad.read.voice_name}` }
-  return { Icon: FilmIcon, label: ad.media?.file_type === "audio" ? "Sound" : "Video" }
+  const kind =
+    ad.kind === "text" ? "Text ad" : ad.read ? `Sponsor read by ${ad.read.voice_name}` : ad.media?.file_type === "audio" ? "Sound" : "Video"
+  const ms = ad.kind === "text" ? TEXT_AD_MS : ad.media ? lengths.get(ad.media.id) : undefined
+  return ms === undefined ? kind : `${kind}, ${formatAdClock(ms)}`
 }
 
 /**
- * One ad on the shelf: press it to pick it for Place ads, drag it onto the
- * timeline, + puts it at the playhead, and the bin takes it off the shelf.
+ * One ad on the shelf. Its top line drags onto the timeline, + puts it at the
+ * playhead and the bin takes it off the shelf. Under it, always showing since
+ * Tyler's picture of 26 Dec 2026, are Paid, where it goes and Place ads.
  */
 function AdRow({
   ad,
-  picked,
+  owner,
   busy,
+  placing,
+  removing,
   dragProps,
-  onPick,
   onAdd,
   onRemove,
-  children,
+  onPaid,
+  onPlace,
 }: {
   ad: ShelfAd
-  picked: boolean
+  owner: string
+  /** Something is being laid or made, so nothing else can be placed yet. */
   busy: boolean
+  placing: boolean
+  removing: boolean
   dragProps: React.HTMLAttributes<HTMLElement>
-  onPick: () => void
   onAdd: () => void
   onRemove: () => void
-  /** The placing options, dropped down under the row while it is picked. */
-  children?: React.ReactNode
+  onPaid: (paid: boolean) => void
+  onPlace: (where: Where | Edge) => void
 }) {
-  const { Icon, label } = adKind(ad)
+  // Each ad has its own, kept per person (coming-back.md).
+  const [where, setWhere] = useKept<Where>(keptKey("ads-where", owner, ad.id), "equal", oneOf(["equal", "viewers"]))
+  // The very start or end is picked for this visit only: kept, each Place ad later on would add one more there.
+  const [edge, setEdge] = React.useState<Edge | null>(null)
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)] gap-3">
-      {/* The row picks the ad and drags it; the drag captures the pointer, so
-        the click arrives on the row rather than on the name. */}
-    <div
-      {...dragProps}
-      onClick={onPick}
-      className="grid cursor-grab touch-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1 select-none active:cursor-grabbing"
-    >
-      <button
-        type="button"
-        aria-expanded={picked}
-        aria-label={`Place ${ad.name}`}
-        className="flex min-w-0 items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    <li className={cn("grid grid-cols-[minmax(0,1fr)] gap-3 py-4", OUTLINED_CARD_X)}>
+      <div
+        {...dragProps}
+        className="flex cursor-grab touch-none items-center gap-1.5 select-none active:cursor-grabbing"
       >
-        {/* Left out at the panel's narrowest, where the name needs its room. */}
-        <span className="hidden size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground @[16rem]/tool-body:grid">
-          <Icon className="size-4" />
-        </span>
-        <span className="grid min-w-0">
-          <span className="truncate text-sm font-medium">{ad.name}</span>
-          <span className="truncate text-xs text-muted-foreground">{label}</span>
-        </span>
-      </button>
-      <Hint label="Add at playhead">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Add ${ad.name} at the playhead`}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation()
-            onAdd()
+        {/* Left out at the panel's narrowest, where the name needs its room. The whole line drags. */}
+        <GripVerticalIcon aria-hidden className="mr-0.5 hidden size-4 shrink-0 text-muted-foreground @[16rem]/tool-body:block" />
+        <div className="grid min-w-0 flex-1">
+          <span className="line-clamp-4 text-[13px] font-medium [overflow-wrap:anywhere] @[16rem]/tool-body:line-clamp-2">{ad.name}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">{adKind(ad)}</span>
+        </div>
+        <Hint label="Add at playhead">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Add ${ad.name} at the playhead`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={onAdd}
+          >
+            <PlusIcon />
+          </Button>
+        </Hint>
+        <Hint label="Take off the shelf" disabled={removing}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="-mr-1.5 text-muted-foreground"
+            disabled={removing}
+            aria-label={`Take ${ad.name} off your shelf`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={onRemove}
+          >
+            {removing ? <Loader2Icon className="animate-spin" /> : <Trash2Icon />}
+          </Button>
+        </Hint>
+      </div>
+      {/* It wraps where the panel, or "Where viewers stay", leaves no room for all three. The picker takes the room
+          left on its line, and Place ads has a line to itself when it wraps. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Hint label={PAID_AD_HINT}>
+          <div className="mr-1 flex items-center gap-2">
+            <Checkbox id={`ad-paid-${ad.id}`} checked={ad.paid} onCheckedChange={(checked) => onPaid(checked === true)} />
+            <Label htmlFor={`ad-paid-${ad.id}`} className="font-normal">
+              Paid<span className="sr-only">: {ad.name}. {PAID_AD_HINT}</span>
+            </Label>
+          </div>
+        </Hint>
+        {/* A picker rather than tabs: "Where viewers stay" alone is wider than the panel when it opens at its narrowest. */}
+        <Select
+          value={edge ?? where}
+          onValueChange={(value) => {
+            if (value === "start" || value === "end") return setEdge(value)
+            setEdge(null)
+            setWhere(value as Where)
           }}
         >
-          <PlusIcon />
-        </Button>
-      </Hint>
-      <Hint label="Take off the shelf" disabled={busy}>
+          <SelectTrigger aria-label={`Where ${ad.name} goes`} className="min-w-0 flex-[999_1_auto]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="equal">Equal parts</SelectItem>
+            <SelectItem value="viewers">Where viewers stay</SelectItem>
+            <SelectItem value="start">At the start</SelectItem>
+            <SelectItem value="end">At the end</SelectItem>
+          </SelectContent>
+        </Select>
         <Button
           type="button"
-          variant="ghost"
-          size="icon-sm"
+          variant="secondary"
+          className="grow"
           disabled={busy}
-          aria-label={`Take ${ad.name} off your shelf`}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation()
-            onRemove()
-          }}
+          aria-label={edge ? `Place ad: ${ad.name}` : `Place ads: ${ad.name}`}
+          onClick={() => onPlace(edge ?? where)}
         >
-          {busy ? <Loader2Icon className="animate-spin" /> : <Trash2Icon />}
+          {placing ? <Loader2Icon className="animate-spin" /> : null}
+          {edge ? "Place ad" : "Place ads"}
         </Button>
-      </Hint>
-    </div>
-    {picked ? children : null}
+      </div>
     </li>
   )
 }

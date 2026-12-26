@@ -15,7 +15,16 @@ lives in `directory_save_collections`, and is left exactly as it was.
   `?open=<id>` in the address, and the guide saves itself.
 - **The guide card:** title, address part, intro, status and cover. A new guide
   starts as a draft, and its address follows the title until it is typed in.
-- **The Listings card:** "Add a listing" searches the site's listings by name.
+- **Publish needs a published listing.** With none in the guide, or only
+  drafts, Publish says "Add a published listing first." and opens the Listings
+  card. The server refuses the same step. A guide already public stays up when
+  its last listing goes, and its page says there is nothing to show. When that
+  listing was taken down in another tab since the guide opened, Publish says
+  the same words, the guide stays a draft, and everything else typed is saved.
+- **The Listings card:** "Add a listing" searches the site's listings by name
+  and shows each one's address under it. The list stays open while you add:
+  what you typed stays, the listings already in are ticked, and a click on a
+  ticked one takes it out. A full guide says so at the top of the list.
   Each row has a grip to drag it into place, its number, its photo and a cross
   to take it out. The grip moves a row from the keyboard too: Space picks it
   up, the arrows move it, Space puts it down. A screen reader hears the

@@ -10,6 +10,7 @@
  * all count the intro without being told.
  */
 
+import { END_SCREEN_MS } from "./end-screen"
 import type { TimelineMarker } from "./timeline-markers"
 
 export const INTRO_CHAPTER = "Intro"
@@ -21,6 +22,7 @@ type WrapTrack<C extends WrapClip> = { id: string; muted: boolean; clips: C[] }
 type WrapTimeline<C extends WrapClip> = {
   tracks: WrapTrack<C>[]
   markers?: TimelineMarker[]
+  endScreenBackdrop?: unknown
 }
 
 function introOutroClip(id: string, name: string, part: IntroOutroPart, startMs: number) {
@@ -63,5 +65,7 @@ export function withIntroOutro<C extends WrapClip & { durationMs: number }, T ex
     ...timeline,
     tracks: [...tracks, { id: "intro-outro", muted: false, clips: added as unknown as C[] }],
     markers: intro ? [{ id: "intro", atMs: 0, name: INTRO_CHAPTER }] : [],
+    // An outro this long is the end screen, so the backdrop has nothing of the video left to cover.
+    ...(outro && outro.durationMs >= END_SCREEN_MS ? { endScreenBackdrop: undefined } : {}),
   }
 }

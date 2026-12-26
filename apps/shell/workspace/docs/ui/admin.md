@@ -368,7 +368,12 @@ Public → Navigation until 9 Nov 2026.
   count and ⋮, and a white tile 3px inside. It has no fold. Being its own
   component, its look can change without touching blocks.
 - **Height:** when wide, the rows share the height, so the whole of Overview
-  fits with no page scroll, and a long list scrolls inside its own card.
+  fits with no page scroll, and a long list scrolls inside its own card. A top
+  widget's bottom edge is dragged to make it taller or shorter, and the one
+  under it takes the rest (26 Dec 2026, "A widget's own height" in the repo's
+  `docs/shell/admin-blocks-and-widgets.md`). The gap between two columns is
+  dragged to make the whole column wider or narrower ("A column's own width",
+  same file). Both are the site's, one set for every admin, as the layout is.
   Narrow, or on a phone, the widgets stack at their own height and Overview
   scrolls. A phone shows two pills, Overview and Page.
 - **By person:** each person's AI spend, AI calls, AI allowance this month,

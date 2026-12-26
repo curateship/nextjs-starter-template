@@ -102,7 +102,7 @@ export const NOTICE_HEADINGS: Record<PromoNoticeKind, string> = {
   ig_outlier: "New outlier from @",
   // TikTok Account Tracker's, the same bell (workspace/docs/tiktok-account-tracker.md).
   tiktok_outlier: "New TikTok outlier from @",
-  // YT Channel Tracker's bell on a new outlier (workspace/tasks/Features/01-content-features.md, Part 1).
+  // Bells rung before 26 Dec 2026; YT Channel Tracker rings none for an outlier now (workspace/docs/tools.md).
   yt_outlier: "New YouTube outlier from ",
   // The Bans task (workspace/tasks/Bans/01-ban-features.md).
   // Tyler's words, "Two Instagram bans in a day. Every Instagram account is

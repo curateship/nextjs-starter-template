@@ -44,7 +44,7 @@ import { archivedFilesOf } from "@/server/video/space-press"
 import { removeExportFiles } from "@/server/video/export-files"
 import { promoArchiveDrafts, promoArchiveItems } from "@/server/archive/schema"
 import { promoProjects } from "@/server/social/schema"
-import { introOutroParts } from "@/server/video/intro-outro"
+import { introOutroFiles } from "@/server/video/intro-outro"
 import { pieceGroupCounts, pieceGroupSql, statusRank, videoStatuses, videoStatusSql } from "@/server/content-app/draft-status"
 import { videoPlaybackUrl } from "@/server/video/media-urls"
 import {
@@ -755,15 +755,19 @@ export async function duplicateVideo(
 }
 
 /**
- * How long the outro put after this video at export runs, the video's own or
- * its project's, or 0 with none (intro-and-outro.md). The editor counts it
- * into YouTube's end screen (youtube/end-screen.md). Read from the file, as
- * the export does, because a media row keeps no length.
+ * How long the intro and outro put round this video at export run, the
+ * video's own or its project's, or 0 with none (intro-and-outro.md). The
+ * editor counts the outro into YouTube's end screen (youtube/end-screen.md)
+ * and both into YouTube's ad breaks (ads.md). Read from the files, as the
+ * export does, because a media row keeps no length. One that can't be read is
+ * an error here, where the export leaves it out: a time worked out without it
+ * would be wrong with nothing said.
  */
-export async function readVideoOutroMs(userId: string, videoId: string, database: CustomShellDb = db): Promise<number> {
+export async function readVideoIntroOutroMs(userId: string, videoId: string, database: CustomShellDb = db) {
   const video = await getOwnedVideo(userId, videoId, database)
-  const { outro } = await introOutroParts(userId, video.projectId, database, { introMediaId: null, outroMediaId: video.outroMediaId })
-  return outro?.durationMs ?? 0
+  const { intro, outro } = await introOutroFiles(userId, video.projectId, database, video)
+  if (intro?.durationMs === 0 || outro?.durationMs === 0) throw new Error("The intro's or outro's length could not be read.")
+  return { introMs: intro?.durationMs ?? 0, outroMs: outro?.durationMs ?? 0 }
 }
 
 /**

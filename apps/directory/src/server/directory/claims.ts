@@ -203,9 +203,10 @@ export async function claimStateFor(
         eq(directoryClaims.listingId, listingId)
       )
     )
+    .orderBy(desc(directoryClaims.createdAt), desc(directoryClaims.id))
 
   const claimed = rows.some((row) => row.status === "approved")
-  // Their approved claim if they have one, otherwise whichever they made — an
+  // Their approved claim if they have one, otherwise the newest they made: an
   // approved claim is the only one worth reporting when there are several.
   const ours = userId ? rows.filter((row) => row.userId === userId) : []
   const mine = (ours.find((row) => row.status === "approved") ?? ours[0])
@@ -244,6 +245,136 @@ export type ClaimInput = {
   proofUrl?: string
 }
 
+/** The published listing a claim is for, and what was typed, checked and cut to fit. */
+async function readClaim(
+  workspaceId: string,
+  listingId: string,
+  input: ClaimInput,
+  database: CustomShellDb
+) {
+  const listing = await claimableListing(workspaceId, listingId, database)
+  const contactEmail = (input.contactEmail ?? "").trim().toLowerCase().slice(0, 255)
+  if (!looksLikeEmail(contactEmail)) {
+    throw new Error("That does not look like an email address.")
+  }
+  const claimantName = (input.claimantName ?? "").trim().slice(0, 200)
+  if (!claimantName) throw new Error("Please give your name.")
+  return {
+    listingTitle: listing.title,
+    values: {
+      contactEmail,
+      claimantName,
+      roleTitle: (input.roleTitle ?? "").trim().slice(0, 120),
+      phone: (input.phone ?? "").trim().slice(0, 60),
+      message: (input.message ?? "").trim().slice(0, CLAIM_MESSAGE_MAX),
+      // Sanitized, not merely trimmed: this is a link an admin will click from
+      // their own screen, so `javascript:` is dropped rather than stored.
+      proofUrl: sanitizeContactHref(input.proofUrl ?? "").slice(0, 2000),
+      emailDomainMatches: emailMatchesWebsite(
+        contactEmail,
+        listingWebsite(listing.contactLinks)
+      ),
+    },
+  }
+}
+
+async function claimableListing(workspaceId: string, listingId: string, database: CustomShellDb) {
+  const [listing] = await database
+    .select({ title: directoryListings.title, contactLinks: directoryListings.contactLinks })
+    .from(directoryListings)
+    .where(
+      and(
+        eq(directoryListings.id, listingId),
+        eq(directoryListings.workspaceId, workspaceId),
+        // A draft has no public page to claim, and telling somebody one exists
+        // is the same leak as showing it.
+        eq(directoryListings.status, "published")
+      )
+    )
+    .limit(1)
+  if (!listing) throw new Error("That listing no longer exists.")
+  return listing
+}
+
+/** A fresh link's token and the part of the row it lives in. The link before it stops working. */
+function freshLink(at: Date) {
+  const token = createSecretToken()
+  return {
+    token,
+    link: { verifyTokenHash: hashToken(token), verifyExpiresAt: new Date(at.getTime() + VERIFY_WINDOW_MS), updatedAt: at },
+  }
+}
+
+const ALREADY_LOOKED_AFTER =
+  "Somebody already looks after this listing. If that is wrong, use the contact link on the page."
+
+/**
+ * This person's newest claim on a listing, while its email is still
+ * unconfirmed. Send it again and Use another email work on this one and
+ * nothing else: never somebody else's, and never one an admin already has.
+ */
+function theirUnconfirmed(workspaceId: string, listingId: string, userId: string) {
+  return and(
+    eq(directoryClaims.workspaceId, workspaceId),
+    eq(directoryClaims.listingId, listingId),
+    eq(directoryClaims.userId, userId),
+    eq(directoryClaims.status, "pending_verification")
+  )
+}
+
+async function readUnconfirmedClaim(workspaceId: string, listingId: string, userId: string, database: CustomShellDb) {
+  const [row] = await database
+    .select()
+    .from(directoryClaims)
+    .where(theirUnconfirmed(workspaceId, listingId, userId))
+    .orderBy(desc(directoryClaims.createdAt), desc(directoryClaims.id))
+    .limit(1)
+  return row ?? null
+}
+
+/** What they typed into a claim whose email is not confirmed yet, to change it. */
+export async function unconfirmedClaimOf(
+  workspaceId: string,
+  listingId: string,
+  userId: string,
+  database: CustomShellDb = db
+): Promise<Required<ClaimInput> | null> {
+  const row = await readUnconfirmedClaim(workspaceId, listingId, userId, database)
+  if (!row) return null
+  const { contactEmail, claimantName, roleTitle, phone, message, proofUrl } = row
+  return { contactEmail, claimantName, roleTitle, phone, message, proofUrl }
+}
+
+/**
+ * A fresh link for a claim whose first email was lost, ran out, or went to
+ * the wrong address (task polish/38, Part 1). With `input`, the claim takes
+ * what was typed as well, and works out again whether the email is at the
+ * listing's own website, so a link to one address can never confirm a claim
+ * that shows another. Null when there is no unconfirmed claim of theirs.
+ */
+export async function resendClaim(
+  workspaceId: string,
+  listingId: string,
+  userId: string,
+  input: ClaimInput | null,
+  database: CustomShellDb = db
+): Promise<{ claim: DirectoryClaim; token: string; listingTitle: string } | null> {
+  const typed = input ? await readClaim(workspaceId, listingId, input, database) : null
+  const listingTitle = typed?.listingTitle ?? (await claimableListing(workspaceId, listingId, database)).title
+  if ((await claimStateFor(workspaceId, listingId, userId, database)).claimed) throw new Error(ALREADY_LOOKED_AFTER)
+  const row = await readUnconfirmedClaim(workspaceId, listingId, userId, database)
+  if (!row) return null
+
+  const { token, link } = freshLink(now())
+  const [updated] = await database
+    .update(directoryClaims)
+    .set({ ...typed?.values, ...link })
+    // Asked again in the write itself: the old link may be clicked in between.
+    .where(and(eq(directoryClaims.id, row.id), theirUnconfirmed(workspaceId, listingId, userId)))
+    .returning()
+  return updated ? { claim: toClaim(updated), token, listingTitle } : null
+}
+
 /**
  * Somebody asking for a listing.
  *
@@ -257,47 +388,18 @@ export async function createClaim(
   input: ClaimInput,
   database: CustomShellDb = db
 ): Promise<{ claim: DirectoryClaim; token: string; listingTitle: string }> {
-  const [listing] = await database
-    .select({
-      id: directoryListings.id,
-      title: directoryListings.title,
-      contactLinks: directoryListings.contactLinks,
-      status: directoryListings.status,
-    })
-    .from(directoryListings)
-    .where(
-      and(
-        eq(directoryListings.id, listingId),
-        eq(directoryListings.workspaceId, workspaceId),
-        // A draft has no public page to claim, and telling somebody one exists
-        // is the same leak as showing it.
-        eq(directoryListings.status, "published")
-      )
-    )
-    .limit(1)
-
-  if (!listing) throw new Error("That listing no longer exists.")
-
-  const contactEmail = (input.contactEmail ?? "").trim().toLowerCase().slice(0, 255)
-  if (!looksLikeEmail(contactEmail)) {
-    throw new Error("That does not look like an email address.")
-  }
-  const claimantName = (input.claimantName ?? "").trim().slice(0, 200)
-  if (!claimantName) throw new Error("Please give your name.")
+  const { listingTitle, values } = await readClaim(workspaceId, listingId, input, database)
 
   const existing = await claimStateFor(workspaceId, listingId, userId, database)
   if (existing.claimed) {
-    throw new Error(
-      "Somebody already looks after this listing. If that is wrong, use the contact link on the page."
-    )
+    throw new Error(ALREADY_LOOKED_AFTER)
   }
   if (existing.mine === "pending_verification" || existing.mine === "pending_review") {
     throw new Error("You have already asked for this one. We are still looking at it.")
   }
 
   const at = now()
-  const token = createSecretToken()
-
+  const { token, link } = freshLink(at)
   const [row] = await database
     .insert(directoryClaims)
     .values({
@@ -305,28 +407,15 @@ export async function createClaim(
       workspaceId,
       listingId,
       userId,
-      contactEmail,
-      claimantName,
-      roleTitle: (input.roleTitle ?? "").trim().slice(0, 120),
-      phone: (input.phone ?? "").trim().slice(0, 60),
-      message: (input.message ?? "").trim().slice(0, CLAIM_MESSAGE_MAX),
-      // Sanitized, not merely trimmed: this is a link an admin will click from
-      // their own screen, so `javascript:` is dropped rather than stored.
-      proofUrl: sanitizeContactHref(input.proofUrl ?? "").slice(0, 2000),
-      emailDomainMatches: emailMatchesWebsite(
-        contactEmail,
-        listingWebsite(listing.contactLinks)
-      ),
+      ...values,
       status: "pending_verification",
-      verifyTokenHash: hashToken(token),
-      verifyExpiresAt: new Date(at.getTime() + VERIFY_WINDOW_MS),
+      ...link,
       createdAt: at,
-      updatedAt: at,
     })
     .returning()
 
   if (!row) throw new Error("That could not be sent. Please try again.")
-  return { claim: toClaim(row), token, listingTitle: listing.title }
+  return { claim: toClaim(row), token, listingTitle }
 }
 
 export async function verifyClaim(
@@ -334,7 +423,7 @@ export async function verifyClaim(
   database: CustomShellDb = db
 ): Promise<
   | { outcome: "verified"; workspaceId: string; listingId: string }
-  | { outcome: "expired" }
+  | { outcome: "expired"; workspaceId: string; listingId: string }
   | { outcome: "unknown" }
   /** `waiting` is whether it is still in the queue. */
   | { outcome: "already"; waiting: boolean }
@@ -348,7 +437,7 @@ export async function verifyClaim(
   if (!row) return { outcome: "unknown" }
   if (row.status !== "pending_verification") return { outcome: "already", waiting: row.status === "pending_review" }
   if (!row.verifyExpiresAt || row.verifyExpiresAt <= now()) {
-    return { outcome: "expired" }
+    return { outcome: "expired", workspaceId: row.workspaceId, listingId: row.listingId }
   }
 
   const at = now()

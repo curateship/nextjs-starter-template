@@ -5,7 +5,6 @@ import {
   DEFAULT_AD_RULES,
   DEFAULT_TEXT_AD_LOOK,
   TEXT_AD_MS,
-  adBreakTimes,
   adCountForLength,
   adLoad,
   adSpots,
@@ -25,6 +24,7 @@ import {
   readAdRules,
   removeAd,
   removeAllAds,
+  reorderAds,
   respaceAds,
   speechSpans,
   swapAds,
@@ -271,6 +271,78 @@ describe("taking ads off and changing them", () => {
   })
 })
 
+describe("dragging an ad up or down the list", () => {
+  const as = (name: string, durationMs: number, mode: "pause" | "over" = "pause"): AdTemplate => ({ ...sponsor(durationMs, mode), name })
+  const lay = (tracks: Track[], ads: [AdTemplate, number][]) =>
+    ads.reduce((laid, [ad, atMs]) => {
+      const result = layAd(laid, ad, atMs, newId)
+      if ("refusal" in result) throw new Error(result.refusal)
+      return result.tracks
+    }, tracks)
+  const list = (tracks: Track[]) => adsOf(tracks).map(({ clip }) => [clip.name, clip.startMs])
+  const idOf = (tracks: Track[], name: string) => adsOf(tracks).find(({ clip }) => clip.name === name)!.clip.id
+  /** Where each piece of the walk plays, and which moment of its recording it starts from. */
+  const walk = (tracks: Track[]) => tracks.at(-1)!.clips.map((clip) => [clip.startMs, clip.trimStartMs, clip.durationMs])
+
+  it("keeps the places and trades the ads, moving the video after a longer one", () => {
+    const tracks = lay([lane("a", [footage(12 * MIN)])], [[as("Long", 60_000), 9 * MIN], [as("Short", 10_000), 6 * MIN], [as("Over", 8_000, "over"), 3 * MIN]])
+    expect(list(tracks)).toEqual([["Over", 180_000], ["Short", 360_000], ["Long", 550_000]])
+    const ids = ["Over", "Short", "Long"].map((name) => idOf(tracks, name))
+    const moved = placed(reorderAds(tracks, idOf(tracks, "Long"), 0, newId))
+    // The walk stops at 3:00 for the long one now, plays under the words at 6:00, and stops at 9:00 for the short one.
+    expect(list(moved)).toEqual([["Long", 180_000], ["Over", 420_000], ["Short", 600_000]])
+    expect(["Over", "Short", "Long"].map((name) => idOf(moved, name))).toEqual(ids)
+    expect(adsOf(moved).map(({ clip }) => clip.ad.mode)).toEqual(["pause", "over", "pause"])
+    expect(videoEndMs(moved)).toBe(videoEndMs(tracks))
+    expect(walk(moved)).toEqual([[0, 0, 180_000], [240_000, 180_000, 360_000], [610_000, 540_000, 180_000]])
+    expect(removeAllAds(moved)).toEqual([lane("a", [footage(12 * MIN)])])
+  })
+
+  it("trades two ads one straight after the other at the very start", () => {
+    const tracks = lay([lane("a", [footage(12 * MIN)])], [[as("Second", 20_000), 0], [as("First", 10_000), 0]])
+    expect(list(tracks)).toEqual([["First", 0], ["Second", 10_000]])
+    const moved = placed(reorderAds(tracks, idOf(tracks, "First"), 1, newId))
+    expect(list(moved)).toEqual([["Second", 0], ["First", 20_000]])
+    expect(videoEndMs(moved)).toBe(videoEndMs(tracks))
+  })
+
+  it("makes both ads yours when one of them was put there by hand, so later edits and Place ads leave them", () => {
+    const spread = placed(placeAds([lane("a", [footage(12 * MIN)])], as("Placed", 10_000, "over"), 2, newId))
+    const tracks = lay(spread, [[as("Mine", 10_000, "over"), 0]])
+    const moved = placed(reorderAds(tracks, idOf(tracks, "Mine"), 1, newId))
+    expect(adsOf(moved).map(({ clip }) => [clip.name, clip.ad.auto])).toEqual([["Placed", undefined], ["Mine", undefined], ["Placed", true]])
+    // Two minutes cut off the end move only the one Place ads still looks after.
+    const shorter = moved.map((track) => (track.ads ? track : { ...track, clips: [footage(10 * MIN)] }))
+    const after = respaceAds(moved, shorter, newId)
+    expect(adStarts(after).slice(0, 2)).toEqual(adStarts(moved).slice(0, 2))
+    expect(adStarts(after)[2]).toBeLessThan(adStarts(moved)[2])
+    expect(adsOf(placed(placeAds(moved, as("Placed", 10_000, "over"), 2, newId)))).toHaveLength(4)
+  })
+
+  it("leaves two ads Place ads laid to Place ads", () => {
+    const tracks = placed(placeAds([lane("a", [footage(12 * MIN)])], as("Placed", 10_000), 2, newId))
+    const moved = placed(reorderAds(tracks, adsOf(tracks)[0].clip.id, 1, newId))
+    expect(adsOf(moved).map(({ clip }) => clip.ad.auto)).toEqual([true, true])
+  })
+
+  it("moves nothing while an ad plays over one the video stops for", () => {
+    const tracks = lay([lane("a", [footage(12 * MIN)])], [[as("Later", 10_000), 9 * MIN], [as("Stops", 30_000), 3 * MIN], [as("Words", 8_000, "over"), 3 * MIN + 5_000]])
+    expect(reorderAds(tracks, idOf(tracks, "Later"), 0, newId)).toEqual({ refusal: "Two of these ads play at the same time. Move one on the timeline first." })
+    // Two sets of words at once stop nothing, so they trade.
+    const words = lay([lane("a", [footage(12 * MIN)])], [[as("One", 8_000, "over"), 3 * MIN], [as("Two", 8_000, "over"), 3 * MIN + 5_000]])
+    expect(list(placed(reorderAds(words, idOf(words, "One"), 1, newId)))).toEqual([["Two", 180_000], ["One", 185_000]])
+  })
+
+  it("moves nothing while the ads are locked, or to a place that isn't there", () => {
+    const tracks = lay([lane("a", [footage(12 * MIN)])], [[as("Two", 10_000), 6 * MIN], [as("One", 10_000), 3 * MIN]])
+    const locked = tracks.map((track) => (track.ads ? { ...track, locked: true } : track))
+    expect(reorderAds(locked, idOf(tracks, "Two"), 0, newId)).toEqual({ refusal: "The ads are locked. Unlock them on the timeline first." })
+    expect(reorderAds(tracks, idOf(tracks, "Two"), 2, newId)).toBe(tracks)
+    expect(reorderAds(tracks, idOf(tracks, "Two"), 1, newId)).toBe(tracks)
+    expect(reorderAds(tracks, "gone", 0, newId)).toBe(tracks)
+  })
+})
+
 describe("ads stay spread after edits", () => {
   it("moves the placed ads to equal parts of the new length", () => {
     const before = placed(
@@ -367,15 +439,13 @@ describe("reporting the ads", () => {
     expect(adLoad(two, 15)).toMatchObject({ count: 3, adMs: 120_000, tooMany: true })
     const less = placed(placeAds([lane("a", [footage(12 * MIN)])], sponsor(30_000, "over"), 3, newId))
     expect(adLoad(less, 15).tooMany).toBe(false)
+    expect([adLoad(two, 15).percent, adLoad(less, 15).percent]).toEqual([17, 13])
+    // Just past the limit never reads as the limit: 1:49 of ads in 12 minutes is 15.1 in every 100.
+    const past = placed(placeAds([lane("a", [footage(12 * MIN)])], sponsor(109_000, "over"), 1, newId))
+    expect(adLoad(past, 15)).toMatchObject({ tooMany: true, percent: 16 })
+    expect(adLoad(placed(placeAds([lane("a", [footage(12 * MIN)])], sponsor(108_000, "over"), 1, newId)), 15)).toMatchObject({ tooMany: false, percent: 15 })
     expect(formatAdLength(90_000)).toBe("1 min 30")
     expect(formatAdLength(12 * MIN)).toBe("12 min")
-  })
-
-  it("lists the ad break times for YouTube Studio", () => {
-    const tracks = placed(placeAds([lane("a", [footage(12 * MIN)])], sponsor(), 3, newId))
-    expect(adBreakTimes(tracks)).toEqual({ times: "3:00, 6:30, 10:00", tooShort: false })
-    const short = placed(placeAds([lane("a", [footage(5 * MIN)])], sponsor(), 1, newId))
-    expect(adBreakTimes(short).tooShort).toBe(true)
   })
 
   it("keeps where each ad was for the export", () => {

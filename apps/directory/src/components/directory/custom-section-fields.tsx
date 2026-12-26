@@ -32,6 +32,8 @@ import {
   type CustomSimpleField,
   type CustomSimpleFieldType,
 } from "@/lib/directory/custom-fields"
+import { choiceProblems } from "@/lib/directory/custom-fields-draft"
+import { CharacterCount } from "@/components/shared/character-count"
 
 /**
  * One section's invented fields, edited in place in the section's record on
@@ -49,17 +51,12 @@ import {
  * opening times.
  */
 
-let rowCounter = 0
-function freshId(prefix: string) {
-  rowCounter += 1
-  return `${prefix}-new-${rowCounter}`
-}
-
 export function newField(): CustomSimpleField {
   // No key: a field the server has not seen has not been filed under one yet,
   // and letting the server make it is what keeps the two from disagreeing.
   return {
-    id: freshId("field"),
+    // Saved with the field, so it has to be its own on every visit.
+    id: crypto.randomUUID(),
     key: "",
     label: "",
     type: "text",
@@ -69,29 +66,7 @@ export function newField(): CustomSimpleField {
 }
 
 function newOption(): CustomFieldOption {
-  return { id: freshId("option"), label: "", value: "" }
-}
-
-/** What the window sends, which is also what it compares against for edits. */
-export function fieldsSnapshot(fields: CustomField[]) {
-  return JSON.stringify(
-    fields.map((field) => ({
-      key: field.key,
-      label: field.label.trim(),
-      type: field.type,
-      options: field.type === "select" ? field.options : [],
-      filter: field.type !== "repeater" && field.filter,
-      fields:
-        field.type === "repeater"
-          ? field.fields.map((row) => ({
-              key: row.key,
-              label: row.label.trim(),
-              type: row.type,
-              options: row.type === "select" ? row.options : [],
-            }))
-          : [],
-    }))
-  )
+  return { id: crypto.randomUUID(), label: "", value: "" }
 }
 
 export function FieldRow({
@@ -126,7 +101,10 @@ export function FieldRow({
     <div className="@container/field grid gap-4 rounded-md border p-3">
       <div className="flex flex-col gap-4 @md/field:flex-row @md/field:items-end">
         <div className="grid flex-1 gap-2">
-          <Label htmlFor={labelId}>Field name</Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor={labelId}>Field name</Label>
+            <CharacterCount value={field.label} max={CUSTOM_FIELD_LABEL_MAX} />
+          </div>
           <Input
             id={labelId}
             value={field.label}
@@ -256,6 +234,13 @@ function patchForType(
   }
 }
 
+/** A choice's or a row field's counter, only near the limit: one on every row crowds a narrow panel. */
+function NearlyFull({ value }: { value: string }) {
+  return CUSTOM_FIELD_LABEL_MAX - value.length <= 20 ? (
+    <CharacterCount value={value} max={CUSTOM_FIELD_LABEL_MAX} className="justify-self-end" />
+  ) : null
+}
+
 function OptionsEditor({
   field,
   disabled,
@@ -266,6 +251,7 @@ function OptionsEditor({
   onChange: (options: CustomFieldOption[]) => void
 }) {
   const full = field.options.length >= MAX_CUSTOM_OPTIONS
+  const problems = choiceProblems(field.options)
   return (
     <div className="grid gap-2">
       <Label>Choices</Label>
@@ -276,35 +262,45 @@ function OptionsEditor({
         </p>
       ) : null}
       {field.options.map((option, index) => (
-        <div key={option.id} className="flex items-center gap-2">
-          <Input
-            value={option.label}
-            maxLength={CUSTOM_FIELD_LABEL_MAX}
-            placeholder="Red"
-            disabled={disabled}
-            aria-label={`Choice ${index + 1}`}
-            onChange={(event) =>
-              onChange(
-                field.options.map((entry) =>
-                  entry.id === option.id
-                    ? { ...entry, label: event.target.value }
-                    : entry
+        <div key={option.id} className="grid gap-2">
+          <div className="flex items-center gap-2">
+            <Input
+              value={option.label}
+              maxLength={CUSTOM_FIELD_LABEL_MAX}
+              placeholder="Red"
+              disabled={disabled}
+              aria-label={`Choice ${index + 1}`}
+              aria-invalid={problems.has(option.id) || undefined}
+              aria-describedby={problems.has(option.id) ? `custom-choice-${option.id}-problem` : undefined}
+              onChange={(event) =>
+                onChange(
+                  field.options.map((entry) =>
+                    entry.id === option.id
+                      ? { ...entry, label: event.target.value }
+                      : entry
+                  )
                 )
-              )
-            }
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            disabled={disabled}
-            aria-label={`Remove choice ${option.label || index + 1}`}
-            onClick={() =>
-              onChange(field.options.filter((entry) => entry.id !== option.id))
-            }
-          >
-            <XIcon className="size-4" />
-          </Button>
+              }
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={disabled}
+              aria-label={`Remove choice ${option.label || index + 1}`}
+              onClick={() =>
+                onChange(field.options.filter((entry) => entry.id !== option.id))
+              }
+            >
+              <XIcon className="size-4" />
+            </Button>
+          </div>
+          <NearlyFull value={option.label} />
+          {problems.has(option.id) ? (
+            <p id={`custom-choice-${option.id}-problem`} className="text-xs text-destructive">
+              {problems.get(option.id)}
+            </p>
+          ) : null}
         </div>
       ))}
       <div>
@@ -347,69 +343,73 @@ function RepeaterEditor({
         </p>
       ) : null}
       {field.fields.map((rowField, index) => (
-        <div key={rowField.id} className="flex flex-col gap-2 @md/field:flex-row">
-          <Input
-            className="@md/field:flex-1"
-            value={rowField.label}
-            maxLength={CUSTOM_FIELD_LABEL_MAX}
-            placeholder="Class"
-            disabled={disabled}
-            aria-label={`Row field ${index + 1} name`}
-            onChange={(event) =>
-              onChange(
-                field.fields.map((entry) =>
-                  entry.id === rowField.id
-                    ? { ...entry, label: event.target.value }
-                    : entry
-                )
-              )
-            }
-          />
-          <div className="flex items-center gap-2">
-            <Select
-              value={rowField.type}
+        <div key={rowField.id} className="grid gap-2">
+          <div className="flex flex-col gap-2 @md/field:flex-row">
+            <Input
+              className="@md/field:flex-1"
+              value={rowField.label}
+              maxLength={CUSTOM_FIELD_LABEL_MAX}
+              placeholder="Class"
               disabled={disabled}
-              onValueChange={(value) =>
+              aria-label={`Row field ${index + 1} name`}
+              aria-invalid={Boolean(rowField.key) && rowField.label.trim() === "" ? true : undefined}
+              onChange={(event) =>
                 onChange(
                   field.fields.map((entry) =>
                     entry.id === rowField.id
-                      ? {
-                          ...entry,
-                          type: value as CustomSimpleFieldType,
-                          options: value === "select" ? entry.options : [],
-                        }
+                      ? { ...entry, label: event.target.value }
                       : entry
                   )
                 )
               }
-            >
-              <SelectTrigger
-                className="w-full @md/field:w-40"
-                aria-label={`Row field ${index + 1} kind`}
+            />
+            <div className="flex items-center gap-2">
+              <Select
+                value={rowField.type}
+                disabled={disabled}
+                onValueChange={(value) =>
+                  onChange(
+                    field.fields.map((entry) =>
+                      entry.id === rowField.id
+                        ? {
+                            ...entry,
+                            type: value as CustomSimpleFieldType,
+                            options: value === "select" ? entry.options : [],
+                          }
+                        : entry
+                    )
+                  )
+                }
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CUSTOM_SIMPLE_FIELD_TYPES.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {CUSTOM_FIELD_TYPE_LABELS[type]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={disabled}
-              aria-label={`Remove row field ${rowField.label || index + 1}`}
-              onClick={() =>
-                onChange(field.fields.filter((entry) => entry.id !== rowField.id))
-              }
-            >
-              <XIcon className="size-4" />
-            </Button>
+                <SelectTrigger
+                  className="w-full @md/field:w-40"
+                  aria-label={`Row field ${index + 1} kind`}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CUSTOM_SIMPLE_FIELD_TYPES.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {CUSTOM_FIELD_TYPE_LABELS[type]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={disabled}
+                aria-label={`Remove row field ${rowField.label || index + 1}`}
+                onClick={() =>
+                  onChange(field.fields.filter((entry) => entry.id !== rowField.id))
+                }
+              >
+                <XIcon className="size-4" />
+              </Button>
+            </div>
           </div>
+          <NearlyFull value={rowField.label} />
         </div>
       ))}
       <div>

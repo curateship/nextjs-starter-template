@@ -10,6 +10,7 @@ import {
   describeDuplicateMatch,
   type DuplicateMatch,
 } from "@/lib/directory/submission-duplicates"
+import { ContactLink } from "@/components/directory/contact-link"
 
 /**
  * "This looks like Luigi's Pizza, already listed", once per listing it looks
@@ -86,10 +87,13 @@ export function SubmissionDetail({
   label,
   value,
   multiline,
+  contact = false,
 }: {
   label: string
   value?: string
   multiline?: boolean
+  /** An email or a phone number: a click writes to them or calls them. */
+  contact?: boolean
 }) {
   return (
     <div className="grid gap-1">
@@ -106,7 +110,7 @@ export function SubmissionDetail({
         // One line cut short: the whole value is a hover away.
         <Tooltip>
           <TooltipTrigger asChild>
-            <p className="truncate text-sm">{value}</p>
+            <p className="truncate text-sm">{contact ? <ContactLink value={value} /> : value}</p>
           </TooltipTrigger>
           <TooltipContent>{value}</TooltipContent>
         </Tooltip>

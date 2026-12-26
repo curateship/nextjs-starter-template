@@ -100,11 +100,6 @@ import { BeforeAfterSlider } from "@/components/video-editor/before-after-slider
 import { requireTextFont } from "@/lib/video/text-fonts"
 import { DEFAULT_TIMER_FONT, isTimerClip, timerBox, timerMarkup, timerSecondAt } from "@/lib/video/timer"
 import {
-  TEXT_LINE_HEIGHT,
-  TEXT_WRAP_WIDTH,
-  textOutlineCss,
-} from "@/lib/video/text-lines"
-import {
   snapStageCenter,
   stageSnapThreshold,
 } from "@/lib/video/timeline-snapping"
@@ -121,8 +116,9 @@ import { useClipFootage } from "@/components/video-editor/use-clip-footage"
 import { isRoughCopyUrl, isSmoothCopyUrl } from "@/lib/video/rough-copy"
 import { useSmoothSwap } from "@/components/video-editor/use-smooth-swap"
 import { PAGE_SOCIAL_PEN, useEmojiPictures } from "@/components/video-editor/emoji-pictures"
-import { EmojiWords } from "@/components/video-editor/emoji-words"
-import { hasEmoji } from "@/lib/video/emoji-words"
+import { CaptionText } from "@/components/video-editor/caption-text"
+import { EndScreenBackdropLayer } from "@/components/video-editor/end-screen-backdrop-layer"
+import { textOverlayCss } from "@/components/video-editor/text-overlay-css"
 import type { SmoothCopies } from "@/lib/video/smooth-swap"
 import { useCaptionSettings } from "@/components/video-editor/caption-settings-context"
 import { SubtitleOverlay } from "@/components/video-editor/subtitle-overlay"
@@ -568,6 +564,7 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
   const aspect = useEditorSelector((state) => state.aspect)
   const selectedClipId = useEditorSelector((state) => state.selectedClipId)
   const progressBar = useEditorSelector((state) => state.progressBar)
+  const backdrop = useEditorSelector((state) => state.endScreenBackdrop)
   const { clock, dispatch } = useEditorRuntime()
   const captionSample = useCaptionSample()
 
@@ -2124,6 +2121,9 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
           )
         })}
 
+        {/* After every clip, so it covers those on its own track too (end-screen-backdrop.ts). */}
+        {backdrop ? <EndScreenBackdropLayer backdrop={backdrop} textScale={textScale} /> : null}
+
         {/* The picked picture or video's four resize corners, while it is on screen (picture-resize-handles.tsx). */}
         {selectedPicture && isActive(selectedPicture, timeMs) ? (
           <PictureResizeHandles
@@ -2188,7 +2188,8 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
           />
         ) : null}
 
-        {endScreen && guides ? <EndScreenGuide aspect={aspect} durationMs={timelineDurationMs(tracks)} /> : null}
+        {/* The backdrop draws the same two spots itself. */}
+        {endScreen && guides && !backdrop ? <EndScreenGuide aspect={aspect} durationMs={timelineDurationMs(tracks)} /> : null}
 
         {/* The centre lines, only while a dragged overlay is locked onto one. */}
         <div
@@ -2272,65 +2273,5 @@ export function EditorPreview({ endScreen = false }: { endScreen?: boolean } = {
         )}
       </div>
     </div>
-  )
-}
-
-const TEXT_SHADOW = "0 2px 12px rgba(0,0,0,0.45)"
-
-/**
- * Where a text clip's words sit on the stage and how they look: anchored at
- * their middle, wrapping at 90% of the frame (less when a caption was fitted
- * into a platform's safe box), and scaled from the 1080-tall design space.
- * Every text clip uses it, and so does Captions' sample line.
- */
-function textOverlayCss(clip: EditorClip, textScale: number): React.CSSProperties {
-  const font = requireTextFont(clip.fontId)
-  return {
-    maxWidth: `${(clip.wrapWidth ?? TEXT_WRAP_WIDTH) * 100}%`,
-    left: `${(clip.x ?? 0.5) * 100}%`,
-    top: `${(clip.y ?? 0.5) * 100}%`,
-    transform: "translate(-50%, -50%)",
-    color: clip.color ?? "#ffffff",
-    fontFamily: font.family,
-    fontWeight: font.weight,
-    fontSize: (clip.fontSize ?? 80) * textScale,
-    lineHeight: TEXT_LINE_HEIGHT,
-    ...textOutlineCss(clip.strokeColor, clip.strokeWidth, textScale),
-    // A block of colour behind the words. With one, the shadow goes
-    // — boxed text should read like a sticker, not a drop shadow.
-    backgroundColor: clip.highlightColor,
-    padding: clip.highlightColor ? "0.2em 0.45em" : undefined,
-    borderRadius: clip.highlightColor ? "0.14em" : undefined,
-    textShadow: clip.highlightColor ? undefined : TEXT_SHADOW,
-  }
-}
-
-/**
- * A text clip's words. A caption that lights up word by word has each word in
- * a span of its own, numbered, for the frame loop to colour. The spaces and
- * line breaks between them are kept exactly as typed, so the line wraps the
- * same as the plain text would. A word with an emoji in it is kept whole,
- * because the export never breaks inside a word and a browser would.
- */
-function CaptionText({ clip }: { clip: EditorClip }) {
-  const text = clip.text ?? ""
-  const lights = captionWordHighlight(clip) !== null
-  if (!lights && !hasEmoji(text)) return text
-  const shadow = clip.highlightColor ? undefined : TEXT_SHADOW
-  let index = 0
-  return text.split(/(\s+)/).map((part, at) =>
-    !part || /^\s+$/.test(part) ? (
-      part
-    ) : hasEmoji(part) ? (
-      <span key={at} data-word={lights ? index++ : undefined} className="whitespace-nowrap">
-        <EmojiWords text={part} shadow={shadow} />
-      </span>
-    ) : lights ? (
-      <span key={at} data-word={index++}>
-        {part}
-      </span>
-    ) : (
-      part
-    )
   )
 }

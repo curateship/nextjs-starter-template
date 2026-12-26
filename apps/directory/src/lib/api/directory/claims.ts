@@ -17,11 +17,13 @@ import {
   pendingClaimCount,
   pendingEditRequestCount,
   requestOwnerEdit,
+  resendClaim,
   reviewClaim,
   reviewEditRequest,
   type ClaimSummary,
   type EditRequestSummary,
   type OwnedListing,
+  unconfirmedClaimOf,
   withdrawOwnerEdit,
 } from "@/server/directory/claims"
 import { sendDirectoryEmail } from "@/server/directory/mail"
@@ -59,59 +61,103 @@ export function getClaimErrorMessage(error: unknown) {
   )
 }
 
+const claimInput = z.object({
+  listingId: z.string().min(1).max(36),
+  contactEmail: z.string().min(3).max(255),
+  claimantName: z.string().min(1).max(200),
+  roleTitle: z.string().max(120).optional(),
+  phone: z.string().max(60).optional(),
+  message: z.string().max(1000).optional(),
+  proofUrl: z.string().max(2000).optional(),
+})
+
+/**
+ * The site being visited, while it takes claims. It comes from the address,
+ * never from the request: otherwise somebody could claim a listing on a site
+ * they are not on.
+ */
+async function siteTakingClaims() {
+  const site = await visitorSite()
+  if (!site) throw new Error("There is no directory at this address.")
+  const settings = await directorySettingsFor(site.id)
+  if (!settings.claimsEnabled) {
+    throw new Error("This site is not taking claims at the moment.")
+  }
+  return site
+}
+
+/** One limit for every way of being sent a claim's link. */
+function limitClaimEmails(userId: string) {
+  return enforceRateLimit(`directory-claim:${userId}`, { maxAttempts: 5, windowSeconds: 60 * 60 })
+}
+
+async function emailClaimLink(
+  site: { id: string; name: string; url: string },
+  { claim, token, listingTitle }: { claim: { contactEmail: string }; token: string; listingTitle: string }
+) {
+  await sendDirectoryEmail({
+    workspaceId: site.id,
+    to: claim.contactEmail,
+    subject: `Confirm you are with ${listingTitle}`,
+    lines: [
+      `Somebody asked to look after the ${listingTitle} page on ${site.name}, using this address.`,
+      "Click the button to confirm the address is yours. An admin then checks the request by hand.",
+      "If this was not you, ignore this email and nothing happens.",
+    ],
+    action: {
+      label: "Confirm this address",
+      url: `${site.url}/api/directory-verify?kind=claim&token=${encodeURIComponent(token)}`,
+    },
+  })
+}
+
 const claimClaimFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(
-    z.object({
-      listingId: z.string().min(1).max(36),
-      contactEmail: z.string().min(3).max(255),
-      claimantName: z.string().min(1).max(200),
-      roleTitle: z.string().max(120).optional(),
-      phone: z.string().max(60).optional(),
-      message: z.string().max(1000).optional(),
-      proofUrl: z.string().max(2000).optional(),
-    })
-  )
+  .inputValidator(claimInput)
   .handler(async ({ data, context }): Promise<{ sent: boolean }> => {
-    // The site comes from the address being visited, never from the request —
-    // otherwise somebody could claim a listing on a site they are not on.
-    const site = await visitorSite()
-    if (!site) throw new Error("There is no directory at this address.")
-
-    const settings = await directorySettingsFor(site.id)
-    if (!settings.claimsEnabled) {
-      throw new Error("This site is not taking claims at the moment.")
-    }
-
-    await enforceRateLimit(`directory-claim:${context.user.id}`, {
-      maxAttempts: 5,
-      windowSeconds: 60 * 60,
-    })
-
-    const { claim, token, listingTitle } = await createClaim(
-      site.id,
-      data.listingId,
-      context.user.id,
-      data
-    )
-
-    await sendDirectoryEmail({
-      workspaceId: site.id,
-      to: claim.contactEmail,
-      subject: `Confirm you are with ${listingTitle}`,
-      lines: [
-        `Somebody asked to look after the ${listingTitle} page on ${site.name}, using this address.`,
-        "Click the button to confirm the address is yours. An admin then checks the request by hand.",
-        "If this was not you, ignore this email and nothing happens.",
-      ],
-      action: {
-        label: "Confirm this address",
-        url: `${site.url}/api/directory-verify?kind=claim&token=${encodeURIComponent(token)}`,
-      },
-    })
-
+    const site = await siteTakingClaims()
+    await limitClaimEmails(context.user.id)
+    await emailClaimLink(site, await createClaim(site.id, data.listingId, context.user.id, data))
     return { sent: true }
   })
+
+const resendClaimFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ listingId: z.string().min(1).max(36), change: claimInput.omit({ listingId: true }).optional() }))
+  .handler(async ({ data, context }): Promise<{ sentTo: string }> => {
+    const site = await siteTakingClaims()
+    await limitClaimEmails(context.user.id)
+    const sent = await resendClaim(site.id, data.listingId, context.user.id, data.change ?? null)
+    if (!sent) throw new Error("That request is already confirmed, or is gone. Reload the page to see where it stands.")
+    await emailClaimLink(site, sent)
+    return { sentTo: sent.claim.contactEmail }
+  })
+
+/**
+ * Emails a fresh link for this person's own unconfirmed claim, and stops the
+ * one before it. With `change`, the claim takes what was typed first, which
+ * is how a wrong email is put right.
+ */
+export function sendClaimLinkAgain(input: { listingId: string; change?: Omit<Parameters<typeof submitClaim>[0], "listingId"> }) {
+  return resendClaimFn({ data: input })
+}
+
+const loadUnconfirmedClaimFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .inputValidator(z.object({ listingId: z.string().min(1).max(36) }))
+  .handler(async ({ data, context }) => {
+    const site = await visitorSite()
+    return site ? unconfirmedClaimOf(site.id, data.listingId, context.user.id) : null
+  })
+
+/**
+ * What this person typed into their unconfirmed claim. Read when they click
+ * Use another email, and never part of the listing's page, which is kept for
+ * every visitor.
+ */
+export function loadMyUnconfirmedClaim(listingId: string) {
+  return loadUnconfirmedClaimFn({ data: { listingId } })
+}
 
 /** Asks for a listing and emails the business address a link to prove it. */
 export function submitClaim(input: {

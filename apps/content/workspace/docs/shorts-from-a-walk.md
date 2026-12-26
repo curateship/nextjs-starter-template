@@ -35,7 +35,8 @@ only read, never changed.
   walk Short 1", then "Short 2" for the next one made from the same video.
 - **What carries over:** the progress bar, the frame rate, and what any
   duplicate carries ([project-videos.md](project-videos.md)). Review marks
-  do not, because their times belong to the long video.
+  do not, because their times belong to the long video, and nor does the end
+  screen backdrop, because a Short has no end screen.
 
 ## When it says no
 

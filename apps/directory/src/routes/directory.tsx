@@ -193,11 +193,13 @@ function DirectoryRoute() {
       current.open
   )
   // The grid and the map say the same thing when nothing matches.
-  const noMatchText = current.near
-    ? "Nothing is within that distance. Try a wider distance or a different location."
-    : anythingApplied
-      ? "Nothing matches that. Try fewer filters or a different search."
-      : "There is nothing in this directory yet."
+  const noMatchText = total
+    ? "There are no listings on this page."
+    : current.near
+      ? "Nothing is within that distance. Try a wider distance or a different location."
+      : anythingApplied
+        ? "Nothing matches that. Try fewer filters or a different search."
+        : "There is nothing in this directory yet."
 
   /*
    * Two sentences, not one, and the difference is the whole point.

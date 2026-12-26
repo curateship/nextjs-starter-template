@@ -1,8 +1,46 @@
 # YouTube's end screen
 
 YouTube can put a Subscribe circle and one video box over the last 20 seconds
-of a long video. The editor shows where those two boxes will land, and the
-Export window warns when words or stickers sit under them.
+of a long video. The editor shows where those two boxes will land, Tools → End
+screen puts a backdrop behind them, and the Export window warns when words or
+stickers sit under them.
+
+## The backdrop
+
+Tools → End screen → **Add the backdrop**, in the tool's heading. Tyler picked it
+on 26 Dec 2026.
+
+- **How it looks:** "Darken and outline". The whole picture gets darker, with the
+  walk still easy to see, and a thin light outline goes round each of the two
+  spots, just outside YouTube's own box. It comes in over half a second.
+- **The words:** "Two short lines", "Watch next" over the video box and
+  "Subscribe" over the circle, up to 30 characters each. An empty box shows none.
+  A second line grows upwards, never onto YouTube's box.
+- **The next video starts with the words last typed,** one pair for the whole app
+  (`video_settings.end_screen_words`, `drizzle/0328_content_end_screen_words.sql`).
+  Changing them never changes a video that already has a backdrop.
+- **It belongs to the video, not to a track.** It is always the last 20 seconds,
+  however the clips move. Adding it, taking it off and changing its words are each
+  one Undo.
+- **Clicking a word box** moves the playhead to the end screen, so the words show
+  on the player as you type.
+- **What gets darker:** the highest track with a video or picture filling the
+  frame in those 20 seconds, and everything under it. Words, stickers and small
+  pictures on the tracks above stay bright, and so does the progress bar.
+- **The outro counts.** The 20 seconds end where the exported video ends, so a 5
+  second outro leaves 15 seconds on the timeline and the backdrop carries on over
+  the outro. The export goes by the outro it really adds, because the Export
+  window can leave it out.
+- **A guest sent from Project** can't read the outro's length, so on a video with
+  an outro they see the backdrop start earlier than it does in the export, by as long as
+  the outro runs. The dashed guide does the same.
+- **An outro of 20 seconds or more** covers the whole end screen, so the panel
+  says so and adds nothing, and an export draws nothing.
+- **Wide videos only.** A wide video changed to another shape keeps the setting
+  and draws nothing. Make a Short leaves it out.
+- **The dashed guide hides** while the backdrop is on, so the spots aren't drawn
+  twice.
+- **It is part of the export,** unlike the guide.
 
 ## The guide in the player
 
@@ -12,6 +50,7 @@ Export window warns when words or stickers sit under them.
   and a round "Subscribe" bottom right.
 - **Never in the export:** the guide is drawn on the player only, like the
   safe box ([../safe-box.md](../safe-box.md)).
+- **Not over the backdrop:** a video with the backdrop shows that instead.
 - **Guides on or off:** the dashed-square button beside CC under the player
   hides both this guide and the safe box, and shows them again. It shows only
   on a video that has one of them (a wide video, or a tall one with a caption
@@ -70,7 +109,11 @@ it ([youtube-module.md](youtube-module.md), "The end screen").
 - **The guide:** `src/components/video-editor/end-screen-guide.tsx`, drawn by
   the stage's player only, never by the History preview.
 - **The warning:** `src/components/video-editor/export-checks.tsx`.
-- **The outro's length:** `readVideoOutroMs` in
-  `src/server/video/project-videos.ts` reads it from the file, as the export
-  does, because a media row keeps no length. The editor asks once per video
-  and only on a wide video (`use-outro-length.ts`).
+- **The outro's length:** `readVideoIntroOutroMs` in
+  `src/server/video/project-videos.ts` reads it and the intro's from the files,
+  as the export does, because a media row keeps no length. The editor asks once
+  per video (`use-intro-outro.ts`).
+- **The backdrop's look and place:** `src/lib/video/end-screen-backdrop.ts`, which
+  the player (`end-screen-backdrop-layer.tsx`) and the export (`backdropLayer` in
+  `src/server/video/render.ts`) both draw from. The export treats it as a text
+  clip that fades, so exports made in parts need nothing of their own for it.

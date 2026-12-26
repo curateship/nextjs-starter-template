@@ -47,7 +47,7 @@ import {
   type ClipPreviewRecipe,
 } from "@/lib/video/clip-preview-recipe"
 import { formatClock } from "@/lib/video/timeline-utils"
-import { keyBelongsElsewhere } from "@/components/video-editor/editor-keys"
+import { keyBelongsElsewhere, letGoOfMouseFocus } from "@/components/video-editor/editor-keys"
 
 /** How long after the last keystroke the Seconds box saves into the recipe. */
 const SAVE_AFTER_MS = 700
@@ -519,6 +519,7 @@ function PreviewRow({
         type="button"
         className="flex h-8 w-3.5 shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing @[16rem]/tool-body:w-5"
         aria-label={`Drag clip ${number} to a new place`}
+        onFocus={letGoOfMouseFocus}
         {...attributes}
         {...listeners}
       >

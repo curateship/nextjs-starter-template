@@ -6,6 +6,7 @@ import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
+import { ContactLink } from "@/components/directory/contact-link"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { useAskFirst, WaitedChip } from "@/components/directory/listings-dashboard/queue-parts"
 import { ListPager, NO_MATCH_LINE, NoMatches, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
@@ -33,6 +34,7 @@ import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
 type Report = ListingReportsPage["reports"][number]
@@ -62,6 +64,8 @@ export function ReportsSection({ data, search, frame, onChanged }: SectionProps<
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [closing, setClosing] = React.useState<{ reports: Report[]; decision: Decision } | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastClosing = useLastValue(closing)
   const [run, busy] = useAsyncAction(getListingReportErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -277,20 +281,20 @@ export function ReportsSection({ data, search, frame, onChanged }: SectionProps<
           if (!open) setClosing(null)
         }}
         title={
-          closing
-            ? `${closing.decision === "fixed" ? "Mark" : "Dismiss"} ${closing.reports.length} ${plural(closing.reports.length, "report", "reports")}${closing.decision === "fixed" ? " fixed" : ""}?`
+          lastClosing
+            ? `${lastClosing.decision === "fixed" ? "Mark" : "Dismiss"} ${lastClosing.reports.length} ${plural(lastClosing.reports.length, "report", "reports")}${lastClosing.decision === "fixed" ? " fixed" : ""}?`
             : ""
         }
         description={
-          closing
-            ? closing.decision === "fixed"
+          lastClosing
+            ? lastClosing.decision === "fixed"
               ? "Say this only once each page is corrected. Nothing on the pages changes here, and this cannot be undone."
               : "Each report is closed with nothing corrected. Nothing on the pages changes, and this cannot be undone."
             : null
         }
-        confirmLabel={closing ? (closing.decision === "fixed" ? "Mark fixed" : "Dismiss") : ""}
+        confirmLabel={lastClosing ? (lastClosing.decision === "fixed" ? "Mark fixed" : "Dismiss") : ""}
         // Only Dismiss throws a report away; Mark fixed says a page was put right.
-        destructive={closing?.decision !== "fixed"}
+        destructive={lastClosing?.decision !== "fixed"}
         loading={busy}
         onConfirm={() =>
           void run(async () => {
@@ -363,7 +367,7 @@ function ReportRecord({ report, onClosed }: { report: Report; onClosed: () => vo
             {/* Plain text in a paragraph, never markup, so nothing a stranger sent can draw anything. */}
             <p className="text-sm whitespace-pre-wrap">{report.note || "They left no note."}</p>
             <DetailRows>
-              <DetailRow label="Their email" value={report.reporterEmail || "Not given"} />
+              <DetailRow label="Their email" value={<ContactLink value={report.reporterEmail} />} />
               <DetailRow label="Status" value={LISTING_REPORT_STATUS_LABELS[report.status]} />
             </DetailRows>
             <ReportLinks report={report} />

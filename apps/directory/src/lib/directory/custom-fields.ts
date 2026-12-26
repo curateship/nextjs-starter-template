@@ -237,23 +237,51 @@ function cleanText(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : ""
 }
 
+/**
+ * The id a field or choice keeps. The panel tells rows apart by it, so two
+ * saved with the same one, as the panel once made them, are parted here: the
+ * second takes its stored name.
+ */
+function ownId(wanted: unknown, name: string, taken: Set<string>): string {
+  const base = cleanText(wanted, 36)
+  let id = base && !taken.has(base) ? base : name.slice(0, 36)
+  for (let suffix = 2; taken.has(id); suffix += 1) id = `${name.slice(0, 32)}_${suffix}`
+  taken.add(id)
+  return id
+}
+
 function cleanOptions(value: unknown): CustomFieldOption[] {
   if (!Array.isArray(value)) return []
+  const entries = value
+    .filter((raw) => raw && typeof raw === "object")
+    .map((raw) => ({
+      id: (raw as Record<string, unknown>).id,
+      label: cleanText((raw as Record<string, unknown>).label, CUSTOM_FIELD_LABEL_MAX),
+      value: cleanText((raw as Record<string, unknown>).value, CUSTOM_TEXT_MAX),
+    }))
   const options: CustomFieldOption[] = []
   const seen = new Set<string>()
-  for (const raw of value) {
-    if (!raw || typeof raw !== "object") continue
-    const entry = raw as Record<string, unknown>
-    const label = cleanText(entry.label, CUSTOM_FIELD_LABEL_MAX)
+  const ids = new Set<string>()
+  // Every stored value and wording in the list, so a new choice never takes
+  // one that a choice further down already has.
+  const stored = new Set(entries.flatMap((entry) => (entry.value ? [entry.value] : [])))
+  const said = new Set(entries.flatMap((entry) => (entry.value ? [entry.label.toLowerCase()] : [])))
+  for (const entry of entries) {
+    const { label } = entry
     // An option that already has a stored value keeps it, so rewording a
     // choice does not un-answer every listing that had picked it. A new one
-    // takes its value from its wording, once.
-    const optionValue =
-      cleanText(entry.value, CUSTOM_TEXT_MAX) || customKeyFromLabel(label)
-    if (!optionValue || seen.has(optionValue)) continue
+    // takes its value from its wording, once, or a plain name when none of
+    // its letters can be in one, such as 寿司.
+    let optionValue = entry.value
+    if (!optionValue) {
+      if (!label || said.has(label.toLowerCase())) continue
+      said.add(label.toLowerCase())
+      optionValue = freeCustomKey(customKeyFromLabel(label) || "choice", [...stored, ...seen])
+    }
+    if (seen.has(optionValue)) continue
     seen.add(optionValue)
     options.push({
-      id: cleanText(entry.id, 36) || optionValue,
+      id: ownId(entry.id, optionValue, ids),
       label: label || optionValue,
       value: optionValue,
     })
@@ -301,6 +329,7 @@ function cleanSimpleField(
   value: unknown,
   taken: Set<string>,
   reserved: Set<string>,
+  ids: Set<string>,
   /** False inside a repeating row, whose answers are a list, not one value. */
   filterable: boolean
 ): CustomSimpleField | null {
@@ -314,7 +343,7 @@ function cleanSimpleField(
   taken.add(key)
 
   return {
-    id: cleanText(entry.id, 36) || key,
+    id: ownId(entry.id, key, ids),
     key,
     label,
     type: entry.type,
@@ -344,6 +373,7 @@ export function cleanCustomFields(
   const taken = new Set<string>()
   const reserved = reservedKeys(value)
   const fields: CustomField[] = []
+  const ids = new Set<string>()
 
   for (const raw of value) {
     if (!raw || typeof raw !== "object") continue
@@ -359,21 +389,22 @@ export function cleanCustomFields(
       const rowKeys = new Set<string>()
       const rowReserved = reservedKeys(rowSource)
       const rowFields: CustomSimpleField[] = []
+      const rowIds = new Set<string>()
       for (const rawRowField of rowSource) {
-        const field = cleanSimpleField(rawRowField, rowKeys, rowReserved, false)
+        const field = cleanSimpleField(rawRowField, rowKeys, rowReserved, rowIds, false)
         if (field) rowFields.push(field)
         if (rowFields.length === MAX_CUSTOM_REPEATER_FIELDS) break
       }
 
       fields.push({
-        id: cleanText(entry.id, 36) || key,
+        id: ownId(entry.id, key, ids),
         key,
         label,
         type: "repeater",
         fields: rowFields,
       })
     } else {
-      const field = cleanSimpleField(raw, taken, reserved, filterable)
+      const field = cleanSimpleField(raw, taken, reserved, ids, filterable)
       if (field) fields.push(field)
     }
 

@@ -4,6 +4,7 @@ import {
   AGENT_CONSENT_MISSING,
   AGENT_TITLE_MISSING,
   BROKERAGE_MISSING,
+  emptyRentalDetails,
   OWNER_TICK_MISSING,
   PRICE_MISSING,
 } from "@/lib/real-estate/real-estate-fields"
@@ -33,7 +34,9 @@ const UNIT_FIELDS: readonly RealEstateDraftField[] = ["price", "beds", "baths", 
  * building does not show is dropped: nobody could get to it to fix it.
  */
 export function readPosterDraft(draft: RealEstateDraft, building: boolean): ReturnType<typeof readRealEstateDraft> {
-  const read = readRealEstateDraft(draft)
+  // A sale has no rental answers. The form keeps the ones typed before For
+  // sale was picked, and a hidden one must never stop the sale.
+  const read = readRealEstateDraft(draft.deal === "sale" ? { ...draft, ...emptyRentalDetails(), lease: "" } : draft)
   return building && read.problem !== null && UNIT_FIELDS.includes(read.field)
     ? readPosterDraft({ ...draft, [read.field]: "" }, building)
     : read

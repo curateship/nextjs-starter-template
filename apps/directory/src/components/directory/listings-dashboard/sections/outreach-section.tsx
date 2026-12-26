@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { AtSignIcon, HomeIcon, MailIcon, SendIcon, StoreIcon } from "lucide-react"
 
 import { WrappedTitle } from "@/components/directory/wrapped-title"
-import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
+import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
 import { DetailNote, DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
@@ -137,6 +137,18 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
       }
     })
 
+  /** Each invitation a row can still get, behind the same question as the footer's buttons. */
+  const invitationsFor = (row: Row | undefined): RowMenuItem[] =>
+    row
+      ? (["claim", "property"] as const)
+          .filter((kind) => readyFor(row, kind))
+          .map((kind) => ({
+            label: KIND_WORDS[kind].one,
+            icon: kind === "claim" ? <MailIcon className="size-4" /> : <HomeIcon className="size-4" />,
+            onSelect: () => setSending({ ids: [row.id], kind }),
+          }))
+      : []
+
   const toggleMassSelect = (tickId?: string) => {
     if (massSelect) {
       selection.clear()
@@ -254,7 +266,7 @@ export function OutreachSection({ data, search, frame, onChanged }: SectionProps
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
           at={rightClick}
           massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
-          items={[]}
+          items={invitationsFor(rows.find((row) => row.id === rightClick.id))}
           onClose={() => setRightClick(null)}
         />
       ) : null}

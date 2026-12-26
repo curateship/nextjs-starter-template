@@ -21,6 +21,7 @@ import {
 } from "@/components/promotions/deal-fields"
 import { CounterPanel } from "@/components/promotions/counter-panel"
 import { WhoClaimedList } from "@/components/promotions/who-claimed"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { CharacterCount } from "@/components/shared/character-count"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { Badge } from "@/components/ui/badge"
@@ -74,6 +75,7 @@ import { codesUsedText } from "@/lib/promotions/claim-fields"
 import { dealCountsText } from "@/lib/promotions/deal-counts"
 import { dealAdminDaysText } from "@/lib/promotions/deal-days"
 import { shownHeadline } from "@/lib/promotions/deal-headline"
+import { dealProblems, firstDealProblem } from "@/lib/promotions/deal-problems"
 import { hasDealTimes } from "@/lib/promotions/deal-times"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
@@ -100,6 +102,7 @@ export function OwnerDealsCard({
   const [ending, setEnding] = React.useState<OwnerDeal | null>(null)
   const [withdrawing, setWithdrawing] = React.useState<OwnerDeal | null>(null)
   // Held through each window's closing fade, so its title never loses the name.
+  const lastEditing = useLastValue(editing)
   const lastEnding = useLastValue(ending)
   const lastWithdrawing = useLastValue(withdrawing)
   const [withdrawBusy, setWithdrawBusy] = React.useState(false)
@@ -198,7 +201,7 @@ export function OwnerDealsCard({
       <OwnerDealDialog
         open={editing !== null}
         listing={listing}
-        deal={editing === "new" ? null : editing}
+        deal={lastEditing === "new" ? null : lastEditing}
         sellsMemberships={owner.sellsMemberships}
         onClose={() => setEditing(null)}
       />
@@ -429,6 +432,8 @@ function OwnerDealDialog({
     }
   }
   const dirty = JSON.stringify(fields) !== JSON.stringify(startWith)
+  const wrong = dealProblems(fields)
+  const problems = tried ? wrong : {}
 
   const update = <Key extends keyof DealContentFields>(
     key: Key,
@@ -454,6 +459,13 @@ function OwnerDealDialog({
 
   async function send() {
     dismissErrorToast()
+    setTried(true)
+    // The reason is under the box, so the cursor goes there rather than a toast.
+    const first = firstDealProblem("owner-deal", wrong, fields.times)
+    if (first) {
+      document.getElementById(first)?.focus()
+      return
+    }
     setBusy(true)
     try {
       const input = dealContentInput(fields)
@@ -463,7 +475,6 @@ function OwnerDealDialog({
           ? await sendMyDealAgain({ ...input, requestId: deal.requestId })
           : await sendDealForMyListing({ ...input, claimId: listing.claimId })
       if (!result.sent) {
-        setTried(true)
         showErrorToast(result.problem)
         return
       }
@@ -506,9 +517,11 @@ function OwnerDealDialog({
                     maxLength={200}
                     placeholder="Free cookie with any coffee"
                     disabled={busy}
-                    aria-invalid={tried && !fields.title.trim()}
+                    aria-invalid={Boolean(problems.title)}
+                    aria-describedby={problems.title ? "owner-deal-title-problem" : undefined}
                     onChange={(event) => update("title", event.target.value)}
                   />
+                  <BoxProblem id="owner-deal-title" words={problems.title} />
                 </div>
                 <div className="grid gap-1">
                   <span className="text-sm font-medium">Place</span>
@@ -546,7 +559,7 @@ function OwnerDealDialog({
               fields={fields}
               update={update}
               disabled={busy}
-              tried={tried}
+              problems={problems}
               oldDeal={Boolean(live) && !live?.content.dealType}
             />
             <DealDaysCard
@@ -554,12 +567,14 @@ function OwnerDealDialog({
               fields={fields}
               update={update}
               disabled={busy}
+              problems={problems}
             />
             <DealTimesCard
               idPrefix="owner-deal"
               fields={fields}
               update={update}
               disabled={busy}
+              problems={problems}
               copyBlockedBy={null}
               copying={copying}
               onCopyHours={() => void copyHours()}
@@ -569,7 +584,7 @@ function OwnerDealDialog({
               fields={fields}
               update={update}
               disabled={busy}
-              tried={tried}
+              problems={problems}
             />
             {/* Hidden while the site sells no paid plan, unless the deal is
                 already kept for members, so the tick can come off. */}

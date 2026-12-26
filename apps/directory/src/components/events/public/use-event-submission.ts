@@ -13,6 +13,19 @@ import {
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
+/** The boxes from the top of the form down. */
+const BOXES: EventSubmissionField[] = [
+  "title",
+  "description",
+  "startDate",
+  "startTime",
+  "endTime",
+  "placeName",
+  "placeAddress",
+  "submitterName",
+  "submitterEmail",
+]
+
 /**
  * Everything the Suggest an event form holds and does, without any of its
  * markup: the answers, the picture, the problems, and sending them.
@@ -49,9 +62,11 @@ export function useEventSubmission(form: FormInfo) {
   async function send() {
     dismissErrorToast()
     setTouched(new Set(Object.keys(values) as EventSubmissionField[]))
-    const first = Object.values(problems)[0]
-    if (first) {
-      showErrorToast(first)
+    // The reason is under the box, so the cursor goes there rather than a
+    // toast. Day is a button, which takes the cursor without opening.
+    const wrong = BOXES.find((box) => problems[box])
+    if (wrong) {
+      document.getElementById(`suggest-${wrong}`)?.focus()
       return
     }
     setSending(true)

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Loader2Icon, PlusIcon } from "lucide-react"
+import { CheckIcon, Loader2Icon, PlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -32,6 +32,7 @@ export function ListingPicker({
   size,
   disabled,
   onPick,
+  picked,
 }: {
   /** The button's words, like "Listing card". */
   label: string
@@ -40,6 +41,13 @@ export function ListingPicker({
   size?: "sm" | "default"
   disabled?: boolean
   onPick: (listing: ListingChoice) => void
+  /**
+   * Picks many: the list stays open with what was typed, ticks what is
+   * already in, and a click on a ticked one hands it back through `onPick`
+   * too (Tyler, 14 Dec 2026, of the ballot: "selecting a venue should not make
+   * evrything else disapear"). Left out, one pick closes the list.
+   */
+  picked?: { ids: string[]; /** Why no more can go in, or null. */ full: string | null }
 }) {
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
@@ -87,6 +95,7 @@ export function ListingPicker({
             placeholder="Search by name…"
             onChange={(event) => setQuery(event.target.value)}
           />
+          {picked?.full ? <p role="status" className="text-sm">{picked.full}</p> : null}
           {error ? (
             <p className="text-sm text-destructive">{error}</p>
           ) : results === null ? (
@@ -110,17 +119,31 @@ export function ListingPicker({
                   <li key={listing.id}>
                     <button
                       type="button"
+                      aria-pressed={picked ? picked.ids.includes(listing.id) : undefined}
+                      disabled={Boolean(picked?.full) && !picked?.ids.includes(listing.id)}
                       className={cn(
-                        "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted",
+                        "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted disabled:pointer-events-none disabled:opacity-50",
                         focusRing
                       )}
                       onClick={() => {
                         onPick(listing)
+                        if (picked) return
                         setOpen(false)
                         setQuery("")
                       }}
                     >
-                      <span className="truncate">{listing.title}</span>
+                      {picked ? (
+                        <CheckIcon
+                          className={cn("size-4 shrink-0", !picked.ids.includes(listing.id) && "invisible")}
+                          aria-hidden
+                        />
+                      ) : null}
+                      <span className="grid min-w-0 flex-1">
+                        <span className="truncate">{listing.title}</span>
+                        {listing.address ? (
+                          <span className="truncate text-xs text-muted-foreground">{listing.address}</span>
+                        ) : null}
+                      </span>
                       {listing.status === "published" ? null : (
                         <span className="shrink-0 text-xs text-muted-foreground">
                           {DIRECTORY_LISTING_STATUS_LABELS[listing.status]}

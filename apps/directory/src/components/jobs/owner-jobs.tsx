@@ -28,6 +28,7 @@ import {
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { JOB_HOURS_LABELS, JOB_OPEN_DAYS, payText } from "@/lib/jobs/job-fields"
 import { focusRing } from "@/lib/layout/focus-ring"
 
@@ -52,8 +53,12 @@ export function OwnerJobsCard({
   const router = useRouter()
   /** The job being changed or fixed, "new" for a new one, or null while closed. */
   const [editing, setEditing] = React.useState<OwnerJob | "new" | null>(null)
+  // Held through each window's closing fade, so its words stay.
+  const lastEditing = useLastValue(editing)
   const [filling, setFilling] = React.useState<OwnerJob | null>(null)
+  const lastFilling = useLastValue(filling)
   const [withdrawing, setWithdrawing] = React.useState<OwnerJob | null>(null)
+  const lastWithdrawing = useLastValue(withdrawing)
   /** The job whose Post again is running, so only its button spins. */
   const [postingId, setPostingId] = React.useState<string | null>(null)
   const [run, busy] = useAsyncAction(getOwnerJobErrorMessage)
@@ -134,7 +139,7 @@ export function OwnerJobsCard({
       <OwnerJobDialog
         open={editing !== null}
         listing={listing}
-        job={editing === "new" ? null : editing}
+        job={lastEditing === "new" ? null : lastEditing}
         onClose={() => setEditing(null)}
       />
       <ConfirmDialog
@@ -142,8 +147,8 @@ export function OwnerJobsCard({
         onOpenChange={(open) => {
           if (!open) setFilling(null)
         }}
-        title={`Mark ${filling?.details.title ?? "this job"} as filled?`}
-        description={`It leaves the Jobs page straight away. The people who applied stay in your list for 90 days.${filling?.change?.status === "waiting" ? " The change you sent is dropped." : ""}`}
+        title={`Mark ${lastFilling?.details.title ?? "this job"} as filled?`}
+        description={`It leaves the Jobs page straight away. The people who applied stay in your list for 90 days.${lastFilling?.change?.status === "waiting" ? " The change you sent is dropped." : ""}`}
         confirmLabel="Mark as filled"
         loading={busy}
         onConfirm={() => {
@@ -156,12 +161,12 @@ export function OwnerJobsCard({
           if (!open) setWithdrawing(null)
         }}
         title={
-          withdrawing?.status === "open"
-            ? `Withdraw your change to ${withdrawing.details.title}?`
-            : `Withdraw ${withdrawing?.details.title ?? "this job"}?`
+          lastWithdrawing?.status === "open"
+            ? `Withdraw your change to ${lastWithdrawing.details.title}?`
+            : `Withdraw ${lastWithdrawing?.details.title ?? "this job"}?`
         }
         description={
-          withdrawing?.status === "open"
+          lastWithdrawing?.status === "open"
             ? "The change is dropped, and the live job stays exactly as it is."
             : "It is taken out of the queue, and the admin never sees it."
         }

@@ -1,0 +1,179 @@
+import * as React from "react"
+
+import { useLeaveWhenGone } from "@/components/directory/listings-dashboard/section-parts"
+import { PickRow } from "@/components/shared/notes/pick-rows"
+import { FieldLabel } from "@/components/ui/field-label"
+import { Input } from "@/components/ui/input"
+import { slugFromTitle, slugProblem } from "@/lib/directory/slugs"
+import { showErrorToast } from "@/lib/toast/error-toast"
+
+/**
+ * A record's Address part, saved on its own when its box is left.
+ *
+ * It is never part of the record's own save. When it was, an address that was
+ * already taken made the server refuse everything sent with it, so nothing
+ * else changed on that record saved either (task polish/38, Part 3). Every
+ * record that saves itself draws its address with these.
+ *
+ * - `address` is the one the server last took. The header, the page link and
+ *   the ⋮'s row show it, so they never point at a page that isn't there.
+ * - A refused one stays in the box with the reason under it.
+ */
+type AddressPart = {
+  /** The box's id. Its row in a ⋮ is this and "-row". */
+  id: string
+  address: string
+  /** What the box shows: the words being typed, or the address. */
+  typed: string
+  /** Why the address in the box was not saved. */
+  problem: string | null
+  saving: boolean
+  type: (words: string) => void
+  /** The box was left: saves the address, or one made from the title when the box is empty. */
+  leave: (title: string) => void
+}
+
+/** What the footer says while the address in the box was refused. */
+export const ADDRESS_WHY = "Fix the address to save it"
+
+export function useAddressPart({
+  id,
+  saved,
+  save,
+  message,
+}: {
+  id: string
+  /** The address the record opened with. */
+  saved: string
+  /** Saves only the address, and answers with the one now in use. */
+  save: (slug: string) => Promise<string>
+  message: (error: unknown) => string
+}): AddressPart {
+  const [address, setAddress] = React.useState(saved)
+  const [typed, setTyped] = React.useState<string | null>(null)
+  const [problem, setProblem] = React.useState<string | null>(null)
+  const [saving, setSaving] = React.useState(false)
+  // One save at a time, so an earlier address can never land after a later one.
+  const queue = React.useRef<Promise<void>>(Promise.resolve())
+  const newest = React.useRef(0)
+  /** The last address sent and not answered yet, so leaving the box twice sends it once. */
+  const sending = React.useRef<{ slug: string; turn: number } | null>(null)
+  const gone = React.useRef(false)
+  React.useEffect(() => {
+    gone.current = false
+    return () => {
+      gone.current = true
+    }
+  }, [])
+
+  const leave = (title: string) => {
+    if (typed === null) return
+    const wanted = typed.trim() || slugFromTitle(title)
+    if (wanted === sending.current?.slug) {
+      // Back to the one on its way, so its answer is the one to show.
+      newest.current = sending.current.turn
+      setTyped(wanted)
+      return
+    }
+    const turn = ++newest.current
+    if (wanted === address && sending.current === null) {
+      setTyped(null)
+      setProblem(null)
+      return
+    }
+    setTyped(wanted)
+    const wrong = slugProblem(wanted)
+    setProblem(wrong)
+    if (wrong) return
+    setSaving(true)
+    sending.current = { slug: wanted, turn }
+    queue.current = queue.current.then(async () => {
+      try {
+        const now = await save(wanted)
+        setAddress(now)
+        // Words typed since this save began are kept.
+        if (turn === newest.current) setTyped((words) => (words === wanted ? null : words))
+      } catch (error) {
+        const words = message(error)
+        // The record was closed before the answer came, so there is no box to say it under.
+        if (gone.current) showErrorToast(words)
+        else if (turn === newest.current) setProblem(words)
+      } finally {
+        // Not `newest`: the box may have been left since with one that is never sent.
+        if (turn === sending.current?.turn) {
+          setSaving(false)
+          sending.current = null
+        }
+      }
+    })
+  }
+
+  return {
+    id,
+    address,
+    typed: typed ?? address,
+    problem,
+    saving,
+    type: (words) => {
+      setTyped(words)
+      setProblem(null)
+    },
+    leave,
+  }
+}
+
+/** The address's box, with why it was refused under it. */
+export function AddressPartBox({
+  part,
+  title,
+  hint,
+  disabled,
+}: {
+  part: AddressPart
+  /** The record's title, which an emptied box takes its address from. */
+  title: string
+  hint: string
+  disabled?: boolean
+}) {
+  useLeaveWhenGone(() => part.leave(title))
+  return (
+    <div className="grid gap-2">
+      <FieldLabel htmlFor={part.id} hint={hint}>
+        Address part
+      </FieldLabel>
+      {/* Never mid-word: a half-typed address would move the public page with every key. */}
+      <Input
+        id={part.id}
+        value={part.typed}
+        disabled={disabled}
+        aria-invalid={part.problem ? true : undefined}
+        aria-describedby={part.problem ? `${part.id}-problem` : undefined}
+        onChange={(event) => part.type(event.target.value)}
+        onBlur={() => part.leave(title)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur()
+        }}
+      />
+      {part.problem ? (
+        <p id={`${part.id}-problem`} role="alert" className="text-xs text-destructive">
+          {part.problem}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/** The address as a row of a record's ⋮, red while the one in its box was refused. */
+export function AddressPartRow(props: React.ComponentProps<typeof AddressPartBox>) {
+  const { part } = props
+  return (
+    <div id={`${part.id}-row`}>
+      <PickRow
+        label="Address part"
+        value={part.problem ? <span className="text-destructive">Not saved</span> : part.address}
+      >
+        <AddressPartBox {...props} />
+      </PickRow>
+    </div>
+  )
+}

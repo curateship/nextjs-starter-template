@@ -28,6 +28,7 @@ import { MAX_FADE_MS, MIN_FADE_MS } from "./clip-fades"
 import { TRANSITION_KINDS } from "./clip-transitions"
 import { CAPTION_ANIMATION_IDS } from "./caption-animations"
 import { clipOriginSchema } from "./clip-origin"
+import { endScreenBackdropSchema } from "./end-screen-backdrop"
 import { progressBarSchema } from "./progress-bar"
 import { TIMER_LABEL_MAX } from "./timer"
 import { MAX_TIMELINE_MARKERS, timelineMarkerSchema } from "./timeline-markers"
@@ -358,6 +359,10 @@ export const clipSchema = z
 export const MAX_TIMELINE_TRACKS = 50
 export const MAX_TRACK_CLIPS = 500
 
+/** How many minutes apart YouTube ad breaks may be set (ad-breaks.ts). */
+export const AD_BREAK_MINUTES_MIN = 3
+export const AD_BREAK_MINUTES_MAX = 60
+
 export const ASPECT_RATIOS = ["16:9", "9:16", "1:1", "4:3"] as const
 export type AspectRatio = (typeof ASPECT_RATIOS)[number]
 
@@ -402,6 +407,13 @@ export const timelineSchema = z
     // The Review list's marks and kept finds (review-marks.ts). Absent means
     // none, which is how every timeline before them reads.
     review: timelineReviewSchema.optional(),
+    // How many minutes apart the Ads tool looks for YouTube ad breaks
+    // (ad-breaks.ts). Absent means 8, which is how every timeline before the
+    // pick reads. The breaks themselves are never saved.
+    adBreakMinutes: z.number().int().min(AD_BREAK_MINUTES_MIN).max(AD_BREAK_MINUTES_MAX).optional(),
+    // The backdrop under YouTube's end screen (end-screen-backdrop.ts).
+    // Absent means none, which is how every timeline before it reads.
+    endScreenBackdrop: endScreenBackdropSchema.optional(),
   })
   .strict()
 
@@ -431,6 +443,8 @@ export function createTimelineSnapshot(
     ...(timeline.subtitles?.length ? { subtitles: timeline.subtitles } : {}),
     ...(timeline.frameRate ? { frameRate: timeline.frameRate } : {}),
     ...(timeline.review ? { review: timeline.review } : {}),
+    ...(timeline.adBreakMinutes ? { adBreakMinutes: timeline.adBreakMinutes } : {}),
+    ...(timeline.endScreenBackdrop ? { endScreenBackdrop: timeline.endScreenBackdrop } : {}),
   })
 }
 

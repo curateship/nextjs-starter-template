@@ -6,7 +6,12 @@ import type { CrmFrame } from "@/components/crm/crm-frame"
 import { ActionRow } from "@/components/crm/crm-record-menu"
 import { DashboardTablePagination } from "@/components/shared/dashboard-table"
 import { PickGroup } from "@/components/shared/notes/pick-rows"
-import { TabbedMenu, type MySettingsTab } from "@/components/shared/notes/tabbed-menu"
+import {
+  TabbedMenu,
+  useTabbedMenuState,
+  type MySettingsTab,
+  type TabbedMenuState,
+} from "@/components/shared/notes/tabbed-menu"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -103,6 +108,7 @@ export function RecordMenu({
   groups,
   actions,
   tabs = [],
+  menu: menuFromOutside,
 }: {
   /** "Listing menu". */
   label: string
@@ -111,10 +117,13 @@ export function RecordMenu({
   actions: MenuAction[]
   /** Tabs after General, such as an event's Sign-ups and Later dates. */
   tabs?: MySettingsTab[]
+  /** Held by the record when something outside the ⋮ opens it, from `useOpenInMenu`. */
+  menu?: TabbedMenuState
 }) {
-  const [open, setOpen] = React.useState(false)
+  const own = useTabbedMenuState()
+  const menu = menuFromOutside ?? own
   const run = (action: MenuAction) => () => {
-    setOpen(false)
+    menu.onOpenChange(false)
     action.onSelect()
   }
   const plain = actions.filter((action) => !action.destructive)
@@ -124,8 +133,10 @@ export function RecordMenu({
       label={label}
       align="end"
       width="20.4rem"
-      open={open}
-      onOpenChange={setOpen}
+      open={menu.open}
+      onOpenChange={menu.onOpenChange}
+      tab={menu.tab}
+      onTabChange={menu.onTabChange}
       tabs={[
         {
           value: "general",
@@ -164,6 +175,35 @@ export function RecordMenu({
 }
 
 export { PickGroup }
+
+/** Runs once what was just asked for is on the page. */
+function onceDrawn(then: () => void) {
+  window.setTimeout(then, 0)
+}
+
+/**
+ * Opens one box inside a record's ⋮ from outside it, so the footer's red
+ * words lead to the box that stops the save (task polish/38, Part 14), as a
+ * listing's do. Hand `menu` to its `RecordMenu`.
+ *
+ * `row` is the id of an element around the box's row in the ⋮. The row is
+ * clicked, because the shell's rows hold for themselves whether they are open.
+ */
+export function useOpenInMenu() {
+  const menu = useTabbedMenuState()
+  const openAt = menu.openAt
+  const openBox = React.useCallback(
+    ({ tab = "general", row, box }: { tab?: string; row?: string; box?: string }) => {
+      openAt(tab)
+      onceDrawn(() => {
+        if (row) document.getElementById(row)?.querySelector("button")?.click()
+        if (box) onceDrawn(() => document.getElementById(box)?.focus())
+      })
+    },
+    [openAt]
+  )
+  return { menu, openBox }
+}
 
 /**
  * A switch in one of the ⋮'s grey lists: the name on the left, muted like
@@ -225,6 +265,18 @@ export function SavesWhenLeft({
       }}
     />
   )
+}
+
+/**
+ * Runs `leave` when a box goes while it is still being typed in, such as when
+ * Escape closes its ⋮. React fires no blur for a box that is taken away.
+ */
+export function useLeaveWhenGone(leave: () => void) {
+  const latest = React.useRef(leave)
+  React.useLayoutEffect(() => {
+    latest.current = leave
+  })
+  React.useEffect(() => () => latest.current(), [])
 }
 
 /**

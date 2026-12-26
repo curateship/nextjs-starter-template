@@ -197,7 +197,7 @@ describe("the page", () => {
     const page = await readPublicDeal(site, deal.slug, database)
     expect(dealViewAt(page!, at).hasCode).toBe(false)
     expect(shownCodeAt(page!, at)).toBe("")
-    await updatePromotion(site.id, deal.id, { ...input({ takesClaims: false }), slug: deal.slug }, database)
+    await updatePromotion(site.id, deal.id, input({ takesClaims: false }), database)
     resetPublicDirectoryCacheForTests()
     const plain = await readPublicDeal(site, deal.slug, database)
     expect(dealViewAt(plain!, at).hasCode).toBe(true)
@@ -344,7 +344,7 @@ describe("at the counter", () => {
     await updatePromotion(
       site.id,
       deal.id,
-      { ...input({ status: "draft" }), slug: deal.slug },
+      input({ status: "draft" }),
       database
     )
     expect(await readClaimPass(site.id, code, database)).toBeNull()
@@ -353,7 +353,7 @@ describe("at the counter", () => {
     await updatePromotion(
       site.id,
       deal.id,
-      { ...input({ status: "published" }), slug: deal.slug },
+      input({ status: "published" }),
       database
     )
     await updateListing(site.id, listingId, { status: "draft" }, database)

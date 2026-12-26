@@ -38,7 +38,8 @@ Tyler's rule, 24 Nov 2026: "Same address + close name".
 - **Search** finds either name.
 - **No Mass select.** A merge needs somebody to pick which listing stays, one
   pair at a time.
-- **The right-click menu** has Not a duplicate.
+- **The right-click menu** has Not a duplicate, which asks the same question as
+  the button on the right.
 
 ## The right panel
 
@@ -51,8 +52,9 @@ Tyler's rule, 24 Nov 2026: "Same address + close name".
   The question says what goes, what moves and where the old address leads.
   Keeping a draft over a published listing adds that the place has no public
   page until the draft is published.
-- **Not a duplicate** in the footer and in the ⋮ hides the pair for good.
-  Saying it twice is the same answer.
+- **Not a duplicate** in the footer and in the ⋮ hides the pair for good, and
+  nothing brings it back, so it asks first: "Are these two different places?",
+  with both names and addresses.
 - **The ⋮** also opens either listing on the Listings row.
 
 ## What a merge does
@@ -118,4 +120,5 @@ One database transaction, so a failure halfway changes nothing.
    111 Richmond St W.
 2. Press Keep this one on either card and read the question. Cancel leaves
    both.
-3. Not a duplicate takes the pair out of the list and the pill.
+3. Not a duplicate asks, then takes the pair out of the list and the pill.
+   Cancel keeps it.
