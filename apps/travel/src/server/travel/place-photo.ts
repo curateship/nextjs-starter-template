@@ -146,11 +146,17 @@ export async function fillPickedPlacePhoto(
   if (!takesPhoto(activity, input.photoName)) return { photo: false }
   const photoUrl = await savedGooglePhoto(userId, input.photoName, activity.title, database)
   if (!photoUrl) return { photo: false }
-  // Still empty: a picture set while the photo downloaded wins.
+  // A picture set while the photo downloaded wins, and so does another place picked by then.
   const filled = await database
     .update(travelActivities)
     .set({ photoUrl, photoCredit: null, updatedAt: now() })
-    .where(and(eq(travelActivities.id, activity.id), isNull(travelActivities.photoUrl)))
+    .where(
+      and(
+        eq(travelActivities.id, activity.id),
+        isNull(travelActivities.photoUrl),
+        sql`${travelActivities.place}->>'placeId' = ${activity.place!.placeId}`
+      )
+    )
     .returning({ id: travelActivities.id })
   return { photo: filled.length > 0 }
 }
@@ -169,7 +175,6 @@ export async function fillSavedPlacePhoto(
   if (!takesPhoto(saved, input.photoName)) return { photoUrl: null }
   const photoUrl = await savedGooglePhoto(userId, input.photoName, saved.title, database)
   if (!photoUrl) return { photoUrl: null }
-  // A picture set while the photo downloaded wins, and so does another place picked by then.
   const filled = await database
     .update(travelSavedPlaces)
     .set({ photoUrl, photoCredit: null })

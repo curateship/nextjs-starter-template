@@ -142,6 +142,11 @@ spot change it, and so does the left ⋮'s Widgets tab.
   Pressing the year between the arrows goes back to the year it opened on.
   - It holds every trip not in the Bin, archived ones too.
   - Trips with no dates can't be placed, so a line says how many there are.
+  - Each bar has its trip's cover, name and dates, starting where the bar does.
+    A trip too late in the year for them to fit after its start has them start
+    earlier and end at the year's edge, so its name shows (Tyler, 26 Dec 2026:
+    "fix both"). A name too long for its room is cut short.
+  - Trips share a row only when neither their days nor their words overlap.
   - A thin line marks today while the widget shows this year.
   - Where the twelve months don't fit, this year opens with this month in view
     and any other year at January. Only the widget's own months scroll.
@@ -197,11 +202,6 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
 - **The tabs** are Upcoming, Past, Archived and Bin, each with its count,
   kept in the address as `?show=past`, `?show=archived` or `?show=bin`.
   Where the middle is too narrow for tabs beside the search and buttons, as on
-  - Each bar has its trip's cover, name and dates, starting where the bar does.
-    A trip too late in the year for them to fit after its start has them start
-    earlier and end at the year's edge, so its name shows (Tyler, 26 Dec 2026:
-    "fix both"). A name too long for its room is cut short.
-  - Trips share a row only when neither their days nor their words overlap.
   a phone, they are one dropdown naming the tab showing.
   - Upcoming is every trip that hasn't ended, trips with no dates included.
   - Upcoming folds into This month (on now or starting this month), Next

@@ -444,10 +444,11 @@ Tyler, 4 Nov 2026: "Only fill if empty".
 - **New place and Paste a booking do the same** for a place picked in them, once
   the saved place or the activity is made ([The Trips
   dashboard](trips-dashboard.md), [Paste a booking](booking-emails.md)).
-- **Only when empty:** a card that already has a picture, uploaded or from
 - **A saved place does the same** when its place is changed while editing it
-  (Tyler, 26 Dec 2026: "fix both"). When a second place is picked before the
-  first one's photo has come, the first photo is dropped.
+  (Tyler, 26 Dec 2026: "fix both").
+- **A second place picked** before the first one's photo has come: the first
+  photo is dropped, on an activity and on a saved place.
+- **Only when empty:** a card that already has a picture, uploaded or from
   Unsplash, keeps it. A picture set while the photo downloads wins too.
 - **Drafted plans:** each place Google finds for Draft a plan or Fill this day
   gets its photo the same way.

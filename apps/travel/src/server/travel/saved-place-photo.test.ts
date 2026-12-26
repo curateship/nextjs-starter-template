@@ -5,9 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser, insertWorkspace } from "@/server/test-support"
-import { fillSavedPlacePhoto } from "@/server/travel/place-photo"
+import { fillPickedPlacePhoto, fillSavedPlacePhoto } from "@/server/travel/place-photo"
 import { changeSavedPlaces, createSavedPlace, updateSavedPlace } from "@/server/travel/saved-places"
-import { travelSavedPlaces } from "@/server/travel/schema"
+import { travelActivities, travelSavedPlaces } from "@/server/travel/schema"
+import { createActivity, createTrip, updateActivity } from "@/server/travel/trips"
 
 /** The photo of a saved place whose place was picked from Google, in New place or while editing it (Travel polish 7, part 24). */
 
@@ -86,6 +87,22 @@ it("leaves the picture empty when another place was picked while the photo downl
   const own = await fillSavedPlacePhoto(anna.id, { savedPlaceId: id, photoName: "places/ChIJryoan/photos/a" }, database)
   expect(own.photoUrl).toBe(await pictureOf(id))
   expect(own.photoUrl).toContain("https://media.example/")
+})
+
+it("does the same on an activity", async () => {
+  const tripId = (await createTrip(anna.id, { name: "Kyoto", days: 3, currency: "JPY", startDate: null }, database)).id
+  const { id } = await createActivity(anna.id, { tripId, day: 1, title: "Temple" }, database)
+  await updateActivity(anna.id, { activityId: id, place: kinkaku }, database)
+  const picture = async () =>
+    (await database.select({ photoUrl: travelActivities.photoUrl }).from(travelActivities).where(eq(travelActivities.id, id)))[0].photoUrl
+  fetched.mockImplementationOnce(async () => {
+    await updateActivity(anna.id, { activityId: id, place: { ...kinkaku, name: "Ryoan-ji", placeId: "ChIJryoan" } }, database)
+    return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]), { headers: { "content-type": "image/jpeg" } })
+  })
+  expect(await fillPickedPlacePhoto(anna.id, { activityId: id, photoName }, database)).toEqual({ photo: false })
+  expect(await picture()).toBeNull()
+  expect(await fillPickedPlacePhoto(anna.id, { activityId: id, photoName: "places/ChIJryoan/photos/a" }, database)).toEqual({ photo: true })
+  expect(await picture()).toContain("https://media.example/")
 })
 
 it("keeps a picture added while the photo downloads, and leaves none when the photo fails or there is no key", async () => {
