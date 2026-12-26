@@ -83,8 +83,11 @@ const spendConfig: ChartConfig = {
   spend: { label: "Spend", color: "var(--primary)" },
 }
 
-/** A chart fills its card in a wide middle, and keeps a chart's height when stacked. */
-const CHART_FILL = "h-60 w-full min-w-0 @3xl:h-full @3xl:min-h-32"
+/**
+ * A chart fills its card in a wide middle, shrinking with it when the card is
+ * dragged shorter, and keeps a chart's height when stacked.
+ */
+const CHART_FILL = "h-60 w-full min-w-0 @3xl:h-full @3xl:min-h-0"
 
 /** A list widget's rows, scrolling inside the card. */
 function ListBody({ rows, empty }: { rows: SideRow[]; empty: string }) {

@@ -94,7 +94,8 @@ describe("the picked trip's cards", () => {
 
   it("keeps Details and offers Try again when the trip can't be read", async () => {
     vi.mocked(loadTrip).mockRejectedValueOnce(new Error("down")).mockResolvedValue(page)
-    await draw(row())
+    // One never opened before: a trip opened earlier shows its last read under the error.
+    await draw(row({ id: "trip-2" }))
     expect(titles()).toEqual(["Details"])
     await act(async () => [...host.querySelectorAll("button")].find((each) => each.textContent?.includes("Try again"))!.click())
     expect(titles()).toHaveLength(4)

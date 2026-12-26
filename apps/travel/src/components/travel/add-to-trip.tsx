@@ -2,20 +2,25 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { CalendarPlusIcon, Loader2Icon } from "lucide-react"
 
+import { PointAnchor } from "@/components/crm/point-anchor"
 import { dayLabel } from "@/components/travel/new-activity"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { addManySavedPlaces } from "@/lib/api/travel/saved-places"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { formatTripDates, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
+import { ADD_TO_TRIP_KEY } from "@/lib/travel/panel-keys"
 import { addedToTripLine, tabOf } from "@/lib/travel/trips-lists"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
 const IDEAS = "ideas"
+
+/** Makes the copy and answers with its id. */
+type AddPlace = (tripId: string, day: number | null) => Promise<{ id: string }>
 
 /** The trip and the day picked for a copy, for one place's Add to a trip and for many ticked on Saved. */
 function useTripAndDay(trips: readonly TripListRow[]) {
@@ -27,7 +32,11 @@ function useTripAndDay(trips: readonly TripListRow[]) {
       (a, b) => rank(a) - rank(b) || (a.startDate ?? "9999").localeCompare(b.startDate ?? "9999") || a.name.localeCompare(b.name)
     )
   }, [trips])
-  const [tripId, setTripId] = React.useState("")
+  // It starts on the trip last added to, unless that one is over, archived, in the Bin or gone (Travel polish 7, part 25).
+  const [tripId, setTripId] = React.useState(() => {
+    const last = window.localStorage.getItem(ADD_TO_TRIP_KEY)
+    return choices.find((trip) => trip.id === last && tabOf(trip) === "upcoming")?.id ?? ""
+  })
   const [day, setDay] = React.useState(IDEAS)
   const trip = choices.find((each) => each.id === tripId) ?? choices[0] ?? null
   return {
@@ -35,7 +44,7 @@ function useTripAndDay(trips: readonly TripListRow[]) {
     trip,
     /** Null is the trip's Ideas. */
     day: day === IDEAS ? null : Number(day),
-    /** A trip picked, or "" for the first one, starts on its Ideas. */
+    /** A trip picked starts on its Ideas. */
     pickTrip: (id: string) => {
       setTripId(id)
       setDay(IDEAS)
@@ -64,7 +73,7 @@ function TripAndDay({
   const today = todaysDay(trip)
   return (
     <>
-      <div className="grid gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
         <FieldLabel htmlFor={`${idBase}-trip`}>Trip</FieldLabel>
         <Select value={trip.id} onValueChange={pickTrip}>
           <SelectTrigger id={`${idBase}-trip`} className="w-full">
@@ -107,23 +116,21 @@ function TripAndDay({
   )
 }
 
-/**
- * Add to a trip, from a place on the Trips dashboard (Tyler, 12 Nov 2026):
- * a small box under the button with the trip and the day, upcoming trips
- * first, then Add. The place is copied to the end of that day, or into the
- * trip's Ideas, and the trip opens on the copy. A place already on the trip
- * is skipped, and the error says where the first one is.
- */
-export function AddToTrip({
-  trips,
-  add,
-}: {
-  trips: readonly TripListRow[]
-  /** Makes the copy and answers with its id. */
-  add: (tripId: string, day: number | null) => Promise<{ id: string }>
-}) {
+/** Remembered once a place is on the trip, never from a trip only picked or an add refused. */
+function rememberTrip(tripId: string) {
+  try {
+    window.localStorage.setItem(ADD_TO_TRIP_KEY, tripId)
+  } catch {
+    // Storage may be full. The place is on the trip all the same, so the trip still opens.
+  }
+}
+
+// The column is held to the box, so a long trip name is cut short and never pushes Add past the edge.
+const boxClassName = "grid w-64 grid-cols-[minmax(0,1fr)] gap-4 p-3"
+
+/** What the box holds. It is drawn afresh each time the box opens, so it always starts on a trip's Ideas. */
+function AddBox({ trips, add, onAdded }: { trips: readonly TripListRow[]; add: AddPlace; onAdded: () => void }) {
   const navigate = useNavigate()
-  const [open, setOpen] = React.useState(false)
   const picked = useTripAndDay(trips)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const { trip, day } = picked
@@ -135,33 +142,65 @@ export function AddToTrip({
       made = (await add(trip.id, day)).id
     })
     if (!ok) return
-    setOpen(false)
+    rememberTrip(trip.id)
+    onAdded()
     await navigate({ to: "/trips/$tripId", params: { tripId: trip.id }, search: { open: made } })
   }
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        // Each opening starts on the first trip's Ideas.
-        if (next) picked.pickTrip("")
-        setOpen(next)
-      }}
-    >
+    <TripAndDay
+      idBase="add-to-trip"
+      picked={picked}
+      busy={busy}
+      none="No trip to add it to yet. Make one with New trip in Trips."
+      onAdd={() => void addIt()}
+    />
+  )
+}
+
+/**
+ * Add to a trip, from a place on the Trips dashboard (Tyler, 12 Nov 2026):
+ * a small box under the button with the trip and the day, upcoming trips
+ * first, then Add. The place is copied to the end of that day, or into the
+ * trip's Ideas, and the trip opens on the copy. A place already on the trip
+ * is skipped, and the error says where the first one is.
+ */
+export function AddToTrip({ trips, add }: { trips: readonly TripListRow[]; add: AddPlace }) {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button type="button" size="sm" variant="outline">
           <CalendarPlusIcon className="size-4" />
           Add to a trip
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="grid w-64 gap-4 p-3">
-        <TripAndDay
-          idBase="add-to-trip"
-          picked={picked}
-          busy={busy}
-          none="No trip to add it to yet. Make one with New trip in Trips."
-          onAdd={() => void addIt()}
-        />
+      <PopoverContent align="end" className={boxClassName}>
+        <AddBox trips={trips} add={add} onAdded={() => setOpen(false)} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** The same box where a row was right-clicked, from its menu's Add to a trip (Travel polish 7, part 23). */
+export function AddToTripAt({
+  at,
+  trips,
+  add,
+  onClose,
+}: {
+  at: { x: number; y: number }
+  trips: readonly TripListRow[]
+  add: AddPlace
+  onClose: () => void
+}) {
+  return (
+    <Popover open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <PopoverAnchor asChild>
+        <PointAnchor x={at.x} y={at.y} />
+      </PopoverAnchor>
+      <PopoverContent align="start" className={boxClassName}>
+        <AddBox trips={trips} add={add} onAdded={onClose} />
       </PopoverContent>
     </Popover>
   )
@@ -198,6 +237,7 @@ export function AddManyToTrip({
     const added = result as Awaited<ReturnType<typeof addManySavedPlaces>> | null
     if (!added) return
     if (added.firstId) {
+      rememberTrip(trip.id)
       onDone()
       await navigate({ to: "/trips/$tripId", params: { tripId: trip.id }, search: { open: added.firstId } })
     }
@@ -207,7 +247,7 @@ export function AddManyToTrip({
   }
 
   return (
-    <div className="grid gap-4 p-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-2">
       <TripAndDay
         idBase="add-many-to-trip"
         picked={picked}

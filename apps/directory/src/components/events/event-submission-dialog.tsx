@@ -23,6 +23,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { SubmissionDetail as Detail } from "@/components/directory/submission-parts"
+import { TellPeopleTick } from "@/components/events/event-move-question"
 import { getAdminSubmissionErrorMessage } from "@/lib/api/directory/submissions"
 import {
   decideSuggestedEvent,
@@ -30,6 +31,7 @@ import {
 } from "@/lib/api/events/submissions"
 import { submissionWhen } from "@/lib/events/event-submission-fields"
 import { eventRowText } from "@/lib/events/event-time"
+import { peopleOnTheList } from "@/lib/events/people-on-the-list"
 import { formatDate } from "@/lib/format/format-time"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
@@ -59,6 +61,7 @@ export function EventSubmissionDialog({
   // Reject emails the sender at once and cannot be taken back, so it asks
   // first, the way rejecting a listing submission does.
   const [askingReject, setAskingReject] = React.useState(false)
+  const [tellPeople, setTellPeople] = React.useState(true)
 
   const [openedFor, setOpenedFor] = React.useState<string | null>(null)
   const key = open ? (submission?.id ?? null) : null
@@ -66,10 +69,14 @@ export function EventSubmissionDialog({
     setOpenedFor(key)
     setNote("")
     setAskingReject(false)
+    setTellPeople(true)
   }
 
   const decided =
     submission && submission.status !== "pending" ? submission.status : null
+
+  const changes = submission?.changes
+  const tell = !decided && changes?.current && changes.tell ? peopleOnTheList(changes.tell.signedUp, changes.tell.waiting) : null
 
   async function decide(decision: "approve" | "reject") {
     if (!submission) return
@@ -80,6 +87,7 @@ export function EventSubmissionDialog({
         id: submission.id,
         decision,
         note,
+        ...(tell ? { tellPeople } : {}),
       })
       onDecided(decision, emailed)
     } catch (error) {
@@ -141,6 +149,25 @@ export function EventSubmissionDialog({
               <ChangeCard submission={submission} />
             ) : null}
 
+            {tell && changes?.current ? (
+              <Card size="sm">
+                <CardHeader>
+                  <CardTitle>The people on its list</CardTitle>
+                  <CardDescription>Approving moves the event. Everybody keeps their place.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <TellPeopleTick
+                    id="event-submission-tell"
+                    people={tell}
+                    from={{ date: changes.current.startDate, time: changes.current.startTime }}
+                    checked={tellPeople}
+                    disabled={busy}
+                    onCheckedChange={setTellPeople}
+                  />
+                </CardContent>
+              </Card>
+            ) : null}
+
             <Card size="sm">
               <CardHeader>
                 <CardTitle>
@@ -199,7 +226,7 @@ export function EventSubmissionDialog({
               </CardHeader>
               <CardContent className="grid gap-4">
                 <Detail label="Name" value={submission?.submitterName} />
-                <Detail label="Email" value={submission?.submitterEmail} />
+                <Detail label="Email" value={submission?.submitterEmail} contact />
               </CardContent>
             </Card>
 
@@ -319,12 +346,13 @@ export function EventSubmissionDialog({
 
 /**
  * An owner's change, each field it touches twice: what the event says now,
- * then what the owner asked for. Only the fields that differ are listed, the
- * same way an owner's change to a listing is shown on the Listings dashboard.
+ * then what the owner asked for. Only what they changed since they last sent
+ * it is listed, because that is all approving changes.
  */
 function ChangeCard({ submission }: { submission: EventSubmission }) {
-  const current = submission.changes?.current
-  if (!current) {
+  const changes = submission.changes
+  const current = changes?.current
+  if (!changes || !current) {
     return (
       <Card size="sm">
         <CardHeader>
@@ -336,15 +364,18 @@ function ChangeCard({ submission }: { submission: EventSubmission }) {
       </Card>
     )
   }
+  const { asked: parts } = changes
   const asked = submissionWhen(submission)
   const rows = [
     {
       label: "Title",
+      listed: parts.title,
       now: current.title,
       asked: submission.title,
     },
     {
       label: "When",
+      listed: parts.when,
       now: eventRowText({
         startDate: current.startDate,
         startTime: current.startTime,
@@ -355,19 +386,23 @@ function ChangeCard({ submission }: { submission: EventSubmission }) {
     },
     {
       label: "Summary",
+      listed: parts.description,
       now: current.summary,
       asked: submission.description.split(/\n{2,}/)[0]?.trim() ?? "",
     },
     {
-      label: "Photo",
-      now: current.coverImage ? "Set" : "None",
-      asked: submission.photoUrl
-        ? submission.photoUrl === current.coverImage
-          ? "Set"
-          : "A new photo"
-        : "Kept as it is",
+      label: "Description",
+      listed: parts.description,
+      now: changes.lastDescription,
+      asked: submission.description,
     },
-  ].filter((row) => row.now !== row.asked && row.asked !== "Kept as it is")
+    {
+      label: "Photo",
+      listed: parts.photo && submission.photoUrl !== current.coverImage,
+      now: current.coverImage ? "Set" : "None",
+      asked: "A new photo",
+    },
+  ].filter((row) => row.listed && row.now !== row.asked)
 
   return (
     <Card size="sm">
@@ -375,8 +410,12 @@ function ChangeCard({ submission }: { submission: EventSubmission }) {
         <CardTitle>Before and after</CardTitle>
         <CardDescription>
           {rows.length
-            ? "What the event says now, then what the owner asked for."
-            : "Nothing the owner sent differs from the event as it is."}
+            ? `What the event says now, then what the owner asked for. ${
+                parts.description
+                  ? "Approving replaces the event's write-up with the new description."
+                  : "Everything else on the event stays as it is."
+              }`
+            : "The owner changed nothing since they last sent it, so approving leaves the event as it is."}
         </CardDescription>
       </CardHeader>
       {rows.length ? (
@@ -386,10 +425,10 @@ function ChangeCard({ submission }: { submission: EventSubmission }) {
               <span className="text-xs font-medium text-muted-foreground">
                 {row.label}
               </span>
-              <span className="text-muted-foreground line-through">
+              <span className="whitespace-pre-wrap text-muted-foreground line-through">
                 {row.now || "Empty"}
               </span>
-              <span>{row.asked || "Empty"}</span>
+              <span className="whitespace-pre-wrap">{row.asked || "Empty"}</span>
             </div>
           ))}
         </CardContent>

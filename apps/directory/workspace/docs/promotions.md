@@ -262,7 +262,11 @@ refused.
   A code from Claim this deal has the same Copy button (`CopyCodeButton`). It
   reads "Copied" for two seconds, and a browser that refuses says to select
   the code and copy it by hand.
-- **An ended deal's page still opens.** It says "This deal has ended" and has
+- **Directions** opens Google Maps at the listing's name and address, the same
+  button an event's page has. With no address it sends the listing's name
+  alone. An ended deal has no button.
+- **An ended deal's page still opens.** It says "This deal has ended", with a
+  "See deals on now" link to the Deals page under it, and has
   no Show code button, and the server refuses the code if somebody asks for it
   anyway. `shownCodeAt` in `src/server/promotions/deal-view.ts` is that one
   rule, read after the cache.
@@ -304,8 +308,10 @@ particular to deals is here. `/admin/promotions` and
   listing, cover photo, who wrote it), Ended early with Start it again when
   someone pressed End now, the headline, days, times, claims, the counter and
   who claimed it when it takes claims, and what the page says. Status and the
-  Featured switch are in its ⋮, and the footer publishes or unpublishes it. A save the server
-  refuses says why and marks the boxes it named.
+  Featured switch are in its ⋮, and the footer publishes or unpublishes it. A
+  wrong box is red with the reason under it, and the save waits until it is
+  put right. The address part saves by itself when its box is left, so one
+  that is taken never stops the rest (`listings-dashboard.md`).
 - **Duplicate** (the ⋮ or right-click) makes "Copy of …" as a draft at a free
   address, with the same listing, words, days, times and code. The copy is
   the admin's own: an owner who sent the original cannot change or end it,
@@ -494,7 +500,9 @@ owner points a phone camera at the QR, which opens that same page with a
   counter box takes the code as printed, in lower case, without its dash, or
   the whole link pasted in; `readScannedCode` in
   `src/lib/promotions/claim-code.ts` is that one reader, and the event tickets
-  in events task 30 can use it rather than writing a second one.
+  in events task 30 can use it rather than writing a second one. Something
+  that can't be a code is marked under the box, "A code is eight characters,
+  like K7QX-P2MD.", with the cursor in it, and the server is never asked.
 - **The counter box belongs to one deal.** A real code for a different deal is
   refused by name instead of being marked used on the deal that happens to be
   open, the same rule the old app's door screen had for events.
@@ -610,6 +618,10 @@ listing, the address part and the status.
 
 - **The listing comes from the owner's approved claim**, never from the form.
   An id from somebody else's claim is simply not found.
+- **A refused send says which box.** Every wrong box is red with its reason
+  under it, and the cursor goes to the first from the top, a day missing one
+  of its times included. No error message pops up as well. The admin's record
+  reads the same reasons (`src/lib/promotions/deal-problems.ts`).
 - **Everything waits in one queue**, the Listings dashboard's Deals from
   owners row, whose pill counts what is waiting and whose waiting requests
   are in the Needs you block. It opens on the waiting ones; its Filter also

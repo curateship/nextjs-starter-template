@@ -106,3 +106,27 @@ it("makes one map however often its pins change, and moves only when a pin comes
   expect(host.textContent).toContain("Nothing here.")
   expect(Map).toHaveBeenCalledTimes(1)
 })
+
+// Travel polish 7, part 17: Google takes a map's colours only as it is made, and each map made is a paid load.
+it("is made dark on a dark dashboard, and is never made again when the look changes", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  const Map = vi.fn(function (_box: HTMLElement, _options: { colorScheme: string }) { return { setCenter: () => {}, setZoom: () => {} } })
+  const Marker = vi.fn(function () { return { addListener: () => {}, setMap: () => {}, setIcon: () => {}, setZIndex: () => {} } })
+  window.google = { maps: { Map, Marker, SymbolPath: { CIRCLE: 0 } } } as never
+  const draw = (title: string) =>
+    act(async () => root.render(<GoogleMap pins={[{ id: "a", title, lat: 35, lng: 139 }]} onPick={() => {}} emptyText="Nothing here." />))
+  const look = (dark: boolean) => act(async () => void document.documentElement.classList.toggle("dark", dark))
+  try {
+    await look(true)
+    await draw("Tea")
+    expect(Map.mock.calls.map(([, options]) => options.colorScheme)).toEqual(["DARK"])
+    await look(false)
+    await draw("Sake")
+    expect(Map).toHaveBeenCalledTimes(1)
+    act(() => root.render(null))
+    await draw("Tea")
+    expect(Map.mock.calls.map(([, options]) => options.colorScheme)).toEqual(["DARK", "LIGHT"])
+  } finally {
+    document.documentElement.classList.remove("dark")
+  }
+})

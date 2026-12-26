@@ -58,6 +58,7 @@ import {
 import type { PhotoCredit } from "@/lib/travel/rules"
 import { readVideoLink, VIDEO_SITE_LABEL, videoLinkProblem } from "@/lib/travel/video-links"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
 /**
@@ -647,7 +648,9 @@ export function FoldBlockView({ node, editor, selected, deleteNode }: NodeViewPr
 /**
  * Links: labelled web addresses, one a line, each opening in a new tab. In
  * the editor the cog opens the block's own add and remove controls; an empty
- * block opens with them. A block with no links is never saved.
+ * block opens with them. While they are open, clicking a link puts it in the
+ * two boxes to change (Travel polish 7, part 11). A block with no links is
+ * never saved.
  */
 export function LinksBlockView({ node, editor, selected, updateAttributes, deleteNode }: NodeViewProps) {
   const links = (Array.isArray(node.attrs.links) ? node.attrs.links : []) as NoteLink[]
@@ -656,12 +659,27 @@ export function LinksBlockView({ node, editor, selected, updateAttributes, delet
   const [words, setWords] = React.useState("")
   const [address, setAddress] = React.useState("")
   const [invalid, setInvalid] = React.useState(false)
+  // The link in the boxes, by its place in the list; with none, the boxes hold a new one.
+  const [inBoxes, setInBoxes] = React.useState<number | null>(null)
   const wordsId = React.useId()
   const addressId = React.useId()
   const open = editable && (changing || links.length === 0)
   if (!links.length && !editable) return <NodeViewWrapper />
 
-  function add(event: React.FormEvent) {
+  function fill(index: number | null) {
+    setInBoxes(index)
+    setWords(index === null ? "" : links[index].label)
+    setAddress(index === null ? "" : links[index].url)
+    setInvalid(false)
+  }
+
+  function remove(index: number) {
+    updateAttributes({ links: links.filter((_, at) => at !== index) })
+    if (inBoxes === index) fill(null)
+    else if (inBoxes !== null && index < inBoxes) setInBoxes(inBoxes - 1)
+  }
+
+  function save(event: React.FormEvent) {
     event.preventDefault()
     event.stopPropagation()
     let url: string
@@ -672,14 +690,13 @@ export function LinksBlockView({ node, editor, selected, updateAttributes, delet
       showErrorToast(getTravelErrorMessage(error))
       return
     }
-    if (links.length >= LINKS_BLOCK_MAX) {
+    if (inBoxes === null && links.length >= LINKS_BLOCK_MAX) {
       showErrorToast(`A Links block holds up to ${LINKS_BLOCK_MAX} links. Start another for the rest.`)
       return
     }
-    setInvalid(false)
-    setWords("")
-    setAddress("")
-    updateAttributes({ links: [...links, { label: words.trim().slice(0, LINK_LABEL_MAX), url }] })
+    const link = { label: words.trim().slice(0, LINK_LABEL_MAX), url }
+    fill(null)
+    updateAttributes({ links: inBoxes === null ? [...links, link] : links.map((each, at) => (at === inBoxes ? link : each)) })
   }
 
   return (
@@ -690,16 +707,29 @@ export function LinksBlockView({ node, editor, selected, updateAttributes, delet
             {links.map((link, index) => (
               <li key={`${index}-${link.url}`} className="m-0! flex min-w-0 items-center gap-2 text-sm">
                 <LinkIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <a href={link.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate no-underline! hover:underline!">
-                  {linkWords(link)}
-                </a>
+                {open ? (
+                  <button
+                    type="button"
+                    aria-label={`Change ${linkWords(link)}`}
+                    aria-pressed={inBoxes === index}
+                    className={cn("min-w-0 flex-1 truncate rounded-sm text-left hover:underline", focusRingInset, inBoxes === index && "font-medium")}
+                    // The one in the boxes, clicked again, is left as it was.
+                    onClick={() => fill(inBoxes === index ? null : index)}
+                  >
+                    {linkWords(link)}
+                  </button>
+                ) : (
+                  <a href={link.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate no-underline! hover:underline!">
+                    {linkWords(link)}
+                  </a>
+                )}
                 {open ? (
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-xs"
                     aria-label={`Remove ${linkWords(link)}`}
-                    onClick={() => updateAttributes({ links: links.filter((_, at) => at !== index) })}
+                    onClick={() => remove(index)}
                   >
                     <XIcon className="size-3.5" />
                   </Button>
@@ -709,7 +739,7 @@ export function LinksBlockView({ node, editor, selected, updateAttributes, delet
           </ul>
         ) : null}
         {open ? (
-          <form className="grid gap-2" onSubmit={add}>
+          <form className="grid gap-2" onSubmit={save}>
             <div className="grid gap-2">
               <Label htmlFor={wordsId}>Words to show</Label>
               <Input id={wordsId} value={words} maxLength={LINK_LABEL_MAX} placeholder="Ryokan booking" onChange={(event) => setWords(event.target.value)} />
@@ -728,13 +758,21 @@ export function LinksBlockView({ node, editor, selected, updateAttributes, delet
                   }}
                 />
                 <Button type="submit" variant="outline">
-                  Add
+                  {inBoxes === null ? "Add" : "Save"}
                 </Button>
               </div>
             </div>
             {links.length ? (
               <div>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setChanging(false)}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    fill(null)
+                    setChanging(false)
+                  }}
+                >
                   Done
                 </Button>
               </div>

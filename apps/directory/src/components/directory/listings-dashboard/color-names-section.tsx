@@ -14,6 +14,7 @@ import {
   useOpenFirstRow,
 } from "@/components/directory/listings-dashboard/section-parts"
 import { PropertyChip, PropertyFact, PropertyMenuRow, PropertyRows } from "@/components/directory/property-rows"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
@@ -35,6 +36,8 @@ import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
+import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -102,6 +105,8 @@ export function ColorNamesSection<Row extends ColorName>({
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [confirm, setConfirm] = React.useState<Row[] | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastConfirm = useLastValue(confirm)
   const [run, busy] = useAsyncAction(api.message)
   const [pressedId, setPressedId] = React.useState<string>()
   useClearSelectionOnListChange(selection.setSelected, q)
@@ -262,9 +267,9 @@ export function ColorNamesSection<Row extends ColorName>({
         onOpenChange={(open) => {
           if (!open) setConfirm(null)
         }}
-        title={confirm && confirm.length > 1 ? `Delete ${confirm.length} ${many}?` : `Delete this ${one}?`}
-        description={confirm ? deleteWords(names, confirm) : null}
-        confirmLabel={confirm && confirm.length > 1 ? `Delete ${confirm.length} ${many}` : `Delete ${one}`}
+        title={lastConfirm && lastConfirm.length > 1 ? `Delete ${lastConfirm.length} ${many}?` : `Delete this ${one}?`}
+        description={lastConfirm ? deleteWords(names, lastConfirm) : null}
+        confirmLabel={lastConfirm && lastConfirm.length > 1 ? `Delete ${lastConfirm.length} ${many}` : `Delete ${one}`}
         loading={busy}
         onConfirm={() =>
           void run(async () => {
@@ -408,23 +413,28 @@ function NewNameDropdown<Row extends ColorName>({
   const [name, setName] = React.useState("")
   const [color, setColor] = React.useState<ListingTypeColor>("slate")
   const [run, saving] = useAsyncAction(api.message)
+  const needed = useNeededBoxes({ "new-name": name.trim() ? undefined : `Give the ${one} a name.` })
   return (
     <NewRecordDropdown
       label={`New ${one}`}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        needed.startAgain()
+        setOpen(next)
+      }}
       submitLabel={`Create ${one}`}
       busy={saving}
-      onSubmit={() =>
+      onSubmit={() => {
+        if (needed.refused()) return
         void run(async () => {
-          if (!name.trim()) throw new Error(`Give the ${one} a name first.`)
           const made = await api.create({ name: name.trim(), color })
           setName("")
+          needed.startAgain()
           setColor("slate")
           setOpen(false)
           await onCreated(made.id)
         })
-      }
+      }}
       trigger={
         <DashboardToolbarButton type="button" aria-label={`New ${one}`}>
           <PlusIcon className="size-4" />
@@ -444,8 +454,10 @@ function NewNameDropdown<Row extends ColorName>({
           maxLength={nameMax}
           placeholder={example}
           disabled={saving}
+          {...needed.mark("new-name")}
           onChange={(event) => setName(event.target.value)}
         />
+        <BoxProblem id="new-name" words={needed.words("new-name")} />
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor="new-color">Colour</FieldLabel>

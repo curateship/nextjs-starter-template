@@ -33,8 +33,9 @@ them. Tyler picked "Owners set opening hours" on 23 Dec 2026.
   read" badge is the answer.
 - **A day with one time rubbed out is refused before it is sent**: "Tuesday
   needs both an opening and a closing time." The server keeps only a complete
-  pair, so sending half a day would have asked the admin to close it. The empty
-  time box is marked red until it is filled in, and what the owner typed stays.
+  pair, so sending half a day would have asked the admin to close it. The words
+  sit under that day, its empty time box is red and takes the cursor, and what
+  the owner typed stays. No error message pops up as well.
 - **An owner may switch every day off.** A place that opens by appointment has
   no hours to give. The admin sees the request and can turn it down.
 - **The boxes show the change that is waiting**, laid over what is on the
@@ -49,6 +50,21 @@ them. Tyler picked "Owners set opening hours" on 23 Dec 2026.
 - **A change that was turned down says so on the card**: "Your last change was
   not made. The admin said: …", with the admin's note. It goes when the owner
   sends another.
+
+## Changes that were never sent
+
+This covers every box on the card, not only the hours.
+
+- **"Not sent yet"** shows beside "Send these changes for approval" as soon as
+  a box differs from what the page opened with. Putting it back clears the
+  words. A change already waiting for the admin counts as sent.
+- **Leaving the page asks "Leave without sending?"** and names each listing
+  with changes, with Keep editing and Leave. Closing the browser tab gets the
+  browser's own question.
+- **The page's own windows don't ask.** Opening Applicants, Enquiries, Viewings
+  or Applications stays on My listings, and what was typed is still there after.
+
+`src/components/directory/leave-unsent-question.tsx` asks.
 
 ## What the admin sees
 
@@ -101,8 +117,8 @@ reads is what would go live.
 4. Click Approve, then open
    `http://eat-drink-toronto.localhost:3015/directory/43-down`. Business hours
    shows Monday 9 AM–5 PM.
-5. Rub out one of a ticked day's times and click the button. The error names
-   the day and nothing is sent.
+5. Rub out one of a ticked day's times and click the button. The words under
+   that day name it, the cursor is in the empty box, and nothing is sent.
 6. Send new hours, reload the page, change the name and send again. The owner
    change in the admin holds both. Click Withdraw change on My listings and
    confirm: the badge goes, and so does the row in the admin.

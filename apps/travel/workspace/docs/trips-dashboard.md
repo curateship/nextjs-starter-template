@@ -66,6 +66,12 @@ spot change it, and so does the left ⋮'s Widgets tab.
 - **Next trip:** the trip that's on today, with "Day 2 of 4" and Open today.
   When none is on, the soonest dated trip still to come, with its countdown
   and Open trip. Archived trips and the Bin are left out.
+  - With only undated trips to come, it names the first one under Upcoming's
+    No dates, such as "Lisbon needs a start date", with Open trip. Must do,
+    Weather, Holidays and Next trip's money say the same line. No weather is
+    read for it.
+  - With no trip to come at all, it has a New trip button, which opens the
+    New trip window over Overview. With no signal the button isn't there.
 - **Map:** the map that sat above the Trips table, with Destinations and Been
   as a switch in its heading.
   - Destinations pins each trip's destination, and a pin opens the trip.
@@ -74,6 +80,9 @@ spot change it, and so does the left ⋮'s Widgets tab.
   - Been also pins every saved place ticked Been here, unless a card's pin is
     already the same place. Its small card says "Before Travel" and has Open
     in Places.
+  - It opens on the pins of the last visit and puts the new ones in their
+    place once they are read. A read that fails keeps the old pins, with the
+    error and Try again above them.
   - It needs `GOOGLE_MAPS_BROWSER_KEY` ([Outside services](outside-services.md)),
     and loads Google Maps only while the widget is on Overview.
 - **Year:** the year's months across the top and each dated trip as a bar
@@ -82,6 +91,8 @@ spot change it, and so does the left ⋮'s Widgets tab.
   - It holds every trip not in the Bin, archived ones too.
   - Trips with no dates can't be placed, so a line says how many there are.
   - A thin line marks today while the widget shows this year.
+  - Where the twelve months don't fit, this year opens with this month in view
+    and any other year at January. Only the widget's own months scroll.
   - It was the Trips table's Year tab until 12 Nov 2026.
 - **Must do:** the next trip's cards marked Must do and not done yet, each
   opening on the trip. Every row is on that one trip, so its grey line says
@@ -95,7 +106,9 @@ spot change it, and so does the left ⋮'s Widgets tab.
   days, or what that time of year is usually like. It is the same reading the
   trip's board shows, and needs the trip's dates and destination. Today's row
   ends with "Today".
-- **Holidays:** public holidays that fall on the next trip's days.
+- **Holidays:** public holidays that fall on the next trip's days. During the
+  trip, the ones already past are left out and today's line ends with "Today".
+  Once all are past it says "No more public holidays during Tokyo."
 - **Best rated:** places given stars on any trip, most stars first.
 - **Countries:** the countries and cities been to, from the places marked
   Done and the saved places ticked Been here. The country is the last part of
@@ -106,7 +119,7 @@ spot change it, and so does the left ⋮'s Widgets tab.
   〒151-0053 Tokyo, Shibuya", and that is Japan and Tokyo too. A place whose
   address has no comma, or ends at its postcode with no country, is counted as
   having no address, and the widget says
-  how many those are.
+  how many those are. Every city is listed, and the widget scrolls.
 - **Ideas:** cards still in the Ideas column of upcoming trips.
 - **Money this year:** what the trips that started this year came to, one
   line per currency.
@@ -135,6 +148,10 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
   - Past folds into years, newest first (Travel features 6, part 16). A trip
     over New Year sits under the year it started. Sorting a column sorts inside
     each year.
+  - **Each tab starts in its own order.** Upcoming and Archived start with the
+    soonest trip, and Past with the one that started last. The Bin starts with
+    the trip deleted last, so none of its headings has an arrow until one is
+    clicked. Until 26 Dec 2026 Past and the Bin started with the oldest.
   - With nothing in it, Upcoming says "No upcoming trips.", or "No trips yet.
     Make one with New trip." to someone with no trips at all.
 - **The header,** after the tabs, has:
@@ -151,7 +168,8 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
     no dropdown.
   - New trip.
 - **The columns,** each sorting when its heading is pressed. The sort is kept
-  in the address (`?order=days&direction=asc`), so a reload keeps it:
+  in the address (`?order=days&direction=asc`), so a reload keeps it, and it
+  carries over from tab to tab:
   - Trip: the cover, name, destination and tags.
   - Dates, with a countdown under them ("in 12 days", "on now", "ended
     yesterday"). "No dates" sorts last whichever way. The column is never
@@ -202,7 +220,10 @@ ui"), the one the Admin and CRM records use. It replaced a Dates and Status stri
 over a row of three tabs, and the panel's own text sizes went with it.
 
 - **The header** sits on a soft sky with the trip's cover as a small rounded
-  picture, its name and destination, then its ⋮ and the collapse button. It
+  picture, its name and destination, then its ⋮ and the collapse button. The
+  name is written in place, as on the trip's own page: Enter or leaving it
+  saves, Escape puts it back, and an emptied one goes back to the saved name.
+  It is plain text in the Bin, with no signal, and until the trip is read. It
   has no line under it. The sky fades out behind the first card
   (Tyler, 12 Nov 2026: "remove the border here and make that part
   transparent so we can see the sky background blended in"). How much of it
@@ -213,6 +234,9 @@ over a row of three tabs, and the panel's own text sizes went with it.
   - Copy and Archive (or Bring back) sit above Rate the trip and Lock
     blocks. Open trip is the button at the foot.
   - Delete trip is last, in red, and moves the trip to the Bin.
+- **A trip opened before shows at once,** from its last read in this browser
+  tab, and changes once the new read lands. If that read fails, the error and
+  Try again sit above what is already there.
 - **Four cards,** one under the next. Each folds from its heading, remembered in
   this browser for every trip, and takes its look from Settings → Styling →
   Panel cards.
@@ -320,6 +344,13 @@ switch on the map, until 12 Nov 2026.
   - Mass select, on Saved and the Bin only. Go again and Been are cards on
     trips, changed from the right panel one at a time. The map has no Mass
     select.
+  - **A row's right-click menu** has what its right panel's foot has: Google Maps
+    when the place has one, Add to a trip when it can go on one, and Delete on
+    a saved place. Saved has Mass select first. Add to a trip opens the
+    panel's own box where the click was. The Bin has Mass select, Put back and
+    Delete for good. With no signal only Google Maps is left, and a row with nothing
+    to offer has no menu. The rule for what can go on a trip is `adderOf` in
+    `src/components/travel/place-actions.ts`.
   - Filter, with three rows: Type (one activity type, or No type), Group (by
     trip, by type or by country) and Order (newest first, name, most stars, or
     the last time you went). Saved and the Bin have no trip or stars, so they
@@ -340,6 +371,9 @@ switch on the map, until 12 Nov 2026.
     table says "No trips have that tag." the same way. As on Trips, a match on
     another tab is named: "No saved places match. 1 in Been."
   - The Type column is the activity's own coloured chip, and grey for No type.
+    A type since removed says Other. Until the types are read the column is
+    blank and By type draws no folds. A failed read says so over the list,
+    with Try again, and the places stay under it.
   - List or Map, two icons side by side, on every tab but the Bin. See "On a
     map" below.
   - New place, on Saved.
@@ -350,6 +384,9 @@ switch on the map, until 12 Nov 2026.
   - Create saved place makes it and opens it on the right, where the rest of it
     goes.
   - A place picked from Google brings its address, website and phone with it.
+    It opens at once, and its first Google photo lands a moment later, unless
+    a picture was added first. A photo that won't come leaves the picture empty
+    and says nothing.
   - Clicking away keeps the place, and opening New place again shows its name in
     the box. Emptying the box lets it go.
 - **A Google Maps link in New place** fills the name, type, address, pin,
@@ -413,15 +450,15 @@ switch on the map, until 12 Nov 2026.
 ### The picked place, on the right
 
 - **The header:** the place's type icon and name, then its address, or for a
-  card its trip and day.
+  card its trip and day. A click on a saved place's name turns it into a box.
 - **The body:**
   - A small map of it, when it has a position. It is one map that moves as you
     click through places, not a new load on Google's bill for each. The panel
     starts at its top for each place.
   - Its address, Google's stars and price, and its website, menu and phone.
 - **For a saved place,** everything it keeps changes here, each field saving
-  itself: its name, place, type, website, menu, phone, picture and notes. The
-  fields are described in [Activities](activities.md), "Editing a saved place".
+  itself: its place, type, website, menu, phone, picture and notes. Its name is
+  written in the header, so there is no Name box. The fields are described in [Activities](activities.md), "Editing a saved place".
   In the Bin or with no signal it only reads.
 - **Been here,** a tick on a saved place, is for somewhere visited before
   Travel. It asks nothing else. It changes on the click and goes back if the
@@ -445,6 +482,10 @@ switch on the map, until 12 Nov 2026.
     first, then Add. Each trip has its dates under its name, or "No dates", so
     two trips to Tokyo can be told apart. Today is marked while that trip is on. The place is copied to the end of that day, or into the
     trip's Ideas, and the trip opens on the copy.
+  - The box starts on the trip last added to, on its Ideas, and so does the one
+    in "N selected". It is remembered in this browser (`travel-add-to-trip`)
+    once an add has worked. A trip that is over, archived, in the Bin or gone
+    is dropped, and the box starts on the first one.
   - A place already on the trip is skipped, and the error says where the
     first one is, such as "Haneda Airport is already on Day 1."
   - A card from Been can be added only once it is ticked Would go again, as
@@ -467,6 +508,17 @@ Go again place to that trip's Ideas. Its bin moves a place to Places' Bin.
   opens the list's first row, so the right panel is never left empty either.
   On a phone a row opened that way waits behind its pill; only a row pressed
   brings the right panel to the front.
+- **A change that takes the open row out of the list** opens the row after it,
+  or the one before it when it was last. On Trips that is Delete, Archive,
+  Bring back, Put back and Delete for good. On Places it is Delete, Put back,
+  Delete for good, and unticking Been here on Been or Would go again on Go
+  again.
+  - With several ticked, it is the row after the last of them, and only when
+    the open one was among them. Rows in a shut fold are passed over.
+  - A refused change moves nothing.
+  - Delete trip in the right panel's ⋮ still opens the Bin on that trip.
+  - The rule is `rowAfter` in `src/lib/travel/trips-lists.ts`, used through
+    `use-open-next.ts`.
 - **On a phone** one panel shows at a time, with a pill for each.
 - **A read that fails** says so where the list or widget would be, with Try
   again: the Places list, Map (on either tab), Weather and Holidays. Weather
@@ -494,9 +546,11 @@ signal" line above it ([Working without signal](working-without-signal.md)).
   - `trips-page-panel.tsx` and `trips-blocks.tsx`.
   - Kept in `travel_trips_pages`, one row per person, with the Overview
     layout and the hidden sections (`drizzle/0126_travel_trips_dashboard.sql`).
-- **Trips:** `trips-table-section.tsx` and `trip-record.tsx`.
+- **Trips:** `trips-table-section.tsx` and `trip-record.tsx`. Opening the next
+  row, here and in Places, is `use-open-next.ts`.
 - **Places:** `places-section.tsx`, `new-place.tsx`, `places-map.tsx`,
-  `place-record.tsx`, `saved-place-editor.tsx` and `add-to-trip.tsx`.
+  `place-record.tsx`, `saved-place-editor.tsx`, `add-to-trip.tsx` and
+  `place-actions.ts`.
   - Been here is `travel_saved_places.been`
     (`drizzle/0139_travel_saved_place_been.sql`).
   - Tests: `features-7.test.tsx` and `trips-lists.test.ts`.

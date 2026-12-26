@@ -397,7 +397,7 @@ describe("+ Add and Jump to a day (parts 2 and 31)", () => {
     const list = (jump: { day: number } | null) =>
       draw(
         tripPage(cards, { days: 30 }),
-        <TripListView jump={jump} activities={cards} newActivity={() => null} actions={{} as BoardActions} selecting={false} selected={new Set()} onToggleSelected={() => {}} onSelectMany={() => {}} />,
+        <TripListView sort="order" direction="asc" onSort={() => {}} jump={jump} activities={cards} newActivity={() => null} actions={{} as BoardActions} selecting={false} selected={new Set()} onToggleSelected={() => {}} onSelectMany={() => {}} />,
         { landOn: null }
       )
     const box = () => host.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]")!
@@ -410,7 +410,7 @@ describe("+ Add and Jump to a day (parts 2 and 31)", () => {
     act(() => root.render(null))
 
     const calendar = (jump: { day: number } | null) =>
-      draw(tripPage(cards, { days: 60, startDate: "2099-01-19" }), <TripCalendarView jump={jump} activities={cards} />, { landOn: null })
+      draw(tripPage(cards, { days: 60, startDate: "2099-01-19" }), <TripCalendarView newActivity={() => null} jump={jump} activities={cards} />, { landOn: null })
     calendar(null)
     await settle(30)
     const start = box().scrollTop
@@ -441,7 +441,7 @@ it("Copy day to moves the Board to the day copied to, and stays put when refused
 })
 
 it("the Calendar says the month on the first square of every week (part 8)", () => {
-  draw(tripPage([], { days: 12, startDate: "2099-01-19" }), <TripCalendarView jump={null} activities={[]} />)
+  draw(tripPage([], { days: 12, startDate: "2099-01-19" }), <TripCalendarView newActivity={() => null} jump={null} activities={[]} />)
   const cells = [...host.querySelectorAll("[data-date]")]
   for (const index of [0, 7]) expect(cells[index].textContent).toMatch(/^\d+ Jan/)
   expect(cells[8].textContent).not.toContain("Jan")
@@ -692,7 +692,7 @@ describe("Ask again (part 27)", () => {
       .mockResolvedValueOnce(answer("Tea") as never)
       .mockRejectedValueOnce(new Error(TRAVEL_ERRORS.draftNeedsDestination))
       .mockResolvedValueOnce(answer("Walk") as never)
-    draw(tripPage([]), <Dialog open tripId="trip-1" startDate={null} types={types} onClose={() => {}} onMade={async () => {}} />)
+    draw(tripPage([]), <Dialog open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />)
     await settle()
     const name = () => document.body.querySelector<HTMLInputElement>('input[aria-label="Name"]')!
     typeInto(name(), "Tea house")
@@ -920,7 +920,7 @@ describe("icon buttons say their name (part 21)", () => {
 
   it("in the Bin and in Saved places", async () => {
     vi.mocked(loadBin).mockResolvedValueOnce({ activities: [{ ...card("Tea"), deletedAt: new Date().toISOString() }], notes: [] } as never)
-    draw(tripPage([]), <BinDialog open onClose={() => {}} />)
+    draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
     expect(await hint("Delete Tea for good")).toBe("Delete for good")
     act(() => root.render(null))

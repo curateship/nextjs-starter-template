@@ -225,7 +225,7 @@ describe("Fill this day (More Travel features part 6)", () => {
   it("opens titled for its day and lists what fits", async () => {
     act(() =>
       root.render(
-        withTrip([], <DraftPlanDialog open tripId="trip-1" startDate="2099-11-02" types={types} day={2} onClose={() => {}} onMade={async () => {}} />)
+        withTrip([], <DraftPlanDialog open tripId="trip-1" startDate="2099-11-02" today={null} types={types} day={2} onClose={() => {}} onMade={async () => {}} />)
       )
     )
     await settle()

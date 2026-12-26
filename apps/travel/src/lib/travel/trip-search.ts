@@ -1,4 +1,5 @@
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
+import { readDirection } from "@/lib/nav/list-search"
 import { DAY_PARTS, MAX_TRIP_DAYS, partOfTime, type DayPart } from "@/lib/travel/rules"
 
 export const TRIP_VIEWS = ["board", "list", "calendar", "day", "map", "photos"] as const
@@ -11,6 +12,10 @@ export type DoneFilter = (typeof DONE_FILTERS)[number]
 /** A cost typed, or none yet (More Travel features part 11). */
 export const COST_FILTERS = ["yes", "no"] as const
 export type CostFilter = (typeof COST_FILTERS)[number]
+
+/** The List's sortable columns; the day's own order when absent. */
+export const LIST_ORDERS = ["title", "type", "cost"] as const
+export type ListOrder = (typeof LIST_ORDERS)[number]
 
 /**
  * What the trip page's address holds, so a reload or a pasted link opens the
@@ -30,6 +35,9 @@ export type TripSearch = {
    */
   day?: number
   view?: TripView
+  /** The List's column sorted by, and which way. Neither is a filter, so Clear and saved views leave them alone. */
+  order?: ListOrder
+  direction?: "asc" | "desc"
   /** One activity type's id, or `OTHER_TYPES`. */
   type?: string
   /** Words to find in an activity's name or place. */
@@ -83,6 +91,10 @@ export function readTripSearch(search: Record<string, unknown>): TripSearch {
   if (open) result.open = open
   const view = oneOf(TRIP_VIEWS, search.view)
   if (view) result.view = view
+  const order = oneOf(LIST_ORDERS, search.order)
+  if (order) result.order = order
+  const direction = readDirection(search.direction)
+  if (direction) result.direction = direction
   if (typeof search.note === "string" && search.note.length > 0 && search.note.length <= 36) result.note = search.note
   const day = Number(search.day)
   if (Number.isInteger(day) && day >= 1 && day <= MAX_TRIP_DAYS) result.day = day

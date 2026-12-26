@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
+import { type WidgetLayout, widgetSizeFields } from "@/lib/admin-dashboard/overview-widgets"
 import type { TradingOverview } from "@/lib/trade/dashboard/overview"
 import {
   TRADING_DASHBOARD_WIDGET_IDS,
@@ -25,7 +25,7 @@ import { createErrorMessage } from "../error-message"
 
 const spot = z.enum(TRADING_DASHBOARD_WIDGET_IDS as [string, ...string[]]).nullable()
 const row = z.object({ columns: z.number().int().min(0).max(4), spots: z.array(spot).max(4) })
-const layoutSchema = z.object({ top: row, bottom: row })
+const layoutSchema = z.object({ top: row, bottom: row, ...widgetSizeFields })
 
 const loadPageFn = createServerFn({ method: "GET" })
   .middleware([userGet])

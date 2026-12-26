@@ -44,6 +44,7 @@ import {
 import {
   changeMyListingEvent,
   getEventSubmissionErrorMessage,
+  loadMyEventPeople,
   sendEventForMyListing,
   withdrawMyListingEvent,
   type OwnerEvent,
@@ -56,7 +57,10 @@ import {
   submissionWhen,
 } from "@/lib/events/event-submission-fields"
 import { eventRowText } from "@/lib/events/event-time"
+import { peopleNotTold } from "@/lib/events/people-on-the-list"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
 
 /**
@@ -85,9 +89,11 @@ export function OwnerEventsCard({
   const router = useRouter()
   const [adding, setAdding] = React.useState(false)
   const [editing, setEditing] = React.useState<OwnerEvent | null>(null)
-  const [withdrawing, setWithdrawing] = React.useState<OwnerEvent | null>(null)
-  const [asking, setAsking] = React.useState(false)
-  const [busy, setBusy] = React.useState(false)
+  // Held through each window's closing fade, so its words stay.
+  const lastOpened = useLastValue(adding ? "new" : editing)
+  const [withdrawing, setWithdrawing] = React.useState<{ event: OwnerEvent; people: string | null } | null>(null)
+  const lastWithdrawing = useLastValue(withdrawing)
+  const [run, busy] = useAsyncAction(getEventSubmissionErrorMessage)
   const events = owner.events[listing.listingId] ?? []
   const site = owner.sites[listing.siteId]
   const eventsOn = site?.eventsOn ?? false
@@ -142,10 +148,15 @@ export function OwnerEventsCard({
                     (event.status === "approved" && !event.withdrawn)
                   }
                   onChange={() => setEditing(event)}
-                  onWithdraw={() => {
-                    setWithdrawing(event)
-                    setAsking(true)
-                  }}
+                  onWithdraw={() =>
+                    void run(async () =>
+                      setWithdrawing({
+                        event,
+                        // Read now, not for every event: a waiting one has no page to sign up on.
+                        people: event.status === "approved" ? peopleNotTold(await loadMyEventPeople(event.id)) : null,
+                      })
+                    )
+                  }
                 />
               ))}
             </ul>
@@ -162,7 +173,7 @@ export function OwnerEventsCard({
           open={adding || editing !== null}
           listing={listing}
           today={site.today}
-          editing={editing}
+          editing={lastOpened === "new" ? null : lastOpened}
           onClose={() => {
             setAdding(false)
             setEditing(null)
@@ -171,34 +182,31 @@ export function OwnerEventsCard({
       ) : null}
 
       <ConfirmDialog
-        open={asking}
-        onOpenChange={setAsking}
+        open={withdrawing !== null}
+        onOpenChange={(open) => {
+          if (!open) setWithdrawing(null)
+        }}
         title="Withdraw this event?"
         description={
-          withdrawing?.status === "pending"
-            ? `${withdrawing.title} is taken out of the queue, and the admin never sees it.`
-            : `${withdrawing?.title} comes off the Events page at once. The admin can put it back.`
+          lastWithdrawing?.event.status === "pending"
+            ? `${lastWithdrawing.event.title} is taken out of the queue, and the admin never sees it.`
+            : [
+                `${lastWithdrawing?.event.title} comes off the Events page at once. The admin can put it back.`,
+                lastWithdrawing?.people,
+              ]
+                .filter(Boolean)
+                .join(" ")
         }
         confirmLabel="Withdraw"
         loading={busy}
         onConfirm={() => {
-          const event = withdrawing
-          if (!event) return
-          dismissErrorToast()
-          setBusy(true)
-          withdrawMyListingEvent(event.id)
-            .then(async (result) => {
-              if (!result.withdrawn) {
-                showErrorToast(result.problem)
-                return
-              }
-              await router.invalidate()
-              setAsking(false)
-            })
-            .catch((error: unknown) =>
-              showErrorToast(getEventSubmissionErrorMessage(error))
-            )
-            .finally(() => setBusy(false))
+          if (!withdrawing) return
+          void run(async () => {
+            const result = await withdrawMyListingEvent(withdrawing.event.id)
+            if (!result.withdrawn) throw new Error(result.problem)
+            await router.invalidate()
+            setWithdrawing(null)
+          })
         }}
       />
     </Card>
@@ -305,14 +313,19 @@ function OwnerEventRow({
  * Who is coming to one of the owner's own events: the count, then each
  * person's name and email, and their answer to the event's question when they
  * gave one (Tyler, 19 Nov 2026: "Count, names and emails"). Read only:
- * taking somebody off stays with the site's admins.
+ * taking somebody off stays with the site's admins. A long list opens on its
+ * first few names.
  */
+const FIRST_COMING = 5
+
 function OwnerWhoIsComing({
   signUps,
 }: {
   signUps: NonNullable<OwnerEvent["signUps"]>
 }) {
   const coming = signUps.people.length
+  const [all, setAll] = React.useState(false)
+  const shown = all ? signUps.people : signUps.people.slice(0, FIRST_COMING)
   const count =
     signUps.seats === null
       ? `${coming} signed up`
@@ -322,13 +335,18 @@ function OwnerWhoIsComing({
       <p className="text-xs font-medium">Who's coming: {count}</p>
       {coming ? (
         <ul className="grid gap-0.5 text-xs text-muted-foreground">
-          {signUps.people.map((person) => (
+          {shown.map((person) => (
             <li key={person.email} className="min-w-0 break-words">
               {person.name}, {person.email}
               {person.answer ? ` · ${person.answer}` : ""}
             </li>
           ))}
         </ul>
+      ) : null}
+      {coming > FIRST_COMING ? (
+        <Button type="button" variant="ghost" size="sm" className="-ml-2 w-fit" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${coming}`}
+        </Button>
       ) : null}
     </div>
   )
@@ -350,6 +368,9 @@ type Fields = Pick<
   ReturnType<typeof emptyEventSubmission>,
   "title" | "startDate" | "startTime" | "endTime" | "description"
 >
+
+/** From the top of the window down, so the cursor goes to the first wrong one. */
+const BOX_ORDER = ["title", "description", "startDate", "startTime", "endTime"] as const satisfies readonly (keyof Fields)[]
 
 const BLANK: Fields = {
   title: "",
@@ -428,9 +449,10 @@ function OwnerEventDialog({
   async function send() {
     dismissErrorToast()
     setTried(true)
-    const first = Object.values(problems)[0]
+    // The reason is under the box, so the cursor goes there rather than a toast.
+    const first = BOX_ORDER.find((field) => problems[field])
     if (first) {
-      showErrorToast(first)
+      document.getElementById(`owner-event-${first}`)?.focus()
       return
     }
     setBusy(true)
@@ -514,6 +536,7 @@ function OwnerEventDialog({
                     value={dayForPicker(fields.startDate)}
                     placeholder="Pick a day"
                     disabled={busy}
+                    aria-invalid={Boolean(problemFor("startDate"))}
                     onChange={(date) => set("startDate", dayFromPicker(date))}
                   />
                   <FieldProblem

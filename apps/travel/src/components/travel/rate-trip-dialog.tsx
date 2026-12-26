@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { saveActivity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { boardColumns } from "@/lib/travel/board"
+import { todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { cn } from "@/lib/utils"
 
@@ -92,7 +93,7 @@ export function RateTripDialog({ open, onClose }: { open: boolean; onClose: () =
                 <span className="grid min-w-0">
                   <span className="truncate font-medium">{card.title}</span>
                   <span className="truncate text-sm text-muted-foreground">
-                    {card.day === null || card.day > trip.days ? "Ideas" : dayLabel(card.day, trip.startDate)}
+                    {card.day === null || card.day > trip.days ? "Ideas" : dayLabel(card.day, trip.startDate, todaysDay(trip))}
                   </span>
                 </span>
               </div>

@@ -145,9 +145,13 @@ closes four weeks later at 5pm, site time.
 The open award on the right saves by itself:
 
 - **The award:** its title, its address part and its intro.
-- **Voting days:** when it opens and closes, in the site's time zone.
+- **Voting days:** when it opens and closes, in the site's time zone. A close
+  that comes before the opening is marked under Closes, "Voting has to close
+  after it opens.", and the footer says the same. Nothing on the award saves
+  until it is put right, so voting still ends when it did.
 - **Questions:** each a title and a category, with how many places are on its
-  ballot now. Publishing needs a category on every question, because the page
+  ballot now. A title shows how many letters are left. Publishing needs a
+  category on every question, because the page
   leaves out a question without one and voting then fixes it that way. The
   message names the questions, and each one missing a category is marked "Pick
   a category". On a published award, a question without a category says it is
@@ -191,7 +195,7 @@ gave.
   it is on the ballot for. The poster is a plain page with "Vote for <place>",
   the questions, a black-on-white QR code of the link and when voting closes,
   so printing it prints nothing else. While the Awards page is switched off,
-  neither shows.
+  neither shows. Copy link reads "Copied" for two seconds.
 - **When voting opens,** every approved owner with a listing on a ballot gets
   one email naming each of their listings, with each one's own link.
 - **When voting closes,** each winner's and finalist's owner gets one email

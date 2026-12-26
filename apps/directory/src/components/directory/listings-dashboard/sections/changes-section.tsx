@@ -34,6 +34,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
 type Change = ClaimsScreen["requests"][number]
@@ -62,6 +63,8 @@ export function ChangesSection({ data, search, frame, onChanged }: SectionProps<
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [refusing, setRefusing] = React.useState<Change[] | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastRefusing = useLastValue(refusing)
   const notes = useKeptNotes()
   const [run, busy] = useAsyncAction(getClaimErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
@@ -246,13 +249,13 @@ export function ChangesSection({ data, search, frame, onChanged }: SectionProps<
         onOpenChange={(open) => {
           if (!open) setRefusing(null)
         }}
-        title={refusing && refusing.length > 1 ? `Turn down ${refusing.length} changes?` : "Turn down this change?"}
+        title={lastRefusing && lastRefusing.length > 1 ? `Turn down ${lastRefusing.length} changes?` : "Turn down this change?"}
         description={
-          refusing
-            ? `Nothing on the listings changes. Each owner is emailed, so ${refusing.length} ${plural(refusing.length, "email goes", "emails go")} out.`
+          lastRefusing
+            ? `Nothing on the listings changes. Each owner is emailed, so ${lastRefusing.length} ${plural(lastRefusing.length, "email goes", "emails go")} out.`
             : null
         }
-        confirmLabel={refusing && refusing.length > 1 ? `Turn down ${refusing.length}` : "Turn down"}
+        confirmLabel={lastRefusing && lastRefusing.length > 1 ? `Turn down ${lastRefusing.length}` : "Turn down"}
         destructive
         loading={busy}
         onConfirm={() =>

@@ -142,7 +142,7 @@ function dealCountTotal(
   )
 }
 
-/** Everything the window saves. The whole deal goes every time. */
+/** Everything the window saves but the address. The whole deal goes every time. */
 export type PromotionInput = DealDays & {
   title: string
   /** Left out on a new deal to take a free address from the title. */
@@ -627,11 +627,10 @@ export async function duplicatePromotion(
 export async function updatePromotion(
   workspaceId: string,
   id: string,
-  input: PromotionInput & { slug: string },
+  input: Omit<PromotionInput, "slug">,
   database: CustomShellDb = db
 ): Promise<SitePromotion> {
   const values = await cleanValues(workspaceId, input, database)
-  const slug = input.slug.trim()
   const [was] = await database
     .select({ membersOnly: sitePromotions.membersOnly })
     .from(sitePromotions)
@@ -643,19 +642,53 @@ export async function updatePromotion(
     was?.membersOnly ?? false,
     database
   )
+
+  const at = now()
+  const [row] = await database
+    .update(sitePromotions)
+    .set({
+      ...values,
+      // The first publish dates the deal; later ones keep that date.
+      ...(values.status === "published"
+        ? {
+            publishedAt: sql`coalesce(${sitePromotions.publishedAt}, ${at.toISOString()}::timestamptz)`,
+          }
+        : {}),
+      updatedAt: at,
+    })
+    .where(
+      and(eq(sitePromotions.id, id), eq(sitePromotions.workspaceId, workspaceId))
+    )
+    .returning()
+  if (!row) throw new Error("That deal no longer exists.")
+  // A paid spot ends with the deal, so a new end day moves it too.
+  await fitDealSpotsToDeal(workspaceId, id, database)
+  // Unpublishing has to reach visitors too, so every save clears.
+  clearPublicDirectoryCache(workspaceId)
+  return toPromotion(row)
+}
+
+/**
+ * Gives a deal another address, and leaves the old one forwarding to it. Apart
+ * from the rest of the deal's save, so an address that is taken never stops
+ * the other fields.
+ */
+export async function movePromotion(
+  workspaceId: string,
+  id: string,
+  wanted: string,
+  database: CustomShellDb = db
+): Promise<SitePromotion> {
+  const slug = wanted.trim()
   await requireFreeSlugRule(
     slug,
     (candidate) => slugIsTaken(workspaceId, candidate, id, database),
     PROMOTION_NOUN
   )
-
-  const at = now()
   const thisDeal = and(
     eq(sitePromotions.id, id),
     eq(sitePromotions.workspaceId, workspaceId)
   )
-  // The deal window always sends its address, so every save asks whether it
-  // moved. A new address leaves the old one forwarding to it.
   const row = await saveKeepingOldAddress(
     database,
     { siteId: workspaceId, kind: "promotion", changesAddress: true },
@@ -669,26 +702,13 @@ export async function updatePromotion(
     async (tx) => {
       const [updated] = await tx
         .update(sitePromotions)
-        .set({
-          ...values,
-          slug,
-          // The first publish dates the deal; later ones keep that date.
-          ...(values.status === "published"
-            ? {
-                publishedAt: sql`coalesce(${sitePromotions.publishedAt}, ${at.toISOString()}::timestamptz)`,
-              }
-            : {}),
-          updatedAt: at,
-        })
+        .set({ slug, updatedAt: now() })
         .where(thisDeal)
         .returning()
       return updated
     }
   )
   if (!row) throw new Error("That deal no longer exists.")
-  // A paid spot ends with the deal, so a new end day moves it too.
-  await fitDealSpotsToDeal(workspaceId, id, database)
-  // Unpublishing has to reach visitors too, so every save clears.
   clearPublicDirectoryCache(workspaceId)
   return toPromotion(row)
 }

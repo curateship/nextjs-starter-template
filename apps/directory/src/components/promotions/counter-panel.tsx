@@ -3,6 +3,7 @@ import { CheckCircle2Icon, Loader2Icon, ScanLineIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { DealCard } from "@/components/promotions/deal-fields"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import {
@@ -43,14 +44,19 @@ export function CounterPanel({
   const [busy, setBusy] = React.useState(false)
   const [answer, setAnswer] = React.useState<CounterAnswer | null>(null)
 
+  /** A code that can't be one was sent. Marked until the box can be read. */
+  const [refused, setRefused] = React.useState(false)
   const readable = readScannedCode(typed) !== ""
+  const problem =
+    refused && !readable
+      ? "A code is eight characters, like K7QX-P2MD. Type it or paste the whole link from their screen."
+      : undefined
 
   async function run(step: "check" | "use") {
     dismissErrorToast()
+    setRefused(!readable)
     if (!readable) {
-      showErrorToast(
-        "A code is eight characters, like K7QX-P2MD. Type it or paste the whole link from their screen."
-      )
+      document.getElementById("counter-code")?.focus()
       return
     }
     setBusy(true)
@@ -82,7 +88,7 @@ export function CounterPanel({
       className="grid gap-4"
     >
         <form
-          className="grid gap-4 @md:grid-cols-[1fr_auto] @md:items-end"
+          className="grid gap-4 @md:grid-cols-[1fr_auto]"
           noValidate
           onSubmit={(event) => {
             event.preventDefault()
@@ -100,13 +106,17 @@ export function CounterPanel({
               maxLength={200}
               value={typed}
               disabled={busy}
+              aria-invalid={Boolean(problem)}
+              aria-describedby={problem ? "counter-code-problem" : undefined}
               onChange={(event) => {
                 setTyped(event.target.value)
                 setAnswer(null)
               }}
             />
+            <BoxProblem id="counter-code" words={problem} />
           </div>
-          <Button type="submit" variant="outline" disabled={busy}>
+          {/* Level with the box, whatever is said under it. */}
+          <Button type="submit" variant="outline" className="@md:mt-7" disabled={busy}>
             {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
             Check code
           </Button>

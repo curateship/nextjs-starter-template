@@ -161,6 +161,59 @@ it("holds a closing time that has gone until it is confirmed", async () => {
   expect(box("vote-closes-time").disabled).toBe(true)
 })
 
+it("marks a closing day before the opening one, and saves once it is right", async () => {
+  await open(record({ opensDate: "2026-12-20" }, { stage: "upcoming", started: false }))
+  await type("vote-title", "Best of the Beaches")
+  await type("vote-opens-time", "09:00")
+  await pause()
+  expect(lastSave()).toMatchObject({ title: "Best of the Beaches" })
+  api.saveAward.mockClear()
+
+  await act(async () => root.unmount())
+  root = createRoot(host)
+  await open(record({ opensDate: "2026-12-31", opensTime: "21:00" }, { stage: "upcoming", started: false }))
+  expect(document.getElementById("vote-closes-problem")!.textContent).toBe("Voting has to close after it opens.")
+  expect(box("vote-closes-time").getAttribute("aria-invalid")).toBe("true")
+  await type("vote-title", "Best of the Beaches")
+  await pause()
+  expect(api.saveAward).not.toHaveBeenCalled()
+  expect(api.showErrorToast).not.toHaveBeenCalled()
+  expect(document.body.textContent!.split("Voting has to close after it opens.").length).toBe(3)
+
+  await type("vote-closes-time", "23:00")
+  await leave("vote-closes-time")
+  await pause()
+  expect(document.getElementById("vote-closes-problem")).toBeNull()
+  expect(lastSave()).toMatchObject({ title: "Best of the Beaches", closesTime: "23:00" })
+})
+
+it("asks on Enter without the key press answering the question", async () => {
+  await open(record({ closesDate: "2026-12-10" }))
+  await type("vote-closes-time", "10:30")
+  const press = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+  box("vote-closes-time").focus()
+  await act(async () => void box("vote-closes-time").dispatchEvent(press))
+  await pause()
+  expect(document.querySelector("[role=dialog]")!.textContent).toContain("End voting in Best of Toronto now?")
+  expect(press.defaultPrevented).toBe(true)
+  expect(api.saveAward).not.toHaveBeenCalled()
+})
+
+it("still asks before ending voting after a closing time in the wrong order", async () => {
+  await open(record({ opensDate: "2026-12-10", closesDate: "2026-12-10" }))
+  await type("vote-closes-time", "08:00")
+  await leave("vote-closes-time")
+  await pause()
+  expect(document.getElementById("vote-closes-problem")).not.toBeNull()
+  expect(api.saveAward).not.toHaveBeenCalled()
+  // 10:30 is after it opened and has gone, so it would end voting.
+  await type("vote-closes-time", "10:30")
+  await leave("vote-closes-time")
+  await pause()
+  expect(document.querySelector("[role=dialog]")!.textContent).toContain("End voting in Best of Toronto now?")
+  expect(api.saveAward).not.toHaveBeenCalled()
+})
+
 it("asks before Unpublish while voting is open, and not before or after", async () => {
   await open(record())
   await click("Unpublish")
@@ -217,4 +270,44 @@ it("publishes an award taken down mid-vote with one question that has a category
   await pause()
   expect(api.showErrorToast).not.toHaveBeenCalled()
   expect(lastSave()).toMatchObject({ status: "published" })
+})
+
+it("counts each question's letters, and names the one Remove takes away (task polish/38, Part 30)", async () => {
+  await open(
+    record({ status: "draft" }, {
+      started: false,
+      stage: "draft" as AwardForEdit["stage"],
+      questions: [
+        { id: "q1", title: "Best patio", categoryId: "patios", categoryName: "Patios", ballot: 3 },
+        { id: "q2", title: "", categoryId: "patios", categoryName: "Patios", ballot: 3 },
+      ],
+    })
+  )
+  const removes = [...document.querySelectorAll("button")].map((each) => each.getAttribute("aria-label")).filter((each) => each?.startsWith("Remove question"))
+  expect(removes).toEqual(["Remove question 1, Best patio", "Remove question 2"])
+  expect(document.body.textContent).toMatch(/10\/\d+/)
+})
+
+it("takes an award down with no question once its voting was ended here", async () => {
+  await open(record({ closesDate: "2026-12-10" }))
+  await type("vote-closes-time", "10:30")
+  await leave("vote-closes-time")
+  await click("End voting")
+  await pause()
+  await click("Unpublish")
+  expect(document.querySelector("[role=dialog]")).toBeNull()
+  await pause()
+  expect(lastSave()).toMatchObject({ status: "draft" })
+})
+
+it("puts the saved closing time back on Cancel after the box was emptied on the way", async () => {
+  await open(record({ closesDate: "2026-12-10" }))
+  await type("vote-closes-time", "")
+  await type("vote-closes-time", "10:30")
+  await leave("vote-closes-time")
+  await click("Cancel")
+  await pause()
+  expect(box("vote-closes-time").value).toBe("20:00")
+  expect(document.getElementById("vote-closes-problem")).toBeNull()
+  expect(api.saveAward).not.toHaveBeenCalled()
 })

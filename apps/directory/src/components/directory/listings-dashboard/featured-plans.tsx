@@ -32,6 +32,8 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
+import { BoxProblem } from "@/components/shared/box-problem"
+import { WrappedTitle } from "@/components/directory/wrapped-title"
 
 /**
  * What the site sells the top of its pages for, in General of the Listings
@@ -99,7 +101,7 @@ function priceText(plan: Pick<FeaturedPlan, "priceCents" | "currency" | "renewsM
 }
 
 /** The window open: a plan and how many of its spots are taken, or a new one. */
-export type FeaturedPlanWindow = { plan: FeaturedPlan; taken: number } | { plan: null }
+export type FeaturedPlanWindow = { plan: FeaturedPlan; taken: number; /** Bought, or being paid for, so it can't be deleted. */ sold: boolean } | { plan: null }
 
 /**
  * Every plan, those on sale first, each opening its window, then New plan. A
@@ -139,7 +141,7 @@ export function FeaturedPlansGroup({ version, onOpen }: { version: number; onOpe
             }
             // A long name is cut short, and the price always shows whole.
             className="[&>span:first-child]:min-w-0 [&>span:first-child]:shrink [&>span:first-child]:truncate [&>span:nth-child(2)]:flex-[1_0_auto]"
-            onClick={() => onOpen({ plan, taken })}
+            onClick={() => onOpen({ plan, taken, sold: read.data?.soldPlanIds.includes(plan.id) ?? false })}
           />
         )
       })}
@@ -202,7 +204,7 @@ function NeighbourhoodSelect({
 
 type PlanField = "name" | "price" | "currency" | "days" | "priority" | "spots"
 
-/** The window's values as numbers, and the first box that stops a save. */
+/** The window's values as numbers, and why each wrong box stops a save. */
 function readPlan(draft: PlanDraft) {
   const forListings = draft.kind === "listing"
   const forProperties = draft.kind === "property"
@@ -215,19 +217,17 @@ function readPlan(draft: PlanDraft) {
   const duration = Number(draft.days)
   const rank = Number(draft.priority)
   const places = Number(draft.spots)
-  const wrong: { field: PlanField; problem: string } | null = !draft.name.trim()
-    ? { field: "name", problem: "Give the plan a name first." }
-    : !/^\d+(?:\.\d{1,2})?$/.test(draft.price.trim()) || dollars <= 0 || dollars > 1_000_000
-      ? { field: "price", problem: "Fix the price first." }
-      : !/^[a-zA-Z]{3}$/.test(draft.currency.trim())
-        ? { field: "currency", problem: "Fix the currency first." }
-        : hasDays && (!Number.isInteger(duration) || duration < 1 || duration > 3650)
-          ? { field: "days", problem: "Fix the days first." }
-          : forListings && (!Number.isInteger(rank) || rank < -10_000 || rank > 10_000)
-            ? { field: "priority", problem: "Fix the priority first." }
-            : forOneCategory && (!Number.isInteger(places) || places < 1 || places > 100)
-              ? { field: "spots", problem: "Fix the spots first." }
-              : null
+  const whole = (value: number, from: number, to: number) => Number.isInteger(value) && value >= from && value <= to
+  const priceReads = /^\d+(?:\.\d{1,2})?$/.test(draft.price.trim()) && dollars > 0 && dollars <= 1_000_000
+  // In the window's own order, so the cursor goes to the first wrong one.
+  const wrong: Partial<Record<PlanField, string>> = {
+    ...(draft.name.trim() ? {} : { name: "Give the plan a name." }),
+    ...(forOneCategory && !whole(places, 1, 100) ? { spots: "Type a whole number from 1 to 100." } : {}),
+    ...(forListings && !whole(rank, -10_000, 10_000) ? { priority: "Type a whole number from -10,000 to 10,000." } : {}),
+    ...(priceReads ? {} : { price: "Type a price above 0, up to 1,000,000, with at most two decimals." }),
+    ...(/^[a-zA-Z]{3}$/.test(draft.currency.trim()) ? {} : { currency: "Type three letters, such as CAD." }),
+    ...(hasDays && !whole(duration, 1, 3650) ? { days: "Type a whole number from 1 to 3650." } : {}),
+  }
   return { wrong, forListings, forProperties, charged, forOneCategory, hasDays, dollars, duration, rank, places }
 }
 
@@ -261,14 +261,24 @@ export function FeaturedPlanDialog({
   const treeRows = React.useMemo(() => categoryTreeOrder(categories), [categories])
   const update = (patch: Partial<PlanDraft>) => setDraft((current) => ({ ...current, ...patch }))
   const read = readPlan(draft)
-  const invalid = (field: PlanField) => (attempted && read.wrong?.field === field) || undefined
+  const wrong = attempted ? read.wrong : {}
+  /** The props that mark a box and point at the reason under it. */
+  const mark = (field: PlanField) => ({
+    "aria-invalid": Boolean(wrong[field]),
+    "aria-describedby": wrong[field] ? `featured-plan-${field}-problem` : undefined,
+  })
   // A copy holds words nobody has saved yet, so closing it asks too.
   const dirty = copying || JSON.stringify(draft) !== JSON.stringify(openedWith)
 
-  const save = () =>
+  const save = () => {
+    setAttempted(true)
+    // The reason is under the box, so the cursor goes there rather than a toast.
+    const first = Object.keys(read.wrong)[0]
+    if (first) {
+      document.getElementById(`featured-plan-${first}`)?.focus()
+      return
+    }
     void run(async () => {
-      setAttempted(true)
-      if (read.wrong) throw new Error(read.wrong.problem)
       await saveFeaturedPlanAction({
         id: plan?.id,
         kind: draft.kind,
@@ -285,8 +295,10 @@ export function FeaturedPlanDialog({
       })
       onSaved()
     })
+  }
 
   const taken = shown?.plan ? shown.taken : 0
+  const sold = Boolean(shown?.plan && shown.sold)
 
   return (
     <FormDialog open={shown !== null} dirty={dirty} busy={busy} onClose={onClose}>
@@ -333,9 +345,10 @@ export function FeaturedPlanDialog({
                       ref={nameInput}
                       maxLength={120}
                       value={draft.name}
-                      aria-invalid={invalid("name")}
+                      {...mark("name")}
                       onChange={(event) => update({ name: event.target.value })}
                     />
+                    <BoxProblem id="featured-plan-name" words={wrong.name} />
                   </div>
                   <div className="grid gap-2">
                     <div className="flex items-center justify-between gap-2">
@@ -462,21 +475,25 @@ export function FeaturedPlanDialog({
                         id="featured-plan-spots"
                         inputMode="numeric"
                         value={draft.spots}
-                        aria-invalid={invalid("spots")}
+                        {...mark("spots")}
                         onChange={(event) => update({ spots: event.target.value })}
                       />
+                      <BoxProblem id="featured-plan-spots" words={wrong.spots} />
                     </div>
                   ) : null}
                   {read.forListings ? (
                     <div className="grid gap-2">
-                      <FieldLabel htmlFor="featured-plan-priority">Priority</FieldLabel>
+                      <FieldLabel htmlFor="featured-plan-priority" hint="The higher number shows first.">
+                        Priority
+                      </FieldLabel>
                       <Input
                         id="featured-plan-priority"
                         inputMode="numeric"
                         value={draft.priority}
-                        aria-invalid={invalid("priority")}
+                        {...mark("priority")}
                         onChange={(event) => update({ priority: event.target.value })}
                       />
+                      <BoxProblem id="featured-plan-priority" words={wrong.priority} />
                     </div>
                   ) : null}
                 </CardContent>
@@ -517,9 +534,10 @@ export function FeaturedPlanDialog({
                       inputMode="decimal"
                       placeholder="49"
                       value={draft.price}
-                      aria-invalid={invalid("price")}
+                      {...mark("price")}
                       onChange={(event) => update({ price: event.target.value })}
                     />
+                    <BoxProblem id="featured-plan-price" words={wrong.price} />
                   </div>
                   <div className="grid gap-2">
                     <FieldLabel htmlFor="featured-plan-currency">Currency</FieldLabel>
@@ -527,9 +545,10 @@ export function FeaturedPlanDialog({
                       id="featured-plan-currency"
                       maxLength={3}
                       value={draft.currency}
-                      aria-invalid={invalid("currency")}
+                      {...mark("currency")}
                       onChange={(event) => update({ currency: event.target.value })}
                     />
+                    <BoxProblem id="featured-plan-currency" words={wrong.currency} />
                   </div>
                   {read.hasDays ? (
                     <div className="grid gap-2">
@@ -538,9 +557,10 @@ export function FeaturedPlanDialog({
                         id="featured-plan-days"
                         inputMode="numeric"
                         value={draft.days}
-                        aria-invalid={invalid("days")}
+                        {...mark("days")}
                         onChange={(event) => update({ days: event.target.value })}
                       />
+                      <BoxProblem id="featured-plan-days" words={wrong.days} />
                     </div>
                   ) : null}
                 </CardContent>
@@ -548,16 +568,20 @@ export function FeaturedPlanDialog({
             </DialogBody>
             <DialogFooter>
               {plan ? (
-                <div className="mr-auto flex gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="text-destructive hover:text-destructive"
-                    disabled={busy}
-                    onClick={() => setDeleting(true)}
-                  >
-                    Delete
-                  </Button>
+                <div className="mr-auto flex flex-wrap items-center gap-2">
+                  {sold ? (
+                    <p className="text-sm text-muted-foreground">Somebody has bought it or started to, so take it off sale instead of deleting it.</p>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive"
+                      disabled={busy}
+                      onClick={() => setDeleting(true)}
+                    >
+                      Delete
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="ghost"
@@ -586,8 +610,8 @@ export function FeaturedPlanDialog({
             <ConfirmDialog
               open={deleting}
               onOpenChange={setDeleting}
-              title="Delete this featured plan?"
-              description="A plan with purchases cannot be deleted. Take it off sale instead."
+              title={<WrappedTitle>Delete {plan.name}?</WrappedTitle>}
+              description="Nobody has bought it. It goes for good."
               confirmLabel="Delete plan"
               destructive
               loading={busy}

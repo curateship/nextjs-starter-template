@@ -94,3 +94,16 @@ describe("files picked together", () => {
     expect(keep(many.map((file) => ({ ...file, type: "text/plain" }))).leftOut).toMatch(/3 more could not be added either\.$/)
   })
 })
+
+describe("rental answers behind a wrong pick (task polish/38, Part 34)", () => {
+  const typed = { lease: "soon", freeFrom: "2099-01-01", pets: true, furnished: false, applicationsOn: true }
+
+  it("stay on the form, never stop a sale, and never go with one", () => {
+    const sale = filled({ deal: "sale", ...typed })
+    expect(agent(sale)).toEqual({})
+    expect(owner(sale)).toEqual({})
+    expect(readPosterDraft(sale, false).details).toMatchObject({ deal: "sale", leaseMonths: null, freeFrom: null, pets: null, furnished: null, applicationsOn: false })
+    // Back on For rent, the bad lease is asked about again.
+    expect(firstAgentBox(agent({ ...sale, deal: "rent" }))).toBe("lease")
+  })
+})

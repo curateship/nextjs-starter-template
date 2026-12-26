@@ -1,16 +1,18 @@
 import * as React from "react"
 import {
   BookmarkIcon,
-  CopyIcon,
   ExternalLinkIcon,
   HouseIcon,
+  Loader2Icon,
   SettingsIcon,
   Trash2Icon,
 } from "lucide-react"
 
 import { BrowseDirectoryButton } from "@/components/directory/browse-directory-button"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
+import { CopyCodeButton } from "@/components/promotions/public/copy-code-button"
 import { RealEstateMailCard } from "@/components/real-estate/real-estate-mail-card"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { CharacterCount } from "@/components/shared/character-count"
 import { Button } from "@/components/ui/button"
 import {
@@ -46,9 +48,9 @@ import { removePropertyFromSaved, type SiteRealEstateMail } from "@/lib/api/real
 import { quoteOneLine } from "@/lib/format/quote-text"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLastValue } from "@/lib/hooks/use-last-value"
+import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
-import { showErrorToast } from "@/lib/toast/error-toast"
 
 /** One site's part of the page: its lists, and its real estate emails. */
 type SiteSection = {
@@ -145,19 +147,11 @@ export function SavedListings({
                     <ExternalLinkIcon /> View profile
                   </a>
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    void navigator.clipboard
-                      .writeText(siteCollections[0]!.profileUrl)
-                      .catch(() =>
-                        showErrorToast("The profile link could not be copied.")
-                      )
-                  }}
-                >
-                  <CopyIcon /> Copy link
-                </Button>
+                <CopyCodeButton
+                  code={siteCollections[0]!.profileUrl}
+                  words="Copy link"
+                  failed="The profile link could not be copied."
+                />
               </div>
             ) : null}
           </div>
@@ -461,8 +455,9 @@ function SavedListNameDialog({
   onSave: (name: string) => Promise<void>
 }) {
   const [name, setName] = React.useState(collection?.name ?? "")
-  const [attempted, setAttempted] = React.useState(false)
-  const valid = Boolean(name.trim())
+  const needed = useNeededBoxes({
+    "saved-list-name": name.trim() ? undefined : "Give it a name.",
+  })
 
   return (
     <FormDialog
@@ -495,9 +490,10 @@ function SavedListNameDialog({
                     value={name}
                     maxLength={80}
                     disabled={busy}
-                    aria-invalid={attempted && !valid}
+                    {...needed.mark("saved-list-name")}
                     onChange={(event) => setName(event.target.value)}
                   />
+                  <BoxProblem id="saved-list-name" words={needed.words("saved-list-name")} />
                 </div>
               </CardContent>
             </Card>
@@ -515,14 +511,10 @@ function SavedListNameDialog({
               type="button"
               disabled={busy}
               onClick={() => {
-                setAttempted(true)
-                if (!valid) {
-                  showErrorToast("Give the saved list a name.")
-                  return
-                }
-                void onSave(name.trim())
+                if (!needed.refused()) void onSave(name.trim())
               }}
             >
+              {busy ? <Loader2Icon className="animate-spin" /> : null}
               Save changes
             </Button>
           </DialogFooter>

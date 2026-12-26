@@ -17,7 +17,7 @@ import { PanelReopenButton } from "@/components/shared/three-panels"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell } from "@/components/ui/table"
-import { changeEvents, copyEvent, getEventErrorMessage, removeEvents, type EventSummary } from "@/lib/api/events/events"
+import { changeEvents, copyEvent, getEventErrorMessage, loadEventDeleteImpact, removeEvents, type EventSummary } from "@/lib/api/events/events"
 import { EVENT_TAB_LABELS, EVENT_TABS, type EventTab } from "@/lib/events/events-dashboard-search"
 import { describeRepeat } from "@/lib/events/event-repeat"
 import {
@@ -28,11 +28,13 @@ import {
   type EventSortColumn,
 } from "@/lib/events/event-sort"
 import { formatWallClock } from "@/lib/events/event-time"
+import { peopleNotTold } from "@/lib/events/people-on-the-list"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useBulkChange } from "@/lib/hooks/use-bulk-change"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
 import { SCHEDULE_STATUS_LABELS } from "@/lib/events/schedule-status"
 
@@ -68,7 +70,9 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
-  const [confirm, setConfirm] = React.useState<{ ids: string[]; title: string | null; dates: number } | null>(null)
+  const [confirm, setConfirm] = React.useState<{ ids: string[]; title: string | null; dates: number; people: People } | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastConfirm = useLastValue(confirm)
   const [run, busy] = useAsyncAction(getEventErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
   /** Bumped when a bulk change reaches the open event, so its record is read again. */
@@ -121,11 +125,15 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
     })
 
   const askToDelete = (list: string[], title: string | null) =>
-    setConfirm({
-      ids: list,
-      title,
-      dates: rows.filter((event) => list.includes(event.id)).reduce((sum, event) => sum + event.seriesDates.total, 0),
-    })
+    void run(async () =>
+      setConfirm({
+        ids: list,
+        title,
+        dates: rows.filter((event) => list.includes(event.id)).reduce((sum, event) => sum + event.seriesDates.total, 0),
+        // Read as the question opens, so the list never counts sign-ups for every row.
+        people: await loadEventDeleteImpact(list),
+      })
+    )
 
   const toggleMassSelect = (tickId?: string) => {
     if (massSelect) {
@@ -360,9 +368,9 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
           onOpenChange={(open) => {
             if (!open) setConfirm(null)
           }}
-          title={confirm && confirm.ids.length === 1 ? "Delete this event?" : `Delete ${confirm?.ids.length ?? 0} events?`}
-          description={confirm ? deleteWarning(confirm) : null}
-          confirmLabel={confirm && confirm.ids.length > 1 ? `Delete ${confirm.ids.length} events` : "Delete event"}
+          title={lastConfirm && lastConfirm.ids.length === 1 ? "Delete this event?" : `Delete ${lastConfirm?.ids.length ?? 0} events?`}
+          description={lastConfirm ? deleteWarning(lastConfirm) : null}
+          confirmLabel={lastConfirm && lastConfirm.ids.length > 1 ? `Delete ${lastConfirm.ids.length} events` : "Delete event"}
           destructive
           loading={busy}
           onConfirm={() =>
@@ -418,8 +426,14 @@ function EventThumbnail({ url }: { url: string }) {
   )
 }
 
-/** What the delete window says goes, dates of repeating events included. */
-function deleteWarning(confirm: { ids: string[]; title: string | null; dates: number }): string {
+type People = Awaited<ReturnType<typeof loadEventDeleteImpact>>
+
+/** What the delete window says goes, dates of repeating events included, and who loses their place. */
+function deleteWarning(confirm: { ids: string[]; title: string | null; dates: number; people: People }): string {
+  return [deleteWords(confirm), peopleNotTold(confirm.people)].filter(Boolean).join(" ")
+}
+
+function deleteWords(confirm: { ids: string[]; title: string | null; dates: number }): string {
   const keeps = "The listings and categories they point at stay."
   const datesText = (count: number) => `${count} later ${count === 1 ? "date" : "dates"}`
   if (confirm.ids.length > 1) {

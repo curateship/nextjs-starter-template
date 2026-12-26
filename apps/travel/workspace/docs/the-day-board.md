@@ -246,6 +246,16 @@ second line when they don't fit.
   on List; a week already in view on Calendar stays put. A jump belongs to the
   tab it was made on, so going to another tab and back opens where that tab
   normally opens.
+  Jump to a day, and Move to day in "N selected", open with today in the middle
+  of the list while the trip is on, and at the top otherwise.
+- **The Board goes to an activity just added,** once it opens in the right
+  panel: from New activity (with a Maps link or without), Paste a booking and
+  Saved places. One added to Ideas brings the Ideas column back if it was
+  hidden. The Board stays where it is when that column is already in view, and
+  when the activity came from the column's own "+" with its day unchanged. A
+  phone switches to the day. On another tab nothing moves, and the Board opens
+  on that activity when it is next picked. The code is `showLanded` in
+  `schedule-panel.tsx`.
 - **Hide Ideas** with the bulb before Filter in the header.
   It's lit while Ideas shows and unlit while it's hidden; press it again to
   bring Ideas back (Tyler, 3 Nov 2026: "the eye icon should be an idea kind
@@ -307,7 +317,7 @@ second line when they don't fit.
   that activity's day, then on today, then at the top. A day folded on the List
   stays folded. An open idea takes the List to Ideas; the Calendar has no Ideas,
   so it opens on today. A week already in view on the Calendar doesn't move.
-  One function answers for all three, `landingColumn` in
+  One function answers for these and the Day tab, `landingColumn` in
   `src/lib/travel/landing.ts`, from what the trip page remembers (`landOn`).
 - **Opening on a day.** Open day plan on the Trips dashboard, on a day with
   nothing on it, opens the board on that day, and the Day tab too. The day comes
@@ -318,9 +328,10 @@ second line when they don't fit.
   day, Move to day in Mass select and in a card's right-click, an activity's
   Day line, the List tab's headings, the Day and Map tabs' day pickers, Copy
   day to, and Day in New activity, Paste a booking and Places' Add to a trip.
-  The Bin, Rate the trip
-  and a note's card picker say where an activity is, not which day to pick, so
-  they leave it out. One function writes the row, `dayLabel` in
+  The day's name on a phone's Board, the Photos headings, a note's card picker,
+  Rate the trip and Draft a plan say it too (Tyler, 26 Dec 2026, picking "Today
+  named everywhere"). Only the Bin leaves it out, since its line says where a
+  deleted activity was. One function writes the row, `dayLabel` in
   `new-activity.tsx`.
 
 ## Search, Filter and Views
@@ -382,7 +393,9 @@ second line when they don't fit.
     do. A press on the row opens it on the right.
   - **Type changes from its cell:** a press opens your types, and a pick saves.
   - **Sorting:** Activity, Type and Cost sort within each day. Time is the
-    day's own order, the board's, and pressing it again turns it round.
+    day's own order, the board's, and pressing it again turns it round. The
+    sort is in the address, so it stays through another tab and a reload. It is
+    not a filter: Clear and saved views leave it alone.
   - **Mass select** works here as on the Board, from the Select button or first in a
     row's right-click, which is the card's menu. It shows tick boxes, a tick
     box over the column to tick every row in view, and drag handles. A row
@@ -400,6 +413,10 @@ second line when they don't fit.
   time. A trip with no start date says so, with a date picker that saves one.
   The weekday names stay at the top while the weeks scroll under them, and the
   first square of each week names its month, such as "19 Jan".
+  Pointing at a day of the trip shows a "+" at the right of its number, which
+  opens New activity set to that day. It shows on keyboard focus too, and always
+  where there is no mouse. Days outside the trip have none, and with no signal
+  no day has.
   A card drags onto another day of the trip (Tyler, 4 Nov 2026: "Keep time
   and part"), keeping its start time and part of the day, through
   the board's own move. A drag starts after 8px, so a click still opens the
@@ -412,10 +429,13 @@ second line when they don't fit.
   it beside the day picker, for the days showing, and Photos at the top, for
   photos.
 - **Day** (Travel features 6, part 9): one day with its hours down the side.
-  - The day is picked from a list or with the arrows either side of it. It
-    starts on today during the trip, otherwise on Day 1, and stays picked while
-    you look at another tab. It opens scrolled to the day's first timed card, or
-    to the morning.
+  - The day is picked from a list or with the arrows either side of it, and
+    stays picked while you look at another tab. An activity clicked open after
+    that takes its place: the tab opens on that activity's day. With neither, it
+    opens on today during the trip, otherwise on Day 1, and so it does after an
+    idea is clicked. While the tab shows, only its own list and arrows change the
+    day, so deleting or moving the open activity never does. It opens scrolled to
+    the day's first timed card, or to the morning.
   - A card with a start time is a block as tall as its length, or an hour when
     it has none. Cards that overlap sit side by side. One that runs past
     midnight stops at the bottom of the day.
@@ -456,6 +476,9 @@ second line when they don't fit.
   trip's description or a trip note opens it in the left panel. It follows
   the search and Filter, like the other tabs. Unsplash photos load small; an
   uploaded photo loads as it is. A trip with no photos says how to add one.
+  Every photo of the open activity has an outline, a small gap away from the
+  picture so it shows on a dark one and a light one. Pictures in the trip's
+  notes never have it.
   On a screen under 1280px wide, or with the left panel folded away, the left
   panel comes forward with the note, here and from the Trips dashboard. It does
   so once for each note asked for, so it can be folded away again.
@@ -507,7 +530,10 @@ Deleted cards and deleted trip notes (Travel features 4, part 6; see
 [The trip's left panel](the-trip-panel.md)) stay in the trip's bin for 30
 days, newest first, then go for good when the bin is next opened. Put back
 returns a card to the end of its old day, or to Ideas when that day no longer
-exists, and a note to the notes list. With two rows or more, "Put all back"
+exists, and a note to the notes list. An activity put back opens in the right
+panel and the Board goes to the column it went to, bringing Ideas back if it was
+hidden. A note put back opens in the left panel. The window stays open. With two
+rows or more, "Put all back"
 at the left of the window's foot returns every activity and note in one go,
 by the same rules, and opens none of them. It is all of them or none: past
 the trip's 500 activities or 200 notes nothing moves and the window says why
@@ -523,7 +549,7 @@ in the ⋮ holds both.
 
 Under 640px wide the board shows one day at a time, with arrows either side of
 the day's name and a sideways swipe of 60px or more to move a day. The name
-carries its date, "Day 3 · Tue 19 Jan". Opening a card switches to the Activity pill.
+carries its date, "Day 3 · Tue 19 Jan", and "· Today" on today. Opening a card switches to the Activity pill.
 Moving a card to another day is press and hold, then Move to day.
 Press and hold opens the same menu a right-click does on a card, on every tab
 that has one, on a row of the List and on a trip note (`use-long-press.ts`), because an iPhone sends no

@@ -37,7 +37,7 @@ import { TripPhotosView } from "@/components/travel/trip-photos-view"
 import { SuggestIdeasDialog } from "@/components/travel/suggest-ideas-dialog"
 import { DayBoard } from "@/components/travel/day-board"
 import { useBoardLayout } from "@/components/travel/use-board-layout"
-import { dayLabel, useNewActivity } from "@/components/travel/new-activity"
+import { dayLabel, FROM_HEADER, useNewActivity } from "@/components/travel/new-activity"
 import { TripCalendarView } from "@/components/travel/trip-calendar-view"
 import { useTrip, type ShowCosts } from "@/components/travel/trip-context"
 import { wantsDraftOnArrival } from "@/components/travel/draft-on-arrival"
@@ -54,6 +54,7 @@ import { PanelReopenButton } from "@/components/shared/three-panels"
 import { SavedViewsControls, SaveViewDialog, type SavedViewsScreen } from "@/components/shared/saved-views"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useRememberedChoice } from "@/lib/remembered-choice"
@@ -77,15 +78,20 @@ import {
   tripViewScreen,
 } from "@/lib/travel/trip-views"
 import { todaysDay } from "@/lib/travel/dates"
-import type { DayJump } from "@/lib/travel/landing"
+import { dayOfColumn } from "@/lib/travel/board"
+import { landingColumn, type DayJump, type LandOn } from "@/lib/travel/landing"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { calendarSlot } from "@/lib/travel/phone-calendar"
+import { tickedRowRef } from "@/lib/travel/ticked-row"
 import { usePhone } from "@/lib/travel/use-phone"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
 const ANY = "any"
 const ON_OFF = ["on", "off"] as const
+
+/** The row of a list of days that is today: the list opens with it in the middle (Travel polish 7, part 6). */
+const showToday = tickedRowRef('[data-slot="scroll-area-viewport"]')
 
 /**
  * The trip's middle panel: the schedule as Board, List, Calendar, Day, Map or Photos, Board
@@ -108,8 +114,8 @@ export function SchedulePanel({
 }) {
   const { page, refresh, openActivity, landOn, readOnly, weather } = useTrip()
   const { trip } = page
-  const newActivity = useNewActivity()
   const layout = useBoardLayout(trip.id, trip.days)
+  const newActivity = useNewActivity(showLanded)
   // A trip just made with "Fill it with a first plan" opens on its drafted plan (Travel features part 7).
   const [windowOpen, setWindowOpen] = React.useState<"bin" | "saved" | "paste" | "links" | "draft" | "gaps" | "ideas" | "calendar" | null>(
     () => (wantsDraftOnArrival(trip.id) ? "draft" : null)
@@ -121,6 +127,10 @@ export function SchedulePanel({
   // The tab is in the address; with none there, the one this browser used last.
   const [rememberedView, rememberView] = useRememberedChoice<TripView>(TRIP_VIEW_KEY, "board", TRIP_VIEWS)
   const view: TripView = search.view ?? rememberedView
+  const viewNow = React.useRef(view)
+  React.useEffect(() => {
+    viewNow.current = view
+  }, [view])
   const [compact, setCompact] = useRememberedChoice(COMPACT_CARDS_KEY, "off", ON_OFF)
   const [selecting, setSelecting] = React.useState(false)
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set())
@@ -130,14 +140,21 @@ export function SchedulePanel({
   const [mapPick, setMapPick] = React.useState<{ tripId: string; day: MapPick }>({ tripId: trip.id, day: null })
   const mapGone = mapPick.tripId !== trip.id || (typeof mapPick.day === "number" && mapPick.day > trip.days)
   const mapDay = mapGone ? null : mapPick.day
-  // The Day tab's day, held the same way. It starts on the day of Open day plan, else on today during the trip,
-  // otherwise on Day 1.
-  const [dayPick, setDayPick] = React.useState<{ tripId: string; day: number } | null>(() =>
-    landOn && "day" in landOn ? { tripId: trip.id, day: landOn.day } : null
-  )
   // The trip's day that is today, which every list of days marks (Travel polish 4, part 5).
   const today = todaysDay(trip)
-  const pickedDay = dayPick?.tripId === trip.id && dayPick.day <= trip.days ? dayPick.day : (today ?? 1)
+  // The day picked on the Day tab last, and what had been clicked open by then: whichever came later wins.
+  const [dayPick, setDayPick] = React.useState<{ tripId: string; day: number; landOn: LandOn | undefined } | null>(null)
+  // The Day tab's day, worked out as the tab opens and held while it shows, so only its own picker and arrows change
+  // it, never Delete opening the next card (Travel polish 7, part 5). With no pick later than it, the tab opens on the
+  // day of what was clicked open or of Open day plan (`landing.ts`), otherwise on today, or Day 1.
+  const [dayShown, setDayShown] = React.useState<{ tripId: string; day: number } | null>(null)
+  if (view !== "day" && dayShown) setDayShown(null)
+  if (view === "day" && dayShown?.tripId !== trip.id) {
+    const landing = landingColumn(landOn, page.activities, trip.days, today)
+    const kept = dayPick?.tripId === trip.id && dayPick.landOn === landOn
+    setDayShown({ tripId: trip.id, day: kept ? dayPick.day : (landing && dayOfColumn(landing)) || (today ?? 1) })
+  }
+  const pickedDay = dayShown && dayShown.day <= trip.days ? dayShown.day : (today ?? 1)
   // "+ Add" opens New activity on what the Day or Map tab shows, otherwise on today (Travel polish 6, part 2).
   const addDay =
     view === "day" ? pickedDay : view === "map" && mapDay !== null ? (mapDay === "ideas" ? null : mapDay) : (today ?? 1)
@@ -196,6 +213,17 @@ export function SchedulePanel({
   async function showInIdeas() {
     layout.setIdeasHidden(false)
     await refresh()
+  }
+
+  /**
+   * Shows where one activity went, just made or put back (Travel polish 7, parts 1 and 2). Ideas comes back if it
+   * was hidden, and the Board moves to the column unless it is already in view. Only the Board moves: another tab
+   * stays where it is, and the Board opens on that activity when it is next picked. The tab is the one showing when
+   * the save lands, since reading a Maps link takes seconds.
+   */
+  function showLanded(day: number | null, ownColumn = false) {
+    if (day === null) layout.setIdeasHidden(false)
+    if (!ownColumn && viewNow.current === "board") layout.jumpTo(day, { onlyIfCut: true })
   }
 
   function toggleSelected(id: string) {
@@ -315,7 +343,8 @@ export function SchedulePanel({
                 move: {
                   title: "Move to day",
                   content: (menu) => (
-                    <>
+                    // A scroll box of its own, which opens on today; the menu around it doesn't scroll.
+                    <ScrollArea viewportClassName="max-h-[min(20rem,50vh)]">
                       {[null, ...Array.from({ length: trip.days }, (_, index) => index + 1)].map((day) => (
                         <SelectedMenuRow
                           key={day ?? "ideas"}
@@ -326,10 +355,12 @@ export function SchedulePanel({
                               .then((ok) => (ok ? setSelected(new Set()) : undefined))
                           }}
                         >
-                          {day === null ? "Ideas" : dayLabel(day, trip.startDate, today)}
+                          <span ref={day !== null && day === today ? showToday : undefined}>
+                            {day === null ? "Ideas" : dayLabel(day, trip.startDate, today)}
+                          </span>
                         </SelectedMenuRow>
                       ))}
-                    </>
+                    </ScrollArea>
                   ),
                 },
               }}
@@ -533,6 +564,11 @@ export function SchedulePanel({
         <TripListView
           activities={shown}
           jump={dayJump}
+          sort={search.order ?? "order"}
+          direction={search.direction ?? "asc"}
+          onSort={(order, direction) =>
+            onSearch({ order: order === "order" ? undefined : order, direction: direction === "asc" ? undefined : direction })
+          }
           newActivity={newActivity}
           actions={actions}
           selecting={selecting && !readOnly}
@@ -552,9 +588,17 @@ export function SchedulePanel({
           onMassSelect={readOnly ? undefined : toggleMassSelect}
         />
       ) : view === "calendar" ? (
-        <TripCalendarView activities={shown} jump={dayJump} />
+        <TripCalendarView activities={shown} jump={dayJump} newActivity={newActivity} />
       ) : view === "day" ? (
-        <TripDayView activities={shown} day={pickedDay} onDay={(day) => setDayPick({ tripId: trip.id, day })} actions={actions} />
+        <TripDayView
+          activities={shown}
+          day={pickedDay}
+          onDay={(day) => {
+            setDayPick({ tripId: trip.id, day, landOn })
+            setDayShown({ tripId: trip.id, day })
+          }}
+          actions={actions}
+        />
       ) : view === "map" ? (
         <TripMapView activities={shown} day={mapDay} onDay={(day) => setMapPick({ tripId: trip.id, day })} />
       ) : view === "photos" ? (
@@ -603,13 +647,17 @@ export function SchedulePanel({
         </div>
       )}
       <SaveViewDialog open={savingView} here={everyTrip} filters={viewFilters} onClose={() => setSavingView(false)} />
-      <BinDialog open={windowOpen === "bin"} onClose={() => setWindowOpen(null)} />
+      <BinDialog open={windowOpen === "bin"} onClose={() => setWindowOpen(null)} onPutBack={showLanded} />
       <SavedPlacesDialog
         open={windowOpen === "saved"}
         tripId={trip.id}
         onClose={() => setWindowOpen(null)}
+        // A saved place is always copied into Ideas.
         onAdded={(id) => {
-          void refresh().then(() => openActivity(id))
+          void refresh().then(() => {
+            void openActivity(id)
+            showLanded(null)
+          })
         }}
       />
       <PasteBookingDialog
@@ -621,9 +669,12 @@ export function SchedulePanel({
         today={today}
         types={page.types}
         currency={trip.currency}
-        onCreated={(id) => {
+        onCreated={(id, day) => {
           setWindowOpen(null)
-          void refresh().then(() => openActivity(id))
+          void refresh().then(() => {
+            void openActivity(id)
+            showLanded(day)
+          })
         }}
       />
       <PasteLinksDialog
@@ -644,6 +695,7 @@ export function SchedulePanel({
         open={windowOpen === "draft"}
         tripId={trip.id}
         startDate={trip.startDate}
+        today={today}
         types={page.types}
         onClose={() => setWindowOpen(null)}
         onMade={refresh}
@@ -652,6 +704,7 @@ export function SchedulePanel({
         open={windowOpen === "gaps"}
         tripId={trip.id}
         startDate={trip.startDate}
+        today={today}
         types={page.types}
         gaps
         onClose={() => setWindowOpen(null)}
@@ -661,6 +714,7 @@ export function SchedulePanel({
         open={filling.open}
         tripId={trip.id}
         startDate={trip.startDate}
+        today={today}
         types={page.types}
         day={filling.day}
         onClose={() => setFilling((was) => ({ ...was, open: false }))}
@@ -835,7 +889,7 @@ function AddMenu({
           onClick={() => {
             handingOff.current = true
             setOpen(false)
-            newActivity.open("header", startDay)
+            newActivity.open(FROM_HEADER, startDay)
           }}
         >
           New activity
@@ -906,7 +960,7 @@ function AddMenu({
       </FoldingMenu>
       {/* The New activity dropdown hangs from "+ Add" too. Its own trigger is this see-through cover, which
           lets clicks through to "+ Add" underneath. */}
-      {newActivity("header", startDay, <span aria-hidden tabIndex={-1} className="pointer-events-none absolute inset-0" />)}
+      {newActivity(FROM_HEADER, startDay, <span aria-hidden tabIndex={-1} className="pointer-events-none absolute inset-0" />)}
     </div>
   )
 }
@@ -916,7 +970,8 @@ function AddMenu({
  * only"): every day as "Day 3 · Wed 12 Mar", or "Day 3" on a trip with no
  * dates. Picking one scrolls the board to it and opens it if it was folded; on
  * a phone it switches to that day. List and Calendar have it too, each moving
- * its own box (Travel polish 6, part 31).
+ * its own box (Travel polish 6, part 31). While the trip is on, the list opens
+ * with today in its middle (Travel polish 7, part 6).
  */
 function JumpToDay({
   days,
@@ -955,7 +1010,7 @@ function JumpToDay({
               onJump(day)
             }}
           >
-            {dayLabel(day, startDate, today)}
+            <span ref={day === today ? showToday : undefined}>{dayLabel(day, startDate, today)}</span>
           </MenuAction>
         ))}
       </FoldingMenu>

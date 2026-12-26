@@ -1285,7 +1285,7 @@ export const oldAddresses = pgTable(
     ),
     check(
       "old_addresses_kind_check",
-      sql`${table.kind} IN ('listing', 'event', 'post', 'promotion', 'guide', 'job', 'property')`
+      sql`${table.kind} IN ('listing', 'event', 'post', 'promotion', 'guide', 'job', 'property', 'category')`
     ),
     check(
       "old_addresses_not_itself_check",

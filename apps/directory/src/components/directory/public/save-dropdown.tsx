@@ -21,6 +21,7 @@ import {
 import { setSavedMark, useSavedMark } from "@/lib/directory/saved-marks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
+import { BoxProblem } from "@/components/shared/box-problem"
 
 function isAuthenticationError(error: unknown) {
   return error instanceof Error && error.message.includes("AUTH_REQUIRED")
@@ -112,6 +113,8 @@ export function SaveMenu({
   const [name, setName] = React.useState("")
   const [creating, setCreating] = React.useState(false)
   const [createAttempted, setCreateAttempted] = React.useState(false)
+  const nameId = React.useId()
+  const nameProblem = createAttempted && !name.trim() ? "Give it a name." : undefined
 
   function setState(next: SaveMenuState) {
     setLoaded(next)
@@ -136,6 +139,8 @@ export function SaveMenu({
 
   function changeOpen(next: boolean) {
     setOpen(next)
+    // Each opening starts with nothing marked.
+    setCreateAttempted(false)
     if (next && !collections && !loading && !loadError) load()
   }
 
@@ -157,7 +162,8 @@ export function SaveMenu({
   async function create() {
     setCreateAttempted(true)
     if (!name.trim()) {
-      showErrorToast("Give the saved list a name.")
+      // The reason is under the box, and the menu stays open.
+      document.getElementById(nameId)?.focus()
       return
     }
     setCreating(true)
@@ -276,7 +282,9 @@ export function SaveMenu({
           >
             <Input
               aria-label="New saved list name"
-              aria-invalid={createAttempted && !name.trim()}
+              id={nameId}
+              aria-invalid={Boolean(nameProblem)}
+              aria-describedby={nameProblem ? `${nameId}-problem` : undefined}
               placeholder="List name"
               maxLength={80}
               value={name}
@@ -294,7 +302,7 @@ export function SaveMenu({
               size="icon"
               variant="outline"
               disabled={creating || changingCollection}
-              aria-disabled={creating || changingCollection || !name.trim()}
+              aria-disabled={creating || changingCollection}
               aria-label="Create saved list"
               onClick={(event) => {
                 event.preventDefault()
@@ -309,6 +317,11 @@ export function SaveMenu({
               )}
             </Button>
           </div>
+          {nameProblem ? (
+            <div className="px-1.5 pb-1.5">
+              <BoxProblem id={nameId} words={nameProblem} />
+            </div>
+          ) : null}
         </DropdownMenuContent>
       ) : null}
     </DropdownMenu>

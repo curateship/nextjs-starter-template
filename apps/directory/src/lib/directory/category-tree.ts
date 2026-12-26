@@ -1,10 +1,9 @@
-import type { Category } from "@/lib/api/directory/categories"
-
 /**
  * The category tree flattened parent-first, with how deep each row sits. The
- * Categories screen, the listing form and the post form all draw it this way.
+ * Categories screen, the listing form, the post form and Add your listing all
+ * draw it this way.
  */
-export function categoryTreeOrder(
+export function categoryTreeOrder<Category extends { id: string; parentId: string | null }>(
   categories: Category[]
 ): { category: Category; depth: number }[] {
   const byParent = new Map<string | null, Category[]>()

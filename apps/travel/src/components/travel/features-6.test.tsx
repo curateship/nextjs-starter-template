@@ -305,7 +305,7 @@ describe("dragging rows on the List (part 6)", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
     draw(
       tripPage({ days: 2 }, { activities: rows }),
-      <TripListView jump={null}
+      <TripListView sort="order" direction="asc" onSort={() => {}} jump={null}
         activities={rows} newActivity={() => null} actions={{ moveTo, busy: false } as unknown as BoardActions} selecting
         selected={new Set(ticked)} onToggleSelected={() => {}} onSelectMany={() => {}}
       />

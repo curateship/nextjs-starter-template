@@ -71,7 +71,7 @@ export function CrmOverviewWidget({
         <div className="flex min-h-0 flex-1 flex-col p-3">
           {figures.mailPerDay.some((point) => point.mail > 0) ? (
             <DailyBarChart
-              className="h-60 w-full min-w-0 @3xl:h-full @3xl:min-h-32"
+              className="h-60 w-full min-w-0 @3xl:h-full @3xl:min-h-0"
               daily={figures.mailPerDay}
               config={mailConfig}
               bars={[{ key: "mail", value: (point) => point.mail }]}

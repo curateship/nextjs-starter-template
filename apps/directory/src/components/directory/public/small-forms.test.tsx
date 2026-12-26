@@ -310,3 +310,42 @@ describe("Cancel on a page of its own", () => {
     expect(went.to).not.toHaveBeenCalled()
   })
 })
+
+it("Add your listing goes to the first wrong box, with no pop-up", async () => {
+  const form = { siteName: "Alpha", categories: [] }
+  await draw(<ListingSubmissionForm form={form} />)
+  await click("Send it in")
+  expect(document.activeElement).toBe(box("submission-businessName"))
+  expect(problem("submission-businessName")).toBe("This one is needed.")
+  await type("submission-businessName", "Joe's Diner")
+  await type("submission-contactEmail", "joe@")
+  await click("Send it in")
+  expect(document.activeElement).toBe(box("submission-contactEmail"))
+  expect(problem("submission-contactEmail")).toBe("That does not look like an email address.")
+  expect(said.error).not.toHaveBeenCalled()
+  expect(doors.submitListing).not.toHaveBeenCalled()
+})
+
+it("Add your listing draws each category under its group, and a group can still be ticked", async () => {
+  const row = (id: string, parentId: string | null = null) => ({ id, name: id, parentId })
+  await draw(<ListingSubmissionForm form={{ siteName: "Alpha", categories: [row("Annex", "Area"), row("Bar", "Type"), row("Area"), row("Type")] }} />)
+  const rows = () => [...document.querySelectorAll("label")].filter((each) => each.querySelector("[role=checkbox]"))
+  expect(rows().map((each) => [each.textContent, each.style.paddingLeft])).toEqual([["Area", ""], ["Annex", "1.5rem"], ["Type", ""], ["Bar", "1.5rem"]])
+  await act(async () => rows()[2]!.querySelector<HTMLElement>("[role=checkbox]")!.click())
+  await type("submission-businessName", "Joe's Diner")
+  await type("submission-contactEmail", "joe@example.com")
+  doors.submitListing.mockResolvedValue({ sent: true })
+  await click("Send it in")
+  expect(doors.submitListing).toHaveBeenCalledWith(expect.objectContaining({ categoryIds: ["Type"] }))
+})
+
+it("Suggest an event goes to Day without opening its calendar", async () => {
+  await draw(<EventSubmissionForm form={eventForm as unknown as React.ComponentProps<typeof EventSubmissionForm>["form"]} />)
+  await type("suggest-title", "Open mic")
+  await click("Send suggestion")
+  expect(document.activeElement).toBe(box("suggest-startDate"))
+  expect(document.getElementById("suggest-startDate-problem")?.textContent).toBe("Pick the day it is on.")
+  expect(document.querySelector("[role=grid]")).toBeNull()
+  expect(said.error).not.toHaveBeenCalled()
+  expect(doors.submitEvent).not.toHaveBeenCalled()
+})

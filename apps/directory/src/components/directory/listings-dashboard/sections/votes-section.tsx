@@ -7,6 +7,7 @@ import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-f
 import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
+import { ADDRESS_WHY, AddressPartBox, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
 import {
   AutoSaveWords,
   ListPager,
@@ -21,6 +22,7 @@ import {
   type SectionProps,
 } from "@/components/directory/listings-dashboard/section-parts"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { CharacterCount } from "@/components/shared/character-count"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -55,6 +57,7 @@ import {
   awardPublishProblem,
   awardSortDirection,
   awardStage,
+  awardWhenProblem,
   isAwardClock,
   isAwardDay,
   MAX_AWARD_INTRO,
@@ -66,7 +69,6 @@ import {
   type AwardStatus,
 } from "@/lib/directory/awards"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
-import { slugFromTitle } from "@/lib/directory/slugs"
 import { formatEventClock, formatEventDay, formatEventShortDay, timeZoneLabel } from "@/lib/events/event-time"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
 import { formatDate } from "@/lib/format/format-time"
@@ -75,6 +77,7 @@ import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useLoad } from "@/lib/hooks/use-load"
+import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
 import { showErrorToast } from "@/lib/toast/error-toast"
@@ -121,6 +124,8 @@ export function VotesSection({ data, categories, search, frame, onChanged }: Sec
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [confirm, setConfirm] = React.useState<AwardRow[] | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastConfirm = useLastValue(confirm)
   const [run, busy] = useAsyncAction(getAwardErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -331,15 +336,15 @@ export function VotesSection({ data, categories, search, frame, onChanged }: Sec
         onOpenChange={(open) => {
           if (!open) setConfirm(null)
         }}
-        title={confirm && confirm.length > 1 ? `Delete ${confirm.length} awards?` : "Delete this award?"}
+        title={lastConfirm && lastConfirm.length > 1 ? `Delete ${lastConfirm.length} awards?` : "Delete this award?"}
         description={
-          confirm
-            ? confirm.length === 1
-              ? `${confirm[0]!.title} goes for good with its page, every vote cast in it, and the Winner and Finalist badges it gave. The listings stay.`
-              : `${confirm.length} awards go for good with their pages, every vote cast in them, and the Winner and Finalist badges they gave. The listings stay.`
+          lastConfirm
+            ? lastConfirm.length === 1
+              ? `${lastConfirm[0]!.title} goes for good with its page, every vote cast in it, and the Winner and Finalist badges it gave. The listings stay.`
+              : `${lastConfirm.length} awards go for good with their pages, every vote cast in them, and the Winner and Finalist badges they gave. The listings stay.`
             : null
         }
-        confirmLabel={confirm && confirm.length > 1 ? `Delete ${confirm.length} awards` : "Delete award"}
+        confirmLabel={lastConfirm && lastConfirm.length > 1 ? `Delete ${lastConfirm.length} awards` : "Delete award"}
         destructive
         loading={busy}
         onConfirm={() =>
@@ -364,22 +369,27 @@ function NewVoteDropdown({ onCreated }: { onCreated: (id: string) => Promise<voi
   const [open, setOpen] = React.useState(false)
   const [title, setTitle] = React.useState("")
   const [run, saving] = useAsyncAction(getAwardErrorMessage)
+  const needed = useNeededBoxes({ "new-vote-title": title.trim() ? undefined : "Give the award a title." })
   return (
     <NewRecordDropdown
       label="New award"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        needed.startAgain()
+        setOpen(next)
+      }}
       submitLabel="Create award"
       busy={saving}
-      onSubmit={() =>
+      onSubmit={() => {
+        if (needed.refused()) return
         void run(async () => {
-          if (!title.trim()) throw new Error("Give the award a title first.")
           const made = await saveNewAward({ title: title.trim() })
           setTitle("")
+          needed.startAgain()
           setOpen(false)
           await onCreated(made.id)
         })
-      }
+      }}
       trigger={
         <DashboardToolbarButton type="button" aria-label="New award">
           <PlusIcon className="size-4" />
@@ -400,8 +410,10 @@ function NewVoteDropdown({ onCreated }: { onCreated: (id: string) => Promise<voi
           value={title}
           maxLength={MAX_AWARD_TITLE}
           disabled={saving}
+          {...needed.mark("new-vote-title")}
           onChange={(event) => setTitle(event.target.value)}
         />
+        <BoxProblem id="new-vote-title" words={needed.words("new-vote-title")} />
       </div>
     </NewRecordDropdown>
   )
@@ -486,8 +498,6 @@ function VoteForm({
   const started = record.started
   const counted = award.resultsAt !== null
   const [title, setTitle] = React.useState(award.title)
-  const [slug, setSlug] = React.useState(award.slug)
-  const [savedSlug, setSavedSlug] = React.useState(award.slug)
   const [intro, setIntro] = React.useState(award.intro)
   const [status, setStatus] = React.useState<AwardStatus>(award.status)
   const [opensDate, setOpensDate] = React.useState(award.opensDate)
@@ -507,12 +517,16 @@ function VoteForm({
   const ballots = new Map(record.questions.map((question) => [question.id, question.ballot]))
   const names = React.useMemo(() => categoryNames(categories), [categories])
 
-  const daysReady = isAwardDay(opensDate) && isAwardClock(opensTime) && isAwardDay(closesDate) && isAwardClock(closesTime)
+  const daysProblem = awardWhenProblem({ opensDate, opensTime, closesDate, closesTime })
+  const opensReady = isAwardDay(opensDate) && isAwardClock(opensTime)
+  /** The last closing time that was a real one, which is when voting ends until another is saved. */
+  const closesAt = React.useRef({ date: award.closesDate, time: award.closesTime })
+  const closesWrong = Boolean(daysProblem) && opensReady
   const questionsReady = questions.every((question) => question.title.trim().length > 0)
-  const ready = title.trim().length > 0 && daysReady && questionsReady
-  const why = !title.trim() ? "Give it a title to save" : !daysReady ? "Pick both days and times to save" : "Give every question a title to save"
+  const ready = title.trim().length > 0 && !daysProblem && questionsReady
+  const why = !title.trim() ? "Give it a title to save" : daysProblem ? daysProblem : "Give every question a title to save"
   const auto = useAutoSave({
-    value: { title, slug: savedSlug, intro, status, opensDate, opensTime, closesDate, closesTime, endsVotingAt, questions },
+    value: { title, intro, status, opensDate, opensTime, closesDate, closesTime, endsVotingAt, questions },
     ready,
     message: getAwardErrorMessage,
     save: async (next) => {
@@ -523,6 +537,16 @@ function VoteForm({
       savedStanding.current = standing
       onMoved()
     },
+  })
+  const address = useAddressPart({
+    id: "vote-slug",
+    saved: award.slug,
+    save: async (slug) => {
+      const saved = await saveAward({ id: award.id, slug })
+      onSaved()
+      return saved.slug
+    },
+    message: getAwardErrorMessage,
   })
 
   const publish = () => {
@@ -536,7 +560,8 @@ function VoteForm({
     setStatus("published")
   }
   const votingIsOpen = () =>
-    status === "published" && awardStage({ opensDate, opensTime, closesDate, closesTime }, record.timeZone, new Date()) === "open"
+    status === "published" &&
+    awardStage({ opensDate, opensTime, closesDate: closesAt.current.date, closesTime: closesAt.current.time }, record.timeZone, new Date()) === "open"
   const unpublish = () => (votingIsOpen() ? setAsking("unpublish") : setStatus("draft"))
   /** Whether this closing time has already gone while voting is open, so saving it would end the vote. */
   const endsVoting = (next: { date: string; time: string }) =>
@@ -550,6 +575,9 @@ function VoteForm({
     if (endsVoting(next)) return true
     setClosesDate(next.date)
     setClosesTime(next.time)
+    // One that comes before voting opens is marked and never saved, so
+    // voting still ends when it did.
+    if (!awardWhenProblem({ opensDate, opensTime, closesDate: next.date, closesTime: next.time })) closesAt.current = next
     return false
   }
   const setQuestion = (id: string, patch: Partial<QuestionDraft>) =>
@@ -564,11 +592,11 @@ function VoteForm({
     <RecordFrame
       avatar={<AwardIcon aria-hidden />}
       title={title.trim() || "Untitled award"}
-      line={`${stageLine} · /awards/${savedSlug}`}
+      line={`${stageLine} · /awards/${address.address}`}
       hideLabel="Hide the award"
       actions={
         <>
-          <RecordPreviewLink word="award" path={`/awards/${savedSlug}`} published={status === "published"} />
+          <RecordPreviewLink word="award" path={`/awards/${address.address}`} published={status === "published"} />
           <RecordMenu
             label="Award menu"
             groups={
@@ -635,32 +663,16 @@ function VoteForm({
                 </div>
                 <Input id="vote-title" value={title} maxLength={MAX_AWARD_TITLE} aria-invalid={!title.trim()} onChange={(event) => setTitle(event.target.value)} />
               </div>
-              <div className="grid gap-2">
-                <FieldLabel
-                  htmlFor="vote-slug"
-                  hint={
-                    started
-                      ? "The part after /awards/ in the award's address. It stays as it is now that voting has started, because owners' posters point at it."
-                      : "The part after /awards/ in the award's address. It is fixed once voting starts, because owners' posters point at it."
-                  }
-                >
-                  Address part
-                </FieldLabel>
-                <Input
-                  id="vote-slug"
-                  value={slug}
-                  disabled={started}
-                  onChange={(event) => setSlug(event.target.value)}
-                  onBlur={() => {
-                    const next = slug.trim() || slugFromTitle(title)
-                    setSlug(next)
-                    setSavedSlug(next)
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") event.currentTarget.blur()
-                  }}
-                />
-              </div>
+              <AddressPartBox
+                part={address}
+                title={title}
+                disabled={started}
+                hint={
+                  started
+                    ? "The part after /awards/ in the award's address. It stays as it is now that voting has started, because owners' posters point at it."
+                    : "The part after /awards/ in the award's address. It is fixed once voting starts, because owners' posters point at it."
+                }
+              />
               <div className="grid gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <FieldLabel htmlFor="vote-intro" hint="A sentence or two at the top of the award's page and on its card on the Awards page.">
@@ -672,7 +684,7 @@ function VoteForm({
               </div>
             </div>
           </PanelCard>
-          <PanelCard storageId="vote-days" icon={<CalendarClockIcon />} title="Voting days" openWhen={!daysReady}>
+          <PanelCard storageId="vote-days" icon={<CalendarClockIcon />} title="Voting days" openWhen={Boolean(daysProblem)}>
             <div className="@container grid gap-4">
               <p className="text-sm text-muted-foreground">
                 In the site's time zone, {zone}. Owners are emailed when voting opens and when the results are in.
@@ -693,8 +705,18 @@ function VoteForm({
                 </div>
                 <div className="grid gap-2">
                   <FieldLabel htmlFor="vote-opens-time">At</FieldLabel>
-                  <Input id="vote-opens-time" type="time" value={opensTime} disabled={started} onChange={(event) => setOpensTime(event.target.value)} />
+                  <Input
+                    id="vote-opens-time"
+                    type="time"
+                    value={opensTime}
+                    disabled={started}
+                    aria-invalid={!isAwardClock(opensTime) || undefined}
+                    onChange={(event) => setOpensTime(event.target.value)}
+                  />
                 </div>
+                {opensReady ? null : (
+                  <p className="text-xs text-destructive @md:col-span-2">{daysProblem}</p>
+                )}
                 <div className="grid gap-2">
                   <FieldLabel htmlFor="vote-closes-day">Closes</FieldLabel>
                   <DatePicker
@@ -702,7 +724,7 @@ function VoteForm({
                     short
                     value={dayForPicker(closing.date)}
                     disabled={counted}
-                    aria-invalid={!isAwardDay(closing.date)}
+                    aria-invalid={closesWrong}
                     onChange={(date) => {
                       if (moveClosing({ ...closing, date: dayFromPicker(date) })) setAsking("close")
                     }}
@@ -716,15 +738,26 @@ function VoteForm({
                     type="time"
                     value={closing.time}
                     disabled={counted}
+                    aria-invalid={closesWrong || undefined}
+                    aria-describedby={closesWrong ? "vote-closes-problem" : undefined}
                     onChange={(event) => moveClosing({ ...closing, time: event.target.value })}
                     onBlur={() => {
                       if (endsVoting(closing)) setAsking("close")
                     }}
                     onKeyDown={(event) => {
-                      if (event.key === "Enter") event.currentTarget.blur()
+                      if (event.key !== "Enter") return
+                      // Leaving can ask to end the voting, and the same key
+                      // press would then answer it.
+                      event.preventDefault()
+                      event.currentTarget.blur()
                     }}
                   />
                 </div>
+                {closesWrong ? (
+                  <p id="vote-closes-problem" className="text-xs text-destructive @md:col-span-2">
+                    {daysProblem}
+                  </p>
+                ) : null}
               </div>
               {started && !counted ? (
                 <p className="text-sm text-muted-foreground">Voting has started, so the opening time is fixed. Closing can still move.</p>
@@ -747,12 +780,14 @@ function VoteForm({
                     <li key={question.id} className="grid gap-2">
                       <div className="flex items-center justify-between gap-2">
                         <FieldLabel htmlFor={`vote-question-${question.id}`}>Question {index + 1}</FieldLabel>
+                        <CharacterCount value={question.title} max={MAX_AWARD_QUESTION_TITLE} className="ml-auto" />
                         {started ? null : (
                           <Button
                             type="button"
                             variant="ghost"
                             size="sm"
                             className="text-muted-foreground"
+                            aria-label={`Remove question ${index + 1}${question.title.trim() ? `, ${question.title.trim()}` : ""}`}
                             onClick={() => setQuestions((was) => was.filter((row) => row.id !== question.id))}
                           >
                             Remove
@@ -824,7 +859,11 @@ function VoteForm({
       footer={
         <>
           <FooterState>
-            <AutoSaveWords state={auto.state} ready={ready} why={why} />
+            <AutoSaveWords
+              state={address.saving ? "saving" : auto.state}
+              ready={ready && !address.problem}
+              why={ready ? ADDRESS_WHY : why}
+            />
             <span className="text-muted-foreground">
               · {questions.length} {plural(questions.length, "question", "questions")}
             </span>
@@ -842,8 +881,13 @@ function VoteForm({
             open={asking !== null}
             onOpenChange={(open) => {
               if (open) return
-              // Cancel puts back the closing time that is saved.
-              setClosing({ date: closesDate, time: closesTime })
+              // Cancel puts back the closing time voting still ends at. The
+              // boxes can hold nothing by then, emptied on the way to this one.
+              if (asking === "close") {
+                setClosing(closesAt.current)
+                setClosesDate(closesAt.current.date)
+                setClosesTime(closesAt.current.time)
+              }
               setAsking(null)
             }}
             title={
@@ -864,6 +908,7 @@ function VoteForm({
                 setClosesDate(closing.date)
                 setClosesTime(closing.time)
                 setEndsVotingAt(awardMoment(closing.date, closing.time))
+                closesAt.current = closing
               }
               setAsking(null)
             }}

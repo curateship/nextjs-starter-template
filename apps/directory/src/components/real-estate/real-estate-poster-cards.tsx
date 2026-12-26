@@ -23,7 +23,6 @@ import type { RealEstateDraft } from "@/lib/real-estate/real-estate-draft"
 import {
   DEAL_LABELS,
   DEALS,
-  emptyRentalDetails,
   REAL_ESTATE_ADDRESS_MAX,
   REAL_ESTATE_TITLE_MAX,
   REAL_ESTATE_UNIT_MAX,
@@ -124,11 +123,8 @@ export function RealEstatePosterCards({
               value={draft.deal}
               options={deals.map((deal) => ({ value: deal, label: DEAL_LABELS[deal] }))}
               disabled={disabled}
-              onChange={(deal) => {
-                if (!deal) return
-                // A sale has no rental answers, so none stay behind to show on its page.
-                update(deal === "sale" ? { deal, ...emptyRentalDetails(), lease: "" } : { deal })
-              }}
+              // The rental answers stay on the form, so a wrong pick costs nothing. A sale is sent without them.
+              onChange={(deal) => deal && update({ deal })}
             />
           )}
           {kinds.length ? (

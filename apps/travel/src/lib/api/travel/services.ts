@@ -12,7 +12,7 @@ import {
   routeMinutes,
 } from "@/server/travel/google"
 import { spendGoogleLookup } from "@/server/travel/google-usage"
-import { fillPickedPlacePhoto } from "@/server/travel/place-photo"
+import { fillPickedPlacePhoto, fillSavedPlacePhoto } from "@/server/travel/place-photo"
 import { searchPhotos, trackDownload, unsplashEnabled } from "@/server/travel/unsplash"
 import { id } from "@/lib/travel/rules"
 
@@ -70,6 +70,14 @@ const fillPlacePhotoFn = createServerFn({ method: "POST" })
     return fillPickedPlacePhoto(context.user.id, data)
   })
 
+const fillNewPlacePhotoFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .inputValidator(z.object({ savedPlaceId: id, photoName: z.string().trim().min(1).max(400) }))
+  .handler(async ({ data, context }) => {
+    await limit("place-photo", context.user.id, 120)
+    return fillSavedPlacePhoto(context.user.id, data)
+  })
+
 const findRouteMinutesFn = createServerFn({ method: "GET" })
   .middleware([userGet])
   .inputValidator(z.object({ from: point, to: point, mode: z.enum(TRAVEL_MODES) }))
@@ -109,6 +117,10 @@ export function loadPlaceDetails(placeId: string, sessionToken: string) {
 /** The picked place's Google photo as the card's picture, when the card has none (More Travel features part 2). */
 export function fillPlacePhoto(activityId: string, photoName: string) {
   return fillPlacePhotoFn({ data: { activityId, photoName } })
+}
+/** The same for a saved place just made by New place (Travel polish 7, part 24). */
+export function fillNewPlacePhoto(savedPlaceId: string, photoName: string) {
+  return fillNewPlacePhotoFn({ data: { savedPlaceId, photoName } })
 }
 export function findRouteMinutes(
   from: { lat: number; lng: number },

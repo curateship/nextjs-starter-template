@@ -12,6 +12,8 @@ import { getListingErrorMessage, saveNewListing } from "@/lib/api/directory/list
 import { LISTING_TITLE_MAX } from "@/lib/directory/field-lengths"
 import { slugFromTitle } from "@/lib/directory/slugs"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { BoxProblem } from "@/components/shared/box-problem"
+import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 
 /**
  * New listing, as a dropdown form under its button, as every New … on the
@@ -31,24 +33,31 @@ export function NewListingDropdown({ left = false, onCreated }: { left?: boolean
   const [slugEdited, setSlugEdited] = React.useState(false)
   const [run, saving] = useAsyncAction(getListingErrorMessage)
 
-  const submit = () =>
+  const needed = useNeededBoxes({ "new-listing-title": title.trim() ? undefined : "Give the listing a name." })
+
+  const submit = () => {
+    if (needed.refused()) return
     void run(async () => {
-      if (!title.trim()) throw new Error("Give the listing a name first.")
       const made = await saveNewListing({ title: title.trim(), slug: slugEdited && slug.trim() ? slug.trim() : undefined })
       setTitle("")
       setSlug("")
       setSlugEdited(false)
+      needed.startAgain()
       setOpen(false)
       onCreated?.()
       await router.invalidate()
       await navigate({ to: "/admin/listings", search: { open: made.id } })
     })
+  }
 
   return (
     <NewRecordDropdown
       label="New listing"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        needed.startAgain()
+        setOpen(next)
+      }}
       submitLabel="Create listing"
       busy={saving}
       onSubmit={submit}
@@ -77,12 +86,14 @@ export function NewListingDropdown({ left = false, onCreated }: { left?: boolean
           value={title}
           maxLength={LISTING_TITLE_MAX}
           disabled={saving}
+          {...needed.mark("new-listing-title")}
           onChange={(event) => {
             setTitle(event.target.value)
             // The address writes itself from the name until it is typed in directly.
             if (!slugEdited) setSlug(slugFromTitle(event.target.value))
           }}
         />
+        <BoxProblem id="new-listing-title" words={needed.words("new-listing-title")} />
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor="new-listing-slug" hint="The public page's address part, like joes-diner. It starts as a draft, so nothing is public yet.">

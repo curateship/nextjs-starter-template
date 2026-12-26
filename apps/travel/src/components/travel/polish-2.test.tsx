@@ -508,7 +508,7 @@ describe("a day's ⋮ (parts 3 and 6)", () => {
 describe("Delete for good (part 4)", () => {
   async function askToDelete() {
     vi.mocked(loadBin).mockResolvedValue({ activities: [{ ...card("Tea"), deletedAt: new Date().toISOString() }], notes: [] })
-    draw(tripPage([]), <BinDialog open onClose={() => {}} />)
+    draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
     await click("Delete Tea for good")
   }
@@ -798,7 +798,7 @@ describe("errors that help (parts 9, 10 and 11)", () => {
   })
 
   const windows = {
-    "Draft a plan": [draftPlan, <DraftPlanDialog key="a" open tripId="trip-1" startDate={null} types={types} onClose={() => {}} onMade={async () => {}} />],
+    "Draft a plan": [draftPlan, <DraftPlanDialog key="a" open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />],
     "Suggest Ideas": [suggestIdeas, <SuggestIdeasDialog key="b" open tripId="trip-1" types={types} onClose={() => {}} onMade={async () => {}} />],
   } as const
 
@@ -848,12 +848,12 @@ it("Fill in an activity's Place row says the same, once (part 11)", async () => 
 })
 
 describe("the activity's details in the right panel and its ⋮ (task Misc 3)", () => {
-  it("the ⋮ holds Add tips, Duplicate activity and Delete activity, and Delete bins the card", async () => {
+  it("the ⋮ holds Add tips, Duplicate activity, Save to saved places and Delete activity, and Delete bins the card", async () => {
     vi.mocked(binActivityList).mockResolvedValueOnce(undefined as never)
     draw(tripPage([card("Tea")]), <ActivityMenu activity={card("Tea")} onNotesChanged={() => {}} />)
     await click("More for this activity")
     const rows = [...document.body.querySelectorAll("[data-slot=popover-content] button")].map((each) => each.textContent)
-    expect(rows).toEqual(["Add tips", "Duplicate activity", "Delete activity"])
+    expect(rows).toEqual(["Add tips", "Duplicate activity", "Save to saved places", "Delete activity"])
     await click("Delete activity")
     expect(binActivityList).toHaveBeenCalledWith(["Tea"])
   })

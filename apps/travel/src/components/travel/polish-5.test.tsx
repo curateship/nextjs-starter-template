@@ -404,7 +404,7 @@ describe("the Calendar (parts 2, 7, 22 and 23)", () => {
     const save = waiting()
     vi.mocked(placeActivity).mockReturnValueOnce(save.promise as never)
     const tea = card("Tea")
-    draw(tripPage([tea], { startDate: start }), <TripCalendarView jump={null} activities={[tea]} />)
+    draw(tripPage([tea], { startDate: start }), <TripCalendarView newActivity={() => null} jump={null} activities={[tea]} />)
     const mouse = (target: EventTarget, name: string, x: number) =>
       act(async () => {
         target.dispatchEvent(new MouseEvent(name, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: 20 }))
@@ -425,7 +425,7 @@ describe("the Calendar (parts 2, 7, 22 and 23)", () => {
 
   it("says how many cards a filter hides on each day", () => {
     const [tea, walk] = [card("Tea"), card("Walk", { day: 2 })]
-    draw(tripPage([tea, walk], { startDate: start }), <TripCalendarView jump={null} activities={[tea]} />)
+    draw(tripPage([tea, walk], { startDate: start }), <TripCalendarView newActivity={() => null} jump={null} activities={[tea]} />)
     expect(cell(1).textContent).not.toContain("hidden")
     expect(cell(2).textContent).toContain("1 hidden by the filter")
   })
@@ -433,11 +433,11 @@ describe("the Calendar (parts 2, 7, 22 and 23)", () => {
   it("has the board card's menu on a right-click, with no Mass select, and none with no signal", async () => {
     const tea = card("Tea")
     const page = tripPage([tea], { startDate: start })
-    draw(page, <TripCalendarView jump={null} activities={[tea]} />)
+    draw(page, <TripCalendarView newActivity={() => null} jump={null} activities={[tea]} />)
     await rightClick(cell(1).querySelector("button")!)
     expect(row("Mark must do")).toBeDefined()
     expect(row("Mass select")).toBeUndefined()
-    draw(page, <TripCalendarView jump={null} key="offline" activities={[tea]} />, { readOnly: true })
+    draw(page, <TripCalendarView newActivity={() => null} jump={null} key="offline" activities={[tea]} />, { readOnly: true })
     await settle()
     expect(row("Mark must do")).toBeUndefined()
     await rightClick(cell(1).querySelector("button")!)
@@ -492,7 +492,7 @@ describe("where List, Calendar and Board open (parts 10 and 22)", () => {
     const list = (landOn: TripContextValue["landOn"]) =>
       draw(
         tripPage(cards, { days: 30 }),
-        <TripListView jump={null} activities={cards} newActivity={() => null} actions={{} as BoardActions} selecting={false} selected={new Set()} onToggleSelected={() => {}} onSelectMany={() => {}} />,
+        <TripListView sort="order" direction="asc" onSort={() => {}} jump={null} activities={cards} newActivity={() => null} actions={{} as BoardActions} selecting={false} selected={new Set()} onToggleSelected={() => {}} onSelectMany={() => {}} />,
         { landOn }
       )
     list({ activityId: "Temple" })
@@ -672,7 +672,7 @@ describe("Draft a plan and Suggest Ideas (parts 11, 19 and 21)", () => {
   } as const
   function open(name: keyof typeof windows, onClose = vi.fn()) {
     const Window = windows[name][2] as typeof DraftPlanDialog
-    draw(tripPage([], { destination: null }), <Window open tripId="trip-1" startDate={null} types={types} onClose={onClose} onMade={async () => {}} />)
+    draw(tripPage([], { destination: null }), <Window open tripId="trip-1" startDate={null} today={null} types={types} onClose={onClose} onMade={async () => {}} />)
     return onClose
   }
 
@@ -905,7 +905,7 @@ describe("dates on the reader's own clock (part 12)", () => {
 describe("the trip's Bin (part 29)", () => {
   it("starts each opening on the loading line", async () => {
     vi.mocked(loadBin).mockResolvedValueOnce({ activities: [], notes: [] } as never).mockReturnValueOnce(new Promise(() => {}))
-    const bin = (open: boolean) => draw(tripPage([]), <BinDialog open={open} onClose={() => {}} />)
+    const bin = (open: boolean) => draw(tripPage([]), <BinDialog open={open} onClose={() => {}} onPutBack={() => {}} />)
     bin(true)
     await settle()
     expect(text()).toContain("The bin is empty.")

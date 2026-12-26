@@ -29,6 +29,7 @@ import { copyListing, getListingErrorMessage, loadListingDeleteImpact, removeLis
 import { forgetListings, prefetchListing } from "@/lib/directory/listing-cache"
 import { NEEDS_WORK_FILTER_LABELS, NEEDS_WORK_GAP_LABELS, NEEDS_WORK_GAPS } from "@/lib/directory/needs-work"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
 type Data = Extract<ListingsLoaded, { section: "needsWork" }>
@@ -54,6 +55,8 @@ export function NeedsWorkSection({ data, search, frame, onChanged }: SectionProp
   const gap = search.gap
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [confirm, setConfirm] = React.useState<DeleteImpact | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastConfirm = useLastValue(confirm)
   const [run, busy] = useAsyncAction(getListingErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -231,7 +234,7 @@ export function NeedsWorkSection({ data, search, frame, onChanged }: SectionProp
           if (!open) setConfirm(null)
         }}
         title="Delete this listing?"
-        description={confirm ? deleteWords(confirm) : null}
+        description={lastConfirm ? deleteWords(lastConfirm) : null}
         confirmLabel="Delete listing"
         destructive
         loading={busy}

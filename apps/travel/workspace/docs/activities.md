@@ -215,8 +215,9 @@ left panel.
 ## The ⋮ menu
 
 The ⋮ in the panel's header holds the activity's actions alone, as wide as
-its longest row: Add tips (see "Tips by AI" below) and Duplicate activity,
-then Delete activity in red under a line of its own (task "Misc 3": "Add
+its longest row: Add tips (see "Tips by AI" below), Duplicate activity and
+Save to saved places, which reads "Saved" once the place is there, then Delete
+activity in red under a line of its own (task "Misc 3": "Add
 delete actvitiy button here"). Delete moves the card to the trip's bin, where
 Put back returns it, so it doesn't ask first.
 
@@ -439,6 +440,9 @@ Tyler, 4 Nov 2026: "Only fill if empty".
   fills the card's picture with that place's first Google photo, the way a
   Maps link does. It lands a moment after the place, saved into the person's
   media library.
+- **New place and Paste a booking do the same** for a place picked in them, once
+  the saved place or the activity is made ([The Trips
+  dashboard](trips-dashboard.md), [Paste a booking](booking-emails.md)).
 - **Only when empty:** a card that already has a picture, uploaded or from
   Unsplash, keeps it. A picture set while the photo downloads wins too.
 - **Drafted plans:** each place Google finds for Draft a plan or Fill this day
@@ -545,6 +549,8 @@ the saved place, and editing the saved place never changes a copy.
   tabs, by the same check that refuses a second copy (`findSamePlace`). Its bin,
   which says on hover "Delete. Waits 30 days in the Bin under Places.", moves a saved place to Places' Bin. The
   bookmark on the Ideas column opens the same window.
+- **With nothing saved, the window says how:** "No saved places yet. Right-click
+  an activity, or open its ⋮, and pick Save to saved places."
 - **The window's search box,** above the tabs, narrows both lists by name or
   address as you type. It filters the lists already loaded, so nothing is
   asked of the server. When nothing matches it says "No places match that
@@ -559,8 +565,11 @@ the saved place, and editing the saved place never changes a copy.
 window, clicking a saved place's name opens it with Back to saved places above
 it; on the Trips dashboard it opens in the right panel.
 
-- Its name saves 700ms after the last letter, when it's left, or on Enter. An
-  empty name is refused and stays as typed.
+- **Its name,** in the window, is a box that saves 700ms after the last letter,
+  when it's left, or on Enter. An empty name is refused and stays as typed. On
+  the Trips dashboard it is written in the panel's header, with no Name box
+  below: a click turns it into a box, Enter or leaving it saves, Escape keeps
+  the old name, and an emptied one goes back to the saved name.
 - **Its place** is the search New place has. A place picked from Google brings
   its website and phone, and replaces the old place whole, stars and price
   included. A place typed by hand gets no pin. Emptying the box clears the

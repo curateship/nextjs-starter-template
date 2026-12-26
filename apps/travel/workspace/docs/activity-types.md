@@ -12,7 +12,9 @@ of that type.
   page header says Saving…, Saved or why it wasn't saved.
 - **Add type** puts "New type" at the bottom, brings it into view and puts the
   cursor in its name with the words selected, so typing names it. Opening the
-  page never moves the cursor.
+  page never moves the cursor. It starts as a star in the first colour none of
+  the person's types have, or the one used least once all nine are taken
+  (`nextTypeColor` in `src/lib/travel/activity-types.ts`).
 - **A name left blank goes back** to the saved one when the box is left, and so
   does a name the server refuses. While the cursor is in the box, what was
   typed stays and the error says why.

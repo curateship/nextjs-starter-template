@@ -9,7 +9,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core"
-import { CalendarDaysIcon } from "lucide-react"
+import { CalendarDaysIcon, PlusIcon } from "lucide-react"
 
 import { MustDoMark } from "@/components/travel/activity-card"
 import { CardMenu } from "@/components/travel/board-card"
@@ -19,6 +19,7 @@ import { useSaveTrip } from "@/components/travel/trip-budget-card"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useDropped } from "@/components/travel/use-dropped"
 import { useLongPress } from "@/components/travel/use-long-press"
+import { Button } from "@/components/ui/button"
 import { DatePicker } from "@/components/ui/date-picker"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
@@ -48,8 +49,20 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
  *
  * The weekday names stay at the top while the weeks scroll under them, and the
  * first square of each week names its month (Travel polish 6, part 8).
+ *
+ * A day of the trip has a "+" at the right of its number, as a List heading
+ * does: New activity set to that day (Travel polish 7, part 3).
  */
-export function TripCalendarView({ activities: shown, jump }: { activities: Activity[]; jump: DayJump }) {
+export function TripCalendarView({
+  activities: shown,
+  jump,
+  newActivity,
+}: {
+  activities: Activity[]
+  jump: DayJump
+  /** The New activity dropdown, opened from a day's "+" already set to it. */
+  newActivity: (key: string, day: number | null, trigger: React.ReactNode) => React.ReactNode
+}) {
   const { page, typesById, openActivity, landOn, readOnly } = useTrip()
   const { trip } = page
   const saveTrip = useSaveTrip()
@@ -153,11 +166,28 @@ export function TripCalendarView({ activities: shown, jump }: { activities: Acti
             const [, month, dayOfMonth] = date.split("-").map(Number)
             return (
               <CalendarDay key={date} date={date} day={inTrip && !readOnly ? day : null} outside={!inTrip}>
-                <div className="flex items-baseline gap-1.5 px-0.5 text-xs">
-                  <span className={cn("font-medium", date === today && "rounded bg-foreground px-1 text-background")}>
+                {/* While the "+" shows, "Day 12" gives way to it in a narrow week and the date never does. With no
+                    pointer it always shows, on a line of its own where it doesn't fit. */}
+                <div className="relative flex items-baseline gap-1.5 px-0.5 text-xs group-hover/calendar-day:pr-6 focus-within:pr-6 has-aria-expanded:pr-6 [@media(hover:none)]:flex-wrap [@media(hover:none)]:pr-0!">
+                  <span className={cn("shrink-0 font-medium", date === today && "rounded bg-foreground px-1 text-background")}>
                     {dayOfMonth === 1 || index % 7 === 0 ? `${dayOfMonth} ${MONTHS[month - 1]}` : dayOfMonth}
                   </span>
-                  {inTrip ? <span className="text-muted-foreground">Day {day}</span> : null}
+                  {inTrip ? <span className="min-w-0 truncate text-muted-foreground">Day {day}</span> : null}
+                  {inTrip && !readOnly
+                    ? newActivity(
+                        `calendar-${day}`,
+                        day,
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`Add an activity to Day ${day}`}
+                          className="absolute top-1/2 right-0 -translate-y-1/2 opacity-0 group-hover/calendar-day:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:-my-1 [@media(hover:none)]:ml-auto [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
+                        >
+                          <PlusIcon className="size-3.5" />
+                        </Button>
+                      )
+                    : null}
                 </div>
                 {cards.map((activity) => (
                   <CalendarCard
@@ -220,7 +250,7 @@ function CalendarDay({
     <div
       ref={setNodeRef}
       data-date={date}
-      className={cn("grid min-h-28 content-start gap-1 bg-card p-1.5", outside && "bg-muted/40", isOver && "bg-accent/60")}
+      className={cn("group/calendar-day grid min-h-28 content-start gap-1 bg-card p-1.5", outside && "bg-muted/40", isOver && "bg-accent/60")}
     >
       {children}
     </div>

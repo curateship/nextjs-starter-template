@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
-import { CopyIcon, Loader2Icon, PrinterIcon, StoreIcon, Trash2Icon } from "lucide-react"
+import { Loader2Icon, PrinterIcon, StoreIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -9,6 +9,7 @@ import {
 } from "@/components/directory/contact-links-fields"
 import { BrowseDirectoryButton } from "@/components/directory/browse-directory-button"
 import { FeaturedPlansPopover } from "@/components/directory/featured-plans-popover"
+import { LeaveUnsentQuestion } from "@/components/directory/leave-unsent-question"
 import { ListingViewsPanel } from "@/components/directory/listing-views-panel"
 import { WrappedTitle } from "@/components/directory/wrapped-title"
 import { rankSentence } from "@/lib/directory/listing-rank"
@@ -19,6 +20,7 @@ import { OwnerJobsCard } from "@/components/jobs/owner-jobs"
 import { OwnerPeopleDialog } from "@/components/real-estate/owner-people-dialog"
 import { OwnerRealEstateCard } from "@/components/real-estate/owner-real-estate"
 import { OwnerDealsCard } from "@/components/promotions/owner-deals"
+import { CopyCodeButton } from "@/components/promotions/public/copy-code-button"
 import { ImageUpload } from "@/components/shared/image-upload"
 import { WeekdayHoursFields } from "@/components/shared/weekday-hours-fields"
 import { Badge } from "@/components/ui/badge"
@@ -54,7 +56,7 @@ import type { OwnerJobs } from "@/lib/api/jobs/owner"
 import type { OwnerDeals } from "@/lib/api/promotions/owner"
 import type { OwnerProperties } from "@/lib/api/real-estate/owner"
 import type { ContactLinks } from "@/lib/directory/contact-links"
-import { LISTING_WEEKDAY_LABELS, LISTING_WEEKDAYS, type ListingHours, type ListingWeekday } from "@/lib/directory/listing-details"
+import { halfFilledDay, LISTING_WEEKDAY_LABELS, type ListingHours, type ListingWeekday } from "@/lib/directory/listing-details"
 import {
   buildListingBadgeSnippet,
   listingBadgePath,
@@ -117,6 +119,19 @@ export function MyListings({
   const navigate = useNavigate()
   const router = useRouter()
   const handled = React.useRef<string | null>(null)
+  /** The listings with changes typed into their card and not sent, by claim. */
+  const [unsent, setUnsent] = React.useState<ReadonlySet<string>>(new Set())
+  const markUnsent = React.useCallback(
+    (claimId: string, is: boolean) =>
+      setUnsent((was) => {
+        if (was.has(claimId) === is) return was
+        const next = new Set(was)
+        if (is) next.add(claimId)
+        else next.delete(claimId)
+        return next
+      }),
+    []
+  )
 
   React.useEffect(() => {
     const sessionId = checkout?.featured_session
@@ -156,6 +171,7 @@ export function MyListings({
 
   return (
     <div className="grid gap-2 md:gap-3">
+      <LeaveUnsentQuestion titles={listings.filter((listing) => unsent.has(listing.claimId)).map((listing) => listing.title)} />
       {listings.map((listing) => (
         <section
           key={listing.claimId}
@@ -170,7 +186,7 @@ export function MyListings({
               {listing.title}
             </h2>
           ) : null}
-          <OwnedListingCard listing={listing} />
+          <OwnedListingCard listing={listing} onUnsent={markUnsent} />
           <OwnerEventsCard listing={listing} owner={ownerEvents} />
           <OwnerDealsCard listing={listing} owner={ownerDeals} />
           <OwnerJobsCard
@@ -212,7 +228,14 @@ export function MyListings({
   )
 }
 
-export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
+export function OwnedListingCard({
+  listing,
+  onUnsent,
+}: {
+  listing: OwnedListing
+  /** Hears whether the card holds changes that are not sent, so the page can ask before they are lost. */
+  onUnsent?: (claimId: string, unsent: boolean) => void
+}) {
   const router = useRouter()
   // The change already waiting, laid over the published values, so sending
   // again carries both. The server keeps one change at a time and drops the
@@ -254,6 +277,12 @@ export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
   }
 
   const waiting = Boolean(listing.pendingRequestId)
+  // Against what the boxes opened with, so a change already waiting counts as sent.
+  const notSent = JSON.stringify([title, metaDescription, featuredImage, contactLinks, hours]) !== boxes
+  React.useEffect(() => {
+    onUnsent?.(listing.claimId, notSent)
+    return () => onUnsent?.(listing.claimId, false)
+  }, [onUnsent, listing.claimId, notSent])
 
   /**
    * Only what they actually changed, against the published listing and never
@@ -296,10 +325,7 @@ export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
 
   // A day switched on with one of its times rubbed out. The server keeps only
   // a complete pair, so sending it would ask the admin to close that day.
-  const halfFilledDay = LISTING_WEEKDAYS.find((day) => {
-    const shift = hours[day]
-    return shift ? !(shift.open && shift.close) : false
-  })
+  const halfDay = halfFilledDay(hours)
 
   return (
     <Card>
@@ -397,7 +423,11 @@ export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
             words={{ start: "Opens", end: "Closes" }}
             newDay={{ open: "09:00", close: "17:00" }}
             hours={hours}
-            invalidDay={refusedDay}
+            problem={
+              refusedDay && refusedDay === halfDay
+                ? { day: refusedDay, words: `${LISTING_WEEKDAY_LABELS[refusedDay]} needs both an opening and a closing time.` }
+                : undefined
+            }
             disabled={sending}
             onChange={setHours}
           />
@@ -437,21 +467,23 @@ export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
           }
         />
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             disabled={sending}
-            onClick={() =>
+            onClick={() => {
+              setRefusedDay(halfDay)
+              // The reason is under the day, so the cursor goes to its empty time rather than a toast.
+              if (halfDay) {
+                document.getElementById(`owner-hours-${listing.claimId}-${halfDay}-${hours[halfDay]?.open ? "close" : "open"}`)?.focus()
+                return
+              }
               void send(async () => {
-                setRefusedDay(halfFilledDay)
-                if (halfFilledDay) {
-                  throw new Error(`${LISTING_WEEKDAY_LABELS[halfFilledDay]} needs both an opening and a closing time.`)
-                }
                 const changes = whatChanged()
                 if (waiting && Object.keys(changes).length === 0) {
                   throw new Error("Everything is back to what is on your page. To take your change back, click Withdraw change.")
                 }
-                if (waiting && JSON.stringify([title, metaDescription, featuredImage, contactLinks, hours]) === boxes) {
+                if (waiting && !notSent) {
                   throw new Error("Nothing has changed since you sent it.")
                 }
                 // The server refuses an empty one with a sentence, which is
@@ -464,7 +496,7 @@ export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
                 })
                 await router.invalidate()
               })
-            }
+            }}
           >
             {sending ? <Loader2Icon className="animate-spin" /> : null}
             Send these changes for approval
@@ -481,6 +513,9 @@ export function OwnedListingCard({ listing }: { listing: OwnedListing }) {
               Withdraw change
             </Button>
           ) : null}
+          <p role="status" className="text-sm text-muted-foreground">
+            {notSent ? "Not sent yet" : null}
+          </p>
         </div>
         <ConfirmDialog
           open={asking}
@@ -540,15 +575,7 @@ function OwnerVotes({ listing }: { listing: OwnedListing }) {
             </FieldLabel>
             <Input id={inputId} readOnly value={vote.voteUrl} onFocus={(event) => event.currentTarget.select()} />
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  void navigator.clipboard.writeText(vote.voteUrl).catch(() => showErrorToast("The link could not be copied."))
-                }}
-              >
-                <CopyIcon /> Copy link
-              </Button>
+              <CopyCodeButton code={vote.voteUrl} words="Copy link" failed="The link could not be copied." />
               <Button asChild variant="outline">
                 <a href={vote.posterUrl} target="_blank" rel="noopener noreferrer">
                   <PrinterIcon /> Print the poster
@@ -680,17 +707,7 @@ function ListingBadgeBuilder({ listing }: { listing: OwnedListing }) {
           onFocus={(event) => event.currentTarget.select()}
         />
         <div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              void navigator.clipboard
-                .writeText(snippet)
-                .catch(() => showErrorToast("The badge code could not be copied."))
-            }}
-          >
-            <CopyIcon /> Copy code
-          </Button>
+          <CopyCodeButton code={snippet} words="Copy code" failed="The badge code could not be copied." />
         </div>
       </div>
     </div>

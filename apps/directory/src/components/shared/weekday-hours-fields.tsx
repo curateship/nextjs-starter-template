@@ -9,6 +9,7 @@ import {
   type ListingShift,
   type ListingWeekday,
 } from "@/lib/directory/listing-details"
+import { BoxProblem } from "@/components/shared/box-problem"
 
 /**
  * A week of times, one row per weekday: a switch, a start and an end. A
@@ -20,7 +21,7 @@ export function WeekdayHoursFields({
   words,
   newDay,
   hours,
-  invalidDay,
+  problem,
   disabled,
   onChange,
 }: {
@@ -31,8 +32,8 @@ export function WeekdayHoursFields({
   /** The times a day gets when it is switched on. */
   newDay: ListingShift
   hours: ListingHours
-  /** A day refused for missing a time: its empty box is marked. */
-  invalidDay?: ListingWeekday
+  /** A day refused for missing a time: its empty box is marked, with why under the day. */
+  problem?: { day: ListingWeekday; words: string }
   disabled: boolean
   onChange: (hours: ListingHours) => void
 }) {
@@ -60,7 +61,7 @@ export function WeekdayHoursFields({
             newDay={newDay}
             day={day}
             value={hours[day]}
-            invalid={day === invalidDay}
+            problem={day === problem?.day ? problem.words : undefined}
             disabled={disabled}
             onChange={(next) => updateDay(day, next)}
           />
@@ -100,7 +101,7 @@ function WeekdayRow({
   newDay,
   day,
   value,
-  invalid,
+  problem,
   disabled,
   onChange,
 }: {
@@ -109,7 +110,7 @@ function WeekdayRow({
   newDay: ListingShift
   day: ListingWeekday
   value: ListingHours[ListingWeekday]
-  invalid: boolean
+  problem?: string
   disabled: boolean
   onChange: (value: ListingHours[ListingWeekday]) => void
 }) {
@@ -118,6 +119,8 @@ function WeekdayRow({
   const end = words.end.toLowerCase()
   const openId = `${idPrefix}-${day}-open`
   const closeId = `${idPrefix}-${day}-close`
+  const mark = (time: string | undefined) =>
+    problem && !time ? { "aria-invalid": true, "aria-describedby": `${idPrefix}-${day}-problem` } : {}
 
   return (
     <div className="grid gap-2 @md:grid-cols-[minmax(8rem,1fr)_1fr_1fr] @md:items-end @md:gap-4">
@@ -141,7 +144,7 @@ function WeekdayRow({
           id={openId}
           type="time"
           value={value?.open ?? ""}
-          aria-invalid={(invalid && !value?.open) || undefined}
+          {...mark(value?.open)}
           disabled={disabled || !value}
           onChange={(event) =>
             value && onChange({ ...value, open: event.target.value })
@@ -156,13 +159,16 @@ function WeekdayRow({
           id={closeId}
           type="time"
           value={value?.close ?? ""}
-          aria-invalid={(invalid && !value?.close) || undefined}
+          {...mark(value?.close)}
           disabled={disabled || !value}
           onChange={(event) =>
             value && onChange({ ...value, close: event.target.value })
           }
         />
       </div>
+      </div>
+      <div className="empty:hidden @md:col-span-3">
+        <BoxProblem id={`${idPrefix}-${day}`} words={problem} />
       </div>
     </div>
   )

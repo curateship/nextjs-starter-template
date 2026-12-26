@@ -19,6 +19,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { FormDialog } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { bookViewingTime } from "@/lib/api/real-estate/visitor-forms"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import {
   ENQUIRY_EMAIL_MAX,
   ENQUIRY_KEEP_DAYS,
@@ -58,6 +59,8 @@ export function BookViewing({
 }) {
   const router = useRouter()
   const [picked, setPicked] = React.useState<PublicViewingTime | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastPicked = useLastValue(picked)
   /** The time just booked, in its own words, kept after the list has read again. */
   const [booked, setBooked] = React.useState("")
   const [values, setValues] = React.useState(EMPTY)
@@ -162,7 +165,7 @@ export function BookViewing({
             <DialogHeader>
               <DialogTitle>Book a viewing</DialogTitle>
               <DialogDescription>
-                {propertyTitle}, {picked?.text}, for {picked?.minutes} minutes.
+                {propertyTitle}, {lastPicked?.text}, for {lastPicked?.minutes} minutes.
               </DialogDescription>
             </DialogHeader>
             <form

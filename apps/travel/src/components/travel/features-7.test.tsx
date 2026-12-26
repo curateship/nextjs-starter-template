@@ -445,7 +445,7 @@ describe("changing a saved place (part 3)", () => {
     expect(host.querySelector("aside")!.textContent).not.toContain("Kyoto, Japan")
   })
 
-  it("a Maps link replaces the name, a typed one still waiting too, and the place", async () => {
+  it("a Maps link replaces the name in the header, and the place", async () => {
     saved = [place("Ramen place")]
     vi.mocked(fillSavedPlace).mockResolvedValue({
       place: place("Fuunji", { id: "Ramen place", place: at("Fuunji", "Yoyogi, Tokyo, Japan"), phone: "+81 3" }) as never,
@@ -453,16 +453,15 @@ describe("changing a saved place (part 3)", () => {
     })
     await draw()
     typeInto(field("saved-Ramen place-maps-link"), LINKS[0])
-    typeInto(field("saved-Ramen place-name"), "Ramen place 2")
     await click("Fill")
     expect(fillSavedPlace).toHaveBeenCalledWith("Ramen place", LINKS[0])
-    expect(field("saved-Ramen place-name").value).toBe("Fuunji")
+    // The name is written in the header, so there is no Name box (Travel polish 7, part 22).
+    expect(field("saved-Ramen place-name")).toBeNull()
+    expect(button("Rename Fuunji")!.textContent).toBe("Fuunji")
     expect(field("saved-Ramen place-place").value).toBe("Fuunji")
     expect(field("saved-Ramen place-phone").value).toBe("+81 3")
     expect(list()).toEqual(["Fuunji"])
     expect(said()).toBe("Filled the name and place. Website and phone need a Google Maps key.")
-    await settle(750)
-    await leave(field("saved-Ramen place-name"))
     expect(editSavedPlace).not.toHaveBeenCalled()
   })
 

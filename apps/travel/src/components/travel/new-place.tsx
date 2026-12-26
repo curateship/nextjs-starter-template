@@ -9,7 +9,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { Textarea } from "@/components/ui/textarea"
 import { makeSavedPlaceFromLink } from "@/lib/api/travel/maps-link"
 import { makeSavedPlace } from "@/lib/api/travel/saved-places"
-import type { PlaceDetails } from "@/lib/api/travel/services"
+import { fillNewPlacePhoto, type PlaceDetails } from "@/lib/api/travel/services"
 import type { ActivityType } from "@/lib/api/travel/types"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { alreadySavedName, getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
@@ -44,6 +44,10 @@ type Ending = {
  * name. They are read one at a time, counted as "6 of 15". Closing New place
  * stops the rest and keeps what was made. The first one made opens on the
  * right; when some made nothing, New place says which first.
+ *
+ * A place picked from Google opens at once, and its first photo lands a
+ * moment later (Travel polish 7, part 24). A photo that won't come says
+ * nothing.
  */
 export function NewPlace({
   types,
@@ -51,7 +55,7 @@ export function NewPlace({
   onMade,
 }: {
   types: readonly ActivityType[]
-  /** One of several was made, and the list can show it. */
+  /** One of several was made, or the new place's photo is in, and the list can show it. */
   onAdded: () => void
   /** Everything asked for is made; the place to open. Settles once it is open. */
   onMade: (id: string) => Promise<void>
@@ -153,6 +157,11 @@ export function NewPlace({
     if (closed) {
       onAdded()
       return
+    }
+    if (!found.length && details?.photoName) {
+      void fillNewPlacePhoto(result.id, details.photoName)
+        .then((filled) => (filled.photo ? onAdded() : undefined))
+        .catch(() => undefined)
     }
     setLinks("")
     // Said once the place is open: a change of address clears an error toast.

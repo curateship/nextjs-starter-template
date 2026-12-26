@@ -21,7 +21,9 @@ that, which the page can see.
   Cloud limit it to the Maps JavaScript API and to the site's own address.
   Without it, each map says the key is missing. A map whose script didn't load
   says "Google Maps didn't load." with Try again, which loads it afresh with no
-  page reload.
+  page reload. A map opened while the dashboard is dark uses Google's own dark
+  colours. Google sets them only as a map is made, and each map made is a paid
+  load, so one already open keeps its look until it is next opened.
 - `UNSPLASH_ACCESS_KEY` is the Access Key of a free Unsplash app.
 
 Both go in `.env` locally and in the app's settings on the server. The server
@@ -33,14 +35,15 @@ reads them on every call, so a new key works without a restart.
   places under it. Picking one fills in the name, address, map position,
   opening hours, website and phone, Google's rating, number of reviews and
   price, and its kinds of place. A card with no picture then gets the
-  place's first Google photo (see [Activities](activities.md)).
+  place's first Google photo (see [Activities](activities.md)). So does an
+  activity made with Paste a booking, and a saved place made with New place.
 - **What a lookup costs.** Google bills a place's details at the dearest
   tier of the fields asked for. Opening hours, website and phone already put
   every lookup in Place Details Enterprise, and the rating, reviews and price
   added on 4 Nov 2026 are in that same tier, so they add nothing per lookup.
   The kinds of place and the photo's name are in a cheaper tier. Downloading
-  the photo itself is a separate Place Photos charge, once per card that gets
-  a picture. Google's price list was checked on 4 Nov 2026; it can change.
+  the photo itself is a separate Place Photos charge, once per card or saved
+  place that gets a picture. Google's price list was checked on 4 Nov 2026; it can change.
 - **One bill per search.** Google charges the typing and the pick as one
   session. The browser makes a new session for each place picked.
 - **Opening hours.** Google's weekly hours are saved as seven days, Sunday
