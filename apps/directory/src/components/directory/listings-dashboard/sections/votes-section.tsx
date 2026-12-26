@@ -351,9 +351,11 @@ export function VotesSection({ data, categories, search, frame, onChanged }: Sec
           void run(async () => {
             if (!confirm) return
             const { done, kept } = await removeAwards(confirm.map((award) => award.id))
-            // The open vote gone, the first row opens in its place.
-            if (openId && done.includes(openId)) setOpen(undefined)
+            // The list is read again first: moving to another record at the same
+            // moment would call that reading off and leave the deleted award there.
             await refresh()
+            // The open award gone, the first row opens in its place.
+            if (openId && done.includes(openId)) setOpen(undefined)
             selection.setSelected(new Set(kept))
             if (done.length === 0) throw new Error("No awards were deleted. They may already be gone, and the list has been read again.")
             setConfirm(null)

@@ -397,9 +397,11 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
             void run(async () => {
               if (!confirm) return
               const { done, kept } = await removePromotions(confirm.map((promotion) => promotion.id))
+              // The list is read again first: moving to another record at the same
+              // moment would call that reading off and leave the deleted deal there.
+              await refresh()
               // The open deal gone, the first row opens in its place.
               if (openId && done.includes(openId)) setOpen(undefined)
-              await refresh()
               selection.setSelected(new Set(kept))
               if (done.length === 0) throw new Error("No deals were deleted. They may already be gone, and the list has been read again.")
               setConfirm(null)

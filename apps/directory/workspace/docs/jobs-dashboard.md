@@ -62,6 +62,10 @@ One page of blocks per site, shared by its admins, in `directory_job_pages`.
 - **It saves itself** 700ms after the last change. The footer says "Saved", or
   what is stopping the save. An open job with its pay taken off is not saved,
   and the footer says why.
+- **A deleted record leaves the list at once and the first row opens.** It
+  works the way the Listings dashboard does it, for jobs, for applications and
+  for a job or change that was rejected (`listings-dashboard.md`, "The right
+  panel").
 - **A waiting job** has `Reject` and `Approve and publish`. Reject asks for a
   note, which is optional and goes to the owner.
 - **Posted by:** a job an owner sent has a `Posted by` line first, with the

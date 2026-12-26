@@ -381,8 +381,9 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
             remove: () => askToDelete([openId]),
             moved: async (to) => {
               if (to) setListSearch({ tab: to.tab, open: to.open, sort: undefined, direction: undefined, page: undefined })
-              else setOpen(undefined)
               await onChanged()
+              // A rejected job is in no list, so the first row opens once the list is read, as after a delete.
+              if (!to) setOpen(undefined)
               setRecordRead((count) => count + 1)
             },
           }}
@@ -423,10 +424,12 @@ export function JobsSection({ data, search, frame, onChanged }: JobsSectionProps
           }
           void run(async () => {
             const { done, kept } = await removeJobs(list)
+            setAsked(null)
+            // The list is read again first: moving to another record at the same
+            // moment would call that reading off and leave the deleted job there.
+            await onChanged()
             // The open job gone, the first row opens in its place.
             if (openId && done.includes(openId)) setOpen(undefined)
-            setAsked(null)
-            await onChanged()
             selection.setSelected(new Set(kept))
             if (!done.length) throw new Error("No jobs were deleted. They may already be gone, and the list has been read again.")
           })

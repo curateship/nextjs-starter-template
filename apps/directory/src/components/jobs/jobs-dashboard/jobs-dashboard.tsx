@@ -101,7 +101,10 @@ export function JobsDashboard({ loaded, search }: { loaded: JobsLoaded; search: 
       .catch(() => undefined)
   }, [setPageRead])
   const onChanged = React.useCallback(async () => {
-    await router.invalidate()
+    // `sync` waits for the list. Without it the router reads the list behind the
+    // scenes and answers at once, so a deleted record could be opened again as
+    // the old list's first row. Real estate's dashboard does the same.
+    await router.invalidate({ sync: true })
   }, [router])
   const firstLoad = React.useRef(loaded)
   React.useEffect(() => {

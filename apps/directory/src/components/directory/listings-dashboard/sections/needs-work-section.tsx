@@ -242,8 +242,11 @@ export function NeedsWorkSection({ data, search, frame, onChanged }: SectionProp
           void run(async () => {
             if (!confirm) return
             const { done } = await removeListings(confirm.ids)
-            if (openId && done.includes(openId)) setOpen(undefined)
+            // The list is read again first: moving to another record at the same
+            // moment would call that reading off and leave the deleted listing there.
             await refresh()
+            // The open listing gone, the first row opens in its place.
+            if (openId && done.includes(openId)) setOpen(undefined)
             if (done.length === 0) throw new Error("The listing was not deleted. It may already be gone, and the list has been read again.")
             setConfirm(null)
           })

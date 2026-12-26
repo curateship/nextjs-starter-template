@@ -326,6 +326,13 @@ opens the first row, and after that the dashboard remembers the record.
   page that leaves it out opens the first row; deleting it does too. The
   queue rows draw their record from the list, so there the first row opens
   whenever the open one is not in it.
+- **A deleted record leaves the list at once and the first row opens.** This
+  holds on Listings, Needs work, Guides, Awards and Promotions. The dashboard
+  waits until the list has been read again (`router.invalidate({ sync: true })`),
+  and only then opens another record. In the other order the deleted row stayed
+  in the list until a reload. Without the wait the right panel opened the
+  deleted record again. `delete-opens-next.test.tsx` holds both, for the Events
+  and Jobs dashboards too.
 - **A bulk change reaches the open listing.** Publish, Unpublish, Set a
   category or Set a type on ticked rows that include the open listing reads its record
   again, so the next edit cannot save the old values back.

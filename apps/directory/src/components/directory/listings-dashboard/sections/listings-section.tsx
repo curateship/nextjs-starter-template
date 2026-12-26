@@ -415,9 +415,11 @@ export function ListingsSection({ data, search, frame, onChanged }: SectionProps
             void run(async () => {
               if (!confirm) return
               const { done, kept } = await removeListings(confirm.ids)
+              // The list is read again first: moving to another record at the same
+              // moment would call that reading off and leave the deleted listing there.
+              await refresh()
               // The open listing gone, the first row opens in its place.
               if (openId && done.includes(openId)) setOpen(undefined)
-              await refresh()
               // Anything that would not go stays ticked, so the rows still on
               // screen are the ones the count is talking about.
               selection.setSelected(new Set(kept))

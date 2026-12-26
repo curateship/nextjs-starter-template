@@ -326,9 +326,11 @@ export function GuidesSection({ data, search, frame, onChanged }: SectionProps<D
           void run(async () => {
             if (!confirm) return
             const { done, kept } = await removeGuides(confirm.map((guide) => guide.id))
+            // The list is read again first: moving to another record at the same
+            // moment would call that reading off and leave the deleted guide there.
+            await refresh()
             // The open guide gone, the first row opens in its place.
             if (openId && done.includes(openId)) setOpen(undefined)
-            await refresh()
             selection.setSelected(new Set(kept))
             if (done.length === 0) throw new Error("No guides were deleted. They may already be gone, and the list has been read again.")
             setConfirm(null)

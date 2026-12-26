@@ -343,10 +343,13 @@ export function ApplicationsSection({ data, search, frame, onChanged }: JobsSect
             void run(async () => {
               if (!confirm) return
               await removeApplications(confirm)
-              if (openId && confirm.includes(openId)) setOpen(undefined)
               selection.clear()
               setConfirm(null)
+              // The list is read again first: moving to another record at the same
+              // moment would call that reading off and leave the deleted application there.
               await onChanged()
+              // The open application gone, the first row opens in its place.
+              if (openId && confirm.includes(openId)) setOpen(undefined)
             })
           }
         />
