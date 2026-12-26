@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { useEffectBeforePaint } from "@/lib/hooks/use-effect-before-paint"
+import { columnKey } from "@/lib/travel/board"
 import { foldedDaysKey, hiddenIdeasKey } from "@/lib/travel/panel-keys"
 
 function readList(key: string): string[] {
@@ -25,7 +26,8 @@ function write(key: string, value: string) {
  * (task part 12, and "Misc": a double-click on a day's heading folds it, and a
  * header button folds or unfolds every day), and whether the Ideas column is
  * hidden behind its eye (task "Misc"). It also carries Jump to a day from the
- * header to the board (Travel features 3, part 7).
+ * header to the board (Travel features 3, part 7), and where a card just added
+ * or put back went (Travel polish 7, parts 1 and 2).
  */
 export function useBoardLayout(tripId: string, days: number) {
   const foldKey = foldedDaysKey(tripId)
@@ -66,9 +68,11 @@ export function useBoardLayout(tripId: string, days: number) {
   }
 
   // The day the header's Jump to a day asked for, and when, so asking for the same day again scrolls again.
-  const [jump, setJump] = React.useState<{ key: string; at: number } | null>(null)
-  const jumpTo = (day: number) => {
-    const key = `day-${day}`
+  // `onlyIfCut` leaves the board where it is when the column is already in view.
+  const [jump, setJump] = React.useState<{ key: string; at: number; onlyIfCut?: boolean } | null>(null)
+  /** Moves the board to a day's column, or to Ideas when `day` is null. */
+  const jumpTo = (day: number | null, { onlyIfCut = false } = {}) => {
+    const key = columnKey(day)
     // A folded day opens, so there's something to see once it's reached.
     setFolded((was) => {
       if (!was.has(key)) return was
@@ -76,7 +80,7 @@ export function useBoardLayout(tripId: string, days: number) {
       next.delete(key)
       return store(next)
     })
-    setJump({ key, at: Date.now() })
+    setJump({ key, at: Date.now(), onlyIfCut })
   }
   // Leaving the Board, so coming back opens it on the day `landing.ts` says rather than on an old jump.
   const forgetJump = () => setJump(null)

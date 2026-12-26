@@ -64,6 +64,7 @@ export function DraftPlanDialog({
   open,
   tripId,
   startDate,
+  today,
   types,
   day = null,
   gaps = false,
@@ -73,6 +74,8 @@ export function DraftPlanDialog({
   open: boolean
   tripId: string
   startDate: string | null
+  /** The trip's day that is today, whose heading says so. Null while the trip isn't on. */
+  today: number | null
   types: readonly ActivityType[]
   /** Fill this one day's free time, rather than drafting every empty day. */
   day?: number | null
@@ -263,7 +266,7 @@ export function DraftPlanDialog({
                       <CardTitle>
                         <label className="flex w-fit items-center gap-2">
                           <Checkbox checked={tickState(dayRows)} onCheckedChange={(on) => tickAll(dayRows, on === true)} />
-                          {dayLabel(day, startDate)}
+                          {dayLabel(day, startDate, today)}
                         </label>
                       </CardTitle>
                     </CardHeader>

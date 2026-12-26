@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CopyIcon, Loader2Icon, SparklesIcon, Trash2Icon } from "lucide-react"
+import { BookmarkCheckIcon, BookmarkPlusIcon, CopyIcon, Loader2Icon, SparklesIcon, Trash2Icon } from "lucide-react"
 
 import { FoldingMenu, MenuAction, MenuLine } from "@/components/shared/folding-menu"
 import { useBoardActions } from "@/components/travel/board-actions"
@@ -11,7 +11,8 @@ import { getTravelErrorMessage } from "@/lib/travel/errors"
 
 /**
  * The open activity's ⋮: its actions alone, as wide as its longest row. Add
- * tips and Duplicate activity, then Delete activity in red under a line (task
+ * tips, Duplicate activity and Save to saved places ("Saved" once it is there,
+ * as on a card's right-click), then Delete activity in red under a line (task
  * "Misc 3": "Add delete actvitiy button here"). The activity's details moved
  * out of it into the right panel on 20 Dec 2026 ("Move all these out of the 2
  * dot dropdown into the right panel"; `activity-details.tsx`). With the
@@ -19,7 +20,8 @@ import { getTravelErrorMessage } from "@/lib/travel/errors"
  * scroll.
  */
 export function ActivityMenu({ activity, onNotesChanged }: { activity: Activity; onNotesChanged: () => void }) {
-  const { refresh } = useTrip()
+  const { page, refresh } = useTrip()
+  const placeSaved = page.savedIds.includes(activity.id)
   const [open, setOpen] = React.useState(false)
   const actions = useBoardActions()
   const [runTips, writingTips] = useAsyncAction(getTravelErrorMessage)
@@ -55,6 +57,16 @@ export function ActivityMenu({ activity, onNotesChanged }: { activity: Activity;
         }}
       >
         Duplicate activity
+      </MenuAction>
+      <MenuAction
+        icon={placeSaved ? <BookmarkCheckIcon className="size-4" /> : <BookmarkPlusIcon className="size-4" />}
+        disabled={actions.busy || placeSaved}
+        onClick={() => {
+          setOpen(false)
+          void actions.savePlaces([activity.id])
+        }}
+      >
+        {placeSaved ? "Saved" : "Save to saved places"}
       </MenuAction>
       <MenuLine />
       {/* Delete moves it to the trip's bin, where Put back returns it, so it doesn't ask first. */}

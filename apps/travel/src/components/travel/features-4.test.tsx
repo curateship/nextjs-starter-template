@@ -335,7 +335,7 @@ describe("notes: pins and the bin (parts 6 and 7)", () => {
   })
 
   it("lists a binned note in the trip's Bin, and puts it back", async () => {
-    act(() => root.render(withTrip(tripPage(), <BinDialog open onClose={() => {}} />)))
+    act(() => root.render(withTrip(tripPage(), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)))
     await settle()
     const text = document.body.textContent ?? ""
     expect(text).toContain("Ramen list")
@@ -347,7 +347,7 @@ describe("notes: pins and the bin (parts 6 and 7)", () => {
   })
 
   it("asks on the row before deleting a binned note for good", async () => {
-    act(() => root.render(withTrip(tripPage(), <BinDialog open onClose={() => {}} />)))
+    act(() => root.render(withTrip(tripPage(), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)))
     await settle()
     const trash = document.body.querySelector<HTMLButtonElement>('[aria-label="Delete Ramen list for good"]')!
     act(() => trash.click())

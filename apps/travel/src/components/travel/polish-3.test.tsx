@@ -287,7 +287,7 @@ const board = (shown: Activity[], actions: Partial<BoardActions> = {}) => (
 )
 
 const list = (shown: Activity[], actions: Partial<BoardActions> = {}) => (
-  <TripListView jump={null}
+  <TripListView sort="order" direction="asc" onSort={() => {}} jump={null}
     activities={shown}
     newActivity={() => null}
     actions={actions as BoardActions}
@@ -463,7 +463,7 @@ describe("the Board on a phone (part 10)", () => {
 describe("the Calendar tab on a phone (part 7)", () => {
   it("keeps the week at a readable width inside a box that scrolls sideways", () => {
     const tea = card("Tea ceremony", { startTime: "09:00" })
-    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView jump={null} activities={[tea]} />)
+    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView newActivity={() => null} jump={null} activities={[tea]} />)
     const week = host.querySelector('[data-date="2099-01-19"]')!.closest(".min-w-\\[720px\\]")
     expect(week).not.toBeNull()
     expect(week!.closest("[data-radix-scroll-area-viewport]")).not.toBeNull()
@@ -471,7 +471,7 @@ describe("the Calendar tab on a phone (part 7)", () => {
 
   it("drags a card with a mouse, and never with a finger, so a finger scrolls", async () => {
     const tea = card("Tea ceremony", { startTime: "09:00" })
-    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView jump={null} activities={[tea]} />)
+    draw(tripPage([tea], {}, { startDate: "2099-01-19" }), <TripCalendarView newActivity={() => null} jump={null} activities={[tea]} />)
     // The card's own name, and the copy that follows the pointer while it is dragged.
     // The span holding the words alone: the one around it also holds the Must do flag (Travel polish 4, part 21).
     const copies = () =>

@@ -92,6 +92,18 @@ export function nextTripOf(trips: readonly TripListRow[], at: Date = new Date())
   )
 }
 
+/**
+ * The trip Overview names when no dated one is coming: the first under
+ * Upcoming's No dates, which is A to Z.
+ */
+export function undatedTripOf(trips: readonly TripListRow[], at: Date = new Date()): TripListRow | null {
+  return (
+    trips
+      .filter((trip) => tabOf(trip, at) === "upcoming" && !trip.startDate)
+      .sort((a, b) => a.name.localeCompare(b.name))[0] ?? null
+  )
+}
+
 /** Which day of a trip that's on today, as "Day 3 of 7"; null when it isn't on. */
 export function dayOfTripLine(trip: Pick<TripListRow, "startDate" | "days" | "timeZone">, at: Date = new Date()) {
   if (!trip.startDate || countdown(trip, at) !== "on now") return null
@@ -144,6 +156,17 @@ export function whereFromAddress(address: string | null | undefined): { country:
   // A postcode or a state on its own: the town is the part before, unless that is a street with its number.
   const before = parts[parts.length - 3]
   return { country, city: before && !/\d/.test(before) ? townOf(before) : null }
+}
+
+/**
+ * The row to open once some leave a list (Travel polish 7, part 18): the one
+ * after the last of them, or the one before it when none follows. `order` is
+ * every row as listed; one in a shut fold isn't in `shown` and is passed over.
+ */
+export function rowAfter(order: readonly string[], gone: ReadonlySet<string>, shown: ReadonlySet<string>): string | undefined {
+  const last = order.reduce((at, id, index) => (gone.has(id) ? index : at), -1)
+  const stays = (id: string) => shown.has(id) && !gone.has(id)
+  return order.slice(last + 1).find(stays) ?? order.slice(0, last + 1).reverse().find(stays)
 }
 
 /** One row of the Places section: a saved place, or a card from a trip (Go again and Been). */

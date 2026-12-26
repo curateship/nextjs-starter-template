@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { loadPins, loadVisited, type BeforePin, type TripPin, type VisitedPin } from "@/lib/api/travel/trip-admin"
+import { useLoad } from "@/lib/hooks/use-load"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { TRIPS_MAP_PINS_KEY } from "@/lib/travel/panel-keys"
@@ -37,47 +38,17 @@ const MAP_PINS = ["destinations", "visited"] as const
 export function TripsMap() {
   const navigate = useNavigate()
   const [which, setWhich] = useRememberedChoice(TRIPS_MAP_PINS_KEY, "destinations", MAP_PINS)
-  const [pins, setPins] = React.useState<TripPin[] | null>(null)
-  const [visited, setVisited] = React.useState<Been[] | null>(null)
   const [picked, setPicked] = React.useState<string | null>(null)
-  // A failed read says so with Try again on both tabs, never "nothing here" (Travel polish part 2).
-  const [pinsFailed, setPinsFailed] = React.useState<string | null>(null)
-  const [visitedFailed, setVisitedFailed] = React.useState<string | null>(null)
-  const [pinsAsk, setPinsAsk] = React.useState(0)
-  const [visitedAsk, setVisitedAsk] = React.useState(0)
-  React.useEffect(() => {
-    let alive = true
-    loadPins()
-      .then((loaded) => {
-        if (!alive) return
-        setPinsFailed(null)
-        setPins(loaded)
-      })
-      .catch((error: unknown) => {
-        if (alive) setPinsFailed(getTravelErrorMessage(error))
-      })
-    return () => {
-      alive = false
-    }
-  }, [pinsAsk])
-  React.useEffect(() => {
-    if (which !== "visited") return
-    let alive = true
-    loadVisited()
-      .then((loaded) => {
-        if (!alive) return
-        setVisitedFailed(null)
-        setVisited(loaded)
-      })
-      .catch((error: unknown) => {
-        if (alive) setVisitedFailed(getTravelErrorMessage(error))
-      })
-    return () => {
-      alive = false
-    }
-  }, [which, visitedAsk])
-  const failed = which === "visited" ? visitedFailed : pinsFailed
-  const shownPin = which === "visited" ? visited?.find((pin) => beenId(pin) === picked) : undefined
+  // Both start from the pins of the last visit and read again behind them (Travel polish 7, part 14).
+  const pins = useLoad<TripPin[]>(loadPins, getTravelErrorMessage, { remember: "trips-map-pins" })
+  // Been is read only while its tab shows. Until then the read is left unanswered: an answer of nothing would take
+  // the place of the pins kept from last time.
+  const visited = useLoad<Been[]>(() => (which === "visited" ? loadVisited() : new Promise<never>(() => {})), getTravelErrorMessage, {
+    keys: [which],
+    remember: "trips-map-visited",
+  })
+  const read = which === "visited" ? visited : pins
+  const shownPin = which === "visited" ? visited.data?.find((pin) => beenId(pin) === picked) : undefined
   return (
     <section
       aria-label={which === "visited" ? "Places visited" : "Trip destinations"}
@@ -97,33 +68,24 @@ export function TripsMap() {
           </TabsList>
         </Tabs>
       </WidgetHeadingActions>
-      {failed ? (
-        <ErrorRow
-          message={failed}
-          onRetry={() => {
-            if (which === "visited") {
-              setVisitedFailed(null)
-              setVisitedAsk((was) => was + 1)
-            } else {
-              setPinsFailed(null)
-              setPinsAsk((was) => was + 1)
-            }
-          }}
-          className="min-h-48 flex-1 content-center"
-        />
-      ) : which === "visited" ? (
+      {/* A failed read says so with Try again on both tabs, never "nothing here" (Travel polish part 2), over the
+          pins of the last visit when there are any. */}
+      {read.error ? (
+        <ErrorRow message={read.error} onRetry={read.retry} className={read.data ? "p-3" : "min-h-48 flex-1 content-center"} />
+      ) : null}
+      {read.error && !read.data ? null : which === "visited" ? (
         <GoogleMap
           className="min-h-48 flex-1"
-          pins={(visited ?? []).map((pin) => ({ id: beenId(pin), lat: pin.lat, lng: pin.lng, title: `${pin.title}, ${beenWhere(pin)}` }))}
+          pins={(visited.data ?? []).map((pin) => ({ id: beenId(pin), lat: pin.lat, lng: pin.lng, title: `${pin.title}, ${beenWhere(pin)}` }))}
           openId={shownPin && beenId(shownPin)}
-          emptyText={visited === null ? "Loading the places you've been…" : "Mark a card with a place Done, or tick Been here on a saved place, to see it here."}
+          emptyText={visited.data === null ? "Loading the places you've been…" : "Mark a card with a place Done, or tick Been here on a saved place, to see it here."}
           onPick={setPicked}
         />
       ) : (
         <GoogleMap
           className="min-h-48 flex-1"
-          pins={(pins ?? []).map((pin) => ({ id: pin.tripId, lat: pin.lat, lng: pin.lng, title: `${pin.name}, ${pin.destination}` }))}
-          emptyText={pins === null ? "Loading your destinations…" : "Give a trip a destination to see it on the map."}
+          pins={(pins.data ?? []).map((pin) => ({ id: pin.tripId, lat: pin.lat, lng: pin.lng, title: `${pin.name}, ${pin.destination}` }))}
+          emptyText={pins.data === null ? "Loading your destinations…" : "Give a trip a destination to see it on the map."}
           onPick={(tripId) => void navigate({ to: "/trips/$tripId", params: { tripId } })}
         />
       )}

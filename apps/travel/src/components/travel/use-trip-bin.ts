@@ -21,7 +21,7 @@ export function useTripBin() {
       trips: { id: string; name: string }[],
       // Left off when the page is about to leave anyway: reloading a trip page whose trip has just
       // gone to the bin asks for a trip it can no longer see (Delete trip, on the trip page).
-      { reload = true }: { reload?: boolean } = {}
+      { reload = true, onGone }: { reload?: boolean; onGone?: (ids: string[]) => Promise<void> } = {}
     ) => {
       const done: string[] = []
       let failed = 0
@@ -34,6 +34,8 @@ export function useTripBin() {
             failed += 1
           }
         }
+        // The table opens its next row before the ones that went leave it.
+        await onGone?.(done)
         if (reload) await router.invalidate()
       })
       if (!ok) return false

@@ -22,6 +22,7 @@ import {
 } from "@/lib/api/travel/types"
 import {
   MAX_TYPES,
+  nextTypeColor,
   TYPE_COLORS,
   TYPE_COLOR_BAR,
   TYPE_COLOR_LABEL,
@@ -123,7 +124,7 @@ export default function ActivityTypesSettings() {
     setBusy(true)
     setStatus("saving")
     try {
-      const made = await addActivityType({ name: "New type", icon: "star", color: "pink" })
+      const made = await addActivityType({ name: "New type", icon: "star", color: nextTypeColor(heldTypes ?? []) })
       setTypes([...(heldTypes ?? []), made])
       setMadeId(made.id)
       setStatus("saved")

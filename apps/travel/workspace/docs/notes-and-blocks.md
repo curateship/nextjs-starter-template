@@ -57,7 +57,10 @@ on 6 Nov 2026 and work as they do there:
   to the next Fold section. Folding is yours alone, kept in this browser,
   never saved in the note.
 - **Links:** labelled web addresses, one a line, each opening in a new tab,
-  up to 30. The cog adds and removes them. A bare address such as
+  up to 30. The cog adds, changes and removes them. With the cog open, a click
+  on a link puts its name and address in the two boxes and Add reads Save;
+  saving keeps the link's place in the list. A second click on it, or Done,
+  empties the boxes and changes nothing. A bare address such as
   `example.com` is fine, as it is in Link.
 - **Web page** is the block that was called Link: a page as a small card
   with its title, picture and site. It is still stored as `noteLink`.
@@ -93,7 +96,8 @@ on 6 Nov 2026 and work as they do there:
     With no budget typed and at least one cost, a line reads "Total" with the sum
     in the bar's place, since the heading holds no amounts. With no costs either,
     neither shows. Under that are the By day and By type tabs, underlined (Tyler, 19 Dec 2026: "turn this
-    into underline tab"; pills until then). By day is a line per day. By type is a line per activity type
+    into underline tab"; pills until then). By day is a line per day; during the trip today's
+    ends with "Today" and the block opens with it in the middle. By type is a line per activity type
     with its icon, biggest first; cards with no type, or a removed one, count
     under Other. Costs in Ideas are listed apart and not counted. A stay
     counts once, on its first day.
@@ -155,7 +159,8 @@ on 6 Nov 2026 and work as they do there:
   with a place on the map can be ticked, and a map holds up to 25. The block
   draws them on a small Google map, numbered in the board's order and
   coloured by day like the Map tab, with Ideas in grey, and lists them under
-  the map. Its cog reopens the window to change the cards. Clicking a pin
+  the map. Its cog reopens the window to change the cards. During the trip, the
+  window names today's cards "Day 3 · Today". Clicking a pin
   opens that card. With no browser map key the map says what's missing, as
   the Map tab does.
 - **Link.** An empty Link block asks for a web address. A bare one such as

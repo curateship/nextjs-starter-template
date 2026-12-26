@@ -8,6 +8,7 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { formatTripDates } from "@/lib/travel/dates"
+import { scrollBoxTo } from "@/lib/travel/landing"
 import { shareOfYear, startingYear, yearBars } from "@/lib/travel/trip-year"
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -22,7 +23,9 @@ const ROW_PX = 36
  * bar across its days, with its small cover, name and dates. Clicking a bar
  * opens the trip, and the arrows step a year at a time. It opens on the year
  * of the next trip, and pressing the year between the arrows goes back there. Trips with no dates can't be placed, so a line says how
- * many there are. A thin line marks today in this year. On a narrow screen the months scroll sideways.
+ * many there are. A thin line marks today in this year. On a narrow screen the months scroll sideways,
+ * opening with this month in view in this year, and at January in any other
+ * (Travel polish 7, part 13).
  */
 export function TripsYearView({ trips, onOpen }: { trips: readonly TripListRow[]; onOpen: (trip: TripListRow) => void }) {
   const [openedOn] = React.useState(() => startingYear(trips))
@@ -31,9 +34,17 @@ export function TripsYearView({ trips, onOpen }: { trips: readonly TripListRow[]
   const today = useToday()
   const todayAt = today ? shareOfYear(today, year) : null
   const undated = trips.filter((trip) => !trip.startDate).length
+  const months = React.useRef<HTMLDivElement>(null)
+  const opensOn = today && Number(today.slice(0, 4)) === year ? Number(today.slice(5, 7)) : 1
+  React.useEffect(() => {
+    const heading = months.current?.children[opensOn - 1] as HTMLElement | undefined
+    scrollBoxTo(heading?.closest<HTMLElement>("[data-radix-scroll-area-viewport]") ?? null, heading ?? null, { onlyIfCut: true })
+  }, [opensOn, year])
 
   return (
-    <div className="grid gap-3 p-3">
+    // The column is held to the widget's width, so the months scroll in their own box. Left to itself it grew to all
+    // twelve, and those past the edge couldn't be reached.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <div className="flex items-center gap-1">
           <YearButton label="Previous year" onClick={() => setYear(year - 1)}>
@@ -65,7 +76,7 @@ export function TripsYearView({ trips, onOpen }: { trips: readonly TripListRow[]
       </div>
       <ScrollArea className="w-full">
         <div className="min-w-[720px] pb-2">
-          <div className="grid grid-cols-12 border-b text-xs text-muted-foreground">
+          <div ref={months} className="grid grid-cols-12 border-b text-xs text-muted-foreground">
             {MONTHS.map((month) => (
               <span key={month} className="border-l px-1.5 py-1 first:border-l-0">
                 {month}

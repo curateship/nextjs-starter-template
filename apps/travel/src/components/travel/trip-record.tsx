@@ -9,7 +9,9 @@ import { SidePanelCollapseButton } from "@/components/shared/three-panels"
 import { RatingValue, STAR_ON } from "@/components/travel/stars"
 import { BinGoesLine } from "@/components/travel/local-day"
 import { CoverImage } from "@/components/travel/cover-image"
-import { TripProvider, type TripContextValue } from "@/components/travel/trip-context"
+import { NameInPlace } from "@/components/travel/saving-fields"
+import { useSaveTrip } from "@/components/travel/trip-budget-card"
+import { TripProvider, useTrip, type TripContextValue } from "@/components/travel/trip-context"
 import { TripMenu } from "@/components/travel/trip-menu"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
@@ -24,7 +26,7 @@ import { readDayInfo } from "@/lib/travel/trip-days"
 import { countdown, dateOfDay, formatDayDate, formatTripDates, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { noteFirstLine } from "@/lib/travel/notes"
-import { DAY_PART_LABEL, TRIP_STATUS_DOT, TRIP_STATUS_LABEL } from "@/lib/travel/rules"
+import { DAY_PART_LABEL, TRIP_NAME_MAX, TRIP_STATUS_DOT, TRIP_STATUS_LABEL } from "@/lib/travel/rules"
 import type { ActivityType } from "@/lib/travel/activity-types"
 import { smallPhoto } from "@/lib/travel/trip-photos"
 import type { TripSearch } from "@/lib/travel/trip-search"
@@ -40,7 +42,8 @@ const NO_TYPES: TripContextValue["typesById"] = new Map()
  * Tyler's picture of 12 Nov 2026 ("redesign the right trip panel").
  *
  * - **Header:** a soft sky band with the trip's cover as a small rounded
- *   picture, its name and destination, then its ⋮ and the collapse button.
+ *   picture, its name, which is written in place, and destination, then its
+ *   ⋮ and the collapse button.
  *   The ⋮ is the trip page's Trip settings, so the trip changes here without
  *   opening it, with Copy and Archive added above Rate the trip.
  * - **Cards:** the standard side panel card, one under the next, each folding
@@ -69,10 +72,13 @@ export function TripRecord({
   const navigate = useNavigate()
   const readOnly = useTravelOffline()
   const binned = trip.deletedAt !== null
+  // A trip opened before starts from its last read and reads again behind it (Travel polish 7, part 19). One in
+  // the Bin starts from nothing, or its cards would show there for a moment.
   const read = useLoad(() => (binned ? Promise.resolve(null) : loadTrip(trip.id)), getTravelErrorMessage, {
     keys: [trip.id, binned],
+    remember: binned ? undefined : `trip-record:${trip.id}`,
   })
-  const page = read.data
+  const page = binned ? null : read.data
   const { retry, setData } = read
 
   const refresh = React.useCallback(async () => {
@@ -103,6 +109,7 @@ export function TripRecord({
   }, [openAt, page, readOnly, refresh])
 
   const contents = React.useMemo(() => (page ? tripContents(page) : null), [page])
+  const today = page ? todaysDay(page.trip) : null
   const typesById = context?.typesById ?? NO_TYPES
   const cover = page?.trip.coverUrl ?? trip.coverUrl
   const name = page?.trip.name ?? trip.name
@@ -157,7 +164,11 @@ export function TripRecord({
           }
         />
         <span className="grid min-w-0 flex-1 leading-tight">
-          <h2 className="font-heading truncate text-[0.825rem] font-semibold">{name}</h2>
+          {context && !readOnly ? (
+            <TripName />
+          ) : (
+            <h2 className="font-heading truncate text-[0.825rem] font-semibold">{name}</h2>
+          )}
           {trip.destination ? <span className="truncate text-xs text-muted-foreground">{trip.destination}</span> : null}
         </span>
         <span className="flex shrink-0 items-center">
@@ -171,10 +182,12 @@ export function TripRecord({
           <PanelCard icon={<InfoIcon />} storageId="trip-record-details" title="Details">
             <TripDetails trip={trip} />
           </PanelCard>
+          {read.error && !binned ? <ErrorRow message={read.error} onRetry={retry} className="p-4" /> : null}
           {contents ? (
             <>
               <PanelCard icon={<CalendarDaysIcon />} storageId="trip-record-itinerary" title="Itinerary" meta={contents.days.length}>
-                <Itinerary days={contents.days} today={page ? todaysDay(page.trip) : null} cardPhoto={contents.cardPhoto} typesById={typesById} onOpen={openAt} />
+                {/* Drawn afresh when today's day changes, so the last read's dates never leave another day unfolded. */}
+                <Itinerary key={today} days={contents.days} today={today} cardPhoto={contents.cardPhoto} typesById={typesById} onOpen={openAt} />
               </PanelCard>
               <PanelCard icon={<ImagesIcon />} storageId="trip-record-photos" title="Photos" meta={contents.photos.length}>
                 <Photos photos={contents.photos} typesById={typesById} onOpen={openAt} />
@@ -183,9 +196,7 @@ export function TripRecord({
                 <Notes notes={contents.notes} onOpen={openAt} />
               </PanelCard>
             </>
-          ) : binned ? null : read.error ? (
-            <ErrorRow message={read.error} onRetry={retry} className="p-4" />
-          ) : (
+          ) : binned || read.error ? null : (
             <LoadingRow label="Loading the trip…" />
           )}
         </div>
@@ -204,6 +215,18 @@ export function TripRecord({
     </div>
   )
   return context ? <TripProvider value={context}>{panel}</TripProvider> : panel
+}
+
+/** The trip's name, written in place in the header as it is on the trip's own page (Travel polish 7, part 21). */
+function TripName() {
+  const { page } = useTrip()
+  const save = useSaveTrip()
+  return (
+    // Its words line up with the destination under them, and it keeps the header's height.
+    <h2 className="font-heading -ml-1.5 flex min-w-0 text-[0.825rem] font-semibold [&>input]:h-6">
+      <NameInPlace value={page.trip.name} maxLength={TRIP_NAME_MAX} readOnly={false} onSave={(name) => save({ name })} />
+    </h2>
+  )
 }
 
 /** One line of Details, as every record's card draws one: the name grey on the left, what it holds on the right. */

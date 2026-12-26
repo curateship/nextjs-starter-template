@@ -36,6 +36,10 @@ saved until Create activity.
 - **A picked place already on the trip** keeps its name and address without the
   pin, and the error says where the first one is, since a trip takes one card
   per Google place. The nights, hours, website and phone still save.
+- **A picked place's first Google photo** becomes the activity's picture a moment
+  after it opens, as it does for a place picked in the activity's details. A
+  photo that won't come leaves the picture empty and says nothing, and a place
+  already on the trip isn't asked for one.
 - **Start time has Clear** beside it while a time is set.
 - **Create activity** makes the activity on its day, then saves the place,
   nights and cost. The new activity opens in the right panel.

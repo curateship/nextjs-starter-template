@@ -6,10 +6,13 @@ import { typeOf, useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
+import { todaysDay } from "@/lib/travel/dates"
 import { smallPhoto, tripPhotoGroups, type TripPhoto } from "@/lib/travel/trip-photos"
 import { cn } from "@/lib/utils"
 
 const PHOTO = "aspect-square w-full rounded-md border bg-muted group-focus-visible/photo:ring-2 group-focus-visible/photo:ring-ring"
+/** The open activity's photos. The gap keeps the line apart from a picture of its own colour. */
+const OPEN_PHOTO = "outline-2 outline-offset-1 outline-foreground"
 
 /**
  * The Photos tab, after Map (Travel features 3, part 6; Tyler, 5 Nov 2026:
@@ -17,11 +20,13 @@ const PHOTO = "aspect-square w-full rounded-md border bg-muted group-focus-visib
  * one grid under a heading per day, then Ideas, then the trip's description
  * and notes. A card's photo opens the card; a picture in the trip's notes
  * opens that note in the left panel. It follows the board's search and Filter,
- * and says how many photos they hide (Travel polish 5, part 7).
+ * and says how many photos they hide (Travel polish 5, part 7). The open
+ * activity's photos have an outline (Travel polish 7, part 8).
  */
 export function TripPhotosView({ activities }: { activities: Activity[] }) {
-  const { page, typesById, openActivity, openTripNote } = useTrip()
+  const { page, typesById, openActivity, openActivityId, openTripNote } = useTrip()
   const { trip } = page
+  const today = todaysDay(trip)
   const typeOfCard = (activityId: string) => {
     const card = activities.find((activity) => activity.id === activityId)
     return card ? typeOf(card, typesById) : null
@@ -63,36 +68,41 @@ export function TripPhotosView({ activities }: { activities: Activity[] }) {
         {groups.map((group) => (
           <section key={group.key} className="grid gap-2">
             <h3 className="text-sm font-medium">
-              {group.day === "notes" ? "Trip notes" : group.day === null ? "Ideas" : dayLabel(group.day, trip.startDate)}
+              {group.day === "notes" ? "Trip notes" : group.day === null ? "Ideas" : dayLabel(group.day, trip.startDate, today)}
               <span className="ml-2 text-muted-foreground">{group.photos.length}</span>
             </h3>
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
-              {group.photos.map((photo, index) => (
-                <li key={`${photo.url}:${index}`}>
-                  <button
-                    type="button"
-                    aria-label={`Open ${photo.caption}`}
-                    className="group/photo grid w-full gap-1 text-left focus-visible:outline-none"
-                    onClick={() => open(photo)}
-                  >
-                    <CoverImage
-                      url={smallPhoto(photo.url)}
-                      lazy
-                      className={cn(PHOTO, "object-cover")}
-                      fallback={
-                        <span className={cn(PHOTO, "flex items-center justify-center")}>
-                          {photo.home.kind === "card" ? (
-                            <ActivityTypeIcon type={typeOfCard(photo.home.activityId)} />
-                          ) : (
-                            <ImagesIcon className="size-4 text-muted-foreground" aria-hidden />
-                          )}
-                        </span>
-                      }
-                    />
-                    <span className="truncate text-xs text-muted-foreground">{photo.caption}</span>
-                  </button>
-                </li>
-              ))}
+              {group.photos.map((photo, index) => {
+                const isOpen = photo.home.kind === "card" && photo.home.activityId === openActivityId
+                const look = cn(PHOTO, isOpen && OPEN_PHOTO)
+                return (
+                  <li key={`${photo.url}:${index}`}>
+                    <button
+                      type="button"
+                      aria-label={`Open ${photo.caption}`}
+                      aria-current={isOpen || undefined}
+                      className="group/photo grid w-full gap-1 text-left focus-visible:outline-none"
+                      onClick={() => open(photo)}
+                    >
+                      <CoverImage
+                        url={smallPhoto(photo.url)}
+                        lazy
+                        className={cn(look, "object-cover")}
+                        fallback={
+                          <span className={cn(look, "flex items-center justify-center")}>
+                            {photo.home.kind === "card" ? (
+                              <ActivityTypeIcon type={typeOfCard(photo.home.activityId)} />
+                            ) : (
+                              <ImagesIcon className="size-4 text-muted-foreground" aria-hidden />
+                            )}
+                          </span>
+                        }
+                      />
+                      <span className="truncate text-xs text-muted-foreground">{photo.caption}</span>
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           </section>
         ))}

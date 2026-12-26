@@ -4,6 +4,7 @@ import { Loader2Icon } from "lucide-react"
 import { dayLabel } from "@/components/travel/new-activity"
 import { PlaceSearchField } from "@/components/travel/place-search-field"
 import { StartTimeField } from "@/components/travel/start-time-field"
+import { useTrip } from "@/components/travel/trip-context"
 import { ActivityTypeSelect } from "@/components/travel/type-icon"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,7 +22,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { readBooking, type BookingDraft } from "@/lib/api/travel/booking-email"
-import type { PlaceDetails } from "@/lib/api/travel/services"
+import { fillPlacePhoto, type PlaceDetails } from "@/lib/api/travel/services"
 import { makeActivity, saveActivity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import type { ActivityType } from "@/lib/travel/activity-types"
@@ -86,8 +87,10 @@ export function PasteBookingDialog({
   today: number | null
   types: readonly ActivityType[]
   currency: string
-  onCreated: (activityId: string) => void
+  /** The activity made, and its day, or null for Ideas. */
+  onCreated: (activityId: string, day: number | null) => void
 }) {
+  const { refresh } = useTrip()
   const [email, setEmail] = React.useState("")
   const [draft, setDraft] = React.useState<BookingDraft | null>(null)
   const [form, setForm] = React.useState<Form | null>(null)
@@ -163,6 +166,8 @@ export function PasteBookingDialog({
     const nights = isStay ? Number.parseInt(form.nights, 10) : Number.NaN
     const day = form.day === IDEAS ? null : Number(form.day)
     let activityId = ""
+    // The picked place's first photo, once the activity holds that place.
+    let photoName = null as string | null
     const ok = await run(async () => {
       activityId = (
         await makeActivity({
@@ -192,6 +197,7 @@ export function PasteBookingDialog({
       try {
         // An address changed after the pick, such as a floor added, keeps the place's pin.
         await saveActivity({ ...rest, place: { ...picked.place, address } })
+        photoName = picked.photoName
       } catch (error) {
         if (!isAlreadyOnTrip(getTravelErrorMessage(error))) throw error
         // A trip takes one card per Google place, so this one keeps the words without the pin, and the error
@@ -203,8 +209,15 @@ export function PasteBookingDialog({
     // When the activity was made but the rest didn't save, it opens anyway so
     // the person fixes it there, rather than pressing again and making two.
     if (!ok && !activityId) return
-    onCreated(activityId)
+    onCreated(activityId, day)
     onClose()
+    // It lands a moment after the activity opens, as on a place picked in its details (Travel polish 7, part 24). One
+    // that won't come says nothing.
+    if (photoName) {
+      void fillPlacePhoto(activityId, photoName)
+        .then((filled) => (filled.photo ? refresh() : undefined))
+        .catch(() => undefined)
+    }
   }
 
   const dirty = email.trim() !== "" || draft !== null

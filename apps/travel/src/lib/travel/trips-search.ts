@@ -51,8 +51,8 @@ export const PLACE_SORT_LABELS: Record<PlaceSort | "newest", string> = {
   last: "Last time you went",
 }
 
-/** The Trips table's sortable columns; Dates when absent. */
-export const TRIP_ORDERS = ["name", "days", "status", "rating"] as const
+/** The Trips table's sortable columns; the tab's own order when absent. */
+export const TRIP_ORDERS = ["name", "start", "days", "status", "rating"] as const
 
 export type TripsSearch = {
   section?: Exclude<TripsSection, "trips">
@@ -68,7 +68,7 @@ export type TripsSearch = {
   type?: string
   group?: PlaceGroup
   sort?: PlaceSort
-  /** The Trips table's column sorted by, and which way; Dates soonest first when absent. */
+  /** The Trips table's column sorted by, and which way; the tab's own order when absent. */
   order?: (typeof TRIP_ORDERS)[number]
   direction?: "asc" | "desc"
   /** The trip or place open on the right. */
