@@ -103,7 +103,7 @@ describe("a guide's address", () => {
   })
 
   it("forwards its old address after a rename", async () => {
-    const made = await guide(alpha, "Best brunch", [])
+    const made = await guide(alpha, "Best brunch", [(await listing(alpha, "Kept")).id])
     await updateGuide(alpha.id, made.id, { slug: "brunch-west-end" }, database)
 
     expect(
@@ -301,7 +301,8 @@ describe("a draft guide is nowhere", () => {
       shareCard: 404,
     })
 
-    await updateGuide(alpha.id, made.id, { status: "published" }, database)
+    const shown = await listing(alpha, "Kept")
+    await updateGuide(alpha.id, made.id, { status: "published", listingIds: [shown.id] }, database)
     expect(await everywhere("best-brunch")).toEqual({
       page: true,
       list: ["best-brunch"],
@@ -313,7 +314,7 @@ describe("a draft guide is nowhere", () => {
   })
 
   it("is advertised nowhere while the Guides page is switched off", async () => {
-    await guide(alpha, "Best brunch", [])
+    await guide(alpha, "Best brunch", [(await listing(alpha, "Kept")).id])
     await database
       .update(customShellWorkspaces)
       .set({ settings: { pages: { "/guides": { visibility: "off" } } } })
@@ -324,5 +325,26 @@ describe("a draft guide is nowhere", () => {
     expect(found.search).toEqual([])
     expect(found.feed).toEqual([])
     expect(found.shareCard).toBe(404)
+  })
+})
+
+describe("publishing a guide with nothing to show", () => {
+  it("is refused until it holds a published listing, and undoes the whole save", async () => {
+    const made = await createGuide(alpha.id, { title: "Best brunch" }, database)
+    const draft = await createListing(alpha.id, { title: "Not open yet" }, database)
+    const publish = (listingIds?: string[]) => updateGuide(alpha.id, made.id, { status: "published", title: "Brunch", listingIds }, database)
+    await expect(publish()).rejects.toThrow("Add a published listing first.")
+    await expect(publish([draft.id])).rejects.toThrow("Add a published listing first.")
+    const [kept] = (await listGuides(alpha.id, {}, database)).guides
+    expect(kept).toMatchObject({ title: "Best brunch", status: "draft", listings: 0 })
+
+    const kitchen = await listing(alpha, "Kitchen")
+    expect(await publish([draft.id, kitchen.id])).toMatchObject({ title: "Brunch", status: "published" })
+  })
+
+  it("leaves a guide already public alone when its last listing goes", async () => {
+    const kitchen = await listing(alpha, "Kitchen")
+    const made = await guide(alpha, "Best brunch", [kitchen.id])
+    expect(await updateGuide(alpha.id, made.id, { status: "published", listingIds: [] }, database)).toMatchObject({ status: "published" })
   })
 })

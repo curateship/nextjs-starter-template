@@ -29,12 +29,14 @@ import { ListingCustomCards } from "@/components/directory/listing-custom-cards"
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
+import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
 import {
   AutoSaveWords,
   PickGroup,
   RecordMenu,
   SavesWhenLeft,
   useAutoSave,
+  useOpenInMenu,
   type MenuAction,
 } from "@/components/directory/listings-dashboard/section-parts"
 import { PostedByLine } from "@/components/directory/posted-by-line"
@@ -57,7 +59,7 @@ import {
 } from "@/components/jobs/job-form-fields"
 import { JobDescriptionField } from "@/components/jobs/job-description-field"
 import { CharacterCount } from "@/components/shared/character-count"
-import { PickRow, RowButton } from "@/components/shared/notes/pick-rows"
+import { RowButton } from "@/components/shared/notes/pick-rows"
 import { RecordPreviewLink } from "@/components/shared/record-preview-link"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -88,7 +90,6 @@ import {
 import type { JobKind } from "@/lib/api/jobs/kinds"
 import { formCustomValues } from "@/lib/directory/custom-fields"
 import { waitedText } from "@/lib/directory/listings-dashboard-page"
-import { slugFromTitle } from "@/lib/directory/slugs"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -355,7 +356,7 @@ function ChangeRecord({
 }
 
 /** Everything the open job saves by itself, as it is typed. */
-type Form = JobDraft & { slug: string; listingId: string | null; placeName: string; placeAddress: string }
+type Form = JobDraft & { listingId: string | null; placeName: string; placeAddress: string }
 
 function JobForm({
   record,
@@ -376,7 +377,6 @@ function JobForm({
     return {
       ...jobDraft(copyOfDetails(job)),
       customValues: formCustomValues(sections, job.customValues),
-      slug: job.slug,
       listingId: job.place.listingId,
       placeName: record.typedPlace.name,
       placeAddress: record.typedPlace.address,
@@ -389,9 +389,9 @@ function JobForm({
   )
   const place = listing ?? { name: form.placeName.trim(), address: form.placeAddress.trim() }
 
-  const { slug, listingId, placeName, placeAddress, ...draft } = form
+  const { listingId, placeName, placeAddress, ...draft } = form
   const read = readJobDraft(draft)
-  const patch: JobPatch | null = read.details ? { ...read.details, slug, listingId, placeName, placeAddress } : null
+  const patch: JobPatch | null = read.details ? { ...read.details, listingId, placeName, placeAddress } : null
   /** What the server last took. The first one is the record as it opened. */
   const saved = React.useRef(patch)
 
@@ -417,6 +417,18 @@ function JobForm({
       if (patch) await save(patch)
     },
   })
+
+  const address = useAddressPart({
+    id: "job-slug",
+    saved: job.slug,
+    save: async (slug) => {
+      const now = await saveJob(job.id, { slug })
+      onSaved()
+      return now.slug
+    },
+    message: getJobErrorMessage,
+  })
+  const { menu: recordMenu, openBox } = useOpenInMenu()
 
   const answer = useAnswer(record, actions.moved)
   const [run, busy] = useAsyncAction(getJobErrorMessage)
@@ -486,32 +498,22 @@ function JobForm({
           <>
             <RecordPreviewLink
               word="job"
-              path={`/jobs/${slug}`}
+              path={`/jobs/${address.address}`}
               published={job.status === "open" || job.status === "closed"}
             />
             <RecordMenu
               label="Job menu"
+              menu={recordMenu}
               groups={
                 <PickGroup title="The job">
                   {editable ? (
-                    <PickRow label="Address part" value={slug}>
-                      <div className="grid gap-2">
-                        <FieldLabel
-                          htmlFor="job-slug"
-                          hint="The part after /jobs/ in the job's address. Changing it changes the address. Old links forward to the new one."
-                        >
-                          Address part
-                        </FieldLabel>
-                        {/* Never mid-word: a half-typed address would move the public page with every key. */}
-                        <SavesWhenLeft
-                          id="job-slug"
-                          value={slug}
-                          onSave={(next) => update({ slug: next.trim() || slugFromTitle(form.title) })}
-                        />
-                      </div>
-                    </PickRow>
+                    <AddressPartRow
+                      part={address}
+                      title={form.title}
+                      hint="The part after /jobs/ in the job's address. Changing it changes the address. Old links forward to the new one."
+                    />
                   ) : (
-                    <RowButton label="Address part" value={slug} disabled open={false} />
+                    <RowButton label="Address part" value={address.address} disabled open={false} />
                   )}
                   <RowButton label="Posted by" value={postedBy} disabled open={false} />
                   <RowButton label="Status" value={JOB_STATUS_LABELS[job.status]} disabled open={false} />
@@ -711,7 +713,12 @@ function JobForm({
           <>
             <FooterState>
               {editable ? (
-                <AutoSaveWords state={auto.state} ready={!why} why={why ?? undefined} />
+                <AutoSaveWords
+                  state={address.saving ? "saving" : auto.state}
+                  ready={!why && !address.problem}
+                  why={why ?? ADDRESS_WHY}
+                  onFix={why ? undefined : () => openBox({ row: `${address.id}-row`, box: address.id })}
+                />
               ) : (
                 <span className="text-muted-foreground">
                   {job.status === "waiting" ? sentAgo(job.submittedAt) : JOB_STATUS_LABELS[job.status]}

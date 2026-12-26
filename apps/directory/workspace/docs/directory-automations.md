@@ -90,6 +90,8 @@ own rather than a change to the shell's email step.
 
 - **It writes to the person the trigger is about.** A flow that did not start
   from a directory trigger has nobody for it to write to, and the step says so.
+- **Subject and Message count their letters,** up to 200 and 5,000. So does
+  Notes for the AI on the step that drafts events, up to 4,000.
 - **Plain text.** Each line of the message becomes a paragraph, sent through
   the directory's own mail code with the site's sender.
 - **Somebody who opted out in People is skipped**, and every email ends with a

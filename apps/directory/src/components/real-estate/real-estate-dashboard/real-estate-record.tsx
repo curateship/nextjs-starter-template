@@ -43,12 +43,14 @@ import { ListingPhotosRow } from "@/components/directory/listing-photos-row"
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { ListingTypeChip } from "@/components/directory/listing-type-chip"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
+import { ADDRESS_WHY, AddressPartRow, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
 import {
   AutoSaveWords,
   PickGroup,
   RecordMenu,
   SavesWhenLeft,
   useAutoSave,
+  useOpenInMenu,
   type MenuAction,
 } from "@/components/directory/listings-dashboard/section-parts"
 import { PostedByLine } from "@/components/directory/posted-by-line"
@@ -76,7 +78,7 @@ import { RealEstateTimesDialog } from "@/components/real-estate/real-estate-time
 import { RealEstateUnitsDialog } from "@/components/real-estate/real-estate-units-dialog"
 import { RealEstateWriteUpField } from "@/components/real-estate/real-estate-write-up-field"
 import { CharacterCount } from "@/components/shared/character-count"
-import { PickRow, RowButton } from "@/components/shared/notes/pick-rows"
+import { RowButton } from "@/components/shared/notes/pick-rows"
 import { RecordPreviewLink } from "@/components/shared/record-preview-link"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -117,7 +119,6 @@ import {
 import { formCustomValues } from "@/lib/directory/custom-fields"
 import { MAX_REAL_ESTATE_FLOOR_PLANS, MAX_REAL_ESTATE_GALLERY_IMAGES } from "@/lib/directory/listing-details"
 import { waitedText } from "@/lib/directory/listings-dashboard-page"
-import { slugFromTitle } from "@/lib/directory/slugs"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
@@ -435,7 +436,7 @@ function ChangeRecord({
 }
 
 /** Everything the open property saves by itself, as it is typed. */
-type Form = RealEstateDraft & { slug: string; listingId: string | null; listerName: string }
+type Form = RealEstateDraft & { listingId: string | null; listerName: string }
 
 type Look = { icon: React.ReactNode; label: string; value: React.ReactNode; tone?: PropertyTone }
 
@@ -474,7 +475,6 @@ function RealEstateForm({
   const [form, setForm] = React.useState<Form>(() => ({
     ...realEstateDraft(copyOfDetails(property)),
     customValues: formCustomValues(sections, property.customValues),
-    slug: property.slug,
     listingId: property.lister.listingId,
     listerName: record.typedListerName,
   }))
@@ -483,14 +483,14 @@ function RealEstateForm({
   const [listing, setListing] = React.useState(property.lister.listingId ? { name: property.lister.name } : null)
   const listerName = listing?.name ?? form.listerName.trim()
 
-  const { slug, listingId, listerName: typedListerName, ...draft } = form
+  const { listingId, listerName: typedListerName, ...draft } = form
   const read = readRealEstateDraft(draft)
   const patch = React.useMemo((): RealEstatePatch | null => {
     if (!read.details) return null
     // A building's rent is written from its units, so the record never sends one.
     const { priceCents, ...rest } = read.details
-    return { ...rest, ...(building ? {} : { priceCents }), slug, listingId, listerName: typedListerName }
-  }, [read.details, building, slug, listingId, typedListerName])
+    return { ...rest, ...(building ? {} : { priceCents }), listingId, listerName: typedListerName }
+  }, [read.details, building, listingId, typedListerName])
   /** What the server last took. The first one is the record as it opened. */
   const saved = React.useRef(patch)
 
@@ -517,6 +517,18 @@ function RealEstateForm({
       if (patch) await save(patch)
     },
   })
+
+  const pagePart = useAddressPart({
+    id: "property-slug",
+    saved: property.slug,
+    save: async (slug) => {
+      const now = await saveRealEstate(property.id, { slug })
+      onSaved()
+      return now.slug
+    },
+    message: getRealEstateErrorMessage,
+  })
+  const { menu: recordMenu, openBox } = useOpenInMenu()
 
   const answer = useAnswer(record, actions.moved)
   const [run, busy] = useAsyncAction(getRealEstateErrorMessage)
@@ -644,32 +656,22 @@ function RealEstateForm({
           <>
             <RecordPreviewLink
               word="property"
-              path={`/real-estate/${slug}`}
+              path={`/real-estate/${pagePart.address}`}
               published={property.status === "active" || property.status === "ended"}
             />
             <RecordMenu
               label="Property menu"
+              menu={recordMenu}
               groups={
                 <PickGroup title="The property">
                   {editable ? (
-                    <PickRow label="Address part" value={slug}>
-                      <div className="grid gap-2">
-                        <FieldLabel
-                          htmlFor="property-slug"
-                          hint="The part after /real-estate/ in the property's address. Changing it changes the address. Old links forward to the new one."
-                        >
-                          Address part
-                        </FieldLabel>
-                        {/* Never mid-word: a half-typed address would move the public page with every key. */}
-                        <SavesWhenLeft
-                          id="property-slug"
-                          value={slug}
-                          onSave={(next) => update({ slug: next.trim() || slugFromTitle(form.title) })}
-                        />
-                      </div>
-                    </PickRow>
+                    <AddressPartRow
+                      part={pagePart}
+                      title={form.title}
+                      hint="The part after /real-estate/ in the property's address. Changing it changes the address. Old links forward to the new one."
+                    />
                   ) : (
-                    <RowButton label="Address part" value={slug} disabled open={false} />
+                    <RowButton label="Address part" value={pagePart.address} disabled open={false} />
                   )}
                   <RowButton label="Posted by" value={postedBy} disabled open={false} />
                   <RowButton label="Status" value={REAL_ESTATE_STATUS_LABELS[property.status]} disabled open={false} />
@@ -1135,7 +1137,12 @@ function RealEstateForm({
           <>
             <FooterState>
               {editable ? (
-                <AutoSaveWords state={auto.state} ready={!why} why={why ?? undefined} />
+                <AutoSaveWords
+                  state={pagePart.saving ? "saving" : auto.state}
+                  ready={!why && !pagePart.problem}
+                  why={why ?? ADDRESS_WHY}
+                  onFix={why ? undefined : () => openBox({ row: `${pagePart.id}-row`, box: pagePart.id })}
+                />
               ) : (
                 <span className="text-muted-foreground">
                   {property.status === "waiting" ? sentAgo(property.submittedAt) : REAL_ESTATE_STATUS_LABELS[property.status]}

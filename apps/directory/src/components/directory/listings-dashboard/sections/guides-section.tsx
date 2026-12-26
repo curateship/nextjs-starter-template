@@ -7,6 +7,7 @@ import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-f
 import { GuideListings } from "@/components/directory/guide-listings"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
+import { ADDRESS_WHY, AddressPartBox, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
 import {
   AutoSaveWords,
   ListPager,
@@ -21,6 +22,7 @@ import {
   type SectionProps,
 } from "@/components/directory/listings-dashboard/section-parts"
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { CharacterCount } from "@/components/shared/character-count"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { FilterPopover } from "@/components/shared/filter-popover"
@@ -48,23 +50,25 @@ import {
   saveGuide,
   saveNewGuide,
 } from "@/lib/api/directory/guides"
-import { GUIDE_SORT_COLUMNS, guideSortDirection, MAX_GUIDE_INTRO, MAX_GUIDE_TITLE, type GuideSortColumn } from "@/lib/directory/guides"
+import { GUIDE_SORT_COLUMNS, guidePublishProblem, guideSortDirection, MAX_GUIDE_INTRO, MAX_GUIDE_TITLE, type GuideSortColumn } from "@/lib/directory/guides"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
-import { slugFromTitle } from "@/lib/directory/slugs"
 import { formatDate } from "@/lib/format/format-time"
 import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
+import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
+import { showErrorToast } from "@/lib/toast/error-toast"
 
 type Data = Awaited<ReturnType<typeof loadGuidesPage>>
 type GuideRow = Data["guides"][number]
 type GuideStatus = "draft" | "published"
 type ForEdit = NonNullable<Awaited<ReturnType<typeof loadGuideForEdit>>>
 
-/** One read per guide, shared by a hover and the open. */
+/** One read per guide, shared by a hover and the open, and dropped when Guides is left. */
 const guideCache = makeRecordCache((id: string) => loadGuideForEdit(id))
 
 const STATUS_LABELS: Record<GuideStatus, string> = { draft: "Draft", published: "Published" }
@@ -94,6 +98,8 @@ export function GuidesSection({ data, search, frame, onChanged }: SectionProps<D
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [confirm, setConfirm] = React.useState<GuideRow[] | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastConfirm = useLastValue(confirm)
   const [run, busy] = useAsyncAction(getGuideErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -103,6 +109,9 @@ export function GuidesSection({ data, search, frame, onChanged }: SectionProps<D
   const openId = search.open
   useOpenFirstRow(ids, openId, listKey)
   const openRow = data.guides.find((guide) => guide.id === openId) ?? null
+
+  // A guide keeps its listings' statuses, and those change under Listings.
+  React.useEffect(() => () => guideCache.forget(), [])
 
   const refresh = async () => {
     guideCache.forget()
@@ -302,15 +311,15 @@ export function GuidesSection({ data, search, frame, onChanged }: SectionProps<D
         onOpenChange={(open) => {
           if (!open) setConfirm(null)
         }}
-        title={confirm && confirm.length > 1 ? `Delete ${confirm.length} guides?` : "Delete this guide?"}
+        title={lastConfirm && lastConfirm.length > 1 ? `Delete ${lastConfirm.length} guides?` : "Delete this guide?"}
         description={
-          confirm
-            ? confirm.length === 1
-              ? `${confirm[0]!.title} goes for good, and its page stops existing. The listings in it stay.`
-              : `${confirm.length} guides go for good, and their pages stop existing. The listings in them stay.`
+          lastConfirm
+            ? lastConfirm.length === 1
+              ? `${lastConfirm[0]!.title} goes for good, and its page stops existing. The listings in it stay.`
+              : `${lastConfirm.length} guides go for good, and their pages stop existing. The listings in them stay.`
             : null
         }
-        confirmLabel={confirm && confirm.length > 1 ? `Delete ${confirm.length} guides` : "Delete guide"}
+        confirmLabel={lastConfirm && lastConfirm.length > 1 ? `Delete ${lastConfirm.length} guides` : "Delete guide"}
         destructive
         loading={busy}
         onConfirm={() =>
@@ -335,22 +344,27 @@ function NewGuideDropdown({ onCreated }: { onCreated: (id: string) => Promise<vo
   const [open, setOpen] = React.useState(false)
   const [title, setTitle] = React.useState("")
   const [run, saving] = useAsyncAction(getGuideErrorMessage)
+  const needed = useNeededBoxes({ "new-guide-title": title.trim() ? undefined : "Give the guide a title." })
   return (
     <NewRecordDropdown
       label="New guide"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        needed.startAgain()
+        setOpen(next)
+      }}
       submitLabel="Create guide"
       busy={saving}
-      onSubmit={() =>
+      onSubmit={() => {
+        if (needed.refused()) return
         void run(async () => {
-          if (!title.trim()) throw new Error("Give the guide a title first.")
           const made = await saveNewGuide({ title: title.trim() })
           setTitle("")
+          needed.startAgain()
           setOpen(false)
           await onCreated(made.id)
         })
-      }
+      }}
       trigger={
         <DashboardToolbarButton type="button" aria-label="New guide">
           <PlusIcon className="size-4" />
@@ -371,8 +385,10 @@ function NewGuideDropdown({ onCreated }: { onCreated: (id: string) => Promise<vo
           value={title}
           maxLength={MAX_GUIDE_TITLE}
           disabled={saving}
+          {...needed.mark("new-guide-title")}
           onChange={(event) => setTitle(event.target.value)}
         />
+        <BoxProblem id="new-guide-title" words={needed.words("new-guide-title")} />
       </div>
     </NewRecordDropdown>
   )
@@ -428,33 +444,60 @@ function GuideForm({
 }) {
   const guide = record.guide
   const [title, setTitle] = React.useState(guide.title)
-  const [slug, setSlug] = React.useState(guide.slug)
-  const [savedSlug, setSavedSlug] = React.useState(guide.slug)
   const [intro, setIntro] = React.useState(guide.intro)
   const [coverImage, setCoverImage] = React.useState(guide.coverImage)
   const [status, setStatus] = React.useState<GuideStatus>(guide.status as GuideStatus)
   const [listings, setListings] = React.useState(record.listings)
+  /** Publish was refused for want of a listing, so their card is open. */
+  const [askListing, setAskListing] = React.useState(false)
   const ready = title.trim().length > 0
   const auto = useAutoSave({
-    value: { title, slug: savedSlug, intro, coverImage, status, listingIds: listings.map((row) => row.id) },
+    value: { title, intro, coverImage, status, listingIds: listings.map((row) => row.id) },
     ready,
     message: getGuideErrorMessage,
     save: async (next) => {
-      await saveGuide({ id: guide.id, ...next })
+      try {
+        await saveGuide({ id: guide.id, ...next })
+      } catch (error) {
+        // The server found nothing to show: the last listing was taken down
+        // since this opened. Everything else typed still saves, as a draft.
+        const problem = getGuideErrorMessage(error)
+        if (problem !== guidePublishProblem(0)) throw error
+        await saveGuide({ id: guide.id, ...next, status: "draft" })
+        setStatus("draft")
+        setAskListing(true)
+        showErrorToast(problem)
+      }
       onSaved()
     },
   })
+  const address = useAddressPart({
+    id: "guide-slug",
+    saved: guide.slug,
+    save: async (slug) => {
+      const saved = await saveGuide({ id: guide.id, slug })
+      onSaved()
+      return saved.slug
+    },
+    message: getGuideErrorMessage,
+  })
   const hidden = listings.filter((row) => row.status !== "published")
+  const publish = () => {
+    const problem = status === "draft" ? guidePublishProblem(listings.length - hidden.length) : null
+    setAskListing(Boolean(problem))
+    if (problem) showErrorToast(problem)
+    else setStatus("published")
+  }
 
   return (
     <RecordFrame
       avatar={coverImage ? <img src={coverImage} alt="" className="size-6 rounded-md object-cover" /> : <BookOpenIcon aria-hidden />}
       title={title.trim() || "Untitled guide"}
-      line={`${STATUS_LABELS[status]} · /guides/${savedSlug}`}
+      line={`${STATUS_LABELS[status]} · /guides/${address.address}`}
       hideLabel="Hide the guide"
       actions={
         <>
-          <RecordPreviewLink word="guide" path={`/guides/${savedSlug}`} published={status === "published"} />
+          <RecordPreviewLink word="guide" path={`/guides/${address.address}`} published={status === "published"} />
           <RecordMenu
             label="Guide menu"
             groups={
@@ -467,7 +510,7 @@ function GuideForm({
                     { value: "published", label: "Published" },
                   ]}
                   selected={status}
-                  onPick={(value) => setStatus(value as GuideStatus)}
+                  onPick={(value) => (value === "published" ? publish() : setStatus("draft"))}
                 />
               </PickGroup>
             }
@@ -477,7 +520,7 @@ function GuideForm({
       }
       body={
         <>
-          <PanelCard storageId="guide-basics" icon={<BookOpenIcon />} title="The guide" openWhen={!ready}>
+          <PanelCard storageId="guide-basics" icon={<BookOpenIcon />} title="The guide" openWhen={!ready || Boolean(address.problem)}>
             <div className="grid gap-4">
               <div className="grid gap-2">
                 <div className="flex items-center justify-between gap-2">
@@ -492,27 +535,11 @@ function GuideForm({
                   onChange={(event) => setTitle(event.target.value)}
                 />
               </div>
-              <div className="grid gap-2">
-                <FieldLabel
-                  htmlFor="guide-slug"
-                  hint="The part after /guides/ in the guide's address. Changing it changes the address. Old links forward to the new one."
-                >
-                  Address part
-                </FieldLabel>
-                <Input
-                  id="guide-slug"
-                  value={slug}
-                  onChange={(event) => setSlug(event.target.value)}
-                  onBlur={() => {
-                    const next = slug.trim() || slugFromTitle(title)
-                    setSlug(next)
-                    setSavedSlug(next)
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") event.currentTarget.blur()
-                  }}
-                />
-              </div>
+              <AddressPartBox
+                part={address}
+                title={title}
+                hint="The part after /guides/ in the guide's address. Changing it changes the address. Old links forward to the new one."
+              />
               <div className="grid gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <FieldLabel htmlFor="guide-intro" hint="A sentence or two at the top of the guide, on its card on the Guides page and when it is shared.">
@@ -533,7 +560,7 @@ function GuideForm({
               />
             </div>
           </PanelCard>
-          <PanelCard storageId="guide-listings" icon={<StoreIcon />} title="Listings" meta={listings.length || undefined}>
+          <PanelCard storageId="guide-listings" icon={<StoreIcon />} title="Listings" meta={listings.length || undefined} openWhen={askListing}>
             <div className="grid gap-3">
               <p className="text-sm text-muted-foreground">Drag them into the order the guide's page shows them in.</p>
               <GuideListings listings={listings} disabled={false} onChange={setListings} />
@@ -551,7 +578,11 @@ function GuideForm({
       footer={
         <>
           <FooterState>
-            <AutoSaveWords state={auto.state} ready={ready} why="Give it a title to save" />
+            <AutoSaveWords
+              state={address.saving ? "saving" : auto.state}
+              ready={ready && !address.problem}
+              why={ready ? ADDRESS_WHY : "Give it a title to save"}
+            />
             <span className="text-muted-foreground">
               · {listings.length} {plural(listings.length, "listing", "listings")}
             </span>
@@ -561,7 +592,7 @@ function GuideForm({
               Unpublish
             </Button>
           ) : (
-            <Button type="button" onClick={() => setStatus("published")}>
+            <Button type="button" onClick={publish}>
               Publish
             </Button>
           )}

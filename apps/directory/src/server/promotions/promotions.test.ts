@@ -17,6 +17,7 @@ import {
   findPromotion,
   listingHoursForDeal,
   listPromotions,
+  movePromotion,
   updatePromotion,
   type PromotionInput,
 } from "@/server/promotions/promotions"
@@ -231,14 +232,14 @@ describe("the type and headline", () => {
       updatePromotion(
         siteId,
         made.id,
-        { ...input({ dealType: "" }), slug: made.slug },
+        input({ dealType: "" }),
         database
       )
     ).rejects.toThrow("Pick the type of deal.")
     const saved = await updatePromotion(
       siteId,
       made.id,
-      { ...input({ dealType: "percent_off", amount: "15" }), slug: made.slug },
+      input({ dealType: "percent_off", amount: "15" }),
       database
     )
     expect(saved.headline).toBe("15% off")
@@ -327,7 +328,7 @@ describe("changing a deal", () => {
     const published = await updatePromotion(
       siteId,
       made.id,
-      { ...input({ status: "published" }), slug: made.slug },
+      input({ status: "published" }),
       database
     )
     expect(published.publishedAt).not.toBeNull()
@@ -335,7 +336,7 @@ describe("changing a deal", () => {
     const unpublished = await updatePromotion(
       siteId,
       made.id,
-      { ...input({ status: "draft" }), slug: made.slug },
+      input({ status: "draft" }),
       database
     )
     expect(unpublished.status).toBe("draft")
@@ -343,7 +344,7 @@ describe("changing a deal", () => {
     const again = await updatePromotion(
       siteId,
       made.id,
-      { ...input({ status: "published" }), slug: made.slug },
+      input({ status: "published" }),
       database
     )
     expect(again.publishedAt).toEqual(published.publishedAt)
@@ -365,10 +366,25 @@ describe("changing a deal", () => {
       updatePromotion(
         siteId,
         theirs.id,
-        { ...input({ title: "Mine now" }), slug: theirs.slug },
+        input({ title: "Mine now" }),
         database
       )
     ).rejects.toThrow("That deal no longer exists.")
+  })
+
+  it("moves its address on its own, and never another site's", async () => {
+    const taken = await createPromotion(siteId, userId, input(), database)
+    const made = await createPromotion(siteId, userId, input({ title: "Wine Mondays" }), database)
+    await expect(movePromotion(siteId, made.id, taken.slug, database)).rejects.toThrow(
+      `Another deal already uses the address ${taken.slug}.`
+    )
+    // The refused address leaves the rest of the deal free to save.
+    const saved = await updatePromotion(siteId, made.id, input({ title: "Wine Tuesdays" }), database)
+    expect(saved).toMatchObject({ title: "Wine Tuesdays", slug: made.slug })
+    expect((await movePromotion(siteId, made.id, "wine-tuesdays", database)).slug).toBe("wine-tuesdays")
+    await expect(movePromotion(otherSiteId, made.id, "mine-now", database)).rejects.toThrow(
+      "That deal no longer exists."
+    )
   })
 })
 

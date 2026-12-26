@@ -5,6 +5,7 @@ import {
   InspectorCard,
   InspectorNote,
 } from "@/components/automations/inspector-card"
+import { CharacterCount } from "@/components/shared/character-count"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import {
@@ -190,13 +191,16 @@ export default function DraftEventsFields({
         </div>
 
         <div className="grid gap-1.5">
-          <FieldLabel
-            htmlFor={`draft-events-${node.id}-instructions`}
-            className="text-xs"
-            hint="Optional. Anything the AI should know about this page, in plain words."
-          >
-            Notes for the AI
-          </FieldLabel>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel
+              htmlFor={`draft-events-${node.id}-instructions`}
+              className="text-xs"
+              hint="Optional. Anything the AI should know about this page, in plain words."
+            >
+              Notes for the AI
+            </FieldLabel>
+            <CharacterCount value={instructions} max={MAX_DRAFT_INSTRUCTIONS} />
+          </div>
           <Textarea
             id={`draft-events-${node.id}-instructions`}
             value={instructions}

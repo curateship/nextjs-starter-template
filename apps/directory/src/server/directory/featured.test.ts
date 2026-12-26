@@ -217,6 +217,8 @@ describe("featured placement", () => {
     await expect(
       deleteFeaturedPlan(site.id, plan.id, database)
     ).rejects.toThrow("Archive this plan")
+    // The window leaves Delete off by the same rule.
+    expect((await featuredAdminOverview(site.id, {}, database)).soldPlanIds).toEqual([plan.id])
 
     const [openSession] = await Promise.all(fakeStripe.sessions.values())
     await activateFeaturedSession(

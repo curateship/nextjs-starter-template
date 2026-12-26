@@ -98,9 +98,7 @@ export async function handleDirectoryVerifyRequest(
         "Thanks, that is confirmed",
         "An admin now checks the request by hand. You will hear back by email.",
         200,
-        listing
-          ? { label: "Back to the listing", href: `/directory/${listing.slug}` }
-          : undefined
+        listingLink(listing)
       )
     }
     case "already":
@@ -112,8 +110,9 @@ export async function handleDirectoryVerifyRequest(
     case "expired":
       return page(
         "That link has run out",
-        "Links last three days. Ask for the listing again and we will email you a fresh one.",
-        410
+        "Links last three days. On the listing's page, click Send it again and we will email you a fresh one.",
+        410,
+        listingLink((await listingTitlesFor(result.workspaceId, [result.listingId])).get(result.listingId))
       )
     case "unknown":
       return page(
@@ -123,6 +122,9 @@ export async function handleDirectoryVerifyRequest(
       )
   }
 }
+
+const listingLink = (listing: { slug: string } | undefined) =>
+  listing ? { label: "Back to the listing", href: `/directory/${listing.slug}` } : undefined
 
 /**
  * The link from Post a property (`real-estate.md`). The property joins the

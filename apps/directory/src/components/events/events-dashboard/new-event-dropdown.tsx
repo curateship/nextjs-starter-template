@@ -13,6 +13,8 @@ import { getEventErrorMessage, saveNewEvent } from "@/lib/api/events/events"
 import { EVENT_TITLE_MAX } from "@/lib/events/field-lengths"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { BoxProblem } from "@/components/shared/box-problem"
+import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 
 /**
  * New event, as a dropdown form under its button, as every New … on the
@@ -31,30 +33,37 @@ export function NewEventDropdown({ left = false }: { left?: boolean }) {
   const [title, setTitle] = React.useState("")
   const [startDate, setStartDate] = React.useState("")
   const [startTime, setStartTime] = React.useState("")
-  const [tried, setTried] = React.useState(false)
   const [run, saving] = useAsyncAction(getEventErrorMessage)
 
-  const submit = () =>
+  const needed = useNeededBoxes({
+    "new-event-title": title.trim() ? undefined : "Give the event a title.",
+    "new-event-day": startDate ? undefined : "Pick the day it starts.",
+    "new-event-time": startTime ? undefined : "Pick the time it starts.",
+  })
+
+  const submit = () => {
+    if (needed.refused()) return
     void run(async () => {
-      setTried(true)
-      if (!title.trim()) throw new Error("Give the event a title first.")
-      if (!startDate || !startTime) throw new Error("Pick the day and the time it starts.")
       const made = await saveNewEvent({ title: title.trim(), when: { startDate, startTime } })
       setTitle("")
       setStartDate("")
       setStartTime("")
-      setTried(false)
+      needed.startAgain()
       setOpen(false)
       await router.invalidate()
       // A new event is a draft, so it opens under Draft.
       await navigate({ to: "/admin/events", search: { tab: "draft", open: made.id } })
     })
+  }
 
   return (
     <NewRecordDropdown
       label="New event"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        needed.startAgain()
+        setOpen(next)
+      }}
       submitLabel="Create event"
       busy={saving}
       onSubmit={submit}
@@ -83,15 +92,22 @@ export function NewEventDropdown({ left = false }: { left?: boolean }) {
           value={title}
           maxLength={EVENT_TITLE_MAX}
           disabled={saving}
-          aria-invalid={tried && !title.trim()}
+          {...needed.mark("new-event-title")}
           onChange={(event) => setTitle(event.target.value)}
         />
+        <BoxProblem id="new-event-title" words={needed.words("new-event-title")} />
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor="new-event-day" hint="It starts as a draft, so nothing is public yet.">
           Day
         </FieldLabel>
-        <DatePicker id="new-event-day" value={dayForPicker(startDate)} onChange={(date) => setStartDate(dayFromPicker(date))} />
+        <DatePicker
+          id="new-event-day"
+          value={dayForPicker(startDate)}
+          aria-invalid={Boolean(needed.words("new-event-day"))}
+          onChange={(date) => setStartDate(dayFromPicker(date))}
+        />
+        <BoxProblem id="new-event-day" words={needed.words("new-event-day")} />
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor="new-event-time">Starts</FieldLabel>
@@ -100,9 +116,10 @@ export function NewEventDropdown({ left = false }: { left?: boolean }) {
           type="time"
           value={startTime}
           disabled={saving}
-          aria-invalid={tried && !startTime}
+          {...needed.mark("new-event-time")}
           onChange={(event) => setStartTime(event.target.value)}
         />
+        <BoxProblem id="new-event-time" words={needed.words("new-event-time")} />
       </div>
     </NewRecordDropdown>
   )

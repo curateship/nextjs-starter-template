@@ -46,6 +46,7 @@ import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { APPLICATION_KEEP_DAYS, applicationDeletedOn, STAGE_LABELS, STAGES, readStage, type Stage } from "@/lib/jobs/application-fields"
 import { resumeHref } from "@/lib/jobs/resume-files"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
@@ -74,6 +75,8 @@ export function ApplicationsSection({ data, search, frame, onChanged }: JobsSect
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [confirm, setConfirm] = React.useState<string[] | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastConfirm = useLastValue(confirm)
   const [refusing, setRefusing] = React.useState<JobApplication | null>(null)
   const [run, busy] = useAsyncAction(getJobErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
@@ -81,6 +84,8 @@ export function ApplicationsSection({ data, search, frame, onChanged }: JobsSect
   const listKey = `${q}|${stage ?? ""}|${search.job ?? ""}|${page.page}|${page.pageSize}`
   useClearSelectionOnListChange(selection.setSelected, listKey)
   const rows = page.applications
+  // Read while the row is still there: the list may be read again before the window is gone.
+  const lastName = useLastValue(confirm ? (rows.find((row) => row.id === confirm[0])?.name ?? "") : null)
   const ids = rows.map((row) => row.id)
   const openId = search.open
   useOpenFirstRow(ids, openId)
@@ -322,16 +327,16 @@ export function ApplicationsSection({ data, search, frame, onChanged }: JobsSect
             if (!open) setConfirm(null)
           }}
           title={
-            confirm && confirm.length > 1
-              ? `Delete ${confirm.length} applications?`
-              : `Delete the application from ${rows.find((row) => row.id === confirm?.[0])?.name || "this person"}?`
+            lastConfirm && lastConfirm.length > 1
+              ? `Delete ${lastConfirm.length} applications?`
+              : `Delete the application from ${lastName || "this person"}?`
           }
           description={
-            confirm && confirm.length > 1
+            lastConfirm && lastConfirm.length > 1
               ? "Their résumés are deleted too. This can't be undone."
               : "The résumé is deleted too. This can't be undone."
           }
-          confirmLabel={confirm && confirm.length > 1 ? `Delete ${confirm.length} applications` : "Delete application"}
+          confirmLabel={lastConfirm && lastConfirm.length > 1 ? `Delete ${lastConfirm.length} applications` : "Delete application"}
           destructive
           loading={busy}
           onConfirm={() =>

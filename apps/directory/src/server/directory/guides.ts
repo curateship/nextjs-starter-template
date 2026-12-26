@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   ilike,
@@ -8,10 +9,12 @@ import {
   ne,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm"
 
 import {
   guidePlacesText,
+  guidePublishProblem,
   MAX_GUIDE_INTRO,
   MAX_GUIDE_LISTINGS,
   MAX_GUIDE_TITLE,
@@ -366,6 +369,7 @@ export async function updateGuide(
   )
 
   const write = async (tx: CustomShellDb) => {
+    const publishing = input.status === "published" && (await isDraftGuide(thisGuide, tx))
     const [updated] = await tx
       .update(directoryGuides)
       .set({
@@ -386,6 +390,11 @@ export async function updateGuide(
       .returning()
     if (updated && input.listingIds !== undefined) {
       await writeGuideListings(workspaceId, id, input.listingIds, tx)
+    }
+    // Counted after this save's own list is in, and undone with it when refused.
+    if (updated && publishing) {
+      const problem = guidePublishProblem(await publishedInGuide(id, tx))
+      if (problem) throw new Error(problem)
     }
     return updated
   }
@@ -414,6 +423,21 @@ export async function updateGuide(
   if (!row) throw new Error("That guide no longer exists.")
   clearPublicDirectoryCache(workspaceId)
   return toGuide(row)
+}
+
+async function isDraftGuide(thisGuide: SQL | undefined, tx: CustomShellDb): Promise<boolean> {
+  const [guide] = await tx.select({ status: directoryGuides.status }).from(directoryGuides).where(thisGuide)
+  return guide?.status === "draft"
+}
+
+/** How many of a guide's listings its page shows. */
+async function publishedInGuide(guideId: string, tx: CustomShellDb): Promise<number> {
+  const [row] = await tx
+    .select({ shown: count() })
+    .from(directoryGuideItems)
+    .innerJoin(directoryListings, eq(directoryListings.id, directoryGuideItems.listingId))
+    .where(and(eq(directoryGuideItems.guideId, guideId), eq(directoryListings.status, "published")))
+  return row?.shown ?? 0
 }
 
 /**

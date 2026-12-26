@@ -7,6 +7,7 @@ import { ListingsTabs } from "@/components/directory/listings-dashboard/listings
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, MainCell } from "@/components/crm/crm-table"
 import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-frame"
+import { ContactLink } from "@/components/directory/contact-link"
 import { DetailRow, DetailRows } from "@/components/directory/listings-dashboard/detail-rows"
 import { QueueStatusFilter, useAskFirst, useKeptNotes, WaitedChip, type AnswerProps } from "@/components/directory/listings-dashboard/queue-parts"
 import { ListPager, NO_MATCH_LINE, NoMatches, ProofLink, RecordMenu, useOpenFirstRow, type SectionProps } from "@/components/directory/listings-dashboard/section-parts"
@@ -30,6 +31,7 @@ import { plural } from "@/lib/format/plural"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
 type Claim = ClaimsScreen["claims"][number]
@@ -59,6 +61,8 @@ export function ClaimsSection({ data, search, frame, onChanged }: SectionProps<C
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [rejecting, setRejecting] = React.useState<Claim[] | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastRejecting = useLastValue(rejecting)
   const notes = useKeptNotes()
   const [run, busy] = useAsyncAction(getClaimErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
@@ -239,13 +243,13 @@ export function ClaimsSection({ data, search, frame, onChanged }: SectionProps<C
         onOpenChange={(open) => {
           if (!open) setRejecting(null)
         }}
-        title={rejecting && rejecting.length > 1 ? `Reject ${rejecting.length} claims?` : "Reject this claim?"}
+        title={lastRejecting && lastRejecting.length > 1 ? `Reject ${lastRejecting.length} claims?` : "Reject this claim?"}
         description={
-          rejecting
-            ? `Each person asking is emailed that the listing is not theirs, so ${rejecting.length} ${plural(rejecting.length, "email goes", "emails go")} out.`
+          lastRejecting
+            ? `Each person asking is emailed that the listing is not theirs, so ${lastRejecting.length} ${plural(lastRejecting.length, "email goes", "emails go")} out.`
             : null
         }
-        confirmLabel={rejecting && rejecting.length > 1 ? `Reject ${rejecting.length}` : "Reject"}
+        confirmLabel={lastRejecting && lastRejecting.length > 1 ? `Reject ${lastRejecting.length}` : "Reject"}
         destructive
         loading={busy}
         onConfirm={() =>
@@ -326,7 +330,9 @@ function ClaimRecord({ claim, note, setNote, onDecided }: { claim: Claim } & Ans
           <PanelCard storageId="claim-proved" icon={<MailCheckIcon />} title="The address they proved">
             <div className="grid gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 truncate text-sm">{claim.contactEmail}</span>
+                <span className="min-w-0 truncate text-sm">
+                  <ContactLink value={claim.contactEmail} />
+                </span>
                 <Chip muted={!claim.emailDomainMatches} className="gap-1">
                   {claim.emailDomainMatches ? (
                     <>
@@ -344,7 +350,7 @@ function ClaimRecord({ claim, note, setNote, onDecided }: { claim: Claim } & Ans
               <DetailRows>
                 <DetailRow label="Name" value={claim.claimantName || "Not given"} />
                 <DetailRow label="Role" value={claim.roleTitle || "Not given"} />
-                <DetailRow label="Phone" value={claim.phone || "Not given"} />
+                <DetailRow label="Phone" value={<ContactLink value={claim.phone} />} />
                 <DetailRow label="Link they gave" value={<ProofLink url={claim.proofUrl} />} multiline />
               </DetailRows>
               {claim.message ? <p className="text-sm whitespace-pre-wrap">{claim.message}</p> : null}
@@ -355,7 +361,7 @@ function ClaimRecord({ claim, note, setNote, onDecided }: { claim: Claim } & Ans
               <p className="text-sm text-muted-foreground">This is who gets the listing. It is not always the same address as the one above.</p>
               <DetailRows>
                 <DetailRow label="Signed in as" value={claim.accountName || "Not given"} />
-                <DetailRow label="Account email" value={claim.accountEmail} />
+                <DetailRow label="Account email" value={<ContactLink value={claim.accountEmail} />} />
               </DetailRows>
             </div>
           </PanelCard>

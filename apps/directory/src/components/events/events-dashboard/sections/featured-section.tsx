@@ -26,6 +26,7 @@ import { formatWallClock } from "@/lib/events/event-time"
 import { formatDate } from "@/lib/format/format-time"
 import { formatMoney } from "@/lib/format/money"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
 type Data = Extract<EventsLoaded, { section: "featured" }>
@@ -46,6 +47,8 @@ export function FeaturedSection({ data, search, frame, onChanged }: EventsSectio
   const q = search.q ?? ""
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [stopping, setStopping] = React.useState<FeaturedEventRow | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastStopping = useLastValue(stopping)
   const [run, busy] = useAsyncAction(getEventsDashboardErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -213,9 +216,9 @@ export function FeaturedSection({ data, search, frame, onChanged }: EventsSectio
         }}
         title="Stop featuring this event?"
         description={
-          stopping?.kind === "paid"
-            ? `${stopping.eventTitle} leaves the top of the Events page now. The owner paid for this spot, and nothing is refunded.`
-            : `${stopping?.eventTitle} leaves the top of the Events page now. Switch Featured on in the event to put it back.`
+          lastStopping?.kind === "paid"
+            ? `${lastStopping.eventTitle} leaves the top of the Events page now. The owner paid for this spot, and nothing is refunded.`
+            : `${lastStopping?.eventTitle} leaves the top of the Events page now. Switch Featured on in the event to put it back.`
         }
         confirmLabel="Stop featuring"
         destructive

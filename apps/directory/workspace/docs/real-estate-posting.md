@@ -65,6 +65,11 @@ Settings → Directory → Real estate holds six answers, and each saves itself.
 - **A refused send goes to the first box that is wrong,** in the order the
   window shows them, with the reason under each wrong box. A box with a limit
   says how much is left.
+- **Rental answers survive a wrong pick.** Clicking For sale hides the lease,
+  the pets, the furniture, the day it is free from and what the rent includes.
+  Clicking For rent again brings them back as they were, on Post a property
+  too. A sale never sends them, and a wrong one that is hidden never stops it.
+  The admin's own property record saves itself, so there they are cleared.
 - **20 sends an hour** is the most one account can make.
 
 ## What an agent can do with each property

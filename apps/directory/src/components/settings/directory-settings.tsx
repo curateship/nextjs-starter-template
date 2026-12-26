@@ -7,6 +7,8 @@ import { CollapsibleSettingsCard } from "@/components/settings/collapsible-setti
 import { CollapsibleSettingsSection } from "@/components/directory/collapsible-settings-section"
 import { SecretKeyField } from "@/components/settings/secret-key-field"
 import { SettingsSwitchRow } from "@/components/settings/settings-switch-row"
+import { BoxProblem } from "@/components/shared/box-problem"
+import { CharacterCount } from "@/components/shared/character-count"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardGroup } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
@@ -51,8 +53,9 @@ import { loadCategories, type Category } from "@/lib/api/directory/categories"
 import type { DirectoryCategorySource } from "@/lib/directory/category-cards"
 import { timeZoneChoices } from "@/lib/events/event-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLeftBoxes } from "@/lib/hooks/use-left-boxes"
 import { useLoad } from "@/lib/hooks/use-load"
-import { showErrorToast, useErrorToast } from "@/lib/toast/error-toast"
+import { useErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * "No labels" needs a value of its own: a Select cannot hold an empty string,
@@ -84,6 +87,7 @@ export function DirectorySettings() {
     getClearPublicPagesErrorMessage
   )
   const saveQueue = React.useRef(Promise.resolve(true))
+  const boxes = useLeftBoxes<"title" | "size">()
 
   const read = useLoad(
     loadDirectorySettings,
@@ -225,6 +229,15 @@ export function DirectorySettings() {
   const pageSizeInvalid =
     Boolean(settings) &&
     (!Number.isInteger(pageNumber) || pageNumber < 6 || pageNumber > 48)
+  const problems = boxes.shown({
+    ...(settings && !settings.browseTitle.trim() ? { title: "Give the page a title." } : {}),
+    ...(pageSizeInvalid ? { size: "It has to be a whole number from 6 to 48." } : {}),
+  })
+  /** What a box says about itself: red, with the reason under it read out with it. */
+  const marked = (box: "title" | "size", id: string) => ({
+    "aria-invalid": Boolean(problems[box]) || undefined,
+    "aria-describedby": problems[box] ? `${id}-problem` : undefined,
+  })
 
   if (!settings) {
     return (
@@ -252,35 +265,36 @@ export function DirectorySettings() {
       >
         <div className="space-y-4">
           <div className="grid gap-2">
-            <FieldLabel htmlFor="directory-browse-title">Page title</FieldLabel>
+            <div className="flex items-center justify-between gap-2">
+              <FieldLabel htmlFor="directory-browse-title">Page title</FieldLabel>
+              <CharacterCount value={settings.browseTitle} max={120} />
+            </div>
             <Input
               id="directory-browse-title"
               value={settings?.browseTitle ?? ""}
               disabled={!settings}
               maxLength={120}
-              aria-invalid={
-                settings && !settings.browseTitle.trim() ? true : undefined
-              }
+              {...marked("title", "directory-browse-title")}
               onChange={(event) => {
                 if (settings) {
                   setSettings({ ...settings, browseTitle: event.target.value })
                 }
               }}
               onBlur={() => {
-                if (!settings) return
-                if (!settings.browseTitle.trim()) {
-                  showErrorToast("Give the directory browse page a title.")
-                  return
-                }
-                void persist(settings)
+                boxes.leave("title")
+                if (settings.browseTitle.trim()) void persist(settings)
               }}
             />
+            <BoxProblem id="directory-browse-title" words={problems.title} />
           </div>
 
           <div className="grid gap-2">
-            <FieldLabel htmlFor="directory-browse-intro">
-              Introduction
-            </FieldLabel>
+            <div className="flex items-center justify-between gap-2">
+              <FieldLabel htmlFor="directory-browse-intro">
+                Introduction
+              </FieldLabel>
+              <CharacterCount value={settings.browseIntro} max={500} />
+            </div>
             <Textarea
               id="directory-browse-intro"
               value={settings?.browseIntro ?? ""}
@@ -312,19 +326,17 @@ export function DirectorySettings() {
               max={48}
               value={pageSize}
               disabled={!settings}
-              aria-invalid={pageSizeInvalid || undefined}
+              {...marked("size", "directory-page-size")}
               onChange={(event) => setPageSize(event.target.value)}
               onBlur={() => {
-                if (!settings) return
-                if (pageSizeInvalid) {
-                  showErrorToast("Listings per page must be between 6 and 48.")
-                  return
-                }
+                boxes.leave("size")
+                if (pageSizeInvalid) return
                 const next = { ...settings, pageSize: pageNumber }
                 setSettings(next)
                 void persist(next)
               }}
             />
+            <BoxProblem id="directory-page-size" words={problems.size} />
           </div>
         </div>
 

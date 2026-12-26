@@ -61,7 +61,8 @@ export function getAdminSubmissionErrorMessage(error: unknown) {
 /** What the public form needs to draw itself: the site's name and its categories. */
 export type SubmissionForm = {
   siteName: string
-  categories: { id: string; name: string }[]
+  /** `parentId` is the group it sits under, or null. */
+  categories: { id: string; name: string; parentId: string | null }[]
 }
 
 const readSubmissionFormFn = createServerFn({ method: "GET" }).handler(
@@ -75,6 +76,7 @@ const readSubmissionFormFn = createServerFn({ method: "GET" }).handler(
       categories: categories.map((category) => ({
         id: category.id,
         name: category.name,
+        parentId: category.parentId,
       })),
     }
   }

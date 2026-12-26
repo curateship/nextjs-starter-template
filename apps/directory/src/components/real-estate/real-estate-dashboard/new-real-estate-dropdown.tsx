@@ -4,6 +4,7 @@ import { PlusIcon } from "lucide-react"
 
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { forgetRealEstateLists } from "@/components/real-estate/real-estate-dashboard/load-section"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { Button } from "@/components/ui/button"
@@ -13,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { ListingChoice } from "@/lib/api/posts/posts"
 import { getRealEstateErrorMessage, saveNewRealEstate } from "@/lib/api/real-estate/real-estate"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 import {
   DEAL_LABELS,
   DEALS,
@@ -39,14 +41,14 @@ export function NewRealEstateDropdown({ left = false }: { left?: boolean }) {
   const [deal, setDeal] = React.useState<Deal>("sale")
   const [listerName, setListerName] = React.useState("")
   const [listing, setListing] = React.useState<ListingChoice | null>(null)
-  const [tried, setTried] = React.useState(false)
   const [run, saving] = useAsyncAction(getRealEstateErrorMessage)
   const id = left ? "new-property-left" : "new-property"
 
-  const submit = () =>
+  const needed = useNeededBoxes({ [`${id}-title`]: title.trim() ? undefined : "Give the property a title." })
+
+  const submit = () => {
+    if (needed.refused()) return
     void run(async () => {
-      setTried(true)
-      if (!title.trim()) throw new Error("Give the property a title first.")
       const made = await saveNewRealEstate({
         title: title.trim(),
         deal,
@@ -57,19 +59,23 @@ export function NewRealEstateDropdown({ left = false }: { left?: boolean }) {
       setDeal("sale")
       setListerName("")
       setListing(null)
-      setTried(false)
+      needed.startAgain()
       setOpen(false)
       await router.invalidate()
       forgetRealEstateLists(router)
       // A new property is a draft, so it opens under Draft.
       await navigate({ to: "/admin/real-estate", search: { tab: "draft", open: made.id } })
     })
+  }
 
   return (
     <NewRecordDropdown
       label="New property"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        needed.startAgain()
+        setOpen(next)
+      }}
       submitLabel="Create property"
       busy={saving}
       onSubmit={submit}
@@ -98,9 +104,10 @@ export function NewRealEstateDropdown({ left = false }: { left?: boolean }) {
           placeholder="Two bedroom condo by the lake"
           value={title}
           disabled={saving}
-          aria-invalid={tried && !title.trim()}
+          {...needed.mark(`${id}-title`)}
           onChange={(event) => setTitle(event.target.value)}
         />
+        <BoxProblem id={`${id}-title`} words={needed.words(`${id}-title`)} />
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor={`${id}-deal`}>For</FieldLabel>

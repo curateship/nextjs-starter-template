@@ -15,6 +15,7 @@ import { directoryClaims, directoryListings } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
 import { eventLinksByIds, seriesDatesOf } from "@/server/events/events"
 import { saveEventAndDates } from "@/server/events/repeats"
+import { peopleStillToCome } from "@/server/events/schedule"
 import { eventSignUps, eventSubmissions } from "@/server/events/schema"
 import {
   hasPendingTwin,
@@ -469,6 +470,22 @@ export async function withdrawOwnerEvent(
       )
   })
   return { withdrawn: true }
+}
+
+/**
+ * How many are on the lists of an owner's published event, for the Withdraw
+ * question. Counts only: Who's coming leaves out people who were not told
+ * the host sees their name, and they lose their place too.
+ */
+export async function ownerEventPeople(
+  userId: string,
+  submissionId: string,
+  database: CustomShellDb = db,
+  at: Date = new Date()
+): Promise<{ signedUp: number; waiting: number }> {
+  const found = await ownersOwnEvent(userId, submissionId, database)
+  if (!found?.row.eventId) return { signedUp: 0, waiting: 0 }
+  return peopleStillToCome(found.row.workspaceId, [found.row.eventId], database, at)
 }
 
 /** Somebody coming to an owner's event, as My listings lists them. */

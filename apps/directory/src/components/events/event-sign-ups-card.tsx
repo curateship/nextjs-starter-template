@@ -29,10 +29,12 @@ import {
   SIGN_UP_NAME_MAX,
   SIGN_UP_QUESTION_MAX,
   SIGN_UPS_CLOSE_CHOICES,
-  signUpProblem,
+  signUpProblems,
 } from "@/lib/events/sign-up-fields"
 import { formatDate, formatDateTime } from "@/lib/format/format-time"
 import { dismissErrorToast, showErrorToast } from "@/lib/toast/error-toast"
+import { BoxProblem } from "@/components/shared/box-problem"
+import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 
 /**
  * "3 of 20 seats taken", "3 of 20 seats taken, 1 held" while a seat is being
@@ -419,17 +421,16 @@ function AddPersonForm({
   const [name, setName] = React.useState("")
   const [email, setEmail] = React.useState("")
   const [answer, setAnswer] = React.useState("")
-  const [tried, setTried] = React.useState(false)
   const [full, setFull] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
-  const problem = signUpProblem({ name, email }, "their")
+  const problems = signUpProblems({ name, email }, "their")
+  const needed = useNeededBoxes({
+    "event-add-person-name": problems.name,
+    "event-add-person-email": problems.email,
+  })
 
   async function add(whenFull?: "over" | "waiting") {
-    setTried(true)
-    if (problem) {
-      showErrorToast(problem)
-      return
-    }
+    if (needed.refused()) return
     dismissErrorToast()
     setBusy(true)
     try {
@@ -449,7 +450,7 @@ function AddPersonForm({
         setName("")
         setEmail("")
         setAnswer("")
-        setTried(false)
+        needed.startAgain()
         setFull(false)
         setOpen(false)
       }
@@ -486,12 +487,13 @@ function AddPersonForm({
             value={name}
             maxLength={SIGN_UP_NAME_MAX}
             disabled={busy}
-            aria-invalid={tried && problem === "Enter their name."}
+            {...needed.mark("event-add-person-name")}
             onChange={(event) => {
               setName(event.target.value)
               setFull(false)
             }}
           />
+          <BoxProblem id="event-add-person-name" words={needed.words("event-add-person-name")} />
         </div>
         <div className="grid gap-2">
           <FieldLabel htmlFor="event-add-person-email">Email</FieldLabel>
@@ -501,12 +503,13 @@ function AddPersonForm({
             value={email}
             maxLength={SIGN_UP_EMAIL_MAX}
             disabled={busy}
-            aria-invalid={tried && problem === "Enter a valid email address."}
+            {...needed.mark("event-add-person-email")}
             onChange={(event) => {
               setEmail(event.target.value)
               setFull(false)
             }}
           />
+          <BoxProblem id="event-add-person-email" words={needed.words("event-add-person-email")} />
         </div>
       </div>
       {question ? (
@@ -553,7 +556,7 @@ function AddPersonForm({
             disabled={busy}
             onClick={() => {
               setOpen(false)
-              setTried(false)
+              needed.startAgain()
             }}
           >
             Cancel

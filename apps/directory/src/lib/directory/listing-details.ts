@@ -44,6 +44,14 @@ export function blankListingHours(): ListingHours {
   ) as ListingHours
 }
 
+/** The first day switched on with one of its times rubbed out. A half-filled day is saved as closed. */
+export function halfFilledDay(hours: ListingHours): ListingWeekday | undefined {
+  return LISTING_WEEKDAYS.find((day) => {
+    const shift = hours[day]
+    return shift ? !(shift.open && shift.close) : false
+  })
+}
+
 export function cleanListingGallery(value: unknown, max = MAX_LISTING_GALLERY_IMAGES): string[] {
   if (!Array.isArray(value)) return []
   const seen = new Set<string>()

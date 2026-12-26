@@ -11,6 +11,8 @@ import {
   listingsOwnedBy,
   pendingEditRequestCount,
   requestOwnerEdit,
+  resendClaim,
+  unconfirmedClaimOf,
   withdrawOwnerEdit,
   reviewClaim,
   reviewEditRequest,
@@ -21,6 +23,7 @@ import {
   findListing,
   updateListing,
 } from "@/server/directory/listings"
+import { directoryClaims } from "@/server/directory/schema"
 import {
   createTestDatabase,
   insertUser,
@@ -140,6 +143,69 @@ describe("a claim is invisible until the address is confirmed", () => {
     expect(await verifyClaim(token, database)).toEqual({ outcome: "already", waiting: true })
     await reviewClaim(alpha, made.id, { decision: "approve", reviewerId: admin }, database)
     expect(await verifyClaim(token, database)).toEqual({ outcome: "already", waiting: false })
+  })
+
+  describe("a lost or mistyped email", () => {
+    const again = (userId: string, over: Record<string, unknown> | null = null) =>
+      resendClaim(
+        alpha,
+        listingId,
+        userId,
+        over ? { contactEmail: "joe@joesdiner.test", claimantName: "Joe", ...over } : null,
+        database
+      )
+
+    it("gets a fresh link after the old one ran out, and only the fresh one works", async () => {
+      const first = await claim(joe)
+      await database.update(directoryClaims).set({ verifyExpiresAt: new Date(Date.now() - 1000) })
+      expect(await verifyClaim(first.token, database)).toMatchObject({ outcome: "expired", listingId })
+      const second = (await again(joe))!
+      expect(second.claim).toMatchObject({ id: first.claim.id, contactEmail: "joe@joesdiner.test" })
+      expect(await verifyClaim(first.token, database)).toEqual({ outcome: "unknown" })
+      expect(await verifyClaim(second.token, database)).toMatchObject({ outcome: "verified" })
+    })
+
+    it("takes another email, works out again whether it is the business's own, and stops the first link", async () => {
+      const first = await claim(joe)
+      expect(first.claim.emailDomainMatches).toBe(true)
+      const second = (await again(joe, { contactEmail: "Joe@Gmail.test", roleTitle: "Chef", proofUrl: "javascript:alert(1)" }))!
+      expect(second.claim).toMatchObject({
+        id: first.claim.id,
+        contactEmail: "joe@gmail.test",
+        emailDomainMatches: false,
+        roleTitle: "Chef",
+        proofUrl: "",
+      })
+      // The first address can no longer confirm a claim that shows the second.
+      expect(await verifyClaim(first.token, database)).toEqual({ outcome: "unknown" })
+      expect(await unconfirmedClaimOf(alpha, listingId, joe, database)).toMatchObject({ contactEmail: "joe@gmail.test", roleTitle: "Chef" })
+      expect(await database.select().from(directoryClaims)).toHaveLength(1)
+    })
+
+    it("only ever works on the person's own claim, and only while it is unconfirmed", async () => {
+      const mine = await claim(joe)
+      expect(await again(sam)).toBeNull()
+      expect(await again(sam, { contactEmail: "sam@example.test" })).toBeNull()
+      expect(await unconfirmedClaimOf(alpha, listingId, sam, database)).toBeNull()
+
+      await verifyClaim(mine.token, database)
+      expect(await again(joe, { contactEmail: "other@example.test" })).toBeNull()
+      expect(await unconfirmedClaimOf(alpha, listingId, joe, database)).toBeNull()
+      const [waiting] = await database.select().from(directoryClaims)
+      expect(waiting).toMatchObject({ status: "pending_review", contactEmail: "joe@joesdiner.test" })
+
+      await reviewClaim(alpha, mine.claim.id, { decision: "approve", reviewerId: admin }, database)
+      await expect(again(joe, { contactEmail: "other@example.test" })).rejects.toThrow("Somebody already looks after this listing.")
+    })
+
+    it("reports the newest claim when there are several, and an approved one before any", async () => {
+      const old = await claim(joe)
+      await verifyClaim(old.token, database)
+      await reviewClaim(alpha, old.claim.id, { decision: "reject", reviewerId: admin }, database)
+      await database.update(directoryClaims).set({ createdAt: new Date("2020-01-01T00:00:00Z") })
+      await claim(joe)
+      expect((await claimStateFor(alpha, listingId, joe, database)).mine).toBe("pending_verification")
+    })
   })
 
   it("refuses to be reviewed while it is unconfirmed", async () => {

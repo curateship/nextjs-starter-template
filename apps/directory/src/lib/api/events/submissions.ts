@@ -25,6 +25,7 @@ import {
   changeOwnerEvent,
   ownerEventsFor,
   sendOwnerEvent,
+  ownerEventPeople,
   withdrawOwnerEvent,
   type OwnerEvent,
   type OwnerEventPerson,
@@ -360,6 +361,16 @@ const withdrawOwnerEventFn = createServerFn({ method: "POST" })
     withdrawOwnerEvent(context.user.id, data.id)
   )
 
+const loadMyEventPeopleFn = createServerFn({ method: "GET" })
+  .middleware([userGet])
+  .inputValidator(z.object({ id: z.string().min(1).max(36) }))
+  .handler(async ({ data, context }) => ownerEventPeople(context.user.id, data.id))
+
+/** How many are on the lists of one of my events, for the Withdraw question. */
+export function loadMyEventPeople(id: string) {
+  return loadMyEventPeopleFn({ data: { id } })
+}
+
 /**
  * An owner taking back one of their own events: out of the queue, or off the
  * site, at once.
@@ -432,6 +443,7 @@ const reviewEventSubmissionFn = createServerFn({ method: "POST" })
       id: z.string().min(1).max(36),
       decision: z.enum(["approve", "reject"]),
       note: z.string().max(500).optional(),
+      tellPeople: z.boolean().optional(),
     })
   )
   .handler(async ({ data, context }) => {
@@ -439,6 +451,7 @@ const reviewEventSubmissionFn = createServerFn({ method: "POST" })
     const { submission, ...decided } = await decideEventSubmission(site, data.id, {
       decision: data.decision,
       note: data.note,
+      tellPeople: data.tellPeople,
       reviewerId: context.user.id,
     })
     // A public suggestion reaches "Event suggested" flows once an admin has
@@ -457,6 +470,8 @@ export function decideSuggestedEvent(input: {
   id: string
   decision: "approve" | "reject"
   note?: string
+  /** For an owner's change that moves the event: email everybody on its list. */
+  tellPeople?: boolean
 }) {
   return reviewEventSubmissionFn({ data: input })
 }

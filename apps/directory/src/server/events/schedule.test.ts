@@ -14,7 +14,7 @@ import { createEvent, duplicateEvent, updateEvent, type SiteEvent } from "@/serv
 import { readPublicEvent } from "@/server/events/public"
 import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cache"
 import { saveEventAndDates } from "@/server/events/repeats"
-import { changeEventSchedule, movedEnd, noticeEmail, runEventNoticePass } from "@/server/events/schedule"
+import { changeEventSchedule, movedEnd, noticeEmail, peopleStillToCome, runEventNoticePass } from "@/server/events/schedule"
 import { eventSignUps, siteEvents } from "@/server/events/schema"
 import { removeSignUp, signUpBoxFor, signUpForEvent } from "@/server/events/sign-ups"
 import { claimOfferedSeat } from "@/server/events/waiting-list"
@@ -192,6 +192,30 @@ describe("changing the status", () => {
         database
       )
     ).rejects.toThrow("This event repeats.")
+  })
+
+  it("is not put back on at a time that has passed on the site's clock", async () => {
+    const event = await concert()
+    await signUp(event, "Ana")
+    await changeEventSchedule(siteId, event.id, { status: "postponed" }, database, june1)
+    await runEventNoticePass(database)
+    vi.mocked(sendDirectoryEmail).mockClear()
+
+    // 7:00 PM in Toronto on 5 June, the minute it was due to start.
+    const dueToStart = new Date("2099-06-05T23:00:00Z")
+    const back = (when?: { startDate: string; startTime: string }, now = dueToStart) =>
+      changeEventSchedule(siteId, event.id, { status: "scheduled", ...(when ? { when } : {}) }, database, now)
+    await expect(back({ startDate: "2099-06-05", startTime: "19:00" })).rejects.toThrow("Pick a day still to come.")
+    await expect(back({ startDate: "2099-06-04", startTime: "23:00" })).rejects.toThrow("Pick a day still to come.")
+    // With no day sent it would go back on its old one.
+    await expect(back()).rejects.toThrow("Pick a day still to come.")
+    await runEventNoticePass(database)
+    expect(emailedTo()).toEqual([])
+    const [row] = await database.select().from(siteEvents).where(eq(siteEvents.id, event.id))
+    expect(row).toMatchObject({ scheduleStatus: "postponed", noticeNumber: 1 })
+
+    // A minute earlier it had not started, and later the same day is still to come.
+    expect((await back({ startDate: "2099-06-05", startTime: "19:30" })).scheduleStatus).toBe("scheduled")
   })
 
   it("a duplicate of a cancelled event is going ahead", async () => {
@@ -410,5 +434,87 @@ describe("what visitors and Google see", () => {
       { siteName: "Alpha", timeZone: TORONTO, now: june1 }
     )
     expect(file).toContain("STATUS:CANCELLED")
+  })
+})
+
+describe("moving a scheduled event in its record", () => {
+  const friday = { startDate: "2099-06-12", startTime: "19:00", endDate: null, endTime: null }
+  const row = async (id: string) => (await database.select().from(siteEvents).where(eq(siteEvents.id, id)))[0]!
+
+  it("emails everybody on its list once when the admin says so, and shows where it was", async () => {
+    const event = await concert(1)
+    await signUp(event, "Ana")
+    await signUp(event, "Ben")
+    const mark = { startDate: "2099-06-12", startTime: "19:00" }
+    const saved = await saveEventAndDates(siteId, event.id, { when: friday, tellMovedTo: mark }, database, june1)
+    expect(saved.event.rescheduledFrom).toEqual({ date: "2099-06-05", time: "19:00" })
+    // The record saves itself again and again with the same mark on it.
+    await saveEventAndDates(siteId, event.id, { title: "Big park concert", when: friday, tellMovedTo: mark }, database, june1)
+    expect((await row(event.id)).noticeNumber).toBe(1)
+    await runEventNoticePass(database)
+    await runEventNoticePass(database)
+    expect(emailedTo()).toEqual(["ana@example.com", "ben@example.com"])
+    expect(vi.mocked(sendDirectoryEmail).mock.calls[0]![0].subject).toBe("New date: Big park concert")
+  })
+
+  it("emails nobody without it, or when it moved somewhere else than was agreed", async () => {
+    const event = await concert()
+    await signUp(event, "Ana")
+    await saveEventAndDates(siteId, event.id, { when: { ...friday, startTime: "19:05" } }, database, june1)
+    await saveEventAndDates(
+      siteId,
+      event.id,
+      { when: friday, tellMovedTo: { startDate: "2099-06-13", startTime: "19:00" } },
+      database,
+      june1
+    )
+    expect(await row(event.id)).toMatchObject({ noticeNumber: 0, rescheduledFromDate: null })
+    await runEventNoticePass(database)
+    expect(emailedTo()).toEqual([])
+  })
+
+  it("emails nobody about a day that has passed, a cancelled event, or a repeat's main event", async () => {
+    const past = await concert()
+    await signUp(past, "Ana")
+    const gone = { startDate: "2099-05-01", startTime: "19:00" }
+    await saveEventAndDates(siteId, past.id, { when: { ...friday, ...gone }, tellMovedTo: gone }, database, june1)
+    expect((await row(past.id)).noticeNumber).toBe(0)
+
+    const off = await concert()
+    await changeEventSchedule(siteId, off.id, { status: "cancelled" }, database)
+    const mark = { startDate: "2099-06-12", startTime: "19:00" }
+    await saveEventAndDates(siteId, off.id, { when: friday, tellMovedTo: mark }, database, june1)
+    expect(await row(off.id)).toMatchObject({ noticeNumber: 1, notice: "cancelled" })
+
+    const main = await concert()
+    await saveEventAndDates(siteId, main.id, { repeat: { freq: "weekly", weekdays: [5], until: null } }, database, june1)
+    await saveEventAndDates(siteId, main.id, { when: friday, tellMovedTo: mark }, database, june1)
+    expect(await row(main.id)).toMatchObject({ startDate: "2099-06-12", noticeNumber: 0 })
+  })
+})
+
+describe("how many people a deleted event would leave untold", () => {
+  it("counts everybody signed up and waiting, on dates still to come", async () => {
+    const event = await concert(2)
+    for (const name of ["Ana", "Ben", "Cat"]) await signUp(event, name)
+    expect(await peopleStillToCome(siteId, [event.id], database, june1)).toEqual({ signedUp: 2, waiting: 1 })
+
+    // The morning after, there is nobody left to tell.
+    expect(await peopleStillToCome(siteId, [event.id], database, new Date("2099-06-06T16:00:00Z"))).toEqual({ signedUp: 0, waiting: 0 })
+  })
+
+  it("counts a repeating event's later dates with it, and nothing on another site", async () => {
+    const main = await concert()
+    const [later] = await database
+      .insert(siteEvents)
+      .values({ ...(await database.select().from(siteEvents).where(eq(siteEvents.id, main.id)))[0]!, id: "later", slug: "later", seriesId: main.id, seriesDate: "2099-06-12", startDate: "2099-06-12" })
+      .returning()
+    await signUp(main, "Ana")
+    await signUp({ ...main, id: later!.id }, "Ben")
+    expect(await peopleStillToCome(siteId, [main.id], database, june1)).toEqual({ signedUp: 2, waiting: 0 })
+    // The first date is over; the later one is not.
+    expect(await peopleStillToCome(siteId, [main.id], database, new Date("2099-06-06T16:00:00Z"))).toEqual({ signedUp: 1, waiting: 0 })
+    const other = (await insertWorkspace(database, { name: "Beta" })).id
+    expect(await peopleStillToCome(other, [main.id], database, june1)).toEqual({ signedUp: 0, waiting: 0 })
   })
 })

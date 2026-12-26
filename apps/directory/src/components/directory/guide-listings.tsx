@@ -17,12 +17,10 @@ import {
   useSortableRow,
 } from "@/components/settings/nav-editor-shared"
 import { Button } from "@/components/ui/button"
-import { DisabledReason } from "@/components/ui/disabled-reason"
 import { type GuideListing } from "@/lib/api/directory/guides"
 import { MAX_GUIDE_LISTINGS } from "@/lib/directory/guides"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { mediaImageSrcSet } from "@/lib/media/image-sizes"
-import { showErrorToast } from "@/lib/toast/error-toast"
 
 /**
  * The guide's listings, one row each, dragged by the grip into order. The grip
@@ -103,32 +101,31 @@ export function GuideListings({
         </p>
       )}
       <div>
-        <DisabledReason
-          disabled={full}
-          reason={`A guide holds up to ${MAX_GUIDE_LISTINGS} listings.`}
-        >
-          <ListingPicker
-            label="Add a listing"
-            inputId="guide-listing-search"
-            size="sm"
-            disabled={disabled || full}
-            onPick={(picked) => {
-              if (ids.includes(picked.id)) {
-                showErrorToast(`${picked.title} is already in this guide.`)
-                return
-              }
-              onChange([
-                ...listings,
-                {
-                  id: picked.id,
-                  title: picked.title,
-                  status: picked.status,
-                  featuredImage: picked.featuredImage,
-                },
-              ])
-            }}
-          />
-        </DisabledReason>
+        <ListingPicker
+          label="Add a listing"
+          inputId="guide-listing-search"
+          size="sm"
+          disabled={disabled}
+          picked={{
+            ids,
+            full: full ? `This guide is full: it holds up to ${MAX_GUIDE_LISTINGS} listings. Take one out to add another.` : null,
+          }}
+          onPick={(picked) =>
+            onChange(
+              ids.includes(picked.id)
+                ? listings.filter((row) => row.id !== picked.id)
+                : [
+                    ...listings,
+                    {
+                      id: picked.id,
+                      title: picked.title,
+                      status: picked.status,
+                      featuredImage: picked.featuredImage,
+                    },
+                  ]
+            )
+          }
+        />
       </div>
     </div>
   )

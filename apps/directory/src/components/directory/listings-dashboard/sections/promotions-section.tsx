@@ -8,6 +8,7 @@ import { EmptyRecord, FooterState, RecordFrame } from "@/components/crm/record-f
 import { ListingPicker } from "@/components/directory/listing-picker"
 import { DetailNote } from "@/components/directory/listings-dashboard/detail-rows"
 import { ListingsTabs } from "@/components/directory/listings-dashboard/listings-tabs"
+import { ADDRESS_WHY, AddressPartBox, useAddressPart } from "@/components/directory/listings-dashboard/address-part"
 import {
   AutoSaveWords,
   ListPager,
@@ -34,6 +35,7 @@ import {
   DealWordsCard,
 } from "@/components/promotions/deal-fields"
 import { WhoClaimedList } from "@/components/promotions/who-claimed"
+import { BoxProblem } from "@/components/shared/box-problem"
 import { useBulkChangeAsk } from "@/components/shared/bulk-change-menu"
 import { CharacterCount } from "@/components/shared/character-count"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
@@ -65,24 +67,27 @@ import {
   reopenEndedPromotion,
   saveNewPromotion,
   savePromotion,
+  savePromotionAddress,
   type PromotionsPage,
   type PromotionSummary,
   type PromotionWindowData,
 } from "@/lib/api/promotions/promotions"
 import { statusIn } from "@/lib/directory/listings-dashboard-search"
-import { slugFromTitle } from "@/lib/directory/slugs"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useBulkChange } from "@/lib/hooks/use-bulk-change"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
+import { useNeededBoxes } from "@/lib/hooks/use-needed-boxes"
 import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
 import { codesUsedText } from "@/lib/promotions/claim-fields"
 import { blankDealContent, dealContentFrom, dealContentInput, type DealContentFields } from "@/lib/promotions/deal-content"
 import { dealAdminDaysText } from "@/lib/promotions/deal-days"
 import { DEAL_TYPE_LABELS, DEAL_TYPES, MAX_DEAL_HEADLINE, type DealType } from "@/lib/promotions/deal-headline"
 import { MAX_PROMOTION_TITLE } from "@/lib/promotions/deal-limits"
+import { dealProblems } from "@/lib/promotions/deal-problems"
 import { dealStage, hasDealTimes } from "@/lib/promotions/deal-times"
 import {
   DEFAULT_PROMOTION_SORT,
@@ -123,6 +128,8 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [confirm, setConfirm] = React.useState<PromotionSummary[] | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastConfirm = useLastValue(confirm)
   const [run, busy] = useAsyncAction(getPromotionErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
   /** Bumped when a bulk change reaches the open deal, so its record is read again. */
@@ -375,15 +382,15 @@ export function PromotionsSection({ data, search, frame, onChanged }: SectionPro
           onOpenChange={(open) => {
             if (!open) setConfirm(null)
           }}
-          title={confirm && confirm.length > 1 ? `Delete ${confirm.length} deals?` : "Delete this deal?"}
+          title={lastConfirm && lastConfirm.length > 1 ? `Delete ${lastConfirm.length} deals?` : "Delete this deal?"}
           description={
-            confirm
-              ? confirm.length === 1
-                ? `${confirm[0]!.title} goes for good, and its page stops existing. The listing it is at stays.`
-                : `${confirm.length} deals go for good, and their pages stop existing. The listings they are at stay.`
+            lastConfirm
+              ? lastConfirm.length === 1
+                ? `${lastConfirm[0]!.title} goes for good, and its page stops existing. The listing it is at stays.`
+                : `${lastConfirm.length} deals go for good, and their pages stop existing. The listings they are at stay.`
               : null
           }
-          confirmLabel={confirm && confirm.length > 1 ? `Delete ${confirm.length} deals` : "Delete deal"}
+          confirmLabel={lastConfirm && lastConfirm.length > 1 ? `Delete ${lastConfirm.length} deals` : "Delete deal"}
           destructive
           loading={busy}
           onConfirm={() =>
@@ -447,35 +454,45 @@ function NewDealDropdown({ onCreated }: { onCreated: (id: string) => Promise<voi
   const byNumber = dealType === "money_off" || dealType === "percent_off"
   // A number of dollars or percent fits in ten; the headline itself is capped.
   const wordsMax = byNumber ? 10 : MAX_DEAL_HEADLINE
+  const fields: DealContentFields = {
+    ...blankDealContent(),
+    title: title.trim(),
+    startDate: today(),
+    dealType,
+    amount: byNumber ? words : "",
+    headline: byNumber ? "" : words,
+  }
+  const wrong = dealProblems(fields)
+  const needed = useNeededBoxes({
+    "new-deal-title": wrong.title,
+    "new-deal-listing": listing ? undefined : "Pick the listing the deal is at.",
+    "new-deal-type": wrong.dealType,
+    "new-deal-words": wrong.amount ?? wrong.headline,
+  })
 
   return (
     <NewRecordDropdown
       label="New deal"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        needed.startAgain()
+        setOpen(next)
+      }}
       submitLabel="Create deal"
       busy={saving}
-      onSubmit={() =>
+      onSubmit={() => {
+        if (needed.refused() || !listing) return
         void run(async () => {
-          if (!title.trim()) throw new Error("Give the deal a title first.")
-          if (!listing) throw new Error("Pick the listing the deal is at.")
-          const fields: DealContentFields = {
-            ...blankDealContent(),
-            title: title.trim(),
-            startDate: today(),
-            dealType,
-            amount: byNumber ? words : "",
-            headline: byNumber ? "" : words,
-          }
           const made = await saveNewPromotion({ ...fields, ...dealContentInput(fields), listingId: listing.id, status: "draft" })
           setTitle("")
           setListing(null)
           setDealType("")
           setWords("")
+          needed.startAgain()
           setOpen(false)
           await onCreated(made.id)
         })
-      }
+      }}
       trigger={
         <DashboardToolbarButton type="button" aria-label="New deal">
           <PlusIcon className="size-4" />
@@ -496,20 +513,23 @@ function NewDealDropdown({ onCreated }: { onCreated: (id: string) => Promise<voi
           value={title}
           maxLength={MAX_PROMOTION_TITLE}
           disabled={saving}
+          {...needed.mark("new-deal-title")}
           onChange={(event) => setTitle(event.target.value)}
         />
+        <BoxProblem id="new-deal-title" words={needed.words("new-deal-title")} />
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor="new-deal-listing">Listing</FieldLabel>
         <div className="grid justify-items-start gap-2">
-          <Input id="new-deal-listing" readOnly value={listing?.title ?? ""} placeholder="None picked" />
+          <Input id="new-deal-listing" readOnly value={listing?.title ?? ""} placeholder="None picked" {...needed.mark("new-deal-listing")} />
+          <BoxProblem id="new-deal-listing" words={needed.words("new-deal-listing")} />
           <ListingPicker label={listing ? "Change the listing" : "Pick a listing"} inputId="new-deal-listing-search" size="sm" disabled={saving} onPick={setListing} />
         </div>
       </div>
       <div className="grid gap-2">
         <FieldLabel htmlFor="new-deal-type">Type</FieldLabel>
         <Select value={dealType} disabled={saving} onValueChange={(value) => setDealType(value as DealType)}>
-          <SelectTrigger id="new-deal-type" className="h-8 w-full">
+          <SelectTrigger id="new-deal-type" className="h-8 w-full" {...needed.mark("new-deal-type")}>
             <SelectValue placeholder="Pick a type" />
           </SelectTrigger>
           <SelectContent>
@@ -520,6 +540,7 @@ function NewDealDropdown({ onCreated }: { onCreated: (id: string) => Promise<voi
             ))}
           </SelectContent>
         </Select>
+        <BoxProblem id="new-deal-type" words={needed.words("new-deal-type")} />
       </div>
       {dealType ? (
         <div className="grid gap-2">
@@ -536,8 +557,10 @@ function NewDealDropdown({ onCreated }: { onCreated: (id: string) => Promise<voi
             maxLength={wordsMax}
             placeholder={dealType === "money_off" ? "5" : dealType === "percent_off" ? "20" : "Free dessert"}
             disabled={saving}
+            {...needed.mark("new-deal-words")}
             onChange={(event) => setWords(event.target.value)}
           />
+          <BoxProblem id="new-deal-words" words={needed.words("new-deal-words")} />
         </div>
       ) : null}
     </NewRecordDropdown>
@@ -606,10 +629,6 @@ function DealForm({
     status: promotion.status,
     featured: promotion.featured,
   }))
-  const [slug, setSlug] = React.useState(promotion.slug)
-  // The address part saves when its box is left, never mid-word: a half-typed
-  // address would move the public page with every key.
-  const [savedSlug, setSavedSlug] = React.useState(promotion.slug)
   const [picked, setPicked] = React.useState<ListingChoice | null>(record.listing)
   /** Set by a refused save, so the boxes the server named are marked. */
   const [tried, setTried] = React.useState(false)
@@ -619,15 +638,18 @@ function DealForm({
   // The trash button asks first: it frees the place at once and cannot be
   // undone, the way taking somebody off an event's list asks.
   const [askingRemove, setAskingRemove] = React.useState<DealClaim | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastAskingRemove = useLastValue(askingRemove)
   const [copyingHours, setCopyingHours] = React.useState(false)
   const [runNow, nowBusy] = useAsyncAction(getPromotionErrorMessage)
 
   const update = <Key extends keyof DealContentFields>(key: Key, value: DealContentFields[Key]) =>
     setFields((current) => ({ ...current, [key]: value }))
 
+  const problems = tried ? dealProblems(fields) : {}
   const ready = fields.title.trim().length > 0 && fields.listingId.length > 0
   const auto = useAutoSave({
-    value: { ...fields, slug: savedSlug },
+    value: fields,
     ready,
     message: getPromotionErrorMessage,
     save: async (next) => {
@@ -639,6 +661,16 @@ function DealForm({
       }
       onSaved()
     },
+  })
+  const address = useAddressPart({
+    id: "deal-slug",
+    saved: promotion.slug,
+    save: async (slug) => {
+      const saved = await savePromotionAddress({ id: promotion.id, slug })
+      onSaved()
+      return saved.slug
+    },
+    message: getPromotionErrorMessage,
   })
 
   /** Fills every day from the listing's opening hours. */
@@ -663,11 +695,11 @@ function DealForm({
     <RecordFrame
       avatar={fields.coverImage ? <img src={fields.coverImage} alt="" className="size-6 rounded-md object-cover" /> : <TagIcon aria-hidden />}
       title={fields.title.trim() || "Untitled deal"}
-      line={`${STATUS_LABELS[fields.status]}${endedAt ? " · Ended" : ""} · /deals/${savedSlug}`}
+      line={`${STATUS_LABELS[fields.status]}${endedAt ? " · Ended" : ""} · /deals/${address.address}`}
       hideLabel="Hide the deal"
       actions={
         <>
-          <RecordPreviewLink word="deal" path={`/deals/${savedSlug}`} published={fields.status === "published"} />
+          <RecordPreviewLink word="deal" path={`/deals/${address.address}`} published={fields.status === "published"} />
           <RecordMenu
             label="Deal menu"
             groups={
@@ -710,7 +742,7 @@ function DealForm({
       }
       body={
         <DealCardsAsPanels>
-          <PanelCard storageId="deal-basics" icon={<TagIcon />} title="The deal" openWhen={!ready}>
+          <PanelCard storageId="deal-basics" icon={<TagIcon />} title="The deal" openWhen={!ready || Boolean(address.problem)}>
             <div className="grid gap-4">
               <div className="grid gap-2">
                 <div className="flex items-center justify-between gap-2">
@@ -725,27 +757,11 @@ function DealForm({
                   onChange={(event) => update("title", event.target.value)}
                 />
               </div>
-              <div className="grid gap-2">
-                <FieldLabel
-                  htmlFor="deal-slug"
-                  hint="The part after /deals/ in the deal's address. Changing it changes the address. Old links forward to the new one."
-                >
-                  Address part
-                </FieldLabel>
-                <Input
-                  id="deal-slug"
-                  value={slug}
-                  onChange={(event) => setSlug(event.target.value)}
-                  onBlur={() => {
-                    const next = slug.trim() || slugFromTitle(fields.title)
-                    setSlug(next)
-                    setSavedSlug(next)
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") event.currentTarget.blur()
-                  }}
-                />
-              </div>
+              <AddressPartBox
+                part={address}
+                title={fields.title}
+                hint="The part after /deals/ in the deal's address. Changing it changes the address. Old links forward to the new one."
+              />
               <div className="grid gap-2">
                 <FieldLabel htmlFor="deal-listing" hint="The place the deal is at. The deal page links to it. Deleting the listing deletes its deals.">
                   Listing
@@ -812,18 +828,19 @@ function DealForm({
               </div>
             </PanelCard>
           ) : null}
-          <DealHeadlineCard idPrefix="deal" fields={fields} update={update} disabled={false} tried={tried} oldDeal={!promotion.dealType} />
-          <DealDaysCard idPrefix="deal" fields={fields} update={update} disabled={false} />
+          <DealHeadlineCard idPrefix="deal" fields={fields} update={update} disabled={false} problems={problems} oldDeal={!promotion.dealType} />
+          <DealDaysCard idPrefix="deal" fields={fields} update={update} disabled={false} problems={problems} />
           <DealTimesCard
             idPrefix="deal"
             fields={fields}
             update={update}
             disabled={false}
+            problems={problems}
             copyBlockedBy={fields.listingId ? null : "Pick the listing first, then its hours can be copied."}
             copying={copyingHours}
             onCopyHours={() => void copyListingHours()}
           />
-          <DealClaimsCard idPrefix="deal" fields={fields} update={update} disabled={false} tried={tried} />
+          <DealClaimsCard idPrefix="deal" fields={fields} update={update} disabled={false} problems={problems} />
           {/* Hidden while the site sells no paid plan, unless the deal is
               already kept for members, so it can be opened up again. */}
           {record.sellsMemberships || fields.membersOnly ? (
@@ -851,7 +868,7 @@ function DealForm({
                     onOpenChange={(open) => {
                       if (!open) setAskingRemove(null)
                     }}
-                    title={`Take ${askingRemove?.name ?? "this"}'s claim away?`}
+                    title={`Take ${lastAskingRemove?.name ?? "this"}'s claim away?`}
                     description="The place opens up for somebody else, and their code stops working. The same email can claim again."
                     confirmLabel="Take it away"
                     destructive
@@ -880,7 +897,11 @@ function DealForm({
       footer={
         <>
           <FooterState>
-            <AutoSaveWords state={auto.state} ready={ready} why={why} />
+            <AutoSaveWords
+              state={address.saving ? "saving" : auto.state}
+              ready={ready && !address.problem}
+              why={why ?? ADDRESS_WHY}
+            />
           </FooterState>
           {fields.status === "published" ? (
             <Button type="button" variant="outline" onClick={() => setFields((current) => ({ ...current, status: "draft" }))}>

@@ -227,7 +227,9 @@ describe("an owner's opening hours", () => {
     expect(box("tuesday-close").getAttribute("aria-invalid")).toBeNull()
     await send()
     expect(proposeListingChange).not.toHaveBeenCalled()
-    expect(showErrorToast).toHaveBeenCalledWith("Tuesday needs both an opening and a closing time.")
+    expect(host.querySelector("#owner-hours-claim-tuesday-problem")!.textContent).toBe("Tuesday needs both an opening and a closing time.")
+    expect(document.activeElement).toBe(box("tuesday-close"))
+    expect(showErrorToast).not.toHaveBeenCalled()
     expect(box("tuesday-open").value).toBe("08:00")
     expect(box("tuesday-close").getAttribute("aria-invalid")).toBe("true")
     expect(box("tuesday-open").getAttribute("aria-invalid")).toBeNull()
@@ -261,7 +263,10 @@ describe("an owner's opening hours", () => {
     expect(showErrorToast).toHaveBeenCalledWith("Nothing has changed since you sent it.")
     expect(proposeListingChange).not.toHaveBeenCalled()
 
+    // The change that waits was sent, so opening the page never says otherwise.
+    expect(host.textContent).not.toContain("Not sent yet")
     await typeInto(field("title"), "Joe's Cafe")
+    expect(host.textContent).toContain("Not sent yet")
     await send()
     expect(proposeListingChange).toHaveBeenCalledWith({
       claimId: "claim",

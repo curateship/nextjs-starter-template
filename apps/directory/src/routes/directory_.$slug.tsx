@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router"
+import * as React from "react"
+import { createFileRoute, Link } from "@tanstack/react-router"
 
 import {
   DirectoryBreadcrumbs,
@@ -37,6 +38,7 @@ import {
   listingJsonLd,
   listingPageShareImage,
 } from "@/lib/directory/public-seo"
+import { focusRing } from "@/lib/layout/focus-ring"
 
 /**
  * One listing's page: one fixed layout, not a block renderer.
@@ -165,7 +167,19 @@ function ListingRoute() {
                 shows what the venue says about itself and nothing else. */}
             {categories.length ? (
               <p className="text-xs text-muted-foreground">
-                {categories.map((category) => category.name).join(" · ")}
+                {categories.map((category, index) => (
+                  <React.Fragment key={category.slug}>
+                    {index > 0 ? " · " : null}
+                    <Link
+                      to="/directory/category/$slug"
+                      params={{ slug: category.slug }}
+                      search={{}}
+                      className={`rounded-sm hover:text-foreground hover:underline ${focusRing}`}
+                    >
+                      {category.name}
+                    </Link>
+                  </React.Fragment>
+                ))}
               </p>
             ) : null}
             {/*
@@ -194,6 +208,8 @@ function ListingRoute() {
   const sidebar = (
     <>
       <ListingSidebar
+        // Afresh for each listing: a claim just sent belongs to the one it was sent on.
+        key={listing.id}
         listing={listing}
         coordinates={coordinates}
         claim={claim}

@@ -422,7 +422,9 @@ export async function seriesDatesOf(
 /**
  * What an owner's change would replace, for the review window's before and
  * after (task events/37, Part 3): each event's title, day, times, summary
- * and cover, by id, on this site only.
+ * and cover, by id, on this site only. With them, whether it is going ahead
+ * and whether it is a repeat's main event, which decide if anybody is told
+ * when it moves.
  */
 export async function eventsBeforeChange(
   workspaceId: string,
@@ -439,6 +441,8 @@ export async function eventsBeforeChange(
       endTime: string | null
       summary: string
       coverImage: string
+      goingAhead: boolean
+      repeats: boolean
     }
   >
 > {
@@ -454,6 +458,8 @@ export async function eventsBeforeChange(
       endTime: siteEvents.endTime,
       summary: siteEvents.summary,
       coverImage: siteEvents.coverImage,
+      scheduleStatus: siteEvents.scheduleStatus,
+      repeatRule: siteEvents.repeatRule,
     })
     .from(siteEvents)
     .where(
@@ -463,10 +469,12 @@ export async function eventsBeforeChange(
       )
     )
   return new Map(
-    rows.map(({ id, ...row }) => [
+    rows.map(({ id, scheduleStatus, repeatRule, ...row }) => [
       id,
       {
         ...row,
+        goingAhead: readScheduleStatus(scheduleStatus) === "scheduled",
+        repeats: repeatRule !== null,
         startTime: toClock(row.startTime),
         endTime: row.endTime ? toClock(row.endTime) : null,
       },

@@ -97,6 +97,51 @@ describe("field definitions", () => {
     ).toEqual(["deep_red", "white"])
   })
 
+  it("gives every new choice a stored name of its own, whatever letters it is in", () => {
+    const [field] = cleanCustomFields([
+      {
+        label: "Food",
+        type: "select",
+        options: [
+          { label: "寿司" },
+          { label: "Красный" },
+          { label: "Patio" },
+          // Further down, and already filed under the name Patio would take.
+          { value: "patio", label: "Terrace" },
+          { label: "  " },
+          { label: "terrace" },
+        ],
+      },
+    ])
+    const options = field.type === "select" ? field.options : []
+    expect(options.map((option) => option.label)).toEqual(["寿司", "Красный", "Patio", "Terrace"])
+    expect(new Set(options.map((option) => option.value)).size).toBe(4)
+    expect(options.find((option) => option.label === "Terrace")!.value).toBe("patio")
+    expect(options.every((option) => option.value)).toBe(true)
+  })
+
+  it("parts two rows saved with the same id, the same way every time", () => {
+    const saved = [
+      {
+        id: "field-new-1",
+        key: "food",
+        label: "Food",
+        type: "select",
+        options: [
+          { id: "option-new-1", value: "red", label: "Red" },
+          { id: "option-new-1", value: "white", label: "White" },
+        ],
+      },
+      { id: "field-new-1", key: "seats", label: "Seats", type: "number" },
+    ]
+    const fields = cleanCustomFields(saved)
+    expect(new Set(fields.map((field) => field.id)).size).toBe(2)
+    const [food] = fields
+    expect(food.type === "select" && new Set(food.options.map((option) => option.id)).size).toBe(2)
+    expect(cleanCustomFields(saved)).toEqual(fields)
+    expect(cleanCustomFields(fields)).toEqual(fields)
+  })
+
   it("only a choice keeps options", () => {
     const [field] = cleanCustomFields([
       { label: "Vintage", type: "number", options: [{ label: "Red" }] },

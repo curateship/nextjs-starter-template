@@ -36,7 +36,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { blankListingHours } from "@/lib/directory/listing-details"
 import { dayForPicker, dayFromPicker } from "@/lib/events/picker-day"
-import { MAX_CLAIM_LIMIT, readClaimLimit } from "@/lib/promotions/claim-fields"
+import { MAX_CLAIM_LIMIT } from "@/lib/promotions/claim-fields"
 import type { DealContentFields } from "@/lib/promotions/deal-content"
 import {
   builtHeadline,
@@ -49,6 +49,8 @@ import {
   type DealType,
 } from "@/lib/promotions/deal-headline"
 import { dealTimesLines, hasDealTimes } from "@/lib/promotions/deal-times"
+import { BoxProblem } from "@/components/shared/box-problem"
+import type { DealProblems } from "@/lib/promotions/deal-problems"
 
 /**
  * The cards that hold a deal's own content: its headline, its days, its
@@ -128,7 +130,15 @@ type CardProps = {
     value: DealContentFields[Key]
   ) => void
   disabled: boolean
+  /** What a refused save or send found, by box. Left out while nothing is refused. */
+  problems?: DealProblems
 }
+
+/** The props that mark a box as wrong and point at the reason under it. */
+const mark = (id: string, words: string | undefined) => ({
+  "aria-invalid": Boolean(words),
+  "aria-describedby": words ? `${id}-problem` : undefined,
+})
 
 /** An example headline for each type whose headline is typed, shown in its empty box. */
 const HEADLINE_EXAMPLES: Record<
@@ -202,11 +212,9 @@ export function DealHeadlineCard({
   fields,
   update,
   disabled,
-  tried,
+  problems = {},
   oldDeal,
 }: CardProps & {
-  /** Set by a refused save, so the missing boxes are marked. */
-  tried: boolean
   /** A deal made before types existed, which shows "Deal" until given one. */
   oldDeal: boolean
 }) {
@@ -235,7 +243,7 @@ export function DealHeadlineCard({
                 <SelectTrigger
                   id={`${idPrefix}-type`}
                   className="w-full @md:w-fit"
-                  aria-invalid={tried && !fields.dealType}
+                  {...mark(`${idPrefix}-type`, problems.dealType)}
                 >
                   <SelectValue placeholder="Pick a type" />
                 </SelectTrigger>
@@ -247,6 +255,7 @@ export function DealHeadlineCard({
                   ))}
                 </SelectContent>
               </Select>
+              <BoxProblem id={`${idPrefix}-type`} words={problems.dealType} />
             </div>
             {fields.dealType === "money_off" ||
             fields.dealType === "percent_off" ? (
@@ -276,13 +285,12 @@ export function DealHeadlineCard({
                     fields.dealType === "money_off" ? "5" : "20"
                   }
                   disabled={disabled}
-                  aria-invalid={
-                    tried && headlinePreview(fields) === null
-                  }
+                  {...mark(`${idPrefix}-amount`, problems.amount)}
                   onChange={(event) =>
                     update("amount", event.target.value)
                   }
                 />
+                <BoxProblem id={`${idPrefix}-amount`} words={problems.amount} />
               </div>
             ) : fields.dealType ? (
               <div className="grid gap-2 @md:flex-1">
@@ -301,11 +309,12 @@ export function DealHeadlineCard({
                   maxLength={MAX_DEAL_HEADLINE}
                   placeholder={HEADLINE_EXAMPLES[fields.dealType]}
                   disabled={disabled}
-                  aria-invalid={tried && !fields.headline.trim()}
+                  {...mark(`${idPrefix}-headline`, problems.headline)}
                   onChange={(event) =>
                     update("headline", event.target.value)
                   }
                 />
+                <BoxProblem id={`${idPrefix}-headline`} words={problems.headline} />
               </div>
             ) : null}
           </div>
@@ -318,7 +327,7 @@ export function DealHeadlineCard({
 }
 
 /** The first day and the optional last day. */
-export function DealDaysCard({ idPrefix, fields, update, disabled }: CardProps) {
+export function DealDaysCard({ idPrefix, fields, update, disabled, problems = {} }: CardProps) {
   return (
       <DealCard
         storageId="deal-days"
@@ -337,10 +346,12 @@ export function DealDaysCard({ idPrefix, fields, update, disabled }: CardProps) 
               id={`${idPrefix}-start`}
               value={dayForPicker(fields.startDate)}
               disabled={disabled}
+              aria-invalid={Boolean(problems.startDate)}
               onChange={(date) =>
                 update("startDate", dayFromPicker(date))
               }
             />
+            <BoxProblem id={`${idPrefix}-start`} words={problems.startDate} />
           </div>
           <div className="grid gap-2 @md:flex-1">
             <FieldLabel
@@ -357,6 +368,7 @@ export function DealDaysCard({ idPrefix, fields, update, disabled }: CardProps) 
                 // Shares the row with Clear, so it gives way on a phone.
                 className="min-w-0 flex-1"
                 disabled={disabled}
+                aria-invalid={Boolean(problems.endDate)}
                 onChange={(date) =>
                   update("endDate", dayFromPicker(date))
                 }
@@ -373,6 +385,7 @@ export function DealDaysCard({ idPrefix, fields, update, disabled }: CardProps) 
                 </Button>
               ) : null}
             </div>
+            <BoxProblem id={`${idPrefix}-end`} words={problems.endDate} />
           </div>
         </DealCard>
   )
@@ -384,6 +397,7 @@ export function DealTimesCard({
   fields,
   update,
   disabled,
+  problems = {},
   copyBlockedBy,
   copying,
   onCopyHours,
@@ -410,6 +424,7 @@ export function DealTimesCard({
             words={{ start: "Starts", end: "Ends" }}
             newDay={{ open: "16:00", close: "18:00" }}
             hours={fields.times}
+            problem={problems.times}
             disabled={disabled}
             onChange={(times) => update("times", times)}
           />
@@ -531,19 +546,8 @@ export function DealClaimsCard({
   fields,
   update,
   disabled,
-  tried,
-}: CardProps & {
-  /** Set by a refused save, so an unreadable limit is marked. */
-  tried: boolean
-}) {
-  const limitReadable = (() => {
-    try {
-      readClaimLimit(fields.claimLimit)
-      return true
-    } catch {
-      return false
-    }
-  })()
+  problems = {},
+}: CardProps) {
   return (
     <DealCard
         storageId="deal-claims"
@@ -582,9 +586,10 @@ export function DealClaimsCard({
               maxLength={7}
               placeholder="No limit"
               disabled={disabled}
-              aria-invalid={tried && !limitReadable}
+              {...mark(`${idPrefix}-claim-limit`, problems.claimLimit)}
               onChange={(event) => update("claimLimit", event.target.value)}
             />
+            <BoxProblem id={`${idPrefix}-claim-limit`} words={problems.claimLimit} />
           </div>
         ) : null}
       </DealCard>

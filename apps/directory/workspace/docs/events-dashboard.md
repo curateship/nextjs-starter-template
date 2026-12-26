@@ -113,7 +113,9 @@ the button above the text. `events.md` says what each field does.
   - **When and where:** Start day and End day open the month straight away.
     Start time, End time, Place (the place, its street address, or a listing
     picked as the place) and Repeat open a box. On one date of a repeat, the
-    Repeat row says whose date it is and has Open main event.
+    Repeat row says whose date it is and has Open main event. A new day or
+    start time asks first when people are on the event's list; `events.md` has
+    "Moving an event people signed up for".
   - **The site's own event fields:** one list per section, named after it,
     between When and where and Publishing. Each row shows the answer and
     opens the field.
@@ -123,12 +125,18 @@ the button above the text. `events.md` says what each field does.
 - **Sign-ups tab:** the switch, seats, closing time, question, who is coming
   and who is waiting.
   Add a person, in the same tab, talks to the admin: a blank name says
-  "Enter their name." (the public box keeps "Enter your name."), and the
+  "Enter their name." under its box (the public box keeps "Enter your name."),
+  the cursor goes to the first wrong box, and the
   answer to the event's question stops at 500 letters with a counter.
-- **Later dates tab:** only on a main event that repeats. Pressing a date opens
-  it on the right.
+- **Later dates tab:** only on a main event that repeats. The dates still to
+  come are first, soonest at the top. Past ones follow under "Past", newest
+  first. Pressing a date opens it on the right.
 - **No Save button and no window.** A seat count or tickets link the server
-  would refuse holds the save and says why in the footer.
+  would refuse holds the save and says why in the footer. Clicking those red
+  words opens the ⋮ on the right tab with the cursor in the box to fix.
+- **Delete says who loses their place:** "12 people are signed up and won't be
+  told." It counts every ticked event and its later dates, but not dates that
+  are over. With nobody on a list the line isn't there.
 - **Opening another event saves first.** A later date, its main event, or
   another row all save what was typed before the record changes.
 

@@ -1,5 +1,5 @@
 /**
- * The "Directions" link on an event page: Google Maps with the place as the
+ * The "Directions" link on an event's or a deal's page: Google Maps with the place as the
  * destination, which a phone opens in its maps app. No key is needed.
  *
  * A known position is the most exact destination. Without one, the place's

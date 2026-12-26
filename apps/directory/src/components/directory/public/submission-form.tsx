@@ -23,6 +23,7 @@ import {
   resendSubmissionEmail,
   submitListing,
 } from "@/lib/api/directory/submissions"
+import { categoryTreeOrder } from "@/lib/directory/category-tree"
 import {
   emptySubmissionValues,
   looksLikeEmail,
@@ -77,11 +78,10 @@ export function ListingSubmissionForm({ form }: { form: SubmissionForm }) {
     // worse answer than saying so now.
     const everyField = new Set(SUBMISSION_FIELDS.map((field) => field.name))
     setTouched(everyField)
-    const firstProblem = SUBMISSION_FIELDS.map((field) =>
-      problemWith(field.name)
-    ).find(Boolean)
-    if (firstProblem) {
-      showErrorToast(firstProblem)
+    // The reason is under the box, so the cursor goes there rather than a toast.
+    const wrong = SUBMISSION_FIELDS.find((field) => problemWith(field.name))
+    if (wrong) {
+      document.getElementById(`submission-${wrong.name}`)?.focus()
       return
     }
 
@@ -144,6 +144,8 @@ export function ListingSubmissionForm({ form }: { form: SubmissionForm }) {
   return (
     <form
       className="grid gap-2 md:gap-3"
+      // The browser's own message on a wrong email would stop Send before the form's reason shows.
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
         void send()
@@ -229,10 +231,12 @@ export function ListingSubmissionForm({ form }: { form: SubmissionForm }) {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2">
-            {form.categories.map((category) => (
+            {categoryTreeOrder(form.categories).map(({ category, depth }) => (
               <label
                 key={category.id}
                 className="flex items-center gap-2 text-sm"
+                // Under its group, a tick box's width further in.
+                style={depth ? { paddingLeft: `${depth * 1.5}rem` } : undefined}
               >
                 <Checkbox
                   checked={chosen.includes(category.id)}

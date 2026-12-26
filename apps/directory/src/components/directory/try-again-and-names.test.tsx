@@ -9,12 +9,15 @@ const doors = vi.hoisted(() => ({
   loadCategories: vi.fn(),
   loadComparedRealEstate: vi.fn(),
   deleteMySavedList: vi.fn(),
+  renameMySavedList: vi.fn(),
+  saveBrowseSettings: vi.fn(),
   loadMyApplicants: vi.fn(),
 }))
 const went = vi.hoisted(() => ({ search: vi.fn() }))
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn(), useErrorToast: vi.fn() }))
 vi.mock("@/lib/api/directory/settings", () => ({
   loadDirectorySettings: doors.loadDirectorySettings,
+  saveBrowseSettings: doors.saveBrowseSettings,
   getDirectorySettingsErrorMessage: () => "It was not saved.",
   getClearPublicPagesErrorMessage: () => "It was not cleared.",
 }))
@@ -25,6 +28,7 @@ vi.mock("@/lib/api/real-estate/public", () => ({ loadComparedRealEstate: doors.l
 vi.mock("@/lib/api/real-estate/saves", () => ({ removePropertyFromSaved: vi.fn() }))
 vi.mock("@/lib/api/directory/saves", () => ({
   deleteMySavedList: doors.deleteMySavedList,
+  renameMySavedList: doors.renameMySavedList,
   getSaveErrorMessage: () => "It was not saved.",
 }))
 vi.mock("@/lib/api/jobs/owner", () => ({
@@ -177,4 +181,69 @@ describe("the row a list opens", () => {
     await draw(<List ids={["c", "d"]} open="a" listKey="waiting" />)
     expect(went.search).toHaveBeenCalledWith({ open: "c" })
   })
+})
+
+const box = (id: string) => document.getElementById(id) as HTMLInputElement
+const problem = (id: string) => (box(id).getAttribute("aria-invalid") === "true" ? document.getElementById(`${id}-problem`)?.textContent : null)
+const type = (id: string, value: string) =>
+  act(async () => {
+    box(id).focus()
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box(id), value)
+    box(id).dispatchEvent(new Event("input", { bubbles: true }))
+  })
+
+describe("a shared saved list (task polish/38, Parts 17 and 20)", () => {
+  const list = {
+    id: "l1", name: "Date night", isPublic: true, siteId: "s1", siteName: "Alpha", siteUrl: "http://site.test",
+    profileUrl: "http://site.test/@sam", items: [], properties: [],
+  } as SavedCollection
+
+  it("says Copied once its link is on the clipboard", async () => {
+    const write = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: write } })
+    await draw(<SavedListings initial={[list]} mail={[]} directoryOn />)
+    await click("Copy link")
+    expect(write).toHaveBeenCalledWith("http://site.test/@sam")
+    expect(text()).toContain("Copied")
+    vi.unstubAllGlobals()
+  })
+
+  it("asks for a name under the box when it is renamed to nothing", async () => {
+    await draw(<SavedListings initial={[list]} mail={[]} directoryOn />)
+    await click("Edit Date night")
+    await type("saved-list-name", " ")
+    await click("Save changes")
+    expect(problem("saved-list-name")).toBe("Give it a name.")
+    expect(document.activeElement).toBe(box("saved-list-name"))
+    expect(doors.renameMySavedList).not.toHaveBeenCalled()
+  })
+})
+
+it("Settings, Directory says what is wrong under each box (task polish/38, Part 19)", async () => {
+  window.localStorage.clear()
+  // Every time zone there is would be drawn again with each letter typed.
+  const zones = vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["America/Toronto"])
+  doors.loadCategories.mockResolvedValue([])
+  doors.loadDirectorySettings.mockResolvedValue({
+    browseTitle: "Places", browseIntro: "", pageSize: 24, defaultSort: "featured", browseCategoriesEnabled: false,
+    browseCategorySource: "top", browsePickedCategoryIds: [], neighbourhoodCategoryId: "", timeZone: "America/Toronto",
+    geocodingKeyStatus: null, mapKeyStatus: null,
+  })
+  doors.saveBrowseSettings.mockResolvedValue({})
+  await draw(<DirectorySettings />)
+  if (!box("directory-browse-title")) await act(async () => [...document.querySelectorAll("button")].find((each) => each.textContent?.includes("Directory page"))!.click())
+  await type("directory-browse-title", "")
+  expect(problem("directory-browse-title")).toBeNull()
+  await act(async () => box("directory-browse-title").blur())
+  expect(problem("directory-browse-title")).toBe("Give the page a title.")
+  await type("directory-page-size", "5")
+  await act(async () => box("directory-page-size").blur())
+  expect(problem("directory-page-size")).toBe("It has to be a whole number from 6 to 48.")
+  expect(doors.saveBrowseSettings).not.toHaveBeenCalled()
+  await type("directory-browse-title", "Every place")
+  expect(problem("directory-browse-title")).toBeNull()
+  await act(async () => box("directory-browse-title").blur())
+  expect(doors.saveBrowseSettings).toHaveBeenCalledWith(expect.objectContaining({ browseTitle: "Every place", pageSize: 24 }))
+  expect(text()).toContain("11/120")
+  zones.mockRestore()
 })

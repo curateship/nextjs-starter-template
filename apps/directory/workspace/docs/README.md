@@ -47,8 +47,8 @@ every app built on the shell is in the repo's `docs/shell/` instead.
 - `listing-view-counts.md` — where a listing's view figures come from and what
   each column counts.
 - `public-forms.md`: how the public forms behave alike: the spinner on
-  Send, a box's message drawn in the gap under it, the caps, and windows that
-  start empty.
+  Send, a box's message drawn in the gap under it, the caps, windows that
+  start empty, and what to do when a claim's email was lost.
 - `junk-emails.md`: the error-tracking, placeholder and image-name emails the
   import brought in, the rule that hides them, and the one-off command that
   takes them out of the saved listings (owed on live).
@@ -165,7 +165,7 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   Events, Posts and Promotions: which of the five actions each screen offers and
   why, what "add" and "replace" do to a record's categories, how a part-done
   batch is counted and reported, and why featuring a listing is not among them.
-- `old-addresses.md` — why a renamed listing, event, post, deal or guide still opens
+- `old-addresses.md` — why a renamed listing, event, post, deal, guide or category still opens
   at its old address: the permanent forward, one hop, reuse, and what deleting
   does to it.
 - `the-root-address.md` — what `/` is on a site's address and on the

@@ -41,6 +41,7 @@ import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
 import { useSelection } from "@/lib/hooks/use-selection"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 
 type Data = Extract<EventsLoaded, { section: "signups" }>
@@ -75,6 +76,8 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [confirm, setConfirm] = React.useState<SignUpRow[] | null>(null)
+  // Held through the window's closing fade, so its words stay.
+  const lastConfirm = useLastValue(confirm)
   const [run, busy] = useAsyncAction(getSignUpErrorMessage)
   const [pressedId, setPressedId] = React.useState<string>()
 
@@ -286,10 +289,10 @@ export function SignUpsSection({ data, search, frame, onChanged }: EventsSection
         onOpenChange={(open) => {
           if (!open) setConfirm(null)
         }}
-        title={confirm && confirm.length === 1 ? "Take them off the list?" : `Take ${confirm?.length ?? 0} people off their lists?`}
+        title={lastConfirm && lastConfirm.length === 1 ? "Take them off the list?" : `Take ${lastConfirm?.length ?? 0} people off their lists?`}
         description={
-          confirm && confirm.length === 1
-            ? `${confirm[0]!.name} (${confirm[0]!.email}) comes off the list for ${confirm[0]!.eventTitle}, and their seat is freed. They can sign up again while a seat is free.`
+          lastConfirm && lastConfirm.length === 1
+            ? `${lastConfirm[0]!.name} (${lastConfirm[0]!.email}) comes off the list for ${lastConfirm[0]!.eventTitle}, and their seat is freed. They can sign up again while a seat is free.`
             : "Each comes off their event's list, and their seats are freed for the waiting lists."
         }
         confirmLabel="Remove"
