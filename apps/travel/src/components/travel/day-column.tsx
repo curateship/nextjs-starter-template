@@ -49,8 +49,9 @@ const TODAY_RAISED = "-translate-y-1 bg-card shadow-lg dark:bg-muted dark:shadow
  * One column of the board. A day's heading reads "Day 2 · Tue 4 Mar · Kyoto"
  * (task part 7), the date only on a dated trip, with the day's note under it.
  * The description is written in place. The heading drags the whole
- * day to another place (task part 10), and its menu adds a day after, copies
- * the day onto another (task part 11) or removes it. The arrows, or a
+ * day to another place (task part 10), and its menu adds a day after, moves
+ * the day, swaps it with another (Travel features 8, parts 6 and 7), copies
+ * it onto another (task part 11) or removes it. The arrows, or a
  * double-click on the heading, fold it to a thin strip (task part 12 and
  * "Misc"). Ideas has its "+", its eye and its saved places.
  */
@@ -64,6 +65,9 @@ export function DayColumn({
   fullWidth = false,
   count,
   onFold,
+  onMoveDay,
+  onSwapDay,
+  rainOn,
   onCopyDay,
   dayDone,
   onMarkDone,
@@ -86,6 +90,12 @@ export function DayColumn({
   /** Every activity on the day, whatever the search or Filter hides. */
   count: number
   onFold: () => void
+  /** Moves the whole day, as dragging its heading does (Travel features 8, part 6). */
+  onMoveDay: (to: number) => void
+  /** Trades this day's cards with another's, hotels and flights staying (Travel features 8, part 7). */
+  onSwapDay: (to: number) => void
+  /** Another day's chance of rain out of 100, when it is in the same place and the forecast reaches it. */
+  rainOn: (other: number) => number | null
   onCopyDay: (to: number) => void
   /** Every activity on the day is done already. */
   dayDone: boolean
@@ -207,7 +217,7 @@ export function DayColumn({
           </Tooltip>
         ) : null}
         {addButton}
-        {day !== null && !readOnly ? <DayMenu day={day} count={count} onCopyDay={onCopyDay} dayDone={dayDone} onMarkDone={onMarkDone} onBestOrder={onBestOrder} onFillDay={onFillDay} /> : null}
+        {day !== null && !readOnly ? <DayMenu day={day} count={count} onMoveDay={onMoveDay} onSwapDay={onSwapDay} rainOn={rainOn} onCopyDay={onCopyDay} dayDone={dayDone} onMarkDone={onMarkDone} onBestOrder={onBestOrder} onFillDay={onFillDay} /> : null}
       </div>
       {day !== null && planned !== null ? <DayFullness label={label} minutes={planned.planned} done={planned.done} /> : null}
       {children}
@@ -451,11 +461,15 @@ function InlineText({
 
 /**
  * A day's own menu, the shared folding menu (Travel polish 2, part 6): add a day after it, tick
- * everything on it done, fill it with AI, put it in its best order, copy it onto another day, remove it.
+ * everything on it done, fill it with AI, put it in its best order, move it, swap it with another
+ * day, copy it onto another day, remove it.
  */
 function DayMenu({
   day,
   count,
+  onMoveDay,
+  onSwapDay,
+  rainOn,
   onCopyDay,
   dayDone,
   onMarkDone,
@@ -464,6 +478,9 @@ function DayMenu({
 }: {
   day: number
   count: number
+  onMoveDay: (to: number) => void
+  onSwapDay: (to: number) => void
+  rainOn: (other: number) => number | null
   onCopyDay: (to: number) => void
   dayDone: boolean
   onMarkDone: () => void
@@ -475,7 +492,8 @@ function DayMenu({
   const today = todaysDay(trip)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const [open, setOpen] = React.useState(false)
-  const [copying, setCopying] = React.useState(false)
+  // The list of days that is open, one at a time.
+  const [list, setList] = React.useState<"move" | "swap" | "copy" | null>(null)
   const [removing, setRemoving] = React.useState(false)
 
   async function addAfter() {
@@ -500,7 +518,35 @@ function DayMenu({
   // No row sits greyed: one that can't run says why and changes nothing (Travel polish 4, part 1).
   const orSay = (why: string | false, action: () => void) => pick(() => (why ? showErrorToast(why) : action()))
   const nothingTo = (verb: string) => count === 0 && `Day ${day} has no activities to ${verb}.`
-  const cantCopy = nothingTo("copy") || (trip.days < 2 && "The trip has no other day to copy to.")
+  const noOther = (what: string) => trip.days < 2 && `The trip has no other day to ${what}.`
+
+  /** "Move day to" and its kind: a row that folds open the trip's other days. */
+  const dayList = (which: "move" | "swap" | "copy", label: string, why: string | false, onPick: (to: number) => void) => (
+    <MenuSection
+      label={label}
+      value=""
+      open={list === which}
+      onToggle={() => (why ? showErrorToast(why) : setList((was) => (was === which ? null : which)))}
+    >
+      {/* Made only while open, since a trip can have 365 days. */}
+      {list === which
+        ? Array.from({ length: trip.days }, (_, index) => index + 1)
+            .filter((other) => other !== day)
+            .map((other) => {
+              const rain = which === "swap" ? rainOn(other) : null
+              return (
+                <MenuAction key={other} icon={null} onClick={pick(() => onPick(other))}>
+                  <span className="truncate">
+                    {dayLabel(other, trip.startDate, today)}
+                    {/* Any chance at all, since the lowest is the one to pick; the Board's own line starts at 30. */}
+                    {rain === null ? null : <span className="text-muted-foreground"> · {rain}% rain</span>}
+                  </span>
+                </MenuAction>
+              )
+            })
+        : null}
+    </MenuSection>
+  )
 
   return (
     // The menu and the window sit in the day's heading and over the board: a press in them mustn't drag the day,
@@ -516,7 +562,7 @@ function DayMenu({
         open={open}
         onOpenChange={(next) => {
           setOpen(next)
-          if (next) setCopying(false)
+          if (next) setList(null)
         }}
         trigger={
           <Button type="button" variant="ghost" size="icon-sm" aria-label={`More for Day ${day}`} disabled={busy}>
@@ -544,20 +590,9 @@ function DayMenu({
         >
           Best order
         </MenuAction>
-        <MenuSection
-          label="Copy day to"
-          value=""
-          open={copying}
-          onToggle={() => (cantCopy ? showErrorToast(cantCopy) : setCopying((was) => !was))}
-        >
-          {Array.from({ length: trip.days }, (_, index) => index + 1)
-            .filter((other) => other !== day)
-            .map((other) => (
-              <MenuAction key={other} icon={null} onClick={pick(() => onCopyDay(other))}>
-                {dayLabel(other, trip.startDate, today)}
-              </MenuAction>
-            ))}
-        </MenuSection>
+        {dayList("move", "Move day to", noOther("move to"), onMoveDay)}
+        {dayList("swap", "Swap with", noOther("swap with"), onSwapDay)}
+        {dayList("copy", "Copy day to", nothingTo("copy") || noOther("copy to"), onCopyDay)}
         <MenuLine />
         <MenuAction
           icon={<Trash2Icon className="size-4" />}

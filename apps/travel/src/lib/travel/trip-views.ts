@@ -6,7 +6,8 @@ import { OTHER_TYPES, OTHER_TYPES_LABEL, readTripFilters } from "@/lib/travel/tr
  * Saved views on a trip's board (task part 17): a person's own named filters,
  * kept by the shell under `trip:<trip id>`. A view keeps the activity type,
  * the search, and since More Travel features part 11 Done, Part of the day,
- * No place yet, Cost and Must do.
+ * No place yet, Cost and Must do, and since Travel features 8 part 8 whether
+ * empty days are hidden.
  */
 export const TRIP_VIEW_KIND = "trip"
 
@@ -57,6 +58,7 @@ export function describeTripView(filters: SavedViewValues, names: Record<string,
   if (read.place) parts.push("No place yet")
   if (read.cost) parts.push(read.cost === "yes" ? "Has a cost" : "No cost")
   if (read.must) parts.push("Must do")
+  if (read.empty) parts.push("Empty days hidden")
   if (read.q) parts.push(`"${read.q.trim()}"`)
   return parts.join(" · ")
 }

@@ -51,6 +51,13 @@ import {
 
 import { clipColour, colourEqFilter, warmthFilter } from "@/lib/video/clip-colour"
 import {
+  BACKDROP_FADE_MS,
+  backdropPlace,
+  backdropSvg,
+  backdropWords,
+} from "@/lib/video/end-screen-backdrop"
+import {
+  fitFadePair,
   NO_FADES,
   pictureFadeFilters,
   pictureFades,
@@ -124,6 +131,7 @@ import {
   requireCanonicalTimeline,
   SAVED_TIMELINE_INVALID_MESSAGE,
   type AspectRatio,
+  type ProjectTimeline,
 } from "@/lib/video/timeline-schema"
 import type {
   EditorClip,
@@ -341,11 +349,15 @@ type RenderClip = {
   transition?: ClipTransition | null
   /** The picture fades as they play, after the lane's transitions. */
   fades?: FadePair
+  /** The end screen backdrop, drawn from this SVG in place of the clip's words. */
+  backdrop?: string
 }
 
-function flattenForRender(tracks: EditorTrack[]) {
+/** `backdrop` goes straight above the track it names, or under them all. */
+function flattenForRender(tracks: EditorTrack[], backdrop?: { layer: RenderClip; trackIndex: number } | null) {
   const visuals: RenderClip[] = []
   const audio: RenderClip[] = []
+  if (backdrop && backdrop.trackIndex >= tracks.length) visuals.push(backdrop.layer)
   for (let index = tracks.length - 1; index >= 0; index--) {
     const track = tracks[index]
     const duck = !!track.duck
@@ -378,8 +390,55 @@ function flattenForRender(tracks: EditorTrack[]) {
         })
       }
     })
+    if (backdrop?.trackIndex === index) visuals.push(backdrop.layer)
   }
   return { visuals, audio }
+}
+
+/**
+ * The end screen backdrop (end-screen-backdrop.ts) as a layer of its own,
+ * over the last 20 seconds of what is being exported. It is a text clip with
+ * a picture in place of its words, so it fades, and is cut into an export
+ * made in parts, the way any fading words are. Null when none is drawn.
+ */
+function backdropLayer(timeline: ProjectTimeline, aspect: AspectRatio, size: { width: number; height: number }, durationMs: number) {
+  if (!timeline.endScreenBackdrop) return null
+  const place = backdropPlace(timeline.tracks, aspect, durationMs)
+  if (!place) return null
+  const lengthMs = durationMs - place.fromMs
+  const clip: EditorClip = {
+    id: "end-screen-backdrop",
+    kind: "text",
+    name: "End screen",
+    startMs: place.fromMs,
+    durationMs: lengthMs,
+    trimStartMs: 0,
+  }
+  const words = backdropWords(timeline.endScreenBackdrop).map((one) => {
+    const font = requireTextFont(undefined)
+    const fontSize = (one.fontSize * size.height) / DESIGN_HEIGHT
+    const lines = wrapTextLines(one.text, size.width * one.wrapWidth, (text) => measureAdvance(text, font, fontSize, 0))
+    return textSvgPart(
+      {
+        ...clip,
+        text: one.text,
+        fontSize: one.fontSize,
+        wrapWidth: one.wrapWidth,
+        x: one.x,
+        // A text clip is placed by its middle, and these words by their bottom.
+        y: one.bottom - (lines.length * fontSize * TEXT_LINE_HEIGHT) / 2 / size.height,
+      },
+      size
+    )
+  })
+  const layer: RenderClip = {
+    clip,
+    muted: true,
+    duck: false,
+    fades: fitFadePair(BACKDROP_FADE_MS, 0, lengthMs),
+    backdrop: [backdropSvg(size), ...words].join("\n"),
+  }
+  return { layer, trackIndex: place.trackIndex }
 }
 
 export type RenderResult = {
@@ -445,7 +504,10 @@ export async function renderTimeline({
     const durationMs = timelineEndMs(timeline.tracks)
     if (durationMs <= 0) throw new Error(NOTHING_TO_EXPORT_MESSAGE)
 
-    const { visuals, audio } = flattenForRender(smoothCuts ? withSmoothCuts(timeline.tracks) : timeline.tracks)
+    const { visuals, audio } = flattenForRender(
+      smoothCuts ? withSmoothCuts(timeline.tracks) : timeline.tracks,
+      backdropLayer(timeline, aspect, size, durationMs)
+    )
     // A picture with more videos than one ffmpeg can hold at once is made in
     // parts (export-in-parts.md). Small too: it reads a video's original
     // while its smooth copy is still being made.
@@ -1363,7 +1425,7 @@ async function buildFfmpegCommand(options: {
       if (!run) continue
       const parts = new Map<string, string>()
       const segments = captionLayerSegments(
-        run.map(({ clip: caption }, captionIndex) => {
+        run.map(({ clip: caption, backdrop }, captionIndex) => {
           const animation = resolveCaptionAnimation(caption.animation)
           // A still line is one picture for its whole turn. An animated one
           // is a few pictures across its entrance and then one still — the
@@ -1387,12 +1449,13 @@ async function buildFfmpegCommand(options: {
               const id = `${captionIndex}-${windowIndex}`
               parts.set(
                 id,
-                textSvgPart(
-                  caption,
-                  size,
-                  captionWordAnimation(animation, window.progress),
-                  window.lit
-                )
+                backdrop ??
+                  textSvgPart(
+                    caption,
+                    size,
+                    captionWordAnimation(animation, window.progress),
+                    window.lit
+                  )
               )
               return { fromMs: window.fromMs, toMs: window.toMs, picture: id }
             }),

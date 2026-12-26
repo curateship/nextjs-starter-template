@@ -400,14 +400,17 @@ export function PnlGraphWidget({
         ) : null}
       </DashboardCardHeader>
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        <ProfitChart
-          shown={shown}
-          data={data}
-          rangeDates={rangeDates}
-          figures={figures}
-        />
-      </div>
+      {/* Dragged very short on a wide Overview, what no longer fits scrolls. */}
+      <ScrollArea className="min-h-0 flex-1" viewportClassName="@3xl:[&>div]:h-full">
+        <div className="flex h-full flex-col">
+          <ProfitChart
+            shown={shown}
+            data={data}
+            rangeDates={rangeDates}
+            figures={figures}
+          />
+        </div>
+      </ScrollArea>
     </Frame>
   )
 }
@@ -873,8 +876,10 @@ function ProfitChart({
       // Fills the card, so a card the grid makes taller than the chart grows
       // the chart instead of leaving a blank band under the dates (Tyler,
       // 23 Nov 2026: "there is a huge gap in the bottom of the pnl graph
-      // widget on mobile").
-      className="flex min-h-72 min-w-0 flex-1 flex-col px-5 pt-4 pb-3"
+      // widget on mobile"). On a wide Overview the widget can be dragged
+      // shorter, so the chart shrinks with it, down to 96px, rather than
+      // having its dates cut off (26 Dec 2026).
+      className="flex min-h-72 min-w-0 flex-1 flex-col px-5 pt-4 pb-3 @3xl:min-h-44"
     >
       <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
         <dl className="flex flex-wrap gap-x-[1.6rem] gap-y-[0.6rem]">
@@ -903,9 +908,12 @@ function ProfitChart({
         // chart at 16:9 (197px on an iPhone) inside a 256px box, a blank band
         // under the dates that a resized desktop window never shows (Tyler,
         // 23 Nov 2026: "the safari mobile browser still shows the gap").
+        // Stacked, the height is a set one, not a least one: inside the
+        // scrolling box the chart library reads a least height as none at
+        // all, and draws nothing.
         <ChartContainer
           config={config}
-          className="mt-4 aspect-auto min-h-64 w-full flex-1"
+          className="mt-4 aspect-auto h-64 w-full flex-[1_0_auto] @3xl:h-auto @3xl:min-h-24 @3xl:flex-1"
         >
           <AreaChart
             data={shownData}

@@ -63,3 +63,11 @@ describe("Other or no type (Travel features 6, part 14)", () => {
     expect(describeTripView(keptTripFilters({ type: OTHER_TYPES, cost: "yes" }), {})).toBe("Other or no type · Has a cost")
   })
 })
+
+it("reads, counts and describes Empty days, on the Board and the List alone (Travel features 8, part 8)", () => {
+  const search = readTripSearch({ empty: "hide", done: "todo" })
+  expect(search.empty).toBe("hide")
+  expect(readTripSearch({ empty: "yes" }).empty).toBeUndefined()
+  expect([filterCount(search, "board"), filterCount(search, "list"), filterCount(search, "calendar"), filterCount(search)]).toEqual([2, 2, 1, 1])
+  expect(describeTripView(keptTripFilters({ empty: "hide" }), {})).toBe("Empty days hidden")
+})

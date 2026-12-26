@@ -199,6 +199,7 @@ describe("the Tools list", () => {
       "Clip preview",
       "Description",
       "Ads",
+      "End screen",
     ])
     expect(document.body.textContent).toContain("Cut the dead air from one clip.")
   })

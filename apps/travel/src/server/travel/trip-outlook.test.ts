@@ -6,7 +6,7 @@ import { typicalLine } from "@/lib/travel/weather"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
-import { forgetOutlook, loadTripOutlook, typicalFor } from "@/server/travel/trip-outlook"
+import { countriesByDay, forgetOutlook, loadTripOutlook, typicalFor } from "@/server/travel/trip-outlook"
 import { createActivity, createTrip, updateActivity } from "@/server/travel/trips"
 import { forgetWeather } from "@/server/travel/weather"
 
@@ -106,6 +106,49 @@ describe("public holidays (More Travel features part 8)", () => {
     stubServices()
     const { id } = await createTrip(anna.id, { name: "Tokyo", days: 3, currency: "JPY", startDate: "2099-11-02", destination: "Tokyo" }, database)
     expect((await loadTripOutlook(anna.id, id, database, AT)).holidays).toEqual([{ day: 2, name: "Culture Day" }])
+  })
+
+  it("reads each day's in the country it is in, one list per country (Travel features 8, part 5)", async () => {
+    const asked: string[] = []
+    // Nager.Date's own answers for 2027: Ascension is France's alone, and the bank holiday the UK's.
+    const LISTS: Record<string, { date: string; name: string; global: boolean }[]> = {
+      FR: [{ date: "2027-05-06", name: "Ascension Day", global: true }],
+      GB: [{ date: "2027-05-31", name: "Spring Bank Holiday", global: true }],
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        const url = new URL(input)
+        if (url.hostname.startsWith("geocoding")) return Response.json({ results: [{ latitude: 48.86, longitude: 2.35, country_code: "FR" }] })
+        if (url.hostname !== "date.nager.at") return new Response("", { status: 500 })
+        asked.push(url.pathname.split("/").slice(-2).join(" "))
+        return Response.json(LISTS[url.pathname.split("/").at(-1)!])
+      })
+    )
+    const { id: tripId } = await createTrip(anna.id, { name: "Two capitals", days: 28, currency: "EUR", startDate: "2027-05-04", destination: "Paris, France" }, database)
+    const holidays = async () => (await loadTripOutlook(anna.id, tripId, database, AT)).holidays
+    const card = async (day: number, address: string, lat: number | null, nights: number | null = null) => {
+      const { id } = await createActivity(anna.id, { tripId, day, title: address }, database)
+      await updateActivity(anna.id, { activityId: id, nights, place: { name: "Here", address, placeId: null, lat, lng: lat && 0 } }, database)
+    }
+    expect(await holidays()).toEqual([{ day: 3, name: "Ascension Day" }])
+    // Day 3 is 6 May, in London by day and by night; Day 28 is 31 May, in London by a card alone.
+    await card(3, "Bankside, London, UK", 51.5)
+    await card(28, "Camden, London, UK", 51.5)
+    expect(await holidays()).toEqual([{ day: 28, name: "Spring Bank Holiday" }])
+    expect(asked).toEqual(["2027 FR", "2027 GB"])
+    // A night in Paris wins over a day in London.
+    await card(3, "Rue de Rivoli, 75001 Paris, France", 48.86, 1)
+    expect(await holidays()).toEqual([{ day: 3, name: "Ascension Day" }, { day: 28, name: "Spring Bank Holiday" }])
+  })
+
+  it("tries the day's other cards when the one it goes by names no country", () => {
+    const card = (address: string, position: number, lat: number | null) => ({
+      id: address, day: 1, position, startTime: null, durationMinutes: null, dayPart: null, nights: null,
+      place: { name: "", address, lat, lng: lat, placeId: null },
+    })
+    expect(countriesByDay(2, [card("Borough Market", 0, 51.5), card("Camden, London, UK", 1, null)], "FR")).toEqual(["GB", "FR"])
+    expect(countriesByDay(1, [card("Borough Market", 0, 51.5)], null)).toEqual([null])
   })
 
   it("shows none for a country Nager.Date doesn't list, or a trip with no dates", async () => {

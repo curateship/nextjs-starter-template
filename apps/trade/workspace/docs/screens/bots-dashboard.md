@@ -197,7 +197,10 @@ Open bot     Dashboards block        [Chart|Graph], chart                  Resul
 Two panels, the widgets taking the right panel's room, under the same width
 key as the tables and a canvas with no step picked. The one widget so far
 is Running bots, the same card the Trade Overview has; widgets for backtests
-come later. The layout is each admin's own, in `trade_prefs.bots_widgets`,
+come later. With two rows, a top widget's bottom edge drags to change its
+height, and with two columns or more the gap between them drags to change a
+whole column's width, as on the Trade Overview (`trading-overview.md`).
+The layout is each admin's own, in `trade_prefs.bots_widgets`,
 apart from the Trade Overview's, and starts as Running bots across the top
 row. Its figures are read again every fifteen seconds while the tab shows.
 

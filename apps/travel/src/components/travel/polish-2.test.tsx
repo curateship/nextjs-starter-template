@@ -457,14 +457,15 @@ describe("a field that saves itself", () => {
 describe("a day's ⋮ (parts 3 and 6)", () => {
   const cards = [card("Tea"), card("Temple", { position: 1 })]
 
-  it("holds every item in its old order, with the days to copy onto folded inside", async () => {
+  it("holds every item in order, with the days to copy onto folded inside", async () => {
     draw(tripPage(cards), <Board shown={cards} />)
     await click("More for Day 1")
     const menu = document.body.querySelector('[data-slot="popover-content"]')!
     const words = () => [...menu.querySelectorAll("button")].map((each) => each.textContent)
-    expect(words()).toEqual(["Add a day after", "Mark the day done", "Fill this day", "Best order", "Copy day to", "Remove this day"])
+    const top = ["Add a day after", "Mark the day done", "Fill this day", "Best order", "Move day to", "Swap with", "Copy day to"]
+    expect(words()).toEqual([...top, "Remove this day"])
     await click("Copy day to")
-    expect(words()).toEqual(["Add a day after", "Mark the day done", "Fill this day", "Best order", "Copy day to", "Day 2", "Day 3", "Remove this day"])
+    expect(words()).toEqual([...top, "Day 2", "Day 3", "Remove this day"])
     await act(async () => [...menu.querySelectorAll("button")].find((each) => each.textContent === "Day 3")!.click())
     expect(copyTripDay).toHaveBeenCalledWith("trip-1", 1, 3)
     expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()

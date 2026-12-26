@@ -29,7 +29,7 @@ import {
   duplicateVideo,
   keepRefusedVideoTimeline,
   makeShortVideo,
-  readVideoOutroMs,
+  readVideoIntroOutroMs,
   listProjectVideos,
   moveVideos,
   openProjectVideo,
@@ -234,11 +234,11 @@ const makeShortFn = createServerFn({ method: "POST" })
     return makeShortVideo(context.user.id, data.videoId, data.timeline, data.clipIds)
   })
 
-const outroLengthFn = createServerFn({ method: "GET" })
+const introOutroLengthsFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .inputValidator(videoIdSchema)
   .handler(async ({ data, context }) => {
-    return readVideoOutroMs(context.user.id, data.videoId)
+    return readVideoIntroOutroMs(context.user.id, data.videoId)
   })
 
 const videoSpendFn = createServerFn({ method: "GET" })
@@ -323,9 +323,9 @@ export function saveVideoTimeline(videoId: string, timeline: ProjectTimeline, ve
   return saveTimelineFn({ data: { videoId, timeline, version } })
 }
 
-/** How long the outro put after the video at export runs, 0 with none (youtube/end-screen.md). */
-export function readOutroLength(videoId: string) {
-  return outroLengthFn({ data: { videoId } })
+/** How long the intro and outro put round the video at export run, 0 with none (intro-and-outro.md). */
+export function readIntroOutroLengths(videoId: string) {
+  return introOutroLengthsFn({ data: { videoId } })
 }
 
 /** Make a Short from the picked video clips of a wide video (shorts-from-a-walk.md). */

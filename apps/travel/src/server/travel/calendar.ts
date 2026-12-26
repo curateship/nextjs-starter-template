@@ -6,6 +6,7 @@ import { appUrlFor } from "@/server/app-url"
 import { createSecretToken } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import { requireTrip, type ActivityRow, type TripRow } from "@/server/travel/access"
+import { cardTimeZones } from "@/server/travel/card-time-zones"
 import { travelActivities, travelTrips } from "@/server/travel/schema"
 
 /**
@@ -22,10 +23,10 @@ const DEFAULT_MINUTES = 60
 /** 64 hex characters, the shape `createSecretToken` makes. */
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/
 
-type CalendarTrip = Pick<TripRow, "id" | "name" | "days" | "startDate" | "timeZone">
+type CalendarTrip = Pick<TripRow, "id" | "name" | "days" | "startDate" | "timeZone" | "timeZoneGuessed">
 type CalendarActivity = Pick<
   ActivityRow,
-  "id" | "day" | "title" | "startTime" | "durationMinutes" | "place" | "deletedAt" | "updatedAt"
+  "id" | "day" | "position" | "title" | "startTime" | "durationMinutes" | "dayPart" | "nights" | "place" | "deletedAt" | "updatedAt"
 >
 
 /** Text inside a calendar line, with the four characters the format reserves escaped. */
@@ -73,10 +74,10 @@ function utcStamp(at: Date) {
 
 /**
  * The calendar file for one trip. Each activity on a day with a start time
- * becomes an event at that time where the trip is. A trip with no time zone
- * gives times with no zone, which a phone reads as its own local time. A trip
- * with no start date gives a calendar with no events, because its days have
- * no dates yet.
+ * becomes an event at that time where the card is (`cardTimeZones`). With no
+ * time zone to be found, the time has none, which a phone reads as its own
+ * local time. A trip with no start date gives a calendar with no events,
+ * because its days have no dates yet.
  *
  * Each event carries the link that opens the trip on its card (Travel
  * features 4, part 2; Tyler, 6 Nov 2026: "Link to the card"), as its `URL` and
@@ -102,18 +103,20 @@ export function buildTripCalendar(
     "X-PUBLISHED-TTL:PT1H",
   ]
   if (trip.timeZone) lines.push(`X-WR-TIMEZONE:${trip.timeZone}`)
+  const timeZoneOf = cardTimeZones(trip, activities)
 
   for (const activity of activities) {
     const slot = calendarSlot(trip, activity)
     if (!slot) continue
     const start = localStamp(slot.date, slot.time)
+    const timeZone = timeZoneOf(activity.id, slot.date)
     const minutes = activity.durationMinutes ?? DEFAULT_MINUTES
     lines.push(
       "BEGIN:VEVENT",
       `UID:${activity.id}@travel`,
       `DTSTAMP:${utcStamp(at)}`,
       `LAST-MODIFIED:${utcStamp(activity.updatedAt)}`,
-      trip.timeZone ? `DTSTART;TZID=${trip.timeZone}:${start}` : `DTSTART:${start}`,
+      timeZone ? `DTSTART;TZID=${timeZone}:${start}` : `DTSTART:${start}`,
       `DURATION:PT${minutes}M`,
       `SUMMARY:${escapeText(activity.title)}`
     )

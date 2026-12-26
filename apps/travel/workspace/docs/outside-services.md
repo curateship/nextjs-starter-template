@@ -36,7 +36,8 @@ reads them on every call, so a new key works without a restart.
   opening hours, website and phone, Google's rating, number of reviews and
   price, and its kinds of place. A card with no picture then gets the
   place's first Google photo (see [Activities](activities.md)). So does an
-  activity made with Paste a booking, and a saved place made with New place.
+  activity made with Paste a booking, and a saved place made with New place or
+  given another place while editing it.
 - **What a lookup costs.** Google bills a place's details at the dearest
   tier of the fields asked for. Opening hours, website and phone already put
   every lookup in Place Details Enterprise, and the rating, reviews and price
@@ -155,9 +156,9 @@ With no Unsplash key, the Unsplash button doesn't show and Upload still works.
   area, and each area is one request, so a trip round one city asks once. The
   most one trip can ask for is 14 forecasts and 365 archive answers, when every
   day of a 365-day trip is somewhere new, and each answer is kept as below. The
-  board doesn't say which city a day's weather is for. Holidays and the trip's
-  time zone still come from the destination alone. The rule is
-  `src/lib/travel/day-area.ts`.
+  board doesn't say which city a day's weather is for. A day's public holiday
+  follows the same card, below. The trip's own time zone still comes from the
+  destination alone. The rule is `src/lib/travel/day-area.ts`.
 - **Chance of rain.** When Open-Meteo gives the day a chance of rain of 30
   out of 100 or more, the line ends with it: "18° / 11° · 70% rain". Below 30,
   or with no chance given, the line is as before (Tyler, 3 Nov 2026: "70%
@@ -179,9 +180,15 @@ With no Unsplash key, the Unsplash button doesn't show and Upload still works.
   date with under half its history shows nothing.
 - **Where a destination is.** The Trips dashboard's Map widget finds each trip's
   destination with Open-Meteo's place search. The same search gives the
-  destination's country, for its holidays, and its time zone, which New trip
-  and a change of destination use (see
+  destination's country, for its flag and its holidays, and its time zone, which
+  New trip and a change of destination use (see
   [Trips and the trip page](trips-and-the-trip-page.md)).
+  - A destination that ends in a country's name keeps that country, whatever the
+    search says, and the search is asked for the place inside it.
+  - A country typed alone is searched by its full English name, since "USA"
+    finds a town in North Carolina.
+  - A search that failed is asked again the next time the Trips dashboard opens.
+    A place it doesn't know is not.
 - **Kept answers.** A place is remembered for a day, a forecast for an hour
   and an archive answer for a day, in the server's memory. A failed answer
   shows nothing rather than an error, because weather is an extra.
@@ -192,9 +199,17 @@ With no Unsplash key, the Unsplash button doesn't show and Upload still works.
 
 - **Public holidays** (Tyler, 4 Nov 2026: "Heading + card warning"). For a
   dated trip, `date.nager.at/api/v3/PublicHolidays/{year}/{country}` gives
-  the holidays of each year the trip covers, in the destination's country.
+  the holidays of each year the trip covers, in the country you are in that day.
   Only those the whole country keeps (`global`) count, so a regional one
   never warns where nothing is shut. Two on one day are joined with "and".
+- **Which country a day is in** (Travel features 8, part 5): where you sleep that
+  night, or else the day's first card with a place on the map, as the weather
+  goes, read from the end of that card's address. When its address names no
+  country, the day's other cards are tried, then the destination. Each country
+  and year is asked for once, however many days share it. On a trip from Paris to
+  London, 6 May 2027 (Ascension Day) is a holiday only on a Paris day. Until
+  26 Dec 2026 every day used the destination's country. The rule is
+  `countriesByDay` in `src/server/travel/trip-outlook.ts`.
 - **Where they show:** the Weather row of the day's cards' ⋮ menu names it,
   and its Sight and Food cards read "Holiday, may be shut" (see
   [The day board](the-day-board.md)).
@@ -202,6 +217,13 @@ With no Unsplash key, the Unsplash button doesn't show and Upload still works.
   destination Open-Meteo gives no country for, shows no holidays.
 - **Kept answers:** each country and year for a day. A failed answer shows
   nothing. The code is `src/server/travel/trip-outlook.ts`.
+
+## Time zones, with no service
+
+The phone calendar needs the time zone where each card is
+([The phone calendar](phone-calendar.md)). It is read from a table in a small
+package, `@photostructure/tz-lookup`, on the server, so nothing is asked and
+nothing can fail. The code is `src/server/travel/card-time-zones.ts`.
 
 ## When a service fails
 

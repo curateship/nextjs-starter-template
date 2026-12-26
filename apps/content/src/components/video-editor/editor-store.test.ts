@@ -7,6 +7,7 @@ import {
   editorReducer,
   GROUP_MOVE_WHY,
   planGroupMove,
+  timelineOf,
   type EditorClip,
   type EditorTrack,
 } from "./editor-store"
@@ -46,6 +47,49 @@ const START = createInitialEditorState({
       ],
     },
   ],
+})
+
+describe("what belongs to the whole video and can be undone", () => {
+  const words = (video: string) => ({ video, subscribe: "Subscribe" })
+
+  it("puts the end screen backdrop on and off, each in one Undo step", () => {
+    const on = editorReducer(START, { type: "SET_END_SCREEN_BACKDROP", backdrop: words("Watch next") })
+    const off = editorReducer(on, { type: "SET_END_SCREEN_BACKDROP", backdrop: null })
+    expect(off.endScreenBackdrop).toBeNull()
+    const back = editorReducer(off, { type: "UNDO" })
+    expect(back.endScreenBackdrop).toEqual(words("Watch next"))
+    expect(editorReducer(back, { type: "UNDO" }).endScreenBackdrop).toBeNull()
+    expect(editorReducer(back, { type: "REDO" }).endScreenBackdrop).toBeNull()
+    expect(editorReducer(back, { type: "DROP_LAST_STEP" }).endScreenBackdrop).toBeNull()
+  })
+
+  it("takes a whole run of typing back in one step, also when another edit ends it", () => {
+    const on = editorReducer(START, { type: "SET_END_SCREEN_BACKDROP", backdrop: words("Watch next") })
+    const typed = ["M", "Mo", "Mor", "More"].reduce(
+      (state, letters) => editorReducer(state, { type: "SET_END_SCREEN_BACKDROP", backdrop: words(letters), transient: true }),
+      on
+    )
+    const done = editorReducer(typed, { type: "SET_END_SCREEN_BACKDROP", backdrop: words("More") })
+    expect(editorReducer(done, { type: "UNDO" }).endScreenBackdrop).toEqual(words("Watch next"))
+    const cut = editorReducer(typed, { type: "SET_AD_BREAK_MINUTES", minutes: 10 })
+    const undone = editorReducer(cut, { type: "UNDO" })
+    expect([undone.endScreenBackdrop, undone.adBreakMinutes]).toEqual([words("Watch next"), null])
+    // Typed and typed back leaves nothing to undo.
+    const same = editorReducer(typed, { type: "SET_END_SCREEN_BACKDROP", backdrop: words("Watch next") })
+    expect(same.past).toHaveLength(on.past.length)
+  })
+
+  it("comes back with an earlier version, is saved with the video, and is refused in a locked window", () => {
+    const timeline = { aspect: "16:9" as const, tracks: START.tracks, endScreenBackdrop: words("Watch next"), adBreakMinutes: 12 }
+    const restored = editorReducer(START, { type: "RESTORE_TIMELINE", timeline })
+    expect([restored.endScreenBackdrop, restored.adBreakMinutes]).toEqual([words("Watch next"), 12])
+    const store = createEditorStore(createInitialEditorState(timeline), "Walk")
+    expect(timelineOf(store)).toEqual(timeline)
+    store.setLock("read-only")
+    store.dispatch({ type: "SET_END_SCREEN_BACKDROP", backdrop: null })
+    store.dispatch({ type: "SET_AD_BREAK_MINUTES", minutes: 5 })
+    expect(timelineOf(store)).toEqual(timeline)
+  })
 })
 
 describe("rewriting the opening line", () => {
@@ -951,6 +995,38 @@ describe("laying music under the project", () => {
 
     const undone = editorReducer(laid, { type: "UNDO" })
     expect(undone.tracks).toEqual(START.tracks)
+  })
+
+  it("adds both tracks of a blend or neither, when only one fits", () => {
+    const lanes = (count: number) =>
+      createInitialEditorState({
+        aspect: "16:9",
+        tracks: Array.from({ length: count }, (_, index) => ({ id: `lane-${index}`, muted: false, clips: [] })),
+      })
+    const add = { type: "ADD_MUSIC_TRACK", clips: [music("m1", 0)], blended: [music("m2", 3_000)] } as const
+    const full = lanes(49)
+    expect(editorReducer(full, { ...add, clips: [...add.clips], blended: [...add.blended] })).toBe(full)
+    expect(editorReducer(lanes(48), { ...add, clips: [...add.clips], blended: [...add.blended] }).tracks).toHaveLength(50)
+  })
+
+  it("replaces the old music and puts it back in one Undo, and no subtitle moves", () => {
+    // The old song sits on an ordinary track, where a subtitle over it counts as its own.
+    const before = createInitialEditorState({
+      aspect: "16:9",
+      tracks: [{ id: "songs", muted: false, clips: [music("old", 0)] }],
+      subtitles: [{ id: "line", startMs: 1_000, endMs: 2_000, text: "Hello" }],
+    })
+    const after = editorReducer(before, { type: "ADD_MUSIC_TRACK", clips: [music("m1", 0)], replacing: ["old"] })
+    expect(after.tracks.flatMap((track) => track.clips.map((clip) => clip.id))).toEqual(["m1"])
+    expect(after.subtitles).toBe(before.subtitles)
+    expect(editorReducer(after, { type: "UNDO" }).tracks).toEqual(before.tracks)
+
+    const swapped = editorReducer(before, {
+      type: "SWAP_SONG",
+      tracks: [{ id: "songs", muted: false, clips: [{ ...music("new", 0), mediaId: "other" }] }],
+    })
+    expect(swapped.subtitles).toBe(before.subtitles)
+    expect(editorReducer(swapped, { type: "UNDO" }).tracks).toEqual(before.tracks)
   })
 
   it("does nothing with no clips", () => {

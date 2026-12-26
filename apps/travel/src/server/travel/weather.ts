@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, isNull } from "drizzle-orm"
 
+import { countryCodeOf, countryName } from "@/lib/travel/countries"
 import { areasOf, spotsByDay, type Spot } from "@/lib/travel/day-area"
 import { addDays, daysBetween, todayIn } from "@/lib/travel/dates"
 import { FORECAST_DAYS, weatherKindOf, type DayWeather } from "@/lib/travel/weather"
@@ -36,7 +37,13 @@ export function keep<T>(map: Map<string, T>, key: string, value: T) {
   if (map.size > KEPT_MAX) map.delete(map.keys().next().value!)
 }
 
-const placesKept = new Map<string, { at: number; point: Point | null }>()
+/**
+ * What the place search says of a destination. `point` is null when it found nothing, and `countryCode` can still
+ * be known then, from the country written after the last comma.
+ */
+export type FoundPlace = { point: Point | null; countryCode: string | null }
+
+const placesKept = new Map<string, { at: number; found: FoundPlace }>()
 const forecastsKept = new Map<string, { at: number; days: Map<string, Omit<DayWeather, "day" | "area">> }>()
 
 /** For tests: forget every kept place and forecast. */
@@ -45,25 +52,64 @@ export function forgetWeather() {
   forecastsKept.clear()
 }
 
-/** Where a named place is, from Open-Meteo's free place search, kept for a day. */
-export async function findPlace(name: string, nowMs: number = Date.now()): Promise<Point | null> {
+type GeocodingResult = { latitude: number; longitude: number; admin1?: string; country_code?: string; timezone?: string }
+
+/** One question to Open-Meteo's free place search: its answers, best first, or null when it couldn't be asked. */
+async function searchPlaces(name: string, countryCode: string | null): Promise<GeocodingResult[] | null> {
+  const query = new URLSearchParams({ name, count: "10", language: "en", format: "json", ...(countryCode ? { countryCode } : {}) })
+  const response = await fetch(`${GEOCODING_URL}?${query}`, { signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => null)
+  if (!response?.ok) return null
+  const body = (await response.json().catch(() => null)) as { results?: GeocodingResult[] } | null
+  return body ? (body.results ?? []) : null
+}
+
+function pointOf(result: GeocodingResult): Point {
+  const code = result.country_code
+  return {
+    latitude: result.latitude,
+    longitude: result.longitude,
+    countryCode: typeof code === "string" && /^[A-Za-z]{2}$/.test(code) ? code.toUpperCase() : null,
+    timeZone: typeof result.timezone === "string" && isTimeZone(result.timezone) ? result.timezone : null,
+  }
+}
+
+/**
+ * Where a destination is, kept for a day, or null when the search couldn't be
+ * asked, which is worth asking again (Travel features 8, part 1).
+ *
+ * The search takes one place name, so "Bali, Indonesia" is searched as "Bali",
+ * and what follows the last comma picks between its answers. A country is
+ * searched inside, since the first Bali anywhere is a town in India. Anything
+ * else, or a country with no such place in it, takes the answer whose region
+ * matches: "Naples, Florida", or "Atlanta, Georgia", which is no country. With
+ * neither it is the first answer.
+ */
+export async function lookUpPlace(name: string, nowMs: number = Date.now()): Promise<FoundPlace | null> {
   const key = name.trim().toLowerCase()
   const kept = placesKept.get(key)
-  if (kept && nowMs - kept.at < PLACE_KEEP_MS) return kept.point
-  // "Tokyo, Japan" is searched as "Tokyo": the service matches one place name.
-  const search = name.split(",")[0].trim()
-  const url = `${GEOCODING_URL}?${new URLSearchParams({ name: search, count: "1", language: "en", format: "json" })}`
-  const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => null)
-  if (!response?.ok) return null
-  const body = (await response.json().catch(() => null)) as {
-    results?: { latitude: number; longitude: number; country_code?: string; timezone?: string }[]
-  } | null
-  const first = body?.results?.[0]
-  const countryCode = typeof first?.country_code === "string" && /^[A-Za-z]{2}$/.test(first.country_code) ? first.country_code.toUpperCase() : null
-  const timeZone = typeof first?.timezone === "string" && isTimeZone(first.timezone) ? first.timezone : null
-  const point = first ? { latitude: first.latitude, longitude: first.longitude, countryCode, timeZone } : null
-  keep(placesKept, key, { at: nowMs, point })
-  return point
+  if (kept && nowMs - kept.at < PLACE_KEEP_MS) return kept.found
+  const parts = name.split(",").map((part) => part.trim()).filter(Boolean)
+  if (parts.length === 0) return { point: null, countryCode: null }
+  const last = parts[parts.length - 1]
+  const written = countryCodeOf(last)
+  const alone = parts.length === 1
+  // A country typed alone is searched by its full name: "USA" on its own finds a town in North Carolina.
+  let results = written ? await searchPlaces(alone ? countryName(written) : parts[0], written) : []
+  if (results?.length === 0 && !(written && alone)) {
+    const anywhere = await searchPlaces(parts[0], null)
+    const inRegion = alone ? undefined : anywhere?.find((result) => result.admin1?.toLowerCase() === last.toLowerCase())
+    results = inRegion ? [inRegion] : anywhere
+  }
+  if (!results) return null
+  const point = results[0] ? pointOf(results[0]) : null
+  const found = { point, countryCode: point?.countryCode ?? written }
+  keep(placesKept, key, { at: nowMs, found })
+  return found
+}
+
+/** Where a named place is, or null when it isn't found or the search couldn't be asked. */
+export async function findPlace(name: string, nowMs: number = Date.now()): Promise<Point | null> {
+  return (await lookUpPlace(name, nowMs))?.point ?? null
 }
 
 /** Whether the browser and server both know this time zone, the same check Trip settings' saves get. */
@@ -140,10 +186,10 @@ async function forecastAt(point: Spot, nowMs: number) {
   return days
 }
 
-/** Where the trip's destination is, and the areas its days are in (Travel features 6, part 12). */
+/** Where the trip's destination is, its cards, and the areas its days are in (Travel features 6, part 12). */
 export async function tripAreas(trip: TripRow, nowMs: number, database: CustomShellDb) {
-  const [destination, cards] = await Promise.all([
-    trip.destination ? findPlace(trip.destination, nowMs) : null,
+  const [found, cards] = await Promise.all([
+    trip.destination ? lookUpPlace(trip.destination, nowMs) : null,
     database
       .select({
         id: travelActivities.id,
@@ -160,7 +206,7 @@ export async function tripAreas(trip: TripRow, nowMs: number, database: CustomSh
         and(eq(travelActivities.tripId, trip.id), isNotNull(travelActivities.day), isNull(travelActivities.deletedAt))
       ),
   ])
-  return { destination, ...areasOf(spotsByDay(trip.days, cards), destination) }
+  return { destinationCountry: found?.countryCode ?? null, cards, ...areasOf(spotsByDay(trip.days, cards), found?.point ?? null) }
 }
 
 export async function loadTripWeather(

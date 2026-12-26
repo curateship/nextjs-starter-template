@@ -3,6 +3,7 @@ import {
   CalendarHeartIcon,
   CloudSunIcon,
   CoinsIcon,
+  EarthIcon,
   FlagIcon,
   Globe2Icon,
   LightbulbIcon,
@@ -27,6 +28,7 @@ import type { WidgetLayout, WidgetOffer } from "@/lib/admin-dashboard/overview-w
 export const TRIPS_WIDGETS = [
   { id: "next-trip", label: "Next trip", icon: PlaneTakeoffIcon },
   { id: "map", label: "Map", icon: MapIcon },
+  { id: "world-map", label: "World map", icon: EarthIcon },
   { id: "year", label: "Year", icon: CalendarDaysIcon },
   { id: "must-do", label: "Must do", icon: FlagIcon },
   { id: "weather", label: "Weather", icon: CloudSunIcon },
@@ -48,8 +50,12 @@ export function findTripsWidget(id: string) {
   return TRIPS_WIDGETS.find((widget) => widget.id === id)
 }
 
-/** What Overview starts with: the next trip, the map and the year on top; the next trip's plans under them. */
+/**
+ * What Overview starts with: the next trip, the World map and the year on top; the next trip's plans under them. The
+ * World map took Map's place on 26 Dec 2026, since it needs no Google key (Tyler: "Replace Map at the start"). An
+ * Overview somebody arranged keeps what they put there.
+ */
 export const DEFAULT_TRIPS_WIDGETS: WidgetLayout = {
-  top: { columns: 3, spots: ["next-trip", "map", "year"] },
+  top: { columns: 3, spots: ["next-trip", "world-map", "year"] },
   bottom: { columns: 4, spots: ["must-do", "weather", "holidays", "best-rated"] },
 }

@@ -52,6 +52,8 @@ export type TripSearch = {
   cost?: CostFilter
   /** "yes": only Must do cards (More Travel features part 4). */
   must?: "yes"
+  /** "hide": the Board and the List leave out days with nothing on them (Travel features 8, part 8). */
+  empty?: "hide"
 }
 
 /**
@@ -63,7 +65,12 @@ export const OTHER_TYPES = "other"
 export const OTHER_TYPES_LABEL = "Other or no type"
 
 /** Each filter's address key, for clearing them all at once. Search and the view aren't filters. */
-export const TRIP_FILTER_KEYS = ["type", "done", "part", "place", "cost", "must"] as const satisfies readonly (keyof TripSearch)[]
+export const TRIP_FILTER_KEYS = ["type", "done", "part", "place", "cost", "must", "empty"] as const satisfies readonly (keyof TripSearch)[]
+
+/** Whether a tab lists the trip's days one by one, so Empty days is one of its filters. */
+export function listsDays(view: TripView | undefined) {
+  return view === "board" || view === "list"
+}
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown): T | undefined =>
   typeof value === "string" && (list as readonly string[]).includes(value) ? (value as T) : undefined
@@ -81,6 +88,7 @@ export function readTripFilters(values: Record<string, unknown>) {
   const cost = oneOf(COST_FILTERS, values.cost)
   if (cost) result.cost = cost
   if (values.must === "yes") result.must = "yes"
+  if (values.empty === "hide") result.empty = "hide"
   return result
 }
 
@@ -142,7 +150,11 @@ export function filterActivities<T extends Filterable>(
   })
 }
 
-/** How many filters are set, for the Filter button's count. The search is counted by its own box. */
-export function filterCount(search: TripSearch) {
-  return TRIP_FILTER_KEYS.filter((key) => search[key] !== undefined).length
+/**
+ * How many filters are set, for the Filter button's count on a tab. The search
+ * is counted by its own box. With no tab given it is the filters that hide
+ * cards, which Empty days never does.
+ */
+export function filterCount(search: TripSearch, view?: TripView) {
+  return TRIP_FILTER_KEYS.filter((key) => search[key] !== undefined && (key !== "empty" || listsDays(view))).length
 }

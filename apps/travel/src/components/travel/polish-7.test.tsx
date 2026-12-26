@@ -36,7 +36,7 @@ import {
   makeSavedPlace,
   saveManyAsPlaces,
 } from "@/lib/api/travel/saved-places"
-import { fillNewPlacePhoto, fillPlacePhoto, loadPlaceDetails, searchPlaces } from "@/lib/api/travel/services"
+import { fillPlacePhoto, fillSavedPhoto, loadPlaceDetails, searchPlaces } from "@/lib/api/travel/services"
 import { archiveTrip, loadBin, loadPins, loadVisited, restoreActivity } from "@/lib/api/travel/trip-admin"
 import {
   binTripById,
@@ -131,8 +131,9 @@ vi.mock("@/lib/api/travel/saved-places", () => ({
   saveAsPlace: vi.fn(async () => ({ id: "saved" })),
   saveManyAsPlaces: vi.fn(async () => undefined),
 }))
+vi.mock("@/lib/api/travel/country-marks", () => ({ loadCountryMarks: vi.fn(async () => []), markCountry: vi.fn() }))
 vi.mock("@/lib/api/travel/services", () => ({
-  fillNewPlacePhoto: vi.fn(async () => ({ photo: true })),
+  fillSavedPhoto: vi.fn(async () => ({ photoUrl: "https://media.example/google.jpg" })),
   fillPlacePhoto: vi.fn(async () => ({ photo: true })),
   findPlaces: vi.fn(async () => []),
   loadPlaceDetails: vi.fn(),
@@ -1493,15 +1494,56 @@ describe("a Google place's photo (part 24)", () => {
     await click("Create saved place")
     await settle()
     expect(makeSavedPlace).toHaveBeenCalledWith(expect.objectContaining({ title: "Ichiran" }))
-    expect(fillNewPlacePhoto).toHaveBeenCalledWith("new-place", "places/ichiran/photos/1")
-    vi.mocked(fillNewPlacePhoto).mockClear()
+    expect(fillSavedPhoto).toHaveBeenCalledWith("new-place", "places/ichiran/photos/1")
+    vi.mocked(fillSavedPhoto).mockClear()
     await click("New place")
     typeInto(field("new-place-name"), "Corner cafe")
     await act(async () => void field("new-place-name").dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
     await click("Create saved place")
     await settle()
     expect(makeSavedPlace).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Corner cafe" }))
-    expect(fillNewPlacePhoto).not.toHaveBeenCalled()
+    expect(fillSavedPhoto).not.toHaveBeenCalled()
+  })
+
+  it("fills a saved place when its place is changed, and never over a picture it has", async () => {
+    services.google = true
+    const saved = [savedPlace("Tea"), savedPlace("Mine", { photoUrl: "https://media.example/mine.jpg" })]
+    await placesSection({ saved }, { open: "Tea" })
+    const picture = () => host.querySelector<HTMLImageElement>('aside img[src*="media.example"]')?.getAttribute("src")
+    await pickPlace("saved-Tea-place")
+    expect(editSavedPlace).toHaveBeenCalledWith(expect.objectContaining({ savedPlaceId: "Tea", place: spot }))
+    expect(fillSavedPhoto).toHaveBeenCalledWith("Tea", "places/ichiran/photos/1")
+    expect(picture()).toBe("https://media.example/google.jpg")
+    vi.mocked(fillSavedPhoto).mockClear()
+    await placesSection({ saved }, { open: "Mine" })
+    await pickPlace("saved-Mine-place")
+    expect(editSavedPlace).toHaveBeenLastCalledWith(expect.objectContaining({ savedPlaceId: "Mine", place: spot }))
+    expect(fillSavedPhoto).not.toHaveBeenCalled()
+    expect(picture()).toBe("https://media.example/mine.jpg")
+  })
+
+  it("lands on its own place once another is open, and never over a picture added while it came", async () => {
+    services.google = true
+    let land = (_: { photoUrl: string | null }) => {}
+    const slow = () => vi.mocked(fillSavedPhoto).mockImplementationOnce(() => new Promise((done) => { land = done as never }))
+    const changes: unknown[] = []
+    const place = savedPlace("Tea") as never
+    slow()
+    draw(tripPage([]), <SavedPlaceEditor place={place} types={types} onChange={(id, change) => changes.push([id, change])} />)
+    await pickPlace("saved-Tea-place")
+    changes.length = 0
+    act(() => root.render(null))
+    await act(async () => land({ photoUrl: "https://media.example/google.jpg" }))
+    // The picture alone, so whatever else changed since then stays.
+    expect(changes).toEqual([["Tea", { photoUrl: "https://media.example/google.jpg", photoCredit: null }]])
+    changes.length = 0
+    slow()
+    draw(tripPage([]), <SavedPlaceEditor place={place} types={types} onChange={(id, change) => changes.push([id, change])} />)
+    await pickPlace("saved-Tea-place")
+    changes.length = 0
+    draw(tripPage([]), <SavedPlaceEditor place={{ ...(place as object), photoUrl: "https://media.example/mine.jpg" } as never} types={types} onChange={(id, change) => changes.push([id, change])} />)
+    await act(async () => land({ photoUrl: "https://media.example/google.jpg" }))
+    expect(changes).toEqual([])
   })
 
   it("fills a pasted booking's activity, says nothing when it won't come, and skips a place already on the trip", async () => {

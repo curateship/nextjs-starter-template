@@ -14,7 +14,7 @@ import { enforceRateLimit } from "@/server/auth/rate-limit"
 import { userGet, userPost } from "@/server/guards"
 import { giveSampleTrip } from "@/server/travel/sample"
 import { pickTripCover } from "@/server/travel/trip-cover"
-import { guessTripTimeZone } from "@/server/travel/trip-time-zone"
+import { fillTripCountries, readTripDestination } from "@/server/travel/trip-destination"
 import { findTripOnToday } from "@/server/travel/trip-today"
 import { markEndedTripsDone } from "@/server/travel/trip-admin"
 import {
@@ -71,7 +71,7 @@ const createTripFn = createServerFn({ method: "POST" })
       .then(() => true)
       .catch(() => false)
     await pickTripCover(made.id, data.destination, coverAllowed ? {} : { source: null })
-    await guessTripTimeZone(context.user.id, made.id)
+    await readTripDestination(context.user.id, made.id)
     return made
   })
 
@@ -80,8 +80,12 @@ const updateTripFn = createServerFn({ method: "POST" })
   .inputValidator(updateTripSchema)
   .handler(async ({ data, context }) => {
     await updateTrip(context.user.id, data)
-    if (data.destination !== undefined) await guessTripTimeZone(context.user.id, data.tripId)
+    if (data.destination !== undefined) await readTripDestination(context.user.id, data.tripId)
   })
+
+const fillTripCountriesFn = createServerFn({ method: "POST" })
+  .middleware([userPost])
+  .handler(async ({ context }) => fillTripCountries(context.user.id))
 
 const binTripFn = createServerFn({ method: "POST" })
   .middleware([userPost])
@@ -135,6 +139,10 @@ const tripOnTodayFn = createServerFn({ method: "GET" })
 /** The id of the person's trip that's on today, or null (Travel features 4, part 8). */
 export function loadTripOnToday() {
   return tripOnTodayFn()
+}
+/** Looks up the country of each trip that has none yet (Travel features 8, part 1). */
+export function fillTripCountriesNow() {
+  return fillTripCountriesFn()
 }
 export function loadTrips() {
   return loadTripsPageFn()

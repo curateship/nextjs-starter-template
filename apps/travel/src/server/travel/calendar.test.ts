@@ -22,9 +22,12 @@ function activity(overrides: Partial<Parameters<typeof buildTripCalendar>[1][num
   return {
     id: "a1",
     day: 1,
+    position: 0,
     title: "Senso-ji",
     startTime: "09:30",
     durationMinutes: null,
+    dayPart: null,
+    nights: null,
     place: null,
     deletedAt: null,
     updatedAt: AT,
@@ -32,7 +35,7 @@ function activity(overrides: Partial<Parameters<typeof buildTripCalendar>[1][num
   }
 }
 
-const TRIP = { id: "t1", name: "Tokyo", days: 5, startDate: "2026-03-04", timeZone: "Asia/Tokyo" }
+const TRIP = { id: "t1", name: "Tokyo", days: 5, startDate: "2026-03-04", timeZone: "Asia/Tokyo", timeZoneGuessed: true }
 
 /** The lines of a calendar file with folded lines joined back up. */
 function unfolded(calendar: string) {
@@ -137,6 +140,66 @@ describe("the calendar file", () => {
     const calendar = buildTripCalendar({ ...TRIP, startDate: null }, [activity()], AT)
     expect(calendar).toContain("BEGIN:VCALENDAR")
     expect(calendar).not.toContain("BEGIN:VEVENT")
+  })
+})
+
+describe("each event's time zone (Travel features 8, part 5)", () => {
+  const PARIS = { lat: 48.8566, lng: 2.3522 }
+  const LONDON = { lat: 51.5074, lng: -0.1278 }
+  const BRUSSELS = { lat: 50.8503, lng: 4.3517 }
+  const at = (spot: { lat: number; lng: number }) => ({ name: "", address: "", placeId: null, ...spot })
+  const trip = { id: "t1", name: "Two capitals", days: 5, startDate: "2027-05-04", timeZone: "Europe/Paris", timeZoneGuessed: true }
+  const cards = [
+    activity({ id: "hotel", startTime: "15:00", nights: 2, place: at(PARIS) }),
+    activity({ id: "dinner", position: 1, startTime: "19:00" }),
+    // Day 3 wakes up in Paris: the flight has no place, London's cards have theirs, and lunch follows them.
+    activity({ id: "flight", day: 3, startTime: "08:00" }),
+    activity({ id: "tate", day: 3, position: 1, startTime: "10:00", place: at(LONDON) }),
+    activity({ id: "lunch", day: 3, position: 2, startTime: "13:00" }),
+    // Nothing says where Day 5 is.
+    activity({ id: "last", day: 5, startTime: "09:00" }),
+  ]
+  /** Each event's start line, by its card. */
+  function starts(on: Parameters<typeof buildTripCalendar>[0], from = cards) {
+    const lines = unfolded(buildTripCalendar(on, from, AT))
+    return Object.fromEntries(
+      lines.flatMap((line, index) => (line.startsWith("UID:") ? [[line.slice(4, -7), lines.slice(index).find((each) => each.startsWith("DTSTART"))]] : []))
+    )
+  }
+
+  it("is its own place's, then the last place before it that day, then last night's, then the trip's", () => {
+    expect(starts(trip)).toEqual({
+      hotel: "DTSTART;TZID=Europe/Paris:20270504T150000",
+      dinner: "DTSTART;TZID=Europe/Paris:20270504T190000",
+      flight: "DTSTART;TZID=Europe/Paris:20270506T080000",
+      tate: "DTSTART;TZID=Europe/London:20270506T100000",
+      lunch: "DTSTART;TZID=Europe/London:20270506T130000",
+      last: "DTSTART;TZID=Europe/Paris:20270508T090000",
+    })
+    expect(unfolded(buildTripCalendar(trip, cards, AT))).toContain("X-WR-TIMEZONE:Europe/Paris")
+  })
+
+  it("uses last night's stay for a flight home after a stay across the border", () => {
+    const stay = activity({ id: "stay", day: 3, position: 3, startTime: "16:00", nights: 1, place: at(LONDON) })
+    expect(starts(trip, [stay, activity({ id: "home", day: 4, startTime: "07:00" })]).home).toBe("DTSTART;TZID=Europe/London:20270507T070000")
+  })
+
+  it("is the trip's on every event when it was picked by hand", () => {
+    const zones = Object.values(starts({ ...trip, timeZoneGuessed: false }))
+    expect(zones).toHaveLength(6)
+    expect(zones.every((line) => line!.startsWith("DTSTART;TZID=Europe/Paris:"))).toBe(true)
+  })
+
+  it("keeps the trip's name for a zone that reads the same", () => {
+    expect(starts(trip, [activity({ id: "waffles", place: at(BRUSSELS) })]).waffles).toBe("DTSTART;TZID=Europe/Paris:20270504T093000")
+  })
+
+  it("still has a place's time zone on a trip with none, and passes over a card in the bin", () => {
+    const none = { ...trip, timeZone: null, timeZoneGuessed: false }
+    // Were it still on the trip, Day 2 would wake up in Paris.
+    const binned = activity({ id: "gone", startTime: "08:00", nights: 1, place: at(PARIS), deletedAt: AT })
+    const found = starts(none, [binned, activity({ id: "tate", place: at(LONDON) }), activity({ id: "typed", day: 2 })])
+    expect(found).toEqual({ tate: "DTSTART;TZID=Europe/London:20270504T093000", typed: "DTSTART:20270505T093000" })
   })
 })
 

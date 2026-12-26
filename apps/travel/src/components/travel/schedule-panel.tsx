@@ -62,6 +62,7 @@ import { COMPACT_CARDS_KEY, TRIP_VIEW_KEY } from "@/lib/travel/panel-keys"
 import {
   filterActivities,
   filterCount,
+  listsDays,
   OTHER_TYPES,
   OTHER_TYPES_LABEL,
   readTripFilters,
@@ -71,6 +72,7 @@ import {
   type TripView,
 } from "@/lib/travel/trip-search"
 import { DAY_PART_LABEL, DAY_PARTS } from "@/lib/travel/rules"
+import { daysShowing } from "@/lib/travel/trip-days"
 import {
   ALL_TRIPS_VIEW_SCREEN,
   describeTripView,
@@ -162,6 +164,10 @@ export function SchedulePanel({
   const [dayJump, setDayJump] = React.useState<DayJump>(null)
   const shown = React.useMemo(() => filterActivities(page.activities, search, page.types), [page.activities, page.types, search])
   const filtering = filterCount(search) > 0 || Boolean(search.q)
+  // Empty days (Travel features 8, part 8) is the Board's and the List's; the other tabs never leave a day out.
+  const hideEmpty = search.empty === "hide" && listsDays(view)
+  const showing = daysShowing(trip.days, shown, { hideEmpty, today })
+  const hiddenDays = trip.days - showing.length
   const selectedIds = [...selected].filter((id) => shown.some((activity) => activity.id === id))
   const allDone = selectedIds.length > 0 && selectedIds.every((id) => shown.find((activity) => activity.id === id)?.done)
 
@@ -205,6 +211,8 @@ export function SchedulePanel({
     },
     day: (day) => {
       if (view !== "board") pickView("board")
+      // A day the filters leave empty is there to go to once empty days show again.
+      if (search.empty && !shown.some((activity) => activity.day === day)) onSearch({ empty: undefined })
       layout.jumpTo(day)
     },
   }))
@@ -408,14 +416,14 @@ export function SchedulePanel({
           ) : null}
           {view === "board" || view === "list" || (view === "calendar" && trip.startDate) ? (
             <JumpToDay
-              days={trip.days}
+              days={showing}
               startDate={trip.startDate}
               today={today}
               onJump={view === "board" ? layout.jumpTo : (day) => setDayJump({ day })}
             />
           ) : null}
           <FilterPopover
-            count={filterCount(search)}
+            count={filterCount(search, view)}
             open={filterOpen}
             onOpenChange={setFilterOpen}
             onClear={() => onSearch(Object.fromEntries(TRIP_FILTER_KEYS.map((key) => [key, undefined])))}
@@ -506,6 +514,16 @@ export function SchedulePanel({
                 options={[["yes", "Must do only"]]}
                 onChange={(must) => onSearch({ must })}
               />
+              {listsDays(view) ? (
+                <FilterSelect
+                  id="trip-filter-empty"
+                  label="Empty days"
+                  value={search.empty}
+                  anyLabel="Show"
+                  options={[["hide", "Hide"]]}
+                  onChange={(empty) => onSearch({ empty })}
+                />
+              ) : null}
             </div>
           </FilterPopover>
           <SavedViewsControls
@@ -560,9 +578,20 @@ export function SchedulePanel({
           </NoMatchLine>
         </div>
       ) : null}
+      {hiddenDays ? (
+        <div className="flex items-center gap-2 border-b px-4 py-2 text-sm text-muted-foreground">
+          {hiddenDays === trip.days && !filtering
+            ? "Every day is empty, so none show."
+            : `${hiddenDays} empty ${hiddenDays === 1 ? "day" : "days"} hidden`}
+          <Button type="button" variant="ghost" size="sm" aria-label="Show empty days" onClick={() => onSearch({ empty: undefined })}>
+            Show
+          </Button>
+        </div>
+      ) : null}
       {view === "list" ? (
         <TripListView
           activities={shown}
+          hideEmpty={hideEmpty}
           jump={dayJump}
           sort={search.order ?? "order"}
           direction={search.direction ?? "asc"}
@@ -617,6 +646,7 @@ export function SchedulePanel({
             onMassSelect={readOnly ? undefined : toggleMassSelect}
             layout={layout}
             showGaps={!filtering}
+            hideEmpty={hideEmpty}
             onFillDay={(day) => setFilling({ day, open: true })}
             between={(first, next) => <RouteTime first={first} next={next} mode={trip.travelMode} />}
             ideasButton={
@@ -979,7 +1009,8 @@ function JumpToDay({
   today,
   onJump,
 }: {
-  days: number
+  /** The days to list: every one, or the ones showing while empty days are hidden. */
+  days: readonly number[]
   startDate: string | null
   today: number | null
   onJump: (day: number) => void
@@ -1001,7 +1032,7 @@ function JumpToDay({
           </TooltipTrigger>
         }
       >
-        {Array.from({ length: days }, (_, index) => index + 1).map((day) => (
+        {days.map((day) => (
           <MenuAction
             key={day}
             icon={null}

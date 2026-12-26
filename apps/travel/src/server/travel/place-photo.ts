@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm"
+import { and, eq, isNull, sql } from "drizzle-orm"
 
 import { now, uuid } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
@@ -146,29 +146,45 @@ export async function fillPickedPlacePhoto(
   if (!takesPhoto(activity, input.photoName)) return { photo: false }
   const photoUrl = await savedGooglePhoto(userId, input.photoName, activity.title, database)
   if (!photoUrl) return { photo: false }
-  // Still empty: a picture set while the photo downloaded wins.
+  // A picture set while the photo downloaded wins, and so does another place picked by then.
   const filled = await database
     .update(travelActivities)
     .set({ photoUrl, photoCredit: null, updatedAt: now() })
-    .where(and(eq(travelActivities.id, activity.id), isNull(travelActivities.photoUrl)))
+    .where(
+      and(
+        eq(travelActivities.id, activity.id),
+        isNull(travelActivities.photoUrl),
+        sql`${travelActivities.place}->>'placeId' = ${activity.place!.placeId}`
+      )
+    )
     .returning({ id: travelActivities.id })
   return { photo: filled.length > 0 }
 }
 
-/** The same for a saved place, just made by New place from a place picked on Google (Travel polish 7, part 24). */
+/**
+ * The same for a saved place whose place was just picked on Google, in New
+ * place or while editing it (Travel polish 7, part 24). It answers with the
+ * picture's address, or null when it added none.
+ */
 export async function fillSavedPlacePhoto(
   userId: string,
   input: { savedPlaceId: string; photoName: string },
   database: CustomShellDb = db
 ) {
   const saved = await requireSavedPlace(userId, input.savedPlaceId, database)
-  if (!takesPhoto(saved, input.photoName)) return { photo: false }
+  if (!takesPhoto(saved, input.photoName)) return { photoUrl: null }
   const photoUrl = await savedGooglePhoto(userId, input.photoName, saved.title, database)
-  if (!photoUrl) return { photo: false }
+  if (!photoUrl) return { photoUrl: null }
   const filled = await database
     .update(travelSavedPlaces)
     .set({ photoUrl, photoCredit: null })
-    .where(and(eq(travelSavedPlaces.id, saved.id), isNull(travelSavedPlaces.photoUrl)))
+    .where(
+      and(
+        eq(travelSavedPlaces.id, saved.id),
+        isNull(travelSavedPlaces.photoUrl),
+        sql`${travelSavedPlaces.place}->>'placeId' = ${saved.place!.placeId}`
+      )
+    )
     .returning({ id: travelSavedPlaces.id })
-  return { photo: filled.length > 0 }
+  return { photoUrl: filled.length > 0 ? photoUrl : null }
 }

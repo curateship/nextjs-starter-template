@@ -5,6 +5,7 @@ import {
   FilmIcon,
   LanguagesIcon,
   MegaphoneIcon,
+  MonitorPlayIcon,
   ScanSearchIcon,
   ScissorsIcon,
   SubtitlesIcon,
@@ -17,6 +18,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { CaptionsTool } from "@/components/video-editor/captions-tool"
 import { ClipPreviewTool } from "@/components/video-editor/clip-preview-tool"
 import { EditorPanelHeader } from "@/components/video-editor/editor-panel-header"
+import { EndScreenTool } from "@/components/video-editor/end-screen-tool"
 import { useEditorRuntime, useEditorSelector } from "@/components/video-editor/editor-store"
 import { useProjectGuest } from "@/components/video-editor/project-guest"
 import { ReviewTool } from "@/components/video-editor/review-tool"
@@ -50,6 +52,7 @@ export type ToolId =
   | "clip-preview"
   | "description"
   | "ads"
+  | "end-screen"
 
 /** What the Tools panel shows: its list, or one tool opened from it. */
 export type ToolsView = "list" | ToolId
@@ -77,7 +80,7 @@ export type ToolsView = "list" | ToolId
  * - Captions, Tighten and Another language, from their first opening until
  *   they are done or cancelled, so the arrow back keeps what was picked and
  *   a paid run carries on and lands.
- * Clip preview, Trim clips, Subtitles and Ads are drawn only while they show.
+ * Clip preview, Trim clips, Subtitles, Ads and End screen are drawn only while they show.
  *
  * A guest sent from Project has no AI and no ads, so a guest's Tools is
  * Subtitles and Description.
@@ -225,6 +228,11 @@ export function ToolsPanel({
               <AdsPanel back={back} />
             </div>
           ) : null}
+          {showing === "end-screen" ? (
+            <div className={shows("end-screen")}>
+              <EndScreenTool back={back} />
+            </div>
+          ) : null}
         </>
       )}
     </>
@@ -257,7 +265,7 @@ const SECTIONS: { title: string; tools: ToolId[] }[] = [
   { title: "Subtitles and words", tools: ["subtitles", "captions", "transcript", "translate"] },
   { title: "Cut and trim", tools: ["tighten", "review"] },
   // Tyler, 8 Dec 2026: "The clip preview belongs to youtube section".
-  { title: "For YouTube", tools: ["clip-preview", "description", "ads"] },
+  { title: "For YouTube", tools: ["clip-preview", "description", "ads", "end-screen"] },
 ]
 
 const OWNER_TOOLS: ReadonlySet<ToolId> = new Set(SECTIONS.flatMap((section) => section.tools))
@@ -286,6 +294,7 @@ const TOOLS: Record<ToolId, { label: string; description: string; Icon: LucideIc
   "clip-preview": { label: "Clip preview", description: "Your best moments at the start.", Icon: FilmIcon },
   description: { label: "Description", description: "The YouTube description.", Icon: FileTextIcon },
   ads: { label: "Ads", description: "Sponsor clips and text ads.", Icon: MegaphoneIcon },
+  "end-screen": { label: "End screen", description: "A backdrop for YouTube's end screen.", Icon: MonitorPlayIcon },
 }
 
 function ToolsList({

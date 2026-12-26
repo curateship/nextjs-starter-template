@@ -56,6 +56,7 @@ import { useSelection } from "@/lib/hooks/use-selection"
 import { useListSearchNavigate, useOpenRecord } from "@/lib/nav/list-search"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { PLACES_FOLDS_KEY, PLACES_VIEW_KEY } from "@/lib/travel/panel-keys"
+import { flagAndName } from "@/lib/travel/countries"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { TRIP_BIN_DAYS } from "@/lib/travel/trip-bin"
 import {
@@ -226,10 +227,10 @@ export function PlacesSection({
     if (!group || (group === "type" && !typesRead)) return [{ key: "all", label: null, rows }]
     if (group === "country") {
       return countryGroupsOf(rows).map(({ country, cities }) => {
-        const key = country === null ? "country" : `country:${country}`
+        const key = country === null ? "country" : `country:${country.name}`
         return {
           key,
-          label: country ?? "No country",
+          label: country === null ? "No country" : country.code ? flagAndName(country.code) : country.name,
           rows: cities.flatMap((each) => each.rows),
           // With no country there is no city to fold by.
           cities:
@@ -751,9 +752,9 @@ export function PlacesSection({
           trips={trips}
           busy={busy}
           actions={actionsFor(openRow)}
-          onSavedChange={(next: SavedPlace) =>
-            void keep(next.id, tab === "been" && !next.been, () =>
-              saved.setData((current) => current?.map((place) => (place.id === next.id ? next : place)) ?? current)
+          onSavedChange={(id: string, change: Partial<SavedPlace>) =>
+            void keep(id, tab === "been" && change.been === false, () =>
+              saved.setData((current) => current?.map((place) => (place.id === id ? { ...place, ...change } : place)) ?? current)
             )
           }
           onRename={rename}

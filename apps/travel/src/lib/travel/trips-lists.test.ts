@@ -6,7 +6,9 @@ import type { TripPlace } from "@/lib/api/travel/trips-dashboard"
 import {
   addedToTripLine,
   beenRows,
+  beenCountriesOf,
   countryGroupsOf,
+  mapStatesOf,
   dayOfTripLine,
   monthGroupOf,
   nextTripOf,
@@ -19,6 +21,7 @@ import {
   visitCount,
   visitLine,
   visitRows,
+  tripCountryGroupsOf,
   whereFromAddress,
   yearGroupsOf,
 } from "@/lib/travel/trips-lists"
@@ -31,6 +34,8 @@ const trip = (patch: Partial<TripListRow>): TripListRow => ({
   id: "t",
   name: "Trip",
   destination: null,
+  country: null,
+  countries: [],
   days: 3,
   startDate: null,
   currency: "CAD",
@@ -165,7 +170,7 @@ describe("the Trips dashboard's address", () => {
 describe("one row per place in Been (Travel features 6, part 15)", () => {
   const visit = (id: string, trip: string, patch: Partial<TripPlace> = {}): TripPlace => ({
     id, title: "Blue Bottle", typeId: null, photoUrl: null, website: null, phone: null, menuUrl: null, rating: null,
-    goAgain: false, done: true, tripId: trip, tripName: trip, day: 1, tripStart: null,
+    goAgain: false, done: true, tripId: trip, tripName: trip, day: 1, tripStart: null, flight: false,
     place: { name: "Blue Bottle", address: "", placeId: "blue", lat: 35, lng: 139 }, ...patch,
   })
   const names = (rows: ReturnType<typeof visitRows>) => rows.map((row) => row.id)
@@ -257,16 +262,86 @@ describe("Places by country (Travel features 7, part 5)", () => {
       savedPlace("One word", "Fuunji"),
       savedPlace("A", "Yoyogi, Tokyo, Japan"),
       savedPlace("Postcode only", "104-0061, Japan"),
-      savedPlace("Tofu", "Kyoto, Japan"),
+      savedPlace("Tofu", "Kyoto, 日本"),
       savedPlace("Louvre", "75001 Paris, France"),
+      savedPlace("Lake", "Shore Road, Narnia"),
     ].map(savedRow)
     expect(
-      countryGroupsOf(rows).map(({ country, cities }) => [country, cities.map((each) => [each.city, each.rows.map((row) => row.id)])])
+      countryGroupsOf(rows).map(({ country, cities }) => [country?.name ?? null, cities.map((each) => [each.city, each.rows.map((row) => row.id)])])
     ).toEqual([
       ["France", [["Paris", ["Louvre"]]]],
       ["Japan", [["Kyoto", ["Tofu"]], ["Tokyo", ["Z", "A"]], [null, ["Postcode only"]]]],
+      // A name no country has keeps its own fold, as it is written.
+      ["Narnia", [["Shore Road", ["Lake"]]]],
       [null, [[null, ["Typed", "One word"]]]],
     ])
+  })
+})
+
+describe("Past by country (Travel features 8, part 2)", () => {
+  it("has a fold per country A to Z, a trip through two under both, and No country last", () => {
+    const rows = [
+      trip({ id: "both", countries: ["GB", "FR"] }),
+      trip({ id: "none" }),
+      trip({ id: "japan", countries: ["JP"] }),
+      trip({ id: "paris", countries: ["FR"] }),
+    ]
+    expect(tripCountryGroupsOf(rows).map((group) => [group.label, group.rows.map((row) => row.id)])).toEqual([
+      ["🇫🇷 France", ["both", "paris"]],
+      ["🇯🇵 Japan", ["japan"]],
+      ["🇬🇧 United Kingdom", ["both"]],
+      ["No country", ["none"]],
+    ])
+    expect(tripCountryGroupsOf([])).toEqual([])
+  })
+})
+
+describe("countries been to (Travel features 8, part 3)", () => {
+  const card = (title: string, address: string, patch: Partial<TripPlace> = {}) =>
+    ({ id: title, title, place: { name: title, address, lat: 1, lng: 1, placeId: title }, done: true, flight: false, tripId: "t", ...patch }) as TripPlace
+
+  it("counts one country in two languages once, and leaves out flights, cards not done and trips in the bin", () => {
+    const { countries, unknown } = beenCountriesOf(
+      [
+        card("Ramen", "Yoyogi, Tokyo, Japan"),
+        card("Tofu", "Kyoto, 日本"),
+        card("Change of planes", "60547 Frankfurt, Germany", { flight: true }),
+        card("Later", "Rome, Italy", { done: false }),
+        card("Binned", "Lisbon, Portugal", { tripId: "gone" }),
+        card("Typed", ""),
+      ],
+      [savedPlace("Louvre", "75001 Paris, France"), savedPlace("Wish", "Oslo, Norway", { been: false })],
+      [trip({ id: "t" }), trip({ id: "gone", deletedAt: "2099-01-01T00:00:00.000Z" })],
+      []
+    )
+    expect(countries).toEqual([
+      { code: "JP", name: "Japan", cities: ["Kyoto", "Tokyo"], places: 2 },
+      { code: "FR", name: "France", cities: ["Paris"], places: 1 },
+    ])
+    expect(unknown).toBe(1)
+  })
+
+  it("adds a country marked Been by hand, and never a second time (part 4)", () => {
+    const marks = [
+      { country: "BR", mark: "been" as const },
+      { country: "JP", mark: "been" as const },
+      { country: "PE", mark: "want" as const },
+    ]
+    const { countries } = beenCountriesOf([card("Ramen", "Yoyogi, Tokyo, Japan")], [], [trip({ id: "t" })], marks)
+    expect(countries).toEqual([
+      { code: "JP", name: "Japan", cities: ["Tokyo"], places: 1 },
+      { code: "BR", name: "Brazil", cities: [], places: 0 },
+    ])
+  })
+
+  it("puts Been over planned, and planned over Want to go, with upcoming trips alone planned", () => {
+    const upcoming = trip({ id: "a", countries: ["FR", "JP", "PE"] })
+    const states = mapStatesOf(
+      [{ code: "JP", name: "Japan", cities: [], places: 1 }, { code: null, name: "Narnia", cities: [], places: 1 }],
+      [upcoming, trip({ id: "past", startDate: "2020-01-01", countries: ["IT"] }), trip({ id: "archived", archived: true, countries: ["ES"] })],
+      [{ country: "PE", mark: "want" }, { country: "IS", mark: "want" }, { country: "JP", mark: "want" }]
+    )
+    expect(Object.fromEntries(states)).toEqual({ JP: "been", FR: "planned", PE: "planned", IS: "want" })
   })
 })
 

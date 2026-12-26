@@ -4,13 +4,17 @@ import { daysBetween, lastDate, todayIn } from "@/lib/travel/dates"
  * The Trips table's Year tab (Travel features 4, part 9; Tyler, 6 Nov 2026:
  * "Cover, name, dates"): each dated trip as a bar across its days of one
  * year. A trip crossing New Year shows in both years, cut at the year's edge.
- * Bars share a row when they don't overlap; each keeps room after its start
- * for its cover, name and dates, so a short trip's words never run into the
- * next bar.
+ * Bars share a row when they don't overlap; each keeps room for its cover,
+ * name and dates, so a short trip's words never run into another trip. The
+ * room starts at the bar, or earlier for a trip too late in the year to have
+ * it after its start.
  */
 
-/** About six weeks of a year: enough room after a bar's start for its cover, name and dates. */
-export const YEAR_LABEL_DAYS = 45
+/**
+ * The least room a trip's words get, in days: about four months. That is 256px of the narrowest year (720px), enough
+ * for the cover, the longest dates ("28 Dec 2026 to 14 Jan 2027") and a short name.
+ */
+export const YEAR_LABEL_DAYS = 130
 
 type DatedTrip = { id: string; startDate: string | null; days: number }
 
@@ -19,6 +23,8 @@ export type YearBar<T> = {
   /** Where the bar starts and how wide it is, as parts of the year from 0 to 1. */
   left: number
   width: number
+  /** The most its words may take, as a part of the year: the bar's own width when that is more than the least. */
+  room: number
   /** Which row it sits on, from 0. */
   row: number
 }
@@ -43,13 +49,16 @@ export function yearBars<T extends DatedTrip>(trips: readonly T[], year: number)
       return [{ trip, start: Math.max(0, start), end: Math.min(length, end) }]
     })
     .sort((a, b) => a.start - b.start || b.end - a.end)
-  // Each row remembers the first day free after its last bar and that bar's words.
+  // Each row remembers the first day free after its last bar and that bar's words. The words start with the bar, and
+  // move back only as far as the year's end makes them.
   const rowEnds: number[] = []
   const bars = placed.map(({ trip, start, end }) => {
-    let row = rowEnds.findIndex((free) => free <= start)
+    const room = Math.max(end - start, YEAR_LABEL_DAYS)
+    const from = Math.min(start, length - room)
+    let row = rowEnds.findIndex((free) => free <= from)
     if (row === -1) row = rowEnds.push(0) - 1
-    rowEnds[row] = Math.max(end, start + YEAR_LABEL_DAYS)
-    return { trip, left: start / length, width: (end - start) / length, row }
+    rowEnds[row] = from + room
+    return { trip, left: start / length, width: (end - start) / length, room: room / length, row }
   })
   return { bars, rows: rowEnds.length }
 }

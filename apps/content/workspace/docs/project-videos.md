@@ -86,9 +86,12 @@ The Carousels tab in the carousel editor is the same panel, `PiecesPanel`
   line once one is set. Pinned videos stay on top whatever the sort. Under
   them, drafts come first, then exported videos, then posted, then Archived ones, each group
   in the picked sort (Tyler, 17 Dec 2026: "sort by exported in the bottom and
-  draft at top"). Each group has a heading, a line and how many are in it:
-  Pinned, Draft, Exported, Posted, Archived (Tyler, 24 Dec 2026: "Add label
-  divider with amount here"). The number is the whole project's
+  draft at top"). Each group has a heading, Pinned, Draft, Exported, Posted or
+  Archived (Tyler, 24 Dec 2026: "Add label divider with amount here"), with how
+  many are in it beside the name, in a grey pill. There is no line, and room
+  under each group's last row sets the groups apart (26 Dec 2026: "move the
+  amount to be beside the label with bg", then "remove border and add some
+  spacing at the end of list"). The number is the whole project's
   (`group_counts`), not only the rows loaded so far, and a pinned video
   counts under Pinned alone. The Carousels list has the same headings. The
   tab asks for it with `draftsFirst` (`orderFor` in

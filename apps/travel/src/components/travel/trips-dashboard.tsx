@@ -10,13 +10,15 @@ import { ManageWidgetsProvider, WidgetSettings } from "@/components/shared/widge
 import { NoSignalLine } from "@/components/travel/no-signal-line"
 import { PlacesSection } from "@/components/travel/places-section"
 import type { TripsBlocks } from "@/components/travel/trips-blocks"
+import { TripTagWindows, type TagAsked } from "@/components/travel/trip-tag-windows"
 import { TripsOverview } from "@/components/travel/trips-overview"
 import { TripsPagePanel } from "@/components/travel/trips-page-panel"
 import { TripsTableSection } from "@/components/travel/trips-table-section"
+import { useTripRefresh } from "@/components/travel/use-trip-refresh"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
-import type { TripsPage } from "@/lib/api/travel/trips"
+import { fillTripCountriesNow, type TripsPage } from "@/lib/api/travel/trips"
 import {
   loadTripsPage,
   loadTripsWidgets,
@@ -85,6 +87,18 @@ export function TripsDashboard({ page, search }: { page: TripsPage; search: Trip
     })
   }
 
+  // Trips with no country looked up yet get theirs once a visit, behind the table (Travel features 8, part 1). One
+  // that can't be looked up now waits for the next visit, with nothing said: a flag is a nice extra.
+  const refresh = useTripRefresh("/_authenticated/trips/")
+  const countriesAsked = React.useRef(false)
+  React.useEffect(() => {
+    if (!page.countriesDue || readOnly || countriesAsked.current) return
+    countriesAsked.current = true
+    fillTripCountriesNow()
+      .then(({ filled }) => (filled ? refresh() : undefined))
+      .catch(() => undefined)
+  }, [page.countriesDue, readOnly, refresh])
+
   const widgets = useWidgetLayout(WIDGETS, null)
   const leftMenu = useTabbedMenuState()
   const { openAt: openLeftMenuAt } = leftMenu
@@ -108,6 +122,7 @@ export function TripsDashboard({ page, search }: { page: TripsPage; search: Trip
     return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([tag, count]) => ({ tag, count }))
   }, [page.trips])
 
+  const [tagAsked, setTagAsked] = React.useState<TagAsked | null>(null)
   const blocks: TripsBlocks = {
     section,
     onPickSection: (next: TripsSection) => goTo(sectionSearch(next)),
@@ -123,6 +138,7 @@ export function TripsDashboard({ page, search }: { page: TripsPage; search: Trip
     // On Trips the table narrows in place; anywhere else Trips opens on that tag.
     onTag: (tag: string) =>
       section === "trips" ? setListSearch({ tag: tag || undefined }) : goTo(sectionSearch("trips", { tag: tag || undefined })),
+    onAskTag: readOnly ? null : setTagAsked,
   }
 
   const { place, frame, setRightSpot } = useCrmFrame<TripsSection>(section)
@@ -209,6 +225,14 @@ export function TripsDashboard({ page, search }: { page: TripsPage; search: Trip
           />
         </ManageWidgetsProvider>
       </RightCoverProvider>
+      <TripTagWindows
+        trips={page.trips}
+        asked={tagAsked}
+        activeTag={blocks.activeTag}
+        onTag={blocks.onTag}
+        refresh={refresh}
+        onClose={() => setTagAsked(null)}
+      />
     </div>
   )
 }

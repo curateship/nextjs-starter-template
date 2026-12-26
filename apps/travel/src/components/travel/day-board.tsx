@@ -34,7 +34,7 @@ import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { addTripDay, moveTripDay } from "@/lib/api/travel/days"
+import { addTripDay, moveTripDay, swapTripDays } from "@/lib/api/travel/days"
 import type { Activity } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useBlankSpaceDoubleClick } from "@/lib/layout/panel-collapse"
@@ -47,7 +47,8 @@ import { hoursWarning, nearestOpenDay } from "@/lib/travel/hours"
 import { mustDoWarning } from "@/lib/travel/must-do"
 import { cardRainLine, rainyDayMove } from "@/lib/travel/rainy-day"
 import { HOLIDAY_WARNING } from "@/lib/travel/weather"
-import { dayAfterMove, dayInfoAfterMove } from "@/lib/travel/trip-days"
+import { areasOf, spotsByDay } from "@/lib/travel/day-area"
+import { dayAfterMove, dayInfoAfterMove, dayInfoAfterSwap, daysShowing, placeSwap } from "@/lib/travel/trip-days"
 import { usePhone } from "@/lib/travel/use-phone"
 import { beenHereText } from "@/lib/travel/been-here"
 import { cn } from "@/lib/utils"
@@ -59,8 +60,11 @@ const NONE_TICKED: ReadonlySet<string> = new Set()
 
 /** The board lists this many days, and this many more each time its end comes near. */
 const DAYS_AT_A_TIME = 7
-/** How many days to list so this column is among them. */
-const listedWith = (key: string) => Math.ceil((dayOfColumn(key) ?? 1) / DAYS_AT_A_TIME) * DAYS_AT_A_TIME
+/** How many of the days showing to list so this column is among them. */
+const listedWith = (showing: readonly number[], key: string) => {
+  const upTo = showing.filter((day) => day <= (dayOfColumn(key) ?? 1)).length
+  return Math.ceil(Math.max(1, upTo) / DAYS_AT_A_TIME) * DAYS_AT_A_TIME
+}
 
 const isColumnDrag = (id: UniqueIdentifier) => String(id).startsWith(COLUMN_DRAG)
 
@@ -73,7 +77,8 @@ const isColumnDrag = (id: UniqueIdentifier) => String(id).startsWith(COLUMN_DRAG
  * can be undone. A day drags by its heading. A stay of several nights is one
  * card on its check-in day (Tyler, 2 Nov 2026). Dragging a ticked card moves
  * every ticked card, in one save (Travel features 6, part 6). It lists seven
- * days, and seven more as it is scrolled across (Tyler, 19 Dec 2026).
+ * days, and seven more as it is scrolled across (Tyler, 19 Dec 2026), and
+ * leaves out empty days when Filter says so (Travel features 8, part 8).
  */
 export function DayBoard({
   activities: shown,
@@ -86,6 +91,7 @@ export function DayBoard({
   onMassSelect,
   layout,
   showGaps,
+  hideEmpty = false,
   between,
   ideasButton,
   onFillDay,
@@ -107,6 +113,8 @@ export function DayBoard({
   layout: BoardLayout
   /** Off while a filter hides cards, since the time between two shown cards isn't free (task part 17). */
   showGaps: boolean
+  /** Filter's Empty days is on Hide (Travel features 8, part 8). */
+  hideEmpty?: boolean
   /** Something more for the line between two cards, such as the travel time (task part 43). */
   between?: (first: Activity, next: Activity) => React.ReactNode
   /** Beside the Ideas column's "+": add from saved places (task part 41). */
@@ -139,6 +147,9 @@ export function DayBoard({
     [page.beenHere]
   )
   const today = todaysDay(trip)
+  // The days there are columns for. A card held still counts on the day it came from, so that day hides once the
+  // card is let go and not during the drag.
+  const showing = daysShowing(trip.days, activities, { hideEmpty, today })
   // The column of the activity in the address as the trip page loaded, after a click on the Trips dashboard or a
   // reload (Travel polish 4, part 11; Tyler, 22 Dec 2026: "Day 12" over today), of one clicked open since, on
   // another tab, or the day of Open day plan (`landing.ts`). It is read once as the Board opens, so a card
@@ -160,17 +171,23 @@ export function DayBoard({
   // A drag starts after 8px, so a click still opens the card. With no signal each card and day is set not to drag.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
   const dndId = React.useId()
-  const allKeys = [...columns.keys()].filter((key) => !(ideasHidden && key === "ideas"))
+  const allKeys = [...(ideasHidden ? [] : [null]), ...showing].map(columnKey)
   // On a phone, one day at a time (task part 46): the open activity's, today's on a trip that's on, otherwise Day 1.
   const [phoneKey, setPhoneKey] = React.useState(() => opensOn ?? "day-1")
-  const shownPhoneKey = allKeys.includes(phoneKey) ? phoneKey : "day-1"
+  // A day no longer there gives way to the next one that is, or to the last. None at all when every day is hidden.
+  const shownPhoneKey =
+    allKeys.find((key) => key === phoneKey) ??
+    allKeys.find((key) => (dayOfColumn(key) ?? 0) >= (dayOfColumn(phoneKey) ?? 1)) ??
+    allKeys.at(-1)
   // Seven days at a time, and as many as it takes to reach the day the board opens on or is sent to.
-  const [asked, setAsked] = React.useState(() => listedWith(layout.jump?.key ?? "day-1"))
-  const listed = Math.max(asked, listedWith(`day-${today ?? 1}`), listedWith(opensOn ?? "day-1"))
-  const listedKeys = allKeys.filter((key) => (dayOfColumn(key) ?? 0) <= listed)
-  const keys = phone ? [shownPhoneKey] : listedKeys
+  const [asked, setAsked] = React.useState(DAYS_AT_A_TIME)
+  const listed = Math.max(asked, ...[columnKey(today ?? 1), opensOn, layout.jump?.key].map((key) => (key ? listedWith(showing, key) : 0)))
+  const listedDays = new Set(showing.slice(0, listed))
+  const listedKeys = allKeys.filter((key) => key === "ideas" || listedDays.has(dayOfColumn(key)!))
+  const keys = phone ? (shownPhoneKey ? [shownPhoneKey] : []) : listedKeys
+  const phoneAt = shownPhoneKey ? allKeys.indexOf(shownPhoneKey) : -1
   const step = (by: -1 | 1) => {
-    const at = allKeys.indexOf(shownPhoneKey)
+    const at = phoneAt
     const next = allKeys[Math.min(allKeys.length - 1, Math.max(0, at + by))]
     if (next) setPhoneKey(next)
   }
@@ -180,7 +197,8 @@ export function DayBoard({
   if (layout.jump !== seenJump) {
     setSeenJump(layout.jump)
     if (layout.jump && phone) setPhoneKey(layout.jump.key)
-    if (layout.jump) setAsked(Math.max(asked, listedWith(layout.jump.key)))
+    // What the last jump listed stays listed, so the board doesn't shrink under a scroll back.
+    setAsked(listed)
   }
 
   // The board opens on the open activity's column, or during the trip on today's (task part 6).
@@ -191,11 +209,15 @@ export function DayBoard({
     if (opensOn) scrollBoardTo(panArea.current, opensOn)
   }, [opensOn, trip.id])
 
+  // A jump goes once its column is there: a day hidden for being empty comes back a moment after the card that fills it.
+  const jumpShows = layout.jump !== null && listedKeys.includes(layout.jump.key)
+  const jumped = React.useRef<number | null>(null)
   React.useEffect(() => {
-    if (!layout.jump || phone) return
+    if (!layout.jump || !jumpShows || phone || jumped.current === layout.jump.at) return
+    jumped.current = layout.jump.at
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     scrollBoardTo(panArea.current, layout.jump.key, still ? "auto" : "smooth", layout.jump.onlyIfCut)
-  }, [layout.jump, phone])
+  }, [jumpShows, layout.jump, phone])
 
   // A double-click on empty board space goes to the board's start, Ideas or Day 1 (Tyler, 19 Dec 2026:
   // "Double clicking on empty area in middle panel jumps the panel to the start of the board").
@@ -258,6 +280,52 @@ export function DayBoard({
     })
   }
 
+  /** Moves a whole day, from a drag of its heading or its ⋮: the cards go at once, and come back if the save is refused. */
+  function moveDay(from: number, to: number) {
+    return new Promise<boolean>((resolve) =>
+      hold(
+        {
+          cards: new Map(all.flatMap(({ id, day }) => (day === null ? [] : [[id, { day: dayAfterMove(day, from, to) }]]))),
+          dayInfo: dayInfoAfterMove(dayInfo, from, to),
+        },
+        async () =>
+          resolve(
+            await run(async () => {
+              await moveTripDay(trip.id, from, to)
+              await refresh()
+            })
+          )
+      )
+    )
+  }
+
+  /** Swap with (Travel features 8, part 7), drawn at once by the rule the server saves with. */
+  function swapDay(from: number, to: number) {
+    const cards = placeSwap(
+      all.map((card) => ({ ...card, builtin: typeOf(card, typesById)?.builtin ?? null })),
+      from,
+      to
+    )
+    hold({ cards, dayInfo: dayInfoAfterSwap(dayInfo, from, to) }, () =>
+      run(async () => {
+        await swapTripDays(trip.id, from, to)
+        await refresh()
+      })
+    )
+  }
+
+  // Which days are in one place, for a day the forecast doesn't reach yet.
+  const { areaOfDay } = React.useMemo(() => areasOf(spotsByDay(trip.days, all), null), [all, trip.days])
+  /**
+   * The chance of rain on `other`, for a day thinking of swapping with it. Null
+   * when that day is spent somewhere else, since its forecast is for there.
+   */
+  function rainFor(day: number, other: number) {
+    const here = forecast.find((each) => each.day === day) ?? forecast.find((each) => areaOfDay[each.day - 1] === areaOfDay[day - 1])
+    const there = forecast.find((each) => each.day === other)
+    return here && there && here.area === there.area ? there.rain : null
+  }
+
   function handleDragEnd({ active, over }: DragEndEvent) {
     near.setDragging(false)
     if (isColumnDrag(active.id)) {
@@ -265,17 +333,7 @@ export function DayBoard({
       const from = dayOfColumn(String(active.id).slice(COLUMN_DRAG.length))
       const to = dayOfColumn(String(over.id).slice(COLUMN_DRAG.length))
       if (from === null || to === null || from === to) return
-      hold(
-        {
-          cards: new Map(all.flatMap(({ id, day }) => (day === null ? [] : [[id, { day: dayAfterMove(day, from, to) }]]))),
-          dayInfo: dayInfoAfterMove(dayInfo, from, to),
-        },
-        () =>
-          run(async () => {
-            await moveTripDay(trip.id, from, to)
-            await refresh()
-          })
-      )
+      void moveDay(from, to)
       return
     }
     const state = heldRef.current
@@ -309,11 +367,11 @@ export function DayBoard({
         setHeld(null)
       }}
     >
-      {phone ? (
+      {phone && shownPhoneKey ? (
         <PhoneDayPager
           label={shownPhoneKey === "ideas" ? "Ideas" : dayLabel(dayOfColumn(shownPhoneKey)!, trip.startDate, today)}
-          first={allKeys.indexOf(shownPhoneKey) === 0}
-          last={allKeys.indexOf(shownPhoneKey) === allKeys.length - 1}
+          first={phoneAt === 0}
+          last={phoneAt === allKeys.length - 1}
           onStep={step}
         />
       ) : null}
@@ -381,6 +439,14 @@ export function DayBoard({
                     fullWidth={phone}
                     count={total}
                     onFold={() => toggleFold(key)}
+                    onMoveDay={(to) => {
+                      if (day === null) return
+                      // The Board, or a phone's one day, goes with the day to its new place, and back if it's refused.
+                      layout.jumpTo(to)
+                      void moveDay(day, to).then((ok) => (ok ? undefined : layout.jumpTo(day)))
+                    }}
+                    onSwapDay={(to) => (day === null ? undefined : swapDay(day, to))}
+                    rainOn={(other) => (day === null ? null : rainFor(day, other))}
                     onCopyDay={(to) => {
                       if (day === null) return
                       // The Board moves to the day copied to, so the copies are in view (Travel polish 6, part 4).
@@ -499,8 +565,13 @@ export function DayBoard({
                   column
                 )
               })}
-              {/* After the last day, a "+" that adds one more (Tyler, 3 Nov 2026: "Add an + icon here to add a day"). */}
-              {phone ? null : listed < trip.days ? <MoreDays key={listed} listed={listed} setAsked={setAsked} /> : readOnly ? null : <AddDayButton />}
+              {/* After the last day, a "+" that adds one more (Tyler, 3 Nov 2026: "Add an + icon here to add a day").
+                  Not while empty days are hidden, since the new day would be one of them. */}
+              {phone ? null : listed < showing.length ? (
+                <MoreDays key={listed} listed={listed} setAsked={setAsked} />
+              ) : readOnly || hideEmpty ? null : (
+                <AddDayButton />
+              )}
             </div>
           </SortableContext>
         </div>

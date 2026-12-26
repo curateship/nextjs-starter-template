@@ -15,18 +15,24 @@ function spotOf(card: DayCard): Spot | null {
 }
 
 /**
- * Where you are on each of a trip's days, for its weather (Travel features 6,
- * part 12): the stay you sleep in that night, or else the day's first card
- * with a place on the map. Null is a day with neither, which uses the trip's
- * destination. A stay with no place on the map is passed over.
+ * The card that says where you are on each of a trip's days, for its weather
+ * (Travel features 6, part 12) and its holidays (Travel features 8, part 5):
+ * the stay you sleep in that night, or else the day's first card with a place
+ * on the map. Null is a day with neither, which uses the trip's destination.
+ * A stay with no place on the map is passed over.
  */
-export function spotsByDay(days: number, cards: readonly DayCard[]): (Spot | null)[] {
+export function placeCardsByDay<T extends DayCard>(days: number, cards: readonly T[]): (T | null)[] {
   const placed = cards.filter((card) => card.day !== null && spotOf(card))
   const stays = sortColumn(placed.filter((card) => card.nights))
-  return Array.from({ length: days }, (_, index) => {
-    const card = staysForDay(stays, index + 1).end ?? sortColumn(placed.filter((each) => each.day === index + 1))[0]
-    return card ? spotOf(card) : null
-  })
+  return Array.from(
+    { length: days },
+    (_, index) => staysForDay(stays, index + 1).end ?? sortColumn(placed.filter((each) => each.day === index + 1))[0] ?? null
+  )
+}
+
+/** Where that card is, on each day. */
+export function spotsByDay(days: number, cards: readonly DayCard[]): (Spot | null)[] {
+  return placeCardsByDay(days, cards).map((card) => card && spotOf(card))
 }
 
 /** Days this close to each other, in kilometres, share one forecast. */

@@ -78,6 +78,8 @@ function contentOf(timeline: ProjectTimeline) {
     progressBar: timeline.progressBar,
     subtitles: timeline.subtitles,
     frameRate: timeline.frameRate,
+    adBreakMinutes: timeline.adBreakMinutes,
+    endScreenBackdrop: timeline.endScreenBackdrop,
     tracks: timeline.tracks.map((track) => ({
       ...track,
       clips: track.clips.map(({ url: _url, ...clip }) => clip),

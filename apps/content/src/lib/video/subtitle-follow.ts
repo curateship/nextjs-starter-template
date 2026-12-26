@@ -83,6 +83,7 @@ export function subtitlesFollowEdit(
   for (const track of before) for (const clip of track.clips) old.add(clip.id)
   // Street sound over music plays another part of the same file, so it is never where a line went (cover-music.md).
   const added = [...now.values()].filter((clip) => !old.has(clip.id) && !clip.cover)
+  const grown = grownHomes(before, now)
 
   let changed = false
   const out: Subtitle[] = []
@@ -97,7 +98,7 @@ export function subtitlesFollowEdit(
       ? moved
         ? [mapThrough(owner, moved, line)]
         : []
-      : piecesAfter(before, now, owner, moved, added, line)
+      : piecesAfter(before, now, owner, moved, [...grown, ...added.map(wholeHome)], line)
     if (!pieces.length) {
       // A clip swapped for another in its place (a moving shot, a line read
       // again) keeps the words over it; a deleted one takes them with it.
@@ -137,25 +138,54 @@ function mapThrough(owner: Clip, moved: Clip, line: Subtitle): Piece {
   }
 }
 
+/** A clip a line can have gone to, and the stretch of its file that is new there. */
+type Home = { clip: Clip; fromMs: number; toMs: number }
+
+function wholeHome(clip: Clip): Home {
+  return { clip, fromMs: clip.trimStartMs, toMs: sourceEndMs(clip) }
+}
+
+/**
+ * The clips that play more of their file than before, each with the part it
+ * gained. Taking off an ad that stops the video joins the two pieces it cut:
+ * the first grows over the second, and the second is gone.
+ */
+function grownHomes(before: Track[], now: Map<string, Clip>): Home[] {
+  return before.flatMap((track) =>
+    track.clips.flatMap((was): Home[] => {
+      const clip = now.get(was.id)
+      if (!clip || clip === was || clip.cover) return []
+      const [wasFrom, wasTo, from, to] = [was.trimStartMs, sourceEndMs(was), clip.trimStartMs, sourceEndMs(clip)]
+      return [
+        ...(from < wasFrom ? [{ clip, fromMs: from, toMs: Math.min(to, wasFrom) }] : []),
+        ...(to > wasTo ? [{ clip, fromMs: Math.max(from, wasTo), toMs: to }] : []),
+      ]
+    })
+  )
+}
+
 /**
  * Where the line's stretch of file plays after the edit: in its own clip if
- * that is still there, then in clips new to the timeline that play the same
- * file, which is where the second half of a cut goes. What no clip plays any
- * more has been trimmed or cut away. A line that ran on over the next clip
- * still does while that clip follows on.
+ * that is still there, then in clips of the same file that took that part
+ * over, one that grew or one new to the timeline, which is where the second
+ * half of a cut goes. What no clip plays any more has been trimmed or cut
+ * away. A line that ran on over the next clip still does while that clip
+ * follows on.
  */
-function piecesAfter(before: Track[], now: Map<string, Clip>, owner: Clip, moved: Clip | undefined, added: Clip[], line: Subtitle): Piece[] {
+function piecesAfter(before: Track[], now: Map<string, Clip>, owner: Clip, moved: Clip | undefined, others: Home[], line: Subtitle): Piece[] {
   const key = sourceKey(owner)
-  const homes = [...(moved ? [moved] : []), ...(key ? added.filter((clip) => sourceKey(clip) === key) : [])]
+  const homes = [
+    ...(moved ? [wholeHome(moved)] : []),
+    ...(key ? others.filter(({ clip }) => clip.id !== owner.id && sourceKey(clip) === key) : []),
+  ]
   let left: [number, number][] = [
     [sourceMsAt(owner, line.startMs - owner.startMs), sourceMsAt(owner, line.endMs - owner.startMs)],
   ]
   const pieces: Piece[] = []
-  for (const home of homes) {
-    const h0 = home.trimStartMs
+  for (const { clip: home, fromMs: h0, toMs } of homes) {
     // Past its clip's end a line was over the next clip, never over the rest of this file, so another copy of the
     // file is no home for that part. Its own clip is, once it is trimmed longer.
-    const h1 = home === moved ? sourceEndMs(home) : Math.min(sourceEndMs(home), sourceEndMs(owner))
+    const h1 = home === moved ? toMs : Math.min(toMs, sourceEndMs(owner))
     const still: [number, number][] = []
     for (const [a, b] of left) {
       const from = Math.max(a, h0)

@@ -100,6 +100,8 @@ async function mount(node: React.ReactNode) {
   root = createRoot(host)
   await act(async () => root?.render(<TooltipProvider>{node}</TooltipProvider>))
 }
+/** A card's picture, which plays its video. */
+const picture = (title: string) => [...document.querySelectorAll("main button")].find((each) => each.textContent?.startsWith(`Watch ${title} in a popup`)) as HTMLElement
 const named = (name: string) => document.querySelector(`[aria-label="${name}"]`) as HTMLElement
 const row = (words: string) => [...document.querySelectorAll("[data-slot=popover-content] button")].find((each) => each.textContent?.trim().startsWith(words)) as HTMLElement
 const click = (element: HTMLElement) => act(async () => element.click())
@@ -140,13 +142,37 @@ describe("a project's New videos tab (Misc 10)", () => {
     expect(chips[0].closest(layout === "grid" ? "button" : "tr")?.textContent).toContain("Rain walk")
   })
 
-  it("plays a video in a popup from the icon on its picture, without picking it", async () => {
+  it("plays a video in a popup from a click on its picture, without picking it, and has no play icon there", async () => {
     await mount(<Page open="a1" />)
     expect(document.querySelector("[role=dialog]")).toBeNull()
-    await click(named("Watch Night walk in a popup"))
+    expect(document.querySelector("main .lucide-play")).toBeNull()
+    picture("Night walk").focus()
+    await click(picture("Night walk"))
     const popup = document.querySelector("[role=dialog]")
     expect(popup?.textContent).toContain("Night walk")
     expect(popup?.querySelector("iframe")?.getAttribute("src")).toBe("https://www.youtube-nocookie.com/embed/b1?autoplay=1")
+    expect(go.setOpen).not.toHaveBeenCalled()
+    // Escape closes it, and the keyboard is back on the picture.
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
+    await act(async () => new Promise((done) => setTimeout(done, 20)))
+    expect(document.querySelector("[role=dialog]")).toBeNull()
+    expect(document.activeElement).toBe(picture("Night walk"))
+  })
+
+  it("opens a video on the right from a click below its picture, and plays nothing", async () => {
+    await mount(<Page open="a1" />)
+    const below = picture("Night walk").nextElementSibling as HTMLElement
+    expect(below.textContent).toMatch(/^Night walk.*Beta.*views/)
+    await click(below)
+    expect(go.setOpen).toHaveBeenCalledWith("b1")
+    expect(document.querySelector("[role=dialog]")).toBeNull()
+  })
+
+  it("still plays a video from the icon at the end of its row, in the list", async () => {
+    localStorage.setItem("content-new-videos-layout", "list")
+    await mount(<Page open="a1" />)
+    await click(named("Watch Night walk in a popup"))
+    expect(document.querySelector("[role=dialog] iframe")?.getAttribute("src")).toContain("/embed/b1")
     expect(go.setOpen).not.toHaveBeenCalled()
   })
 

@@ -371,6 +371,8 @@ describe("the Year tab (part 9)", () => {
     id: "t1",
     name: "Tokyo",
     destination: "Tokyo",
+    country: null,
+    countries: [],
     days: 5,
     startDate: "2099-03-01",
     currency: "JPY",
@@ -441,11 +443,11 @@ describe("editing a saved place (part 11)", () => {
   }
 
   it("saves a new name after a pause, and refuses an empty one", async () => {
-    const changed: SavedPlace[] = []
+    const changed: [string, Partial<SavedPlace>][] = []
     act(() =>
       root.render(
         <TooltipProvider>
-          <SavedPlaceEditor place={place} types={types} onChange={(next) => changed.push(next)} onBack={() => {}} />
+          <SavedPlaceEditor place={place} types={types} onChange={(id, change) => changed.push([id, change])} onBack={() => {}} />
         </TooltipProvider>
       )
     )
@@ -453,7 +455,7 @@ describe("editing a saved place (part 11)", () => {
     typeInto(name, "Okutan, Nanzen-ji")
     await settle(800)
     expect(editSavedPlace).toHaveBeenCalledWith({ savedPlaceId: "s1", title: "Okutan, Nanzen-ji" })
-    expect(changed.at(-1)?.title).toBe("Okutan, Nanzen-ji")
+    expect(changed).toEqual([["s1", { title: "Okutan, Nanzen-ji" }]])
     typeInto(name, "  ")
     act(() => name.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
     expect(name.getAttribute("aria-invalid")).toBe("true")

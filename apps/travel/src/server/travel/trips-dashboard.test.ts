@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite"
+import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { DEFAULT_TRIPS_WIDGETS } from "@/lib/travel/trips-widgets"
@@ -6,6 +7,7 @@ import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
+import { travelTrips } from "@/server/travel/schema"
 import {
   addSavedPlaceToTrip,
   changeSavedPlaces,
@@ -25,7 +27,8 @@ import {
   saveTripsWidgets,
   setTripsPageLock,
 } from "@/server/travel/trips-dashboard"
-import { createActivity, createTrip, loadTripPage, loadTripsPage, updateActivity } from "@/server/travel/trips"
+import { binActivities, createActivity, createTrip, loadTripPage, loadTripsPage, updateActivity } from "@/server/travel/trips"
+import { builtinTypeId } from "@/server/travel/types"
 
 let client: PGlite
 let database: CustomShellDb
@@ -153,5 +156,43 @@ describe("Overview's figures and the places from trips", () => {
 
     // The Trips table's Rating column: the average of the stars given.
     expect((await loadTripsPage(anna.id, database)).trips[0].rating).toBe(5)
+  })
+})
+
+describe("a trip's countries (Travel features 8, part 2)", () => {
+  async function card(title: string, address: string, patch: { day?: number | null; flight?: boolean } = {}) {
+    const typeId = patch.flight ? await builtinTypeId(anna.id, "flight", database) : null
+    const { id } = await createActivity(anna.id, { tripId, day: patch.day === undefined ? 1 : patch.day, title, typeId }, database)
+    await updateActivity(anna.id, { activityId: id, place: { name: title, address, lat: null, lng: null, placeId: null }, done: true }, database)
+    return id
+  }
+  const countries = async () => (await loadTripsPage(anna.id, database)).trips.find((trip) => trip.id === tripId)!.countries
+
+  it("are its destination's, then those of the places on its days, without Ideas, the bin or flights", async () => {
+    expect(await countries()).toEqual([])
+    await card("Tate Modern", "Bankside, London SE1 9TG, UK")
+    await card("Louvre", "75001 Paris, France", { day: 2 })
+    await card("Orsay", "75007 Paris, フランス", { day: 2 })
+    await card("Someday", "Rome, Italy", { day: null })
+    await card("Change of planes", "60547 Frankfurt, Germany", { flight: true })
+    await card("Typed", "Shore Road, Narnia")
+    await binActivities(anna.id, [await card("Left out", "Madrid, Spain")], database)
+    expect((await countries()).sort()).toEqual(["FR", "GB"])
+
+    await database.update(travelTrips).set({ destination: "Kyoto", destinationCountry: "JP", destinationCountryFor: "Kyoto" }).where(eq(travelTrips.id, tripId))
+    expect((await countries())[0]).toBe("JP")
+    expect(await countries()).toHaveLength(3)
+    // Another person's trips hold none of it.
+    const { id: theirs } = await createTrip(ben.id, { name: "Theirs", days: 3, currency: "JPY", startDate: null }, database)
+    expect((await loadTripsPage(ben.id, database)).trips.map((trip) => [trip.id, trip.countries])).toEqual([[theirs, []]])
+  })
+
+  it("marks which places are flights, for the countries been to", async () => {
+    await card("Ramen", "Tokyo, Japan")
+    await card("Change of planes", "60547 Frankfurt, Germany", { flight: true })
+    expect((await listTripPlaces(anna.id, database)).map((each) => [each.title, each.flight])).toEqual([
+      ["Ramen", false],
+      ["Change of planes", true],
+    ])
   })
 })

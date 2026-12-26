@@ -166,7 +166,8 @@ The lines, in order:
   is loaded once per trip page and shared by both panels (`useTripWeather`,
   `src/components/travel/day-weather.tsx`; the words are `weatherRow` in
   `src/lib/travel/weather.ts`).
-- **Holiday,** when the day is a public holiday there, read only.
+- **Holiday,** when the day is a public holiday in the country you are in that
+  day, read only ([Outside services](outside-services.md)).
 - **Place:** the place's name, underlined. It opens a Google Maps link first (see below), then a search for the
   address. With Google on, picking a suggestion
   saves the place and fills its opening hours, website and phone. A spinner turns
@@ -443,6 +444,10 @@ Tyler, 4 Nov 2026: "Only fill if empty".
 - **New place and Paste a booking do the same** for a place picked in them, once
   the saved place or the activity is made ([The Trips
   dashboard](trips-dashboard.md), [Paste a booking](booking-emails.md)).
+- **A saved place does the same** when its place is changed while editing it
+  (Tyler, 26 Dec 2026: "fix both").
+- **A second place picked** before the first one's photo has come: the first
+  photo is dropped, on an activity and on a saved place.
 - **Only when empty:** a card that already has a picture, uploaded or from
   Unsplash, keeps it. A picture set while the photo downloads wins too.
 - **Drafted plans:** each place Google finds for Draft a plan or Fill this day
@@ -451,7 +456,7 @@ Tyler, 4 Nov 2026: "Only fill if empty".
   server can't be made to fetch anything else, and only Google's photo host
   is ever downloaded from. At most 120 a person per 10 minutes.
 - **Without a Google key,** nothing changes.
-- **The code:** `fillPickedPlacePhoto` in `src/server/travel/place-photo.ts`,
+- **The code:** `fillPickedPlacePhoto` and `fillSavedPlacePhoto` in `src/server/travel/place-photo.ts`,
   which also holds the photo code Maps links use.
 
 ## A place already on the trip
@@ -572,7 +577,8 @@ it; on the Trips dashboard it opens in the right panel.
   the old name, and an emptied one goes back to the saved name.
 - **Its place** is the search New place has. A place picked from Google brings
   its website and phone, and replaces the old place whole, stars and price
-  included. A place typed by hand gets no pin. Emptying the box clears the
+  included. Its Google photo becomes the picture only when there is none. A
+  place typed by hand gets no pin. Emptying the box clears the
   address and the pin, so it moves under "Not on the map" on the Places map.
 - **A place already in Saved places is refused,** by the check that keeps one
   from being added twice: "Fuunji is already in Saved places." The box goes back

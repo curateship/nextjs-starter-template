@@ -189,6 +189,8 @@ export async function giveSampleTrip(userId: string, database: CustomShellDb = d
       ownerUserId: userId,
       name: "Tokyo, 5 days",
       destination: "Tokyo, Japan",
+      destinationCountry: "JP",
+      destinationCountryFor: "Tokyo, Japan",
       days: 5,
       startDate: addDays(todayIn(null), 30),
       currency: "JPY",

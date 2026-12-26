@@ -149,6 +149,9 @@ Tyler, 5 Dec 2026: "They go with the clip" (Part 5).
   leaves every line as it is, one running past the end of the footage too.
 - **A cut through a line** splits it in two, the words shared out by how long
   each half shows.
+- **An ad that stops the video** can be taken off, dragged somewhere else or
+  traded with another, and every line stays with its words. Until 26 Dec 2026
+  taking one off deleted the lines after it, up to the next cut or the next ad.
 - **A deleted clip** takes its lines with it. A clip replaced in the same place
   keeps them.
 - **Undo** takes back the clip and its lines in one step.

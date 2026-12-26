@@ -6,7 +6,7 @@ import { TRAVEL_ERRORS } from "@/lib/travel/errors"
 import type { CustomShellDb } from "@/server/db"
 import type { CustomShellUser } from "@/server/schema"
 import { createTestDatabase, insertUser } from "@/server/test-support"
-import { addDay, copyDay, duplicateActivity, moveActivities, moveDay, removeDay, setTripEnd } from "@/server/travel/days"
+import { addDay, copyDay, duplicateActivity, moveActivities, moveDay, removeDay, setTripEnd, swapDays } from "@/server/travel/days"
 import { createTripNote, deleteTripNote, duplicateTripNote, saveTripNote } from "@/server/travel/trip-notes"
 import { giveSampleTrip } from "@/server/travel/sample"
 import { addSavedPlaceToTrip, saveActivityAsPlace } from "@/server/travel/saved-places"
@@ -284,6 +284,44 @@ describe("days (parts 7, 10 and 11)", () => {
     await moveDay(anna.id, { tripId, from: 1, to: 3 }, database)
     expect(await titlesOn(tripId, 1)).toEqual(["Two"])
     expect(await titlesOn(tripId, 3)).toEqual(["One"])
+  })
+
+  it("swaps two days, hotels and flights staying, with the bin's cards and no other day touched (Travel features 8, part 7)", async () => {
+    const tripId = await trip(5)
+    const types = await listTypes(anna.id, database)
+    const typed = async (id: string, builtin: string) =>
+      updateActivity(anna.id, { activityId: id, typeId: types.find((type) => type.builtin === builtin)!.id }, database)
+    await typed(await add(tripId, 2, "Hotel"), "hotel")
+    await add(tripId, 2, "Museum")
+    const lunch = await add(tripId, 2, "Lunch")
+    await updateActivity(anna.id, { activityId: lunch, startTime: "13:00" }, database)
+    const cabin = await add(tripId, 5, "Cabin")
+    await updateActivity(anna.id, { activityId: cabin, nights: 1 }, database)
+    await add(tripId, 5, "Park")
+    await add(tripId, 3, "Three")
+    await add(tripId, 4, "Four")
+    const binned = await add(tripId, 2, "Binned")
+    await binActivities(anna.id, [binned], database)
+    await setDayInfo(anna.id, { tripId, day: 2, note: "Old town" }, database)
+    const before = (await loadTripPage(anna.id, tripId, database)).activities.filter((each) => each.day === 3 || each.day === 4)
+
+    await swapDays(anna.id, { tripId, from: 2, to: 5 }, database)
+    const titles = async (day: number) => (await titlesOn(tripId, day)).join(" ")
+    // Lunch has a time and comes first, so Hotel was second on its day and still is.
+    expect(await titles(2)).toBe("Park Hotel")
+    expect((await titles(5)).split(" ").sort()).toEqual(["Cabin", "Lunch", "Museum"])
+    const page = await loadTripPage(anna.id, tripId, database)
+    expect(page.activities.find((each) => each.id === lunch)!.startTime).toBe("13:00")
+    expect(page.trip.dayInfo.map((day) => day.note)).toEqual(["", "", "", "", "Old town"])
+    expect(page.activities.filter((each) => each.day === 3 || each.day === 4)).toEqual(before)
+    await restoreFromBin(anna.id, binned, database)
+    expect(await titles(5)).toContain("Binned")
+
+    await swapDays(anna.id, { tripId, from: 2, to: 5 }, database)
+    expect((await titles(2)).split(" ").sort()).toEqual(["Binned", "Hotel", "Lunch", "Museum"])
+    expect((await titles(5)).split(" ").sort()).toEqual(["Cabin", "Park"])
+    await expect(swapDays(anna.id, { tripId, from: 2, to: 6 }, database)).rejects.toThrow(TRAVEL_ERRORS.dayOutOfRange)
+    await expect(swapDays(ben.id, { tripId, from: 2, to: 5 }, database)).rejects.toThrow(TRAVEL_ERRORS.tripNotFound)
   })
 
   it("copies a day's cards onto another, without Done or the rating", async () => {

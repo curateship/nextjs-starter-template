@@ -23,12 +23,15 @@ export function SavingDocument({
   onSave,
   placeholder = "Write something",
   focus = false,
+  className,
 }: {
   /** The saved document as JSON text, or "". Read once, when it first shows. */
   value: string
   onSave: (json: string) => Promise<unknown>
   placeholder?: string
   focus?: boolean
+  /** Changes to the writing area's height and spacing. */
+  className?: string
 }) {
   const [start] = React.useState(() => {
     const notes = readNotes(value)
@@ -97,7 +100,8 @@ export function SavingDocument({
         // A plain writing area, no box: the panel around it is the page.
         "[&>div:first-of-type]:rounded-none [&>div:first-of-type]:border-0 [&>div:first-of-type]:bg-transparent",
         "[&_.page-rte_.tiptap]:!min-h-[calc(3.3em+1.25rem)] [&_.page-rte_.tiptap]:!px-1 [&_.page-rte_.tiptap]:!pt-1 [&_.page-rte_.tiptap]:!pb-4",
-        "[&_.page-rte_.tiptap]:!text-[0.9375rem] [&_.page-rte_.tiptap]:!leading-[1.65]"
+        "[&_.page-rte_.tiptap]:!text-[0.9375rem] [&_.page-rte_.tiptap]:!leading-[1.65]",
+        className
       )}
       onBlur={(event) => {
         const next = event.relatedTarget

@@ -14,6 +14,14 @@ import { videoProjects } from "@/server/video/schema"
  * length can't be read, is left out rather than failing the export.
  */
 export async function introOutroParts(
+  ...args: Parameters<typeof introOutroFiles>
+): Promise<{ intro: IntroOutroPart | null; outro: IntroOutroPart | null }> {
+  const { intro, outro } = await introOutroFiles(...args)
+  return { intro: intro?.durationMs ? intro : null, outro: outro?.durationMs ? outro : null }
+}
+
+/** The same two files, with a length of 0 for one that is there and can't be read. */
+export async function introOutroFiles(
   userId: string,
   projectId: string,
   database: CustomShellDb = db,
@@ -49,8 +57,7 @@ export async function introOutroParts(
     if (!media) return null
     const source = await openRenderSource(media, { draft: false })
     try {
-      const durationMs = await probeDurationMs(source.input)
-      return durationMs > 0 ? { mediaId: media.id, durationMs } : null
+      return { mediaId: media.id, durationMs: await probeDurationMs(source.input) }
     } finally {
       await source.release().catch(() => undefined)
     }

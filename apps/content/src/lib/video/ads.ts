@@ -26,7 +26,7 @@ import {
   type AspectRatio,
   type ProjectTimeline,
 } from "./timeline-schema"
-import { MIN_CLIP_MS } from "./timeline-utils"
+import { MIN_CLIP_MS, formatClock } from "./timeline-utils"
 
 /**
  * Ads on the timeline (`workspace/docs/ads.md`). Everything here is plain
@@ -69,6 +69,8 @@ export const AD_TOO_SHORT_MESSAGE =
   "This video is too short to keep the first minute and the last 30 seconds clear of ads."
 export const AD_NO_ROOM_MESSAGE =
   "The timeline has as many tracks or clips as it can hold, so the ad was not added."
+const AD_LOCKED_MESSAGE = "The ads are locked. Unlock them on the timeline first."
+const ADS_OVERLAP_MESSAGE = "Two of these ads play at the same time. Move one on the timeline first."
 export const AD_TOO_FEW_CURVES_MESSAGE =
   "This project needs at least 2 videos with viewer curves from YouTube. The ads went in equal parts instead."
 
@@ -316,7 +318,8 @@ export function videoEndMs(tracks: Track[]) {
   return end
 }
 
-function timelineEndMs(tracks: Track[]) {
+/** Where the last clip ends, ads included: how long the video plays. */
+export function timelineEndMs(tracks: Track[]) {
   let end = 0
   for (const track of tracks) {
     for (const clip of track.clips) end = Math.max(end, clip.startMs + clip.durationMs)
@@ -888,6 +891,54 @@ export function swapAds(
   return current
 }
 
+/**
+ * An ad dragged up or down the This video list: the places stay where they
+ * are, and the ads trade them, each keeping its id, its length and its mode.
+ * One Place ads laid stays its to look after only in a place it picked: traded
+ * with an ad put there by hand, both are yours, as an ad dragged by hand is.
+ * Refused while any ad plays over one the video stops for: closing that gap
+ * would move one of them off its place.
+ */
+export function reorderAds(
+  tracks: Track[],
+  clipId: string,
+  toIndex: number,
+  newId: NewId
+): Track[] | { refusal: string } {
+  const placed = adsOf(tracks)
+  const from = placed.findIndex(({ clip }) => clip.id === clipId)
+  if (from === -1 || from === toIndex || !placed[toIndex]) return tracks
+  if (placed.some(({ track }) => track.locked)) return { refusal: AD_LOCKED_MESSAGE }
+  const overlap = placed.some(({ clip }, index) =>
+    placed
+      .slice(0, index)
+      .some(({ clip: one }) => clip.startMs < one.startMs + one.durationMs && (clip.ad.mode === "pause" || one.ad.mode === "pause"))
+  )
+  if (overlap) return { refusal: ADS_OVERLAP_MESSAGE }
+  const order = placed.map(({ clip }) => clip)
+  order.splice(toIndex, 0, ...order.splice(from, 1))
+  // Every id is on the timeline until its own place is changed, so an ad is laid under a new one first.
+  const ids = new Map<string, string>()
+  let current = tracks
+  // The latest place first, so none moves before its turn.
+  for (let index = placed.length - 1; index >= 0; index -= 1) {
+    const place = placed[index].clip
+    const ad = order[index]
+    if (ad.id === place.id) continue
+    const { id, startMs: _from, ...rest } = ad
+    const template = { ...rest, ad: { ...ad.ad, auto: (ad.ad.auto && place.ad.auto) || undefined } } as AdTemplate
+    const laid = layAd(removeAd(current, place.id), template, place.startMs, newId)
+    if ("refusal" in laid) return laid
+    ids.set(laid.clipId, id)
+    current = laid.tracks
+  }
+  return current.map((track) =>
+    track.clips.some((clip) => ids.has(clip.id))
+      ? { ...track, clips: track.clips.map((clip) => ({ ...clip, id: ids.get(clip.id) ?? clip.id })) }
+      : track
+  )
+}
+
 /** The ads `which` picks, marked as paid for or not. Nothing moves. */
 export function markAdsPaid(
   tracks: Track[],
@@ -961,7 +1012,7 @@ export function voiceMediaId(tracks: Track[]): string | null {
 
 // ----------------------------------------------------------- reporting ---
 
-/** How much of the video is ads: "3 ads, 1 min 30 of a 12 min video". */
+/** How much of the video is ads: "3 ads, 1 min 30 of a 12 min video", and how many seconds in every 100 that is. */
 export function adLoad(tracks: Track[], limitPercent: number) {
   const ads = adsOf(tracks)
   const adMs = ads.reduce((total, { clip }) => total + clip.durationMs, 0)
@@ -970,7 +1021,9 @@ export function adLoad(tracks: Track[], limitPercent: number) {
     count: ads.length,
     adMs,
     videoMs,
-    tooMany: videoMs > 0 && (adMs / videoMs) * 100 > limitPercent,
+    // Rounded up, so a video past the limit by a little never reads as the limit itself.
+    percent: videoMs > 0 ? Math.min(100, Math.ceil((adMs * 100) / videoMs)) : 0,
+    tooMany: videoMs > 0 && (adMs * 100) / videoMs > limitPercent,
   }
 }
 
@@ -983,28 +1036,14 @@ export function formatAdLength(ms: number) {
   return rest ? `${minutes} min ${String(rest).padStart(2, "0")}` : `${minutes} min`
 }
 
-function clock(ms: number) {
-  const seconds = Math.floor(ms / 1000)
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  const rest = String(seconds % 60).padStart(2, "0")
-  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`
+/** The same on one short word, for a row in the Ads tool: "8s" under a minute, "1:30" from a minute up. */
+export function formatAdClock(ms: number) {
+  return ms < 59_500 ? `${Math.round(ms / 1000)}s` : formatClock(ms)
 }
 
 /** The ads that break the video, as against words over it: every ad that is not text. */
 function breakAds(tracks: Track[]) {
   return adsOf(tracks).filter(({ clip }) => clip.kind !== "text")
-}
-
-/**
- * Where each ad break starts, as YouTube Studio takes them: "3:02, 6:10,
- * 9:05". `tooShort` says the video is under the 8 minutes YouTube needs.
- */
-export function adBreakTimes(tracks: Track[]) {
-  return {
-    times: breakAds(tracks).map(({ clip }) => clock(clip.startMs)).join(", "),
-    tooShort: timelineEndMs(tracks) < YOUTUBE_AD_BREAK_MIN_MS,
-  }
 }
 
 /** Where the ad breaks start, for the marks on the progress bar. */

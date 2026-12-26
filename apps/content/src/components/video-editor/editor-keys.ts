@@ -33,6 +33,20 @@ export function cmdHeld(event: KeyboardEvent) {
   return event.metaKey && !event.ctrlKey && !event.altKey
 }
 
+/** Space plays and pauses, unless what it was pressed on used it: a row picked up by its six dots, or a dropdown it opened. */
+export function isPlayKey(event: KeyboardEvent) {
+  return event.code === "Space" && !event.defaultPrevented
+}
+
+/**
+ * For a row's six dots, as `onFocus`: a click or a mouse drag leaves no focus
+ * on them, so Space after it plays the video. Reached with Tab they keep it,
+ * and there Space picks the row up.
+ */
+export function letGoOfMouseFocus({ currentTarget }: { currentTarget: HTMLElement }) {
+  if (!currentTarget.matches(":focus-visible")) currentTarget.blur()
+}
+
 /** The frames a second the frame buttons, the arrows and the paused time count in. */
 export const FRAMES_PER_SECOND = 30
 

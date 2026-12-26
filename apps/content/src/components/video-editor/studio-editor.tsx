@@ -71,7 +71,7 @@ import type { DraftLinkedPanel } from "@/components/content-app/draft-details/dr
 import { StudioStage } from "@/components/video-editor/studio-stage"
 import { StudioTimeline } from "@/components/video-editor/studio-timeline"
 import { useClipClipboard } from "@/components/video-editor/use-clip-clipboard"
-import { cmdHeld, keyBelongsElsewhere, playheadKeyTarget } from "@/components/video-editor/editor-keys"
+import { cmdHeld, isPlayKey, keyBelongsElsewhere, playheadKeyTarget } from "@/components/video-editor/editor-keys"
 import { useRevealRequest } from "@/components/video-editor/media-reveal"
 import { useProjectSettings } from "@/components/video-editor/project-settings-context"
 import { OpenElsewhereDialog } from "@/components/video-editor/open-elsewhere-dialog"
@@ -87,7 +87,7 @@ import "@/components/video-editor/studio.css"
 import "@/components/video-editor/text-fonts.css"
 import { Hint } from "@/components/video-assets/hint"
 import { useClipFootage } from "@/components/video-editor/use-clip-footage"
-import { useOutroLength } from "@/components/video-editor/use-outro-length"
+import { useOutroLength } from "@/components/video-editor/use-intro-outro"
 import { END_SCREEN_ASPECT } from "@/lib/video/end-screen"
 import { footageFrameRate, videoFrameRate } from "@/lib/video/footage-frame-rate"
 import { footageIs4k } from "@/lib/video/footage-4k"
@@ -337,7 +337,7 @@ export function StudioEditor({
         })
         return
       }
-      if (event.code === "Space") {
+      if (isPlayKey(event)) {
         event.preventDefault()
         // A mark still open ends where the video pauses (review-list.md).
         if (clock.playing && store.getSnapshot().state.markStartMs !== null) {
@@ -693,7 +693,7 @@ function StageHeader({ onOpenReview }: { onOpenReview: () => void }) {
   const hasIntroOutro = !isShort && !!(project.intro_media_id || project.outro_media_id)
   const projectAspect = useEditorSelector((state) => state.aspect)
   // YouTube's end screen counts the outro put on at export (youtube/end-screen.md).
-  const outroMs = useOutroLength(videoId, project.outro_media_id, projectAspect === END_SCREEN_ASPECT)
+  const outroMs = useOutroLength(videoId, project, projectAspect === END_SCREEN_ASPECT)
   const projectMs = useEditorSelector((state) =>
     timelineDurationMs(state.tracks)
   )

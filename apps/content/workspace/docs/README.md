@@ -96,7 +96,7 @@ apps' docs, listed below under the app each came from. Where one of them says
   the shell, which ones the editor draws itself, why it never hides a shell
   one, and the one Sounds button with Music, Sounds and Voices as tabs.
 - [tools-panel.md](tools-panel.md) — the editor's Tools panel (AI tools until
-  6 Dec 2026): nine tools in three sections (Subtitles and words, Cut and
+  6 Dec 2026): ten tools in three sections (Subtitles and words, Cut and
   trim, For YouTube), each opening in the panel with an arrow back, the
   counts on the tiles, runs that carry on behind the list, and what a guest
   sees.
@@ -194,8 +194,9 @@ apps' docs, listed below under the app each came from. Where one of them says
   measured numbers, and the cleaned copy the preview waits for.
 - [ads.md](ads.md) — Tools → Ads: the ads shelf, placing ads in equal
   parts or where viewers stay, pause or over, text ads, the AI sponsor read,
-  volume and length, the ad rules on Settings, and ads on the progress bar,
-  the viewer curve, language copies and carousels.
+  volume and length, good moments for YouTube's own ad breaks, the ad rules on
+  Settings, and ads on the progress bar, the viewer curve, language copies and
+  carousels.
 - [sound-effects.md](sound-effects.md) — the Sounds panel: thirty starter
   sounds made by a script, where they are kept, your own uploaded sounds, and
   the shell fix that made sound uploads work.
@@ -203,8 +204,9 @@ apps' docs, listed below under the app each came from. Where one of them says
   edges snapping to them: how the worker finds the beats, how well it does,
   and what it has not been tried on.
 - [background-music.md](background-music.md) — the Music panel: where the
-  tracks come from, why a track arrives ducked and at a quarter volume, and
-  what happens when the music and the video are different lengths.
+  tracks come from, why a track arrives ducked and at a quarter volume, what
+  happens when the music and the video are different lengths, several songs one
+  after another, and swapping one song for another.
 - [ai-music.md](ai-music.md) — music made to fit by ElevenLabs Music: the
   mood box, the length and its 5 minute cap, where the track lands, and what
   it costs.
@@ -728,7 +730,8 @@ turn as the code. Write it the way `.agents/skills/unslop/SKILL.md` says.
   each language copy's sent as caption tracks after the upload, through
   YouTube Studio's Subtitles page, and the post saying which went up.
 - [YouTube's end screen](youtube/end-screen.md): the guide over a wide
-  video's last 20 seconds, the Export warning, and the measured spots.
+  video's last 20 seconds, the backdrop Tools → End screen puts there, the
+  Export warning, and the measured spots.
 - [How YouTube is run](youtube/how-youtube-is-run.md): the browser routines
   and their times, the phone steps, the self-test, and that nothing has run
   against the real YouTube yet.

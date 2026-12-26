@@ -49,8 +49,9 @@ second line when they don't fit.
   [Activities](activities.md)). The warnings stay on the cards: "Holiday, may
   be shut" and "Rain on Tue" with its Move button, below.
 - **Public holidays** (Tyler, 4 Nov 2026: "Heading + card warning", before
-  the heading line moved into the ⋮ menu). On a public holiday in the
-  destination's country, the day's Sight and Food cards read "Holiday, may be
+  the heading line moved into the ⋮ menu). On a public holiday in the country
+  you are in that day ([Outside services](outside-services.md)), the day's Sight
+  and Food cards read "Holiday, may be
   shut" in red, after any opening-hours warning, which comes first. Only
   holidays the whole country keeps count; compact cards leave the line off.
 - **Add a day:** the "+" after the last day's column adds one at the end of
@@ -177,8 +178,9 @@ second line when they don't fit.
 - **A day's menu** (the ⋮ in its heading) adds a day after it, marks every card
   on it done ("Mark the day done", or "Mark the day not done" when they all
   are, the cards a filter hides included), fills it with
-  AI, puts it in its best order, copies its cards onto another day (Copy day to
-  folds open into the other days), or removes it. Once a copied day is saved,
+  AI, puts it in its best order, moves it, swaps it with another day, copies its
+  cards onto another day, or removes it. Move day to, Swap with and Copy day to
+  each fold open into the trip's other days, one list at a time. Once a copied day is saved,
   the board goes to the day it was copied to, unfolding it first. A refused copy
   leaves the board where it was. Removing a day with cards asks
   whether to send them to Ideas or delete them to the bin, and with one card
@@ -196,7 +198,8 @@ second line when they don't fit.
   - Best order, with fewer than two: "Best order needs two activities on the
     day."
   - Copy day to, on an empty day: "Day 3 has no activities to copy." On a
-    one-day trip: "The trip has no other day to copy to."
+    one-day trip: "The trip has no other day to copy to." Move day to and Swap
+    with say the same of themselves.
   - Remove this day, on a one-day trip: "A trip needs at least one day."
 - **Fill this day** (Tyler, 4 Nov 2026: "Timed, in the gaps") asks AI for
   sights and meals in the day's free time, around what it already holds. The
@@ -233,7 +236,28 @@ second line when they don't fit.
     counts for both ways. One person can order 30 days in 10 minutes.
   - The code is `src/lib/travel/best-order.ts` and
     `src/server/travel/best-order.ts`.
-- **Drag a day's heading** to move the whole day to another place in the trip.
+- **Drag a day's heading,** or pick Move day to in its ⋮, to move the whole day
+  to another place in the trip. The days in between move along by one, and every
+  card on the day goes with it, hotels and flights too, with its description.
+  From the ⋮ the board goes with the day to its new place, and a phone, where
+  nothing can be dragged, switches to it. A refused move puts the days back.
+- **Swap with,** in a day's ⋮, trades two days and leaves every other day alone
+  (Travel features 8, part 7): a wet Day 5 for a dry Day 2, with Days 3 and 4
+  where they were.
+  - Their cards and descriptions trade, and cards keep their start times.
+  - **Hotels and flights stay on their day** (Tyler, 26 Dec 2026: "Hotels and
+    flights stay"). That is the two types Travel came with, whatever they are
+    called now, and any card with nights set. They keep their place in the day.
+  - A ticket booked for 2:00 PM on Day 2 moves with its museum. Move that card
+    back by hand.
+  - Each day in the list has its chance of rain, however small, when the
+    forecast reaches it: "Day 2 · Tue 19 Jan · 10% rain". A day spent somewhere
+    else, such as Kyoto when this day is in Tokyo, has none, since its forecast
+    is for Kyoto. It can still be picked.
+  - The board stays where it is. Cards in the bin trade too, so one put back
+    finds its own day.
+  - The rule is `placeSwap` in `src/lib/travel/trip-days.ts`, which the board
+    draws with and the server saves with.
 - **Fold a day** with the arrows in its heading, or a double-click on the
   heading, down to a thin strip with its name sideways. Fold every day folds them all, and pressing it again unfolds them. Folded days are remembered per trip in this browser.
 - **Jump to a day** with the calendar button beside the Ideas bulb, on the
@@ -365,6 +389,25 @@ second line when they don't fit.
   so the words are on each one. Deleting a trip for good deletes only its own
   views. The view showing is remembered per trip, so one opened on Tokyo
   doesn't open by itself on Paris.
+- **Empty days** in Filter hides the days with nothing on them, on the Board and
+  the List (Travel features 8, part 8). It starts on Show.
+  - On Hide, a line under the header says "12 empty days hidden", with a Show
+    button that brings them back. On a trip with nothing on any day it says
+    "Every day is empty, so none show."
+  - A day hides when no card shows on it, so with Food picked too, only days with
+    food are left. Today always shows. A day with only a description of its own
+    hides like any other (Tyler, 26 Dec 2026), and Show brings it back with the
+    description still there. Ideas is not a day and stays.
+  - Jump to a day lists only the days showing, and a phone's arrows step over the
+    hidden ones. The "+" after the last day is left out, since the day it adds
+    would be hidden.
+  - A day hides once its last card is dropped somewhere else, not while the card
+    is held. A new activity on a hidden day brings the day back, and the board
+    goes to it. A card can't be dragged to a hidden day, but Move to day still
+    lists every day.
+  - It is kept in the address and in saved views, as "Empty days hidden". The
+    other tabs show every day and don't count it in Filter's number.
+  - The rule is `daysShowing` in `src/lib/travel/trip-days.ts`.
 - **Type has "Other or no type"** for the cards the Budget block counts under
   Other (see [Notes and the "/" blocks](notes-and-blocks.md)).
 
@@ -550,7 +593,8 @@ in the ⋮ holds both.
 Under 640px wide the board shows one day at a time, with arrows either side of
 the day's name and a sideways swipe of 60px or more to move a day. The name
 carries its date, "Day 3 · Tue 19 Jan", and "· Today" on today. Opening a card switches to the Activity pill.
-Moving a card to another day is press and hold, then Move to day.
+Moving a card to another day is press and hold, then Move to day. Moving a whole
+day is Move day to in its ⋮.
 Press and hold opens the same menu a right-click does on a card, on every tab
 that has one, on a row of the List and on a trip note (`use-long-press.ts`), because an iPhone sends no
 right-click. A phone never folds days, so Fold every day doesn't show there.

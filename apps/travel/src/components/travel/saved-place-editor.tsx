@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { fillSavedPlace } from "@/lib/api/travel/maps-link"
 import { editSavedPlace, type SavedPlace } from "@/lib/api/travel/saved-places"
-import type { PlaceDetails } from "@/lib/api/travel/services"
+import { fillSavedPhoto, type PlaceDetails } from "@/lib/api/travel/services"
 import type { ActivityType } from "@/lib/api/travel/types"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { googleRatingLine } from "@/lib/travel/google-rating"
@@ -36,7 +36,8 @@ type Patch = Omit<Parameters<typeof editSavedPlace>[0], "savedPlaceId">
  * the list.
  *
  * A Google Maps link fills all of it but the notes, and the picture only when
- * there is none (Travel features 7, part 3). Been here counts the place as
+ * there is none (Travel features 7, part 3). A place picked from Google brings
+ * its photo on the same terms. Been here counts the place as
  * visited before Travel (part 4).
  */
 export function SavedPlaceEditor({
@@ -50,8 +51,11 @@ export function SavedPlaceEditor({
   types: readonly ActivityType[]
   /** The name is written in the panel's header, so there is no Name box here (Travel polish 7, part 22). */
   nameInHeader?: boolean
-  /** The place as saved, after each change the server took. */
-  onChange: (place: SavedPlace) => void
+  /**
+   * What the server just saved. Only what changed, because a photo can land after the place is closed, and the rest
+   * of what this holds is old by then.
+   */
+  onChange: (placeId: string, change: Partial<SavedPlace>) => void
   /** Back to the list, inside the Saved places window; left out on the Trips dashboard's right panel. */
   onBack?: () => void
 }) {
@@ -72,9 +76,8 @@ export function SavedPlaceEditor({
     async (patch: Patch) => {
       try {
         await editSavedPlace({ savedPlaceId: place.id, ...patch })
-        // Two fields saved close together both stay.
         latest.current = { ...latest.current, ...patch }
-        onChange(latest.current)
+        onChange(place.id, patch)
         return true
       } catch (error) {
         showErrorToast(getTravelErrorMessage(error))
@@ -122,11 +125,11 @@ export function SavedPlaceEditor({
     setInvalid(false)
     setPlaceRound((count) => count + 1)
     latest.current = filled.place
-    onChange(filled.place)
+    onChange(place.id, filled.place)
     return filled.missing
   }
 
-  async function pickPlace({ place: next, website, phone }: PlaceDetails) {
+  async function pickPlace({ place: next, website, phone, photoName }: PlaceDetails) {
     const was = place.place
     if (was && next.name === was.name && next.address === was.address && next.placeId === was.placeId) return
     const ok = await save({
@@ -135,7 +138,18 @@ export function SavedPlaceEditor({
       ...(website ? { website } : {}),
       ...(phone ? { phone } : {}),
     })
-    if (!ok) setPlaceRound((count) => count + 1)
+    if (!ok) {
+      setPlaceRound((count) => count + 1)
+      return
+    }
+    // It lands a moment after the place. One that won't come leaves the picture empty.
+    if (!photoName || latest.current.photoUrl) return
+    const filled = await fillSavedPhoto(place.id, photoName).catch(() => null)
+    // A picture added since is the newer one.
+    if (!filled?.photoUrl || latest.current.photoUrl) return
+    const picture = { photoUrl: filled.photoUrl, photoCredit: null }
+    latest.current = { ...latest.current, ...picture }
+    onChange(place.id, picture)
   }
 
   return (

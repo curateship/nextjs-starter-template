@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest"
 
-import { cmdHeld, FRAME_MS, keyBelongsElsewhere, playheadKeyTarget } from "./editor-keys"
+import { cmdHeld, FRAME_MS, isPlayKey, keyBelongsElsewhere, playheadKeyTarget } from "./editor-keys"
 
 const key = (init: KeyboardEventInit) => new KeyboardEvent("keydown", init)
 
@@ -28,6 +28,16 @@ describe("whose key it is", () => {
     const slider = document.getElementById("slider")
     expect(keyBelongsElsewhere(slider)).toBe(false)
     expect(keyBelongsElsewhere(slider, { arrows: true })).toBe(true)
+  })
+})
+
+describe("Space", () => {
+  it("plays, unless what it was pressed on used it", () => {
+    const space = key({ code: "Space", key: " ", cancelable: true })
+    expect(isPlayKey(space)).toBe(true)
+    space.preventDefault()
+    expect(isPlayKey(space)).toBe(false)
+    expect(isPlayKey(key({ code: "Enter", key: "Enter" }))).toBe(false)
   })
 })
 
