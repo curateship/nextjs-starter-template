@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  createBroadcastBlock,
   describeAudienceFilter,
   parseAudienceFilter,
+  placeBlockInRichText,
+  type BroadcastBlock,
 } from "@/lib/broadcasts/blocks"
 
 /**
@@ -66,5 +69,53 @@ describe("describeAudienceFilter", () => {
     expect(describeAudienceFilter({ kind: "tags", tags: ["vip", "beta"] })).toBe(
       "Tagged: vip, beta"
     )
+  })
+})
+
+/**
+ * A block picked from the list "/" opens in a Rich text block goes where the
+ * "/" was typed, so the words either side of it must not move or vanish.
+ */
+describe("placeBlockInRichText", () => {
+  const text = (html: string): BroadcastBlock => {
+    const block = createBroadcastBlock("richText") as Extract<BroadcastBlock, { kind: "richText" }>
+    return { ...block, content: { ...block.content, htmlContent: html, backgroundColor: "#fafafa", padding: 32 } }
+  }
+  const words = (block: BroadcastBlock) => (block.kind === "richText" ? block.content.htmlContent : null)
+
+  it("puts the block under the words when the \"/\" was on the last line", () => {
+    const source = text("<p>one</p>")
+    const footer = createBroadcastBlock("footer")
+    const next = placeBlockInRichText([source, footer], source.id, "button", { before: "<p>one</p>", after: "" })
+    expect(next.map((block) => block.kind)).toEqual(["richText", "button", "footer"])
+    expect(next[0].id).toBe(source.id)
+    expect(words(next[0])).toBe("<p>one</p>")
+  })
+
+  it("cuts the words in two round the block, and the second half keeps the first half's look", () => {
+    const source = text("<p>one</p><p>two</p>")
+    const next = placeBlockInRichText([source], source.id, "divider", { before: "<p>one</p>", after: "<p>two</p>" })
+    expect(next.map((block) => block.kind)).toEqual(["richText", "divider", "richText"])
+    expect(next.map(words)).toEqual(["<p>one</p>", null, "<p>two</p>"])
+    expect(next[2].id).not.toBe(source.id)
+    expect(next[2].content).toMatchObject({ backgroundColor: "#fafafa", padding: 32 })
+  })
+
+  it("lets the picked block take an empty block's place", () => {
+    const source = text("")
+    const next = placeBlockInRichText([source], source.id, "button", { before: "", after: "" })
+    expect(next.map((block) => block.kind)).toEqual(["button"])
+  })
+
+  it("leaves an empty block as it is when Rich text is picked on it", () => {
+    const source = text("")
+    const next = placeBlockInRichText([source], source.id, "richText", { before: "", after: "" })
+    expect(next).toHaveLength(1)
+    expect(next[0].id).toBe(source.id)
+  })
+
+  it("changes nothing for a block that is gone", () => {
+    const blocks = [text("<p>one</p>")]
+    expect(placeBlockInRichText(blocks, "missing", "button", { before: "", after: "" })).toBe(blocks)
   })
 })

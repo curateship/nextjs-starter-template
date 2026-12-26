@@ -2,10 +2,18 @@ import { describe, expect, it } from "vitest"
 
 import {
   guessImportField,
+  isCsvFileName,
   parseCsv,
   readImportRows,
-  SAMPLE_CONTACTS_CSV,
 } from "@/lib/contacts/contact-csv"
+
+/** A file in the headings `guessImportField` knows, as a spreadsheet saves one. */
+const SAMPLE_CONTACTS_CSV = [
+  "email,first_name,last_name,tags",
+  'maya@example.com,Maya,Chen,"creator, podcast"',
+  "jordan@example.com,Jordan,Reyes,course",
+  "sam@example.com,Sam,,",
+].join("\n")
 
 describe("parseCsv", () => {
   it("reads quoted cells holding commas, quotes and line breaks", () => {
@@ -39,7 +47,7 @@ describe("guessImportField", () => {
 })
 
 describe("readImportRows", () => {
-  it("reads the sample file as three people", () => {
+  it("reads a usual file as three people", () => {
     const [heading = [], ...rows] = parseCsv(SAMPLE_CONTACTS_CSV)
     const { rows: read, invalid } = readImportRows(rows, heading.map(guessImportField))
     expect(invalid).toBe(0)
@@ -71,5 +79,18 @@ describe("readImportRows", () => {
       lastName: "King Lovelace",
       tags: ["imported"],
     })
+  })
+})
+
+describe("isCsvFileName", () => {
+  it("takes a CSV whatever the case of its ending", () => {
+    expect(isCsvFileName("leads.csv")).toBe(true)
+    expect(isCsvFileName("Leads Export.CSV ")).toBe(true)
+  })
+
+  it("turns away a spreadsheet and a file that only mentions csv", () => {
+    expect(isCsvFileName("leads.xlsx")).toBe(false)
+    expect(isCsvFileName("leads.csv.zip")).toBe(false)
+    expect(isCsvFileName("csv")).toBe(false)
   })
 })

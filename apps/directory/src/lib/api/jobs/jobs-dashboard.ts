@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
+import { type WidgetLayout, widgetSizeFields } from "@/lib/admin-dashboard/overview-widgets"
 import { JOBS_PAGE_ERRORS } from "@/lib/jobs/jobs-dashboard-page"
 import { JOBS_LIST_SECTIONS } from "@/lib/jobs/jobs-dashboard-search"
 import { PAGE_MAX_LENGTH } from "@/lib/notes/page-body"
@@ -90,7 +90,7 @@ const loadWidgetsFn = createServerFn({ method: "GET" })
 
 const saveWidgetsFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ top: rowSchema, bottom: rowSchema }))
+  .inputValidator(z.object({ top: rowSchema, bottom: rowSchema, ...widgetSizeFields }))
   .handler(
     async ({ data, context }): Promise<WidgetLayout> => saveJobsWidgets(await workspaceIdForRequest(context.user.id), data)
   )

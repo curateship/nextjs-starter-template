@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm"
+import { and, asc, desc, eq, sql } from "drizzle-orm"
 
 import { db, type CustomShellDb } from "@/server/db"
 import { customShellDeliveries } from "@/server/schema"
@@ -32,6 +32,53 @@ export async function listBroadcastDeliveries(
     .offset(offset)
 
   return { deliveries: rows.slice(0, limit), hasMore: rows.length > limit }
+}
+
+/**
+ * How a newsletter's emails did: how many went, and of those how many were
+ * opened, clicked and bounced. Counted from the deliveries as they stand, never
+ * stored a second time, so an open Resend reports an hour later shows the next
+ * time the send summary reads it. Opened and clicked mean the same as a
+ * sequence's (`sequenceStats`): the first open or click Resend reported.
+ * `sentByDay` is keyed "2026-12-10", the day in `timeZone`.
+ */
+export async function broadcastDeliveryStats(
+  workspaceId: string,
+  broadcastId: string,
+  timeZone: string,
+  database: CustomShellDb = db
+) {
+  const sent = sql`${customShellDeliveries.status} = 'sent'`
+  const thisBroadcast = and(
+    eq(customShellDeliveries.workspaceId, workspaceId),
+    eq(customShellDeliveries.broadcastId, broadcastId)
+  )
+  // How many went each day, the day read in the viewer's own timezone so it
+  // matches the day headings over Recent sends. Grouped by position because
+  // the timezone is a parameter, and Postgres would not see two copies of the
+  // same expression with two parameters as the same thing.
+  const days = await database
+    .select({
+      day: sql<string>`to_char(${customShellDeliveries.createdAt} at time zone ${timeZone}, 'YYYY-MM-DD')`,
+      sent: sql<number>`(count(*))::int`,
+    })
+    .from(customShellDeliveries)
+    .where(and(thisBroadcast, sent))
+    .groupBy(sql`1`)
+    .orderBy(sql`1 desc`)
+    .limit(400)
+  const sentByDay = Object.fromEntries(days.map((day) => [day.day, day.sent]))
+
+  const [row] = await database
+    .select({
+      sent: sql<number>`(count(*) filter (where ${sent}))::int`,
+      opened: sql<number>`(count(*) filter (where ${sent} and ${customShellDeliveries.openedAt} is not null))::int`,
+      clicked: sql<number>`(count(*) filter (where ${sent} and ${customShellDeliveries.clickedAt} is not null))::int`,
+      bounced: sql<number>`(count(*) filter (where ${sent} and ${customShellDeliveries.bouncedAt} is not null))::int`,
+    })
+    .from(customShellDeliveries)
+    .where(thisBroadcast)
+  return { ...(row ?? { sent: 0, opened: 0, clicked: 0, bounced: 0 }), sentByDay }
 }
 
 /**

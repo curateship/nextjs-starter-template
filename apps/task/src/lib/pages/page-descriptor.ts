@@ -61,6 +61,17 @@ export type PageDeclaration = {
    * no way in is broken, not configured.
    */
   canSwitchOff?: boolean
+  /**
+   * Whether the page is switched off on a site until an admin switches it on.
+   * Defaults to false, so a page that says nothing is open to everyone from
+   * the first day, as every page was before this existed.
+   *
+   * For a page that only some sites want, such as one kind of content on an
+   * app that serves many sites: a site that never asked for it should not
+   * find it on its website. A page that cannot be switched off cannot start
+   * off either, and the registry refuses a declaration that says both.
+   */
+  startsOff?: boolean
   /** The frame the page is drawn in. Defaults to `"card"`. */
   layout?: PageLayout
   /**
@@ -91,6 +102,8 @@ export type PageDescriptor = {
   name: string
   summary: string
   canSwitchOff: boolean
+  /** Whether a site that has never set this page has it switched off. */
+  startsOff: boolean
   layout: PageLayout
   /**
    * Whether the shell ships this page or the app built on the shell added it.

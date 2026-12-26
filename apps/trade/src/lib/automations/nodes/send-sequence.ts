@@ -37,7 +37,7 @@ export const sendSequenceNode = defineNode({
   name: () => "Send sequence",
   description: (settings) => {
     const { sequenceName } = readSendSequence(settings)
-    return sequenceName ? `Starts “${sequenceName}”.` : "Choose which sequence to send."
+    return sequenceName ? `Starts "${sequenceName}".` : "Choose which sequence to send."
   },
   icon: ListOrderedIcon,
   outputPorts: [{ id: "then", label: "Then" }],

@@ -76,6 +76,14 @@ export async function runMigrations(url, root, { onApplied } = {}) {
        )`
     )
 
+    // Whether this deployment serves several sites, for the migrations that
+    // must act differently when it does: with one site, every address is the
+    // oldest site, so nothing may be placed on another. Read from the same
+    // setting the server reads (`workspaceBaseDomain`), and kept for the
+    // whole connection.
+    const multisite = (process.env.CUSTOM_SHELL_WORKSPACE_BASE_DOMAIN ?? "").trim() ? "on" : "off"
+    await client.query("select set_config('custom_shell.multisite', $1, false)", [multisite])
+
     const folder = path.join(root, "drizzle")
     await mkdir(folder, { recursive: true })
     const files = (await readdir(folder)).filter((file) => file.endsWith(".sql")).sort()

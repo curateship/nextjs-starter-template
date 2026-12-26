@@ -311,7 +311,7 @@ function SortableSidebarItem({
   // One source of truth for "has this link been named yet" — it drives the row
   // text, the accessible names, the dialog title and where focus lands.
   const isNamed = isShellEntryNamed(item)
-  const itemName = isNamed ? item.label : "sidebar link"
+  const itemName = isNamed ? item.label : "left menu link"
   const addressCheck = useCheckedAddress(item.href, isNamed)
   const { attributes, listeners, setNodeRef, style } = useSortableRow(item.id)
   const sensors = useNavSensors()
@@ -401,7 +401,7 @@ function SortableSidebarItem({
         }}
         anchorRef={nameRef}
         wide
-        aria-label={isNamed ? item.label : "Sidebar link"}
+        aria-label={isNamed ? item.label : "Left menu link"}
         // Opening a link that has no name yet drops the cursor straight in
         // the Label box so you can type. A named link keeps the normal focus,
         // since landing in a filled field invites a stray edit.
@@ -412,12 +412,12 @@ function SortableSidebarItem({
         }}
       >
         <EditPopoverHeader
-          title={isNamed ? item.label : "Sidebar link"}
-          description="Edit this sidebar destination and its child links."
+          title={isNamed ? item.label : "Left menu link"}
+          description="Edit this left menu destination and its child links."
         />
         <EditPopoverBody>
           <NavLinkDestinationCard
-            linkNoun="Sidebar link"
+            linkNoun="Left menu link"
             icon={item.icon}
             label={item.label}
             href={item.href}
@@ -570,7 +570,7 @@ function SortableSectionCard({
               onSectionTitleChange(section.id, event.target.value)
             }
             placeholder={UNTITLED_SECTION_LABEL}
-            aria-label="Sidebar section label"
+            aria-label="Left menu section label"
             className="h-8 max-w-xs border-transparent bg-transparent px-2 text-xs font-medium tracking-wider text-muted-foreground uppercase shadow-none placeholder:normal-case hover:bg-background/60 focus-visible:bg-background dark:bg-transparent"
           />
         </div>
@@ -1135,7 +1135,7 @@ export function SidebarSettings({
         ) : null}
         {sections.length === 0 ? (
           <EmptyRow>
-            No sidebar sections yet. Use “Add Section” to create one.
+            {'No left menu sections yet. Use "Add section" to create one.'}
           </EmptyRow>
         ) : (
           <DndContext
@@ -1200,7 +1200,7 @@ export function SidebarSettings({
       <ConfirmDialog
         open={resetOpen}
         onOpenChange={setResetOpen}
-        title="Reset this sidebar?"
+        title="Reset this left menu?"
         description={reset.description}
         confirmLabel={reset.label}
         onConfirm={() => {
@@ -1260,7 +1260,7 @@ function describeSectionDelete(section: ShellSection | null) {
         ? " and its link"
         : ` and its ${linkCount} links`
 
-  return `"${name}"${links} will be removed from the sidebar. This cannot be undone.`
+  return `"${name}"${links} will be removed from the left menu. This cannot be undone.`
 }
 
 function describeLinkDelete(item: ShellItem | null) {
@@ -1278,7 +1278,7 @@ function describeLinkDelete(item: ShellItem | null) {
         ? " and its child link"
         : ` and its ${childCount} child links`
 
-  return `${name}${children} will be removed from the sidebar. This cannot be undone.`
+  return `${name}${children} will be removed from the left menu. This cannot be undone.`
 }
 
 function describeChildDelete(child: ShellChildItem | null) {
@@ -1287,5 +1287,5 @@ function describeChildDelete(child: ShellChildItem | null) {
       ? `"${child.label.trim()}"`
       : "This unnamed child link"
 
-  return `${name} will be removed from the sidebar. This cannot be undone.`
+  return `${name} will be removed from the left menu. This cannot be undone.`
 }

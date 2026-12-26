@@ -16,6 +16,8 @@ const LOGIN_LIMIT = {
  */
 export async function enforceLoginRateLimit(
   email: string,
+  /** The site being signed in on; its account for the address is the one warned. */
+  siteId: string | null,
   visitorIp: string,
   origin: SessionOrigin,
   database: CustomShellDb = db
@@ -28,7 +30,7 @@ export async function enforceLoginRateLimit(
       // part of its courtesy alert fails. That keeps addresses private and the
       // lock itself reliable when email or the account lookup has a problem.
       try {
-        const user = await findUserByEmail(email, database)
+        const user = await findUserByEmail(email, siteId, database)
         if (user) {
           await alertAccountLocked(
             user.email,

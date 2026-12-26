@@ -129,7 +129,7 @@ describe("building the list", () => {
     ).toThrow('declares the address "tour"')
   })
 
-  it("fills in the defaults: switchable, card layout, the shell's own, no blocks", () => {
+  it("fills in the defaults: switchable, on from the start, card layout, the shell's own, no blocks", () => {
     const [page] = buildPageDescriptors([
       {
         file: "src/routes/tour.page.ts",
@@ -142,6 +142,8 @@ describe("building the list", () => {
       name: "Tour",
       summary: "A tour.",
       canSwitchOff: true,
+      // Open from the first day unless the page says a site switches it on.
+      startsOff: false,
       layout: "card",
       source: "shell",
       // A page is not built from blocks unless it says so, because a page that
@@ -166,5 +168,41 @@ describe("building the list", () => {
     ])
 
     expect(page.source).toBe("app")
+  })
+
+  it("takes a page that starts off at its word", () => {
+    const [page] = buildPageDescriptors([
+      {
+        file: "src/routes/tour.page.ts",
+        declaration: {
+          path: "/tour",
+          name: "Tour",
+          summary: "A tour.",
+          startsOff: true,
+        },
+      },
+    ])
+
+    expect(page.startsOff).toBe(true)
+    expect(page.canSwitchOff).toBe(true)
+  })
+
+  it("refuses a page that starts off and can never be switched", () => {
+    // Nobody could switch it on, and the lockout rule would show it to
+    // everyone anyway, so the file would say one thing and the site another.
+    expect(() =>
+      buildPageDescriptors([
+        {
+          file: "src/routes/tour.page.ts",
+          declaration: {
+            path: "/tour",
+            name: "Tour",
+            summary: "A tour.",
+            startsOff: true,
+            canSwitchOff: false,
+          },
+        },
+      ])
+    ).toThrow('the page at "/tour" starts switched off and can never be switched')
   })
 })

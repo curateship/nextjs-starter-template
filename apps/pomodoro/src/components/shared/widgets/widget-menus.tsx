@@ -26,6 +26,7 @@ import {
   type WidgetRowName,
   type WidgetSource,
 } from "@/lib/admin-dashboard/overview-widgets"
+import { plural } from "@/lib/format/plural"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
 
@@ -36,7 +37,7 @@ const ROW_TITLES: Record<WidgetRowName, string> = { top: "Top row", bottom: "Bot
 
 function columnsLabel(columns: number) {
   if (columns === 0) return "None"
-  return columns === 1 ? "1 column" : `${columns} columns`
+  return `${columns} ${plural(columns, "column")}`
 }
 
 /** Every widget on the dashboard now, for marking the ones a pick would move. */

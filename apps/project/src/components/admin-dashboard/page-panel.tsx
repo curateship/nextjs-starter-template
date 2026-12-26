@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import type { PublicPageRow } from "@/lib/api/content/pages"
+import { plural } from "@/lib/format/plural"
 import { useSiteAddress } from "@/lib/hooks/use-site-address"
 import { pageGroup } from "@/lib/pages/page-groups"
 import {
@@ -188,7 +189,7 @@ export function PagePanel({
                 ) : null}
               </Fact>
               {page.blocks ? (
-                <Fact label="Blocks">{page.blockCount === 1 ? "1 block" : `${page.blockCount} blocks`}</Fact>
+                <Fact label="Blocks">{page.blockCount} {plural(page.blockCount, "block")}</Fact>
               ) : null}
               <Fact label="Made by">
                 {page.writtenPageId ? "An admin, here" : page.source === "app" ? "This app" : "The shell"}

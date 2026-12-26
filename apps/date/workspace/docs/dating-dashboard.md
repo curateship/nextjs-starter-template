@@ -95,6 +95,8 @@ Overview's widgets sit straight on the dashboard, with no middle header and no r
 
 The first visit lands on Leads, not Overview. A layout starts with Today, AI spend and Compare apps on top, then Last 7 days, Openers and What's working.
 
+The gap under a top widget is dragged up or down to change that widget's height, and the gap between two columns is dragged left or right to change the columns' widths. Both are saved with your own layout. A widget shorter than what it holds scrolls. The rules are the shell's, in `docs/shell/admin-blocks-and-widgets.md`.
+
 ## Middle: every lead and its status
 
 Leads, Matches and Dates share one list in the shell's table (`lead-list.tsx`).

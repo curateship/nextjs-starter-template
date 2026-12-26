@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest"
 import {
   appAutomationExecutors,
   appBackgroundWorkers,
+  appHandlesStripeEvent,
   appSitemapChunkFiles,
   appSitemapEntries,
   appSiteSearchResults,
@@ -61,6 +62,12 @@ describe("an option nobody set means what the shell always did", () => {
     ).resolves.toBeUndefined()
   })
 
+  it("leaves every Stripe event to the shell", async () => {
+    await expect(
+      appHandlesStripeEvent({ id: "evt_1", type: "invoice.paid" } as never, {})
+    ).resolves.toBe(false)
+  })
+
   it("offers and copies no app-owned workspace content", async () => {
     expect(appWorkspaceCopyChoices({})).toEqual([])
     await expect(
@@ -85,6 +92,19 @@ describe("an app's answer wins", () => {
     expect(appAutomationExecutors({ automations: { executors } })).toBe(
       executors
     )
+  })
+
+  it("lets the app take a Stripe event as its own", async () => {
+    const onStripeEvent = vi.fn(
+      async (event: { type: string }) => event.type === "invoice.paid"
+    )
+    const options = { billing: { onStripeEvent } }
+    await expect(
+      appHandlesStripeEvent({ id: "evt_1", type: "invoice.paid" } as never, options)
+    ).resolves.toBe(true)
+    await expect(
+      appHandlesStripeEvent({ id: "evt_2", type: "invoice.created" } as never, options)
+    ).resolves.toBe(false)
   })
 
   it("hands over the app's own background workers", () => {

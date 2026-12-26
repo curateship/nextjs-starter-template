@@ -36,12 +36,12 @@ export function RoleNavigationSettings({
       onSaveConfig={onSaveConfig}
       card={{
         storageId: `role-sidebar-${role.id}`,
-        title: `${role.label} sidebar`,
-        description: `The links every ${role.label.toLowerCase()} sees, in the order you put them. Members and your own sidebar are not affected.`,
+        title: `${role.label} left menu`,
+        description: `The links every ${role.label.toLowerCase()} sees, in the order you put them. Members and your own left menu are not affected.`,
       }}
       reset={{
-        label: `Reset ${role.label.toLowerCase()} sidebar`,
-        description: `Every section and link a ${role.label.toLowerCase()} can see is deleted, and the app's starting set is put back. Nobody else's sidebar is touched. This cannot be undone.`,
+        label: `Reset ${role.label.toLowerCase()} left menu`,
+        description: `Every section and link a ${role.label.toLowerCase()} can see is deleted, and the app's starting set is put back. Nobody else's left menu is touched. This cannot be undone.`,
         onReset: () => setSections(role.menu),
       }}
     />

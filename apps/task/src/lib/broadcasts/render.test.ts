@@ -19,6 +19,16 @@ function block<K extends BroadcastBlock["kind"]>(
 }
 
 describe("renderBroadcastBlockHtml", () => {
+  /** A linked picture reaches the inbox with its link round it (14 Dec 2026). */
+  it("keeps a picture's link in the sent email", () => {
+    const html = renderBroadcastBlockHtml(
+      block("richText", {
+        htmlContent: '<a href="https://shop.test/sale"><img src="https://cdn.test/a.png" alt="Sale" /></a>',
+      })
+    )
+    expect(html).toMatch(/<a href="https:\/\/shop\.test\/sale"[^>]*><img src="https:\/\/cdn\.test\/a\.png"/)
+  })
+
   it("renders a header logo with alignment and padding", () => {
     const html = renderBroadcastBlockHtml(
       block("header", {
@@ -80,6 +90,22 @@ describe("renderBroadcastBlockHtml", () => {
     expect(html.indexOf("North &amp; Star")).toBeLessThan(
       html.indexOf("<img")
     )
+  })
+
+  it("leaves the name out when it is switched off, and puts it on the logo's label", () => {
+    const html = renderBroadcastBlockHtml(
+      block("header", { logoUrl: "https://example.com/logo.png", showName: false }),
+      { appName: "North & Star" }
+    )
+    expect(html).not.toContain("<p ")
+    expect(html).toContain('alt="North &amp; Star"')
+  })
+
+  it("still shows the name on a header with no logo, even switched off", () => {
+    const html = renderBroadcastBlockHtml(block("header", { showName: false }), {
+      appName: "North Star",
+    })
+    expect(html).toContain("North Star")
   })
 
   it("adds useful fallback text to rich-text images without a description", () => {
@@ -162,6 +188,22 @@ describe("renderBroadcastBlockHtml", () => {
     expect(html).toContain("padding:8px 0")
   })
 
+  it("renders a spacer at its height, in its own colour", () => {
+    const html = renderBroadcastBlockHtml(
+      block("spacer", { height: 48, backgroundColor: "#f4f4f5" })
+    )
+    expect(html).toContain('height="48"')
+    expect(html).toContain("height:48px;line-height:48px")
+    expect(html).toContain("background-color:#f4f4f5")
+  })
+
+  it("starts a spacer 24px tall and white", () => {
+    expect(createBroadcastBlock("spacer").content).toEqual({
+      height: 24,
+      backgroundColor: "#ffffff",
+    })
+  })
+
   it("renders a button with its own address", () => {
     const html = renderBroadcastBlockHtml(
       block("button", {
@@ -181,6 +223,18 @@ describe("renderBroadcastBlockHtml", () => {
     expect(html).toContain("text-align:center")
     expect(html).toContain("padding:12px")
     expect(html).toContain("border-radius:4px")
+  })
+
+  it("paints the strip behind a button in its own background, white by default", () => {
+    expect(renderBroadcastBlockHtml(block("button"))).toMatch(
+      /^<table width="100%"[^>]*style="background-color:#ffffff;"/
+    )
+    const html = renderBroadcastBlockHtml(
+      block("button", { blockBackgroundColor: "#fef3c7", backgroundColor: "#111111" })
+    )
+    expect(html).toMatch(/^<table width="100%"[^>]*style="background-color:#fef3c7;"/)
+    // The button keeps its own colour.
+    expect(html).toContain("background-color:#111111;border-radius")
   })
 
   /**

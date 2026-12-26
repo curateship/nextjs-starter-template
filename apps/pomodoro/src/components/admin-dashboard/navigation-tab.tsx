@@ -181,14 +181,14 @@ function NavigationEditors({ audience }: { audience: NavigationAudience }) {
         onSaveConfig={onSaveConfig}
         card={{
           storageId: "sidebar",
-          title: "Your sidebar",
+          title: "Your left menu",
           description:
-            "The links you see in your own sidebar, in the order you put them. What members see is on the Members tab.",
+            "The links you see in your own left menu, in the order you put them. What members see is on the Members tab.",
         }}
         reset={{
           label: "Reset to defaults",
           description:
-            "Every sidebar section and link is deleted. The workspace name, subheader, home route, logo, rows per page, sidebar width, top-right menu, all public settings, and signed-in styling go back to their defaults. Saved public presets are kept. This cannot be undone.",
+            "Every left menu section and link is deleted. The workspace name, subheader, home route, logo, rows per page, left menu width, top-right menu, all public settings, and signed-in styling go back to their defaults. Saved public presets are kept. This cannot be undone.",
           // A preset is a look the admin built and named, and the way back
           // after a reset lands on a look nobody wanted.
           onReset: () =>

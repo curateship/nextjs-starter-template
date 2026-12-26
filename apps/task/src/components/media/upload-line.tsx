@@ -11,6 +11,7 @@ import {
   cancelUpload,
   pauseUpload,
   resumeUpload,
+  uploadPercent,
   useQueuedUploads,
   type QueuedUpload,
 } from "@/lib/media/upload-queue"
@@ -19,10 +20,13 @@ import { speedText, timeLeftText } from "@/lib/media/upload-speed"
 /**
  * "Uploading beach.mov, 42%, about 18 minutes left at 12 MB/s". The time left
  * and the speed join in once two seconds of speed say something; a picture
- * or a sound file, which goes in one request, shows no number at all.
+ * or a sound file, which goes in one request, shows no number at all. Once
+ * every piece has landed it reads "Finishing beach.mov" while the bucket
+ * joins them.
  */
 function uploadLineText(upload: QueuedUpload) {
-  const percent = Math.floor(upload.fraction * 100)
+  const percent = uploadPercent(upload)
+  if (upload.finishing) return `Finishing ${upload.name}`
   if (upload.paused) return `Paused ${upload.name} at ${percent}%`
   if (!upload.pausable) return `Uploading ${upload.name}`
   const left = timeLeftText(
@@ -55,7 +59,7 @@ export function UploadLine() {
   if (!busy) return null
   return (
     <div
-      className="fixed right-4 bottom-4 z-40 grid w-80 max-w-[calc(100vw-2rem)] gap-2 rounded-lg border bg-popover p-2.5 text-sm text-popover-foreground shadow-md"
+      className="fixed right-4 bottom-4 z-40 grid w-80 grid-cols-1 max-w-[calc(100vw-2rem)] gap-2 rounded-lg border bg-popover p-2.5 text-sm text-popover-foreground shadow-md"
       role="status"
       aria-label="Uploads"
     >
@@ -67,16 +71,20 @@ export function UploadLine() {
 }
 
 function UploadRow({ upload }: { upload: QueuedUpload }) {
-  const percent = Math.floor(upload.fraction * 100)
+  const percent = uploadPercent(upload)
   return (
-    <div className="grid gap-1.5">
+    // One column no wider than the box: a long name with no spaces, such as
+    // DJI_20251125063033_0034_D.MP4, otherwise widens the row past the box
+    // and pushes Pause and Cancel off the edge of the screen.
+    <div className="grid grid-cols-1 gap-1.5">
       <div className="flex items-center gap-1">
         <span className="min-w-0 flex-1 truncate tabular-nums">
           {uploadLineText(upload)}
         </span>
         {/* Videos only: a picture or a sound file goes in one short request
-            that cannot be paused or stopped part way. */}
-        {upload.pausable ? (
+            that cannot be paused or stopped part way, and neither can a
+            video whose pieces are being joined. */}
+        {upload.pausable && !upload.finishing ? (
           <>
             <Tooltip>
               <TooltipTrigger asChild>

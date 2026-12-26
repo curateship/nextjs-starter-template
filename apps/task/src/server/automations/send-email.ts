@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm"
+import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import { automationCompiledConfigSchema } from "@/lib/automations/compile"
 import { readSendEmailSettings } from "@/lib/automations/nodes/send-email"
@@ -7,12 +7,12 @@ import {
   renderBroadcastEmailHtml,
 } from "@/lib/broadcasts/render"
 import {
-  contactMatchesAutomationAudience,
-  listAutomationAudienceContacts,
+  listAutomationAudience,
+  personMatchesAutomationAudience,
   readAutomationAudience,
-  type AutomationAudienceContact,
+  splitAccountName,
+  type AutomationRecipient,
 } from "@/server/automations/audience"
-import { syncContactsFromUsers } from "@/server/people/contacts"
 import { markQuietContacts } from "@/server/people/quiet-contacts"
 import { workspaceForRun } from "@/server/automations/runs"
 import type { CustomShellDb } from "@/server/db"
@@ -21,6 +21,7 @@ import { emailBrandName, protectSentEmailLogos } from "@/server/email/branding"
 import { composeFromAddress } from "@/server/email/send"
 import { getSendableEmailConfig } from "@/server/email/settings"
 import {
+  buildAccountUnsubscribeUrl,
   buildUnsubscribeUrl,
   canBuildUnsubscribeLinks,
 } from "@/server/email/unsubscribe"
@@ -47,13 +48,10 @@ type SendEmailContext = {
   testRun?: boolean
 }
 
-type Recipient = Pick<
-  AutomationAudienceContact,
-  "id" | "userId" | "email" | "firstName" | "lastName" | "emailVerifiedAt"
->
+type Recipient = AutomationRecipient
 
 /** The closest upstream Audience step this run actually completed, if any. */
-async function audienceForRun(
+export async function audienceForRun(
   run: CustomShellAutomationRun,
   currentNodeId: string,
   database: CustomShellDb
@@ -105,47 +103,83 @@ async function audienceForRun(
   )
 }
 
-/** The run's one subject contact, used only when no Audience step came first. */
+/**
+ * The run's one subject, used only when no Audience step came first: the
+ * subscriber it was about (`subjectContactId`), or the account
+ * (`subjectUserId`), emailed at its own address. Accounts are not on the
+ * mailing list (Tyler, 9 Nov 2026), so an account run never looks for a
+ * contact.
+ */
 async function subjectRecipient(
   run: CustomShellAutomationRun,
   workspaceId: string,
   database: CustomShellDb
 ): Promise<Recipient | null> {
-  if (!run.subjectContactId && !run.subjectUserId) return null
+  if (run.subjectContactId) {
+    const [contact] = await database
+      .select({
+        id: customShellContacts.id,
+        email: customShellContacts.email,
+        firstName: customShellContacts.firstName,
+        lastName: customShellContacts.lastName,
+        createdAt: customShellContacts.createdAt,
+      })
+      .from(customShellContacts)
+      .where(
+        and(
+          eq(customShellContacts.workspaceId, workspaceId),
+          eq(customShellContacts.id, run.subjectContactId),
+          // Cold counts as reachable here for the same reason it does in
+          // `audience.ts`: they never opted out, and a message is how they
+          // stop being cold.
+          inArray(customShellContacts.status, ["subscribed", "cold"])
+        )
+      )
+      .limit(1)
+    return contact
+      ? {
+          contactId: contact.id,
+          userId: null,
+          email: contact.email,
+          firstName: contact.firstName,
+          lastName: contact.lastName,
+          emailVerifiedAt: null,
+          createdAt: contact.createdAt,
+          cursorId: contact.id,
+        }
+      : null
+  }
 
-  const [recipient] = await database
+  if (!run.subjectUserId) return null
+  const [account] = await database
     .select({
-      id: customShellContacts.id,
-      userId: customShellContacts.userId,
-      email: customShellContacts.email,
-      firstName: customShellContacts.firstName,
-      lastName: customShellContacts.lastName,
+      id: customShellUsers.id,
+      email: customShellUsers.email,
+      name: customShellUsers.name,
       emailVerifiedAt: customShellUsers.emailVerifiedAt,
+      createdAt: customShellUsers.createdAt,
     })
-    .from(customShellContacts)
-    .leftJoin(
-      customShellUsers,
-      eq(customShellUsers.id, customShellContacts.userId)
-    )
+    .from(customShellUsers)
     .where(
       and(
-        eq(customShellContacts.workspaceId, workspaceId),
-        run.subjectContactId
-          ? eq(customShellContacts.id, run.subjectContactId)
-          : eq(customShellContacts.userId, run.subjectUserId!),
-        // Cold counts as reachable here for the same reason it does in
-        // `audience.ts`: they never opted out, and a message is how they stop
-        // being cold.
-        inArray(customShellContacts.status, ["subscribed", "cold"]),
-        or(
-          isNull(customShellContacts.userId),
-          eq(customShellUsers.status, "active")
-        )
+        eq(customShellUsers.id, run.subjectUserId),
+        eq(customShellUsers.status, "active"),
+        // The account's own way out of automated mail.
+        isNull(customShellUsers.automatedMailOffAt)
       )
     )
     .limit(1)
-
-  return recipient ?? null
+  return account
+    ? {
+        contactId: null,
+        userId: account.id,
+        email: account.email,
+        ...splitAccountName(account.name),
+        emailVerifiedAt: account.emailVerifiedAt,
+        createdAt: account.createdAt,
+        cursorId: account.id,
+      }
+    : null
 }
 
 function isProduction() {
@@ -159,12 +193,13 @@ function isProduction() {
 async function emailProvider(
   workspaceId: string,
   database: CustomShellDb
-): Promise<{ provider: EmailProvider; from: string }> {
+): Promise<{ provider: EmailProvider; from: string; replyTo: string | null }> {
   const config = await getSendableEmailConfig(workspaceId, database)
   if (config) {
     return {
       provider: getEmailProvider(config.apiKey),
       from: config.from,
+      replyTo: config.replyTo,
     }
   }
   if (isProduction()) {
@@ -176,11 +211,12 @@ async function emailProvider(
   return {
     provider: getEmailProvider(""),
     from: process.env.CUSTOM_SHELL_EMAIL_FROM || DEV_FROM,
+    replyTo: null,
   }
 }
 
 /** Keep a long send's five-minute engine claim alive while batches run. */
-async function refreshRunClaim(
+export async function refreshRunClaim(
   run: CustomShellAutomationRun,
   database: CustomShellDb,
   timestamp: Date
@@ -217,6 +253,7 @@ async function sendRecipient({
   includeUnsubscribe,
   provider,
   from,
+  replyTo,
   database,
   timestamp,
 }: {
@@ -228,13 +265,20 @@ async function sendRecipient({
   includeUnsubscribe: boolean
   provider: EmailProvider
   from: string
+  replyTo: string | null
   database: CustomShellDb
   timestamp: Date
 }) {
   const id = uuid()
-  const unsubscribeUrl = includeUnsubscribe
-    ? buildUnsubscribeUrl(recipient.id)
-    : undefined
+  // A subscriber's link takes them off the mailing list; an account's turns
+  // its automated mail off.
+  const unsubscribeUrl = !includeUnsubscribe
+    ? undefined
+    : recipient.contactId
+      ? buildUnsubscribeUrl(recipient.contactId, id)
+      : recipient.userId
+        ? buildAccountUnsubscribeUrl(recipient.userId, id)
+        : undefined
   const subject = personalizeEmail(subjectTemplate, recipient, {
     html: false,
   }).replace(/[\r\n]+/g, " ")
@@ -248,7 +292,7 @@ async function sendRecipient({
       id,
       runId: run.id,
       nodeId,
-      contactId: recipient.id,
+      contactId: recipient.contactId,
       userId: recipient.userId,
       toEmail: recipient.email,
       subject,
@@ -267,6 +311,7 @@ async function sendRecipient({
     const result = await provider.send({
       from,
       to: recipient.email,
+      ...(replyTo ? { replyTo } : {}),
       subject,
       html,
       ...(unsubscribeUrl
@@ -305,7 +350,6 @@ export async function executeSendEmailNode({
   const settings = readSendEmailSettings(rawSettings)
   // The run's own workspace, fixed when it started. See executors.ts.
   const workspaceId = await workspaceForRun(run, database)
-  if (!testRun) await syncContactsFromUsers(workspaceId, database)
 
   const audience = await audienceForRun(run, nodeId, database)
   if (testRun) {
@@ -375,16 +419,18 @@ export async function executeSendEmailNode({
       includeUnsubscribe,
       provider: sender.provider,
       from: composeFromAddress(settings.fromName, sender.from),
+      replyTo: sender.replyTo,
       database,
       timestamp: now(),
     })
-    sentTo.push(recipient.id)
+    // Going quiet is a mailing-list idea; accounts have no list status.
+    if (recipient.contactId) sentTo.push(recipient.contactId)
   }
 
   if (audience) {
     let after: { createdAt: Date; id: string } | undefined
     while (true) {
-      const page = await listAutomationAudienceContacts(
+      const page = await listAutomationAudience(
         audience,
         workspaceId,
         { limit: SEND_BATCH_SIZE, after, timestamp: fixedAt },
@@ -394,7 +440,7 @@ export async function executeSendEmailNode({
       await reconsiderQuiet()
       const last = page.at(-1)
       if (!last || page.length < SEND_BATCH_SIZE) break
-      after = { createdAt: last.createdAt, id: last.id }
+      after = { createdAt: last.createdAt, id: last.cursorId }
     }
   } else {
     const recipient = await subjectRecipient(run, workspaceId, database)
@@ -429,7 +475,7 @@ export async function executeSendEmailNode({
   if (sent === 0 && failed === 0 && skipped === 0) {
     return {
       type: "next" as const,
-      summary: `Emailed 0, 0 failed — ${emptyReason || "nobody matched the audience"}.`,
+      summary: `Emailed 0, 0 failed - ${emptyReason || "nobody matched the audience"}.`,
     }
   }
   return {
@@ -457,10 +503,9 @@ async function executeTestEmail({
   now: () => Date
 }) {
   const destination = run.testRecipientEmail?.trim()
-  const contactId = run.subjectContactId
-  if (!destination || !contactId) {
+  if (!destination || (!run.subjectContactId && !run.subjectUserId)) {
     throw new Error(
-      "This test has no safe destination or chosen contact, so no email was sent. Start a new test."
+      "This test has no safe destination or chosen person, so no email was sent. Start a new test."
     )
   }
 
@@ -475,10 +520,10 @@ async function executeTestEmail({
     }
   }
   if (audience) {
-    const matches = await contactMatchesAutomationAudience(
+    const matches = await personMatchesAutomationAudience(
       audience,
       workspaceId,
-      contactId,
+      { contactId: run.subjectContactId, userId: run.subjectUserId },
       database,
       now()
     )
@@ -543,6 +588,7 @@ async function executeTestEmail({
     result = await sender.provider.send({
       from: composeFromAddress(settings.fromName, sender.from),
       to: destination,
+      ...(sender.replyTo ? { replyTo: sender.replyTo } : {}),
       subject,
       html,
     })

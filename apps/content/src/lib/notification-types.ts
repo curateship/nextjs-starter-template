@@ -8,6 +8,8 @@
  * hands out `undefined` to whichever side of it loads first.
  */
 
+import { plural } from "@/lib/format/plural"
+
 /**
  * `app_activity` is the notice an app writes about the reader's own doing —
  * a trade that filled, a price that crossed a line. It carries its own words in
@@ -137,7 +139,7 @@ export function automationStalledNotificationText(
   const who = people === 1 ? "1 person" : `${people.toLocaleString("en-US")} people`
   return {
     message: `${flowName} has stopped moving`,
-    detail: `${who} in it ${people === 1 ? "was" : "were"} due to move on over an hour ago and ${people === 1 ? "has" : "have"} not. Open the flow to see where.`,
+    detail: `${who} in it ${plural(people, "was", "were")} due to move on over an hour ago and ${plural(people, "has", "have")} not. Open the flow to see where.`,
   }
 }
 
@@ -171,7 +173,7 @@ export function crmUnansweredNotificationText(
   subject: string
 ): { message: string; detail: string } {
   return {
-    message: `${who} has waited ${days} ${days === 1 ? "day" : "days"} for an answer`,
+    message: `${who} has waited ${days} ${plural(days, "day")} for an answer`,
     detail: subject.trim() ? subject.trim() : "They wrote last, and nobody has answered.",
   }
 }

@@ -12,6 +12,7 @@ import {
   automationNodeName,
   isSupportedNode,
 } from "@/lib/automations/node-registry"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { focusRing } from "@/lib/layout/focus-ring"
 
@@ -27,6 +28,7 @@ export function AutomationCanvasNode({
   onMoveStart,
   onConnectStart,
   onConnectFinish,
+  onContextMenu,
 }: {
   node: AutomationNode
   selected: boolean
@@ -36,6 +38,8 @@ export function AutomationCanvasNode({
   onMoveStart: (event: React.PointerEvent) => void
   onConnectStart: (sourcePort: AutomationSourcePort) => void
   onConnectFinish: () => void
+  /** A right-click on the step, at the pointer: its menu (Delete step). */
+  onContextMenu?: (x: number, y: number) => void
 }) {
   const ports = nodeOutputPorts(node)
   const hasInput = automationNodeHasInput(node)
@@ -64,6 +68,16 @@ export function AutomationCanvasNode({
         onSelect()
         onMoveStart(event)
       }}
+      onContextMenu={
+        onContextMenu
+          ? (event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              onSelect()
+              onContextMenu(event.clientX, event.clientY)
+            }
+          : undefined
+      }
       className={cn(
         "pointer-events-auto absolute top-0 left-0 box-border cursor-grab rounded-lg border bg-card shadow-sm active:cursor-grabbing",
         focusRing,
@@ -91,9 +105,12 @@ export function AutomationCanvasNode({
         </span>
         <span className="min-w-0 flex-1 overflow-hidden">
           <span className="flex items-center gap-1.5 text-xs font-semibold">
-            <span className="truncate" title={automationNodeName(node)}>
-              {automationNodeName(node)}
-            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="truncate">{automationNodeName(node)}</span>
+              </TooltipTrigger>
+              <TooltipContent>{automationNodeName(node)}</TooltipContent>
+            </Tooltip>
             {invalid ? (
               <AlertCircleIcon
                 aria-label="Node has a validation error"
@@ -101,12 +118,14 @@ export function AutomationCanvasNode({
               />
             ) : null}
           </span>
-          <span
-            className="mt-0.5 line-clamp-2 text-[10px] leading-4 text-muted-foreground"
-            title={automationNodeDescription(node)}
-          >
-            {automationNodeDescription(node)}
-          </span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="mt-0.5 line-clamp-2 text-[10px] leading-4 text-muted-foreground">
+                {automationNodeDescription(node)}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64">{automationNodeDescription(node)}</TooltipContent>
+          </Tooltip>
         </span>
       </div>
 

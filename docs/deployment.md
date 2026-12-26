@@ -116,8 +116,7 @@ cropper, which imports `ReactCrop.css`.
 import into an empty file at build time. The worker draws nothing, so nothing
 is lost. Trade's engine was down ten hours on 26 Sep 2026 from this, and
 Video's first worker image died the same way on 18 Oct 2026. The fix moved into
-the shell that day, so every app gets it on its next shell merge. Trade has had
-its own copy since 26 Sep.
+the shell that day, and every active app has it.
 
 **No secret is ever a build argument.** Build arguments are recorded in the
 image's history and can be read by anyone who can pull the image. Everything an

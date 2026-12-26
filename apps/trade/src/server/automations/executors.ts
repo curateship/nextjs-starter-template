@@ -105,7 +105,7 @@ export type AutomationExecutor = (
 export const automationExecutors: Record<string, AutomationExecutor> = {
   placeholder: async () => ({
     type: "next",
-    summary: "Did nothing — this is a stand-in step.",
+    summary: "Did nothing. This is a stand-in step.",
   }),
 
   /**
@@ -349,8 +349,8 @@ export const automationExecutors: Record<string, AutomationExecutor> = {
       return {
         type: "next",
         summary: subjectMatched
-          ? `${subject} matched — ${who}.`
-          : `${subject} did not match — ${who}.`,
+          ? `${subject} matched - ${who}.`
+          : `${subject} did not match - ${who}.`,
       }
     }
 
@@ -358,8 +358,8 @@ export const automationExecutors: Record<string, AutomationExecutor> = {
       type: "next",
       summary:
         matched === 0
-          ? `Nobody matched just now — ${who}. The rest of the flow has no one to act on.`
-          : `Matched ${matched} ${plural(matched, "person", "people")} — ${who}.`,
+          ? `Nobody matched just now - ${who}. The rest of the flow has no one to act on.`
+          : `Matched ${matched} ${plural(matched, "person", "people")} - ${who}.`,
     }
   },
 

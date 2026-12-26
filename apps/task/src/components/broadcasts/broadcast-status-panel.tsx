@@ -1,29 +1,32 @@
 import * as React from "react"
-import { PauseIcon, PlayIcon, SendIcon } from "lucide-react"
-import { toast } from "sonner"
+import { PauseIcon, PlayIcon } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
+import {
+  EngagementRates,
+  ProgressBar,
+  RecentSends,
+  Stat,
+  StatTiles,
+} from "@/components/broadcasts/send-summary-parts"
 import { Button } from "@/components/ui/button"
-import { LoadMoreButton } from "@/components/shared/load-more-button"
 import { ErrorRow } from "@/components/ui/error-row"
-import { DashboardCardTitleHeader } from "@/components/shared/dashboard-card-header"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   getBroadcastErrorMessage,
   loadBroadcastDeliveries,
+  loadBroadcastStats,
   pauseBroadcastSend,
   resumeBroadcastSend,
-  type BroadcastDeliveryItem,
   type BroadcastDetail,
+  type BroadcastStats,
   type BroadcastStatus,
 } from "@/lib/api/email/broadcasts"
-import { describeAudienceFilter } from "@/lib/broadcasts/blocks"
-import { describeNextBatch } from "@/lib/broadcasts/drip"
+import { nextBatchTime } from "@/lib/broadcasts/drip"
+import { formatCount } from "@/lib/format/format-number"
 import { formatDateTime } from "@/lib/format/format-time"
+import { useRecentSends } from "@/lib/hooks/use-recent-sends"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
-
-const DELIVERY_PAGE_SIZE = 25
 
 const STATUS_LABELS: Record<BroadcastStatus, string> = {
   draft: "Draft",
@@ -34,12 +37,13 @@ const STATUS_LABELS: Record<BroadcastStatus, string> = {
 }
 
 /**
- * The bottom panel: where this newsletter has got to.
+ * Where a newsletter has got to, drawn above its email in the right panel
+ * once it has started going out: sending, paused or sent. Never drawn for a
+ * draft or a scheduled newsletter, so it has no "not sent yet" state.
  *
- * Everything that has to survive the panel being dragged shut lives in the
- * header row — the state and the counts — because that collapsed header is all
- * is left on screen when it is collapsed, and "how far along is it" is exactly
- * the question you collapse the panel still wanting answered.
+ * The subject and its state sit on top with Pause or Resume beside them, then
+ * how many went out and when the next batch goes, the bar, four counts, and
+ * the addresses it went to, newest first, under the day they went.
  */
 export function BroadcastStatusPanel({
   broadcast,
@@ -51,65 +55,34 @@ export function BroadcastStatusPanel({
   segmentNames: Record<string, string>
   onUpdated: (detail: BroadcastDetail) => void
 }) {
-  const [deliveries, setDeliveries] = React.useState<BroadcastDeliveryItem[]>(
-    []
-  )
-  const [hasMore, setHasMore] = React.useState(false)
-  const [loadingMore, setLoadingMore] = React.useState(false)
   const [statusBusy, setStatusBusy] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
 
-  const started = broadcast.status !== "draft"
   const remaining = Math.max(
     0,
     broadcast.totalRecipients - broadcast.totalSent - broadcast.totalFailed
   )
-  // Only while it is actually sending: a paused newsletter has a stale next
-  // time on it, and promising a batch that is not coming is worse than silence.
-  const nextBatch =
-    broadcast.status === "sending"
-      ? describeNextBatch(broadcast.next_batch_at)
-      : null
-
-  // Reload the list whenever the counts move, which is the signal that another
-  // batch went out. A draft has nothing to show and never asks.
+  // Read the newest page again whenever the counts move, which is the signal
+  // that another batch went out.
   const sentSoFar = broadcast.totalSent + broadcast.totalFailed
+  const sends = useRecentSends(
+    (options) => loadBroadcastDeliveries(broadcast.id, options),
+    getBroadcastErrorMessage,
+    `${broadcast.id}:${sentSoFar}`
+  )
+  const [stats, setStats] = React.useState<BroadcastStats | null>(null)
   React.useEffect(() => {
-    if (!started) return
     let cancelled = false
-    loadBroadcastDeliveries(broadcast.id, { limit: DELIVERY_PAGE_SIZE })
-      .then((page) => {
-        if (cancelled) return
-        setDeliveries(page.deliveries)
-        setHasMore(page.hasMore)
-        setError(null)
+    // The opens, clicks and each day's count, read with the list. A failed
+    // read leaves them out rather than showing numbers that are wrong.
+    loadBroadcastStats(broadcast.id)
+      .then((next) => {
+        if (!cancelled) setStats(next)
       })
-      .catch((loadError) => {
-        if (cancelled) return
-        setError(getBroadcastErrorMessage(loadError))
-      })
+      .catch(() => undefined)
     return () => {
       cancelled = true
     }
-  }, [broadcast.id, started, sentSoFar])
-
-  const loadMore = async () => {
-    if (loadingMore || !hasMore) return
-    setLoadingMore(true)
-    try {
-      const page = await loadBroadcastDeliveries(broadcast.id, {
-        limit: DELIVERY_PAGE_SIZE,
-        offset: deliveries.length,
-      })
-      setDeliveries((current) => [...current, ...page.deliveries])
-      setHasMore(page.hasMore)
-      setError(null)
-    } catch (loadError) {
-      setError(getBroadcastErrorMessage(loadError))
-    } finally {
-      setLoadingMore(false)
-    }
-  }
+  }, [broadcast.id, sentSoFar])
 
   const toggleStatus = async () => {
     setStatusBusy(true)
@@ -119,11 +92,6 @@ export function BroadcastStatusPanel({
           ? await pauseBroadcastSend(broadcast.id)
           : await resumeBroadcastSend(broadcast.id)
       onUpdated(detail)
-      toast.success(
-        detail.status === "paused"
-          ? "Paused. Nobody else will get it until you start it again."
-          : "Started again. It picks up where it left off."
-      )
     } catch (statusError) {
       showErrorToast(getBroadcastErrorMessage(statusError))
     } finally {
@@ -131,169 +99,148 @@ export function BroadcastStatusPanel({
     }
   }
 
+  const canToggle = broadcast.status === "sending" || broadcast.status === "paused"
+  const toggleLabel = broadcast.status === "sending" ? "Pause sending" : "Resume sending"
+
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-card">
-      <DashboardCardTitleHeader
-        icon={<SendIcon className="size-4" />}
-        title="Sending"
-        meta={
-          <span className="flex min-w-0 items-center gap-2">
-            <Badge
-              variant={
-                broadcast.status === "paused" ? "destructive" : "secondary"
-              }
-            >
-              {STATUS_LABELS[broadcast.status]}
-            </Badge>
-            <span className="truncate">
-              {started
-                ? `${broadcast.totalSent} of ${broadcast.totalRecipients} sent` +
-                  (broadcast.totalFailed > 0
-                    ? ` · ${broadcast.totalFailed} did not go through`
-                    : "") +
-                  (nextBatch ? ` · ${nextBatch}` : "")
-                : "Not sent yet"}
-            </span>
-          </span>
-        }
-        action={
-          broadcast.status === "sending" || broadcast.status === "paused" ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={statusBusy}
-              onClick={() => void toggleStatus()}
-            >
-              {broadcast.status === "sending" ? (
-                <PauseIcon className="size-4" />
-              ) : (
-                <PlayIcon className="size-4" />
-              )}
-              {broadcast.status === "sending" ? "Pause" : "Start again"}
-            </Button>
-          ) : undefined
-        }
-      />
+    // The email's scroll area scrolls it, so it has no scroll box of its own.
+    // Every grid's one column may shrink below its longest word, so a long
+    // address truncates instead of pushing the panel wider.
+    <div className="@container">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4">
+        {sends.error ? <ErrorRow message={sends.error} /> : null}
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="grid gap-4 p-4 sm:p-5">
-          {error ? <ErrorRow message={error} /> : null}
-
-          {broadcast.pausedReason ? (
-            <p className="text-sm text-muted-foreground">
-              {broadcast.pausedReason}
-            </p>
-          ) : null}
-
-          {started ? (
-            <>
-              <ProgressBar
-                sent={broadcast.totalSent}
-                failed={broadcast.totalFailed}
-                total={broadcast.totalRecipients}
+        <div className="flex items-start gap-3">
+          <div className="grid min-w-0 flex-1 gap-0.5">
+            <h3 className="truncate text-sm font-semibold">
+              {broadcast.subject}
+            </h3>
+            <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+              <span
+                className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[broadcast.status])}
+                aria-hidden
               />
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-5">
-                <Stat label="Sent" value={broadcast.totalSent} />
-                <Stat
-                  label="Did not go through"
-                  value={broadcast.totalFailed}
-                />
-                <Stat label="Still to go" value={remaining} />
-                <Stat label="Everyone" value={broadcast.totalRecipients} />
-                <Stat label="Batches" value={broadcast.batchesSent} />
-              </dl>
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Nothing has gone out yet. Everything you write is saved as you go
-              — use Review and send when it is ready.
+              <span className="truncate">
+                {STATUS_LABELS[broadcast.status]} · {audienceName(broadcast.audienceFilter, segmentNames)}
+              </span>
             </p>
-          )}
-
-          <p className="text-sm text-muted-foreground">
-            {describeAudienceFilter(broadcast.audienceFilter, segmentNames)}
-            {broadcast.scheduled_at
-              ? ` · Goes out ${formatDateTime(broadcast.scheduled_at)}`
-              : ""}
-            {broadcast.sent_at
-              ? ` · Finished ${formatDateTime(broadcast.sent_at)}`
-              : ""}
-          </p>
-
-          {started && deliveries.length > 0 ? (
-            <div className="grid gap-1">
-              {deliveries.map((delivery) => (
-                <div
-                  key={delivery.id}
-                  className="flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm"
+          </div>
+          {canToggle ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  aria-label={toggleLabel}
+                  disabled={statusBusy}
+                  onClick={() => void toggleStatus()}
                 >
-                  <span
-                    className={cn(
-                      "size-1.5 shrink-0 rounded-full",
-                      delivery.status === "sent"
-                        ? "bg-emerald-500 dark:bg-emerald-400"
-                        : "bg-destructive"
-                    )}
-                    aria-hidden
-                  />
-                  <span className="min-w-0 flex-1 truncate">
-                    {delivery.toEmail}
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {delivery.status === "sent"
-                      ? formatDateTime(delivery.created_at)
-                      : (delivery.error ?? "Did not go through")}
-                  </span>
-                </div>
-              ))}
-              {hasMore ? (
-                <LoadMoreButton
-                  className="mt-1 justify-self-start"
-                  loading={loadingMore}
-                  onClick={() => void loadMore()}
-                />
-              ) : null}
-            </div>
+                  {broadcast.status === "sending" ? (
+                    <PauseIcon className="size-4" />
+                  ) : (
+                    <PlayIcon className="size-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{toggleLabel}</TooltipContent>
+            </Tooltip>
           ) : null}
         </div>
-      </ScrollArea>
-    </div>
-  )
-}
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
-    </div>
-  )
-}
+        {broadcast.pausedReason ? (
+          <p className="text-xs text-muted-foreground">{broadcast.pausedReason}</p>
+        ) : null}
 
-function ProgressBar({
-  sent,
-  failed,
-  total,
-}: {
-  sent: number
-  failed: number
-  total: number
-}) {
-  const safeTotal = Math.max(total, 1)
-  const sentWidth = Math.min(100, (sent / safeTotal) * 100)
-  const failedWidth = Math.min(100 - sentWidth, (failed / safeTotal) * 100)
+        <SendProgress broadcast={broadcast} />
+        <StatTiles>
+          <Stat label="Failed" value={broadcast.totalFailed} />
+          <Stat label="Remaining" value={remaining} />
+          <Stat label="Total" value={broadcast.totalRecipients} />
+          <Stat label="Batch" value={broadcast.batchesSent} />
+        </StatTiles>
+        <EngagementRates
+          sent={stats?.sent ?? 0}
+          rates={
+            stats && [
+              { label: "Open", count: stats.opened, tone: "default" },
+              { label: "Click", count: stats.clicked, tone: "positive" },
+              { label: "Bounce", count: stats.bounced, tone: "warning" },
+            ]
+          }
+        />
+      </div>
 
-  return (
-    <div
-      className="flex h-2 w-full overflow-hidden rounded-full bg-muted"
-      role="img"
-      aria-label={`${sent} of ${total} sent, ${failed} did not go through`}
-    >
-      <div
-        className="bg-emerald-500 dark:bg-emerald-400"
-        style={{ width: `${sentWidth}%` }}
+      <RecentSends
+        deliveries={sends.deliveries}
+        sentByDay={stats?.sentByDay ?? null}
+        hasMore={sends.hasMore}
+        loadingMore={sends.loadingMore}
+        onLoadMore={() => void sends.loadMore()}
       />
-      <div className="bg-destructive" style={{ width: `${failedWidth}%` }} />
     </div>
   )
+}
+
+/** How far a send has got: "6,959 of 15,060 sent", one line saying when, and the bar. */
+function SendProgress({ broadcast }: { broadcast: BroadcastDetail }) {
+  // Only while it is actually sending: a paused newsletter has a stale next
+  // time on it, and promising a batch that is not coming is worse than silence.
+  const nextBatch =
+    broadcast.status === "sending" ? nextBatchTime(broadcast.next_batch_at) : null
+  const timing = nextBatch
+    ? { label: "Next batch", value: nextBatch }
+    : broadcast.status === "sent" && broadcast.sent_at
+      ? { label: "Finished", value: formatDateTime(broadcast.sent_at) }
+      : null
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-1 text-xs text-muted-foreground">
+        <p>
+          <span className="font-semibold text-foreground tabular-nums">
+            {formatCount(broadcast.totalSent)}
+          </span>{" "}
+          of {formatCount(broadcast.totalRecipients)} sent
+        </p>
+        {timing ? (
+          <p>
+            {timing.label} <span className="font-medium text-foreground">{timing.value}</span>
+          </p>
+        ) : null}
+      </div>
+      <ProgressBar
+        sent={broadcast.totalSent}
+        failed={broadcast.totalFailed}
+        total={broadcast.totalRecipients}
+      />
+    </div>
+  )
+}
+
+/**
+ * Who it goes to, as short as the line under the subject allows: the segment's
+ * own name ("VIP"), the tags, or everyone.
+ */
+function audienceName(
+  filter: BroadcastDetail["audienceFilter"],
+  segmentNames: Record<string, string>
+) {
+  switch (filter.kind) {
+    case "all":
+      return "Everyone subscribed"
+    case "tags":
+      return filter.tags.join(", ")
+    case "segment":
+      return segmentNames[filter.segmentId] ?? "A deleted segment"
+  }
+}
+
+/** The dot beside the status: green while it goes out, red when paused. */
+const STATUS_DOT: Record<BroadcastStatus, string> = {
+  draft: "bg-muted-foreground/50",
+  scheduled: "bg-muted-foreground/50",
+  sending: "bg-emerald-500 dark:bg-emerald-400",
+  paused: "bg-destructive",
+  sent: "bg-emerald-500 dark:bg-emerald-400",
 }

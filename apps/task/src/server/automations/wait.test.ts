@@ -13,6 +13,7 @@ import {
   type AutomationGraph,
 } from "@/lib/automations/graph"
 import { placeholderNode } from "@/lib/automations/nodes/placeholder"
+import { dripNode, dripStepSettings } from "@/lib/automations/nodes/drip"
 import { segmentDripNode } from "@/lib/automations/nodes/segment-drip"
 import { waitNode } from "@/lib/automations/nodes/wait"
 import {
@@ -20,10 +21,8 @@ import {
   startAutomationTestRun,
 } from "@/server/automations/engine"
 import { setAutomationEnabled } from "@/server/automations/flows"
-import { runSegmentDripTriggers } from "@/server/automations/segment-drip"
 import { now, uuid } from "@/server/auth/security"
 import type { CustomShellDb } from "@/server/db"
-import { saveDripDefaults } from "@/server/email/settings"
 import {
   customShellAutomationDeliveries,
   customShellAutomationRuns,
@@ -66,15 +65,18 @@ beforeEach(async () => {
     createdAt: timestamp,
     updatedAt: timestamp,
   })
-  await saveDripDefaults(workspaceId, PACE, database)
 })
 
 afterEach(async () => {
   await client.close()
 })
 
-/** Segment start, then a 2-day Wait, then a placeholder standing in for Email 2. */
-async function insertSequence(stopOnClick = true) {
+/**
+ * Segment start, then a 2-day Wait, then a placeholder standing in for Email
+ * 2. With a pace, a Drip step comes after the Wait, so its sending hours are
+ * the flow's.
+ */
+async function insertSequence(stopOnClick = true, pace?: DripConfig) {
   const graph: AutomationGraph = {
     ...EMPTY_AUTOMATION_GRAPH,
     nodes: [
@@ -105,6 +107,10 @@ async function insertSequence(stopOnClick = true) {
       { id: "e2", from: "wait", sourcePort: "then", to: "email-2" },
     ],
   }
+  if (pace) {
+    graph.nodes.push({ id: "drip", kind: dripNode.kind, x: 600, y: 0, settings: dripStepSettings(pace) })
+    graph.edges.push({ id: "e3", from: "email-2", sourcePort: "then", to: "drip" })
+  }
   const compiled = compileAutomationGraph(graph)
   expect(compiled.errors).toEqual([])
   automationId = uuid()
@@ -122,13 +128,12 @@ async function insertSequence(stopOnClick = true) {
   })
 }
 
-async function addToSegment(label: string, userId?: string) {
+async function addToSegment(label: string) {
   const contactId = uuid()
   const timestamp = now()
   await database.insert(customShellContacts).values({
     id: contactId,
     workspaceId,
-    userId,
     email: `${label}@example.test`,
     firstName: label,
     status: "subscribed",
@@ -203,22 +208,14 @@ describe("Wait", () => {
       "sam (sam@example.test) was let in from the segment.",
       waiting?.summary,
       "Finished waiting.",
-      "Did nothing — this is a stand-in step.",
+      "Did nothing. This is a stand-in step.",
     ])
   })
 
-  it("wakes at the next sending hour when the wait ends outside them", async () => {
-    await insertSequence()
-    await addToSegment("sam")
-    await setAutomationEnabled(workspaceId, automationId, true, database)
-    // Let the person in at any hour, so the Wait is the only thing keeping to
-    // the hours below.
-    await runSegmentDripTriggers(database)
+  it("wakes at the next sending hour of the flow's Drip step when the wait ends outside them", async () => {
     const pace = { ...PACE, windows: [{ start: "09:00", end: "10:00" }] }
-    await saveDripDefaults(workspaceId, pace, database)
-
-    await runAutomationTick(database)
-    const asleep = await onlyRun()
+    await insertSequence(true, pace)
+    const asleep = await sleepingRun()
     expect(asleep.currentNodeId).toBe("wait")
     expect(isWithinDripWindow(pace, asleep.wakeAt)).toBe(true)
     expect(asleep.wakeAt.getTime()).toBeGreaterThanOrEqual(
@@ -248,7 +245,7 @@ describe("Wait", () => {
     expect(summaries.at(-1)).toBe(
       'Clicked a link in "I built a timer that keeps you company", so the rest of this flow stopped.'
     )
-    expect(summaries).not.toContain("Did nothing — this is a stand-in step.")
+    expect(summaries).not.toContain("Did nothing. This is a stand-in step.")
   })
 
   it("carries on after a click when the switch is off", async () => {
@@ -269,7 +266,7 @@ describe("Wait", () => {
     await wakeUp(run.id)
     await runAutomationTick(database)
     const summaries = (await stepsOf(run.id)).map((step) => step.summary)
-    expect(summaries.at(-1)).toBe("Did nothing — this is a stand-in step.")
+    expect(summaries.at(-1)).toBe("Did nothing. This is a stand-in step.")
   })
 
   it("stops everyone at their next wait once the flow is switched off", async () => {
@@ -292,7 +289,7 @@ describe("Wait", () => {
       workspaceId,
       ownerId,
       automationId,
-      contactId,
+      `c:${contactId}`,
       database
     )
     await runAutomationTick(database)

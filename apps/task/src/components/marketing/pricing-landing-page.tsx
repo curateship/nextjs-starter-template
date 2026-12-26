@@ -28,6 +28,7 @@ import {
   type FrontPageListedPage,
   type FrontPageRow,
 } from "@/lib/pages/front-page"
+import { plural } from "@/lib/format/plural"
 
 type LandingData = {
   frontPageRows: FrontPageRow[]
@@ -266,7 +267,7 @@ function SignedInRedirect({ to }: { to: "/admin/dashboard" | "/home" }) {
       <div className="flex w-full max-w-sm flex-col items-center gap-6 rounded-xl border bg-card p-6 text-center shadow-sm">
         <p className="text-sm" role="status" aria-live="polite">
           You are logged in. Redirecting in {seconds}{" "}
-          {seconds === 1 ? "second" : "seconds"}.
+          {plural(seconds, "second")}.
         </p>
         <Button asChild className="w-full">
           <Link to={to} replace>

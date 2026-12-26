@@ -38,6 +38,7 @@ import { SYSTEM_EMAIL_KINDS } from "@/lib/system-emails/kinds"
 import { CRM_TAB_LABELS, CRM_TABS, type CrmTab } from "@/lib/crm/crm-search"
 import { formatDate } from "@/lib/format/format-time"
 import { orderSections } from "@/lib/layout/styling-values"
+import { plural } from "@/lib/format/plural"
 
 /**
  * The CRM's own "/" blocks on its left page (the Admin 3 panel design,
@@ -280,7 +281,7 @@ function WaitingBlock() {
         return {
           key: thread.threadId,
           name: thread.name?.trim() || thread.email,
-          value: `${days} ${days === 1 ? "day" : "days"}`,
+          value: `${days} ${plural(days, "day")}`,
           picked: thread.threadId === blocks.openThreadId,
           onPress: () => blocks.onOpenThread(thread.threadId),
         }

@@ -200,7 +200,7 @@ describe("the Send sequence step", () => {
     const summary = await startSequenceForRun({ run, nodeId: "send", settings, now: now(), testRun: false }, database)
     await startSequenceForRun({ run, nodeId: "send", settings, now: now(), testRun: false }, database)
 
-    expect(summary).toBe("Started “Welcome series” (2 emails) for newcomer.")
+    expect(summary).toBe("Started \"Welcome series\" (2 emails) for newcomer.")
     const runs = await sequenceRuns(sequence.id)
     expect(runs).toHaveLength(1)
     expect(runs[0]).toEqual(expect.objectContaining({ subjectContactId: contactId, currentNodeId: "email-one", status: "active" }))
@@ -258,7 +258,7 @@ describe("the Send sequence step", () => {
         { run, nodeId: "send", settings: { sequenceId: sequence.id, sequenceName: "Welcome series" }, now: now(), testRun: false },
         database
       )
-    ).rejects.toThrow("The sequence “Welcome series” no longer exists")
+    ).rejects.toThrow("The sequence \"Welcome series\" no longer exists")
   })
 
   it("stops on a sequence with an email not ready to send", async () => {
@@ -357,7 +357,7 @@ describe("Send sequence after an Audience step", () => {
     const summary = await startSequenceForRun({ run, nodeId: "send", settings, now: now(), testRun: false }, database)
     await startSequenceForRun({ run, nodeId: "send", settings, now: now(), testRun: false }, database)
 
-    expect(summary).toBe("Started “Welcome series” (2 emails) for 3 people.")
+    expect(summary).toBe("Started \"Welcome series\" (2 emails) for 3 people.")
     const runs = await sequenceRuns(sequence.id)
     expect(runs.map((row) => row.subjectContactId).sort()).toEqual([...ids].sort())
     expect(runs.every((row) => row.currentNodeId === "email-one" && row.status === "active")).toBe(true)
@@ -376,7 +376,7 @@ describe("Send sequence after an Audience step", () => {
       database
     )
 
-    expect(summary).toBe("Started “Welcome series” (2 emails) for 1 person. Skipped 1 person already in it.")
+    expect(summary).toBe("Started \"Welcome series\" (2 emails) for 1 person. Skipped 1 person already in it.")
     expect(await sequenceRuns(sequence.id)).toHaveLength(2)
   })
 
@@ -384,7 +384,7 @@ describe("Send sequence after an Audience step", () => {
     const sequence = await makeReadySequence()
     const run = await audienceFlowRun("everyone")
     const summary = await startSequenceForRun({ run, nodeId: "send", settings: { sequenceId: sequence.id }, now: now(), testRun: false }, database)
-    expect(summary).toBe("Nobody new to start on “Welcome series”.")
+    expect(summary).toBe("Nobody new to start on \"Welcome series\".")
   })
 
   it("skips accounts that never confirmed their email", async () => {

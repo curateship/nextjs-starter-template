@@ -84,7 +84,9 @@ frames, imported and never edited.
 ## Overview
 
 The person's own widgets in the shell's grid, starting with Waiting on you and
-Bans in 30 days on top, Browsers and proxies and Racks under them.
+Bans in 30 days on top, Browsers and proxies and Racks under them. The gap under
+a top widget is dragged to change its height, and the gap between two columns to
+change their widths (`docs/shell/admin-blocks-and-widgets.md`).
 
 - **Waiting on you:** each app the brake holds after two bans in a day, in
   plain words with the day alone, "Reddit accounts paused since Nov 29, after

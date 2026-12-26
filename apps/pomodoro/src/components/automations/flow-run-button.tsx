@@ -67,7 +67,7 @@ export function FlowRunButton({
       open={confirmStop}
       onOpenChange={setConfirmStop}
       title={`Stop ${flowName}?`}
-      description={`${contacts ? `${contacts} ${people === 1 ? "is" : "are"}` : "Everyone in it is"} taken out and get no more email from it or the sequences it started. If the flow lets them in again after you press Run, they start from the first step. This can't be undone.`}
+      description={`${contacts ? `${contacts} ${plural(people ?? 0, "is", "are")}` : "Everyone in it is"} taken out and get no more email from it or the sequences it started. If the flow lets them in again after you press Run, they start from the first step. This can't be undone.`}
       confirmLabel="Stop"
       loading={busy === "stop"}
       onConfirm={() => void stop()}

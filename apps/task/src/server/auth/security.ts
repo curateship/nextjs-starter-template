@@ -8,7 +8,7 @@ import {
   setCookie,
 } from "@tanstack/react-start/server"
 import { hash, verify } from "argon2"
-import { eq, and, count, desc, gt, inArray, isNull, lte, ne, or, sql } from "drizzle-orm"
+import { eq, and, count, desc, gt, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm"
 
 import appPackage from "../../../package.json"
 
@@ -235,10 +235,18 @@ export function isActiveAccount<User extends Pick<CustomShellUser, "status">>(
 }
 
 /**
- * The account for an email address. The one lookup for every path that starts
- * from a typed-in email — signing in, asking for a reset link, asking for a
- * sign-in link — so none of them can disagree about whose account an address
- * belongs to.
+ * The account for an email address on one site. The one lookup for every
+ * path that starts from a typed-in email — signing up, signing in, asking for
+ * a reset link, asking for a sign-in link, Google — so none of them can
+ * disagree about whose account an address belongs to.
+ *
+ * **An account belongs to the site it was made on** (Tyler, 13 Dec 2026). So
+ * this finds the address's account on `siteId`, the site the request is on,
+ * or an account with no site, which is an admin's and is found on every site.
+ * The same address on another site is a different person's account and is
+ * never found here. When both exist the admin's wins, so an admin can always
+ * get in. `siteId` is null only on a deployment with no site yet, where every
+ * account has none.
  *
  * The address must already be lowercased; every caller gets that from the
  * form's own `emailSchema`. The comparison lowercases the stored side only, so
@@ -246,15 +254,66 @@ export function isActiveAccount<User extends Pick<CustomShellUser, "status">>(
  */
 export async function findUserByEmail(
   email: string,
+  siteId: string | null,
   database: CustomShellDb = db
 ) {
   const [user] = await database
     .select()
     .from(customShellUsers)
-    .where(sql`lower(${customShellUsers.email}) = ${email}`)
+    .where(
+      and(
+        sql`lower(${customShellUsers.email}) = ${email}`,
+        accountOnSite(siteId)
+      )
+    )
+    .orderBy(sql`${customShellUsers.siteId} is null desc`)
     .limit(1)
 
   return user ?? null
+}
+
+/**
+ * Whether an address is free for this account to move to. A member's address
+ * needs to be free on its own site and among admins. An admin's needs to be
+ * free everywhere, because an admin's account is found on every site and
+ * would hide a member's account on the same address.
+ */
+export async function emailTakenFor(
+  account: Pick<CustomShellUser, "id" | "siteId">,
+  email: string,
+  database: CustomShellDb = db
+): Promise<boolean> {
+  const [row] = await database
+    .select({ id: customShellUsers.id })
+    .from(customShellUsers)
+    .where(
+      and(
+        sql`lower(${customShellUsers.email}) = ${email}`,
+        ne(customShellUsers.id, account.id),
+        account.siteId === null ? undefined : accountOnSite(account.siteId)
+      )
+    )
+    .limit(1)
+  return Boolean(row)
+}
+
+/** Accounts that sign in on this site: its own members and every admin. */
+export function accountOnSite(siteId: string | null): SQL {
+  const noSite = isNull(customShellUsers.siteId)
+  return (siteId ? or(eq(customShellUsers.siteId, siteId), noSite) : noSite) as SQL
+}
+
+/**
+ * Whether this account may sign in on this site, for the paths that start
+ * from something other than an email: a link from an email, a Google id, a
+ * passkey. A link copied from one site's email to another site's address
+ * finds an account that is not that site's, and signs nobody in.
+ */
+export function accountSignsInOn(
+  user: Pick<CustomShellUser, "siteId">,
+  siteId: string | null
+): boolean {
+  return user.siteId === null || user.siteId === siteId
 }
 
 /** The one signed-in check. Server functions and loaders both go through it. */

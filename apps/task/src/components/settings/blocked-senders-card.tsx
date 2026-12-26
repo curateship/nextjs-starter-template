@@ -1,9 +1,9 @@
 import * as React from "react"
 import { Loader2Icon, Trash2Icon } from "lucide-react"
-import { toast } from "sonner"
 
 import { CollapsibleSettingsCard } from "@/components/settings/collapsible-settings-card"
 import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorRow } from "@/components/ui/error-row"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
@@ -17,6 +17,7 @@ import {
 } from "@/lib/api/crm/blocked"
 import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
+import { useLastValue } from "@/lib/hooks/use-last-value"
 import { useLoad } from "@/lib/hooks/use-load"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -28,7 +29,8 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  * and its conversation is closed and read, so it stays out of the default
  * inbox and is still there when the status filter is set to All. That is why
  * the note and the date are kept: a customer blocked by accident has to be
- * findable and the block has to be undoable in one press.
+ * findable. Unblocking deletes the saved row, so it asks first like every
+ * other delete in Settings (Tyler, 23 Dec 2026, picking "Unblock asks first").
  *
  * The list is short by nature, so it is rows in a card rather than a table.
  */
@@ -41,6 +43,9 @@ export function BlockedSendersCard() {
   const [run, busy] = useAsyncAction(getBlockedSenderErrorMessage)
   // Which row's Remove is running, so only that one spins.
   const [removingId, setRemovingId] = React.useState<string | null>(null)
+  // The row whose bin was clicked, held until the question is answered.
+  const [asking, setAsking] = React.useState<BlockedSender | null>(null)
+  const shownAsking = useLastValue(asking)
 
   const add = async () => {
     const typed = pattern.trim()
@@ -53,19 +58,7 @@ export function BlockedSendersCard() {
       return
     }
 
-    // The sentence says which of the two happened, because pressing Block on
-    // somebody already blocked is not a failure and not a second row.
-    const done = await run(async () => {
-      const { pattern: saved, added } = await blockAddress(
-        typed,
-        note.trim() || undefined
-      )
-      toast.success(
-        added
-          ? `Mail from ${saved} will not reach the inbox.`
-          : `${saved} was already blocked.`
-      )
-    })
+    const done = await run(() => blockAddress(typed, note.trim() || undefined))
     if (!done) return
     setPattern("")
     setNote("")
@@ -75,13 +68,11 @@ export function BlockedSendersCard() {
   const remove = async (row: BlockedSender) => {
     setRemovingId(row.id)
     try {
-      const done = await run(
-        () => unblockAddress(row.id),
-        `${row.pattern} is unblocked. Their next message lands in the inbox.`
-      )
+      const done = await run(() => unblockAddress(row.id))
       if (done) reload()
     } finally {
       setRemovingId(null)
+      setAsking(null)
     }
   }
 
@@ -188,7 +179,7 @@ export function BlockedSendersCard() {
                     className="size-8 shrink-0"
                     disabled={busy}
                     aria-label={`Unblock ${row.pattern}`}
-                    onClick={() => void remove(row)}
+                    onClick={() => setAsking(row)}
                   >
                     {removingId === row.id ? (
                       <Loader2Icon className="size-4 animate-spin" />
@@ -202,6 +193,19 @@ export function BlockedSendersCard() {
           )}
         </>
       )}
+      <ConfirmDialog
+        open={asking !== null}
+        onOpenChange={(open) => {
+          if (!open) setAsking(null)
+        }}
+        title={`Unblock ${shownAsking?.pattern ?? ""}?`}
+        description="Mail from this sender will reach the inbox again. Mail that was blocked stays where it was put."
+        confirmLabel="Unblock"
+        loading={removingId !== null}
+        onConfirm={() => {
+          if (asking) void remove(asking)
+        }}
+      />
     </CollapsibleSettingsCard>
   )
 }

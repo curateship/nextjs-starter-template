@@ -964,8 +964,21 @@ export function publicShellStyling(theme: PublicTheme): ShellStyling {
   }
 }
 
-/** Chooses the public colour mode before styles load, avoiding a light/dark flash. */
-export function noFlashThemeScript(scheme: PublicColorScheme) {
+/**
+ * Where this browser keeps its light, dark or system choice. The public site
+ * and the signed-in pages each keep their own, so changing one never changes
+ * the other (Tyler, 15 Dec 2026: "the light dark theme changing in admin also
+ * changes on the frontend. it should be sepearte"). The public key stays
+ * "theme" so visitors keep the choice they already made.
+ */
+export const PUBLIC_THEME_STORAGE_KEY = "theme"
+export const SIGNED_IN_THEME_STORAGE_KEY = "admin-theme"
+
+/** Chooses the colour mode before styles load, avoiding a light/dark flash. */
+export function noFlashThemeScript(
+  scheme: PublicColorScheme,
+  storageKey: string = PUBLIC_THEME_STORAGE_KEY
+) {
   if (scheme === "light") {
     return "try{document.documentElement.classList.add('light')}catch(e){}"
   }
@@ -973,5 +986,9 @@ export function noFlashThemeScript(scheme: PublicColorScheme) {
     return "try{document.documentElement.classList.add('dark')}catch(e){}"
   }
 
-  return "try{var t=localStorage.getItem('theme')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.add(d?'dark':'light')}catch(e){}"
+  return (
+    "try{var t=localStorage.getItem('" +
+    storageKey +
+    "')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.add(d?'dark':'light')}catch(e){}"
+  )
 }

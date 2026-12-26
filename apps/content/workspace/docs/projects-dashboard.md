@@ -187,7 +187,9 @@ right, and its right-click menu holds Mass select and the row's actions. The
 right panel is never empty: a section opens its first row on arrival, and the
 dashboard goes back to the section and row it was on.
 
-- **Overview:** the widgets in the shell's grid, laid out per person.
+- **Overview:** the widgets in the shell's grid, laid out per person. The gap
+  under a top widget is dragged to change its height, and the gap between two
+  columns to change their widths (`docs/shell/admin-blocks-and-widgets.md`).
   Posts that need you lists failed posts and unsent drafts by project and
   network, each opening that network on the project's page. Messages waiting
   opens the conversation in Messages. Accounts by status opens Accounts

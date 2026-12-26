@@ -577,7 +577,7 @@ export function EmailSettings() {
             <NumberField
               id="contacts-quiet-after"
               label="Unopened sends in a row"
-              hint="From 2 to 50. Seven is a good place to start. An open is a hidden image, so a mail client that blocks pictures never reports one — which is why this counts a run rather than a single message."
+              hint="From 2 to 50. Seven is a good place to start. An open is a hidden image, so a mail client that blocks pictures never reports one, which is why this counts a run rather than a single message."
               value={quietAfter}
               min={QUIET_AFTER_EMAILS_MIN}
               max={QUIET_AFTER_EMAILS_MAX}
@@ -606,7 +606,7 @@ export function EmailSettings() {
         description={
           removing === "webhook"
             ? "The saved secret is deleted. Resend's bounce and spam reports stop being accepted, so addresses that go bad stay on the list until it is set again."
-            : "The saved key is deleted. Emails stop going out until a new key is saved — outside production they are written to the server log instead."
+            : "The saved key is deleted. Emails stop going out until a new key is saved. Outside production they are written to the server log instead."
         }
         confirmLabel={removing === "webhook" ? "Remove secret" : "Remove key"}
         loading={runningId === "remove"}
@@ -722,12 +722,12 @@ function EmailStatusRow({ on, line }: { on: boolean; line: string }) {
 function testMessage(verdict: EmailKeyTestResult) {
   switch (verdict.result) {
     case "ok":
-      return "It works — Resend accepted the key."
+      return "It works. Resend accepted the key."
     case "rejected":
       return `Resend rejected this key: ${verdict.reason}`
     case "unreachable":
       return "Resend could not be reached. Check the server's internet connection and try again."
     case "error":
-      return `Resend answered with an error (HTTP ${verdict.status}). The key may still be fine — try again in a minute.`
+      return `Resend answered with an error (HTTP ${verdict.status}). The key may still be fine. Try again in a minute.`
   }
 }

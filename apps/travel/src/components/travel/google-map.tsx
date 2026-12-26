@@ -264,7 +264,7 @@ export function GoogleMap({
   }
   return (
     <div className={className}>
-      <div ref={box} className="size-full min-h-64 overflow-hidden rounded-lg border bg-muted/40" role="region" aria-label="Map" />
+      <div ref={box} className="size-full min-h-64 overflow-hidden rounded-lg border bg-muted/40 in-data-[widget]:@3xl:min-h-0" role="region" aria-label="Map" />
       {pins.length === 0 && emptyText ? <p className="mt-2 text-xs text-muted-foreground">{emptyText}</p> : null}
     </div>
   )

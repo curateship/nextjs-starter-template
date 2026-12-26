@@ -87,7 +87,7 @@ export function WorldMap({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative min-h-48 flex-1">
+      <div className="relative min-h-48 flex-1 @3xl:min-h-0">
         <svg
           viewBox={`-6 -6 ${world.data.width + 12} ${world.data.height + 12}`}
           role="img"

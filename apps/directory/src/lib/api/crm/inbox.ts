@@ -914,5 +914,5 @@ export const getCrmErrorMessage = createErrorMessage(
     AI_LIMIT_REACHED:
       "This month's AI allowance is used up, so no more drafts until the 1st.",
   },
-  "That did not work. Try again."
+  "Something went wrong with the CRM. Check your connection and try again."
 )

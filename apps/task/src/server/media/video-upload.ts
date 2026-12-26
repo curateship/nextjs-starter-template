@@ -222,7 +222,10 @@ export async function finishVideoUpload(
 ) {
   assertOwnUploadKey(userId, storagePath)
   assertStatedSize(fileSize)
+  // Each step is timed and logged, so a slow finish says which step it was.
+  const startedAt = Date.now()
   await completeMultipartUpload(storagePath, uploadId, parts)
+  const joinedAt = Date.now()
 
   try {
     const { size, contentType } = await describeR2Object(storagePath)
@@ -237,6 +240,7 @@ export async function finishVideoUpload(
     const head = await getFromR2(storagePath, "bytes=0-15")
     const firstBytes = await head.Body?.transformToByteArray()
     validateMediaContent(contentType, firstBytes ?? new Uint8Array())
+    const checkedAt = Date.now()
 
     const createdAt = now()
     const row = {
@@ -255,11 +259,18 @@ export async function finishVideoUpload(
       updatedAt: createdAt,
     }
     await database.insert(customShellMedia).values(row)
+    console.info(
+      `Video upload finished: ${parts.length} pieces, ${size} bytes; joined in ${seconds(joinedAt - startedAt)}, checked in ${seconds(checkedAt - joinedAt)}, saved in ${seconds(Date.now() - checkedAt)}`
+    )
     return serializeMedia(row)
   } catch (error) {
     await deleteFromR2(storagePath).catch(() => undefined)
     throw error
   }
+}
+
+function seconds(ms: number) {
+  return `${(ms / 1000).toFixed(1)}s`
 }
 
 export async function cancelVideoUpload({

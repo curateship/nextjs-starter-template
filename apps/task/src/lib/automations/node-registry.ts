@@ -15,12 +15,14 @@ import type {
 import { aiStepNode } from "./nodes/ai-step"
 import { audienceNode } from "./nodes/audience"
 import { billingMomentNode } from "./nodes/billing-moment"
+import { dripNode } from "./nodes/drip"
 import { joinedSegmentNode } from "./nodes/joined-segment"
 import { memberEventNode } from "./nodes/member-event"
 import { memberTagNode } from "./nodes/member-tag"
 import { placeholderNode } from "./nodes/placeholder"
 import { segmentDripNode } from "./nodes/segment-drip"
 import { sendEmailNode } from "./nodes/send-email"
+import { sendSequenceNode } from "./nodes/send-sequence"
 import { timeActivateNode } from "./nodes/time-activate"
 import { waitNode } from "./nodes/wait"
 import { waitForApprovalNode } from "./nodes/wait-for-approval"
@@ -44,7 +46,9 @@ const SHELL_NODE_DESCRIPTORS: readonly AutomationNodeDescriptor[] = [
   timeActivateNode,
   placeholderNode,
   sendEmailNode,
+  sendSequenceNode,
   waitNode,
+  dripNode,
   waitForApprovalNode,
   webhookNode,
 ]

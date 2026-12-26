@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
+import { type WidgetLayout, widgetSizeFields } from "@/lib/admin-dashboard/overview-widgets"
 import { DATING_WIDGET_IDS, type DatingSections } from "@/lib/dating/dating-page"
 import { datingErrorMessage } from "@/lib/dating/errors"
 import { LEAD_TABS } from "@/lib/dating/leads"
@@ -83,7 +83,7 @@ const row = z.object({ columns: z.number().int().min(0).max(4), spots: z.array(s
 
 const saveWidgetsFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ top: row, bottom: row }))
+  .inputValidator(z.object({ top: row, bottom: row, ...widgetSizeFields }))
   .handler(async ({ data, context }): Promise<WidgetLayout> =>
     inWords(async () => saveDatingWidgets(await requestMember(context.user.id), data))
   )

@@ -496,7 +496,7 @@ beside the left menu, as Video's editor always was (Tyler, 26 Nov 2026:
   shell drew nothing there; Content draws
   its own top left through `header.leftContent`
   (`src/components/content-app/content-header-left.tsx`), the shell's own
-  everywhere else, and only while Settings → Top left shows is Sidebar links.
+  everywhere else, and only while Settings → Top left shows is Left menu links.
   The left menu itself does not mark Projects on the editor: that is the
   shell's sidebar. The old Actors address under the editor's,
   `/admin/video-editor/actors`, only sends you on to Assets.

@@ -7,8 +7,8 @@ import {
   stripe,
 } from "@/server/billing/stripe"
 import { reconcilePendingUsageForCustomer } from "@/server/billing/usage"
+import { appHandlesStripeEvent } from "@/server/app-options"
 import { getActiveStripeConfig } from "@/server/billing/settings"
-import { applyReferralStripeEvent } from "@/server/billing/referrals"
 
 /**
  * Stripe webhook receiver.
@@ -42,14 +42,18 @@ export const Route = createFileRoute("/api/webhooks/stripe")({
         }
 
         try {
+          // Something the app sells itself is the app's to read. The shell
+          // never sees it, so it cannot be taken for the member's own plan.
+          if (await appHandlesStripeEvent(event)) {
+            return Response.json({ received: true, applied: true })
+          }
           const applied = await applyStripeEvent(event)
-          const referral = await applyReferralStripeEvent(event)
           const customerId = invoiceCustomerId(event)
           const usage =
             customerId && billingEnabled()
               ? await reconcilePendingUsageForCustomer(customerId)
               : { reported: 0, failed: 0 }
-          return Response.json({ received: true, applied, referral, usage })
+          return Response.json({ received: true, applied, usage })
         } catch {
           // Ask Stripe to retry rather than swallowing a failed sync.
           return Response.json(

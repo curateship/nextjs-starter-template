@@ -86,6 +86,15 @@ function Scroll({ children }: { children: React.ReactNode }) {
   )
 }
 
+/** A widget of figures. They scroll too, since a widget can be dragged shorter than they are. */
+function FigureScroll({ children }: { children: React.ReactNode }) {
+  return (
+    <ScrollArea className="min-h-0 flex-1">
+      <div className="grid content-start">{children}</div>
+    </ScrollArea>
+  )
+}
+
 /** The widget's one line when there is nothing to show. */
 function Quiet({ children }: { children: React.ReactNode }) {
   return <p className="px-1.5 py-1.5 text-sm text-muted-foreground">{children}</p>
@@ -129,7 +138,7 @@ const hours = (seconds: number) => formatDuration(seconds * 1000, { zero: "0m" }
 /** Focus today: focus finished since midnight UTC by real members. Made-up members are left out. */
 function FocusToday({ data }: { data: FlowflyOverview["focusToday"] }) {
   return (
-    <div className="grid content-start">
+    <FigureScroll>
       <Figures
         items={[
           { value: hours(data.seconds), words: "focused" },
@@ -138,7 +147,7 @@ function FocusToday({ data }: { data: FlowflyOverview["focusToday"] }) {
         ]}
       />
       <Quiet>Since midnight UTC, real members only.</Quiet>
-    </div>
+    </FigureScroll>
   )
 }
 
@@ -171,7 +180,7 @@ function Waiting({ data, onOpen }: { data: FlowflyOverview["waiting"]; onOpen: (
 /** Rooms live now: how many, who is in them, held lines, and the busiest. */
 function RoomsLive({ data, onOpen }: { data: FlowflyOverview["roomsLive"]; onOpen: (roomId: string) => void }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <FigureScroll>
       <Figures
         items={[
           { value: data.open.toLocaleString(), words: data.open === 1 ? "open room" : "open rooms" },
@@ -179,7 +188,7 @@ function RoomsLive({ data, onOpen }: { data: FlowflyOverview["roomsLive"]; onOpe
           { value: data.held.toLocaleString(), words: data.held === 1 ? "held line" : "held lines" },
         ]}
       />
-      <Scroll>
+      <div className="grid p-1.5">
         {data.busiest.length ? (
           data.busiest.map((room) => (
             <Row key={room.id} title={room.name} value={room.people.toLocaleString()} onPress={() => onOpen(room.id)} />
@@ -187,8 +196,8 @@ function RoomsLive({ data, onOpen }: { data: FlowflyOverview["roomsLive"]; onOpe
         ) : (
           <Quiet>No room is open.</Quiet>
         )}
-      </Scroll>
-    </div>
+      </div>
+    </FigureScroll>
   )
 }
 
@@ -196,7 +205,7 @@ function RoomsLive({ data, onOpen }: { data: FlowflyOverview["roomsLive"]; onOpe
 function MadeUpToday({ data }: { data: FlowflyOverview["madeUp"] }) {
   const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`
   return (
-    <div className="grid content-start">
+    <FigureScroll>
       <Figures
         items={[
           { value: data.linesToday.toLocaleString(), words: "lines today" },
@@ -206,7 +215,7 @@ function MadeUpToday({ data }: { data: FlowflyOverview["madeUp"] }) {
       />
       <Quiet>The chat stops for the day at {dollars(data.capCents)}.</Quiet>
       {data.paused ? <Quiet>Every made-up member is paused.</Quiet> : null}
-    </div>
+    </FigureScroll>
   )
 }
 

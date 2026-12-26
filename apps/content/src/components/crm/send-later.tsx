@@ -24,11 +24,15 @@ import { showErrorToast } from "@/lib/toast/error-toast"
  */
 export function SendLaterButton({
   disabled,
+  mayOpen,
   onPick,
 }: {
   disabled: boolean
+  /** Asked as the menu opens. False keeps it shut, and the asker says why. */
+  mayOpen: () => boolean
   onPick: (sendAt: Date) => void
 }) {
+  const [choosing, setChoosing] = React.useState(false)
   const [picking, setPicking] = React.useState(false)
   const from = new Date()
   const tomorrow = tomorrowMorning(from)
@@ -38,7 +42,7 @@ export function SendLaterButton({
     <Popover open={picking} onOpenChange={setPicking}>
       <PopoverAnchor asChild>
         <span className="inline-flex">
-          <DropdownMenu modal={false}>
+          <DropdownMenu modal={false} open={choosing} onOpenChange={(next) => setChoosing(next && mayOpen())}>
             <Tooltip>
               <TooltipTrigger asChild>
                 <DropdownMenuTrigger asChild>

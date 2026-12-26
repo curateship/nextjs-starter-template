@@ -8,6 +8,7 @@ import {
   MAX_PAGE_OVERRIDES,
   normalizePageOverrides,
   pageVisibility,
+  withPageVisibility,
 } from "@/lib/pages/page-visibility"
 
 /**
@@ -25,6 +26,9 @@ import {
 
 const everyone = { path: "/pricing", canSwitchOff: true }
 const alwaysOn = { path: "/login", canSwitchOff: false }
+// A page whose declaration says a site has to switch it on. The shell ships
+// none, so this one is made up.
+const startsOff = { path: "/tour", canSwitchOff: true, startsOff: true }
 
 describe("reading a saved settings row", () => {
   it("treats anything that is not a map as no overrides at all", () => {
@@ -54,11 +58,11 @@ describe("reading a saved settings row", () => {
     expect(overrides).toEqual({ "/pricing": { visibility: "off" } })
   })
 
-  it("stores nothing for a page set back to the default", () => {
-    // "Untouched" and "set back to normal" have to be one state, or the row
-    // grows an entry for every page an admin ever looked at.
-    expect(normalizePageOverrides({ "/pricing": { visibility: "everyone" } }))
-      .toEqual({})
+  it("keeps a saved everyone, which is how a page that starts off is on", () => {
+    // Dropping it here would switch such a page back off on the next read.
+    // Nothing writes one for an ordinary page, see "what a change stores".
+    expect(normalizePageOverrides({ "/tour": { visibility: "everyone" } }))
+      .toEqual({ "/tour": { visibility: "everyone" } })
   })
 
   it("refuses to read an unbounded number of entries", () => {
@@ -92,6 +96,55 @@ describe("who may see a page", () => {
     expect(
       pageVisibility({ "/login": { visibility: "off" } }, alwaysOn)
     ).toBe("everyone")
+  })
+
+  it("says off for a page that starts off, until a site switches it on", () => {
+    expect(pageVisibility({}, startsOff)).toBe("off")
+    expect(
+      pageVisibility({ "/tour": { visibility: "everyone" } }, startsOff)
+    ).toBe("everyone")
+    expect(
+      pageVisibility({ "/tour": { visibility: "members" } }, startsOff)
+    ).toBe("members")
+  })
+
+  it("leaves every other page on while one starts off", () => {
+    expect(pageVisibility({}, everyone)).toBe("everyone")
+    expect(
+      pageVisibility({ "/tour": { visibility: "everyone" } }, everyone)
+    ).toBe("everyone")
+  })
+})
+
+describe("what a change stores", () => {
+  it("stores nothing for a page set back to everyone", () => {
+    // "Untouched" and "set back to normal" have to be one state, or the row
+    // grows an entry for every page an admin ever looked at.
+    const off = withPageVisibility({}, everyone, "off")
+    expect(off).toEqual({ "/pricing": { visibility: "off" } })
+    expect(withPageVisibility(off, everyone, "everyone")).toEqual({})
+  })
+
+  it("stores the switch-on of a page that starts off", () => {
+    const on = withPageVisibility({}, startsOff, "everyone")
+    expect(on).toEqual({ "/tour": { visibility: "everyone" } })
+    expect(
+      withPageVisibility(on, startsOff, "members")
+    ).toEqual({ "/tour": { visibility: "members" } })
+  })
+
+  it("stores nothing for a page that starts off and is switched back off", () => {
+    const on = withPageVisibility({}, startsOff, "everyone")
+    expect(withPageVisibility(on, startsOff, "off")).toEqual({})
+  })
+
+  it("leaves the other pages' choices and the map it was given alone", () => {
+    const before = { "/pricing": { visibility: "members" as const } }
+    expect(withPageVisibility(before, startsOff, "everyone")).toEqual({
+      "/pricing": { visibility: "members" },
+      "/tour": { visibility: "everyone" },
+    })
+    expect(before).toEqual({ "/pricing": { visibility: "members" } })
   })
 })
 

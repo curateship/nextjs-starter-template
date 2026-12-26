@@ -1,10 +1,11 @@
 import { and, arrayOverlaps, asc, eq, inArray, lte, sql } from "drizzle-orm"
 
 import {
+  buttonsWithoutLink,
   parseAudienceFilter,
   parseStoredBlocks,
-  safeLinkUrl,
   type BroadcastAudienceFilter,
+  type BroadcastBlock,
 } from "@/lib/broadcasts/blocks"
 import {
   isWithinDripWindow,
@@ -18,17 +19,16 @@ import {
   personalizeEmail,
   renderBroadcastEmailHtml,
 } from "@/lib/broadcasts/render"
-import { getWorkspaceBroadcast } from "@/server/email/broadcasts"
+import { getWorkspaceBroadcast, getWorkspaceTemplate } from "@/server/email/broadcasts"
 import {
   getSegmentDefinition,
   segmentConditions,
 } from "@/server/people/contact-segments"
-import { syncContactsFromUsers } from "@/server/people/contacts"
 import { markQuietContacts } from "@/server/people/quiet-contacts"
 import { db, type CustomShellDb } from "@/server/db"
 import { getEmailProvider } from "@/server/email/provider"
 import { emailBrandName, protectSentEmailLogos } from "@/server/email/branding"
-import { getSendableEmailConfig } from "@/server/email/settings"
+import { getEmailSetupProblem, getSendableEmailConfig } from "@/server/email/settings"
 import {
   customShellBroadcasts,
   customShellContacts,
@@ -197,16 +197,12 @@ async function validateReadyToSend(
   // pointing at the placeholder itself. Refused here rather than sent broken.
   // `safeLinkUrl`, not a blank check: an address the save already emptied for
   // being an unusable scheme has to fail the same way.
-  if (
-    blocks.some(
-      (block) => block.kind === "button" && !safeLinkUrl(block.content.url)
-    )
-  ) {
+  if (buttonsWithoutLink(blocks).length > 0) {
     throw new Error("BUTTON_WITHOUT_LINK")
   }
 
   const config = await getSendableEmailConfig(broadcast.workspaceId, database)
-  if (!config) throw new Error("EMAIL_NOT_CONFIGURED")
+  if (!config) throw new Error(await getEmailSetupProblem(broadcast.workspaceId, database))
 
   // Asked here, not inside the delivery loop. Every message carries a signed
   // unsubscribe link, so without the key there is nothing to send — and a
@@ -349,15 +345,65 @@ export async function sendTestBroadcast(
   database: CustomShellDb = db
 ): Promise<{ ok: boolean; error?: string }> {
   const broadcast = await requireBroadcast(workspaceId, broadcastId, database)
-  const blocks = parseStoredBlocks(broadcast.blocks)
+  return sendTestCopy(
+    workspaceId,
+    {
+      blocks: parseStoredBlocks(broadcast.blocks),
+      subject: broadcast.subject,
+      preheader: broadcast.preheader,
+      fromName: broadcast.fromName,
+    },
+    toEmail,
+    database
+  )
+}
+
+/**
+ * One copy of a template to a chosen address, so it can be seen in an inbox
+ * before a broadcast starts from it. A template has no subject, so the test
+ * goes out under the template's name.
+ */
+export async function sendTestTemplate(
+  workspaceId: string,
+  templateId: string,
+  toEmail: string,
+  database: CustomShellDb = db
+): Promise<{ ok: boolean; error?: string }> {
+  const template = await getWorkspaceTemplate(workspaceId, templateId, database)
+  if (!template) throw new Error("TEMPLATE_NOT_FOUND")
+  return sendTestCopy(
+    workspaceId,
+    {
+      blocks: parseStoredBlocks(template.blocks),
+      subject: template.name,
+      preheader: "",
+      fromName: null,
+    },
+    toEmail,
+    database
+  )
+}
+
+async function sendTestCopy(
+  workspaceId: string,
+  email: {
+    blocks: BroadcastBlock[]
+    subject: string
+    preheader: string
+    fromName: string | null
+  },
+  toEmail: string,
+  database: CustomShellDb
+): Promise<{ ok: boolean; error?: string }> {
+  const { blocks } = email
   if (blocks.length === 0) throw new Error("BLOCKS_REQUIRED")
 
   const config = await getSendableEmailConfig(workspaceId, database)
-  if (!config) throw new Error("EMAIL_NOT_CONFIGURED")
+  if (!config) throw new Error(await getEmailSetupProblem(workspaceId, database))
   if (!canBuildUnsubscribeLinks()) throw new Error("UNSUBSCRIBE_NOT_CONFIGURED")
 
   const html = renderBroadcastEmailHtml(blocks, {
-    preheader: broadcast.preheader,
+    preheader: email.preheader,
     appName: await emailBrandName(workspaceId, database),
   })
   const sampleContact = {
@@ -365,15 +411,16 @@ export async function sendTestBroadcast(
     firstName: "Test",
     lastName: "Contact",
   }
-  const from = broadcast.fromName
-    ? `${broadcast.fromName} <${config.fromEmail}>`
+  const from = email.fromName
+    ? `${email.fromName} <${config.fromEmail}>`
     : config.from
 
   await protectSentEmailLogos(workspaceId, blocks, database)
   const result = await getEmailProvider(config.apiKey).send({
     from,
     to: toEmail,
-    subject: `[TEST] ${personalizeEmail(broadcast.subject || broadcast.name, sampleContact, { html: false })}`,
+    ...(config.replyTo ? { replyTo: config.replyTo } : {}),
+    subject: `[TEST] ${personalizeEmail(email.subject, sampleContact, { html: false })}`,
     html: personalizeEmail(html, sampleContact, {
       html: true,
       unsubscribeUrl: buildUnsubscribeUrl("test-contact"),
@@ -510,9 +557,6 @@ async function processBroadcastBatch(
     return
   }
 
-  // Anybody who signed up since the last batch is in this one. Deliveries are
-  // keyed on the contact, so somebody who was already mailed is still skipped.
-  await syncContactsFromUsers(broadcast.workspaceId, database)
 
   // The audience is worked out fresh for every batch, not frozen when Send was
   // pressed. That is what makes a segment worth pointing at: somebody who opts
@@ -672,6 +716,7 @@ async function processBroadcastBatch(
       const result = await provider.send({
         from,
         to: contact.email,
+        ...(config.replyTo ? { replyTo: config.replyTo } : {}),
         subject,
         html: personalizeEmail(html, contact, { html: true, unsubscribeUrl }),
         headers: {

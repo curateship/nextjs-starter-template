@@ -86,12 +86,12 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
           x: 380,
           y: 120,
           settings: {
-            subject: "Welcome — we’re glad you’re here",
+            subject: "Welcome, we're glad you're here",
             preheader: "A quick hello and what to expect next.",
             fromName: "",
             blocks: emailBlocks(
               "welcome",
-              "<h2>Welcome!</h2><p>Thanks for joining us. We’re glad you’re here.</p><p>We’ll keep you posted with the things worth knowing.</p>"
+              "<h2>Welcome!</h2><p>Thanks for joining us. We're glad you're here.</p><p>We'll keep you posted with the things worth knowing.</p>"
             ),
           },
         },
@@ -121,13 +121,13 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
           x: 380,
           y: 120,
           settings: {
-            subject: "We couldn’t process your payment",
+            subject: "We couldn't process your payment",
             preheader:
               "Please check your payment details to keep your plan active.",
             fromName: "",
             blocks: emailBlocks(
               "payment",
-              "<h2>There was a problem with your payment</h2><p>We couldn’t process your latest payment. Please check your payment details so your plan can continue without interruption.</p>"
+              "<h2>There was a problem with your payment</h2><p>We couldn't process your latest payment. Please check your payment details so your plan can continue without interruption.</p>"
             ),
           },
         },

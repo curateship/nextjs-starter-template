@@ -58,7 +58,7 @@ export const EMAIL_SEND_KEEP_DAYS = 90
 /** A failed email is kept for follow-up this long after retries stop. */
 export const PENDING_EMAIL_KEEP_DAYS = 30
 
-const EMPTY_RESULT = "Nothing to clean up — there was no old data."
+const EMPTY_RESULT = "Nothing to clean up. There was no old data."
 
 /** One line naming what a run deleted, or saying it found nothing. */
 export function describeCleanupResult(counts: CleanupCounts) {
@@ -89,7 +89,7 @@ export function describeCleanupResult(counts: CleanupCounts) {
   // A table that gave up exactly its cap almost certainly has more waiting, and
   // saying so is the difference between "that is all of it" and "press again".
   return Object.values(counts).some((count) => count >= CLEANUP_BATCH_LIMIT)
-    ? `${sentence} That is the most one run takes — press it again to clear the rest.`
+    ? `${sentence} That is the most one run takes. Press it again to clear the rest.`
     : sentence
 }
 

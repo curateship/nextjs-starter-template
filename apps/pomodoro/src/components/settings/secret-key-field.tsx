@@ -110,7 +110,7 @@ type SecretStatus = {
  */
 function secretStatusLabel(secret: SecretStatus | undefined) {
   if (!secret) return "Not set"
-  if (secret.unreadable) return "Set, but unreadable — paste it again"
+  if (secret.unreadable) return "Set, but unreadable. Paste it again"
   if (!secret.configured) return "Not set"
   if (secret.source === "env") {
     return `Using the server's own key ${secret.maskedKey}`

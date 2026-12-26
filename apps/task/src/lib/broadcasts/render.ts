@@ -178,6 +178,7 @@ export function renderBroadcastBlockHtml(
         logoUrl,
         logoWidth,
         logoHeight,
+        showName,
         alignment,
         backgroundColor,
         paddingTop,
@@ -191,10 +192,14 @@ export function renderBroadcastBlockHtml(
       const appName = resolveAppName(options.appName)
       // The name is real text and comes first, so blocking the decorative logo
       // never leaves a nameless message. A short image label avoids making a
-      // screen reader repeat the app name twice.
-      const inner = `${renderAppName(appName, headerTextColor(backgroundColor), Boolean(logoUrl), renderStyle)}${
+      // screen reader repeat the app name twice. With the name switched off,
+      // the logo's label carries the name instead, so a blocked image still
+      // says who sent it. A header with no logo always shows the name, or it
+      // would be an empty band.
+      const nameShown = showName || !logoUrl
+      const inner = `${nameShown ? renderAppName(appName, headerTextColor(backgroundColor), Boolean(logoUrl), renderStyle) : ""}${
         logoUrl
-          ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" width="${logoWidth}" style="width:${logoWidth}px;height:${logoHeight ? `${logoHeight}px` : "auto"};display:inline-block;vertical-align:middle;border:0;outline:none;" />`
+          ? `<img src="${escapeHtml(logoUrl)}" alt="${nameShown ? "Logo" : escapeHtml(appName)}" width="${logoWidth}" style="width:${logoWidth}px;height:${logoHeight ? `${logoHeight}px` : "auto"};display:inline-block;vertical-align:middle;border:0;outline:none;" />`
           : ""
       }`
       return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${escapeHtml(backgroundColor)};"><tr><td style="padding:${paddingTop}px 20px ${paddingBottom}px 20px;text-align:${alignment};">${inner}</td></tr></table>`
@@ -217,6 +222,7 @@ export function renderBroadcastBlockHtml(
         alignment,
         borderRadius,
         padding,
+        blockBackgroundColor,
       } = block.content
       // A nested table, not a styled <a>. Outlook throws away padding and
       // background on a link, so the only shape that arrives looking like a
@@ -232,12 +238,20 @@ export function renderBroadcastBlockHtml(
         renderStyle === "system"
           ? `0 ${padding}px 24px ${padding}px`
           : `${padding}px`
-      return `<table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:${cellPadding};text-align:${alignment};">${inner}</td></tr></table>`
+      return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${escapeHtml(blockBackgroundColor)};"><tr><td style="padding:${cellPadding};text-align:${alignment};">${inner}</td></tr></table>`
     }
 
     case "divider": {
       const { color, thickness, width, spacing } = block.content
       return `<table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:${spacing}px 0;text-align:center;"><hr style="border:none;border-top:${thickness}px solid ${escapeHtml(color)};width:${width}%;margin:0 auto;" /></td></tr></table>`
+    }
+
+    case "spacer": {
+      // Height on the cell and as its line height, with nothing in it but a
+      // zero-size space: Outlook draws an empty cell at its text's height,
+      // not the one asked for, unless the line height is pinned exactly.
+      const { height, backgroundColor } = block.content
+      return `<table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="${height}" style="height:${height}px;line-height:${height}px;font-size:0;mso-line-height-rule:exactly;background-color:${escapeHtml(backgroundColor)};">&nbsp;</td></tr></table>`
     }
 
     case "footer": {

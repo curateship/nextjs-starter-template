@@ -26,7 +26,10 @@ widgets, Sign-ups, Featured events", besides Events itself):
   Event suggestions. The first two open the whole list, because neither can be
   narrowed to a week. The pill counts the widgets shown. A Most viewed row opens its
   event on the tab that lists it, so a past event opens under Past and a
-  draft under Draft.
+  draft under Draft. The gap under a top widget is dragged up or down to change that widget's
+  height, and the gap between two columns is dragged left or right to change the
+  columns' widths. Both are saved with the site's layout. The rules are the
+  shell's, in `docs/shell/admin-blocks-and-widgets.md`.
 - **Events:** every event, a repeating one once, behind Upcoming, Past and
   Draft tabs in the header, each with its count. Upcoming is published and
   not over; a repeating event stays there while any date is still to come.

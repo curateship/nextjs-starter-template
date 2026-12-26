@@ -65,3 +65,21 @@ Every shell change since `9757749ff` is in Travel, up to the shell at `83d208d87
 **No migration was new**, nothing was deleted, and no route changed. `scripts/setup-database.mjs` keeps Travel's own version.
 
 **Checked.** Typecheck is clean. The 140 tests in the 9 changed test files pass except one: the sidebarShade test expects no saved shade, and Travel's own `scaffold-styling.ts` sets 100. Not checked in a browser: no dev server on this app's port runs from workspace-4.
+
+## Shell merge, 26 December 2026
+
+Every shell change since the 14 Dec shell at `0d61d6756` is in Travel, up to the shell at `f73356887`: 137 files replaced and 8 added. Each replaced file was an unedited copy of the 14 Dec shell version. The merges between 15 Nov and 14 Dec went in with every other active app and have no entry here. The git history of `apps/travel` holds them.
+
+**What arrived.**
+
+- **Overview widgets drag to size**, on Admin, the CRM and Trips. The gap under a top widget changes that widget's height, and the gap between two columns changes the columns' widths. The rules are in `docs/shell/admin-blocks-and-widgets.md`. Tyler, 26 Dec 2026: "just that widget", then "just make it drag whole col".
+- **The signed-in pages and the public site keep separate light and dark choices.** The public site still saves its choice as `theme` in the browser, and the signed-in pages save theirs as `admin-theme`. Tyler, 15 Dec 2026: "the light dark theme changing in admin also changes on the frontend. it should be sepearte". Somebody who had picked dark in admin starts on the default there once, because `admin-theme` starts empty.
+- **19 polish fixes to the CRM, the CSV imports, Search and Settings.** Send answers an empty click with "Write a reply first." A file that is not a CSV is refused by name, and a running import has a Stop button. A search result opens from anywhere on its card. A failed read of sequence statistics has Try again. Unblocking a sender asks first.
+- **Tabs no longer blink as they appear**, and a side panel shows one line under its header, never two.
+- **A page can start switched off**, with `startsOff: true` in its `*.page.ts` file (`docs/shell/shell-and-apps.md`). No Travel page uses it.
+
+**No migration was new**, nothing was deleted, and no route changed.
+
+**Changed in Travel for it.** Saving the Trips Overview takes the dragged sizes (`src/lib/api/travel/trips-dashboard.ts`), or a widget would jump back when let go. On a short widget the two maps shrink to fit, and Next trip, Next trip's money and the small card on a clicked pin scroll. At the shortest, the World map used to lose 140px at its foot.
+
+**Checked.** The type check is clean. The 733 tests in the 27 changed shell test files and Travel's own widget and Trips test files pass. The Trips widgets were drawn at their shortest and dragged in Chromium with made-up data. The card on a clicked pin was drawn over a stand-in map. The Google map itself was not drawn, because that check had no map key. The app itself was not opened in a browser: nothing runs on Travel's port 3026 from workspace-4.

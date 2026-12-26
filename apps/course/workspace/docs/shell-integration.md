@@ -273,3 +273,19 @@ Every shell change since the 1 Dec merge (`78c5811ef`) is in Course, up to the s
 **No migration was new**, and no route was added. `src/app/` and `scripts/setup-database.mjs` stay Course's own.
 
 **Checked.** Type check is clean, and the 139 tests in the 15 changed email test files pass. Not checked in a browser: nothing runs on Course's port 3019, and dev servers are never started.
+
+## Shell merge, 26 December 2026
+
+Every shell change since the 14 Dec shell at `0d61d6756` is in Course, up to the shell at `f73356887`: 138 files replaced and 8 added. Each replaced file was an unedited copy of the 14 Dec shell version. The merges between 4 and 14 Dec went in with every other active app and have no entry here. The git history of `apps/course` holds them.
+
+**What arrived.**
+
+- **Overview widgets drag to size**, on Admin and the CRM. The gap under a top widget changes that widget's height, and the gap between two columns changes the columns' widths. The rules are in `docs/shell/admin-blocks-and-widgets.md`. Tyler, 26 Dec 2026: "just that widget", then "just make it drag whole col".
+- **The signed-in pages and the public site keep separate light and dark choices.** The public site still saves its choice as `theme` in the browser, and the signed-in pages save theirs as `admin-theme`. Tyler, 15 Dec 2026: "the light dark theme changing in admin also changes on the frontend. it should be sepearte". Somebody who had picked dark in admin starts on the default there once, because `admin-theme` starts empty.
+- **19 polish fixes to the CRM, the CSV imports, Search and Settings.** Send answers an empty click with "Write a reply first." A file that is not a CSV is refused by name, and a running import has a Stop button. A search result opens from anywhere on its card. A failed read of sequence statistics has Try again. Unblocking a sender asks first.
+- **Tabs no longer blink as they appear**, and a side panel shows one line under its header, never two.
+- **A page can start switched off**, with `startsOff: true` in its `*.page.ts` file (`docs/shell/shell-and-apps.md`). No Course page uses it.
+
+**No migration was new**, nothing was deleted, and no route changed.
+
+**Checked.** The type check is clean, and the 310 tests in the 27 changed test files pass. Not opened in a browser: nothing runs on Course's port 3019.

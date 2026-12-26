@@ -317,7 +317,7 @@ function ButtonFields({
       {lockedUrl ? (
         <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm leading-relaxed text-muted-foreground">
           This button goes to the link the app makes for each person. That
-          cannot be changed here — it is the whole reason the email is sent.
+          cannot be changed here, because it is the whole reason the email is sent.
         </p>
       ) : (
         <TextField
@@ -607,7 +607,7 @@ export function BlockInspector({
           {block && editingDefault ? (
             <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
               This block is not in the email. What you change here is how every
-              new {BROADCAST_BLOCK_META[block.kind].name} block starts out — use
+              new {BROADCAST_BLOCK_META[block.kind].name} block starts out. Use
               the plus in the left panel to put one in.
             </p>
           ) : null}

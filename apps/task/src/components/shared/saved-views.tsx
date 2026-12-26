@@ -1,9 +1,9 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import { BookmarkIcon, BookmarkPlusIcon, CheckIcon, Loader2Icon, SettingsIcon, Trash2Icon, XIcon } from "lucide-react"
-import { toast } from "sonner"
 
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
+import { RainbowEdge } from "@/components/shared/rainbow-edge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -54,16 +54,7 @@ const NO_VIEW = ""
  * for less motion. Nothing is drawn while no view is picked.
  */
 function ActiveEdge({ on, children }: { on: boolean; children: React.ReactNode }) {
-  if (!on) return children
-  return (
-    <span className="relative inline-flex shrink-0 overflow-hidden rounded-lg p-px">
-      <span
-        aria-hidden
-        className="absolute top-1/2 left-1/2 aspect-square w-[200%] -translate-x-1/2 -translate-y-1/2 animate-spin bg-[conic-gradient(#ef4444,#f97316,#eab308,#22c55e,#3b82f6,#8b5cf6,#ec4899,#ef4444)] [animation-duration:2.5s] motion-reduce:animate-none"
-      />
-      {children}
-    </span>
-  )
+  return on ? <RainbowEdge>{children}</RainbowEdge> : children
 }
 
 function defaultDescribeError(error: unknown) {
@@ -145,7 +136,7 @@ export function SavedViewsControls({
 
   async function remove(view: SavedView) {
     setDeleting(view.id)
-    const ok = await run(() => deleteView(view.id), `"${view.name}" deleted.`)
+    const ok = await run(() => deleteView(view.id))
     setDeleting(null)
     if (ok) await router.invalidate()
   }
@@ -299,7 +290,6 @@ export function SaveViewDialog({
     }
     const ok = await run(() => saveView({ screen: here.screen, name: next, filters: kept }))
     if (!ok) return
-    toast.success(`Saved "${next}". It's in Views.`)
     onClose()
     await router.invalidate()
   }
@@ -418,7 +408,6 @@ function EditViewDialog({
     }
     const ok = await run(() => updateView({ viewId: view.id, name: next, filters: kept }))
     if (!ok) return
-    toast.success(`Saved changes to "${next}".`)
     onClose()
     await router.invalidate()
   }

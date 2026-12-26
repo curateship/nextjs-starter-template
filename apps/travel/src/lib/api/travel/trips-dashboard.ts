@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
+import { type WidgetLayout, widgetSizeFields } from "@/lib/admin-dashboard/overview-widgets"
 import { PAGE_MAX_LENGTH } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
 import { userGet, userPost } from "@/server/guards"
@@ -69,7 +69,7 @@ const loadWidgetsFn = createServerFn({ method: "GET" })
 
 const saveWidgetsFn = createServerFn({ method: "POST" })
   .middleware([userPost])
-  .inputValidator(z.object({ top: rowSchema, bottom: rowSchema }))
+  .inputValidator(z.object({ top: rowSchema, bottom: rowSchema, ...widgetSizeFields }))
   .handler(async ({ data, context }): Promise<WidgetLayout> => saveTripsWidgets(context.user.id, data))
 
 const overviewFn = createServerFn({ method: "GET" })

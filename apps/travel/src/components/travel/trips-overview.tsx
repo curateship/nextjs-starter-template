@@ -269,27 +269,30 @@ function NextTripWidget({
       {/* The cover fades into the card behind the words, as a panel's banner does. */}
       <CoverImage url={trip.coverUrl} className="absolute inset-0 size-full object-cover opacity-40" fallback={null} />
       {trip.coverUrl ? <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-transparent via-card/60 to-card" /> : null}
-      <div className="relative grid gap-1 p-3">
-        <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase">
-          <PlaneTakeoffIcon className="size-3.5" aria-hidden />
-          {onDay ? "On now" : countdown(trip)}
-        </span>
-        {/* Two lines at most, so a long name stays inside the widget (Travel polish part 12). */}
-        <span className="line-clamp-2 text-lg leading-tight font-semibold break-words">{trip.name}</span>
-        <span className="line-clamp-2 text-sm text-muted-foreground">
-          {[trip.destination, formatTripDates(trip.startDate, trip.days), onDay].filter(Boolean).join(" · ")}
-        </span>
-        <Button
-          type="button"
-          size="sm"
-          className="mt-1 justify-self-start"
-          // On now, today's column; the board opens on today by itself.
-          onClick={() => void navigate({ to: "/trips/$tripId", params: { tripId: trip.id } })}
-        >
-          <ArrowUpRightIcon className="size-4" />
-          {onDay ? "Open today" : "Open trip"}
-        </Button>
-      </div>
+      {/* As tall as the words while they fit, and scrolling once the widget is dragged shorter than they are. */}
+      <ScrollArea className="flex min-h-0 flex-col" viewportClassName="h-auto min-h-0">
+        <div className="grid gap-1 p-3">
+          <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase">
+            <PlaneTakeoffIcon className="size-3.5" aria-hidden />
+            {onDay ? "On now" : countdown(trip)}
+          </span>
+          {/* Two lines at most, so a long name stays inside the widget (Travel polish part 12). */}
+          <span className="line-clamp-2 text-lg leading-tight font-semibold break-words">{trip.name}</span>
+          <span className="line-clamp-2 text-sm text-muted-foreground">
+            {[trip.destination, formatTripDates(trip.startDate, trip.days), onDay].filter(Boolean).join(" · ")}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            className="mt-1 justify-self-start"
+            // On now, today's column; the board opens on today by itself.
+            onClick={() => void navigate({ to: "/trips/$tripId", params: { tripId: trip.id } })}
+          >
+            <ArrowUpRightIcon className="size-4" />
+            {onDay ? "Open today" : "Open trip"}
+          </Button>
+        </div>
+      </ScrollArea>
     </div>
   )
 }
@@ -581,30 +584,32 @@ function NextMoneyWidget({ read, trip, noTrip }: { read: Read<OverviewFigures>; 
         const budget = money?.budgetCents ?? null
         const share = budget ? Math.min(1, planned / budget) : null
         return (
-          <div className="grid content-start gap-2 p-3">
-            <span className="text-sm text-muted-foreground">{trip.name}</span>
-            <span className="text-lg font-semibold tabular-nums">
-              {formatMoney(planned, trip.currency)}
-              {budget ? <span className="text-sm font-normal text-muted-foreground"> of {formatMoney(budget, trip.currency)}</span> : null}
-            </span>
-            {share !== null ? (
-              <div
-                className="h-2 overflow-hidden rounded-full bg-muted"
-                role="meter"
-                aria-label="Budget planned"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(share * 100)}
-              >
-                <div className="h-full rounded-full bg-primary" style={{ width: `${share * 100}%` }} />
-              </div>
-            ) : (
-              <span className="text-xs text-muted-foreground">No budget set. The Budget block in the trip's description sets one.</span>
-            )}
-            {budget && planned > budget ? (
-              <span className="text-xs text-destructive">{formatMoney(planned - budget, trip.currency)} over the budget.</span>
-            ) : null}
-          </div>
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="grid content-start gap-2 p-3">
+              <span className="text-sm text-muted-foreground">{trip.name}</span>
+              <span className="text-lg font-semibold tabular-nums">
+                {formatMoney(planned, trip.currency)}
+                {budget ? <span className="text-sm font-normal text-muted-foreground"> of {formatMoney(budget, trip.currency)}</span> : null}
+              </span>
+              {share !== null ? (
+                <div
+                  className="h-2 overflow-hidden rounded-full bg-muted"
+                  role="meter"
+                  aria-label="Budget planned"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(share * 100)}
+                >
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${share * 100}%` }} />
+                </div>
+              ) : (
+                <span className="text-xs text-muted-foreground">No budget set. The Budget block in the trip's description sets one.</span>
+              )}
+              {budget && planned > budget ? (
+                <span className="text-xs text-destructive">{formatMoney(planned - budget, trip.currency)} over the budget.</span>
+              ) : null}
+            </div>
+          </ScrollArea>
         )
       }}
     </Loaded>

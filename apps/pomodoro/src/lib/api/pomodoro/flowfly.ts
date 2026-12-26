@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import { createErrorMessage } from "../error-message"
-import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
+import { type WidgetLayout, widgetSizeFields } from "@/lib/admin-dashboard/overview-widgets"
 import { PAGE_MAX_LENGTH } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
 import { FLOWFLY_PAGE_ERRORS } from "@/lib/pomodoro/flowfly-page"
@@ -86,7 +86,7 @@ const loadWidgetsFn = createServerFn({ method: "GET" })
 
 const saveWidgetsFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ top: rowSchema, bottom: rowSchema }))
+  .inputValidator(z.object({ top: rowSchema, bottom: rowSchema, ...widgetSizeFields }))
   .handler(async ({ data, context }): Promise<WidgetLayout> => saveFlowflyWidgets(context.user.id, data))
 
 const countsFn = createServerFn({ method: "GET" })

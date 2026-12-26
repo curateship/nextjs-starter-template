@@ -64,6 +64,8 @@ export type SystemEmailDetail = {
   preheader: string
   fromName: string | null
   blocks: BroadcastBlock[]
+  /** True once somebody has saved a change, false for the built-in wording. */
+  edited: boolean
 }
 
 export type SystemEmailSendItem = {
@@ -308,6 +310,8 @@ function toDetail(
     preheader: row.preheader,
     fromName: row.fromName,
     blocks: parseStoredBlocks(row.blocks),
+    // A saved row is a changed email; the built-in wording has none.
+    edited: true,
   }
 }
 
@@ -321,6 +325,7 @@ function builtInSystemEmail(
     preheader: "",
     fromName: null,
     blocks: createSystemEmailBlocks(kind, blockDefaults),
+    edited: false,
   }
 }
 

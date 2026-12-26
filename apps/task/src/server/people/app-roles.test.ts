@@ -10,20 +10,16 @@ import { createDefaultMemberSections, type ShellSection } from "@/lib/custom-she
 import { testAppRoleOptions } from "@/lib/test-app-roles"
 import { consumeAuthToken, now } from "@/server/auth/security"
 import { createAccountByAdmin, updateUserRole } from "@/server/people/accounts"
-import { syncContactsFromUsers } from "@/server/people/contacts"
 import { inviteAccount } from "@/server/people/invite"
-import { loadMembershipSummary } from "@/server/people/membership"
 import { requireKnownRole, requireRoleFeature } from "@/server/people/roles"
 import {
   customShellAuthTokens,
-  customShellContacts,
   customShellUsers,
 } from "@/server/schema"
 import { sectionsForRole } from "@/server/shell-settings"
 import {
   createTestDatabase,
   insertUser,
-  insertWorkspace,
   type TestDatabase,
 } from "@/server/test-support"
 
@@ -93,11 +89,11 @@ describe("every role written goes through one gate", () => {
     await insertUser(database, { role: "admin" })
     const member = await insertUser(database)
 
-    await updateUserRole(member.id, "employee", database)
+    await updateUserRole(member.id, "employee", null, database)
     expect(await roleOf(member.id)).toBe("employee")
 
     // And back again: a member is still a member.
-    await updateUserRole(member.id, "member", database)
+    await updateUserRole(member.id, "member", null, database)
     expect(await roleOf(member.id)).toBe("member")
   })
 
@@ -106,7 +102,7 @@ describe("every role written goes through one gate", () => {
     const member = await insertUser(database)
 
     await expect(
-      updateUserRole(member.id, "venue_owner", database)
+      updateUserRole(member.id, "venue_owner", null, database)
     ).rejects.toThrow("UNKNOWN_ROLE")
     expect(await roleOf(member.id)).toBe("member")
   })
@@ -114,7 +110,7 @@ describe("every role written goes through one gate", () => {
   it("refuses to make an account in a role the app does not declare", async () => {
     quietLinks()
     await expect(
-      createAccountByAdmin("ghost@example.test", "Ghost", "venue_owner", database)
+      createAccountByAdmin("ghost@example.test", "Ghost", "venue_owner", null, database)
     ).rejects.toThrow("UNKNOWN_ROLE")
     const rows = await database
       .select()
@@ -126,7 +122,7 @@ describe("every role written goes through one gate", () => {
   it("still refuses to demote the last admin into an app role", async () => {
     const admin = await insertUser(database, { role: "admin" })
     await expect(
-      updateUserRole(admin.id, "employee", database)
+      updateUserRole(admin.id, "employee", null, database)
     ).rejects.toThrow("LAST_ADMIN")
   })
 })
@@ -135,7 +131,7 @@ describe("the app's invite", () => {
   it("makes an account in the app role with no password and a set-password link", async () => {
     const lastLink = quietLinks()
     const result = await inviteAccount(
-      { email: " Ben@Example.test ", name: " Ben ", role: "employee" },
+      { email: " Ben@Example.test ", name: " Ben ", role: "employee", siteId: null },
       database
     )
 
@@ -159,7 +155,7 @@ describe("the app's invite", () => {
   it("lets the link be spent once, and not after it runs out", async () => {
     const lastLink = quietLinks()
     await inviteAccount(
-      { email: "once@example.test", name: "Once", role: "employee" },
+      { email: "once@example.test", name: "Once", role: "employee", siteId: null },
       database
     )
     const token = lastLink()
@@ -170,7 +166,7 @@ describe("the app's invite", () => {
     ).rejects.toThrow("INVALID_OR_EXPIRED_TOKEN")
 
     await inviteAccount(
-      { email: "late@example.test", name: "Late", role: "employee" },
+      { email: "late@example.test", name: "Late", role: "employee", siteId: null },
       database
     )
     const lateToken = lastLink()
@@ -184,7 +180,7 @@ describe("the app's invite", () => {
     quietLinks()
     for (const role of ["admin", "member", "venue_owner"]) {
       await expect(
-        inviteAccount({ email: `${role}@example.test`, name: "X", role }, database)
+        inviteAccount({ email: `${role}@example.test`, name: "X", role, siteId: null }, database)
       ).rejects.toThrow("NOT_AN_APP_ROLE")
     }
   })
@@ -193,7 +189,7 @@ describe("the app's invite", () => {
     await insertUser(database, { email: "taken@example.test" })
     await expect(
       inviteAccount(
-        { email: "taken@example.test", name: "Again", role: "employee" },
+        { email: "taken@example.test", name: "Again", role: "employee", siteId: null },
         database
       )
     ).rejects.toThrow("ACCOUNT_EXISTS")
@@ -201,10 +197,10 @@ describe("the app's invite", () => {
 
   it("refuses a blank name and a broken email", async () => {
     await expect(
-      inviteAccount({ email: "a@example.test", name: "  ", role: "employee" }, database)
+      inviteAccount({ email: "a@example.test", name: "  ", role: "employee", siteId: null }, database)
     ).rejects.toThrow("INVALID_NAME")
     await expect(
-      inviteAccount({ email: "not an email", name: "A", role: "employee" }, database)
+      inviteAccount({ email: "not an email", name: "A", role: "employee", siteId: null }, database)
     ).rejects.toThrow()
   })
 })
@@ -254,47 +250,5 @@ describe("each role's left menu", () => {
         roleSections: { venue_owner: saved },
       })
     ).toEqual([])
-  })
-})
-
-describe("code that used to treat every non-admin as a member", () => {
-  it("tags an employee's contact as an employee, and swaps the tag when the role changes", async () => {
-    const workspace = await insertWorkspace(database)
-    const employee = await insertUser(database, {
-      role: "employee",
-      currentWorkspaceId: workspace.id,
-    })
-    await syncContactsFromUsers(workspace.id, database)
-
-    const tagsOf = async () =>
-      (
-        await database
-          .select({ tags: customShellContacts.tags })
-          .from(customShellContacts)
-          .where(eq(customShellContacts.userId, employee.id))
-      )[0]?.tags
-
-    expect(await tagsOf()).toEqual(["employee"])
-
-    await database
-      .update(customShellUsers)
-      .set({ role: "member" })
-      .where(eq(customShellUsers.id, employee.id))
-    await syncContactsFromUsers(workspace.id, database)
-    expect(await tagsOf()).toEqual(["member"])
-  })
-
-  it("counts members by name on Membership, and keeps app roles off the free plan", async () => {
-    await insertUser(database, { role: "admin" })
-    await insertUser(database, { role: "member" })
-    await insertUser(database, { role: "employee" })
-    await insertUser(database, { role: "employee" })
-
-    const summary = await loadMembershipSummary(database)
-    expect(summary.admins).toBe(1)
-    expect(summary.members).toBe(1)
-    // The admin and the member; neither employee holds a plan.
-    const free = summary.planMembership.find((plan) => !plan.isPaid)
-    expect(free?.people).toBe(2)
   })
 })

@@ -27,6 +27,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { appFrontPageRowKind } from "@/lib/app-options"
+import { plural } from "@/lib/format/plural"
 import { PUBLIC_DEVICE_LABELS } from "@/lib/pages/public-device"
 import {
   APP_FRONT_PAGE_ROW_KIND,
@@ -166,7 +167,7 @@ export function FrontPageBlockList({
         // swapping it in renames this header rather than fixing anything, and
         // what a second page's header should say is Tyler's call.
         title="Front page"
-        meta={rows.length === 1 ? "1 block" : `${rows.length} blocks`}
+        meta={`${rows.length} ${plural(rows.length, "block")}`}
         action={
           /* Straight to the page as a visitor sees it, which is the question
              somebody building it asks constantly. The address is the page's

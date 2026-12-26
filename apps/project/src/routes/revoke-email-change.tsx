@@ -82,7 +82,7 @@ function RevokeEmailChangeRoute() {
       >
         <p className="text-sm text-muted-foreground">
           The move to {stopped.cancelledEmail} has been cancelled, and every
-          browser signed in to this account has been signed out — including
+          browser signed in to this account has been signed out, including
           whoever asked for it.
         </p>
         <p className="text-sm text-muted-foreground">

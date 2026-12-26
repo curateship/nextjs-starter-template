@@ -91,5 +91,5 @@ export const getBlockedSenderErrorMessage = createErrorMessage(
       "That is not an address or a domain. Write a full address, or a domain as @example.com.",
     CRM_BLOCK_NOT_FOUND: "That one is no longer on the list.",
   },
-  "That did not work. Try again."
+  "Something went wrong with the blocked senders. Check your connection and try again."
 )

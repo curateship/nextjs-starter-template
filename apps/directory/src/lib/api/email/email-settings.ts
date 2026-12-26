@@ -41,11 +41,11 @@ export const getEmailSettingsErrorMessage = createErrorMessage(
   {
     FORBIDDEN: "Only an admin can manage email settings.",
     ENCRYPTION_NOT_CONFIGURED:
-      "The server can't store keys yet: its CUSTOM_SHELL_SECRET_ENCRYPTION_KEY setting is missing. Nothing was saved — keys are never stored unscrambled.",
+      "The server can't store keys yet: its CUSTOM_SHELL_SECRET_ENCRYPTION_KEY setting is missing. Nothing was saved, because keys are never stored unscrambled.",
     SECRET_UNREADABLE:
       "The saved key can't be read back because the server's scrambling secret changed. Paste the key again to fix it.",
     EMPTY_KEY: "Paste a key before saving.",
-    NO_KEY: "There's no key to test yet — paste one first.",
+    NO_KEY: "There's no key to test yet. Paste one first.",
     INVALID_FROM_EMAIL:
       "The from address doesn't look like an email address. Check it and try again.",
     INVALID_INBOUND_ADDRESS:

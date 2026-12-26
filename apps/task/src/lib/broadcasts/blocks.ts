@@ -5,6 +5,7 @@ export const BROADCAST_BLOCK_KINDS = [
   "richText",
   "button",
   "divider",
+  "spacer",
   "footer",
 ] as const
 
@@ -20,6 +21,8 @@ const headerContentSchema = z.object({
   logoUrl: z.string().trim().max(2000).default(""),
   logoWidth: z.number().int().min(16).max(600).default(120),
   logoHeight: z.number().int().min(8).max(600).nullable().default(null),
+  /** Off, a header with a logo shows only the logo. With no logo the name always shows. */
+  showName: z.boolean().default(true),
   alignment: alignmentSchema.default("center"),
   backgroundColor: hexColorSchema.default("#ffffff"),
   paddingTop: z.number().int().min(0).max(120).default(20),
@@ -75,8 +78,14 @@ const buttonContentSchema = z.object({
   label: z.string().trim().max(120).default("Open"),
   /** Blank means "the link the app makes" — see ACTION_URL_TOKEN. */
   url: z.string().trim().max(2000).default(""),
+  /** The button's own colour. */
   backgroundColor: hexColorSchema.default("#18181b"),
   textColor: hexColorSchema.default("#fafafa"),
+  /**
+   * The strip the button sits on, edge to edge, like a text block's
+   * background. White, as every email's page already was behind a button.
+   */
+  blockBackgroundColor: hexColorSchema.default("#ffffff"),
   alignment: alignmentSchema.default("left"),
   borderRadius: z.number().int().min(0).max(40).default(8),
   padding: z.number().int().min(0).max(120).default(20),
@@ -87,6 +96,17 @@ const dividerContentSchema = z.object({
   thickness: z.number().int().min(1).max(16).default(1),
   width: z.number().int().min(10).max(100).default(100),
   spacing: z.number().int().min(0).max(120).default(20),
+})
+
+/**
+ * Empty space of a set height, painted in its own colour (Tyler, 14 Dec 2026:
+ * "Add a new "Spacer" block for the email block"). A divider with no line
+ * would do the same job less honestly, and could not take a colour to match
+ * the blocks either side of it.
+ */
+const spacerContentSchema = z.object({
+  height: z.number().int().min(4).max(200).default(24),
+  backgroundColor: hexColorSchema.default("#ffffff"),
 })
 
 const footerContentSchema = z.object({
@@ -121,6 +141,11 @@ export const broadcastBlockSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     id: blockIdSchema,
+    kind: z.literal("spacer"),
+    content: spacerContentSchema,
+  }),
+  z.object({
+    id: blockIdSchema,
     kind: z.literal("footer"),
     content: footerContentSchema,
   }),
@@ -132,6 +157,19 @@ export const broadcastBlocksSchema = z
 
 export type BroadcastBlock = z.infer<typeof broadcastBlockSchema>
 
+/**
+ * The buttons a newsletter cannot be sent with: no address, or one that is not
+ * http, https or mailto. The send refuses these (`BUTTON_WITHOUT_LINK`) and
+ * Review and send names them before anyone presses Send, so both read this one
+ * list and can never disagree.
+ */
+export function buttonsWithoutLink(blocks: BroadcastBlock[]) {
+  return blocks.filter(
+    (block): block is Extract<BroadcastBlock, { kind: "button" }> =>
+      block.kind === "button" && !safeLinkUrl(block.content.url)
+  )
+}
+
 export const BROADCAST_BLOCK_META: Record<
   BroadcastBlockKind,
   { name: string; description: string }
@@ -140,6 +178,7 @@ export const BROADCAST_BLOCK_META: Record<
   richText: { name: "Rich text", description: "Formatted text content" },
   button: { name: "Button", description: "A button to click" },
   divider: { name: "Divider", description: "Horizontal separator" },
+  spacer: { name: "Spacer", description: "Empty space" },
   footer: { name: "Footer", description: "Company info and unsubscribe" },
 }
 
@@ -214,9 +253,42 @@ export function createBroadcastBlock(
       return { id, kind, content: buttonContentSchema.parse({}) }
     case "divider":
       return { id, kind, content: dividerContentSchema.parse({}) }
+    case "spacer":
+      return { id, kind, content: spacerContentSchema.parse({}) }
     case "footer":
       return { id, kind, content: footerContentSchema.parse({}) }
   }
+}
+
+/**
+ * Puts a block picked from a Rich text block's "/" list where the "/" was
+ * typed. The words above it (`before`) stay in the block, and the words below
+ * (`after`) get a Rich text block of their own, coloured and spaced as the
+ * first. With nothing above, the picked block takes the block's place, and
+ * Rich text picked there leaves the block as it is.
+ */
+export function placeBlockInRichText(
+  blocks: BroadcastBlock[],
+  blockId: string,
+  kind: BroadcastBlockKind,
+  parts: { before: string; after: string },
+  defaults: BroadcastBlockDefaults = {}
+): BroadcastBlock[] {
+  const index = blocks.findIndex((block) => block.id === blockId)
+  const source = blocks[index]
+  if (!source || source.kind !== "richText") return blocks
+  const withWords = (id: string, htmlContent: string): BroadcastBlock => ({
+    ...source,
+    id,
+    content: { ...source.content, htmlContent },
+  })
+  const above = parts.before ? [withWords(source.id, parts.before)] : []
+  const below = parts.after ? [withWords(`richText-${crypto.randomUUID()}`, parts.after)] : []
+  const picked =
+    kind === "richText" && !parts.before
+      ? withWords(source.id, "")
+      : createBroadcastBlock(kind, defaults)
+  return [...blocks.slice(0, index), ...above, picked, ...below, ...blocks.slice(index + 1)]
 }
 
 /** Blocks a fresh broadcast starts with when no default template exists. */

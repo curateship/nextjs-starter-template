@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 
 import { AutomationNodeIcon } from "@/components/automations/automation-node-icon"
+import { EmptyRow } from "@/components/shared/feed-card"
 import { InspectorNote } from "@/components/automations/inspector-card"
 import { RecordFrame } from "@/components/crm/record-frame"
 import { DashboardCardHeader } from "@/components/shared/dashboard-card-header"
@@ -614,7 +615,7 @@ function ago(iso: string) {
  */
 function ActivityList({ report }: { report: LiveFlowReport }) {
   if (!report.recent.length) {
-    return <p className="text-sm text-muted-foreground">Nothing yet. Each step shows here as somebody passes it.</p>
+    return <EmptyRow className="py-4">Nothing yet. Each step shows here as somebody passes it.</EmptyRow>
   }
   return (
     <ol className="grid gap-4">

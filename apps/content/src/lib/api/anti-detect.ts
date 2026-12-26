@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { ANTI_DETECT_PAGE_ERRORS } from "@/lib/anti-detect/page"
 import { ANTI_DETECT_LIST_SECTIONS } from "@/lib/anti-detect/search"
-import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
+import { type WidgetLayout, widgetSizeFields } from "@/lib/admin-dashboard/overview-widgets"
 import { PAGE_MAX_LENGTH } from "@/lib/notes/page-body"
 import { coverImagesSchema, coverSchema } from "@/lib/notes/page-cover"
 import {
@@ -75,7 +75,7 @@ const loadWidgetsFn = createServerFn({ method: "GET" })
 
 const saveWidgetsFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ top: rowSchema, bottom: rowSchema }))
+  .inputValidator(z.object({ top: rowSchema, bottom: rowSchema, ...widgetSizeFields }))
   .handler(async ({ data, context }): Promise<WidgetLayout> => saveAntiDetectWidgets(context.user.id, data))
 
 /** The left page and the Dashboards block's hidden sections and order. */

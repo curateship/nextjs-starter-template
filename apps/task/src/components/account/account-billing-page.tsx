@@ -137,12 +137,7 @@ export function AccountBillingPage({
 
   const handlePause = React.useCallback(
     async (paused: boolean) => {
-      const worked = await runPause(
-        () => setOwnPlanPaused(paused),
-        paused
-          ? "Your plan is paused. Nothing more will be billed until you start it again."
-          : "Your plan is running again. Billing starts from today."
-      )
+      const worked = await runPause(() => setOwnPlanPaused(paused))
       if (worked) {
         setConfirmingPause(false)
         onChanged()
@@ -489,7 +484,7 @@ function CancellationConfirmCard({
  * handed back, and starting again starts the money again.
  */
 function pauseWarning(planName: string) {
-  return `Your billing stops now — you will not be charged again until you start ${planName} back up. While it is paused you are on the free plan, so anything ${planName} unlocks stops working. The time you have already paid for is not refunded.`
+  return `Your billing stops now. You will not be charged again until you start ${planName} back up. While it is paused you are on the free plan, so anything ${planName} unlocks stops working. The time you have already paid for is not refunded.`
 }
 
 /**
@@ -617,7 +612,7 @@ function InvoicesCard({ invoices }: { invoices: BillingInvoice[] }) {
                           className="block max-w-56 truncate"
                           title={invoice.number ?? undefined}
                         >
-                          {invoice.number ?? "—"}
+                          {invoice.number ?? "-"}
                         </span>
                       </TableCell>
                       <TableCell column="meta">
@@ -645,7 +640,7 @@ function InvoicesCard({ invoices }: { invoices: BillingInvoice[] }) {
                             </a>
                           </Button>
                         ) : (
-                          "—"
+                          "-"
                         )}
                       </TableCell>
                     </TableRow>

@@ -8,6 +8,11 @@ import type { PageDescriptor } from "./page-descriptor"
  * "everyone", and a page nobody has touched has nothing stored about it at
  * all — so an install that never opens this screen behaves exactly as it did
  * before the setting existed.
+ *
+ * One kind of page has a different default: a page whose declaration says
+ * `startsOff` is switched off until an admin switches it on. It still needs
+ * no saved row, and what is stored for it is still only a change from its own
+ * default — "everyone" or "members" for such a page, never "off".
  */
 /**
  * The choices, in the order they are offered — and the list the type is made
@@ -24,17 +29,6 @@ export const PAGE_VISIBILITY_LABELS: Record<PageVisibility, string> = {
   off: "Switched off",
 }
 
-/**
- * The same choice as the end of a sentence, for the toast that confirms a
- * change: "Pricing is now members only." Two screens change this setting, so
- * the wording lives here rather than in each of them.
- */
-export const PAGE_VISIBILITY_SENTENCES: Record<PageVisibility, string> = {
-  everyone: "open to everyone.",
-  members: "members only.",
-  off: "switched off.",
-}
-
 /** What is stored about one page. Only visibility today; later tasks add more. */
 export type PageOverride = {
   visibility: PageVisibility
@@ -42,6 +36,14 @@ export type PageOverride = {
 
 /** Address → what has been changed about that page. An absent page is default. */
 export type ShellPageOverrides = Record<string, PageOverride>
+
+/**
+ * As much of a page as its visibility depends on. `startsOff` is optional
+ * because a page an admin wrote has no declaration to say it in, and such a
+ * page is open to everyone until it is switched.
+ */
+type SwitchedPage = Pick<PageDescriptor, "path" | "canSwitchOff"> &
+  Partial<Pick<PageDescriptor, "startsOff">>
 
 /**
  * How many pages may carry an override. A generous ceiling on a hand-edited
@@ -61,9 +63,15 @@ export function isPageVisibility(value: unknown): value is PageVisibility {
 /**
  * A saved value can predate this setting or have been hand-edited in the
  * database. Anything that is not clearly an address and one of the three
- * choices is dropped, which leaves that page on "everyone" — the same rule the
- * other app-wide settings follow, and the safe direction: a junk value
+ * choices is dropped, which leaves that page on its default — the same rule
+ * the other app-wide settings follow, and the safe direction: a junk value
  * silently hiding a page is far worse than one that is ignored.
+ *
+ * A saved "everyone" is kept. It used to be dropped here as the default, but
+ * for a page that starts off it is the admin's choice to switch the page on,
+ * and this function is not told which page is which. On any other page it
+ * reads the same as no entry at all, and `withPageVisibility` never writes
+ * one there.
  */
 export function normalizePageOverrides(value: unknown): ShellPageOverrides {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -80,10 +88,6 @@ export function normalizePageOverrides(value: unknown): ShellPageOverrides {
 
     const visibility = (entry as Partial<PageOverride>).visibility
     if (!isPageVisibility(visibility)) continue
-    // "everyone" is the default, so storing it would be a row that says
-    // nothing. Dropping it here keeps "untouched" and "set back to normal"
-    // the same state rather than two that behave alike but read differently.
-    if (visibility === "everyone") continue
 
     overrides[path] = { visibility }
   }
@@ -92,7 +96,17 @@ export function normalizePageOverrides(value: unknown): ShellPageOverrides {
 }
 
 /**
- * Who may see this page — **the one place the default is written**.
+ * Who may see a page nobody has switched — **the one place the default is
+ * written**. Everyone, unless the page's own declaration says it starts off.
+ */
+function defaultPageVisibility(
+  page: Pick<SwitchedPage, "startsOff">
+): PageVisibility {
+  return page.startsOff ? "off" : "everyone"
+}
+
+/**
+ * Who may see this page.
  *
  * A page the shell refuses to switch off always answers "everyone", whatever
  * the settings row says. That is deliberate and it is the whole lockout
@@ -102,8 +116,30 @@ export function normalizePageOverrides(value: unknown): ShellPageOverrides {
  */
 export function pageVisibility(
   overrides: ShellPageOverrides,
-  page: Pick<PageDescriptor, "path" | "canSwitchOff">
+  page: SwitchedPage
 ): PageVisibility {
   if (!page.canSwitchOff) return "everyone"
-  return overrides[page.path]?.visibility ?? "everyone"
+  return overrides[page.path]?.visibility ?? defaultPageVisibility(page)
+}
+
+/**
+ * The map after an admin picks who may see a page.
+ *
+ * Back to the page's own default means no entry at all, so "never touched"
+ * and "set back to normal" are one state rather than two that behave the
+ * same. For most pages that default is "everyone". For a page that starts off
+ * it is "off", so switching such a page on is the choice that gets stored.
+ */
+export function withPageVisibility(
+  overrides: ShellPageOverrides,
+  page: Pick<SwitchedPage, "path" | "startsOff">,
+  visibility: PageVisibility
+): ShellPageOverrides {
+  const next = { ...overrides }
+  if (visibility === defaultPageVisibility(page)) {
+    delete next[page.path]
+  } else {
+    next[page.path] = { visibility }
+  }
+  return next
 }

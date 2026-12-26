@@ -564,6 +564,12 @@ are what used to sit above or beside the old tables:
 - Send history, from the Outreach page. A row opens that listing on the
   Outreach row.
 
+The gap under a top widget is dragged up or down to change that widget's
+height, and the gap between two columns is dragged left or right to change the
+columns' widths. Both are saved with the site's layout. The rules are the
+shell's, in `docs/shell/admin-blocks-and-widgets.md`. Featured income scrolls when it
+holds more than one currency and the widget is short.
+
 ## Why it draws in the browser only
 
 The route has `ssr: false`. Drawn on the server, the shell's three-panel

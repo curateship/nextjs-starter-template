@@ -81,6 +81,13 @@ the shell's grid of up to two rows. Overview has no right panel. Each widget
 shows once, and each person's layout is their own. A widget's ⋮ and an empty
 spot change it, and so does the left ⋮'s Widgets tab.
 
+The gap under a top widget is dragged up or down to change its height, and the
+gap between two columns is dragged left or right to change their widths. Both
+are saved with your layout, and the rules are the shell's, in
+`docs/shell/admin-blocks-and-widgets.md`. On a short widget the two maps shrink
+to fit, and Next trip, Next trip's money and the small card on a clicked pin
+scroll.
+
 - **The layout to start with:**
   - Top row: Next trip, World map and Year. The World map took Map's place on
     26 Dec 2026, since it needs no Google key. Only someone who has never

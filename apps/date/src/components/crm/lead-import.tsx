@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { addLeads, getLeadErrorMessage } from "@/lib/api/crm/leads"
-import { CONTACT_IMPORT_MAX_ROWS, parseCsv } from "@/lib/contacts/contact-csv"
+import { CONTACT_IMPORT_MAX_ROWS, isCsvFileName, parseCsv } from "@/lib/contacts/contact-csv"
 import {
   guessLeadImportField as guessImportField,
   LEAD_IMPORT_BATCH,
@@ -29,6 +29,7 @@ import {
   readLeadImportRows,
   type LeadImportField as ImportField,
 } from "@/lib/crm/lead-csv"
+import { plural } from "@/lib/format/plural"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -62,6 +63,11 @@ export function LeadImportDialog({
   const [file, setFile] = React.useState<ReadFile | null>(null)
   const [sent, setSent] = React.useState<number | null>(null)
   const [dragging, setDragging] = React.useState(false)
+  // Stop is asked for between batches: the one on its way finishes, no more
+  // are sent, and the window stays open to say how many are in.
+  const stopAsked = React.useRef(false)
+  const [stopping, setStopping] = React.useState(false)
+  const [stopped, setStopped] = React.useState<{ done: number; total: number } | null>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const busy = sent !== null
 
@@ -70,6 +76,11 @@ export function LeadImportDialog({
 
   const pick = async (picked: File | undefined) => {
     if (!picked) return
+    // A dropped file skips the picker's CSV filter, so the name is checked.
+    if (!isCsvFileName(picked.name)) {
+      showErrorToast(`${picked.name} is not a CSV file. Save it as a CSV first, then import it.`)
+      return
+    }
     const text = await picked.text().catch(() => null)
     const table = text === null ? [] : parseCsv(text)
     const [headings, ...rows] = table
@@ -86,6 +97,7 @@ export function LeadImportDialog({
     const fields = headings.map(guessImportField)
     // Only one column can be the address; a second guess is left out.
     const firstEmail = fields.indexOf("email")
+    setStopped(null)
     setFile({
       name: picked.name,
       headings,
@@ -94,7 +106,8 @@ export function LeadImportDialog({
     })
   }
 
-  const setField = (column: number, field: ImportField) =>
+  const setField = (column: number, field: ImportField) => {
+    setStopped(null)
     setFile((current) =>
       current
         ? {
@@ -106,6 +119,7 @@ export function LeadImportDialog({
           }
         : current
     )
+  }
 
   const start = async () => {
     if (!file || !read) {
@@ -120,14 +134,25 @@ export function LeadImportDialog({
       showErrorToast("None of the rows has a real email address, so there is nobody to import.")
       return
     }
+    stopAsked.current = false
+    setStopped(null)
     setSent(0)
     for (let at = 0; at < read.rows.length; at += LEAD_IMPORT_BATCH) {
       const batch = read.rows.slice(at, at + LEAD_IMPORT_BATCH)
       try {
         await addLeads({ from: "csv", rows: batch })
-        setSent(at + batch.length)
+        const done = at + batch.length
+        setSent(done)
+        if (stopAsked.current && done < read.rows.length) {
+          setSent(null)
+          setStopping(false)
+          setStopped({ done, total: read.rows.length })
+          await onImported()
+          return
+        }
       } catch (error) {
         setSent(null)
+        setStopping(false)
         showErrorToast(
           at === 0
             ? getLeadErrorMessage(error)
@@ -183,7 +208,7 @@ export function LeadImportDialog({
                   >
                     <p className="text-sm">
                       {file
-                        ? `${file.name}, ${file.rows.length.toLocaleString()} ${file.rows.length === 1 ? "row" : "rows"}`
+                        ? `${file.name}, ${file.rows.length.toLocaleString()} ${plural(file.rows.length, "row")}`
                         : "Drop a CSV file here, or choose one."}
                     </p>
                     <Button type="button" variant="outline" disabled={busy} onClick={() => inputRef.current?.click()}>
@@ -240,24 +265,42 @@ export function LeadImportDialog({
                       </div>
                     ))}
                     <p className="text-sm text-muted-foreground" aria-live="polite">
-                      {!hasEmail
-                        ? "Pick the column that holds the email address."
-                        : describeReady(read?.rows.length ?? 0, read?.invalid ?? 0)}
+                      {stopped
+                        ? `Stopped. ${stopped.done.toLocaleString()} of ${stopped.total.toLocaleString()} ${plural(stopped.total, "lead")} are in.`
+                        : !hasEmail
+                          ? "Pick the column that holds the email address."
+                          : describeReady(read?.rows.length ?? 0, read?.invalid ?? 0)}
                     </p>
                   </CardContent>
                 </Card>
               ) : null}
             </DialogBody>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={requestClose} disabled={busy}>
-                Cancel
-              </Button>
+              {busy ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={stopping}
+                  onClick={() => {
+                    stopAsked.current = true
+                    setStopping(true)
+                  }}
+                >
+                  {stopping ? "Stopping…" : "Stop"}
+                </Button>
+              ) : (
+                // After a stop nothing typed is left to lose, so Close shuts
+                // the window without asking.
+                <Button type="button" variant="outline" onClick={stopped ? onClose : requestClose}>
+                  {stopped ? "Close" : "Cancel"}
+                </Button>
+              )}
               <Button type="submit" disabled={busy}>
                 {busy ? <Loader2Icon className="animate-spin" /> : null}
                 {busy
                   ? `Importing ${sent.toLocaleString()} of ${(read?.rows.length ?? 0).toLocaleString()}`
                   : read && read.rows.length
-                    ? `Import ${read.rows.length.toLocaleString()} ${read.rows.length === 1 ? "lead" : "leads"}`
+                    ? `Import ${read.rows.length.toLocaleString()} ${plural(read.rows.length, "lead")}`
                     : "Import leads"}
               </Button>
             </DialogFooter>
@@ -270,7 +313,7 @@ export function LeadImportDialog({
 
 /** How many will go in, and how many rows are left out. */
 function describeReady(ready: number, invalid: number): string {
-  const people = `${ready.toLocaleString()} ${ready === 1 ? "lead" : "leads"} ready to import.`
+  const people = `${ready.toLocaleString()} ${plural(ready, "lead")} ready to import.`
   if (!invalid) return people
-  return `${people} ${invalid.toLocaleString()} ${invalid === 1 ? "row has" : "rows have"} no real email address and will be left out.`
+  return `${people} ${invalid.toLocaleString()} ${plural(invalid, "row has", "rows have")} no real email address and will be left out.`
 }

@@ -18,6 +18,7 @@ import {
   appShowsRunButton,
   appOffersMemberTest,
   appPaletteGroups,
+  appPricingSection,
   appPublicTheme,
   appSettingsTabs,
   catchAllOverride,
@@ -111,6 +112,10 @@ describe("an option nobody set means what the shell always did", () => {
     // this is the difference between "written pages as always" and an app
     // getting first refusal on every address in the app.
     expect(catchAllOverride({})).toBeNull()
+  })
+
+  it("leaves the Pricing page to the plans alone", () => {
+    expect(appPricingSection({})).toBeNull()
   })
 })
 

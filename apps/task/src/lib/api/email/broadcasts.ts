@@ -23,6 +23,7 @@ import {
   resumeBroadcast,
   scheduleBroadcast,
   sendTestBroadcast,
+  sendTestTemplate,
   startBroadcastSendNow,
 } from "@/server/email/broadcast-send"
 import {
@@ -32,13 +33,16 @@ import {
   deleteWorkspaceTemplates,
   duplicateWorkspaceBroadcast,
   getWorkspaceBroadcast,
+  BROADCAST_STATUS_GROUPS,
+  countBroadcastGroups,
   listWorkspaceBroadcasts,
   listWorkspaceTemplates,
   sanitizeBlocks,
   setDefaultWorkspaceTemplate,
   updateWorkspaceBroadcast,
+  updateWorkspaceTemplate,
 } from "@/server/email/broadcasts"
-import { listBroadcastDeliveries } from "@/server/email/deliveries"
+import { broadcastDeliveryStats, listBroadcastDeliveries } from "@/server/email/deliveries"
 import { adminGet, adminPost } from "@/server/guards"
 import {
   currentWorkspaceId,
@@ -46,7 +50,7 @@ import {
   parseWorkspaceSettings,
   saveWorkspaceBroadcastBlockDefault,
 } from "@/server/people/workspaces"
-import type { CustomShellBroadcast } from "@/server/schema"
+import type { CustomShellBroadcast, CustomShellBroadcastTemplate } from "@/server/schema"
 
 import { createErrorMessage } from "../error-message"
 
@@ -59,7 +63,7 @@ export type BroadcastStatus =
 
 export type BroadcastListItem = {
   id: string
-  name: string
+  /** What it is called everywhere: a broadcast has no name of its own. */
   subject: string
   status: BroadcastStatus
   totalRecipients: number
@@ -86,7 +90,12 @@ export type BroadcastDetail = BroadcastListItem & {
 export type BroadcastsPage = {
   broadcasts: BroadcastListItem[]
   total: number
+  /** How many each Broadcasts pill holds, whichever shows, and the saved templates. */
+  counts: { drafts: number; scheduled: number; sent: number; templates: number }
 }
+
+/** The Broadcasts tab's pills that list broadcasts rather than templates. */
+export type BroadcastGroup = keyof typeof BROADCAST_STATUS_GROUPS
 
 export type BroadcastTemplateItem = {
   id: string
@@ -104,6 +113,16 @@ export type BroadcastDeliveryItem = {
   created_at: string
 }
 
+/** How a newsletter's emails did, out of the ones that went. */
+export type BroadcastStats = {
+  sent: number
+  opened: number
+  clicked: number
+  bounced: number
+  /** How many went each day, keyed "2026-12-10" in the timezone asked for. */
+  sentByDay: Record<string, number>
+}
+
 export type BroadcastDeliveriesPage = {
   deliveries: BroadcastDeliveryItem[]
   hasMore: boolean
@@ -112,7 +131,6 @@ export type BroadcastDeliveriesPage = {
 function toListItem(row: CustomShellBroadcast): BroadcastListItem {
   return {
     id: row.id,
-    name: row.name,
     subject: row.subject,
     status: row.status as BroadcastStatus,
     totalRecipients: row.totalRecipients,
@@ -122,6 +140,16 @@ function toListItem(row: CustomShellBroadcast): BroadcastListItem {
     scheduled_at: row.scheduledAt?.toISOString() ?? null,
     next_batch_at: row.nextBatchAt?.toISOString() ?? null,
     batchesSent: row.batchesSent,
+    updated_at: row.updatedAt.toISOString(),
+  }
+}
+
+function toTemplateItem(row: CustomShellBroadcastTemplate): BroadcastTemplateItem {
+  return {
+    id: row.id,
+    name: row.name,
+    blocks: parseStoredBlocks(row.blocks),
+    isDefault: row.isDefault,
     updated_at: row.updatedAt.toISOString(),
   }
 }
@@ -140,16 +168,17 @@ function toDetail(row: CustomShellBroadcast): BroadcastDetail {
 }
 
 const broadcastErrorMessages: Record<string, string> = {
-  NOT_FOUND: "That newsletter no longer exists.",
-  NAME_REQUIRED: "Name the newsletter first.",
+  NOT_FOUND: "That broadcast no longer exists.",
+  TEMPLATE_NOT_FOUND: "That template no longer exists. Pick another one.",
+  TEMPLATE_NAME_TAKEN: "Another template already has that name. Pick another one.",
   SENDING: "This one is sending right now. Pause it before you edit it.",
   ALREADY_SENT: "This one has already gone out, so it can no longer be edited.",
   SUBJECT_REQUIRED: "Write a subject line before sending.",
   BLOCKS_REQUIRED: "Add something to the email before sending.",
   BUTTON_WITHOUT_LINK:
     "One of your buttons has no usable address. Give it one starting with https://, or take the button out.",
-  EMAIL_NOT_CONFIGURED:
-    "Email is not set up yet. Add a from-address in settings first.",
+  EMAIL_FROM_MISSING: "Add a Newsletter from address in Settings → Email first.",
+  EMAIL_KEY_MISSING: "Add a Resend API key in Settings → Email first.",
   UNSUBSCRIBE_NOT_CONFIGURED:
     "This server cannot sign unsubscribe links, so nothing can go out. Set CUSTOM_SHELL_SECRET_ENCRYPTION_KEY and try again.",
   NO_AUDIENCE: "Nobody matches that audience.",
@@ -157,10 +186,10 @@ const broadcastErrorMessages: Record<string, string> = {
     "The logo file is missing. Choose the logo again before sending.",
   SEGMENT_GONE:
     "The segment this was going to has been deleted. Pick who it is for again.",
-  NOT_SENDABLE: "Only a draft or a scheduled newsletter can be sent.",
-  NOT_SCHEDULED: "That newsletter is not scheduled.",
-  NOT_SENDING: "That newsletter is not sending right now.",
-  NOT_PAUSED: "That newsletter is not paused.",
+  NOT_SENDABLE: "Only a draft or a scheduled broadcast can be sent.",
+  NOT_SCHEDULED: "That broadcast is not scheduled.",
+  NOT_SENDING: "That broadcast is not sending right now.",
+  NOT_PAUSED: "That broadcast is not paused.",
   TIME_IN_PAST: "Pick a time in the future.",
   DRIP_SETTINGS_INVALID:
     "Those batch settings contradict each other. Check the smallest is not bigger than the largest.",
@@ -175,7 +204,7 @@ export const getBroadcastErrorMessage = createErrorMessage(
 /** The same codes, said the way a page that would not open needs them said. */
 export const getBroadcastLoadErrorMessage = createErrorMessage(
   broadcastErrorMessages,
-  "We could not load your newsletters. Please try again."
+  "We could not load your broadcasts. Please try again."
 )
 
 const broadcastIdSchema = z.object({
@@ -187,10 +216,10 @@ const listSchema = z.object({
   search: z.string().trim().max(200).optional(),
   limit: z.number().int().min(1).max(200).optional(),
   offset: z.number().int().min(0).optional(),
+  group: z.enum(["drafts", "scheduled", "sent"]).optional(),
 })
 
 const updateSchema = broadcastIdSchema.extend({
-  name: nameSchema.optional(),
   subject: z.string().max(500).optional(),
   preheader: z.string().max(500).optional(),
   fromName: z.string().max(255).nullable().optional(),
@@ -200,6 +229,7 @@ const updateSchema = broadcastIdSchema.extend({
 })
 
 const templateIdSchema = z.object({ templateId: z.string().min(1).max(36) })
+const testAddressSchema = z.object({ toEmail: z.email() })
 
 
 const loadBroadcastsPageFn = createServerFn({ method: "GET" })
@@ -207,11 +237,16 @@ const loadBroadcastsPageFn = createServerFn({ method: "GET" })
   .inputValidator(listSchema)
   .handler(async ({ data, context }): Promise<BroadcastsPage> => {
     const workspaceId = await currentWorkspaceId(context.user.id)
-    const { broadcasts, total } = await listWorkspaceBroadcasts(
-      workspaceId,
-      data
-    )
-    return { broadcasts: broadcasts.map(toListItem), total }
+    const [{ broadcasts, total }, groups, templates] = await Promise.all([
+      listWorkspaceBroadcasts(workspaceId, data),
+      countBroadcastGroups(workspaceId),
+      listWorkspaceTemplates(workspaceId),
+    ])
+    return {
+      broadcasts: broadcasts.map(toListItem),
+      total,
+      counts: { ...groups, templates: templates.length },
+    }
   })
 
 const getBroadcastFn = createServerFn({ method: "GET" })
@@ -226,7 +261,13 @@ const getBroadcastFn = createServerFn({ method: "GET" })
 
 const createBroadcastFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(z.object({ name: nameSchema }))
+  .inputValidator(
+    z.object({
+      subject: nameSchema,
+      /** Left out: the default template. Null: the starter blocks. */
+      templateId: templateIdSchema.shape.templateId.nullable().optional(),
+    })
+  )
   .handler(async ({ data, context }): Promise<BroadcastDetail> => {
     const workspaceId = await currentWorkspaceId(context.user.id)
     return toDetail(await createWorkspaceBroadcast(workspaceId, data))
@@ -339,11 +380,21 @@ const resumeBroadcastFn = createServerFn({ method: "POST" })
 
 const sendTestFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
-  .inputValidator(broadcastIdSchema.extend({ toEmail: z.email() }))
+  .inputValidator(broadcastIdSchema.extend(testAddressSchema.shape))
   .handler(
     async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
       const workspaceId = await currentWorkspaceId(context.user.id)
       return sendTestBroadcast(workspaceId, data.broadcastId, data.toEmail)
+    }
+  )
+
+const sendTemplateTestFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(templateIdSchema.extend(testAddressSchema.shape))
+  .handler(
+    async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
+      const workspaceId = await currentWorkspaceId(context.user.id)
+      return sendTestTemplate(workspaceId, data.templateId, data.toEmail)
     }
   )
 
@@ -374,31 +425,66 @@ const loadDeliveriesFn = createServerFn({ method: "GET" })
     }
   })
 
+const loadStatsFn = createServerFn({ method: "GET" })
+  .middleware([adminGet])
+  .inputValidator(
+    broadcastIdSchema.extend({
+      // The viewer's timezone, so a day's count matches the day they see.
+      timeZone: z.string().max(64).refine(isTimeZone).optional(),
+    })
+  )
+  .handler(async ({ data, context }): Promise<BroadcastStats> => {
+    const workspaceId = await currentWorkspaceId(context.user.id)
+    return broadcastDeliveryStats(workspaceId, data.broadcastId, data.timeZone ?? "UTC")
+  })
+
+/** True for a timezone name the server can read days in, such as "Europe/London". */
+export function isTimeZone(value: string) {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value })
+    return true
+  } catch {
+    return false
+  }
+}
+
 const loadTemplatesFn = createServerFn({ method: "GET" })
   .middleware([adminGet])
   .handler(async ({ context }): Promise<{ templates: BroadcastTemplateItem[] }> => {
     const workspaceId = await currentWorkspaceId(context.user.id)
     const rows = await listWorkspaceTemplates(workspaceId)
-    return {
-      templates: rows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        blocks: parseStoredBlocks(row.blocks),
-        isDefault: row.isDefault,
-        updated_at: row.updatedAt.toISOString(),
-      })),
-    }
+    return { templates: rows.map(toTemplateItem) }
   })
 
 const createTemplateFn = createServerFn({ method: "POST" })
   .middleware([adminPost])
   .inputValidator(
-    z.object({ name: nameSchema, blocks: broadcastBlocksSchema })
+    // No blocks: a new template from the Templates view, on the starter blocks.
+    z.object({ name: nameSchema, blocks: broadcastBlocksSchema.optional() })
   )
   .handler(async ({ data, context }): Promise<{ id: string }> => {
     const workspaceId = await currentWorkspaceId(context.user.id)
     const created = await createWorkspaceTemplate(workspaceId, data)
     return { id: created.id }
+  })
+
+const updateTemplateFn = createServerFn({ method: "POST" })
+  .middleware([adminPost])
+  .inputValidator(
+    templateIdSchema.extend({
+      name: nameSchema.optional(),
+      blocks: broadcastBlocksSchema.optional(),
+    })
+  )
+  .handler(async ({ data, context }): Promise<BroadcastTemplateItem> => {
+    const workspaceId = await currentWorkspaceId(context.user.id)
+    const row = await updateWorkspaceTemplate(workspaceId, {
+      id: data.templateId,
+      name: data.name,
+      blocks: data.blocks,
+    })
+    if (!row) throw new Error("TEMPLATE_NOT_FOUND")
+    return toTemplateItem(row)
   })
 
 const setDefaultTemplateFn = createServerFn({ method: "POST" })
@@ -411,7 +497,7 @@ const setDefaultTemplateFn = createServerFn({ method: "POST" })
       data.templateId,
       data.isDefault
     )
-    if (!updated) throw new Error("NOT_FOUND")
+    if (!updated) throw new Error("TEMPLATE_NOT_FOUND")
     return { ok: true }
   })
 
@@ -458,7 +544,7 @@ const deleteTemplatesFn = createServerFn({ method: "POST" })
   })
 
 export function loadBroadcastsPage(
-  options: { search?: string; limit?: number; offset?: number } = {}
+  options: { search?: string; limit?: number; offset?: number; group?: BroadcastGroup } = {}
 ) {
   return loadBroadcastsPageFn({ data: options })
 }
@@ -467,8 +553,12 @@ export function getBroadcast(broadcastId: string) {
   return getBroadcastFn({ data: { broadcastId } })
 }
 
-export function createBroadcast(name: string) {
-  return createBroadcastFn({ data: { name } })
+/**
+ * A new draft with this subject, the only thing it is called. `templateId`
+ * left out starts from the default template; null from the starter blocks.
+ */
+export function createBroadcast(subject: string, templateId?: string | null) {
+  return createBroadcastFn({ data: { subject, templateId } })
 }
 
 export function updateBroadcast(
@@ -513,6 +603,10 @@ export function sendTestEmail(broadcastId: string, toEmail: string) {
   return sendTestFn({ data: { broadcastId, toEmail } })
 }
 
+export function sendTemplateTestEmail(templateId: string, toEmail: string) {
+  return sendTemplateTestFn({ data: { templateId, toEmail } })
+}
+
 export function loadBroadcastDeliveries(
   broadcastId: string,
   options: { limit?: number; offset?: number } = {}
@@ -520,12 +614,26 @@ export function loadBroadcastDeliveries(
   return loadDeliveriesFn({ data: { broadcastId, ...options } })
 }
 
+export function loadBroadcastStats(broadcastId: string) {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return loadStatsFn({ data: { broadcastId, timeZone } })
+}
+
 export function loadBroadcastTemplates() {
   return loadTemplatesFn()
 }
 
-export function createBroadcastTemplate(name: string, blocks: BroadcastBlock[]) {
+/** Blocks left out: the starter blocks. */
+export function createBroadcastTemplate(name: string, blocks?: BroadcastBlock[]) {
   return createTemplateFn({ data: { name, blocks } })
+}
+
+export function updateBroadcastTemplate(input: {
+  templateId: string
+  name?: string
+  blocks?: BroadcastBlock[]
+}) {
+  return updateTemplateFn({ data: input })
 }
 
 export function setDefaultBroadcastTemplate(

@@ -19,6 +19,10 @@ Events dashboard is (`events-dashboard.md`). Task jobs/01, Part 1, built 21 Dec
   Open jobs on top, then Closing this week and Most applied. Each number is a
   button that opens the list it counts. Each job in a widget
   opens on its own tab, so a closed job in Most applied opens under Closed.
+  The gap under a top widget is dragged up or down to change that widget's
+  height, and the gap between two columns is dragged left or right to change the
+  columns' widths. Both are saved with the site's layout. The rules are the
+  shell's, in `docs/shell/admin-blocks-and-widgets.md`.
 - **Jobs:** four tabs, each with its count.
   - **Open** and **Closed** start with the newest date, and **Draft** with the
     last saved.

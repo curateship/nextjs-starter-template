@@ -395,7 +395,7 @@ export function PublicNavigation({
   const signedInMenu = user ? (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full">
+        <Button type="button" variant="ghost" size="icon-lg" className="rounded-full" aria-label="Your account">
           <UserAvatar user={user} />
         </Button>
       </DropdownMenuTrigger>

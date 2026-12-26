@@ -16,14 +16,18 @@ import {
   ImageIcon,
   MailIcon,
   PlusIcon,
+  SettingsIcon,
   Trash2Icon,
 } from "lucide-react"
 import * as React from "react"
+import type { Editor } from "@tiptap/core"
 
 import {
   useNavSensors,
   useSortableRow,
 } from "@/components/settings/nav-editor-shared"
+import { EmailRichText } from "@/components/broadcasts/email-rich-text"
+import type { RichTextParts } from "@/lib/broadcasts/rich-text-split"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -51,6 +55,7 @@ import {
   renderBroadcastBlockHtml,
   type EmailRenderStyle,
 } from "@/lib/broadcasts/render"
+import { BROADCAST_BLOCK_ICONS } from "@/lib/broadcasts/block-icons"
 import { cn } from "@/lib/utils"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { useAppName } from "@/lib/branding"
@@ -72,6 +77,7 @@ function blockIsEmpty(block: BroadcastBlock): boolean {
     case "button":
       return !block.content.label.trim()
     case "divider":
+    case "spacer":
       return false
     case "footer":
       return (
@@ -106,7 +112,45 @@ export function BroadcastCanvas({
   onInsert,
   onDuplicate,
   onDelete,
+  inPanel = false,
+  above,
+  onOpenBlockSettings,
+  onRichTextChange,
+  onRichTextPlaceBlock,
+  onFieldChange,
 }: {
+  /**
+   * A cog in each block's bar; only it opens the block's options (Tyler,
+   * 7 Nov 2026: "There should be a setting cog here and only clicking it
+   * opens the dropdown"). Handed where the cog is, for the options to open
+   * beside it.
+   */
+  onOpenBlockSettings?: (blockId: string, at: { x: number; y: number }) => void
+  /** Rich text is written straight into the block, not in its options. */
+  onRichTextChange?: (blockId: string, html: string) => void
+  /**
+   * A block picked from the list "/" opens in a Rich text block: it goes
+   * where the "/" was, between the words above it and the words below.
+   */
+  onRichTextPlaceBlock?: (blockId: string, kind: BroadcastBlockKind, parts: RichTextParts) => void
+  /**
+   * The subject and preview line typed straight onto the email rather than
+   * in the options (Tyler, 7 Nov 2026: "I should be able to edit the subject
+   * inline", then "preview as well").
+   */
+  onFieldChange?: (field: "subject" | "preheader", value: string) => void
+  /**
+   * Drawn in the CRM's right panel: the panel stays white and the email sits
+   * on it as a faint grey box (Tyler, 7 Nov 2026: "make bg white ... and the
+   * email box light gray instead", then "its supposed to be faint light gray"). The full-page editors keep the grey
+   * backdrop and the white sheet.
+   */
+  inPanel?: boolean
+  /**
+   * Drawn over the email at its width, scrolling with it: a sent or sending
+   * newsletter's progress and stats sit here.
+   */
+  above?: React.ReactNode
   blocks: BroadcastBlock[]
   subject: string
   preheader: string
@@ -116,7 +160,7 @@ export function BroadcastCanvas({
   renderStyle?: EmailRenderStyle
   onSelect: (blockId: string | null) => void
   /** Clears the selection, which puts the email's settings in the right panel. */
-  onOpenSettings: () => void
+  onOpenSettings?: () => void
   onReorder: (blocks: BroadcastBlock[]) => void
   onInsert: (kind: BroadcastBlockKind, index: number) => void
   onDuplicate: (blockId: string) => void
@@ -156,24 +200,54 @@ export function BroadcastCanvas({
   }
 
   return (
-    <ScrollArea className="h-full min-h-0 flex-1 bg-muted/30">
+    // In the CRM's right panel the space round the email is the panel's own
+    // colour. It was the page's, which dark mode draws near black, so the
+    // panel went black under the email (Tyler, 7 Nov 2026: "why is this bg
+    // black").
+    // In the CRM's right panel, no colour of its own: the panel is the card,
+    // and its cover fades in behind the email as the left page's does
+    // (Tyler, 8 Nov 2026: "broadcast got cut off").
+    <ScrollArea className={cn("h-full min-h-0 flex-1", !inPanel && "bg-muted/30")}>
       <div
-        className="flex w-full flex-col items-center px-6 py-8"
+        // In the CRM's panel the space above the email is the space at its
+        // sides (Tyler, 7 Nov 2026: "top padding must match sides").
+        className={cn("flex w-full flex-col items-center px-6", inPanel ? "py-6" : "py-8")}
         onClick={handleBackgroundClick}
       >
         <div
           className="w-full max-w-full transition-[width] duration-200"
           style={{ width: PREVIEW_WIDTHS[width] }}
         >
+          {above ? <div className="mb-6">{above}</div> : null}
           {/* Subject, preview line and the blocks are one sheet of paper. No
               `overflow-hidden`: the corner tag and the hover toolbar sit
               slightly outside their block and would be clipped away. */}
-          <div className="rounded-lg bg-white ring-1 ring-black/10">
-            <SubjectCard
-              subject={subject}
-              preheader={preheader}
-              onOpenSettings={onOpenSettings}
-            />
+          <div
+            className={cn(
+              "rounded-lg",
+              // In the CRM the email follows the theme (Tyler, 7 Nov 2026:
+              // "this is not theme sensative"): a faint grey of the theme's own,
+              // and in dark mode the email's white grounds and dark words give
+              // way to the theme's (`crm-email-sheet` below). The full-page
+              // editors keep the white sheet a reader receives.
+              inPanel ? "crm-email-sheet bg-muted/40 ring-1 ring-border" : "bg-white ring-1 ring-black/10"
+            )}
+          >
+            {inPanel ? (
+              <style>{`
+                .dark .crm-email-sheet [data-email-html] { color: var(--foreground); }
+                .dark .crm-email-sheet [data-email-html] *:not(a) { background-color: transparent !important; color: inherit !important; border-color: var(--border) !important; }
+              `}</style>
+            ) : null}
+            {onFieldChange && !disabled ? (
+              <SubjectFields subject={subject} preheader={preheader} onChange={onFieldChange} />
+            ) : (
+              <SubjectCard
+                subject={subject}
+                preheader={preheader}
+                onOpenSettings={onOpenSettings}
+              />
+            )}
 
             {blocks.length === 0 ? (
               <EmptyEmail disabled={disabled} onInsert={onInsert} />
@@ -204,6 +278,17 @@ export function BroadcastCanvas({
                       onInsertAfter={(kind) => onInsert(kind, index + 1)}
                       onDuplicate={() => onDuplicate(block.id)}
                       onDelete={() => onDelete(block.id)}
+                      onOpenSettings={
+                        onOpenBlockSettings ? (at) => onOpenBlockSettings(block.id, at) : undefined
+                      }
+                      onRichTextChange={
+                        onRichTextChange ? (html) => onRichTextChange(block.id, html) : undefined
+                      }
+                      onRichTextPlaceBlock={
+                        onRichTextPlaceBlock
+                          ? (kind, parts) => onRichTextPlaceBlock(block.id, kind, parts)
+                          : undefined
+                      }
                     />
                   ))}
                 </SortableContext>
@@ -218,8 +303,9 @@ export function BroadcastCanvas({
 
 /**
  * The subject and preview line, at the top of the sheet where a reader meets
- * them. Not editable here — clicking either puts the email's own settings in
- * the right panel, so there is one place fields are typed into.
+ * them. Not editable here. Pressing it opens the email's own ⋮, so there is
+ * one place fields are typed into. With nowhere to send it (a template, whose
+ * ⋮ holds no subject) it is only drawn, and nothing presses.
  */
 function SubjectCard({
   subject,
@@ -228,22 +314,10 @@ function SubjectCard({
 }: {
   subject: string
   preheader: string
-  onOpenSettings: () => void
+  onOpenSettings?: () => void
 }) {
-  return (
-    <button
-      type="button"
-      data-subject-card=""
-      onClick={onOpenSettings}
-      // Named outright: without this its name would be read out as the whole
-      // block of text inside it, labels and values run together.
-      aria-label="Edit the subject and preview line"
-      title="Edit the subject and preview line"
-      className={cn(
-        "grid w-full grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1.5 rounded-t-lg border-b border-black/10 px-5 py-4 text-left hover:bg-neutral-50",
-        focusRing
-      )}
-    >
+  const fields = (
+    <>
       <PreviewFieldLabel>Subject</PreviewFieldLabel>
       <FieldValue value={subject} placeholder="What this email is about" />
       <PreviewFieldLabel>Preview</PreviewFieldLabel>
@@ -252,7 +326,83 @@ function SubjectCard({
         placeholder="The grey line the inbox shows next to it"
         muted
       />
-    </button>
+    </>
+  )
+  const layout =
+    "grid w-full grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1.5 rounded-t-lg border-b border-black/10 px-5 py-4 text-left"
+  if (!onOpenSettings) {
+    return (
+      <div data-subject-card="" className={layout}>
+        {fields}
+      </div>
+    )
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          data-subject-card=""
+          onClick={onOpenSettings}
+          // Named outright: without this its name would be read out as the whole
+          // block of text inside it, labels and values run together.
+          aria-label="Edit the subject and preview line"
+          className={cn(layout, "hover:bg-neutral-50", focusRing)}
+        >
+          {fields}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>Edit the subject and preview line</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/**
+ * The subject and preview line as boxes typed into in place, laid out as the
+ * card above them is: the small label, then the words. They save with the
+ * rest of the email, 700ms after the last key.
+ */
+function SubjectFields({
+  subject,
+  preheader,
+  onChange,
+}: {
+  subject: string
+  preheader: string
+  onChange: (field: "subject" | "preheader", value: string) => void
+}) {
+  const subjectId = React.useId()
+  const preheaderId = React.useId()
+  const box =
+    "min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/70 placeholder:italic focus-visible:ring-0"
+  return (
+    <div
+      data-subject-card=""
+      className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1.5 rounded-t-lg border-b px-5 py-4"
+    >
+      <label htmlFor={subjectId}>
+        <PreviewFieldLabel>Subject</PreviewFieldLabel>
+      </label>
+      <input
+        id={subjectId}
+        value={subject}
+        maxLength={500}
+        placeholder="What this email is about"
+        className={cn(box, "font-medium text-foreground")}
+        onChange={(event) => onChange("subject", event.target.value)}
+      />
+      <label htmlFor={preheaderId}>
+        <PreviewFieldLabel>Preview</PreviewFieldLabel>
+      </label>
+      <input
+        id={preheaderId}
+        value={preheader}
+        maxLength={500}
+        placeholder="The grey line the inbox shows next to it"
+        className={cn(box, "text-muted-foreground")}
+        onChange={(event) => onChange("preheader", event.target.value)}
+      />
+    </div>
   )
 }
 
@@ -284,7 +434,6 @@ function FieldValue({
             ? "text-neutral-500"
             : "font-medium text-neutral-900"
       )}
-      title={value || undefined}
     >
       {value.trim() || placeholder}
     </span>
@@ -304,9 +453,11 @@ function EmptyEmail({
       <p className="text-sm font-medium text-neutral-600">
         This email is empty
       </p>
-      <p className="mb-4 text-xs text-neutral-400">
-        Add a block from the left, or start here.
-      </p>
+      {disabled ? null : (
+        <p className="mb-4 text-xs text-neutral-400">
+          Right-click the email, or press Add a block.
+        </p>
+      )}
       {disabled ? null : (
         <InsertMenu
           label="Add the first block"
@@ -340,7 +491,13 @@ function SortableBlock({
   onInsertAfter,
   onDuplicate,
   onDelete,
+  onOpenSettings,
+  onRichTextChange,
+  onRichTextPlaceBlock,
 }: {
+  onOpenSettings?: (at: { x: number; y: number }) => void
+  onRichTextChange?: (html: string) => void
+  onRichTextPlaceBlock?: (kind: BroadcastBlockKind, parts: RichTextParts) => void
   block: BroadcastBlock
   appName: string
   renderStyle: EmailRenderStyle
@@ -375,19 +532,23 @@ function SortableBlock({
       onPointerEnter={() => setEscapeDismissed(false)}
     >
       <div
-        role="button"
-        tabIndex={0}
-        aria-label={`Edit the ${name} block`}
-        aria-pressed={selected}
+        // An email that can't be changed (sent, or a template) is only a
+        // picture: no press, no pointer, no outline, nothing called "Edit".
+        role={disabled ? undefined : "button"}
+        tabIndex={disabled ? undefined : 0}
+        aria-label={disabled ? undefined : `Edit the ${name} block`}
+        aria-pressed={disabled ? undefined : selected}
         onClick={(event) => {
           // The preview is a picture of an email, not a working page. Without
           // this, clicking the footer to edit it follows the unsubscribe link
           // and throws you out of the editor.
           event.preventDefault()
+          if (disabled) return
           setEscapeDismissed(false)
           onSelect()
         }}
         onKeyDown={(event) => {
+          if (disabled) return
           if (event.key === "Escape") {
             event.preventDefault()
             event.stopPropagation()
@@ -402,23 +563,53 @@ function SortableBlock({
           onSelect()
         }}
         className={cn(
-          "relative cursor-pointer outline-none",
+          "relative outline-none",
           last && "rounded-b-lg",
-          // Drawn over the block rather than around it, so showing it can never
-          // nudge the email's layout by a pixel.
-          "after:pointer-events-none after:absolute after:-inset-px after:z-10 after:rounded-[inherit] after:border-2 after:border-transparent after:transition-colors",
-          !escapeDismissed && "group-hover:after:border-foreground/70",
-          "focus-visible:after:border-foreground",
-          selected && "after:border-foreground"
+          !disabled && [
+            "cursor-pointer",
+            // Drawn over the block rather than around it, so showing it can never
+            // nudge the email's layout by a pixel.
+            "after:pointer-events-none after:absolute after:-inset-px after:z-10 after:rounded-[inherit] after:border-2 after:border-transparent after:transition-colors",
+            !escapeDismissed && "group-hover:after:border-foreground/70",
+            "focus-visible:after:border-foreground",
+            selected && "after:border-foreground",
+          ]
         )}
       >
-        {empty ? (
+        {block.kind === "richText" && onRichTextChange && !disabled ? (
+          // Written in place. Its keys and clicks stay inside it, so Enter
+          // and Space type rather than pressing the block around it.
+          <div
+            // In dark mode the block's own ground (white unless changed) gives
+            // way to the theme's, or white words would sit on white.
+            className="cursor-text text-foreground dark:!bg-transparent"
+            style={{ backgroundColor: block.content.backgroundColor, padding: block.content.padding }}
+            onKeyDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            // A press on the space round the words puts the cursor at their
+            // end, which is how the line under a last picture is reached.
+            onMouseDown={(event) => {
+              if (event.target !== event.currentTarget || event.button !== 0) return
+              const area = event.currentTarget.querySelector<HTMLElement & { editor?: Editor }>(".tiptap")
+              if (!area?.editor || area.editor.isDestroyed) return
+              event.preventDefault()
+              area.editor.commands.focus("end")
+            }}
+          >
+            <EmailRichText
+              value={block.content.htmlContent}
+              onChange={onRichTextChange}
+              onPlaceBlock={onRichTextPlaceBlock}
+            />
+          </div>
+        ) : empty ? (
           <EmptyBlock kind={block.kind} name={name} />
         ) : (
           <div
             // Links in here are part of the picture, not things to follow, so
             // they take no pointer at all — the click goes to the block behind
             // them and opens its options like anywhere else in the block.
+            data-email-html=""
             className="[&_a]:pointer-events-none"
             // The HTML here comes from our own renderer, over content that was
             // cleaned when it was saved — never from raw user markup.
@@ -434,15 +625,17 @@ function SortableBlock({
 
       {/* The block's name, riding on the top edge of its outline, so what you
           are about to edit is named before you click it. */}
-      <span
-        className={cn(
-          "pointer-events-none absolute -top-2.5 left-0 z-20 rounded-md bg-foreground px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-background uppercase transition-opacity",
-          "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
-          selected && "opacity-100"
-        )}
-      >
-        {name}
-      </span>
+      {disabled ? null : (
+        <span
+          className={cn(
+            "pointer-events-none absolute -top-2.5 left-0 z-20 rounded-md bg-foreground px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-background uppercase transition-opacity",
+            "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+            selected && "opacity-100"
+          )}
+        >
+          {name}
+        </span>
+      )}
 
       {disabled ? null : (
         <>
@@ -453,6 +646,7 @@ function SortableBlock({
             listeners={listeners}
             onDuplicate={onDuplicate}
             onDelete={onDelete}
+            onOpenSettings={onOpenSettings}
           />
           <InsertHere name={name} onInsert={onInsertAfter} />
         </>
@@ -523,7 +717,9 @@ function BlockControls({
   listeners,
   onDuplicate,
   onDelete,
+  onOpenSettings,
 }: {
+  onOpenSettings?: (at: { x: number; y: number }) => void
   name: string
   selected: boolean
   attributes: DraggableAttributes
@@ -539,6 +735,26 @@ function BlockControls({
         selected && "opacity-100"
       )}
     >
+      {onOpenSettings ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Options for the ${name} block`}
+              onClick={(event) => {
+                event.stopPropagation()
+                const box = event.currentTarget.getBoundingClientRect()
+                onOpenSettings({ x: box.right, y: box.bottom })
+              }}
+            >
+              <SettingsIcon className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Options</TooltipContent>
+        </Tooltip>
+      ) : null}
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
@@ -646,11 +862,15 @@ function InsertMenu({
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="center" className="w-44">
-        {BROADCAST_BLOCK_KINDS.map((kind) => (
-          <DropdownMenuItem key={kind} onSelect={() => onInsert(kind)}>
-            {BROADCAST_BLOCK_META[kind].name}
-          </DropdownMenuItem>
-        ))}
+        {BROADCAST_BLOCK_KINDS.map((kind) => {
+          const Icon = BROADCAST_BLOCK_ICONS[kind]
+          return (
+            <DropdownMenuItem key={kind} onSelect={() => onInsert(kind)}>
+              <Icon className="size-4 text-muted-foreground" />
+              {BROADCAST_BLOCK_META[kind].name}
+            </DropdownMenuItem>
+          )
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   )

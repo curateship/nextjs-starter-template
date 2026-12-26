@@ -18,8 +18,6 @@ export const CONTACT_IMPORT_BATCH = 500
 /** The most rows one file may hold, so a wrong file is refused before it is sent. */
 export const CONTACT_IMPORT_MAX_ROWS = 50_000
 
-/** The longest note the open contact's Notes box keeps. */
-export const CONTACT_NOTES_MAX = 10_000
 
 /** What a column of the file is read as. */
 export type ImportField = "email" | "firstName" | "lastName" | "name" | "tags" | "skip"
@@ -48,6 +46,16 @@ export type ImportRow = {
  * the first line has more semicolons or tabs, which is how spreadsheets set to
  * a European locale save. Lines with nothing on them are dropped.
  */
+/**
+ * Whether a picked or dropped file is a CSV, going by its name. The file's
+ * own type is no help: a CSV arrives as `text/csv`, `application/vnd.ms-excel`
+ * or nothing at all, depending on the computer. A dropped file skips the
+ * picker's own filter, so an Excel file would otherwise be read as text.
+ */
+export function isCsvFileName(name: string): boolean {
+  return name.trim().toLowerCase().endsWith(".csv")
+}
+
 export function parseCsv(text: string): string[][] {
   const source = text.replace(/^\uFEFF/, "")
   const firstLine = source.slice(0, source.search(/\r?\n|$/))
@@ -153,11 +161,3 @@ export function readImportRows(
   }
   return { rows: read, invalid }
 }
-
-/** The sample file the Import menu offers, in the headings `guessImportField` knows. */
-export const SAMPLE_CONTACTS_CSV = [
-  "email,first_name,last_name,tags",
-  'maya@example.com,Maya,Chen,"creator, podcast"',
-  "jordan@example.com,Jordan,Reyes,course",
-  "sam@example.com,Sam,,",
-].join("\n")

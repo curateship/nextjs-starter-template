@@ -92,7 +92,7 @@ export function GeneralSettings({
         <div className="grid gap-2">
           <FieldLabel
             htmlFor="app-name"
-            hint={`The product's own name — it shows in the browser tab and on the signed-out pages. Everyone sees the same one. Leave it empty to fall back to "${DEFAULT_APP_NAME}".`}
+            hint={`The product's own name. It shows in the browser tab and on the signed-out pages. Everyone sees the same one. Leave it empty to fall back to "${DEFAULT_APP_NAME}".`}
           >
             App name
           </FieldLabel>
@@ -112,7 +112,7 @@ export function GeneralSettings({
         <div className="grid gap-2">
           <FieldLabel
             htmlFor="workspace-name"
-            hint="The name of the site you are working on — it heads the sidebar and names this site in the switcher. Each site has its own; this renames the one you are in."
+            hint="The name of the site you are working on. It heads the left menu and names this site in the switcher. Each site has its own; this renames the one you are in."
           >
             Site name
           </FieldLabel>
@@ -127,7 +127,7 @@ export function GeneralSettings({
             onBlur={() => {
               if (workspaceNameMissing) {
                 showErrorToast(
-                  "Give the site a name — settings can't be saved without one."
+                  "Give the site a name. Settings can't be saved without one."
                 )
               }
             }}
@@ -137,7 +137,7 @@ export function GeneralSettings({
         <div className="grid gap-2">
           <FieldLabel
             htmlFor="admin-route"
-            hint="Where the home page and /admin open for admins, for example /admin/crm. Empty opens the Admin dashboard. It has to be a real route — an unknown path will 404."
+            hint="Where the home page and /admin open for admins, for example /admin/crm. Empty opens the Admin dashboard. It has to be a real route. An unknown path will 404."
           >
             Admin home route
           </FieldLabel>
@@ -157,7 +157,7 @@ export function GeneralSettings({
         <div className="grid gap-2">
           <FieldLabel
             htmlFor="member-home-route"
-            hint="Where the home page opens for everybody who is not an admin, for example /pricing. Empty shows them their own home page: their plan, their notices and their feedback. It has to be a real route — an unknown path will 404."
+            hint="Where the home page opens for everybody who is not an admin, for example /pricing. Empty shows them their own home page: their plan, their notices and their feedback. It has to be a real route. An unknown path will 404."
           >
             Member home route
           </FieldLabel>
@@ -208,7 +208,7 @@ export function GeneralSettings({
         <NumberField
           id="toast-seconds"
           label="Toast message duration (seconds)"
-          hint={`How long a success message stays on screen, from ${MIN_TOAST_SECONDS} to ${MAX_TOAST_SECONDS} seconds. Failures are not affected — they stay until you dismiss them.`}
+          hint={`How long a success message stays on screen, from ${MIN_TOAST_SECONDS} to ${MAX_TOAST_SECONDS} seconds. Failures are not affected. They stay until you dismiss them.`}
           value={config.toastSeconds}
           min={MIN_TOAST_SECONDS}
           max={MAX_TOAST_SECONDS}
@@ -239,8 +239,8 @@ export function GeneralSettings({
           emptyLabel="Select logo"
           hint={
             siteBranding
-              ? "One picture for the site you are in: the logo on its public pages, the icon beside its name in the sidebar and switcher, and the icon in the browser tab. The app makes the dark-mode version and cuts the browser-tab sizes from it. Leave it empty and the site's name is shown instead."
-              : "One picture for the whole app: the logo above the signed-out pages, the icon beside the site name in the sidebar, and the icon in the browser tab. Upload a PNG or an SVG. The app makes the dark-mode version itself, by turning the image's dark tones light and its light tones dark, and cuts the browser-tab sizes from both. Leave it empty for the app name on its own."
+              ? "One picture for the site you are in: the logo on its public pages, the icon beside its name in the left menu and switcher, and the icon in the browser tab. The app makes the dark-mode version and cuts the browser-tab sizes from it. Leave it empty and the site's name is shown instead."
+              : "One picture for the whole app: the logo above the signed-out pages, the icon beside the site name in the left menu, and the icon in the browser tab. Upload a PNG or an SVG. The app makes the dark-mode version itself, by turning the image's dark tones light and its light tones dark, and cuts the browser-tab sizes from both. Leave it empty for the app name on its own."
           }
           className="max-w-24"
         />

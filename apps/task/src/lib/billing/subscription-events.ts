@@ -203,7 +203,7 @@ export function describeSubscriptionEvent(event: {
         event.detail ? ` on ${formatDate(event.detail)}` : ""
       }, with no renewal.`
     case "cancel_stopped":
-      return `The cancellation was called off — ${plan} renews again.`
+      return `The cancellation was called off, so ${plan} renews again.`
     case "canceled":
       return byAdmin ? `An admin ended ${plan}.` : `${plan} ended.`
     case "paused":

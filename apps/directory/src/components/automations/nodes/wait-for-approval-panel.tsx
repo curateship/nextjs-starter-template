@@ -50,7 +50,7 @@ export default function WaitForApprovalFields({
         <FieldLabel
           htmlFor={`approval-${node.id}-summary`}
           className="text-xs"
-          hint="The only thing the reviewer is told before they press Approve, so name the real consequence — who it reaches and how many of them."
+          hint="The only thing the reviewer is told before they press Approve, so name the real consequence: who it reaches and how many of them."
         >
           What happens when this is approved
         </FieldLabel>

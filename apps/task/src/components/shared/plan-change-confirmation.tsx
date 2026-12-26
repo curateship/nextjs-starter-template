@@ -178,9 +178,8 @@ export function PlanChangeConfirmation({
         </p>
         {submitted ? (
           <p role="status" className="flex items-center gap-2 text-sm">
-            {waiting ? <Loader2Icon className="size-4 animate-spin" /> : null}
-            {waiting
-              ? "Waiting for billing confirmation..."
+                        {waiting
+              ? "Waiting for billing confirmation…"
               : "Confirmation is taking longer than usual. You can check again without submitting another change."}
           </p>
         ) : null}

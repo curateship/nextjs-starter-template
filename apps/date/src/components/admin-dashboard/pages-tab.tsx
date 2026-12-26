@@ -5,6 +5,7 @@ import { ExternalLinkIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react
 import type { AdminFrame } from "@/components/admin-dashboard/admin-dashboard"
 import { useNewPageForm } from "@/components/admin-dashboard/new-page-form"
 import { PagePanel } from "@/components/admin-dashboard/page-panel"
+import { plural } from "@/lib/format/plural"
 import { pageEditSearch } from "@/lib/admin-dashboard/page-edit-search"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
 import { Chip, CrmTable, CrmTableRow, OpenBar } from "@/components/crm/crm-table"
@@ -254,7 +255,7 @@ export function PagesTab({
                   </span>
                   {row.blocks ? (
                     <span className="shrink-0 text-xs text-muted-foreground">
-                      {row.blockCount === 1 ? "1 block" : `${row.blockCount} blocks`}
+                      {row.blockCount} {plural(row.blockCount, "block")}
                     </span>
                   ) : null}
                 </span>

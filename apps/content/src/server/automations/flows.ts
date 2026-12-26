@@ -103,7 +103,7 @@ export function inspectAutomation(
 }
 
 export function automationSummary(inspected: InspectedAutomation): string {
-  if (!inspected.readable) return "Unreadable — needs attention"
+  if (!inspected.readable) return "Unreadable - needs attention"
   if (inspected.compiledConfig !== null && inspected.errors.length === 0) {
     const steps = Object.keys(inspected.compiledConfig.nodes).length
     return `${steps} ${plural(steps, "step", "steps")}`

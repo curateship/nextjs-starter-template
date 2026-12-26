@@ -16,6 +16,10 @@ import {
 } from "@/lib/public-theme"
 import type { AppFrontPageRowSettings } from "@/lib/pages/front-page"
 import type { AppSettingsTab } from "@/lib/settings-tab"
+import {
+  checkAdminAdditions,
+  type AdminAddition,
+} from "@/lib/admin-dashboard/admin-additions"
 import type { ShellSection, ShellTopRightAppAction } from "@/lib/custom-shell"
 import {
   isShellRole,
@@ -65,12 +69,14 @@ export type AppOptions = {
   signIn?: SignInOptions
   homeScreen?: HomeScreenOptions
   media?: MediaOptions
+  admin?: AdminOptions
+  crm?: CrmOptions
   /**
    * The app's own kinds of account, beside the shell's admin and member.
    *
    * Everyone signs in on the one `/login`. What an app role sees is only what
    * its `features` list gives it, and an app role starts with none: no billing,
-   * plan or Upgrade, no AI usage, no Feedback, no Changelog, no workspaces, and
+   * plan or Upgrade, no AI usage, no Feedback, no workspaces, and
    * an Account window holding a name, a photo and a password. The server
    * refuses the same things, not just the screen. Unset means the app has no
    * roles of its own, so every account is an admin or a member, as before.
@@ -512,7 +518,47 @@ type PagesOptions = {
    */
   frontPageRowKinds?: readonly AppFrontPageRowKind[]
 
+  /**
+   * A part of the app's own on the Pricing page, under the plans.
+   *
+   * The plans say what each one costs; only the app knows what joining
+   * actually gets a member of it, and that is often a list of its own
+   * records. Directory puts its members-only deals here, so a visitor who
+   * tapped Join to unlock sees what is waiting for them beside the price.
+   *
+   * The loader runs in the Pricing page's own loader, beside the plans, and
+   * answers `null` for "nothing to show this visitor": payments off, nothing
+   * to list, or a page they may not see. It reaches the app's endpoints
+   * through a dynamic import, for the same reason every loader in this file
+   * does. A loader that fails draws nothing rather than taking the plans
+   * down with it.
+   *
+   * The component is a pointer, `() => import(...)`, so the app's screen is
+   * only in the bundle of the Pricing page, and only fetched when the loader
+   * found something.
+   */
+  pricingSection?: PricingSection
+}
 
+/**
+ * The app's part of the Pricing page, the `pages.pricingSection` option above.
+ * `definePricingSection` keeps the component's data typed while it is written.
+ */
+export type PricingSection = {
+  loader: () => Promise<unknown | null>
+  component: () => Promise<{ default: ComponentType<{ data: unknown }> }>
+}
+
+/**
+ * Ties the section's loader to its own component, the same as
+ * `definePublicPage`. `null` is added here, so the app writes its real type
+ * and still answers null freely.
+ */
+export function definePricingSection<TData>(section: {
+  loader: () => Promise<TData | null>
+  component: () => Promise<{ default: ComponentType<{ data: TData }> }>
+}): PricingSection {
+  return section as PricingSection
 }
 
 /** What the shell hands an app's editor for one of its own front page rows. */
@@ -644,7 +690,7 @@ type AutomationOptions = {
    */
   runButton?: "shown" | "hidden"
   /**
-   * Which flows offer "Test with contact…". Unset means every flow does, which
+   * Which flows offer "Test with one person…". Unset means every flow does, which
    * is what every app did before this existed. Named from when the test picked
    * a member's account; it picks a contact now, and the name stays so no app
    * that sets it breaks.
@@ -690,6 +736,28 @@ type HomeScreenOptions = {
    * Chrome offers this; an iPhone never lists a web app there.
    */
   shareTarget?: { path: `/${string}` }
+}
+
+/**
+ * The app's own blocks and widgets on the Admin dashboard
+ * (`src/lib/admin-dashboard/admin-additions.ts` says what each entry holds,
+ * and `docs/shell/admin-blocks-and-widgets.md` how to write one). Unset adds
+ * none, so the dashboard is the shell's alone.
+ */
+type AdminOptions = {
+  /** "/" blocks on the Admin page, after the shell's. */
+  blocks?: readonly AdminAddition[]
+  /** Overview widgets, offered after the shell's nine. */
+  widgets?: readonly AdminAddition[]
+}
+
+/**
+ * The app's own widgets on the CRM dashboard's Overview, written as Admin's
+ * are (`admin-additions.ts`). The shell has none of its own there yet, so
+ * unset leaves the CRM's Overview with nothing to pick.
+ */
+type CrmOptions = {
+  widgets?: readonly AdminAddition[]
 }
 
 type MediaOptions = {
@@ -996,6 +1064,13 @@ export function catchAllOverride(
   return options.pages?.catchAll ?? null
 }
 
+/** The app's part of the Pricing page, or null for the plans alone. */
+export function appPricingSection(
+  options: AppOptions = appOptions
+): PricingSection | null {
+  return options.pages?.pricingSection ?? null
+}
+
 /**
  * The steps this app adds to the automation palette, or none.
  *
@@ -1065,7 +1140,7 @@ export function appShowsRunButton(options: AppOptions = appOptions): boolean {
 }
 
 /**
- * Whether this flow offers "Test with contact…".
+ * Whether this flow offers "Test with one person…".
  *
  * True unless the app says otherwise, so an app that has never heard of this
  * option behaves exactly as it did before.
@@ -1149,6 +1224,33 @@ export function appSettingsTabs(
   }
 
   return tabs
+}
+
+/**
+ * The app's own Admin "/" blocks, or none. `shellKeys` are the shell's own
+ * blocks' keys, which an app's may not reuse.
+ *
+ * The argument is only ever passed by the tests, which check that an unset
+ * option still means today's behaviour.
+ */
+export function appAdminBlocks(
+  shellKeys: readonly string[],
+  options: AppOptions = appOptions
+): readonly AdminAddition[] {
+  return checkAdminAdditions("block", options.admin?.blocks ?? [], shellKeys)
+}
+
+/** The app's own Overview widgets, or none, checked as the blocks are. */
+export function appAdminWidgets(
+  shellKeys: readonly string[],
+  options: AppOptions = appOptions
+): readonly AdminAddition[] {
+  return checkAdminAdditions("widget", options.admin?.widgets ?? [], shellKeys)
+}
+
+/** The app's own CRM Overview widgets, or none, checked as Admin's are. */
+export function appCrmWidgets(options: AppOptions = appOptions): readonly AdminAddition[] {
+  return checkAdminAdditions("widget", options.crm?.widgets ?? [], [], "CRM")
 }
 
 /**

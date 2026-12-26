@@ -27,6 +27,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { appFrontPageRowKind } from "@/lib/app-options"
+import { plural } from "@/lib/format/plural"
 import { PUBLIC_DEVICE_LABELS } from "@/lib/pages/public-device"
 import {
   APP_FRONT_PAGE_ROW_KIND,
@@ -63,6 +64,7 @@ export function FrontPageBlockList({
   onReorder,
   onAddKindAt,
   onDelete,
+  onBack,
 }: {
   /** The page being built, for its name and its public address. */
   page: { path: string; name: string }
@@ -91,6 +93,8 @@ export function FrontPageBlockList({
    */
   onAddKindAt: (choice: string, at?: number) => void
   onDelete: (row: FrontPageRow) => void
+  /** Given, the header's icon is an arrow back to the Pages list. */
+  onBack?: () => void
 }) {
   const sensors = useNavSensors()
   const siteAddress = useSiteAddress()
@@ -155,12 +159,15 @@ export function FrontPageBlockList({
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-card">
       <DashboardCardTitleHeader
         icon={<LayersIcon className="size-4" />}
-        back={{ to: "/admin/pages", label: "Back to pages" }}
-        // Left as it was. The page's own name is "Home" for the front page, so
+        // An arrow back to the Pages list in the icon's place (Tyler, 9 Dec
+        // 2026: "there also need to be a back icon here"). Pressing Pages in
+        // the Dashboards block still goes back too.
+        back={onBack ? { label: "Back to Pages", onClick: onBack } : undefined}
+        // The title is left as it was. The page's own name is "Home" for the front page, so
         // swapping it in renames this header rather than fixing anything, and
         // what a second page's header should say is Tyler's call.
         title="Front page"
-        meta={rows.length === 1 ? "1 block" : `${rows.length} blocks`}
+        meta={`${rows.length} ${plural(rows.length, "block")}`}
         action={
           /* Straight to the page as a visitor sees it, which is the question
              somebody building it asks constantly. The address is the page's

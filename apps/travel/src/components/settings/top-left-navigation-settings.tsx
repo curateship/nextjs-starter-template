@@ -39,7 +39,7 @@ export function TopLeftNavigationSettings({
           htmlFor={modeId}
           hint={
             audience === "admin"
-              ? "Sidebar links follow the current sidebar section. Breadcrumb shows where you are. Shortcuts shows the list in Top left shortcuts below on every page. What members see is on the Members tab."
+              ? "Left menu links follow the current left menu section. Breadcrumb shows where you are. Shortcuts shows the list in Top left shortcuts below on every page. What members see is on the Members tab."
               : "What every member sees in the top left of their header. Shortcuts uses the list on the Platform tab, without its admin pages."
           }
         >
@@ -70,7 +70,7 @@ export function TopLeftNavigationSettings({
         <SettingsSelectRow
           id="top-left-nav-limit"
           label="Top left max items"
-          hint="Applies to Sidebar links and Shortcuts, for admins and members. Extra links go into the three-dot menu. Phones keep their compact menu."
+          hint="Applies to Left menu links and Shortcuts, for admins and members. Extra links go into the three-dot menu. Phones keep their compact menu."
           value={String(config.topLeftNavLimit)}
           options={TOP_LEFT_NAV_LIMIT_OPTIONS.map(String)}
           optionLabel={(value) => (value === "0" ? "Show all" : value)}

@@ -46,6 +46,16 @@ export type ImportRow = {
  * the first line has more semicolons or tabs, which is how spreadsheets set to
  * a European locale save. Lines with nothing on them are dropped.
  */
+/**
+ * Whether a picked or dropped file is a CSV, going by its name. The file's
+ * own type is no help: a CSV arrives as `text/csv`, `application/vnd.ms-excel`
+ * or nothing at all, depending on the computer. A dropped file skips the
+ * picker's own filter, so an Excel file would otherwise be read as text.
+ */
+export function isCsvFileName(name: string): boolean {
+  return name.trim().toLowerCase().endsWith(".csv")
+}
+
 export function parseCsv(text: string): string[][] {
   const source = text.replace(/^\uFEFF/, "")
   const firstLine = source.slice(0, source.search(/\r?\n|$/))

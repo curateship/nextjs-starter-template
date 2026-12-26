@@ -4,10 +4,10 @@ import { isPendingDeletion } from "@/lib/account-deletion"
 import { db, type CustomShellDb } from "@/server/db"
 import { customShellUsers, type CustomShellUser } from "@/server/schema"
 import { startSessionWithAlert } from "@/server/auth/security-alerts"
-import { markReferralJoined } from "@/server/billing/referrals"
 import { emitMemberEvent } from "@/server/automations/member-events"
 import {
   consumeAuthToken,
+  accountSignsInOn,
   findUserByEmail,
   isActiveAccount,
   now,
@@ -43,10 +43,12 @@ import {
  */
 export async function createSignInLinkToken(
   email: string,
+  /** The site the link was asked for on. Only its account, or an admin's, gets one. */
+  siteId: string | null,
   database: CustomShellDb = db,
   linkContext?: AuthLinkContext
 ) {
-  const user = await findUserByEmail(email, database)
+  const user = await findUserByEmail(email, siteId, database)
   if (!isActiveAccount(user)) {
     return null
   }
@@ -75,6 +77,8 @@ export async function createSignInLinkToken(
 export async function consumeSignInLink(
   token: string,
   origin: SessionOrigin,
+  /** The site the link was opened on. Another site's account signs in nowhere here. */
+  siteId: string | null,
   database: CustomShellDb = db
 ): Promise<{ user: CustomShellUser; sessionToken: string }> {
   const timestamp = now()
@@ -88,7 +92,9 @@ export async function consumeSignInLink(
 
   // The token's row is deleted with its account, so a missing account here
   // means the link is as good as expired rather than anything to explain.
-  if (!account) {
+  // A link mailed by one site and opened on another's address is refused as
+  // a dead link: the account belongs to the site that sent it.
+  if (!account || !accountSignsInOn(account, siteId)) {
     throw new Error("INVALID_OR_EXPIRED_TOKEN")
   }
   if (account.status === "suspended") {
@@ -113,7 +119,6 @@ export async function consumeSignInLink(
           .set({ emailVerifiedAt: timestamp, updatedAt: timestamp })
           .where(eq(customShellUsers.id, account.id))
           .returning()
-        await markReferralJoined(verified.id, tx, timestamp)
         await emitMemberEvent("verified", verified, tx)
         return verified
       })

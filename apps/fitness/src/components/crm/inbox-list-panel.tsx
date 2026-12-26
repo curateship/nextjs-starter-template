@@ -55,6 +55,7 @@ import {
 import { formatInboxTime } from "@/lib/crm/inbox-time"
 import { cn } from "@/lib/utils"
 import { hasReplyDraft, type ReplyDrafts } from "@/lib/crm/reply-drafts"
+import { plural } from "@/lib/format/plural"
 
 export type InboxFilters = {
   search: string
@@ -453,7 +454,7 @@ export function InboxListPanel({
             className="w-full"
             onClick={onShowNewMail}
           >
-            New mail in {newMail} {newMail === 1 ? "conversation" : "conversations"}. Show it.
+            New mail in {newMail} {plural(newMail, "conversation")}. Show it.
           </Button>
         </div>
       ) : null}
@@ -718,7 +719,7 @@ function InboxRow({
         {/* In words, not a coloured dot, because "you left this half
             written" is not something a shade can say. */}
         {hasDraft ? <Chip>Unsent draft</Chip> : null}
-        {waiting ? <Chip>Waiting {waitedDays} {waitedDays === 1 ? "day" : "days"}</Chip> : null}
+        {waiting ? <Chip>Waiting {waitedDays} {plural(waitedDays, "day")}</Chip> : null}
         {followUpDue ? <Chip>To follow up</Chip> : null}
       </MainCell>
       <TableCell column="preview" className="w-full max-w-0 min-w-40">

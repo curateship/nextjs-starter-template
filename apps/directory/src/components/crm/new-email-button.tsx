@@ -1,6 +1,7 @@
 import * as React from "react"
 import { PlusIcon } from "lucide-react"
 
+import { CutAtLimitNote } from "@/components/crm/cut-at-limit-note"
 import { DashboardToolbarButton } from "@/components/shared/dashboard-toolbar"
 import { NewRecordDropdown } from "@/components/shared/new-record-dropdown"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -149,6 +150,7 @@ export function NewEmailButton({
           className="resize-none"
           onChange={(event) => set({ body: event.target.value })}
         />
+        <CutAtLimitNote length={draft.body.length} limit={CRM_MAX_BODY_LENGTH} />
       </div>
       {held ? (
         <p className="flex items-center justify-end gap-2 text-xs text-muted-foreground" aria-live="polite">

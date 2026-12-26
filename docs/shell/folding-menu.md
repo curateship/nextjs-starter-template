@@ -31,8 +31,7 @@ apps look the same. Tyler: "we still need to have all apps to be standardize".
   after its tabs.
 - **Video:** the ⋮ in the editor's Thumbnail panel, holding How many to make,
   Picture model, Check it, Templates and Copy a style.
-- **Every other app** has the file after its next shell merge, and draws a new
-  ⋮ menu with it.
+- **Every other app** has the file, and draws a new ⋮ menu with it.
 
 The UI standard's "The one dropdown look" says how it is laid out
 (`.agents/skills/Ui-standards/SKILL.md`).

@@ -202,7 +202,9 @@ const widgets = useWidgetLayout(store, seedFromTheRoute)
   and its own list of ids. The save's input check has to spread
   `...widgetSizeFields` beside `top` and `bottom`, because it drops any field
   it does not name, and a dragged widget or column would then jump back to even
-  the moment it was let go.
+  the moment it was let go. The type check cannot see a save that forgot them,
+  so an app with a grid of its own keeps a `widget-size-saves.test.ts` beside
+  its server functions, which sends a dragged layout through every such save.
 - **A widget's ⋮** (`WidgetMenu`, drawn as `<WidgetMenu title={label} />`)
   holds the widget's own options, then, under a line, Manage widgets (Tyler,
   10 Nov 2026: "remove the widget management out of the widget itself ... and

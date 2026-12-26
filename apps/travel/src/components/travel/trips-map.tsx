@@ -8,6 +8,7 @@ import { GoogleMap } from "@/components/travel/google-map"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ErrorRow } from "@/components/ui/error-row"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { loadPins, loadVisited, type BeforePin, type TripPin, type VisitedPin } from "@/lib/api/travel/trip-admin"
 import { useLoad } from "@/lib/hooks/use-load"
@@ -52,7 +53,7 @@ export function TripsMap() {
   return (
     <section
       aria-label={which === "visited" ? "Places visited" : "Trip destinations"}
-      className="relative flex min-h-48 flex-1 flex-col"
+      className="relative flex min-h-48 flex-1 flex-col @3xl:min-h-0"
     >
       <WidgetHeadingActions>
         <Tabs
@@ -71,11 +72,11 @@ export function TripsMap() {
       {/* A failed read says so with Try again on both tabs, never "nothing here" (Travel polish part 2), over the
           pins of the last visit when there are any. */}
       {read.error ? (
-        <ErrorRow message={read.error} onRetry={read.retry} className={read.data ? "p-3" : "min-h-48 flex-1 content-center"} />
+        <ErrorRow message={read.error} onRetry={read.retry} className={read.data ? "p-3" : "min-h-48 flex-1 content-center @3xl:min-h-0"} />
       ) : null}
       {read.error && !read.data ? null : which === "visited" ? (
         <GoogleMap
-          className="min-h-48 flex-1"
+          className="min-h-48 flex-1 @3xl:min-h-0"
           pins={(visited.data ?? []).map((pin) => ({ id: beenId(pin), lat: pin.lat, lng: pin.lng, title: `${pin.title}, ${beenWhere(pin)}` }))}
           openId={shownPin && beenId(shownPin)}
           emptyText={visited.data === null ? "Loading the places you've been…" : "Mark a card with a place Done, or tick Been here on a saved place, to see it here."}
@@ -83,41 +84,44 @@ export function TripsMap() {
         />
       ) : (
         <GoogleMap
-          className="min-h-48 flex-1"
+          className="min-h-48 flex-1 @3xl:min-h-0"
           pins={(pins.data ?? []).map((pin) => ({ id: pin.tripId, lat: pin.lat, lng: pin.lng, title: `${pin.name}, ${pin.destination}` }))}
           emptyText={pins.data === null ? "Loading your destinations…" : "Give a trip a destination to see it on the map."}
           onPick={(tripId) => void navigate({ to: "/trips/$tripId", params: { tripId } })}
         />
       )}
       {shownPin ? (
-        <Card size="sm" className="absolute bottom-2 left-2 w-64 max-w-[calc(100%-1rem)]">
-          <CardContent className="grid gap-1">
-            <div className="flex min-w-0 items-start justify-between gap-2">
-              <span className="min-w-0 truncate font-medium">{shownPin.title}</span>
-              <Button type="button" variant="ghost" size="icon-xs" aria-label="Close" onClick={() => setPicked(null)}>
-                <XIcon className="size-3.5" />
+        <Card size="sm" className="absolute bottom-2 left-2 max-h-[calc(100%-1rem)] w-64 max-w-[calc(100%-1rem)]">
+          {/* It scrolls on a widget dragged shorter than it is. */}
+          <ScrollArea className="flex min-h-0 flex-col" viewportClassName="h-auto min-h-0">
+            <CardContent className="grid gap-1">
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <span className="min-w-0 truncate font-medium">{shownPin.title}</span>
+                <Button type="button" variant="ghost" size="icon-xs" aria-label="Close" onClick={() => setPicked(null)}>
+                  <XIcon className="size-3.5" />
+                </Button>
+              </div>
+              <span className="truncate text-sm text-muted-foreground">{beenWhere(shownPin)}</span>
+              {"savedPlaceId" in shownPin ? null : shownPin.rating ? (
+                <StarRow rating={shownPin.rating} />
+              ) : (
+                <span className="text-xs text-muted-foreground">{NOT_RATED}</span>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-1 justify-self-start"
+                onClick={() =>
+                  void ("savedPlaceId" in shownPin
+                    ? navigate({ to: "/trips", search: sectionSearch("places", { open: shownPin.savedPlaceId }) })
+                    : navigate({ to: "/trips/$tripId", params: { tripId: shownPin.tripId }, search: { open: shownPin.activityId } }))
+                }
+              >
+                {"savedPlaceId" in shownPin ? "Open in Places" : "Open trip"}
               </Button>
-            </div>
-            <span className="truncate text-sm text-muted-foreground">{beenWhere(shownPin)}</span>
-            {"savedPlaceId" in shownPin ? null : shownPin.rating ? (
-              <StarRow rating={shownPin.rating} />
-            ) : (
-              <span className="text-xs text-muted-foreground">{NOT_RATED}</span>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-1 justify-self-start"
-              onClick={() =>
-                void ("savedPlaceId" in shownPin
-                  ? navigate({ to: "/trips", search: sectionSearch("places", { open: shownPin.savedPlaceId }) })
-                  : navigate({ to: "/trips/$tripId", params: { tripId: shownPin.tripId }, search: { open: shownPin.activityId } }))
-              }
-            >
-              {"savedPlaceId" in shownPin ? "Open in Places" : "Open trip"}
-            </Button>
-          </CardContent>
+            </CardContent>
+          </ScrollArea>
         </Card>
       ) : null}
     </section>

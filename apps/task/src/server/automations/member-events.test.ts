@@ -176,6 +176,21 @@ describe("member lifecycle events", () => {
     expect(await runsOf(rightSite.id)).toHaveLength(1)
   })
 
+  it("starts the flow of the site the member's account belongs to, not the oldest", async () => {
+    // An account belongs to the site it was made on (directory task 50): a
+    // second site's sign-up must not start the first site's welcome flow.
+    const otherSite = (await insertWorkspace(database)).id
+    const owner = await insertUser(database, { role: "admin" })
+    const member = await insertUser(database, { siteId: otherSite })
+    const oldest = await insertFlow(owner, "registered")
+    const own = await insertFlow(owner, "registered", true, otherSite)
+
+    await emitMemberEvent("registered", member, database)
+
+    expect(await runsOf(oldest.id)).toHaveLength(0)
+    expect(await runsOf(own.id)).toHaveLength(1)
+  })
+
   it("writes the chosen event and member into run history", async () => {
     const owner = await insertUser(database, { role: "admin" })
     const member = await insertUser(database, {
@@ -208,6 +223,7 @@ describe("member lifecycle events", () => {
     await consumeSignInLink(
       token,
       { userAgent: null, ipAddress: null },
+      null,
       database
     )
 
@@ -227,6 +243,7 @@ describe("member lifecycle events", () => {
         name: "Google Member",
       },
       { userAgent: null, ipAddress: null },
+      null,
       database
     )
 

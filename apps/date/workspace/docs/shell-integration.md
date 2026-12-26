@@ -94,3 +94,18 @@ Every shell change since the 14 Dec shell at `0d61d6756` is in Date, up to the s
 **Kept as Date's own.** `src/app/` stays Date's own.
 
 **Checked.** Typecheck is clean in both the app and node configs. The 102 tests in the 8 changed test files pass, and so do the 4 in `scripts/worker-page-registry.test.mjs`. Not checked in a browser: the dev server on Date's port 3023 runs from workspace-24, not workspace-4.
+
+## Shell merge, 26 December 2026
+
+Every shell change since the 23 Dec merge is in Date, up to the shell at `f73356887`: 121 files replaced and 7 added. Each replaced file was an unedited copy of the 14 Dec shell version.
+
+**What arrived.**
+
+- **Overview widgets drag to size**, on Admin, the CRM and Dating. The gap under a top widget changes that widget's height, and the gap between two columns changes the columns' widths. The rules are in `docs/shell/admin-blocks-and-widgets.md`. Tyler, 26 Dec 2026: "just that widget", then "just make it drag whole col".
+- **19 polish fixes to the CRM, the CSV imports, Search and Settings.** Send answers an empty click with "Write a reply first." A file that is not a CSV is refused by name, and a running import has a Stop button. A search result opens from anywhere on its card. A failed read of sequence statistics has Try again. Unblocking a sender asks first.
+
+**No migration was new**, nothing was deleted, and no route changed.
+
+**Changed in Date for it.** Saving the Dating Overview takes the dragged sizes (`src/lib/api/dating/page.ts`), or a widget would jump back when let go.
+
+**Checked.** The type check is clean, and the 328 tests in the 27 changed shell test files and three of Date's own pass. Not opened in a browser: nothing runs on Date's port 3023 from workspace-4.

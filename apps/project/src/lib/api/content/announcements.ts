@@ -36,7 +36,7 @@ export const getAnnouncementErrorMessage = createErrorMessage(
     ANNOUNCEMENT_TITLE_REQUIRED: "Give the announcement a title.",
     ANNOUNCEMENT_BODY_REQUIRED: "Write what you want to tell everyone.",
     ANNOUNCEMENT_CHANNEL_REQUIRED:
-      "Pick at least one place to show it — the banner or the notification tray.",
+      "Pick at least one place to show it: the banner or the notification tray.",
     ANNOUNCEMENT_WINDOW_INVALID: "The end date has to be after the start date.",
   },
   "We could not load the announcements. Please try again."

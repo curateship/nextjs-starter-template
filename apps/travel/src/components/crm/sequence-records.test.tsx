@@ -227,3 +227,34 @@ describe("an open email's send summary", () => {
     expect(api.loadSequenceEmailDeliveries).not.toHaveBeenCalled()
   })
 })
+
+describe("the Statistics card when its numbers cannot be read", () => {
+  it("says so and reads again on Try again", async () => {
+    await act(async () => {
+      root.render(
+        <TooltipProvider>
+          <SequenceRecord
+            initial={sequence}
+            blockDefaults={{}}
+            onListChanged={vi.fn()}
+            onCopy={vi.fn()}
+            onDelete={vi.fn()}
+          />
+        </TooltipProvider>
+      )
+    })
+    expect(api.loadSequenceStats).toHaveBeenCalledTimes(1)
+    expect(buttonNamed("Try again")).toBeDefined()
+
+    api.loadSequenceStats.mockResolvedValue({
+      people: 5,
+      finished: 2,
+      totals: { sent: 4, failed: 0, opened: 2, clicked: 1, bounced: 0, complained: 0, unsubscribed: 0, waiting: 0 },
+      byEmail: {},
+    })
+    await act(async () => buttonNamed("Try again")!.click())
+
+    expect(api.loadSequenceStats).toHaveBeenCalledTimes(2)
+    expect(buttonNamed("Try again")).toBeUndefined()
+  })
+})

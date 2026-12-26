@@ -86,7 +86,7 @@ export function readTrialDaysBefore(settings: Record<string, unknown>): number {
  */
 export const BILLING_MOMENT_HINTS: Record<BillingMoment, string> = {
   paymentFailed:
-    "The moment Stripe tells us a member's payment did not go through. Once for that bill — Stripe retries a bill it could not collect, and those retries start nothing, so nobody gets the same apology four times.",
+    "The moment Stripe tells us a member's payment did not go through. Once for that bill. Stripe retries a bill it could not collect, and those retries start nothing, so nobody gets the same apology four times.",
   trialEnding:
     "A few times an hour the app looks for trials that have reached the warning below. One member is started once for one trial; extending their trial moves the end date, so the flow runs again against the new one.",
   cardExpiring:

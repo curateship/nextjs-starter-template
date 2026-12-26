@@ -12,7 +12,7 @@ import {
   reorderByDrag,
   useNavSensors,
 } from "@/components/settings/nav-editor-shared"
-import { SortableLinkChip } from "@/components/settings/top-right-settings"
+import { ADD_CHIP_CLASS, SortableLinkChip } from "@/components/settings/top-right-settings"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   Tooltip,
@@ -80,7 +80,7 @@ export function TopLeftShortcutsSettings({
       <CollapsibleSettingsCard
         storageId="top-left-shortcuts"
         title="Top left shortcuts"
-        description="The links the top left shows, in this order on every page, when Top left shows is set to Shortcuts. Members see the same list, minus any admin page. With nothing to show, the top left falls back to Sidebar links."
+        description="The links the top left shows, in this order on every page, when Top left shows is set to Shortcuts. Members see the same list, minus any admin page. With nothing to show, the top left falls back to Left menu links."
       >
         <DndContext
           id="custom-shell-top-left-shortcuts"
@@ -115,10 +115,11 @@ export function TopLeftShortcutsSettings({
                   <button
                     type="button"
                     onClick={handleAdd}
-                    className="flex size-13 shrink-0 items-center justify-center rounded-lg border bg-background transition-colors hover:border-muted-foreground/50 hover:bg-accent"
+                    className={ADD_CHIP_CLASS}
                     aria-label="Add shortcut"
                   >
                     <PlusIcon className="h-4 w-4" />
+                    Add
                   </button>
                 </TooltipTrigger>
                 <TooltipContent>Add shortcut</TooltipContent>

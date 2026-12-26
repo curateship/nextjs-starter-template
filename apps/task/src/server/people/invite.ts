@@ -26,7 +26,16 @@ const inviteEmailSchema = z.string().trim().toLowerCase().min(3).max(255).email(
  * again, so the invite can simply be sent a second time.
  */
 export async function inviteAccount(
-  input: { email: string; name: string; role: Role },
+  input: {
+    email: string
+    name: string
+    role: Role
+    /**
+     * The site the account belongs to: the inviter's open site. Null means
+     * the oldest site, the one the deployment's own address stands for.
+     */
+    siteId: string | null
+  },
   database: CustomShellDb = db
 ): Promise<{ id: string; delivered: boolean }> {
   if (!appRoleFor(input.role)) {
@@ -42,6 +51,7 @@ export async function inviteAccount(
     email,
     name,
     input.role,
+    input.siteId,
     database,
     await getAuthLinkContext(database)
   )

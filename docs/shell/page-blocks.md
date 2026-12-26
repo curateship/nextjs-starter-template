@@ -9,7 +9,7 @@ app builds from them and does not copy them from Trade or Project.
 They moved into the shell on 7 Nov 2026 for the CRM dashboard, copied from
 Trade's `src/components/trade/notes/`. Trade's set was the newest, and it
 already had the block card Tyler wanted ("we need to use trade's card design
-though"). Every app gets them with its next shell merge. Trade, Travel and
+though"). Every active app has them. Trade, Travel and
 Project still draw their own copies until each one moves over.
 
 **A shell merge brings a package with it.** The Checklist block needs

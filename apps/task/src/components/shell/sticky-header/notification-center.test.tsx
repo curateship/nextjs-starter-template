@@ -33,8 +33,6 @@ const notice = {
   recipient_name: "Reader",
   feedback_id: null,
   feedback_message: null,
-  changelog_entry_id: null,
-  changelog_title: null,
   announcement_id: "announcement-1",
   announcement_title: "Something happened",
   announcement_body: "A line about it",
@@ -151,4 +149,23 @@ it("leaves a bell with nothing waiting alone", async () => {
   expect(markNotificationsSeen).not.toHaveBeenCalled()
   expect(markAllNotificationsRead).not.toHaveBeenCalled()
   expect(unreadTab().textContent).toBe("Unread")
+})
+
+/**
+ * Mark all read is drawn only while something is unread. With nothing unread
+ * it is gone, never greyed out, since a greyed-out button cannot say why.
+ */
+it("draws Mark all read only while something is unread", async () => {
+  const markAll = () =>
+    Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Mark all read")
+
+  await act(async () => root.render(<NotificationCenter initialUnseenCount={1} />))
+  await act(async () => bell().click())
+  await act(async () => undefined)
+  expect(markAll()).toBeDefined()
+  expect(markAll()!.disabled).toBe(false)
+
+  await act(async () => markAll()!.click())
+  expect(markAllNotificationsRead).toHaveBeenCalledTimes(1)
+  expect(markAll()).toBeUndefined()
 })

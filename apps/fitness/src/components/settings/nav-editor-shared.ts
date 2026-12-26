@@ -215,7 +215,7 @@ export function getShellHrefProblem(href: string | undefined, isNamed: boolean) 
     }
   }
 
-  return "An address has to start with / — like /admin/media — or be a full web address, like https://example.com."
+  return "An address has to start with /, like /admin/media, or be a full web address, like https://example.com."
 }
 
 /**

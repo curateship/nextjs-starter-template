@@ -505,7 +505,7 @@ export function splitSubjectLabel(label: string | null): { name: string | null; 
   return match ? { name: match[1], email: match[2] } : { name: label.trim(), email: null }
 }
 
-const quoted = (text: string | null | undefined, fallback: string) => (text?.trim() ? `“${text.trim()}”` : fallback)
+const quoted = (text: string | null | undefined, fallback: string) => (text?.trim() ? `"${text.trim()}"` : fallback)
 
 /**
  * One finished step as a line a person reads (Tyler, 23 Nov 2026, drew Recent

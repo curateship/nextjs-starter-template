@@ -197,7 +197,7 @@ function MaintenanceBadge({
               variant="destructive"
               size="icon"
               className="sm:hidden"
-              aria-label="Maintenance mode is on — turn it off"
+              aria-label="Maintenance mode is on. Turn it off"
               disabled={busy}
               onClick={onTurnOff}
             >
@@ -208,7 +208,7 @@ function MaintenanceBadge({
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Maintenance mode is on — turn it off</TooltipContent>
+          <TooltipContent>Maintenance mode is on. Turn it off</TooltipContent>
         </Tooltip>
       </DisabledReason>
     </div>
@@ -394,7 +394,7 @@ function SaveStatusIndicator({ status }: { status?: SaveStatus }) {
       >
         <TriangleAlertIcon className="h-4 w-4" />
         <span className="sr-only sm:not-sr-only">
-          Not saved — {status.blocked}
+          Not saved - {status.blocked}
         </span>
       </span>
     )

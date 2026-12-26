@@ -4,7 +4,7 @@ The UI standard's "Three-column dashboards" section says what every
 three-column dashboard looks like. This file says where the shell's pieces for
 it are, so a screen is built from them rather than copied from Project. They
 moved into the shell on 19 Oct 2026 for the Contacts dashboard, the first shell
-screen built this way, and every app gets them with its next shell merge.
+screen built this way, and every active app has them.
 
 All of them are in `src/components/shared/`.
 

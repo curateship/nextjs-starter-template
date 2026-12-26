@@ -4,6 +4,7 @@ import { SiteSearchPage, SiteSearchRouteError } from "@/components/pages/site-se
 import { requirePageVisible } from "@/lib/api/content/pages"
 import { loadSiteSearch } from "@/lib/api/content/search"
 import { readSearchText } from "@/lib/nav/list-search"
+import { siteSearchTabTitle } from "@/lib/pages/site-search"
 
 export const Route = createFileRoute("/search")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/search")({
     ])
     return results
   },
-  head: () => ({ meta: [{ title: "Search" }] }),
+  head: ({ match }) => ({ meta: [{ title: siteSearchTabTitle(match.search.q) }] }),
   component: SearchRoute,
   errorComponent: SiteSearchRouteError,
 })

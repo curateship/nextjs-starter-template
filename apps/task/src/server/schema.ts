@@ -31,17 +31,41 @@ import {
   timestamp,
   unique,
   uniqueIndex,
+  type AnyPgColumn,
   varchar,
 } from "drizzle-orm/pg-core"
 import type { WorkspaceStatus } from "@/lib/workspaces/status"
+import type { AdminPageSide } from "@/lib/admin-dashboard/admin-page"
+import type { WidgetLayout } from "@/lib/admin-dashboard/overview-widgets"
 
 export const customShellUsers = pgTable(
   "users",
   {
     id: varchar("id", { length: 36 }).primaryKey(),
-    email: varchar("email", { length: 255 }).notNull().unique(),
+    /**
+     * Unique within the account's site, not across the app: the same address
+     * can hold one account on each site, and one admin account. See `siteId`.
+     */
+    email: varchar("email", { length: 255 }).notNull(),
     name: varchar("name", { length: 255 }).notNull(),
     role: varchar("role", { length: 50 }).notNull(),
+    /**
+     * The site a member's account was made on, and the only site it signs in
+     * on (Tyler, 13 Dec 2026: an account belongs to the site it was made on,
+     * "Members only"). Null for an admin, whose one account runs every site,
+     * and for a member made before the deployment had any site at all. A null
+     * account is found on every site.
+     *
+     * Not `currentWorkspaceId`, which is the site an admin is looking at and
+     * moves every time they switch. Set null if the site is deleted, so the
+     * account is kept and signs in nowhere until somebody places it.
+     */
+    // Typed by hand: the sites table points back at accounts, and without it
+    // the two tables' types refer to each other and both become `any`.
+    siteId: varchar("site_id", { length: 36 }).references(
+      (): AnyPgColumn => customShellWorkspaces.id,
+      { onDelete: "set null" }
+    ),
     status: varchar("status", { length: 20 }).notNull().default("active"),
     /**
      * Null for an account that has no password — one created by signing in
@@ -56,6 +80,13 @@ export const customShellUsers = pgTable(
      */
     avatarUrl: text("avatar_url"),
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    /**
+     * When the account turned automated mail off, from the unsubscribe link
+     * in an account automation's email. Accounts are emailed directly, not as
+     * subscribers, so this is their opt-out; system emails (verify, reset)
+     * still go (Tyler, 9 Nov 2026; migration 0111).
+     */
+    automatedMailOffAt: timestamp("automated_mail_off_at", { withTimezone: true }),
     /**
      * The one automatic follow-up for a password sign-up that never confirmed
      * its address. Claimed before delivery so two app processes cannot send it
@@ -108,20 +139,21 @@ export const customShellUsers = pgTable(
      * person. Null falls back to `DEFAULT_SIDEBAR_WIDTH`.
      */
     sidebarWidth: integer("sidebar_width"),
-    /**
-     * The stable public code in this account's invite link. Postgres supplies
-     * it for every account creation path, including admin-created accounts and
-     * test fixtures, so no caller can accidentally make an account without one.
-     */
-    referralCode: varchar("referral_code", { length: 32 })
-      .notNull()
-      .default(sql`replace(gen_random_uuid()::text, '-', '')`),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => [
     index("ix_users_email").on(table.email),
-    uniqueIndex("ux_users_referral_code").on(table.referralCode),
+    // One account per address on each site, and one with no site (an admin).
+    // Two partial rules rather than one over both columns, because a unique
+    // rule treats every null as different, and so would let two admins share
+    // an address.
+    uniqueIndex("ux_users_site_email")
+      .on(table.siteId, table.email)
+      .where(sql`${table.siteId} is not null`),
+    uniqueIndex("ux_users_email_without_site")
+      .on(table.email)
+      .where(sql`${table.siteId} is null`),
     index("ix_users_current_workspace").on(table.currentWorkspaceId),
     index("ix_users_deleted_at")
       .on(table.deletedAt)
@@ -392,12 +424,12 @@ export const customShellNotifications = pgTable(
     recipientUserId: varchar("recipient_user_id", { length: 36 })
       .notNull()
       .references(() => customShellUsers.id, { onDelete: "cascade" }),
-    /** Null on a changelog notice: an update is posted by the product, not a person. */
+    /** Null on a notice the product posts itself, such as an announcement. */
     actorUserId: varchar("actor_user_id", { length: 36 }).references(
       () => customShellUsers.id,
       { onDelete: "cascade" }
     ),
-    /** Null on a changelog notice, which is not about a piece of feedback. */
+    /** Null on a notice that is not about a piece of feedback. */
     feedbackId: varchar("feedback_id", { length: 36 }).references(
       () => customShellFeedback.id,
       { onDelete: "cascade" }
@@ -418,11 +450,6 @@ export const customShellNotifications = pgTable(
     }).references(() => customShellFeedbackComments.id, {
       onDelete: "cascade",
     }),
-    /** Set on a changelog notice; deleting the update clears the notices too. */
-    changelogEntryId: varchar("changelog_entry_id", { length: 36 }).references(
-      () => customShellChangelogEntries.id,
-      { onDelete: "cascade" }
-    ),
     /** Set on an announcement notice; retiring or deleting it clears them too. */
     announcementId: varchar("announcement_id", { length: 36 }).references(
       () => customShellAnnouncements.id,
@@ -465,7 +492,7 @@ export const customShellNotifications = pgTable(
   (table) => [
     check(
       "notifications_type_check",
-      sql`${table.type} in ('feedback_vote', 'feedback_comment', 'feedback_merged', 'changelog', 'announcement', 'ai_limit_warning', 'ai_limit_reached', 'automation_approval', 'automation_failed', 'account_update', 'system_email_failed', 'app_activity', 'crm_follow_up')`
+      sql`${table.type} in ('feedback_vote', 'feedback_comment', 'feedback_merged', 'announcement', 'ai_limit_warning', 'ai_limit_reached', 'automation_approval', 'automation_failed', 'automation_stalled', 'account_update', 'system_email_failed', 'app_activity', 'crm_follow_up', 'crm_mail_arrived')`
     ),
     index("ix_notifications_recipient_created").on(
       table.recipientUserId,
@@ -474,7 +501,6 @@ export const customShellNotifications = pgTable(
     index("ix_notifications_feedback_id").on(table.feedbackId),
     index("ix_notifications_vote_id").on(table.feedbackVoteId),
     index("ix_notifications_comment_id").on(table.feedbackCommentId),
-    index("ix_notifications_changelog_entry_id").on(table.changelogEntryId),
     index("ix_notifications_automation_run_id").on(table.automationRunId),
     // The bell's own question, asked once a minute per open tab: how many
     // notices are waiting that this person has not been shown yet. Partial,
@@ -733,9 +759,12 @@ export const customShellOauthAccounts = pgTable(
       "oauth_accounts_provider_check",
       sql`${table.provider} in ('google')`
     ),
-    unique("oauth_accounts_provider_account_unique").on(
+    // One Google account can sign in to one account on each site, so the
+    // same Google id may link to several accounts, never twice to one.
+    unique("oauth_accounts_provider_account_user_unique").on(
       table.provider,
-      table.providerAccountId
+      table.providerAccountId,
+      table.userId
     ),
     index("ix_oauth_accounts_user_id").on(table.userId),
   ]
@@ -977,87 +1006,6 @@ export const customShellSubscriptionEvents = pgTable(
   ]
 )
 
-/**
- * One person-to-person invite from registration through its first real paid
- * invoice and any free-month credit earned from it.
- *
- * Names and emails are copied at registration so deleting either account does
- * not erase or damage the other person's reward record. The user references
- * clear on deletion instead of cascading for the same reason.
- */
-export const customShellReferrals = pgTable(
-  "referrals",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(),
-    referrerUserId: varchar("referrer_user_id", { length: 36 }).references(
-      () => customShellUsers.id,
-      { onDelete: "set null" }
-    ),
-    referredUserId: varchar("referred_user_id", { length: 36 }).references(
-      () => customShellUsers.id,
-      { onDelete: "set null" }
-    ),
-    referrerName: varchar("referrer_name", { length: 255 }).notNull(),
-    referrerEmail: varchar("referrer_email", { length: 255 }).notNull(),
-    referredName: varchar("referred_name", { length: 255 }).notNull(),
-    referredEmail: varchar("referred_email", { length: 255 }).notNull(),
-    status: varchar("status", { length: 20 }).notNull().default("invited"),
-    rewardStatus: varchar("reward_status", { length: 20 })
-      .notNull()
-      .default("not_earned"),
-    stripeInvoiceId: varchar("stripe_invoice_id", { length: 120 }).unique(),
-    stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 120 }),
-    rewardAmountCents: integer("reward_amount_cents"),
-    rewardCurrency: varchar("reward_currency", { length: 10 }),
-    stripeCustomerId: varchar("stripe_customer_id", { length: 120 }),
-    stripeBalanceTransactionId: varchar("stripe_balance_transaction_id", {
-      length: 120,
-    }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-    joinedAt: timestamp("joined_at", { withTimezone: true }),
-    convertedAt: timestamp("converted_at", { withTimezone: true }),
-    grantedAt: timestamp("granted_at", { withTimezone: true }),
-    revokedAt: timestamp("revoked_at", { withTimezone: true }),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
-  },
-  (table) => [
-    check(
-      "referrals_status_check",
-      sql`${table.status} in ('invited', 'joined', 'converted')`
-    ),
-    check(
-      "referrals_reward_status_check",
-      sql`${table.rewardStatus} in ('not_earned', 'pending', 'granted', 'revoked')`
-    ),
-    check(
-      "referrals_reward_amount_check",
-      sql`${table.rewardAmountCents} is null or ${table.rewardAmountCents} > 0`
-    ),
-    check(
-      "referrals_progress_check",
-      sql`(${table.status} = 'invited' and ${table.joinedAt} is null and ${table.convertedAt} is null and ${table.rewardStatus} = 'not_earned') or (${table.status} = 'joined' and ${table.joinedAt} is not null and ${table.convertedAt} is null and ${table.rewardStatus} = 'not_earned') or (${table.status} = 'converted' and ${table.joinedAt} is not null and ${table.convertedAt} is not null and ${table.rewardStatus} in ('pending', 'granted', 'revoked'))`
-    ),
-    check(
-      "referrals_grant_check",
-      sql`${table.rewardStatus} <> 'granted' or (${table.rewardAmountCents} is not null and ${table.rewardCurrency} is not null and ${table.stripeCustomerId} is not null and ${table.stripeBalanceTransactionId} is not null and ${table.grantedAt} is not null)`
-    ),
-    uniqueIndex("ux_referrals_referred_user")
-      .on(table.referredUserId)
-      .where(sql`${table.referredUserId} is not null`),
-    index("ix_referrals_referrer_created").on(
-      table.referrerUserId,
-      table.createdAt.desc()
-    ),
-    index("ix_referrals_reward_status").on(
-      table.rewardStatus,
-      table.convertedAt.desc()
-    ),
-    index("ix_referrals_payment_intent")
-      .on(table.stripePaymentIntentId)
-      .where(sql`${table.stripePaymentIntentId} is not null`),
-  ]
-)
-
 export const customShellAutomations = pgTable(
   "automations",
   {
@@ -1093,6 +1041,15 @@ export const customShellAutomations = pgTable(
      */
     compiledConfig: jsonb("compiled_config").$type<AutomationCompiledConfig>(),
     /**
+     * Which screen owns the row: `flow` is drawn on the Automations canvas,
+     * `sequence` is a list of emails in the CRM's Broadcasts section. Each
+     * screen lists only its own, and the canvas never saves a sequence.
+     */
+    kind: varchar("kind", { length: 20 })
+      .$type<"flow" | "sequence">()
+      .notNull()
+      .default("flow"),
+    /**
      * Whether this flow's trigger is live. Off until somebody says otherwise,
      * including for every flow that existed before triggers did.
      *
@@ -1103,14 +1060,30 @@ export const customShellAutomations = pgTable(
     enabled: boolean("enabled").notNull().default(false),
     /** Why a safety check switched this flow off; cleared by the next manual toggle. */
     pausedReason: text("paused_reason"),
+    /** When Run was last pressed. The Segment card counts who is new since. */
+    liveSince: timestamp("live_since", { withTimezone: true }),
+    /** When admins were told this flow stopped moving; cleared once nobody is late. */
+    stallAlertedAt: timestamp("stall_alerted_at", { withTimezone: true }),
+    /**
+     * Set while a live flow is paused: nobody in it, or in a sequence it
+     * started, takes another step until Resume. Cleared by Resume, Stop and Run.
+     */
+    pausedAt: timestamp("paused_at", { withTimezone: true }),
+    /** Who pressed Pause. */
+    pausedBy: varchar("paused_by", { length: 36 }).references(
+      () => customShellUsers.id,
+      { onDelete: "set null" }
+    ),
     /** The next scheduled occurrence, null while off or without a Time trigger. */
     nextRunAt: timestamp("next_run_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => [
-    unique("automations_workspace_name_unique").on(
+    // Per kind: a sequence and a flow may share a name (migration 0116).
+    unique("automations_workspace_kind_name_unique").on(
       table.workspaceId,
+      table.kind,
       table.name
     ),
     index("ix_automations_workspace_updated").on(
@@ -1123,6 +1096,10 @@ export const customShellAutomations = pgTable(
     index("ix_automations_enabled")
       .on(table.enabled)
       .where(sql`${table.enabled}`),
+    index("ix_automations_paused")
+      .on(table.pausedAt)
+      .where(sql`${table.pausedAt} is not null`),
+    check("automations_kind_check", sql`${table.kind} in ('flow', 'sequence')`),
   ]
 )
 
@@ -1326,6 +1303,7 @@ export const customShellAutomationRuns = pgTable(
       table.startedAt
     ),
     index("ix_automation_runs_automation").on(table.automationId),
+    index("ix_automation_runs_automation_node").on(table.automationId, table.currentNodeId),
   ]
 )
 
@@ -1480,29 +1458,6 @@ export const customShellPageBlocks = pgTable(
       table.workspaceId,
       table.path,
       table.position
-    ),
-  ]
-)
-
-export const customShellChangelogEntries = pgTable(
-  "changelog_entries",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(),
-    /** The site whose updates these are. */
-    workspaceId: varchar("workspace_id", { length: 36 })
-      .notNull()
-      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    title: varchar("title", { length: 200 }).notNull(),
-    body: text("body").notNull(),
-    /** Null while the entry is a draft. Only published entries reach members. */
-    publishedAt: timestamp("published_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
-  },
-  (table) => [
-    index("ix_changelog_entries_workspace_published").on(
-      table.workspaceId,
-      table.publishedAt
     ),
   ]
 )
@@ -1836,7 +1791,10 @@ export const customShellTrafficDaySalts = pgTable("traffic_day_salts", {
 })
 
 /**
- * Everyone a newsletter can go to. Scoped to a workspace, and unique on the
+ * The subscribers: everyone a newsletter can go to. Only an import, a hand
+ * add or (later) an email form puts somebody here; an account is never one
+ * by signing up (Tyler, 9 Nov 2026: "users and subscribers are also
+ * seperate"). Scoped to a workspace, and unique on the
  * email address case-insensitively — two contacts with the same address is how
  * a list starts sending people the same thing twice.
  */
@@ -1847,26 +1805,14 @@ export const customShellContacts = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    /**
-     * The account this contact is, when it is one.
-     *
-     * Almost every contact is a member of the app, and those rows are kept in
-     * step with the account by `syncContactsFromUsers` — the account is the
-     * truth about the address and the name. Null is somebody who has no
-     * account: an address added by hand, which still has to be mailable.
-     *
-     * Not a join at send time on purpose. Deliveries point at a contact id,
-     * and that id is what makes sending exactly once work, so the contact row
-     * has to keep existing in its own right.
-     */
-    userId: varchar("user_id", { length: 36 }).references(
-      () => customShellUsers.id,
-      { onDelete: "cascade" }
-    ),
     email: varchar("email", { length: 255 }).notNull(),
     firstName: varchar("first_name", { length: 255 }),
     lastName: varchar("last_name", { length: 255 }),
-    /** Where they came from — an account, an import, added by hand. */
+    /**
+     * Where they came from: an import, added by hand, or a lead added from
+     * the CRM. Never an account: accounts are a list of their own and are not
+     * copied here (Tyler, 9 Nov 2026; migration 0111).
+     */
     source: varchar("source", { length: 255 }),
     /** The segments they belong to. A broadcast can go to one or more tags. */
     tags: text("tags")
@@ -1893,11 +1839,6 @@ export const customShellContacts = pgTable(
       table.workspaceId,
       sql`lower(${table.email})`
     ),
-    // One contact per account, so the sync cannot end up adding a second row
-    // for somebody every time it runs.
-    uniqueIndex("ux_contacts_workspace_user")
-      .on(table.workspaceId, table.userId)
-      .where(sql`${table.userId} is not null`),
     index("ix_contacts_workspace_created").on(
       table.workspaceId,
       table.createdAt
@@ -1942,6 +1883,12 @@ export const customShellAutomationDeliveries = pgTable(
     openedAt: timestamp("opened_at", { withTimezone: true }),
     /** First link click Resend reported. */
     clickedAt: timestamp("clicked_at", { withTimezone: true }),
+    /** When Resend reported the address refused this message. */
+    bouncedAt: timestamp("bounced_at", { withTimezone: true }),
+    /** When Resend reported the recipient marked this message as spam. */
+    complainedAt: timestamp("complained_at", { withTimezone: true }),
+    /** When the recipient used this message's own unsubscribe link. */
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -2135,7 +2082,12 @@ export const customShellBroadcasts = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    name: varchar("name", { length: 255 }).notNull(),
+    /**
+     * Not used since 13 Dec 2026: a broadcast has only its subject (Tyler:
+     * "there is no such thing as broadcast name. only subject"). Kept so no
+     * stored text is dropped; migration 0123 copied it into empty subjects.
+     */
+    name: varchar("name", { length: 255 }).notNull().default(""),
     subject: text("subject").notNull().default(""),
     /** The grey line the inbox shows after the subject. */
     preheader: text("preheader").notNull().default(""),
@@ -2496,6 +2448,12 @@ export const customShellEmailSettings = pgTable("email_settings", {
    */
   crmQuoteReplies: boolean("crm_quote_replies").notNull().default(true),
   /**
+   * After how many days without an answer the bell says somebody is waiting
+   * (CRM task 11). 0 turns it off. Set in the CRM's settings ⋮. Added in
+   * `0100_custom_shell_crm_unanswered.sql`.
+   */
+  crmUnansweredDays: integer("crm_unanswered_days").notNull().default(3),
+  /**
    * The drip rules a newly created newsletter starts from — see
    * `src/lib/broadcasts/drip.ts`. Only ever read at that moment; changing it
    * later leaves newsletters that already exist alone.
@@ -2594,18 +2552,16 @@ export const customShellCrmLeads = pgTable(
       withTimezone: true,
     }),
     /**
-     * The newsletter contact this lead turned out to be. SET NULL rather than
-     * cascade: removing somebody from the newsletter must not delete the record
-     * of the job they paid for.
+     * A person's "Not a robot" or "Move to Other" for this address, so their
+     * next conversation lands where the last one was put (CRM task 38, part
+     * 4). Null until somebody says.
      */
-    contactId: varchar("contact_id", { length: 36 }).references(
-      () => customShellContacts.id,
-      { onDelete: "set null" }
-    ),
+    robotChoice: varchar("robot_choice", { length: 8 }).$type<"person" | "robot">(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => [
+    check("crm_leads_robot_choice_check", sql`${table.robotChoice} is null or ${table.robotChoice} in ('person', 'robot')`),
     check(
       "crm_leads_stage_check",
       sql`${table.stage} in ('new', 'contacted', 'quoted', 'won', 'lost')`
@@ -2624,6 +2580,234 @@ export const customShellCrmLeads = pgTable(
       ),
     index("ix_crm_leads_workspace_stage").on(table.workspaceId, table.stage),
   ]
+)
+
+/**
+ * Who a conversation was forwarded to, when, and with what note (CRM task 20,
+ * built in task 36 on 7 Nov 2026). The conversation shows each as a quiet
+ * line, never a bubble, because it was not part of the back-and-forth.
+ */
+export const customShellCrmThreadForwards = pgTable(
+  "crm_thread_forwards",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    threadId: varchar("thread_id", { length: 36 })
+      .notNull()
+      .references(() => customShellCrmThreads.id, { onDelete: "cascade" }),
+    toEmail: varchar("to_email", { length: 255 }).notNull(),
+    note: text("note").notNull().default(""),
+    forwardedByUserId: varchar("forwarded_by_user_id", { length: 36 }).references(
+      () => customShellUsers.id,
+      { onDelete: "set null" }
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("ix_crm_thread_forwards_thread").on(table.threadId, table.createdAt)]
+)
+
+/**
+ * A half-written CRM reply, kept so it survives a reload (CRM task 38, part
+ * 5). One per conversation per admin: two admins typing in one conversation
+ * each keep their own. An empty box is no row, sending removes it, and the
+ * background pass removes rows untouched for 30 days. Only the words: files
+ * picked for the reply are not kept.
+ */
+export const customShellCrmReplyDrafts = pgTable(
+  "crm_reply_drafts",
+  {
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    threadId: varchar("thread_id", { length: 36 })
+      .notNull()
+      .references(() => customShellCrmThreads.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => customShellUsers.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ name: "crm_reply_drafts_pk", columns: [table.threadId, table.userId] }),
+    index("ix_crm_reply_drafts_user").on(table.workspaceId, table.userId),
+    index("ix_crm_reply_drafts_updated").on(table.updatedAt),
+  ]
+)
+
+/**
+ * A CRM reply written now and sent later (CRM task 38, part 6). The
+ * background pass claims each waiting one whose time has come, sends it
+ * through `sendCrmReply` as a reply sent now, and deletes it once it has
+ * gone: the message it became is the record. One that could not go stays,
+ * failed, with the reason, until it is given a new time or cancelled.
+ */
+export const customShellCrmScheduledReplies = pgTable(
+  "crm_scheduled_replies",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    threadId: varchar("thread_id", { length: 36 })
+      .notNull()
+      .references(() => customShellCrmThreads.id, { onDelete: "cascade" }),
+    scheduledByUserId: varchar("scheduled_by_user_id", { length: 36 }).references(() => customShellUsers.id, {
+      onDelete: "set null",
+    }),
+    body: text("body").notNull(),
+    /** The media library's files by address, and the uploaded ones by key and name. */
+    files: jsonb("files")
+      .$type<{ urls: string[]; uploads: { key: string; name: string }[] }>()
+      .notNull()
+      .default({ urls: [], uploads: [] }),
+    sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
+    state: varchar("state", { length: 16 }).$type<"waiting" | "sending" | "failed">().notNull().default("waiting"),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    check("crm_scheduled_replies_state_check", sql`${table.state} in ('waiting', 'sending', 'failed')`),
+    index("ix_crm_scheduled_replies_due").on(table.sendAt).where(sql`${table.state} = 'waiting'`),
+    index("ix_crm_scheduled_replies_thread").on(table.threadId),
+  ]
+)
+
+/**
+ * Tags on a lead (CRM task 27, built in task 36 on 7 Nov 2026): what kind of
+ * lead it is, beside the stage, which is how far along. One row per tag, as
+ * `member_tags` keeps them, lowered and trimmed, so one spelling finds them
+ * all. A lead's tags go with it.
+ */
+export const customShellCrmLeadTags = pgTable(
+  "crm_lead_tags",
+  {
+    leadId: varchar("lead_id", { length: 36 })
+      .notNull()
+      .references(() => customShellCrmLeads.id, { onDelete: "cascade" }),
+    tag: varchar("tag", { length: 60 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ name: "crm_lead_tags_pk", columns: [table.leadId, table.tag] }),
+    check(
+      "crm_lead_tags_normalized_check",
+      sql`${table.tag} = lower(trim(${table.tag})) and length(${table.tag}) between 1 and 60 and position(',' in ${table.tag}) = 0`
+    ),
+    index("ix_crm_lead_tags_tag_lead").on(table.tag, table.leadId),
+  ]
+)
+
+/**
+ * The addresses one site's mail arrives at, such as sales@ and support@
+ * (CRM task 18, built in task 36, 7 Nov 2026). The CRM's left page lists them
+ * in its Emails block, and its + adds one. Migration 0098 copied the single
+ * `email_settings.inbound_address` in as each site's first row and left that
+ * column where it was.
+ */
+export const customShellCrmInboundAddresses = pgTable(
+  "crm_inbound_addresses",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    address: varchar("address", { length: 255 }).notNull(),
+    /** A short name such as "Sales", or "" to show the address alone. */
+    label: varchar("label", { length: 80 }).notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("ux_crm_inbound_addresses_workspace_address").on(
+      table.workspaceId,
+      sql`lower(${table.address})`
+    ),
+  ]
+)
+
+/**
+ * The CRM dashboard's left page, one per site (the Admin 3 panel design,
+ * 7 Nov 2026): the shell's editor document as JSON text, its cover photo and
+ * its lock. "" is a page nobody has written on, which shows the starting
+ * blocks.
+ */
+export const customShellCrmPages = pgTable("crm_pages", {
+  workspaceId: varchar("workspace_id", { length: 36 })
+    .primaryKey()
+    .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+  body: text("body").notNull().default(""),
+  coverUrl: text("cover_url"),
+  // The page's own cover pictures, kept as tiles (migration 0109).
+  coverImages: jsonb("cover_images").$type<string[]>().notNull().default([]),
+  locked: boolean("locked").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+})
+
+/**
+ * The Automations dashboard's left page, one per site (Tyler, 9 Nov 2026),
+ * in the shape of `crm_pages`: the editor document as JSON text, its cover
+ * photo and cover pictures, and its lock. "" is a page nobody has written on,
+ * which shows the starting blocks.
+ */
+export const customShellAutomationPages = pgTable("automation_pages", {
+  workspaceId: varchar("workspace_id", { length: 36 })
+    .primaryKey()
+    .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+  body: text("body").notNull().default(""),
+  coverUrl: text("cover_url"),
+  coverImages: jsonb("cover_images").$type<string[]>().notNull().default([]),
+  locked: boolean("locked").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+})
+
+/**
+ * The Admin dashboard's page, one per site (Tyler, 8 Nov 2026): the left page
+ * beside every section, with what is written on it, its cover and cover
+ * pictures, and its lock. The same shape as `crm_pages`, keyed by side as
+ * well; only `left` is used since Overview's right page went (migration 0108).
+ */
+export const customShellAdminPages = pgTable(
+  "admin_pages",
+  {
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    side: varchar("side", { length: 8 }).$type<AdminPageSide>().notNull(),
+    body: text("body").notNull().default(""),
+    coverUrl: text("cover_url"),
+    coverImages: jsonb("cover_images").$type<string[]>().notNull().default([]),
+    locked: boolean("locked").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ name: "admin_pages_pkey", columns: [table.workspaceId, table.side] }),
+    check("admin_pages_side_check", sql`${table.side} IN ('left', 'right')`),
+  ]
+)
+
+/**
+ * The widgets on a dashboard's Overview, one layout per site and dashboard
+ * (the Admin dashboard's and the CRM's): up to two rows, each with its own
+ * columns, each column one widget or Empty
+ * (`src/lib/admin-dashboard/overview-widgets.ts`). Every read and write goes
+ * through `cleanWidgetLayout`, so what is stored is always a layout that
+ * draws. No row: the default layout.
+ */
+export const customShellAdminWidgetLayouts = pgTable(
+  "admin_widget_layouts",
+  {
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    /** Which dashboard's Overview: `WIDGET_BOARDS`, 'admin' or 'crm'. */
+    board: varchar("board", { length: 20 }).notNull().default("admin"),
+    layout: jsonb("layout").$type<WidgetLayout>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ name: "admin_widget_layouts_pkey", columns: [table.workspaceId, table.board] })]
 )
 
 /**
@@ -2668,10 +2852,44 @@ export const customShellCrmThreads = pgTable(
     messageCount: integer("message_count").notNull().default(0),
     /** Null is unread. A new message clears it again. */
     readAt: timestamp("read_at", { withTimezone: true }),
+    /**
+     * When somebody saved it for the Saved tab, or null. One mark for the
+     * whole site, as unread and closed are (Tyler, 7 Nov 2026).
+     */
+    savedAt: timestamp("saved_at", { withTimezone: true }),
+    /**
+     * The address its mail arrived at, from `crm_inbound_addresses`, so the
+     * reply goes out from that same address. Null for conversations from
+     * before there was a list, which reply from the first one.
+     */
+    toAddress: varchar("to_address", { length: 255 }),
+    /**
+     * When the bell last said they were waiting for an answer (CRM task 11).
+     * A new message from them clears it, so a conversation ignored twice is
+     * chased twice.
+     */
+    unansweredNotifiedAt: timestamp("unanswered_notified_at", { withTimezone: true }),
+    /**
+     * Sent by a machine: no-reply notices, receipts and newsletters, shown in
+     * the Inbox's Other view and never in All (CRM task 38, part 4).
+     */
+    robot: boolean("robot").notNull().default(false),
+    /** A person said which it is, so the rule never changes it back. */
+    robotByHand: boolean("robot_by_hand").notNull().default(false),
+    /**
+     * A short summary somebody asked for (CRM task 32), and the message count
+     * it was made at. More messages than that means it is stale.
+     */
+    summary: text("summary"),
+    summaryMessageCount: integer("summary_message_count"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => [
+    // The Saved tab's own question.
+    index("ix_crm_threads_workspace_saved")
+      .on(table.workspaceId, table.lastMessageAt)
+      .where(sql`${table.savedAt} is not null`),
     check(
       "crm_threads_status_check",
       sql`${table.status} in ('open', 'snoozed', 'closed')`
@@ -2734,8 +2952,10 @@ export const customShellCrmMessages = pgTable(
     /** Resend's id: the received email on the way in, the sent one on the way out. */
     providerEmailId: varchar("provider_email_id", { length: 255 }),
     /**
-     * Names, sizes and types only. The files stay with Resend; pulling them
-     * into storage is a separate job nobody has asked for.
+     * The files: names, sizes and types, and once fetched into the site's
+     * storage, the key each is kept under (CRM task 21). An inbound file's
+     * words come from Resend; the background pass fetches the file itself
+     * (`src/server/crm/attachments.ts`).
      */
     attachments: jsonb("attachments")
       .notNull()
@@ -2743,6 +2963,9 @@ export const customShellCrmMessages = pgTable(
       .$type<CrmAttachment[]>(),
     bodyFetchedAt: timestamp("body_fetched_at", { withTimezone: true }),
     bodyAttempts: integer("body_attempts").notNull().default(0),
+    /** When the files were fetched into storage, or given up on. Added in 0104. */
+    filesFetchedAt: timestamp("files_fetched_at", { withTimezone: true }),
+    fileAttempts: integer("file_attempts").notNull().default(0),
     /** When the mail was sent or received, which is what the thread is ordered by. */
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
@@ -2807,8 +3030,6 @@ export const customShellCrmBlockedSenders = pgTable(
 )
 
 export type CustomShellUser = typeof customShellUsers.$inferSelect
-export type CustomShellChangelogEntry =
-  typeof customShellChangelogEntries.$inferSelect
 export type CustomShellPlan = typeof customShellPlans.$inferSelect
 export type CustomShellSubscription =
   typeof customShellSubscriptions.$inferSelect
@@ -2821,7 +3042,6 @@ export type CustomShellNotification =
   typeof customShellNotifications.$inferSelect
 export type CustomShellSubscriptionEvent =
   typeof customShellSubscriptionEvents.$inferSelect
-export type CustomShellReferral = typeof customShellReferrals.$inferSelect
 export type CustomShellUsageEvent = typeof customShellUsageEvents.$inferSelect
 export type CustomShellAutomation = typeof customShellAutomations.$inferSelect
 export type CustomShellAutomationRun =

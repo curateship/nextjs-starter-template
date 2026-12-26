@@ -85,7 +85,9 @@ test("includes nested declarations and safely imports quoted filenames", () =>
         summary: "App page",
         source: "app",
         canSwitchOff: true,
+        startsOff: false,
         layout: "card",
+        blocks: false,
       },
     ])
   }))

@@ -1,6 +1,7 @@
 import * as React from "react"
 import Image from "@tiptap/extension-image"
 import Placeholder from "@tiptap/extension-placeholder"
+import { mergeAttributes } from "@tiptap/core"
 import {
   EditorContent,
   useEditor,
@@ -8,6 +9,7 @@ import {
   type Editor,
   type Extensions,
 } from "@tiptap/react"
+import { TextSelection } from "@tiptap/pm/state"
 import { BubbleMenu } from "@tiptap/react/menus"
 import StarterKit from "@tiptap/starter-kit"
 import {
@@ -24,6 +26,7 @@ import {
   TextQuoteIcon,
 } from "lucide-react"
 
+import { MediaPicker } from "@/components/media/media-picker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -32,8 +35,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { focusRing } from "@/lib/layout/focus-ring"
+import { showErrorToast } from "@/lib/toast/error-toast"
 import {
   cleanWrittenPageBody,
   writtenPageBodyIsEmpty,
@@ -71,6 +76,7 @@ function ToolbarButton({
 function UrlPopover({
   label,
   icon,
+  words = false,
   active,
   initialUrl,
   buttonLabel,
@@ -79,6 +85,8 @@ function UrlPopover({
 }: {
   label: string
   icon: React.ReactNode
+  /** The trigger shows its label in words, as the picture bar's buttons do. */
+  words?: boolean
   active?: boolean
   initialUrl?: string
   buttonLabel: string
@@ -87,6 +95,18 @@ function UrlPopover({
 }) {
   const [open, setOpen] = React.useState(false)
   const [url, setUrl] = React.useState("")
+
+  // Enter and the button do the same thing. An empty box says what is
+  // missing, since the button is never greyed out over it.
+  const apply = () => {
+    const typed = url.trim()
+    if (!typed) {
+      showErrorToast("Type or paste a link first.")
+      return
+    }
+    onSubmit(typed)
+    setOpen(false)
+  }
 
   return (
     <Popover
@@ -97,15 +117,27 @@ function UrlPopover({
       }}
     >
       <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant={active ? "secondary" : "ghost"}
-          size="icon-sm"
-          aria-label={label}
-          title={label}
-        >
-          {icon}
-        </Button>
+        {words ? (
+          <Button
+            type="button"
+            variant={active ? "secondary" : "ghost"}
+            size="sm"
+            // Keeps the picture selected while the button is pressed.
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            {label}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant={active ? "secondary" : "ghost"}
+            size="icon-sm"
+            aria-label={label}
+            title={label}
+          >
+            {icon}
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent className="w-72 p-3" align="start">
         <div className="grid gap-2">
@@ -116,9 +148,7 @@ function UrlPopover({
             placeholder="https://example.com"
             onChange={(event) => setUrl(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key !== "Enter" || !url.trim()) return
-              onSubmit(url.trim())
-              setOpen(false)
+              if (event.key === "Enter") apply()
             }}
           />
           <div className="flex justify-end gap-2">
@@ -135,15 +165,7 @@ function UrlPopover({
                 Remove
               </Button>
             ) : null}
-            <Button
-              type="button"
-              size="sm"
-              disabled={!url.trim()}
-              onClick={() => {
-                onSubmit(url.trim())
-                setOpen(false)
-              }}
-            >
+            <Button type="button" size="sm" onClick={apply}>
               {buttonLabel}
             </Button>
           </div>
@@ -153,90 +175,51 @@ function UrlPopover({
   )
 }
 
-function ImagePopover({ editor }: { editor: Editor }) {
+/**
+ * The toolbar's Image: the media library, pictures only, the same window the
+ * "/" list opens (Tyler, 30 Nov 2026: "the image block only works as url
+ * input, it should allow media picker"). With a picture selected it replaces
+ * that one; otherwise the picture goes in where the cursor is. It carries the
+ * description the library holds for it.
+ */
+function ImageButton({ editor }: { editor: Editor }) {
   const [open, setOpen] = React.useState(false)
-  const [url, setUrl] = React.useState("")
-  const [description, setDescription] = React.useState("")
-  const [editing, setEditing] = React.useState(false)
-
-  const submit = React.useCallback(() => {
-    const source = url.trim()
-    const alt = description.trim()
-    if (!source || !alt) return
-
-    const chain = editor.chain().focus()
-    if (editing) chain.updateAttributes("image", { src: source, alt }).run()
-    else chain.setImage({ src: source, alt }).run()
-    setOpen(false)
-  }, [description, editing, editor, url])
-
+  const [replacing, setReplacing] = React.useState(false)
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) return
-        const selected = editor.isActive("image")
-        const image = selected ? editor.getAttributes("image") : {}
-        setEditing(selected)
-        setUrl(typeof image.src === "string" ? image.src : "")
-        setDescription(typeof image.alt === "string" ? image.alt : "")
-      }}
-    >
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Image"
-          title="Image"
-        >
-          <ImageIcon className="size-3.5" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-72 p-3" align="start">
-        <form
-          className="grid gap-4"
-          onSubmit={(event) => {
-            event.preventDefault()
-            submit()
-          }}
-        >
-          <div className="grid gap-2">
-            <Label htmlFor="email-image-url">Image URL</Label>
-            <Input
-              id="email-image-url"
-              type="url"
-              value={url}
-              placeholder="https://example.com/image.jpg"
-              maxLength={2000}
-              onChange={(event) => setUrl(event.target.value)}
-              required
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="email-image-description">Image description</Label>
-            <Input
-              id="email-image-description"
-              value={description}
-              placeholder="Two people talking at a table"
-              maxLength={500}
-              onChange={(event) => setDescription(event.target.value)}
-              required
-            />
-          </div>
-          <div className="flex justify-end">
-            <Button
-              type="submit"
-              size="sm"
-              disabled={!url.trim() || !description.trim()}
-            >
-              {editing ? "Save" : "Insert"}
-            </Button>
-          </div>
-        </form>
-      </PopoverContent>
-    </Popover>
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Image"
+            onClick={() => {
+              setReplacing(editor.isActive("image"))
+              setOpen(true)
+            }}
+          >
+            <ImageIcon className="size-3.5" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Image</TooltipContent>
+      </Tooltip>
+      <MediaPicker
+        open={open}
+        onOpenChange={setOpen}
+        // An inbox draws pictures only.
+        showVideos={false}
+        onSelectMedia={(src, alt) => {
+          if (src && !editor.isDestroyed) {
+            const image = { src, alt: alt ?? "" }
+            const chain = editor.chain().focus()
+            if (replacing) chain.updateAttributes("image", image).run()
+            else chain.setImage(image).run()
+          }
+          setOpen(false)
+        }}
+      />
+    </>
   )
 }
 
@@ -340,7 +323,7 @@ function Toolbar({
         }
         onRemove={() => editor.chain().focus().unsetLink().run()}
       />
-      {allowImages ? <ImagePopover editor={editor} /> : null}
+      {allowImages ? <ImageButton editor={editor} /> : null}
     </div>
   )
 }
@@ -351,6 +334,62 @@ function Toolbar({
  * people the raw `{{whatever}}`.
  */
 const MERGE_TAGS = ["firstName", "lastName", "email"] as const
+
+const NO_EXTENSIONS: Extensions = []
+
+/**
+ * A picture that can carry a link, so a reader who taps it in the email goes
+ * to that address (Tyler, 14 Dec 2026: "the image block in the email editor
+ * should be linkable"). The link is the picture's own `href`, written as
+ * `<a href><img></a>`, because a text link cannot sit on a picture: the
+ * editor keeps a picture as a block of its own, and links only mark words.
+ * Reading the email back, a picture inside a link takes that link's address.
+ * The server's cleaner keeps the `<a>` and drops an address that is not
+ * http, https or mailto, as it does for a text link.
+ */
+export const LinkedImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      href: {
+        default: null,
+        parseHTML: (element) => element.closest("a")?.getAttribute("href") || null,
+        // Written on the `<a>` round the picture, below, not on the `<img>`.
+        renderHTML: () => ({}),
+      },
+    }
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    const image = ["img", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)] as const
+    const href = node.attrs.href as string | null
+    return href ? ["a", { href }, image] : image
+  },
+  // In the editor the picture is drawn alone, with no `<a>` round it. The
+  // editor makes a picture not typeable, and a link there is a live one: a
+  // press went to the address instead of selecting the picture. The saved
+  // email still gets its `<a>` from renderHTML above.
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement("img")
+      const draw = (current: typeof node) => {
+        for (const name of ["src", "alt", "title", "width", "height"]) {
+          const value = current.attrs[name] as string | number | null
+          if (value === null || value === undefined || value === "") dom.removeAttribute(name)
+          else dom.setAttribute(name, String(value))
+        }
+      }
+      draw(node)
+      return {
+        dom,
+        update: (updated) => {
+          if (updated.type !== node.type) return false
+          draw(updated)
+          return true
+        },
+      }
+    }
+  },
+})
 
 /**
  * The app's one rich-text editor, used by the newsletter and by pages an admin
@@ -370,7 +409,30 @@ export function RichTextEditor({
   placeholder = "Write your email…",
   mergeTags = false,
   allowImages = false,
+  inline = false,
+  extensions = NO_EXTENSIONS,
+  onReplaceImage,
 }: {
+  /**
+   * Written straight into the thing it is part of, such as a Rich text block
+   * in the CRM's email page (Tyler, 7 Nov 2026: "This block should let me
+   * inline writes with tiptap"): no box, no fixed toolbar, no tag strip.
+   * Selecting words shows the toolbar over them, as on a written page
+   * (Tyler, 30 Nov 2026: "Selecting a text does not make the toolbar
+   * appear"). Bold, headings and lists also come from the keyboard (Cmd+B,
+   * "## ", "- "). A pressed picture shows Replace, Link and Remove. The empty line
+   * the editor keeps under a last picture, to type on, takes no room until
+   * the cursor is in the block: a sent email drops that line, and it read as
+   * a gap under the picture (Tyler, 30 Nov 2026: "there is a gap here").
+   */
+  inline?: boolean
+  /**
+   * Behaviour the owner adds on top, such as the list "/" opens in an
+   * email's Rich text block. They may not add kinds of content: what an
+   * email keeps is what the server's cleaner allows. Pass the same array
+   * every render.
+   */
+  extensions?: Extensions
   value: string
   onChange: (html: string) => void
   disabled?: boolean
@@ -379,6 +441,12 @@ export function RichTextEditor({
   mergeTags?: boolean
   /** Offer the image button. */
   allowImages?: boolean
+  /**
+   * Asked for another picture in place of the one pressed, from the bar a
+   * picture shows in an inline editor. The owner picks it and changes the
+   * picture, which is still selected. Without this the bar has Remove alone.
+   */
+  onReplaceImage?: (editor: Editor) => void
 }) {
   /**
    * True until this editor reports a real edit.
@@ -401,8 +469,9 @@ export function RichTextEditor({
         heading: { levels: [1, 2, 3, 4] },
         link: { openOnClick: false },
       }),
-      Image,
+      LinkedImage,
       Placeholder.configure({ placeholder }),
+      ...extensions,
     ],
     content: value,
     editable: !disabled,
@@ -430,8 +499,8 @@ export function RichTextEditor({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-md border bg-background",
-        disabled && "opacity-60"
+        inline ? "broadcast-rte-inline" : "overflow-hidden rounded-md border bg-background",
+        disabled && !inline && "opacity-60"
       )}
     >
       <style>{`
@@ -446,15 +515,22 @@ export function RichTextEditor({
         .broadcast-rte .tiptap blockquote { border-left: 3px solid var(--border); padding-left: 0.75em; color: var(--muted-foreground); margin: 0 0 0.6em 0; }
         .broadcast-rte .tiptap a { color: var(--primary); text-decoration: underline; }
         .broadcast-rte .tiptap img { max-width: 100%; height: auto; border-radius: 6px; }
+        .broadcast-rte-inline .broadcast-rte .tiptap { min-height: 1.6em; padding: 0; font-size: 15px; }
+        .broadcast-rte .tiptap img.ProseMirror-selectednode, .broadcast-rte .tiptap a.ProseMirror-selectednode > img { outline: 2px solid var(--ring); outline-offset: 2px; }
+        .broadcast-rte-inline .broadcast-rte .tiptap img { cursor: pointer; }
+        .broadcast-rte-inline .broadcast-rte .tiptap:not(.ProseMirror-focused) > img + p:last-child:has(> br.ProseMirror-trailingBreak:only-child) { display: none; }
         .broadcast-rte .tiptap p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted-foreground); float: left; height: 0; pointer-events: none; }
       `}</style>
-      {editor && !disabled ? (
+      {editor && !disabled && !inline ? (
         <Toolbar editor={editor} allowImages={allowImages} />
       ) : null}
+      {/* On the page's body: the panel an inline editor sits in clips what it holds. */}
+      {editor && !disabled && inline ? <SelectionToolbar editor={editor} onBody /> : null}
+      {editor && !disabled && inline ? <ImageBar editor={editor} onReplace={onReplaceImage} /> : null}
       <div className="broadcast-rte">
         <EditorContent editor={editor} />
       </div>
-      {editor && !disabled && mergeTags ? (
+      {editor && !disabled && mergeTags && !inline ? (
         <div className="border-t bg-muted/30 p-2">
           <p className="mb-1.5 px-0.5 text-xs text-muted-foreground">
             Drop one of these in and each person gets their own.
@@ -487,6 +563,33 @@ export function RichTextEditor({
 }
 
 /**
+ * True once the cursor has left the editor for somewhere other than one of
+ * its own bars or a box a bar opened, such as Link's.
+ *
+ * A bar drawn on the page's body needs this. The library hides a bar when the
+ * editor is left unless the next thing focused sits beside the bar, and beside
+ * a bar on the body is the whole page, so the bar stayed up over the words
+ * after a press on anything that takes focus.
+ */
+function useLeftEditor(editor: Editor) {
+  const [left, setLeft] = React.useState(false)
+  React.useEffect(() => {
+    const onFocus = () => setLeft(false)
+    const onBlur = ({ event }: { event: FocusEvent }) => {
+      const next = event.relatedTarget
+      setLeft(!(next instanceof Element && next.closest("[data-editor-bar], [data-slot=popover-content]")))
+    }
+    editor.on("focus", onFocus)
+    editor.on("blur", onBlur)
+    return () => {
+      editor.off("focus", onFocus)
+      editor.off("blur", onBlur)
+    }
+  }, [editor])
+  return left
+}
+
+/**
  * The formatting a written page offers, as a bar that appears over whatever is
  * selected rather than sitting above the box.
  *
@@ -498,7 +601,8 @@ export function RichTextEditor({
  * latter reads the editor while React is drawing, so a button lights up a beat
  * late or not at all.
  */
-function SelectionToolbar({ editor }: { editor: Editor }) {
+function SelectionToolbar({ editor, onBody = false }: { editor: Editor; onBody?: boolean }) {
+  const left = useLeftEditor(editor)
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -517,8 +621,29 @@ function SelectionToolbar({ editor }: { editor: Editor }) {
   return (
     <BubbleMenu
       editor={editor}
-      options={{ placement: "top", offset: 10, shift: true, flip: true }}
-      className="z-20 flex items-center gap-1 rounded-lg border bg-background/95 p-1 shadow-lg backdrop-blur"
+      // On the page's body when asked, so a narrow panel that clips what it
+      // holds cannot cut the toolbar off (a 180px side panel holds 333px of
+      // toolbar). Not by default: inside a window, the body is behind it.
+      appendTo={onBody ? () => document.body : undefined}
+      // Only over selected words (Tyler, 7 Nov 2026: "the toolbar kept showing
+      // up when I click around the blocks. It should only show up on selecting
+      // a text"). Pressing a block selects the whole block, which the default
+      // rule took as something to format.
+      shouldShow={({ editor: current, state, from, to }) =>
+        current.isEditable &&
+        state.selection instanceof TextSelection &&
+        from !== to &&
+        state.doc.textBetween(from, to, " ").trim().length > 0
+      }
+      // 8px clear of the screen's edge, where a narrow right panel would
+      // otherwise push the toolbar flush against it.
+      options={{ placement: "top", offset: 10, shift: { padding: 8 }, flip: true }}
+      data-editor-bar=""
+      className={cn(
+        "flex items-center gap-1 rounded-lg border bg-background/95 p-1 shadow-lg backdrop-blur",
+        onBody ? "z-50" : "z-20",
+        onBody && left && "hidden"
+      )}
     >
       <ToolbarButton
         label="Bold"
@@ -610,11 +735,76 @@ function SelectionToolbar({ editor }: { editor: Editor }) {
   )
 }
 
+/**
+ * The bar a pressed picture shows in an inline editor: Replace, Link and
+ * Remove (Tyler, 30 Nov 2026: "I cant click on the image to remove it or
+ * replace it"; 14 Dec 2026: "the image block in the email editor should be
+ * linkable"). A press on a picture selects it, and the ring round it says so.
+ * Words, not icons, so no button needs a hint. Link opens the address box a
+ * text link uses; it is shaded while the picture has a link, and its Remove
+ * takes the link off and keeps the picture.
+ */
+function ImageBar({ editor, onReplace }: { editor: Editor; onReplace?: (editor: Editor) => void }) {
+  const left = useLeftEditor(editor)
+  const href = useEditorState({
+    editor,
+    selector: ({ editor: current }) =>
+      current.isActive("image") ? ((current.getAttributes("image").href as string | null) ?? "") : "",
+  })
+  return (
+    <BubbleMenu
+      editor={editor}
+      // Its own key: an editor's two bars would otherwise share one, and the
+      // second would take the first one's place.
+      pluginKey="imageBar"
+      appendTo={() => document.body}
+      shouldShow={({ editor: current }) => current.isEditable && current.isActive("image")}
+      options={{ placement: "top", offset: 10, shift: { padding: 8 }, flip: true }}
+      data-editor-bar=""
+      className={cn(
+        "z-50 flex items-center gap-1 rounded-lg border bg-background/95 p-1 shadow-lg backdrop-blur",
+        left && "hidden"
+      )}
+    >
+      {onReplace ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          // Keeps the picture selected while the button is pressed.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onReplace(editor)}
+        >
+          Replace
+        </Button>
+      ) : null}
+      <UrlPopover
+        label="Link"
+        icon={<LinkIcon className="size-4" />}
+        words
+        active={Boolean(href)}
+        initialUrl={href ?? ""}
+        buttonLabel="Set link"
+        onSubmit={(url) => editor.chain().focus().updateAttributes("image", { href: url }).run()}
+        onRemove={href ? () => editor.chain().focus().updateAttributes("image", { href: null }).run() : undefined}
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="text-destructive hover:text-destructive"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => editor.chain().focus().deleteSelection().run()}
+      >
+        Remove
+      </Button>
+    </BubbleMenu>
+  )
+}
+
 function ToolbarDivider() {
   return <div className="mx-1 h-5 w-px bg-border" />
 }
-
-const NO_EXTENSIONS: Extensions = []
 
 /**
  * The same editor, keeping the editor's own document instead of HTML.
@@ -632,11 +822,18 @@ export function DocumentEditor<Body extends { type: string } = WrittenPageNode>(
   placeholder = "Write the page…",
   extensions = NO_EXTENSIONS,
   clean = cleanWrittenPageBody as unknown as (value: unknown) => Body,
+  toolbarOnBody = false,
 }: {
   value: Body
   onChange: (body: Body) => void
   disabled?: boolean
   placeholder?: string
+  /**
+   * Puts the toolbar over selected words on the page's body, for an editor in
+   * a narrow panel that clips what it holds, such as a side panel's page.
+   * Never inside a window, where the body sits behind it.
+   */
+  toolbarOnBody?: boolean
   /**
    * Behaviour an app adds on top, such as a list that opens on a key. They
    * may not add new kinds of content unless `clean` keeps them: what is saved
@@ -706,7 +903,7 @@ export function DocumentEditor<Body extends { type: string } = WrittenPageNode>(
         .page-rte .tiptap a { color: var(--primary); text-decoration: underline; }
         .page-rte .tiptap p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted-foreground); float: left; height: 0; pointer-events: none; }
       `}</style>
-      {editor && !disabled ? <SelectionToolbar editor={editor} /> : null}
+      {editor && !disabled ? <SelectionToolbar editor={editor} onBody={toolbarOnBody} /> : null}
       <div className="page-rte">
         <EditorContent editor={editor} />
       </div>

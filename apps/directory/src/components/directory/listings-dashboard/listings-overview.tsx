@@ -114,18 +114,17 @@ function Row({ title, line, value, onPress }: { title: string; line?: string | n
 /** Every featured sale's money, a figure per currency. */
 function IncomeWidget({ data, onPress }: { data: Overview; onPress: () => void }) {
   if (!data.revenue.length) return <Quiet>No featured spot has been bought yet.</Quiet>
-  return (
-    <>
-      {data.revenue.map((row) => (
-        <OverviewFigure
-          key={row.currency}
-          value={formatMoney(row.amount, row.currency)}
-          line={`From ${row.purchases.toLocaleString()} ${plural(row.purchases, "purchase", "purchases")}`}
-          onPress={onPress}
-        />
-      ))}
-    </>
-  )
+  const figures = data.revenue.map((row) => (
+    <OverviewFigure
+      key={row.currency}
+      value={formatMoney(row.amount, row.currency)}
+      line={`From ${row.purchases.toLocaleString()} ${plural(row.purchases, "purchase", "purchases")}`}
+      onPress={onPress}
+    />
+  ))
+  // One figure fits the shortest widget and fills it, so all of it is pressed.
+  // More than one scrolls, since a widget can be dragged shorter than they are.
+  return figures.length === 1 ? figures[0] : <ScrollArea className="min-h-0 flex-1">{figures}</ScrollArea>
 }
 
 /** Under the Plans offered figure: how many are on sale out of all of them, in words (polish/16, Part 19). */

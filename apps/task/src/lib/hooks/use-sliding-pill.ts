@@ -69,9 +69,10 @@ export function useSlidingPill<T extends HTMLElement>({
 
     // jsdom has no ResizeObserver, and a component test that renders one of
     // these controls should not fail over the pill following a resize.
+    const place = () => setPill(readPill(track, selected))
     const sizes =
       typeof ResizeObserver === "function"
-        ? new ResizeObserver(() => setPill(readPill(track, selected)))
+        ? new ResizeObserver(place)
         : null
     const watchButtons = () => {
       if (!sizes) return
@@ -82,7 +83,7 @@ export function useSlidingPill<T extends HTMLElement>({
 
     const choice = new MutationObserver(() => {
       watchButtons()
-      setPill(readPill(track, selected))
+      place()
     })
     choice.observe(track, {
       subtree: true,
@@ -93,7 +94,7 @@ export function useSlidingPill<T extends HTMLElement>({
     })
 
     watchButtons()
-    setPill(readPill(track, selected))
+    place()
     const settle = requestAnimationFrame(() => setSlides(true))
 
     return () => {
@@ -125,7 +126,10 @@ export function useSlidingPill<T extends HTMLElement>({
         "pointer-events-none absolute z-0",
         variant === "underline" ? "bottom-0 h-0.5 bg-foreground" : "bg-background shadow-sm",
         pill ? "opacity-100" : "opacity-0",
-        slides && "transition-[left,top,width,height,opacity]",
+        // Never the opacity: the chosen button drops its own background the moment the pill is placed, so a
+        // pill that faded in left neither solid for a fifth of a second, and the tab blinked as it appeared.
+        // `transition-none` until it slides, because a duration with no property named animates everything.
+        slides ? "transition-[left,top,width,height]" : "transition-none",
         slidingPillMotionClassName,
         className
       ),

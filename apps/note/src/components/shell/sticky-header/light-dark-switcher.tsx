@@ -88,6 +88,19 @@ function isEditableTarget(target: EventTarget | null) {
   return false
 }
 
+function readStoredTheme(storageKey: string, defaultTheme: Theme): Theme {
+  if (typeof window === "undefined") {
+    return defaultTheme
+  }
+
+  const storedTheme = localStorage.getItem(storageKey)
+  if (isTheme(storedTheme)) {
+    return storedTheme
+  }
+
+  return defaultTheme
+}
+
 export function ThemeProvider({
   children,
   defaultTheme = "system",
@@ -96,18 +109,18 @@ export function ThemeProvider({
   forcedTheme,
   ...props
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = React.useState<Theme>(() => {
-    if (typeof window === "undefined") {
-      return defaultTheme
-    }
+  const [theme, setThemeState] = React.useState<Theme>(() =>
+    readStoredTheme(storageKey, defaultTheme)
+  )
 
-    const storedTheme = localStorage.getItem(storageKey)
-    if (isTheme(storedTheme)) {
-      return storedTheme
-    }
-
-    return defaultTheme
-  })
+  // The signed-in pages and the public site keep their choices under
+  // different keys, and moving between them keeps this provider mounted, so a
+  // new key means reading that side's own choice.
+  const [readKey, setReadKey] = React.useState(storageKey)
+  if (readKey !== storageKey) {
+    setReadKey(storageKey)
+    setThemeState(readStoredTheme(storageKey, defaultTheme))
+  }
 
   const setTheme = React.useCallback(
     (nextTheme: Theme) => {

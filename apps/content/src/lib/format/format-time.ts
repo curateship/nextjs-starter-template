@@ -20,6 +20,13 @@ const DAY_AND_TIME = new Intl.DateTimeFormat("en-US", {
   timeStyle: "short",
 })
 
+const MONTH_DAY_AND_TIME = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+})
+
 const DAY_IN_UTC = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   dateStyle: "medium",
@@ -44,20 +51,45 @@ const CLOCK_TIME_TO_THE_SECOND = new Intl.DateTimeFormat("en-US", {
 
 /** "Jul 30, 2025" — a day, where the clock time carries no meaning. */
 export function formatDate(value: string | Date | null) {
-  if (!value) return "—"
+  if (!value) return "-"
   return DAY.format(typeof value === "string" ? new Date(value) : value)
 }
 
 /** "Dec 10" — a day in a list short enough that the year goes without saying. */
 export function formatMonthDay(value: string | Date | null) {
-  if (!value) return "—"
+  if (!value) return "-"
   return MONTH_AND_DAY.format(typeof value === "string" ? new Date(value) : value)
 }
 
 /** Same date, plus the clock time — for logs where the order of events matters. */
 export function formatDateTime(value: string | Date | null) {
-  if (!value) return "—"
+  if (!value) return "-"
   return DAY_AND_TIME.format(typeof value === "string" ? new Date(value) : value)
+}
+
+/** A real date from what was handed in, or null when there is none to read. */
+function readDate(value: string | Date | null) {
+  if (!value) return null
+  const date = typeof value === "string" ? new Date(value) : value
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+/**
+ * "Oct 14" for a day this year and "Oct 14, 2025" for any other, for lists
+ * that are mostly recent, where the year is only worth its room when it is
+ * not the one everybody assumes.
+ */
+export function formatRecentDay(value: string | Date | null, now = new Date()) {
+  const date = readDate(value)
+  if (!date) return "-"
+  return (date.getFullYear() === now.getFullYear() ? MONTH_AND_DAY : DAY).format(date)
+}
+
+/** The same rule with the clock time: "Aug 11, 2:14 PM", or "Aug 11, 2025, 2:14 PM". */
+export function formatRecentDayAndTime(value: string | Date | null, now = new Date()) {
+  const date = readDate(value)
+  if (!date) return "-"
+  return (date.getFullYear() === now.getFullYear() ? MONTH_DAY_AND_TIME : DAY_AND_TIME).format(date)
 }
 
 /**
@@ -71,7 +103,7 @@ export function formatDateTime(value: string | Date | null) {
  * "pick Aug 6" say "Aug 6" everywhere.
  */
 export function formatUtcDate(value: string | Date | null) {
-  if (!value) return "—"
+  if (!value) return "-"
   return DAY_IN_UTC.format(typeof value === "string" ? new Date(value) : value)
 }
 
@@ -94,7 +126,7 @@ export function formatClockTime(
   value: string | Date | null,
   { seconds = false } = {}
 ) {
-  if (!value) return "—"
+  if (!value) return "-"
   return (seconds ? CLOCK_TIME_TO_THE_SECOND : CLOCK_TIME).format(
     typeof value === "string" ? new Date(value) : value
   )
@@ -149,7 +181,7 @@ const RELATIVE_UNITS: [unit: Intl.RelativeTimeFormatUnit, ms: number][] = [
  * date in a `title` where the precise moment still matters.
  */
 export function formatTimeAgo(value: string | Date | null) {
-  if (!value) return "—"
+  if (!value) return "-"
   const date = typeof value === "string" ? new Date(value) : value
   const elapsed = Date.now() - date.getTime()
 
@@ -198,10 +230,10 @@ export function formatRelativeTime(
   value: string | Date | null,
   absolute: (value: Date) => string = formatDate
 ) {
-  if (!value) return "—"
+  if (!value) return "-"
   const date = typeof value === "string" ? new Date(value) : value
   // An unparseable date would make `Intl` throw and take the whole list down.
-  if (Number.isNaN(date.getTime())) return "—"
+  if (Number.isNaN(date.getTime())) return "-"
 
   return Date.now() - date.getTime() < DAY_MS
     ? formatTimeAgo(date)
@@ -218,9 +250,9 @@ export function formatRelativeTime(
  * The exact moment still belongs in the row's `title`.
  */
 export function formatShortTimeAgo(value: string | Date | null) {
-  if (!value) return "—"
+  if (!value) return "-"
   const date = typeof value === "string" ? new Date(value) : value
-  if (Number.isNaN(date.getTime())) return "—"
+  if (Number.isNaN(date.getTime())) return "-"
 
   const elapsed = Date.now() - date.getTime()
   if (elapsed < 60_000) return "Just now"

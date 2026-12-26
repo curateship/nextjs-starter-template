@@ -46,6 +46,17 @@ describe("the Overview widget layout", () => {
     expect(await getWidgetLayout("ws-a", "admin", db)).toEqual(DEFAULT_WIDGET_LAYOUT)
   })
 
+  it("keeps the height and width a widget was dragged to", async () => {
+    const layout = {
+      top: { columns: 2, spots: ["views", "ai-spend"] },
+      bottom: { columns: 2, spots: ["top-pages", null] },
+      topShares: [50, 72.5],
+      columnShares: [[62.5, 37.5]],
+    }
+    expect(await saveWidgetLayout("ws-a", "admin", layout, db)).toEqual(layout)
+    expect(await getWidgetLayout("ws-a", "admin", db)).toEqual(layout)
+  })
+
   it("keeps the CRM's layout apart from the Admin one", async () => {
     // An Admin widget sent to the CRM is not one of the CRM's, so it is emptied.
     expect(await getWidgetLayout("ws-a", "crm", db)).toEqual(DEFAULT_CRM_WIDGET_LAYOUT)

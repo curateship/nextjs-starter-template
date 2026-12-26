@@ -475,7 +475,7 @@ export async function executeSendEmailNode({
   if (sent === 0 && failed === 0 && skipped === 0) {
     return {
       type: "next" as const,
-      summary: `Emailed 0, 0 failed — ${emptyReason || "nobody matched the audience"}.`,
+      summary: `Emailed 0, 0 failed - ${emptyReason || "nobody matched the audience"}.`,
     }
   }
   return {

@@ -142,6 +142,13 @@ two on top and three below, changed in the left ⋮ → Widgets:
   and the day's chat cap.
 - **Top focusers:** this week's top five on the board, real members only.
 
+The gap under a top widget is dragged up or down to change its height, and the
+gap between two columns is dragged left or right to change their widths. With
+two on top and three below, no widget sits under just one other, so the whole
+row moves up or down, and each row's columns move on their own. Both are saved
+with your own layout. A widget dragged shorter than what it holds scrolls. The
+rules are the shell's, in `docs/shell/admin-blocks-and-widgets.md`.
+
 ## The address
 
 `src/lib/pomodoro/flowfly-search.ts` reads it: `section`, `list` (the tab when

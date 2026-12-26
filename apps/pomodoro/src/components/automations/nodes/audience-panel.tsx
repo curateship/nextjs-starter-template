@@ -371,11 +371,11 @@ function AudiencePreviewNote({
                   className="truncate"
                   title={
                     contact.name
-                      ? `${contact.name} — ${contact.email}`
+                      ? `${contact.name} - ${contact.email}`
                       : contact.email
                   }
                 >
-                  {contact.name ? `${contact.name} — ` : ""}
+                  {contact.name ? `${contact.name} - ` : ""}
                   {contact.email}
                 </li>
               ))}
@@ -391,7 +391,7 @@ function AudiencePreviewNote({
             preview.everyone
           ) ? (
             <p>
-              That is most of your contact list — {preview.everyone}{" "}
+              That is most of your contact list, {preview.everyone}{" "}
               {plural(preview.everyone, "person", "people")} in all.
             </p>
           ) : null}

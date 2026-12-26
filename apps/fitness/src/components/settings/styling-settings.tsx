@@ -263,7 +263,7 @@ export function StylingSettings({
       <CollapsibleSettingsCard
         storageId="styling-divider"
         title="Divider lines"
-        description="The thin lines inside cards and tables, and the sidebar edge. The whole admin area recolors live as you adjust this."
+        description="The thin lines inside cards and tables, and the left menu's edge. The whole admin area recolors live as you adjust this."
         contentClassName="space-y-6"
       >
         <BackgroundField

@@ -9,28 +9,51 @@ import {
   isNotNull,
   isNull,
   lte,
-  not,
+  notInArray,
   or,
   sql,
 } from "drizzle-orm"
 
-import type { CrmInboxSort, CrmStage, CrmThreadStatus } from "@/lib/crm/crm"
-import { messageSnippet } from "@/lib/crm/message-text"
+import type { CrmAttachment, CrmInboxSort, CrmStage, CrmThreadStatus } from "@/lib/crm/crm"
+import { matchSnippet, messageSnippet, type SnippetMatch } from "@/lib/crm/message-text"
 import { now } from "@/server/auth/security"
 import { db, type CustomShellDb } from "@/server/db"
 import {
+  customShellCrmLeadTags,
   customShellCrmLeads,
   customShellCrmMessages,
   customShellCrmThreads,
 } from "@/server/schema"
+import { listLeadTags } from "@/server/crm/lead-tags"
 
 export type InboxFilter = {
   search?: string
   status?: CrmThreadStatus | "all"
   stage?: CrmStage | "all"
   unreadOnly?: boolean
+  /** Only conversations somebody saved: the Saved tab. */
+  savedOnly?: boolean
+  /** Only mail that arrived at this address, from the Emails block. */
+  toAddress?: string
+  /**
+   * With `toAddress`, also the conversations with no address recorded: they
+   * came before the list, when the first address was the only one.
+   */
+  toAddressTakesUnknown?: boolean
   /** Only threads whose lead has a chase date that has already passed. */
   followUpDue?: boolean
+  /**
+   * Only the Waiting pill's conversations: they wrote last, before this
+   * moment, and nobody has answered (`waitingConditions`).
+   */
+  waitingSince?: Date
+  /** Only leads carrying this tag (CRM task 27). */
+  tag?: string
+  /**
+   * Machines' mail (CRM task 38, part 4). Left out unless asked for: "only" is
+   * the Other view, "include" counts both, as the view counts do.
+   */
+  robots?: "only" | "include"
   /** Which end of the conversation list comes first. Newest when unsaid. */
   sort?: CrmInboxSort
   limit?: number
@@ -45,6 +68,11 @@ export type InboxThreadRow = {
   lastDirection: "in" | "out"
   messageCount: number
   readAt: Date | null
+  savedAt: Date | null
+  /** The address the mail arrived at, or null for mail from before the list. */
+  toAddress: string | null
+  /** Sent by a machine, so it belongs to the Other view. */
+  robot: boolean
   leadId: string
   leadEmail: string
   leadName: string | null
@@ -52,6 +80,36 @@ export type InboxThreadRow = {
   followUpAt: Date | null
   /** The start of the newest message, or null when its body has not landed. */
   snippet: string | null
+  /**
+   * While searching, the line of the newest message whose own words hold the
+   * search, when the row matched only inside its mail. Null otherwise, and
+   * the row shows `snippet` as ever.
+   */
+  match: (SnippetMatch & { fromUs: boolean }) | null
+  /** The lead's tags, A to Z. */
+  tags: string[]
+}
+
+/**
+ * "Waiting on you": an open conversation where their message is the last one,
+ * it came before `waitedSince`, and the lead is not won or lost. One
+ * definition for the Inbox's Waiting pill, its count, and the left page's
+ * Waiting on you block, so the three always name the same conversations.
+ */
+export function waitingConditions(waitedSince: Date) {
+  return and(
+    eq(customShellCrmThreads.status, "open"),
+    // A machine's mail is never waiting on anybody (CRM task 38, part 4).
+    eq(customShellCrmThreads.robot, false),
+    eq(customShellCrmThreads.lastDirection, "in"),
+    lte(customShellCrmThreads.lastMessageAt, waitedSince),
+    notInArray(customShellCrmLeads.stage, ["won", "lost"])
+  )!
+}
+
+/** The moment a conversation has to be older than to count as waiting. */
+export function waitingCutoff(unansweredDays: number): Date {
+  return new Date(now().getTime() - unansweredDays * 86_400_000)
 }
 
 function filterConditions(workspaceId: string, filter: InboxFilter) {
@@ -66,8 +124,37 @@ function filterConditions(workspaceId: string, filter: InboxFilter) {
   if (filter.unreadOnly) {
     conditions.push(isNull(customShellCrmThreads.readAt))
   }
+  if (filter.savedOnly) {
+    conditions.push(isNotNull(customShellCrmThreads.savedAt))
+  }
+  if (filter.robots === "only") {
+    conditions.push(eq(customShellCrmThreads.robot, true))
+  } else if (filter.robots !== "include") {
+    conditions.push(eq(customShellCrmThreads.robot, false))
+  }
+  const toAddress = filter.toAddress?.trim().toLowerCase()
+  if (toAddress) {
+    conditions.push(
+      filter.toAddressTakesUnknown
+        ? sql`(lower(${customShellCrmThreads.toAddress}) = ${toAddress} or ${customShellCrmThreads.toAddress} is null)`
+        : sql`lower(${customShellCrmThreads.toAddress}) = ${toAddress}`
+    )
+  }
   if (filter.followUpDue) {
     conditions.push(lte(customShellCrmLeads.followUpAt, now()))
+  }
+  if (filter.waitingSince) {
+    conditions.push(waitingConditions(filter.waitingSince))
+  }
+  const tag = filter.tag?.trim().toLowerCase()
+  if (tag) {
+    conditions.push(
+      sql`exists (
+        select 1 from ${customShellCrmLeadTags}
+        where ${customShellCrmLeadTags.leadId} = ${customShellCrmLeads.id}
+          and ${customShellCrmLeadTags.tag} = ${tag}
+      )`
+    )
   }
 
   const search = filter.search?.trim()
@@ -96,37 +183,87 @@ function filterConditions(workspaceId: string, filter: InboxFilter) {
 }
 
 /**
- * How many conversations the filters match, split by whether they have been
- * read.
+ * The view counts. `savedUnread` and `waitingUnread` are the unread ones
+ * inside Saved and Waiting, which is what "Mark all read" counts on those
+ * views (CRM task 38, part 7).
+ */
+export type InboxCounts = {
+  all: number
+  unread: number
+  /** The Other view: machines' mail, which none of the others count. */
+  other: number
+  otherUnread: number
+  saved: number
+  savedUnread: number
+  waiting: number
+  waitingUnread: number
+}
+
+/**
+ * How many conversations the filters match, how many of those are unread,
+ * and how many are saved.
  *
- * **`unreadOnly` is deliberately ignored here.** These two numbers are what the
- * All and Unread tabs show, and a tab's own count must not move when you press
- * it. Counting the filtered list instead made "All" read 6 and then 2 the
+ * **`unreadOnly` and `savedOnly` are deliberately ignored here.** These three
+ * numbers are what the All, Unread and Saved tabs show, and a tab's own count
+ * must not move when you press it. Counting the filtered list instead made "All" read 6 and then 2 the
  * moment Unread was chosen, because the list it was counting had become the
  * unread one.
  *
  * Both numbers obey every other filter, so a search for "kitchen" answers how
  * many of those there are and how many of those are unread. One query, so the
- * two can never disagree.
+ * three can never disagree.
  */
 export async function countInboxThreads(
   workspaceId: string,
   filter: InboxFilter = {},
-  database: CustomShellDb = db
-): Promise<{ all: number; unread: number }> {
+  database: CustomShellDb = db,
+  /**
+   * The Waiting pill's cutoff, or null when chasing is off and the pill has
+   * nothing to count. Separate from `filter.waitingSince`, because a pill's
+   * count must not move when it is pressed.
+   */
+  waitingSince: Date | null = null
+): Promise<InboxCounts> {
   const [row] = await database
     .select({
-      all: count(),
-      unread: sql<number>`count(*) filter (where ${customShellCrmThreads.readAt} is null)`,
+      all: sql<number>`count(*) filter (where not ${customShellCrmThreads.robot})`,
+      unread: sql<number>`count(*) filter (where not ${customShellCrmThreads.robot} and ${customShellCrmThreads.readAt} is null)`,
+      other: sql<number>`count(*) filter (where ${customShellCrmThreads.robot})`,
+      otherUnread: sql<number>`count(*) filter (where ${customShellCrmThreads.robot} and ${customShellCrmThreads.readAt} is null)`,
+      saved: sql<number>`count(*) filter (where not ${customShellCrmThreads.robot} and ${customShellCrmThreads.savedAt} is not null)`,
+      savedUnread: sql<number>`count(*) filter (where not ${customShellCrmThreads.robot} and ${customShellCrmThreads.savedAt} is not null and ${customShellCrmThreads.readAt} is null)`,
+      waiting: waitingSince
+        ? sql<number>`count(*) filter (where ${waitingConditions(waitingSince)})`
+        : sql<number>`0`,
+      waitingUnread: waitingSince
+        ? sql<number>`count(*) filter (where ${waitingConditions(waitingSince)} and ${customShellCrmThreads.readAt} is null)`
+        : sql<number>`0`,
     })
     .from(customShellCrmThreads)
     .innerJoin(
       customShellCrmLeads,
       eq(customShellCrmLeads.id, customShellCrmThreads.leadId)
     )
-    .where(filterConditions(workspaceId, { ...filter, unreadOnly: false }))
+    .where(
+      filterConditions(workspaceId, {
+        ...filter,
+        unreadOnly: false,
+        savedOnly: false,
+        waitingSince: undefined,
+        robots: "include",
+      })
+    )
 
-  return { all: Number(row?.all ?? 0), unread: Number(row?.unread ?? 0) }
+  return {
+    all: Number(row?.all ?? 0),
+    unread: Number(row?.unread ?? 0),
+    other: Number(row?.other ?? 0),
+    otherUnread: Number(row?.otherUnread ?? 0),
+    saved: Number(row?.saved ?? 0),
+    savedUnread: Number(row?.savedUnread ?? 0),
+    waiting: Number(row?.waiting ?? 0),
+    waitingUnread: Number(row?.waitingUnread ?? 0),
+  }
 }
 
 /**
@@ -160,10 +297,14 @@ export async function listInboxThreads(
       lastDirection: customShellCrmThreads.lastDirection,
       messageCount: customShellCrmThreads.messageCount,
       readAt: customShellCrmThreads.readAt,
+      savedAt: customShellCrmThreads.savedAt,
+      toAddress: customShellCrmThreads.toAddress,
+      robot: customShellCrmThreads.robot,
       leadId: customShellCrmLeads.id,
       leadEmail: customShellCrmLeads.email,
       leadName: customShellCrmLeads.name,
       leadStage: customShellCrmLeads.stage,
+      leadCompany: customShellCrmLeads.company,
       followUpAt: customShellCrmLeads.followUpAt,
     })
     .from(customShellCrmThreads)
@@ -180,12 +321,80 @@ export async function listInboxThreads(
     .limit(filter.limit ?? 30)
     .offset(filter.offset ?? 0)
 
-  const snippets = await newestSnippets(
-    rows.map((row) => row.id),
-    database
-  )
+  // A row that matched on who it is with or its subject already says why it
+  // is here. Only the ones that matched inside their mail need the line.
+  const search = filter.search?.trim() ?? ""
+  const needle = search.toLowerCase()
+  const matchedInMail = needle
+    ? rows
+        .filter(
+          (row) =>
+            ![row.subject, row.leadEmail, row.leadName, row.leadCompany].some((field) =>
+              field?.toLowerCase().includes(needle)
+            )
+        )
+        .map((row) => row.id)
+    : []
 
-  return rows.map((row) => ({ ...row, snippet: snippets.get(row.id) ?? null }))
+  const [snippets, tags, matches] = await Promise.all([
+    newestSnippets(
+      rows.map((row) => row.id),
+      database
+    ),
+    listLeadTags(
+      [...new Set(rows.map((row) => row.leadId))],
+      database
+    ),
+    matchingSnippets(matchedInMail, search, database),
+  ])
+
+  return rows.map((row) => ({
+    ...row,
+    snippet: snippets.get(row.id) ?? null,
+    match: matches.get(row.id) ?? null,
+    tags: tags.get(row.leadId) ?? [],
+  }))
+}
+
+/**
+ * For each thread, the newest message whose own words hold the search, cut
+ * around it (CRM task 38, part 8). Asked only for the rows on the page that
+ * matched inside their mail, and only for the messages the search itself
+ * matched, so it reads a handful of rows rather than whole conversations.
+ */
+async function matchingSnippets(
+  threadIds: string[],
+  search: string,
+  database: CustomShellDb
+): Promise<Map<string, SnippetMatch & { fromUs: boolean }>> {
+  const matches = new Map<string, SnippetMatch & { fromUs: boolean }>()
+  if (threadIds.length === 0 || !search) return matches
+
+  const like = `%${search}%`
+  const rows = await database
+    .select({
+      threadId: customShellCrmMessages.threadId,
+      direction: customShellCrmMessages.direction,
+      textBody: customShellCrmMessages.textBody,
+      htmlBody: customShellCrmMessages.htmlBody,
+    })
+    .from(customShellCrmMessages)
+    .where(
+      and(
+        inArray(customShellCrmMessages.threadId, threadIds),
+        ilike(customShellCrmMessages.textBody, like)
+      )
+    )
+    .orderBy(desc(customShellCrmMessages.occurredAt))
+
+  // Newest first, so the first message whose own words hold it wins. One that
+  // holds it only in the history it quoted gives way to an older one.
+  for (const row of rows) {
+    if (matches.has(row.threadId)) continue
+    const match = matchSnippet(row.textBody, row.htmlBody, search)
+    if (match) matches.set(row.threadId, { ...match, fromUs: row.direction === "out" })
+  }
+  return matches
 }
 
 /** The newest message of each thread, as a snippet, keyed by thread id. */
@@ -225,9 +434,11 @@ export type ThreadMessageRow = {
   subject: string
   textBody: string | null
   htmlBody: string | null
-  attachments: { id: string; filename: string; contentType: string | null; size: number | null }[]
+  attachments: CrmAttachment[]
   bodyFetchedAt: Date | null
   bodyAttempts: number
+  filesFetchedAt: Date | null
+  fileAttempts: number
   occurredAt: Date
 }
 
@@ -252,6 +463,11 @@ export async function getThread(
       lastMessageAt: customShellCrmThreads.lastMessageAt,
       messageCount: customShellCrmThreads.messageCount,
       readAt: customShellCrmThreads.readAt,
+      savedAt: customShellCrmThreads.savedAt,
+      toAddress: customShellCrmThreads.toAddress,
+      summary: customShellCrmThreads.summary,
+      summaryMessageCount: customShellCrmThreads.summaryMessageCount,
+      robot: customShellCrmThreads.robot,
       leadId: customShellCrmLeads.id,
     })
     .from(customShellCrmThreads)
@@ -289,6 +505,8 @@ export async function listThreadMessages(
       attachments: customShellCrmMessages.attachments,
       bodyFetchedAt: customShellCrmMessages.bodyFetchedAt,
       bodyAttempts: customShellCrmMessages.bodyAttempts,
+      filesFetchedAt: customShellCrmMessages.filesFetchedAt,
+      fileAttempts: customShellCrmMessages.fileAttempts,
       occurredAt: customShellCrmMessages.occurredAt,
     })
     .from(customShellCrmMessages)
@@ -347,6 +565,30 @@ export async function markThreadUnread(
 }
 
 /**
+ * Saves a conversation for the Saved tab, or takes the mark off. One mark for
+ * the whole site (Tyler, 7 Nov 2026). Answers whether the conversation was
+ * this workspace's.
+ */
+export async function setThreadSaved(
+  workspaceId: string,
+  threadId: string,
+  saved: boolean,
+  database: CustomShellDb = db
+): Promise<boolean> {
+  const changed = await database
+    .update(customShellCrmThreads)
+    .set({ savedAt: saved ? now() : null, updatedAt: now() })
+    .where(
+      and(
+        eq(customShellCrmThreads.workspaceId, workspaceId),
+        eq(customShellCrmThreads.id, threadId)
+      )
+    )
+    .returning({ id: customShellCrmThreads.id })
+  return changed.length > 0
+}
+
+/**
  * Opens, snoozes or closes a conversation.
  *
  * Snoozing without a date is the same as leaving it open, so the date is
@@ -376,27 +618,6 @@ export async function setThreadStatus(
   return changed.length > 0
 }
 
-/**
- * Wakes up every conversation whose snooze has run out.
- *
- * Run from the background pass. A snooze is "ask me again on Thursday", and
- * nothing would ask without this.
- */
-export async function wakeSnoozedThreads(
-  database: CustomShellDb = db
-): Promise<number> {
-  const woken = await database
-    .update(customShellCrmThreads)
-    .set({ status: "open", snoozedUntil: null, updatedAt: now() })
-    .where(
-      and(
-        eq(customShellCrmThreads.status, "snoozed"),
-        lte(customShellCrmThreads.snoozedUntil, now())
-      )
-    )
-    .returning({ id: customShellCrmThreads.id })
-  return woken.length
-}
 
 /**
  * What a many-conversations write did, counted honestly.
@@ -459,55 +680,72 @@ export async function markThreadsRead(
 }
 
 /**
- * Opens, snoozes or closes many conversations in one statement.
+ * Stamps read every unread conversation the inbox's search, filters and view
+ * match, in one statement (CRM task 38, part 7: "Mark all 612 read").
  *
- * Rows already in the asked-for state are left out of the write rather than
- * written over, so `changed` is the number a person can be told. A row that is
- * already closed would otherwise come back from `RETURNING` and be counted as
- * something this press did.
- *
- * A fresh snooze date always counts as a change, because the date is part of
- * the state and the new one is never the old one to the millisecond.
+ * The server works the set out from the filter itself rather than taking ids
+ * from the browser, so there is no cap of 200 and nothing to send but the
+ * filter. Mail newer than `listedBefore`, the moment the list somebody was
+ * looking at was read, is left unread: they have not seen it yet, and marking
+ * it read would bury it.
  */
-export async function setThreadStatuses(
+export async function markMatchingThreadsRead(
   workspaceId: string,
-  threadIds: string[],
-  status: CrmThreadStatus,
-  snoozedUntil: Date | null,
+  filter: InboxFilter,
+  listedBefore: Date,
   database: CustomShellDb = db
-): Promise<ManyThreadsResult> {
-  if (threadIds.length === 0) return { changed: 0, unchanged: 0 }
+): Promise<number> {
+  const matching = database
+    .select({ id: customShellCrmThreads.id })
+    .from(customShellCrmThreads)
+    .innerJoin(
+      customShellCrmLeads,
+      eq(customShellCrmLeads.id, customShellCrmThreads.leadId)
+    )
+    .where(
+      and(
+        filterConditions(workspaceId, { ...filter, unreadOnly: true }),
+        lte(customShellCrmThreads.lastMessageAt, listedBefore)
+      )
+    )
 
-  const nextSnooze = status === "snoozed" ? snoozedUntil : null
-  // `isNotNull` before the date comparison, and not for tidiness. A snoozed
-  // row with no date — which `setThreadStatus` still allows, because the
-  // one-thread endpoint's date is optional — makes `snoozed_until = $1`
-  // answer NULL rather than false, and `NOT NULL` is NULL, so the row matches
-  // nothing and is skipped. It would then be left dateless and reported as
-  // "already snoozed until then". `IS NOT NULL` is false there, which makes
-  // the whole AND false, so the row is written like any other.
-  const alreadyThere = and(
-    eq(customShellCrmThreads.status, status),
-    nextSnooze
-      ? and(
-          isNotNull(customShellCrmThreads.snoozedUntil),
-          eq(customShellCrmThreads.snoozedUntil, nextSnooze)
-        )
-      : isNull(customShellCrmThreads.snoozedUntil)
-  )!
-
+  const at = now()
   const changed = await database
     .update(customShellCrmThreads)
-    .set({ status, snoozedUntil: nextSnooze, updatedAt: now() })
+    .set({ readAt: at, updatedAt: at })
     .where(
       and(
         eq(customShellCrmThreads.workspaceId, workspaceId),
-        inArray(customShellCrmThreads.id, threadIds),
-        not(alreadyThere)
+        isNull(customShellCrmThreads.readAt),
+        inArray(customShellCrmThreads.id, matching)
       )
     )
     .returning({ id: customShellCrmThreads.id })
+  return changed.length
+}
 
-  const here = await countThreadsHere(workspaceId, threadIds, database)
-  return { changed: changed.length, unchanged: here - changed.length }
+/**
+ * A person's word on whether a conversation is a machine's (CRM task 38, part
+ * 4): "Not a robot" or "Move to Other". The rule never changes it back, and
+ * the choice is kept for the address, so the next conversation from it lands
+ * in the same place.
+ */
+export async function setThreadRobot(
+  workspaceId: string,
+  threadId: string,
+  robot: boolean,
+  database: CustomShellDb = db
+): Promise<boolean> {
+  const at = now()
+  const [thread] = await database
+    .update(customShellCrmThreads)
+    .set({ robot, robotByHand: true, updatedAt: at })
+    .where(and(eq(customShellCrmThreads.workspaceId, workspaceId), eq(customShellCrmThreads.id, threadId)))
+    .returning({ leadId: customShellCrmThreads.leadId })
+  if (!thread) return false
+  await database
+    .update(customShellCrmLeads)
+    .set({ robotChoice: robot ? "robot" : "person", updatedAt: at })
+    .where(eq(customShellCrmLeads.id, thread.leadId))
+  return true
 }

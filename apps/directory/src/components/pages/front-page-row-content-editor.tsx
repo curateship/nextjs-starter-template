@@ -9,6 +9,7 @@ import { InspectorCard } from "@/components/shared/inspector-card"
 import { DocumentEditor } from "@/components/shared/rich-text-editor"
 import { SettingsSliderRow } from "@/components/settings/settings-slider-row"
 import { ImageUpload } from "@/components/shared/image-upload"
+import { EmptyRow } from "@/components/shared/feed-card"
 import { Button } from "@/components/ui/button"
 import { DisabledReason } from "@/components/ui/disabled-reason"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -617,7 +618,7 @@ function TestimonialsEditor({
         </ItemEditor>
       ))}
       {!testimonials.length ? (
-        <p className="text-sm text-muted-foreground">No testimonials yet.</p>
+        <EmptyRow className="py-4">No testimonials yet.</EmptyRow>
       ) : null}
       <AddItemButton
         label="testimonial"
@@ -701,7 +702,7 @@ function FaqEditor({
         </ItemEditor>
       ))}
       {!faqItems.length ? (
-        <p className="text-sm text-muted-foreground">No FAQ entries yet.</p>
+        <EmptyRow className="py-4">No FAQ entries yet.</EmptyRow>
       ) : null}
       <AddItemButton
         label="FAQ entry"
@@ -786,7 +787,7 @@ function LogosEditor({
         </ItemEditor>
       ))}
       {!logos.length ? (
-        <p className="text-sm text-muted-foreground">No logos yet.</p>
+        <EmptyRow className="py-4">No logos yet.</EmptyRow>
       ) : null}
       <AddItemButton
         label="logo"
@@ -866,7 +867,7 @@ function ScreenshotsEditor({
         </ItemEditor>
       ))}
       {!screenshots.length ? (
-        <p className="text-sm text-muted-foreground">No screenshots yet.</p>
+        <EmptyRow className="py-4">No screenshots yet.</EmptyRow>
       ) : null}
       <AddItemButton
         label="screenshot"

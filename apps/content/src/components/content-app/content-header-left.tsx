@@ -27,7 +27,7 @@ const PROJECTS = "/admin/projects"
  * Anti Detect among them (Tyler, 3 Dec 2026: "the editors is missing
  * anti-detect left nav").
  *
- * Only for "Sidebar links", the default of Settings → Top left shows; a
+ * Only for "Left menu links", the default of Settings → Top left shows; a
  * breadcrumb or shortcuts stay the shell's.
  */
 export default function ContentHeaderLeft({ role, fallback }: AppHeaderLeftContentProps) {

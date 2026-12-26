@@ -5,10 +5,9 @@ import {
   getRequestProtocol,
   setCookie,
 } from "@tanstack/react-start/server"
-import { and, eq } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 
 import { isPendingDeletion } from "@/lib/account-deletion"
-import { readReferralCode } from "@/lib/billing/referrals"
 import { safeRedirectPath } from "@/lib/nav/redirect-path"
 import { appUrlFor } from "@/server/app-url"
 import { db, type CustomShellDb } from "@/server/db"
@@ -20,11 +19,7 @@ import {
 import { startSessionWithAlert } from "@/server/auth/security-alerts"
 import { emitMemberEvent } from "@/server/automations/member-events"
 import {
-  markReferralJoined,
-  recordReferralRegistration,
-  validateReferralRegistration,
-} from "@/server/billing/referrals"
-import {
+  accountOnSite,
   findUserByEmail,
   now,
   uuid,
@@ -149,20 +144,16 @@ export type GoogleHandshakeState = {
   verifier: string
   /** Where to land afterwards, already checked by `safeRedirectPath`. */
   redirect?: string
-  /** The invite code carried from a registration page, already validated. */
-  referralCode?: string
 }
 
 export function rememberGoogleHandshake(
   handshake: GoogleHandshake,
-  redirectTo: string | undefined,
-  referralCode?: string
+  redirectTo: string | undefined
 ) {
   const remembered: GoogleHandshakeState = {
     state: handshake.state,
     verifier: handshake.verifier,
     ...(redirectTo ? { redirect: redirectTo } : {}),
-    ...(referralCode ? { referralCode } : {}),
   }
 
   setCookie(HANDSHAKE_COOKIE, JSON.stringify(remembered), {
@@ -195,12 +186,10 @@ export function takeGoogleHandshake(): GoogleHandshakeState | null {
     // Checked again on the way out: the value has been to the browser and back,
     // and this is the last point before it becomes a redirect.
     const redirect = safeRedirectPath(parsed.redirect)
-    const referralCode = readReferralCode(parsed.referralCode)
     return {
       state: parsed.state,
       verifier: parsed.verifier,
       ...(redirect ? { redirect } : {}),
-      ...(referralCode ? { referralCode } : {}),
     }
   } catch {
     return null
@@ -343,16 +332,21 @@ function readIdToken(idToken: string | undefined): GoogleClaims | null {
 export async function signInWithGoogle(
   identity: GoogleIdentity,
   origin: SessionOrigin,
-  database: CustomShellDb = db,
-  referralCode?: string
+  /**
+   * The site being signed in on. Only its own account, or an admin's, is
+   * found or linked, and a first sign-in makes the account on this site. The
+   * same Google account on another site is another account.
+   */
+  siteId: string | null,
+  database: CustomShellDb = db
 ): Promise<{ user: CustomShellUser; sessionToken: string }> {
   if (!identity.emailVerified) {
     throw new Error("PROVIDER_EMAIL_UNVERIFIED")
   }
 
   const timestamp = now()
-  const linked = await findLinkedUser(identity.subject, database)
-  const account = linked ?? (await findUserByEmail(identity.email, database))
+  const linked = await findLinkedUser(identity.subject, siteId, database)
+  const account = linked ?? (await findUserByEmail(identity.email, siteId, database))
 
   if (account?.status === "suspended") {
     throw new Error("ACCOUNT_SUSPENDED")
@@ -360,17 +354,9 @@ export async function signInWithGoogle(
   if (account && isPendingDeletion(account)) {
     throw new Error("ACCOUNT_PENDING_DELETION")
   }
-  // An invite belongs only to a new registration. A person who already has an
-  // account still signs in normally, even if they arrived through their own or
-  // an expired invite link; the link must neither create a second attribution
-  // nor lock them out of the account they already have.
-  if (!account && referralCode) {
-    await validateReferralRegistration(referralCode, identity.email, database)
-  }
-
   const user = account
     ? await confirmEmail(account, timestamp, database)
-    : await createGoogleUser(identity, timestamp, database, referralCode)
+    : await createGoogleUser(identity, siteId, timestamp, database)
 
   if (!linked) {
     await database
@@ -393,7 +379,11 @@ export async function signInWithGoogle(
   }
 }
 
-async function findLinkedUser(subject: string, database: CustomShellDb) {
+async function findLinkedUser(
+  subject: string,
+  siteId: string | null,
+  database: CustomShellDb
+) {
   const [row] = await database
     .select({ user: customShellUsers })
     .from(customShellOauthAccounts)
@@ -404,9 +394,12 @@ async function findLinkedUser(subject: string, database: CustomShellDb) {
     .where(
       and(
         eq(customShellOauthAccounts.provider, GOOGLE_PROVIDER),
-        eq(customShellOauthAccounts.providerAccountId, subject)
+        eq(customShellOauthAccounts.providerAccountId, subject),
+        accountOnSite(siteId)
       )
     )
+    // The admin's account first, as `findUserByEmail` does.
+    .orderBy(sql`${customShellUsers.siteId} is null desc`)
     .limit(1)
 
   return row?.user ?? null
@@ -433,7 +426,6 @@ async function confirmEmail(
       .set({ emailVerifiedAt: timestamp, updatedAt: timestamp })
       .where(eq(customShellUsers.id, account.id))
       .returning()
-    await markReferralJoined(updated.id, tx, timestamp)
     await emitMemberEvent("verified", updated, tx)
     return updated
   })
@@ -446,9 +438,9 @@ async function confirmEmail(
  */
 async function createGoogleUser(
   identity: GoogleIdentity,
+  siteId: string | null,
   timestamp: Date,
-  database: CustomShellDb,
-  referralCode?: string
+  database: CustomShellDb
 ) {
   return database.transaction(async (tx) => {
     const [created] = await tx
@@ -458,6 +450,7 @@ async function createGoogleUser(
         email: identity.email,
         name: identity.name ?? identity.email.split("@")[0],
         role: "member",
+        siteId,
         status: "active",
         passwordHash: null,
         emailVerifiedAt: timestamp,
@@ -469,19 +462,20 @@ async function createGoogleUser(
       .onConflictDoNothing()
       .returning()
 
-    if (!created) return requireUserByEmail(identity.email, tx)
+    if (!created) return requireUserByEmail(identity.email, siteId, tx)
 
     await emitMemberEvent("registered", created, tx)
     await emitMemberEvent("verified", created, tx)
-    if (referralCode) {
-      await recordReferralRegistration(referralCode, created, tx, timestamp)
-    }
     return created
   })
 }
 
-async function requireUserByEmail(email: string, database: CustomShellDb) {
-  const user = await findUserByEmail(email, database)
+async function requireUserByEmail(
+  email: string,
+  siteId: string | null,
+  database: CustomShellDb
+) {
+  const user = await findUserByEmail(email, siteId, database)
   if (!user) {
     throw new Error("GOOGLE_SIGN_IN_FAILED")
   }

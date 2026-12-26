@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   DEFAULT_DRIP_CONFIG,
   describeDripSchedule,
+  describeNextBatch,
   estimateDripBatches,
   isWithinDripWindow,
+  nextBatchTime,
   nextDripWindowOpen,
   parseDripConfig,
   pickBatchSize,
@@ -366,5 +368,28 @@ describe("estimateDripBatches", () => {
 
   it("never claims zero chunks for an empty list", () => {
     expect(estimateDripBatches(config(), 0).batches).toBe(1)
+  })
+})
+
+describe("when the next batch goes", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("says only the clock time within 12 hours, and the day without a year after that", () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-12-10T12:00:00Z"))
+    expect(nextBatchTime("2026-12-10T14:00:00Z")).toMatch(/^at \d{1,2}:\d{2} [AP]M$/)
+    expect(nextBatchTime("2026-12-12T14:00:00Z")).toMatch(/^Dec 1[123], \d{1,2}:\d{2} [AP]M$/)
+    expect(describeNextBatch("2026-12-12T14:00:00Z")).toMatch(/^Next batch Dec 1[123], /)
+  })
+
+  it("says nothing when there is no batch to wait for", () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-12-10T12:00:00Z"))
+    expect(nextBatchTime(null)).toBeNull()
+    expect(nextBatchTime("2026-12-10T11:00:00Z")).toBeNull()
+    expect(nextBatchTime("not a date")).toBeNull()
+    expect(describeNextBatch(null)).toBeNull()
   })
 })

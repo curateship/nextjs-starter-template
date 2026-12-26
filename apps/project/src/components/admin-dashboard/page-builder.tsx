@@ -78,8 +78,10 @@ export function PageBuilder({ editor, frame }: { editor: PageEditorData; frame: 
               </ResizablePanel>
             </ResizablePanelGroup>
           ) : (
-            // A phone: the page's blocks, then the kinds under them.
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            // A phone: the page's blocks, then the kinds under them. The two
+            // share the height and each scrolls in its own shared scroll
+            // area, so this box never scrolls itself.
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               {list}
               {kinds}
             </div>

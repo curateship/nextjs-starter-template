@@ -160,6 +160,7 @@ describe("passkey sign-in", () => {
         challengeId,
         fakeAuthResponse("never-registered"),
         rp,
+        null,
         testDb()
       )
     ).rejects.toThrow("PASSKEY_NOT_RECOGNISED")
@@ -181,6 +182,7 @@ describe("passkey sign-in", () => {
         challengeId,
         fakeAuthResponse("anything"),
         rp,
+        null,
         testDb()
       )
     ).rejects.toThrow("PASSKEY_ATTEMPT_EXPIRED")
@@ -195,6 +197,7 @@ describe("passkey sign-in", () => {
         challengeId,
         fakeAuthResponse("anything"),
         rp,
+        null,
         testDb()
       )
     ).rejects.toThrow("PASSKEY_ATTEMPT_EXPIRED")
@@ -210,6 +213,7 @@ describe("passkey sign-in", () => {
         challengeId,
         fakeAuthResponse("suspended-credential"),
         rp,
+        null,
         testDb()
       )
     ).rejects.toThrow("ACCOUNT_SUSPENDED")
@@ -228,6 +232,7 @@ describe("passkey sign-in", () => {
         challengeId,
         fakeAuthResponse("deleted-credential"),
         rp,
+        null,
         testDb()
       )
     ).rejects.toThrow("ACCOUNT_PENDING_DELETION")
@@ -243,6 +248,7 @@ describe("passkey sign-in", () => {
         challengeId,
         fakeAuthResponse("unverified-credential"),
         rp,
+        null,
         testDb()
       )
     ).rejects.toThrow("EMAIL_NOT_VERIFIED")
@@ -258,6 +264,7 @@ describe("passkey sign-in", () => {
         challengeId,
         fakeAuthResponse("active-credential"),
         rp,
+        null,
         testDb()
       )
     ).rejects.toThrow("PASSKEY_FAILED")

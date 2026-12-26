@@ -467,7 +467,7 @@ describe("Send Email executor", () => {
 
     const result = await execute(run)
     expect(result.summary).toBe(
-      "Emailed 0, 0 failed — this run had no Audience step and was not about a person."
+      "Emailed 0, 0 failed - this run had no Audience step and was not about a person."
     )
   })
 

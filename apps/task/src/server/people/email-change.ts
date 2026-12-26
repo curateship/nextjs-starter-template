@@ -10,7 +10,7 @@ import {
 import {
   consumeAuthToken,
   deleteOtherSessions,
-  findUserByEmail,
+  emailTakenFor,
   now,
 } from "@/server/auth/security"
 import {
@@ -88,8 +88,14 @@ export async function createEmailChangeToken(
     throw new Error("EMAIL_UNCHANGED")
   }
 
-  const existing = await findUserByEmail(newEmail, database)
-  if (existing) {
+  // Taken means taken on this account's own site, or by an admin. The site
+  // is read from the account itself, never trusted from the caller.
+  const [owner] = await database
+    .select({ siteId: customShellUsers.siteId })
+    .from(customShellUsers)
+    .where(eq(customShellUsers.id, user.id))
+    .limit(1)
+  if (await emailTakenFor({ id: user.id, siteId: owner?.siteId ?? null }, newEmail, database)) {
     throw new Error("EMAIL_TAKEN")
   }
 
@@ -279,11 +285,11 @@ export async function consumeEmailChange(
       throw new Error("ACCOUNT_PENDING_DELETION")
     }
 
-    // Somebody else may have registered the address while the link sat in an
-    // inbox. `users.email` is unique, so this is belt and braces — but it is
-    // the check that gives a plain answer instead of a database error.
-    const taken = await findUserByEmail(newEmail, tx)
-    if (taken && taken.id !== account.id) {
+    // Somebody else may have registered the address on this site while the
+    // link sat in an inbox. The database refuses a second account with one
+    // address on one site, so this is belt and braces — but it is the check
+    // that gives a plain answer instead of a database error.
+    if (await emailTakenFor(account, newEmail, tx)) {
       throw new Error("EMAIL_TAKEN")
     }
 

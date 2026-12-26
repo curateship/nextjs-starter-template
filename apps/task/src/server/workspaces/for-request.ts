@@ -8,7 +8,7 @@ import { answerForRequest, workspaceBaseDomain } from "@/server/workspaces/host"
 /**
  * Which site the content on this request belongs to.
  *
- * Announcements, media, feedback and the changelog all have to answer this
+ * Announcements, media and feedback all have to answer this
  * before they read or write a single row, and they must all answer it the same
  * way — the moment two of them disagree, an admin writes a banner in one place
  * and cannot find it in another.
@@ -130,6 +130,35 @@ export async function visitorWorkspaceId(
   if (answer.kind === "unknown") return null
 
   return onlyWorkspaceId(database)
+}
+
+/**
+ * The site whose accounts this request signs up on and signs in to: the site
+ * whose address it came in on, and the oldest site everywhere else (the
+ * deployment's own address, an address that is no site's, and every address
+ * when the deployment serves one site). An account belongs to the site it was
+ * made on (directory task 50). Null only while the deployment has no site.
+ */
+export async function visitorAccountSiteId(
+  database: CustomShellDb = db
+): Promise<string | null> {
+  return (await visitorWorkspaceId(database)) ?? (await onlyWorkspaceId(database))
+}
+
+/**
+ * The site a member's account made or listed from this site belongs to.
+ *
+ * With several sites served, that site itself. When the deployment serves one
+ * site, every address is the oldest site, so every member belongs to it
+ * whichever site an admin has open; a member placed anywhere else could never
+ * sign in. Null asks for the oldest site too.
+ */
+export async function memberSiteFor(
+  siteId: string | null,
+  database: CustomShellDb = db
+): Promise<string | null> {
+  if (!workspaceBaseDomain() || !siteId) return onlyWorkspaceId(database)
+  return siteId
 }
 
 /**
