@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { ArrowUpRightIcon, PlaneTakeoffIcon } from "lucide-react"
+import { ArrowUpRightIcon, PlaneTakeoffIcon, PlusIcon } from "lucide-react"
 
 import { WidgetCard } from "@/components/shared/widgets/widget-card"
 import { WidgetGrid } from "@/components/shared/widgets/widget-grid"
@@ -8,8 +8,10 @@ import { WidgetMenu } from "@/components/shared/widgets/widget-menus"
 import { RatingValue } from "@/components/travel/stars"
 import { CoverImage } from "@/components/travel/cover-image"
 import { DayWeatherLine, TypicalWeatherLine, useTripWeatherRead } from "@/components/travel/day-weather"
+import { NewTripDialog } from "@/components/travel/new-trip-dialog"
 import { TripsMap } from "@/components/travel/trips-map"
 import { TripsYearView } from "@/components/travel/trips-year-view"
+import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { Button } from "@/components/ui/button"
 import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
@@ -28,7 +30,7 @@ import { useLoad } from "@/lib/hooks/use-load"
 import { countdown, dateOfDay, formatDayDate, formatTripDates, todayIn, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { formatMoney } from "@/lib/travel/rules"
-import { dayOfTripLine, nextTripOf, tabOf, wasAt, whereFromAddress } from "@/lib/travel/trips-lists"
+import { dayOfTripLine, nextTripOf, tabOf, undatedTripOf, usualCurrency, wasAt, whereFromAddress } from "@/lib/travel/trips-lists"
 import { findTripsWidget, TRIPS_WIDGET_OFFER, type TripsWidgetId } from "@/lib/travel/trips-widgets"
 
 /** The most rows a list widget shows; the rest are a scroll away in their section. */
@@ -69,6 +71,10 @@ export function TripsOverview({
     remember: "trips-saved-places",
   })
   const nextTrip = React.useMemo(() => nextTripOf(trips), [trips])
+  // With no dated trip to come, the widgets about the next trip name one that only needs its dates
+  // (Travel polish 7, part 12). It is for their words alone: nothing is read for it.
+  const undated = React.useMemo(() => (nextTrip ? null : undatedTripOf(trips)), [nextTrip, trips])
+  const noTrip = undated ? `${undated.name} needs a start date.` : "No trip coming up."
   // One reading for both widgets, taken only when one of them shows.
   const needsWeather = wants("weather", "holidays")
   const weather = useTripWeatherRead({
@@ -80,7 +86,7 @@ export function TripsOverview({
   const draw = (id: TripsWidgetId) => {
     switch (id) {
       case "next-trip":
-        return <NextTripWidget trip={nextTrip} />
+        return <NextTripWidget trip={nextTrip} undated={undated} trips={trips} />
       case "map":
         return <TripsMap />
       case "year":
@@ -92,7 +98,7 @@ export function TripsOverview({
             pick={(read) => read.mustDo.filter((card) => card.tripId === nextTrip?.id)}
             // Every row is on the next trip, so the line says the day and not the trip's name again.
             line={(card) => dayLine(card.day, nextTrip?.startDate ?? null)}
-            empty={nextTrip ? `Nothing on ${nextTrip.name} is marked Must do and still to do.` : "No trip coming up."}
+            empty={nextTrip ? `Nothing on ${nextTrip.name} is marked Must do and still to do.` : noTrip}
           />
         )
       case "ideas":
@@ -105,9 +111,9 @@ export function TripsOverview({
           />
         )
       case "weather":
-        return <WeatherWidget trip={nextTrip} read={weather} />
+        return <WeatherWidget trip={nextTrip} noTrip={noTrip} read={weather} />
       case "holidays":
-        return <HolidaysWidget trip={nextTrip} read={weather} />
+        return <HolidaysWidget trip={nextTrip} noTrip={noTrip} read={weather} />
       case "best-rated":
         return <BestRatedWidget read={places} />
       case "countries":
@@ -115,7 +121,7 @@ export function TripsOverview({
       case "money":
         return <MoneyThisYearWidget read={figures} trips={trips} />
       case "next-money":
-        return <NextMoneyWidget read={figures} trip={nextTrip} />
+        return <NextMoneyWidget read={figures} trip={nextTrip} noTrip={noTrip} />
     }
   }
 
@@ -196,11 +202,42 @@ function OpenRow({
 
 /**
  * Next trip: the one on today, with its day and a way into today on its
- * board, or the soonest still to come with its countdown.
+ * board, or the soonest still to come with its countdown. With no dated trip
+ * to come, it names the first one that needs a start date, or offers New trip.
  */
-function NextTripWidget({ trip }: { trip: TripListRow | null }) {
+function NextTripWidget({
+  trip,
+  undated,
+  trips,
+}: {
+  trip: TripListRow | null
+  undated: TripListRow | null
+  trips: readonly TripListRow[]
+}) {
   const navigate = useNavigate()
-  if (!trip) return <Quiet>No trip coming up. Make one with New trip in Trips.</Quiet>
+  const readOnly = useTravelOffline()
+  const [creating, setCreating] = React.useState(false)
+  if (!trip) {
+    return (
+      <div className="grid justify-items-start gap-2 p-3">
+        <p className="line-clamp-3 text-sm break-words text-muted-foreground">
+          {undated ? `${undated.name} needs a start date` : "No trip coming up."}
+        </p>
+        {undated ? (
+          <Button type="button" size="sm" onClick={() => void navigate({ to: "/trips/$tripId", params: { tripId: undated.id } })}>
+            <ArrowUpRightIcon className="size-4" />
+            Open trip
+          </Button>
+        ) : readOnly ? null : (
+          <Button type="button" size="sm" onClick={() => setCreating(true)}>
+            <PlusIcon className="size-4" />
+            New trip
+          </Button>
+        )}
+        <NewTripDialog open={creating} usualCurrency={usualCurrency(trips)} onClose={() => setCreating(false)} />
+      </div>
+    )
+  }
   const onDay = dayOfTripLine(trip)
   return (
     <div className="relative flex min-h-0 flex-1 flex-col justify-end overflow-hidden">
@@ -302,10 +339,9 @@ function CardsWidget({
  * The next trip's forecast for its days in the next 14, and what later days
  * are usually like, from the same reading the trip's board shows.
  */
-function WeatherWidget({ trip, read }: { trip: TripListRow | null; read: WeatherRead }) {
-  if (!trip) return <Quiet>No trip coming up.</Quiet>
+function WeatherWidget({ trip, noTrip, read }: { trip: TripListRow | null; noTrip: string; read: WeatherRead }) {
+  if (!trip) return <Quiet>{noTrip}</Quiet>
   if (!trip.destination) return <Quiet>Give {trip.name} a destination to see its weather.</Quiet>
-  if (!trip.startDate) return <Quiet>Give {trip.name} dates to see its weather.</Quiet>
   if (read.status === "failed")
     return <ErrorRow message={`The weather for ${trip.destination} didn't load.`} onRetry={read.retry} className="p-3" />
   if (read.status === "loading") return <LoadingRow label={`Loading the weather for ${trip.destination}…`} className="p-3" />
@@ -336,18 +372,23 @@ function WeatherWidget({ trip, read }: { trip: TripListRow | null; read: Weather
   )
 }
 
-/** Public holidays on the next trip's days, when shops and sights may be shut. */
-function HolidaysWidget({ trip, read }: { trip: TripListRow | null; read: WeatherRead }) {
-  if (!trip) return <Quiet>No trip coming up.</Quiet>
-  if (!trip.startDate) return <Quiet>Give {trip.name} dates to see its public holidays.</Quiet>
+/**
+ * Public holidays on the next trip's days, when shops and sights may be shut.
+ * During the trip the ones already past are left out (Travel polish 7, part 15).
+ */
+function HolidaysWidget({ trip, noTrip, read }: { trip: TripListRow | null; noTrip: string; read: WeatherRead }) {
+  if (!trip) return <Quiet>{noTrip}</Quiet>
   if (read.status === "failed")
     return <ErrorRow message={`The public holidays for ${trip.name} didn't load.`} onRetry={read.retry} className="p-3" />
   if (read.status === "loading") return <LoadingRow label="Loading the public holidays…" className="p-3" />
   const { weather } = read
   if (weather.holidays.length === 0) return <Quiet>No public holidays during {trip.name}.</Quiet>
+  const today = todaysDay(trip)
+  const ahead = weather.holidays.filter((holiday) => today === null || holiday.day >= today)
+  if (ahead.length === 0) return <Quiet>No more public holidays during {trip.name}.</Quiet>
   return (
     <Scroll>
-      {weather.holidays.map((holiday) => {
+      {ahead.map((holiday) => {
         const date = dateOfDay(trip.startDate, holiday.day)
         return (
           <div key={`${holiday.day}-${holiday.name}`} className="grid gap-0.5 px-1.5 py-1.5">
@@ -355,6 +396,7 @@ function HolidaysWidget({ trip, read }: { trip: TripListRow | null; read: Weathe
             <span className="text-xs text-muted-foreground">
               Day {holiday.day}
               {date ? ` · ${formatDayDate(date)}` : ""}
+              {holiday.day === today ? " · Today" : ""}
             </span>
           </div>
         )
@@ -454,7 +496,7 @@ function CountriesWidget({
               .map(([country, cities]) => (
                 <div key={country} className="grid gap-0.5 px-1.5 py-1.5">
                   <span className="truncate text-sm">{country}</span>
-                  <span className="line-clamp-2 text-xs text-muted-foreground">{[...cities].sort().join(", ") || "No city named"}</span>
+                  <span className="text-xs text-muted-foreground">{[...cities].sort().join(", ") || "No city named"}</span>
                 </div>
               ))}
             {unknown ? (
@@ -511,8 +553,8 @@ function MoneyThisYearWidget({ read, trips }: { read: Read<OverviewFigures>; tri
 }
 
 /** How much of the next trip's budget is planned: "CA$1,200 of CA$3,000". */
-function NextMoneyWidget({ read, trip }: { read: Read<OverviewFigures>; trip: TripListRow | null }) {
-  if (!trip) return <Quiet>No trip coming up.</Quiet>
+function NextMoneyWidget({ read, trip, noTrip }: { read: Read<OverviewFigures>; trip: TripListRow | null; noTrip: string }) {
+  if (!trip) return <Quiet>{noTrip}</Quiet>
   return (
     <Loaded read={read}>
       {(figures) => {

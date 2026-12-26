@@ -28,6 +28,7 @@ import { NewTripDialog } from "@/components/travel/new-trip-dialog"
 import { NoMatchLine } from "@/components/travel/no-match-line"
 import { SectionTabs } from "@/components/travel/section-tabs"
 import { TripRecord } from "@/components/travel/trip-record"
+import { useOpenNext } from "@/components/travel/use-open-next"
 import { useTripBin } from "@/components/travel/use-trip-bin"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -51,7 +52,8 @@ import { TRIP_TABS, type TripTab, type TripsSearch } from "@/lib/travel/trips-se
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
-type Column = "name" | "start" | "days" | "status" | "rating"
+/** "deleted" is no column: the Bin starts on the trip deleted last, which shows no column as sorted. */
+type Column = "name" | "start" | "days" | "status" | "rating" | "deleted"
 const STATUS_RANK = { planning: 0, booked: 1, done: 2 } as const
 
 const TAB_LABELS: Record<TripTab, string> = { upcoming: "Upcoming", past: "Past", archived: "Archived", bin: "Bin" }
@@ -96,17 +98,16 @@ export function TripsTableSection({
   const tab: TripTab = search.show ?? "upcoming"
   const q = search.q ?? ""
   const tag = search.tag ?? ""
-  // The sort lives in the address, so a reload or coming back keeps it.
-  const sort: Column = search.order ?? "start"
+  // A sort picked lives in the address, so a reload or coming back keeps it. With none there, each tab has its own
+  // order: Past the latest trip first and the Bin the last one deleted (Travel polish 7, part 20).
   const naturalDirection = (column: Column) => (column === "rating" || column === "days" ? "desc" : "asc")
-  const direction = search.direction ?? naturalDirection(sort)
-  const toggleSort = (column: Column) => {
-    const next = column === sort ? (direction === "asc" ? "desc" : "asc") : naturalDirection(column)
+  const sort: Column = search.order ?? (tab === "bin" ? "deleted" : "start")
+  const direction = search.direction ?? (!search.order && tab === "past" ? "desc" : naturalDirection(sort))
+  const toggleSort = (column: Column) =>
     setListSearch({
-      order: column === "start" ? undefined : column,
-      direction: next === naturalDirection(column) ? undefined : next,
+      order: column,
+      direction: column === sort ? (direction === "asc" ? "desc" : "asc") : naturalDirection(column),
     })
-  }
   const showTab = (next: string) => setListSearch({ show: next === "upcoming" ? undefined : next })
   const folds = useFolds()
   const [creating, setCreating] = React.useState(false)
@@ -151,6 +152,7 @@ export function TripsTableSection({
     return found
       .filter((trip) => tabOf(trip) === tab)
       .sort((a, b) => {
+        if (sort === "deleted") return (b.deletedAt ?? "").localeCompare(a.deletedAt ?? "")
         if (sort === "name") return a.name.localeCompare(b.name) * sign
         if (sort === "days") return (a.days - b.days) * sign || a.name.localeCompare(b.name)
         if (sort === "status") return (STATUS_RANK[a.status] - STATUS_RANK[b.status]) * sign || a.name.localeCompare(b.name)
@@ -178,6 +180,10 @@ export function TripsTableSection({
       ? yearGroupsOf(rows)
       : [{ label: null, rows }]
   const ids = groups.flatMap((group) => (group.label && folds.folded(group.label) ? [] : group.rows)).map((trip) => trip.id)
+  const openNext = useOpenNext(
+    groups.flatMap((group) => group.rows).map((trip) => trip.id),
+    ids
+  )
   const openId = search.open
   const openTrip = trips.find((trip) => trip.id === openId) ?? null
 
@@ -225,22 +231,23 @@ export function TripsTableSection({
   }
 
   async function binTrips(list: TripListRow[]) {
-    if (await tripBin.binTrips(list)) selection.clear()
+    if (await tripBin.binTrips(list, { onGone: openNext })) selection.clear()
   }
 
   /**
    * Runs one change on each picked trip, carrying on past a trip that fails, then
    * says how many didn't go through (UI standard, tables: describeBulkResult).
-   * True when every trip went (Travel polish part 8).
+   * True when every trip went (Travel polish part 8). Each of these takes its
+   * trips off the tab, so the row after them opens.
    */
   async function eachTrip(list: TripListRow[], change: (trip: TripListRow) => Promise<unknown>, verb: string) {
-    let done = 0
+    const done: string[] = []
     let failed = 0
     const ok = await run(async () => {
       for (const trip of list) {
         try {
           await change(trip)
-          done += 1
+          done.push(trip.id)
         } catch (error) {
           // One trip on its own says why it failed, not "0 of 1".
           if (list.length === 1) throw error
@@ -249,8 +256,9 @@ export function TripsTableSection({
       }
     })
     if (!ok) return false
-    if (failed) showErrorToast(describeBulkResult({ done, kept: failed, one: "trip", many: "trips", verb }))
+    if (failed) showErrorToast(describeBulkResult({ done: done.length, kept: failed, one: "trip", many: "trips", verb }))
     selection.clear()
+    await openNext(done)
     await router.invalidate()
     return failed === 0
   }

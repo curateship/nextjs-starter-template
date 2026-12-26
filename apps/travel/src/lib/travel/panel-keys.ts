@@ -38,6 +38,9 @@ export const TRIPS_MAP_PINS_KEY = "travel-trips-map-pins"
 /** Whether Places shows as a list or on a map (Travel features 5, part 2). */
 export const PLACES_VIEW_KEY = "travel-places-view"
 
+/** The trip a place was last added to, which Add to a trip starts on (Travel polish 7, part 25). */
+export const ADD_TO_TRIP_KEY = "travel-add-to-trip"
+
 /** Places' folds left shut: trips, types, countries and cities. */
 export const PLACES_FOLDS_KEY = "travel-places-folds"
 

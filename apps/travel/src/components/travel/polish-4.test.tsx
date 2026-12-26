@@ -399,7 +399,7 @@ describe("the Must do flag off the Board (part 21)", () => {
     const cards = [card("Fushimi Inari", { mustDo: true }), card("Tea")]
     draw(
       tripPage(cards),
-      <TripListView jump={null}
+      <TripListView sort="order" direction="asc" onSort={() => {}} jump={null}
         activities={cards}
         newActivity={() => null}
         actions={{} as BoardActions}
@@ -422,7 +422,7 @@ describe("Draft a plan's Select all and a tick per day (part 6)", () => {
 
   it("ticks a day's rows only, shows a mix as half ticked, and Select all takes every row", async () => {
     vi.mocked(draftPlan).mockResolvedValue({ items: [item(1, "A"), item(1, "B"), item(2, "C")], days: [1, 2], skipped: [], later: 0 })
-    draw(tripPage([]), <DraftPlanDialog open tripId="trip-1" startDate={null} types={types} onClose={() => {}} onMade={async () => {}} />)
+    draw(tripPage([]), <DraftPlanDialog open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />)
     await settle()
     expect(rows()).toEqual(["true", "true", "true"])
     expect(box("Select all").getAttribute("aria-checked")).toBe("true")
@@ -442,7 +442,7 @@ describe("Draft a plan's Select all and a tick per day (part 6)", () => {
 
   it("leaves Select all out of a plan for one day, where the day's own tick is the same thing", async () => {
     vi.mocked(draftPlan).mockResolvedValue({ items: [item(1, "A"), item(1, "B")], days: [1], skipped: [], later: 0 })
-    draw(tripPage([]), <DraftPlanDialog open tripId="trip-1" startDate={null} types={types} onClose={() => {}} onMade={async () => {}} />)
+    draw(tripPage([]), <DraftPlanDialog open tripId="trip-1" startDate={null} today={null} types={types} onClose={() => {}} onMade={async () => {}} />)
     await settle()
     expect(text()).not.toContain("Select all")
     await act(async () => box("Day 1").click())
@@ -663,7 +663,7 @@ describe("the trip's Bin (parts 26 and 27)", () => {
 
   it("starts an old row's line with the time left", async () => {
     vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 27), binned("Sake", 5)], notes: [] } as never)
-    draw(tripPage([]), <BinDialog open onClose={() => {}} />)
+    draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
     expect(text()).toContain("3 days left · Day 1 · deleted 27 days ago")
     expect(text()).not.toContain("25 days left")
@@ -672,7 +672,7 @@ describe("the trip's Bin (parts 26 and 27)", () => {
   it("puts all back in one request, opens none of them, and empties the list", async () => {
     const openActivity = vi.fn()
     vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 1), binned("Sake", 2)], notes: [] } as never)
-    draw(tripPage([]), <BinDialog open onClose={() => {}} />, { openActivity })
+    draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />, { openActivity })
     await settle()
     await click("Put all back")
     expect(restoreWholeBin).toHaveBeenCalledWith("trip-1")
@@ -684,7 +684,7 @@ describe("the trip's Bin (parts 26 and 27)", () => {
   it("leaves the Bin as it was, with the reason, when it is refused, and has no such button for one row", async () => {
     vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 1), binned("Sake", 2)], notes: [] } as never)
     vi.mocked(restoreWholeBin).mockRejectedValueOnce(new Error(TRAVEL_ERRORS.tooManyActivities))
-    draw(tripPage([]), <BinDialog open onClose={() => {}} />)
+    draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
     await click("Put all back")
     expect(said()).toBe(TRAVEL_ERRORS.tooManyActivities)
@@ -693,7 +693,7 @@ describe("the trip's Bin (parts 26 and 27)", () => {
 
     act(() => root.render(null))
     vi.mocked(loadBin).mockResolvedValue({ activities: [binned("Tea", 1)], notes: [] } as never)
-    draw(tripPage([]), <BinDialog open onClose={() => {}} />)
+    draw(tripPage([]), <BinDialog open onClose={() => {}} onPutBack={() => {}} />)
     await settle()
     expect(button("Put back")).toBeDefined()
     expect(button("Put all back")).toBeUndefined()

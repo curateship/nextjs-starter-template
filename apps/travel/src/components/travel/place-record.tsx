@@ -10,6 +10,7 @@ import { AddToTrip } from "@/components/travel/add-to-trip"
 import { mapsLink } from "@/components/travel/activity-place-fields"
 import { GoogleMap, type MapPin } from "@/components/travel/google-map"
 import { BlendedBanner } from "@/components/travel/panel-bits"
+import { adderOf } from "@/components/travel/place-actions"
 import { SavedPlaceEditor } from "@/components/travel/saved-place-editor"
 import { ActivityTypeIcon } from "@/components/travel/type-icon"
 import { useShownValue } from "@/components/travel/use-shown-value"
@@ -18,7 +19,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { addGoAgain, addSavedPlace, type SavedPlace } from "@/lib/api/travel/saved-places"
+import type { SavedPlace } from "@/lib/api/travel/saved-places"
 import { BEFORE_TRAVEL, placeFacts, visitCount, visitLine, type PlaceRow } from "@/lib/travel/trips-lists"
 import { sectionSearch } from "@/lib/travel/trips-search"
 import type { TripPlace } from "@/lib/api/travel/trips-dashboard"
@@ -36,8 +37,9 @@ import { cn } from "@/lib/utils"
  *
  * - **Body:** a small map of it, its address, Google's stars and price, its
  *   website, menu and phone. On a saved place these are fields, with its
- *   name, type, picture and notes, each saving itself (Travel features 7,
- *   part 3); in the Bin or with no signal they only read. A place from a trip
+ *   type, picture and notes, each saving itself (Travel features 7, part 3),
+ *   and a click on its name in the header renames it (Travel polish 7, part
+ *   22); in the Bin or with no signal they only read. A place from a trip
  *   has its stars and Would go again here, saved on the trip's card, and a
  *   link to the trip. One visited more than once lists every visit, each
  *   opening its card (Travel features 6, part 15), with Before Travel last
@@ -57,6 +59,7 @@ export function PlaceRecord({
   actions,
   busy,
   onSavedChange,
+  onRename,
   onCardChange,
 }: {
   row: PlaceRow
@@ -66,6 +69,8 @@ export function PlaceRecord({
   actions: RowMenuItem[]
   busy: boolean
   onSavedChange: (place: SavedPlace) => void
+  /** A saved place's name, written in the header. Throws once the error is said, which keeps the box open. */
+  onRename: (place: SavedPlace, title: string) => Promise<void>
   /** A trip card's stars or Would go again, as saved. */
   onCardChange: (card: TripPlace) => void
 }) {
@@ -75,9 +80,8 @@ export function PlaceRecord({
   const binned = row.kind === "saved" && row.saved.deletedAt !== null
   const [broken, setBroken] = React.useState<string | null>(null)
   const banner = facts.photoUrl && facts.photoUrl !== broken ? facts.photoUrl : null
-  const again = row.kind === "trip" ? row.visits.find((visit) => visit.goAgain) : undefined
   const editable = row.kind === "saved" && !binned && !readOnly
-  const canAdd = !readOnly && !binned && (row.kind === "saved" || again)
+  const add = readOnly ? null : adderOf(row)
   // The panel is one for every place, so each place starts at its top.
   const bodyRef = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
@@ -90,19 +94,20 @@ export function PlaceRecord({
       title={facts.title}
       line={row.kind === "trip" ? visitLine(row.card, visitCount(row)) : facts.place?.address}
       hideLabel="Hide the place"
+      onRename={editable ? (title) => onRename(row.saved, title) : undefined}
       body={
         <div ref={bodyRef} className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {banner ? <BlendedBanner url={banner} onBroken={() => setBroken(banner)} /> : null}
           <PlaceDetails facts={facts} mapOnly={editable} />
           {row.kind === "trip" ? (
             <>
-              <TripCardFields key={row.card.id} card={row.card} readOnly={readOnly} addHint={!again && !readOnly} onChange={onCardChange} />
+              <TripCardFields key={row.card.id} card={row.card} readOnly={readOnly} addHint={!add && !readOnly} onChange={onCardChange} />
               {visitCount(row) > 1 ? <Visits row={row} /> : null}
             </>
           ) : editable ? (
             <section className="relative grid gap-1.5" aria-label="About the place">
               <PanelHeading>About the place</PanelHeading>
-              <SavedPlaceEditor key={row.id} place={row.saved} types={types} onChange={onSavedChange} />
+              <SavedPlaceEditor key={row.id} place={row.saved} types={types} nameInHeader onChange={onSavedChange} />
             </section>
           ) : null}
         </div>
@@ -118,15 +123,7 @@ export function PlaceRecord({
                 </a>
               </Button>
             ) : null}
-            {canAdd ? (
-              <AddToTrip
-                key={row.id}
-                trips={trips}
-                add={(tripId, day) =>
-                  row.kind === "saved" ? addSavedPlace(tripId, row.saved.id, day) : addGoAgain(tripId, (again ?? row.card).id, day)
-                }
-              />
-            ) : null}
+            {add ? <AddToTrip key={row.id} trips={trips} add={add} /> : null}
           </span>
           {readOnly
             ? null

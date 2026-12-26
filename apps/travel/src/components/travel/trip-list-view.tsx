@@ -35,16 +35,16 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableGroupRow, TableRow } from "@/components/ui/table"
 import type { Activity } from "@/lib/api/travel/trips"
-import { useTableSort } from "@/lib/hooks/use-table-sort"
 import { boardColumns, columnKey, draggedCards, formatWhen, placeCards } from "@/lib/travel/board"
 import { todaysDay } from "@/lib/travel/dates"
 import { landingColumn, scrollBoxTo, type DayJump } from "@/lib/travel/landing"
 import { listFoldsKey } from "@/lib/travel/panel-keys"
 import { formatMoney } from "@/lib/travel/rules"
+import type { ListOrder } from "@/lib/travel/trip-search"
 import { cn } from "@/lib/utils"
 
 /** "order" is the day's own order, the board's; the rest are columns. */
-type Column = "order" | "title" | "type" | "cost"
+type Column = "order" | ListOrder
 
 const COLUMNS: SortableColumn<Column>[] = [
   { key: "title", label: "Activity", column: "main", className: "min-w-24" },
@@ -72,7 +72,8 @@ type Group = { key: string; day: number | null; label: string; rows: Activity[];
  *   changes from its cell, and Delete at the end (a press on the row opens
  *   it, so Project's open cog is left out: it pushed Delete past the panel's
  *   edge at 1440 wide);
- * - Activity, Type and Cost sort within each day; Time is the day's own order;
+ * - Activity, Type and Cost sort within each day; Time is the day's own order.
+ *   The sort stays through another tab or a reload (Travel polish 7, part 4);
  * - Mass select, from the ⋮ or a row's right-click, shows tick boxes and, in
  *   the day's order, drag handles: a row dropped under another day moves there,
  *   and dragging a ticked row moves every ticked row (Travel features 6, part 6);
@@ -92,9 +93,16 @@ export function TripListView({
   onSelectMany,
   onMassSelect,
   jump,
+  sort,
+  direction,
+  onSort,
 }: {
   activities: Activity[]
   jump: DayJump
+  /** The column sorted by, and which way. The trip page's address holds them (Travel polish 7, part 4). */
+  sort: Column
+  direction: "asc" | "desc"
+  onSort: (sort: Column, direction: "asc" | "desc") => void
   /** The New activity dropdown, opened from a heading's "+" already set to its day. */
   newActivity: (key: string, day: number | null, trigger: React.ReactNode) => React.ReactNode
   actions: BoardActions
@@ -109,7 +117,8 @@ export function TripListView({
   const { page, typesById, openActivity, openActivityId, landOn, readOnly } = useTrip()
   const { trip } = page
   const today = todaysDay(trip)
-  const { sort, direction, toggleSort } = useTableSort<Column>("order")
+  // The sorted column turns round; another one starts from its first.
+  const toggleSort = (column: Column) => onSort(column, column === sort && direction === "asc" ? "desc" : "asc")
   const folds = useRememberedFolds(listFoldsKey(trip.id))
   const [menu, setMenu] = React.useState<{ id: string; at: { x: number; y: number } } | null>(null)
   const [held, setHeld] = React.useState<{ activity: Activity; group: string[] } | null>(null)

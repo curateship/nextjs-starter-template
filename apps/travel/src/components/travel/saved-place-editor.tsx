@@ -42,11 +42,14 @@ type Patch = Omit<Parameters<typeof editSavedPlace>[0], "savedPlaceId">
 export function SavedPlaceEditor({
   place,
   types,
+  nameInHeader = false,
   onChange,
   onBack,
 }: {
   place: SavedPlace
   types: readonly ActivityType[]
+  /** The name is written in the panel's header, so there is no Name box here (Travel polish 7, part 22). */
+  nameInHeader?: boolean
   /** The place as saved, after each change the server took. */
   onChange: (place: SavedPlace) => void
   /** Back to the list, inside the Saved places window; left out on the Trips dashboard's right panel. */
@@ -146,27 +149,29 @@ export function SavedPlaceEditor({
         </div>
       ) : null}
       <MapsLinkField id={`${idBase}-maps-link`} fill={fill} />
-      <div className="grid gap-2">
-        <Label htmlFor={`${idBase}-name`}>Name</Label>
-        <Input
-          id={`${idBase}-name`}
-          value={title}
-          maxLength={200}
-          aria-invalid={invalid || undefined}
-          onChange={(event) => {
-            const next = event.target.value
-            setTitle(next)
-            setInvalid(false)
-            window.clearTimeout(timer.current)
-            pending.current = next
-            if (next.trim()) timer.current = window.setTimeout(() => saveTitle(next), TYPING_SAVE_MS)
-          }}
-          onBlur={() => saveTitle(title)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") saveTitle(title)
-          }}
-        />
-      </div>
+      {nameInHeader ? null : (
+        <div className="grid gap-2">
+          <Label htmlFor={`${idBase}-name`}>Name</Label>
+          <Input
+            id={`${idBase}-name`}
+            value={title}
+            maxLength={200}
+            aria-invalid={invalid || undefined}
+            onChange={(event) => {
+              const next = event.target.value
+              setTitle(next)
+              setInvalid(false)
+              window.clearTimeout(timer.current)
+              pending.current = next
+              if (next.trim()) timer.current = window.setTimeout(() => saveTitle(next), TYPING_SAVE_MS)
+            }}
+            onBlur={() => saveTitle(title)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") saveTitle(title)
+            }}
+          />
+        </div>
+      )}
       <div className="grid gap-2">
         <Label htmlFor={`${idBase}-place`}>Place</Label>
         <PlaceSearchField

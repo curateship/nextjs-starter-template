@@ -15,7 +15,8 @@ import { customShellMedia } from "@/server/schema"
 import { requireActivity } from "@/server/travel/access"
 import { spendGoogleLookup } from "@/server/travel/google-usage"
 import { PHOTO_NAME } from "@/server/travel/google"
-import { travelActivities } from "@/server/travel/schema"
+import { requireSavedPlace } from "@/server/travel/saved-places"
+import { travelActivities, travelSavedPlaces } from "@/server/travel/schema"
 import { workspaceIdForRequest } from "@/server/workspaces/for-request"
 
 /**
@@ -123,6 +124,12 @@ export async function savedGooglePhoto(userId: string, photoName: string | null,
   return picture ? savePicture(userId, picture.data, picture.mimeType, title, database) : null
 }
 
+/** Whether a picked place's photo may go on a record: it has no picture yet, and the photo is of the place it holds. */
+function takesPhoto(record: { photoUrl: string | null; place: { placeId: string | null } | null }, photoName: string) {
+  const placeId = record.place?.placeId
+  return !record.photoUrl && Boolean(placeId) && photoName.startsWith(`places/${placeId}/photos/`)
+}
+
 /**
  * The picture of a place just picked from the search (More Travel features
  * part 2; Tyler: "Only fill if empty"): the place's first Google photo, only
@@ -136,8 +143,7 @@ export async function fillPickedPlacePhoto(
   database: CustomShellDb = db
 ) {
   const { activity } = await requireActivity(userId, input.activityId, database)
-  const placeId = activity.place?.placeId
-  if (activity.photoUrl || !placeId || !input.photoName.startsWith(`places/${placeId}/photos/`)) return { photo: false }
+  if (!takesPhoto(activity, input.photoName)) return { photo: false }
   const photoUrl = await savedGooglePhoto(userId, input.photoName, activity.title, database)
   if (!photoUrl) return { photo: false }
   // Still empty: a picture set while the photo downloaded wins.
@@ -146,5 +152,23 @@ export async function fillPickedPlacePhoto(
     .set({ photoUrl, photoCredit: null, updatedAt: now() })
     .where(and(eq(travelActivities.id, activity.id), isNull(travelActivities.photoUrl)))
     .returning({ id: travelActivities.id })
+  return { photo: filled.length > 0 }
+}
+
+/** The same for a saved place, just made by New place from a place picked on Google (Travel polish 7, part 24). */
+export async function fillSavedPlacePhoto(
+  userId: string,
+  input: { savedPlaceId: string; photoName: string },
+  database: CustomShellDb = db
+) {
+  const saved = await requireSavedPlace(userId, input.savedPlaceId, database)
+  if (!takesPhoto(saved, input.photoName)) return { photo: false }
+  const photoUrl = await savedGooglePhoto(userId, input.photoName, saved.title, database)
+  if (!photoUrl) return { photo: false }
+  const filled = await database
+    .update(travelSavedPlaces)
+    .set({ photoUrl, photoCredit: null })
+    .where(and(eq(travelSavedPlaces.id, saved.id), isNull(travelSavedPlaces.photoUrl)))
+    .returning({ id: travelSavedPlaces.id })
   return { photo: filled.length > 0 }
 }

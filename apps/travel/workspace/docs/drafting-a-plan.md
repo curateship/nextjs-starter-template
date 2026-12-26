@@ -146,7 +146,8 @@ Tyler, 5 Nov 2026: "+ Add, checked first".
 The window lists the plan day by day. Each card can be unticked, renamed or
 given another start time. Select all over the list ticks or unticks every
 card, and the tick box on a day's heading does the same for that day's cards
-alone; either is half ticked when only some are. A plan for one day has the
+alone; either is half ticked when only some are. During the trip, today's
+heading ends with "Today". A plan for one day has the
 day's own box and no Select all, since they would do the same thing. "Create
 12 activities" makes the ticked ones, each
 after whatever its day already holds. With nothing ticked the button reads

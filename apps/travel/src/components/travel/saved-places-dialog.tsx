@@ -295,7 +295,7 @@ export function SavedPlacesDialog({
                 <LoadingRow label="Loading saved places…" />
               ) : places.length === 0 ? (
                 <p className="py-2 text-sm text-muted-foreground">
-                  No saved places yet. Rate an activity you've done, then press Save to saved places.
+                  No saved places yet. Right-click an activity, or open its ⋮, and pick Save to saved places.
                 </p>
               ) : !places.some(matches) ? (
                 noMatch

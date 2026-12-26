@@ -87,7 +87,9 @@ function loadGoogleMaps(key: string): Promise<GoogleMaps> {
  * The open card's pin is bigger and over the others (Travel features 6, part
  * 11). The map is made once for as long as it is on screen, and its pins and
  * lines are swapped where it stands: each map made is a paid load (Travel
- * polish 6, part 1).
+ * polish 6, part 1). It is made in Google's dark colours while the dashboard is
+ * dark (Travel polish 7, part 17). Google takes the colours only as a map is
+ * made, so one already open keeps the look it was made in.
  */
 export function GoogleMap({
   pins,
@@ -144,6 +146,7 @@ export function GoogleMap({
           mapTypeControl: false,
           streetViewControl: false,
           fullscreenControl: false,
+          colorScheme: document.documentElement.classList.contains("dark") ? "DARK" : "LIGHT",
         })
         setDrawn({ google, map })
       })

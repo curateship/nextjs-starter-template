@@ -18,6 +18,9 @@ import { showErrorToast } from "@/lib/toast/error-toast"
 
 const IDEAS = "ideas"
 
+/** The key of "+ Add"'s own New activity, which belongs to no one column. */
+export const FROM_HEADER = "header"
+
 /**
  * "Day 2 · Tue 4 Mar", or "Day 2" on a trip with no dates. A list of days to
  * pick from passes `today`, the trip's day that is today, and that day's row
@@ -33,11 +36,16 @@ export function dayLabel(day: number, startDate: string | null, today: number | 
  * not a window). The header's button and each column's "+" open the same
  * one, the "+" already set to its day. The typed title is kept when it's
  * clicked away from, and the rest starts again from where it was opened.
+ *
+ * `onMade` hears where the new activity went, once it is open. `ownColumn` is
+ * true when it stayed in the column whose "+" made it, which is already in view.
  */
-export function useNewActivity() {
+export function useNewActivity(onMade?: (day: number | null, ownColumn: boolean) => void) {
   const { page, refresh, openActivity } = useTrip()
   const today = todaysDay(page.trip)
   const [anchor, setAnchor] = React.useState<string | null>(null)
+  // The day of the column whose "+" opened it; undefined from "+ Add".
+  const [columnDay, setColumnDay] = React.useState<number | null | undefined>(undefined)
   const [title, setTitle] = React.useState("")
   const [day, setDay] = React.useState<string>("1")
   const [typeId, setTypeId] = React.useState<string | null>(null)
@@ -105,6 +113,7 @@ export function useNewActivity() {
     setTitle("")
     // Said once the activity is open: a change of address clears an error toast.
     await openActivity(id)
+    onMade?.(dayPicked, dayPicked === columnDay)
     const line = made?.failed ? getTravelErrorMessage(new Error(made.failed)) : missingLine(made?.missing ?? [], name !== "")
     if (line) showErrorToast(line)
   }
@@ -112,6 +121,7 @@ export function useNewActivity() {
   /** Opens one trigger's dropdown, set to the column it was opened from, with only the typed name kept; null is Ideas. */
   function openFor(key: string, startDay: number | null) {
     setAnchor(key)
+    setColumnDay(key === FROM_HEADER ? undefined : startDay)
     setDay(startDay === null ? IDEAS : String(startDay))
     setStartTime("")
     setTypeId(null)

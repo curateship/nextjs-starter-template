@@ -15,9 +15,11 @@ import { saveTrip } from "@/lib/api/travel/trips"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useRememberedChoice } from "@/lib/remembered-choice"
 import { spendingByType, tripTotals } from "@/lib/travel/budget"
+import { todaysDay } from "@/lib/travel/dates"
 import { MONEY_VIEW_KEY } from "@/lib/travel/panel-keys"
 import { getTravelErrorMessage } from "@/lib/travel/errors"
 import { formatMoney, parseMoney } from "@/lib/travel/rules"
+import { tickedRowRef } from "@/lib/travel/ticked-row"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { focusRingInset } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
@@ -38,6 +40,27 @@ export function useSaveTrip() {
 
 const MONEY_VIEWS = ["day", "type"] as const
 
+const BUDGET_BOX = '[data-slot="scroll-area-viewport"]'
+const showToday = tickedRowRef(BUDGET_BOX)
+
+/**
+ * The ref for today's line: By day opens with it in the middle (Travel polish
+ * 7, part 10). Once only, as soon as the block has a height, since it is drawn
+ * before its note is on the page and while a phone shows another panel. After
+ * that nothing moves the list but the reader.
+ */
+function openOnToday(row: HTMLElement) {
+  const box = row.closest<HTMLElement>(BUDGET_BOX)
+  if (!box) return
+  const observer = new ResizeObserver(() => {
+    if (!box.clientHeight) return
+    observer.disconnect()
+    showToday(row)
+  })
+  observer.observe(box)
+  return () => observer.disconnect()
+}
+
 /**
  * The trip's money (task part 28), in the Budget block: the total of every
  * cost on its days against the trip's budget, or on its own while no budget is
@@ -52,6 +75,7 @@ export function BudgetMoney({ editable = true }: { editable?: boolean }) {
   const { page, readOnly, showCosts } = useTrip()
   const { trip } = page
   const { total, perDay, perType, ideas } = tripTotals(trip.days, page.activities)
+  const today = todaysDay(trip)
   const [view, setView] = useRememberedChoice(MONEY_VIEW_KEY, "day", MONEY_VIEWS)
   const money = (cents: number) => formatMoney(cents, trip.currency)
   const over = trip.budgetCents !== null && total > trip.budgetCents
@@ -95,9 +119,9 @@ export function BudgetMoney({ editable = true }: { editable?: boolean }) {
             {view === "day" ? (
               perDay.map((cents, index) => (
                 <React.Fragment key={index}>
-                  <dt className="min-w-0 text-muted-foreground">
+                  <dt ref={index + 1 === today ? openOnToday : undefined} className="min-w-0 text-muted-foreground">
                     <CostLine onPress={showCosts && (() => showCosts.day(index + 1))}>
-                      <span className="truncate">{dayLabel(index + 1, trip.startDate)}</span>
+                      <span className="truncate">{dayLabel(index + 1, trip.startDate, today)}</span>
                     </CostLine>
                   </dt>
                   <dd className="m-0! text-right tabular-nums">{cents ? money(cents) : "–"}</dd>

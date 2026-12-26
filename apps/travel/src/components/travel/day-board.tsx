@@ -194,7 +194,7 @@ export function DayBoard({
   React.useEffect(() => {
     if (!layout.jump || phone) return
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    scrollBoardTo(panArea.current, layout.jump.key, still ? "auto" : "smooth")
+    scrollBoardTo(panArea.current, layout.jump.key, still ? "auto" : "smooth", layout.jump.onlyIfCut)
   }, [layout.jump, phone])
 
   // A double-click on empty board space goes to the board's start, Ideas or Day 1 (Tyler, 19 Dec 2026:
@@ -311,7 +311,7 @@ export function DayBoard({
     >
       {phone ? (
         <PhoneDayPager
-          label={shownPhoneKey === "ideas" ? "Ideas" : dayLabel(dayOfColumn(shownPhoneKey)!, trip.startDate)}
+          label={shownPhoneKey === "ideas" ? "Ideas" : dayLabel(dayOfColumn(shownPhoneKey)!, trip.startDate, today)}
           first={allKeys.indexOf(shownPhoneKey) === 0}
           last={allKeys.indexOf(shownPhoneKey) === allKeys.length - 1}
           onStep={step}
@@ -542,14 +542,16 @@ export function DayBoard({
  * between columns left before it so its outline shows whole. The browser's own
  * `scrollIntoView` scrolls everything around the board too, and pushed the
  * whole page left under the left menu (Tyler, 18 Dec 2026: "The trip page is
- * broken").
+ * broken"). With `onlyIfCut`, a column already in view leaves the board where
+ * it is.
  */
-function scrollBoardTo(area: HTMLElement | null, key: string, behavior: ScrollBehavior = "auto") {
+function scrollBoardTo(area: HTMLElement | null, key: string, behavior: ScrollBehavior = "auto", onlyIfCut = false) {
   const viewport = area?.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]")
   const column = viewport?.querySelector<HTMLElement>(`[data-day-column="${key}"]`)
   if (!viewport || !column) return
   const box = viewport.getBoundingClientRect()
   const at = column.getBoundingClientRect()
+  if (onlyIfCut && at.left >= box.left && at.right <= box.right && at.bottom > box.top) return
   viewport.scrollTo({
     left: viewport.scrollLeft + at.left - box.left - COLUMN_GAP,
     // A short day scrolled off the top, after reading down a long one, comes back into view.

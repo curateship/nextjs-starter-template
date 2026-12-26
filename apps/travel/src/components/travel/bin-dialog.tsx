@@ -52,9 +52,21 @@ const itemName = (item: BinItem) => (item.kind === "activity" ? item.entry.title
  * undone and a window over this one would be a window inside a window. With
  * two rows or more, Put all back returns the lot in one request and opens
  * none of them (Travel polish 4, part 26).
+ *
+ * One card put back opens, and the Board goes to the column it went to; one
+ * note put back opens in the left panel (Travel polish 7, part 2).
  */
-export function BinDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { page, typesById, refresh, openActivity } = useTrip()
+export function BinDialog({
+  open,
+  onClose,
+  onPutBack,
+}: {
+  open: boolean
+  onClose: () => void
+  /** One activity is back, on this day, or in Ideas when null. */
+  onPutBack: (day: number | null) => void
+}) {
+  const { page, typesById, refresh, openActivity, openTripNote } = useTrip()
   const [entries, setEntries] = React.useState<BinItem[] | null>(null)
   const [run, busy] = useAsyncAction(getTravelErrorMessage)
   const [working, setWorking] = React.useState<{ id: string; kind: "restore" | "purge" } | null>(null)
@@ -95,6 +107,14 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
     }
   }, [open, page.trip.id, ask])
 
+  /** The day a deleted card goes back to, or null for Ideas when that day is gone, as the server puts it. */
+  const dayBack = (day: number | null) => (day !== null && day <= page.trip.days ? day : null)
+  const placeOf = (item: BinItem) => {
+    if (item.kind === "note") return "Note"
+    const day = dayBack(item.entry.day)
+    return day === null ? "Ideas" : dayLabel(day, page.trip.startDate)
+  }
+
   async function act(item: BinItem, kind: "restore" | "purge") {
     const { id } = item.entry
     setWorking({ id, kind })
@@ -110,7 +130,13 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
     if (kind === "purge") setPurging(null)
     if (!ok) return
     setEntries((was) => was?.filter((each) => each.entry.id !== id) ?? null)
-    if (kind === "restore" && item.kind === "activity") openActivity(id)
+    if (kind === "purge") return
+    if (item.kind === "note") {
+      openTripNote(id)
+      return
+    }
+    openActivity(id)
+    onPutBack(dayBack(item.entry.day))
   }
 
   const [puttingAll, setPuttingAll] = React.useState(false)
@@ -158,12 +184,7 @@ export function BinDialog({ open, onClose }: { open: boolean; onClose: () => voi
                         <span className="truncate text-xs text-muted-foreground">
                           {/* First, so it stays in view when the line is cut short. */}
                           {binTimeLeft(item.entry.deletedAt) ? `${binTimeLeft(item.entry.deletedAt)} · ` : null}
-                          {item.kind === "note"
-                            ? "Note"
-                            : item.entry.day === null || item.entry.day > page.trip.days
-                              ? "Ideas"
-                              : dayLabel(item.entry.day, page.trip.startDate)}{" "}
-                          · deleted {ago(item.entry.deletedAt)}
+                          {placeOf(item)} · deleted {ago(item.entry.deletedAt)}
                         </span>
                       </span>
                       {purging?.entry.id === item.entry.id ? (

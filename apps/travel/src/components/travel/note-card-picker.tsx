@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Activity } from "@/lib/api/travel/trips"
 import { boardColumns, dayOfColumn, formatWhen } from "@/lib/travel/board"
+import { todaysDay } from "@/lib/travel/dates"
 import { MAP_BLOCK_MAX_CARDS } from "@/lib/travel/note-blocks"
 import { showErrorToast } from "@/lib/toast/error-toast"
 
@@ -50,6 +51,7 @@ export function NoteCardPicker({
 }) {
   const { page, typesById } = useTrip()
   const { trip } = page
+  const today = todaysDay(trip)
   const [query, setQuery] = React.useState("")
   const [picked, setPicked] = React.useState<ReadonlySet<string>>(new Set(startPicked))
   const [wasOpen, setWasOpen] = React.useState(open)
@@ -119,7 +121,7 @@ export function NoteCardPicker({
                     {groups.map((group) => (
                       <section key={group.day ?? "ideas"} className="grid grid-cols-[minmax(0,1fr)] gap-1">
                         <h3 className="text-xs font-medium text-muted-foreground">
-                          {group.day === null ? "Ideas" : dayLabel(group.day, trip.startDate)}
+                          {group.day === null ? "Ideas" : dayLabel(group.day, trip.startDate, today)}
                         </h3>
                         {group.cards.map((card) => {
                           const when = formatWhen(card)

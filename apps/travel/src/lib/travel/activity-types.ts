@@ -9,6 +9,12 @@
 export const TYPE_COLORS = ["slate", "red", "orange", "amber", "green", "teal", "blue", "violet", "pink"] as const
 export type TypeColor = (typeof TYPE_COLORS)[number]
 
+/** The colour a new type starts with (Travel polish 7, part 28): the first none of the types has, or the one used least. */
+export function nextTypeColor(types: readonly { color: string }[]): TypeColor {
+  const uses = (color: TypeColor) => types.filter((type) => type.color === color).length
+  return TYPE_COLORS.reduce((least, color) => (uses(color) < uses(least) ? color : least))
+}
+
 export const TYPE_COLOR_LABEL: Record<TypeColor, string> = {
   slate: "Grey",
   red: "Red",

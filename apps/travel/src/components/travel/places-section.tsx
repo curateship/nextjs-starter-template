@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { BookmarkIcon, CalendarPlusIcon, ChevronDownIcon, MapPinIcon, Trash2Icon, Undo2Icon } from "lucide-react"
+import { BookmarkIcon, CalendarPlusIcon, ChevronDownIcon, ExternalLinkIcon, MapPinIcon, Trash2Icon, Undo2Icon } from "lucide-react"
 
 import type { CrmFrame } from "@/components/crm/crm-frame"
 import { CrmListHeader, CrmRowMenu, type RowMenuItem } from "@/components/crm/crm-row"
@@ -10,11 +10,13 @@ import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow } from "@/components/shared/mass-select"
 import { PanelReopenButton } from "@/components/shared/three-panels"
-import { AddManyToTrip } from "@/components/travel/add-to-trip"
+import { mapsLink } from "@/components/travel/activity-place-fields"
+import { AddManyToTrip, AddToTripAt } from "@/components/travel/add-to-trip"
 import { NewPlace } from "@/components/travel/new-place"
 import { RatingValue } from "@/components/travel/stars"
 import { BinGoesLine } from "@/components/travel/local-day"
 import { NoMatchLine } from "@/components/travel/no-match-line"
+import { adderOf } from "@/components/travel/place-actions"
 import { PlaceRecord } from "@/components/travel/place-record"
 import { PlacesMap, PlaceViewSwitch } from "@/components/travel/places-map"
 import { SectionTabs } from "@/components/travel/section-tabs"
@@ -32,6 +34,7 @@ import {
   type PlaceRow,
 } from "@/lib/travel/trips-lists"
 import { ActivityTypeIcon, TypeChip } from "@/components/travel/type-icon"
+import { useOpenNext } from "@/components/travel/use-open-next"
 import { useRememberedFolds } from "@/components/travel/use-remembered-folds"
 import { useTravelOffline } from "@/components/travel/use-travel-offline"
 import { Button } from "@/components/ui/button"
@@ -40,7 +43,7 @@ import { ErrorRow } from "@/components/ui/error-row"
 import { LoadingRow } from "@/components/ui/loading-row"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell, TableGroupRow } from "@/components/ui/table"
-import { changeSavedPlaceList, loadSavedPlaces, type SavedPlace } from "@/lib/api/travel/saved-places"
+import { changeSavedPlaceList, editSavedPlace, loadSavedPlaces, type SavedPlace } from "@/lib/api/travel/saved-places"
 import { loadTripPlaces, type TripPlace } from "@/lib/api/travel/trips-dashboard"
 import type { TripListRow } from "@/lib/api/travel/trips"
 import { getActivityTypes, type ActivityType } from "@/lib/api/travel/types"
@@ -101,6 +104,8 @@ const NO_MATCH: Record<PlaceTab, string> = {
  *   folds by trip, by type or by country with its cities inside, and the
  *   order), List or Map, and New place on Saved. A fold left shut stays shut
  *   in this browser.
+ * - **Right-click** on a row has what its right panel has (Travel polish 7,
+ *   part 23), with Mass select first on Saved and the Bin.
  * - **Map** (Travel features 5, part 2): the same rows as pins, on every tab
  *   but the Bin, remembered in this browser.
  * - **Right:** the place picked (`PlaceRecord`).
@@ -135,6 +140,8 @@ export function PlacesSection({
   const [massSelect, setMassSelect] = React.useState(false)
   const selection = useSelection()
   const [rightClick, setRightClick] = React.useState<{ id: string; x: number; y: number } | null>(null)
+  // The row whose menu's Add to a trip was picked, and where its box opens.
+  const [adding, setAdding] = React.useState<{ id: string; x: number; y: number } | null>(null)
   const [purging, setPurging] = React.useState<SavedPlace[] | null>(null)
   const closingPurging = useLastValue(purging)
   const shownPurging = purging ?? closingPurging
@@ -150,6 +157,9 @@ export function PlacesSection({
   })
   const cards = useLoad(() => loadTripPlaces(), getTravelErrorMessage, { keys: [round], remember: "trips-trip-places" })
   const types = useLoad(getActivityTypes, getTravelErrorMessage, { remember: "trips-activity-types" })
+  // Until the types are read no place is said to be of a type: only one whose type was removed is Other (Travel
+  // polish 7, part 26).
+  const typesRead = types.data !== null
   const typeList: readonly ActivityType[] = types.data ?? []
   const typeName = (typeId: string | null) => (typeId ? (typeList.find((type) => type.id === typeId)?.name ?? "Other") : "No type")
 
@@ -213,7 +223,7 @@ export function PlacesSection({
   }, [all, matches, sort])
 
   const groups = React.useMemo((): Fold[] => {
-    if (!group) return [{ key: "all", label: null, rows }]
+    if (!group || (group === "type" && !typesRead)) return [{ key: "all", label: null, rows }]
     if (group === "country") {
       return countryGroupsOf(rows).map(({ country, cities }) => {
         const key = country === null ? "country" : `country:${country}`
@@ -249,12 +259,16 @@ export function PlacesSection({
     return [...byKey.values()].sort((one, other) => Number(one.key === BEFORE) - Number(other.key === BEFORE))
     // `typeName` reads `typeList`, which is in the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group, rows, typeList])
+  }, [group, rows, typeList, typesRead])
 
   /** The rows a fold shows: none while it is shut, and none of a city's that is shut inside it. */
   const showing = (fold: Fold): PlaceRow[] =>
     fold.label && folds.folded(fold.key) ? [] : (fold.cities?.flatMap(showing) ?? fold.rows)
   const ids = groups.flatMap(showing).map((row) => row.id)
+  const openNext = useOpenNext(
+    groups.flatMap((fold) => fold.rows).map((row) => row.id),
+    ids
+  )
   // The visit in the address may be an older one, or under another trip's fold.
   const openRow =
     (all ?? []).find((row) => row.id === search.open) ?? (all ?? []).find((row) => rowHolds(row, search.open)) ?? null
@@ -299,11 +313,13 @@ export function PlacesSection({
 
   /** Into the bin, back out, or gone for good, in one request; the ones refused are said. */
   async function change(places: SavedPlace[], how: "bin" | "restore" | "purge") {
+    let gone: string[] = []
     const ok = await run(async () => {
       const { done, skipped } = await changeSavedPlaceList(
         places.map((place) => place.id),
         how
       )
+      gone = done
       if (skipped.length) {
         showErrorToast(
           describeBulkResult({
@@ -319,7 +335,25 @@ export function PlacesSection({
     if (!ok) return
     selection.clear()
     setPurging(null)
+    await openNext(gone)
     reread()
+  }
+
+  /** A change made in the right panel. One that takes the place off this tab opens the next one first. */
+  async function keep(id: string, leaves: boolean, put: () => void) {
+    if (leaves) await openNext([id])
+    put()
+  }
+
+  /** The name written in the right panel's header. It throws once the error is said, which keeps the box open. */
+  async function rename(place: SavedPlace, title: string) {
+    try {
+      await editSavedPlace({ savedPlaceId: place.id, title })
+    } catch (error) {
+      showErrorToast(getTravelErrorMessage(error))
+      throw error
+    }
+    saved.setData((current) => current?.map((each) => (each.id === place.id ? { ...each, title } : each)) ?? current)
   }
 
   const actionsFor = (row: PlaceRow): RowMenuItem[] => {
@@ -331,6 +365,26 @@ export function PlacesSection({
       ]
     }
     return [{ label: "Delete", icon: <Trash2Icon className="size-4" />, destructive: true, onSelect: () => void change([row.saved], "bin") }]
+  }
+
+  /** A row's right-click menu: what its right panel's foot has. The Bin keeps to its own two. */
+  const menuFor = (row: PlaceRow): RowMenuItem[] => {
+    const { place } = placeFacts(row)
+    return [
+      ...(place && tab !== "bin"
+        ? [
+            {
+              label: "Google Maps",
+              icon: <ExternalLinkIcon className="size-4" />,
+              onSelect: () => void window.open(mapsLink(place), "_blank", "noreferrer"),
+            },
+          ]
+        : []),
+      ...(!readOnly && adderOf(row)
+        ? [{ label: "Add to a trip", icon: <CalendarPlusIcon className="size-4" />, onSelect: () => setAdding(rightClick) }]
+        : []),
+      ...(readOnly ? [] : actionsFor(row)),
+    ]
   }
 
   const showTab = (next: string) => {
@@ -398,14 +452,14 @@ export function PlacesSection({
         label={facts.title}
         tick={canMassSelect ? { shown: massSelect, ticked: selection.selected.has(row.id), onToggle: () => selection.toggle(row.id) } : null}
         onOpen={() => pick(row.id)}
-        onRightClick={canMassSelect ? (x, y) => setRightClick({ id: row.id, x, y }) : undefined}
+        onRightClick={canMassSelect || menuFor(row).length ? (x, y) => setRightClick({ id: row.id, x, y }) : undefined}
       >
         <MainCell name={facts.title} lead={<ActivityTypeIcon type={type} />} />
         <TableCell column="preview">
           <span className="block max-w-64 truncate text-muted-foreground">{secondLine(row)}</span>
         </TableCell>
         <TableCell column="preview" className="hidden md:hidden @xl:table-cell">
-          {type ? <TypeChip type={type} /> : <Chip muted>{typeName(facts.typeId)}</Chip>}
+          {type ? <TypeChip type={type} /> : typesRead ? <Chip muted>{typeName(facts.typeId)}</Chip> : null}
         </TableCell>
         {fromTrips ? (
           <TableCell column="mutedMeta" className="hidden md:hidden @2xl:table-cell">
@@ -415,6 +469,9 @@ export function PlacesSection({
       </CrmTableRow>
     )
   }
+
+  const addingRow = adding ? (all ?? []).find((row) => row.id === adding.id) : undefined
+  const addPlace = addingRow && !readOnly ? adderOf(addingRow) : null
 
   const middle = (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-card">
@@ -603,6 +660,8 @@ export function PlacesSection({
           ) : null
         }
       />
+      {/* The places' own failed read says so in the list, and one error is enough. */}
+      {types.error && all !== null ? <ErrorRow message={types.error} onRetry={types.retry} className="border-b p-3" /> : null}
       {showMap ? (
         <PlacesMap rows={rows} types={typeList} openId={openRow?.id} empty={emptyState} narrowed={Boolean(all?.length)} onPick={pick} />
       ) : (
@@ -655,12 +714,22 @@ export function PlacesSection({
         <CrmRowMenu
           key={`${rightClick.id}-${rightClick.x}-${rightClick.y}`}
           at={rightClick}
-          massSelect={{ on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) }}
+          massSelect={canMassSelect ? { on: massSelect, onToggle: () => toggleMassSelect(!massSelect ? rightClick.id : undefined) } : null}
           items={(() => {
             const row = (all ?? []).find((each) => each.id === rightClick.id)
-            return row ? actionsFor(row) : []
+            return row ? menuFor(row) : []
           })()}
           onClose={() => setRightClick(null)}
+        />
+      ) : null}
+      {adding && addPlace ? (
+        <AddToTripAt
+          // Never the menu's own key: they are side by side, and React then leaves the menu on screen.
+          key={`add-${adding.id}-${adding.x}-${adding.y}`}
+          at={adding}
+          trips={trips}
+          add={addPlace}
+          onClose={() => setAdding(null)}
         />
       ) : null}
     </div>
@@ -683,10 +752,15 @@ export function PlacesSection({
           busy={busy}
           actions={actionsFor(openRow)}
           onSavedChange={(next: SavedPlace) =>
-            saved.setData((current) => current?.map((place) => (place.id === next.id ? next : place)) ?? current)
+            void keep(next.id, tab === "been" && !next.been, () =>
+              saved.setData((current) => current?.map((place) => (place.id === next.id ? next : place)) ?? current)
+            )
           }
+          onRename={rename}
           onCardChange={(next: TripPlace) =>
-            cards.setData((current) => current?.map((card) => (card.id === next.id ? next : card)) ?? current)
+            void keep(next.id, tab === "again" && !next.goAgain, () =>
+              cards.setData((current) => current?.map((card) => (card.id === next.id ? next : card)) ?? current)
+            )
           }
         />
       ) : (
