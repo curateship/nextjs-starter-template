@@ -6,6 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({ loadEventForEdit: vi.fn(), saveEvent: vi.fn(), setEventSchedule: vi.fn() }))
 vi.mock("@/lib/api/events/events", () => ({ ...api, getEventErrorMessage: (error: Error) => error.message }))
+const festivalApi = vi.hoisted(() => ({ joinFestival: vi.fn(), leaveFestival: vi.fn() }))
+vi.mock("@/lib/api/events/festivals", () => ({ ...festivalApi, getFestivalErrorMessage: (error: Error) => error.message }))
+vi.mock("@tanstack/react-router", async (original) => ({ ...(await original<object>()), useNavigate: () => vi.fn() }))
 vi.mock("@/lib/toast/error-toast", () => ({ showErrorToast: vi.fn(), dismissErrorToast: vi.fn() }))
 vi.mock("@/components/posts/post-editor", () => ({ PostEditor: () => null }))
 vi.mock("@/components/shared/image-upload", () => ({ ImageUpload: () => null }))
@@ -78,6 +81,7 @@ function record(changes: object = {}, more: object = {}) {
     waitingList: [person("cat")],
     customSections: [],
     customValues: {},
+    festivals: { choices: [], festivalId: null, dates: {} },
     timeZone: "America/Toronto",
     ...more,
   }
@@ -90,7 +94,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2099-06-01T16:00:00Z") })
   vi.clearAllMocks()
   window.localStorage.clear()
-  api.saveEvent.mockResolvedValue({ event: { slug: "park-concert" }, keptDates: [], keptForSignUps: [] })
+  api.saveEvent.mockResolvedValue({ event: { slug: "park-concert" }, keptDates: [], keptForSignUps: [], keptForFestivals: [] })
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
@@ -288,4 +292,44 @@ it("takes the cursor to the start time when that is the box left empty", async (
   expect(dialog()!.textContent).toContain("Pick the day and the start time it goes ahead on.")
   expect(document.activeElement).toBe(box("event-schedule-time"))
   expect(api.setEventSchedule).not.toHaveBeenCalled()
+})
+
+/** The festival an event is part of, picked on the event itself (task events/38, Part 2). */
+const twoFestivals = [
+  { id: "f1", title: "Harbour Lights" },
+  { id: "f2", title: "Winter Fest" },
+]
+const festivalLine = () => buttons().find((each) => each.textContent?.startsWith("Festival"))!
+const pick = (name: string) =>
+  click([...document.querySelectorAll<HTMLElement>("[role^=menuitem]")].find((each) => each.textContent?.trim() === name)!)
+async function openFestivalLine() {
+  await act(async () => {
+    festivalLine().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }))
+    festivalLine().click()
+  })
+  await wait(20)
+}
+
+it("puts the event in a festival by its own door, never through the event's save", async () => {
+  festivalApi.joinFestival.mockResolvedValue({ kind: "added", ids: ["e1"] })
+  await open(record({}, { festivals: { choices: twoFestivals, festivalId: null, dates: {} } }))
+  await click(button("Event menu"))
+  expect(festivalLine().textContent).toContain("None")
+  await openFestivalLine()
+  await pick("Harbour Lights")
+  await wait()
+  expect(festivalApi.joinFestival).toHaveBeenCalledWith({ festivalId: "f1", eventIds: ["e1"], fromSelect: false })
+  expect(festivalLine().textContent).toContain("Harbour Lights")
+  expect(api.saveEvent).not.toHaveBeenCalled()
+})
+
+it("takes it out with None", async () => {
+  await open(record({}, { festivals: { choices: twoFestivals, festivalId: "f2", dates: {} } }))
+  await click(button("Event menu"))
+  expect(festivalLine().textContent).toContain("Winter Fest")
+  await openFestivalLine()
+  await pick("None")
+  await wait()
+  expect(festivalApi.leaveFestival).toHaveBeenCalledWith("e1")
+  expect(festivalLine().textContent).toContain("None")
 })

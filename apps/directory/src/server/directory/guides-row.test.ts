@@ -43,8 +43,15 @@ afterEach(async () => {
 })
 
 /** A published guide on a site, holding these listings. */
-async function guide(site: string, title: string, listingIds: string[] = []) {
+async function guide(site: string, title: string, places?: string[]) {
   const made = await createGuide(site, { title }, database)
+  let listingIds = places
+  if (!listingIds) {
+    // A guide is only published with a published listing in it.
+    const listing = await createListing(site, { title: `${title} place` }, database)
+    await updateListing(site, listing.id, { status: "published" }, database)
+    listingIds = [listing.id]
+  }
   return updateGuide(
     site,
     made.id,

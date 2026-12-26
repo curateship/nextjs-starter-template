@@ -3,6 +3,7 @@ import { GuideGrid } from "@/components/directory/public/guide-grid"
 import { ListingGrid } from "@/components/directory/public/listing-grid"
 import { ListingMap } from "@/components/directory/public/listing-map"
 import { EventCardGrid } from "@/components/events/public/event-card"
+import { FestivalGrid } from "@/components/events/public/festival-grid"
 import { PostGrid } from "@/components/posts/public/post-grid"
 import { DealGrid } from "@/components/promotions/public/deal-grid"
 import { RealEstateCards } from "@/components/real-estate/public/real-estate-cards"
@@ -17,6 +18,7 @@ import type {
   CategoriesRowData,
   DealsRowData,
   EventsRowData,
+  FestivalsRowData,
   GuidesRowData,
   ListingsRowData,
   PostsRowData,
@@ -151,4 +153,12 @@ export function GuidesRowContent({ data, settings }: AppFrontPageRowProps) {
       columns={columns}
     />
   )
+}
+
+export function FestivalsRowContent({ data, settings }: AppFrontPageRowProps) {
+  if (noData(data)) return null
+  const row = data as FestivalsRowData
+  const { columns } = cleanGuidesRowSettings(settings)
+
+  return <FestivalGrid festivals={row.festivals} columns={columns} />
 }

@@ -20,12 +20,12 @@ greyed out. The questions they ask are `useBulkChangeAsk` in
 
 ## What each screen offers
 
-| Screen | Set a category | Set a type | Publish and unpublish | Feature |
-| --- | --- | --- | --- | --- |
-| Listings | yes | yes | yes | no |
-| Events | yes | no | yes | yes |
-| Posts | yes | no | yes | no |
-| Promotions | no | no | yes | no |
+| Screen | Set a category | Set a type | Publish and unpublish | Feature | Add to a festival |
+| --- | --- | --- | --- | --- | --- |
+| Listings | yes | yes | yes | no | no |
+| Events | yes | no | yes | yes | yes |
+| Posts | yes | no | yes | no | no |
+| Promotions | no | no | yes | no | no |
 
 - **Only listings have a type** (`listing-types.md`). It joined on 21 Dec 2026,
   because every listing from before then starts with none.
@@ -40,12 +40,20 @@ greyed out. The questions they ask are `useBulkChangeAsk` in
   writes only that column. `src/server/events/events.ts` holds
   `setEventsFeatured`, and its test proves no entitlement row is written.
 
+- **Only events join a festival** (`festivals.md`). It joined on 26 Dec 2026.
+  It is a page of the "N selected" menu that lists the site's festivals.
+
 ## Every action asks first
 
 A wrong bulk change is as hard to undo as a wrong bulk delete, because nothing
 records what each row held before it. So every action goes through a
 confirmation that names the count and the exact change: "Publish 40 listings?",
 "Stop featuring 12 events?".
+
+**Add to a festival is the one exception.** It loses nothing and one click takes
+an event out again, so it asks only when it has something to say: an event would
+leave another festival, or a ticked event repeats and is left out. The repeating
+ones stay ticked.
 
 The question stays on screen with a spinner until the change has actually gone
 through, the way Delete beside it does, so a batch of forty does not look like

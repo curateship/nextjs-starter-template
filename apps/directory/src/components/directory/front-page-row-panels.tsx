@@ -648,3 +648,30 @@ export function GuidesRowPanel({
     </>
   )
 }
+
+/** The festivals on now and coming up: how many, and how many on a line. */
+export function FestivalsRowPanel({
+  settings,
+  disabled,
+  onChange,
+}: AppFrontPageRowEditorProps) {
+  const row = cleanGuidesRowSettings(settings)
+
+  return (
+    <>
+      <CountField
+        id="front-page-row-festivals-count"
+        value={row.count}
+        disabled={disabled}
+        hint={`At most this many festivals, the ones on now first, between ${DIRECTORY_FRONT_PAGE_COUNT_MIN} and ${DIRECTORY_FRONT_PAGE_COUNT_MAX}.`}
+        onChange={(count) => onChange({ ...row, count })}
+      />
+      <ColumnsField
+        id="front-page-row-festivals-columns"
+        value={row.columns}
+        disabled={disabled}
+        onChange={(columns) => onChange({ ...row, columns })}
+      />
+    </>
+  )
+}

@@ -20,6 +20,7 @@ import type {
 import type { DirectoryFrontPageLayout } from "@/lib/directory/front-page"
 import type { DealCardView } from "@/lib/promotions/deal-content"
 import type { PublicGuideCard } from "@/lib/directory/guides"
+import type { PublicFestivalCard } from "@/lib/events/festivals"
 import type { PublicRealEstateCard } from "@/lib/real-estate/real-estate-card"
 
 /**
@@ -73,4 +74,9 @@ export type GuidesRowData = {
 export type PropertiesRowData = {
   action: FrontPageRowAction
   properties: PublicRealEstateCard[]
+}
+
+export type FestivalsRowData = {
+  action: FrontPageRowAction
+  festivals: PublicFestivalCard[]
 }

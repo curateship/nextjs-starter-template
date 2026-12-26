@@ -16,6 +16,7 @@ import { JsonLd } from "@/components/directory/public/json-ld"
 import { ReportProblemButton } from "@/components/directory/public/report-problem-button"
 import { AddToCalendarMenu } from "@/components/events/public/calendar-menus"
 import { EventNeighbours } from "@/components/events/public/event-neighbours"
+import { PartOfFestivalLink } from "@/components/events/public/part-of-festival"
 import { EventPlaceMap } from "@/components/events/public/event-place-map"
 import { SignUpBox } from "@/components/events/public/sign-up-box"
 import { PostBody } from "@/components/posts/public/post-body"
@@ -93,6 +94,7 @@ function EventRoute() {
     signUps,
     otherDates,
     atPlace,
+    partOf,
   } = Route.useLoaderData()
   // A cancelled or postponed event offers no way to go: no tickets, no
   // calendar entry and no directions (task events/27).
@@ -160,6 +162,7 @@ function EventRoute() {
         <CardContent className="grid gap-4">
           <header className="grid gap-1">
             <h1 className="text-2xl font-semibold wrap-anywhere">{event.title}</h1>
+            <PartOfFestivalLink festival={partOf} />
             {event.categories.length ? (
               <p className="text-xs text-muted-foreground">
                 {event.categories.map((category, index) => (

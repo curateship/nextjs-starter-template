@@ -115,3 +115,39 @@ export function SubscribeMenu({ feedUrl }: { feedUrl: string }) {
     />
   )
 }
+
+/**
+ * "Add all to calendar" on a festival's page. While the page is open to
+ * everyone both choices subscribe, so a changed time reaches the calendar by
+ * itself. Google's own link holds one event, so a members-only festival, which
+ * a calendar app could never read, offers the file alone.
+ */
+export function FestivalCalendarMenu({
+  url,
+  canSubscribe,
+  events,
+}: {
+  /** The festival's calendar file. */
+  url: string
+  canSubscribe: boolean
+  /** How many it holds. */
+  events: number
+}) {
+  const all = events === 1 ? "The event" : `All ${events} events`
+  return (
+    <CalendarMenu
+      label="Add all to calendar"
+      heading={canSubscribe ? `${all}, and any change` : all}
+      choices={[
+        ...(canSubscribe
+          ? [{ label: "Google Calendar", href: googleSubscribeLink(url), newTab: true }]
+          : []),
+        {
+          label: "Apple Calendar or Outlook",
+          href: canSubscribe ? webcalLink(url) : url,
+          newTab: false,
+        },
+      ]}
+    />
+  )
+}

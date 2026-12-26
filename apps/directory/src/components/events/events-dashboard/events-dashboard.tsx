@@ -10,6 +10,7 @@ import { NewEventDropdown } from "@/components/events/events-dashboard/new-event
 import { FieldsSection } from "@/components/directory/listings-dashboard/sections/fields-section"
 import { EventsSection as EventsRow } from "@/components/events/events-dashboard/sections/events-section"
 import { FeaturedSection } from "@/components/events/events-dashboard/sections/featured-section"
+import { FestivalsSection } from "@/components/events/events-dashboard/sections/festivals-section"
 import { SignUpsSection } from "@/components/events/events-dashboard/sections/signups-section"
 import { RightCoverProvider } from "@/components/shared/notes/page-cover"
 import { useTabbedMenuState } from "@/components/shared/notes/tabbed-menu"
@@ -67,8 +68,8 @@ const WIDGETS: WidgetStore = {
  * laid out piece for piece as the Listings dashboard is.
  *
  * - **Left:** the site's page of blocks. Its fixed Dashboards block picks the
- *   row (Overview, Events, Sign-ups, Featured events, Custom fields) and
- *   counts each one.
+ *   row (Overview, Events, Festivals, Sign-ups, Featured events, Custom
+ *   fields) and counts each one.
  *   Coming up lists the next five events, and Categories narrows Events to
  *   one. Its ⋮ holds General (cover, Lock the notes) and Widgets. The + adds
  *   an event.
@@ -104,7 +105,10 @@ export function EventsDashboard({ loaded, search }: { loaded: EventsLoaded; sear
       .catch(() => undefined)
   }, [setPageRead])
   const onChanged = React.useCallback(async () => {
-    await router.invalidate()
+    // `sync` waits for the list. Without it the router reads the list behind the
+    // scenes and answers at once, so a deleted record could be opened again as
+    // the old list's first row. Real estate's dashboard does the same.
+    await router.invalidate({ sync: true })
   }, [router])
   const firstLoad = React.useRef(loaded)
   React.useEffect(() => {
@@ -139,6 +143,7 @@ export function EventsDashboard({ loaded, search }: { loaded: EventsLoaded; sear
     counts: {
       overview: widgets.layout ? widgetsShown(widgets.layout) : null,
       events: counts?.events ?? null,
+      festivals: counts?.festivals ?? null,
       signups: counts?.signups ?? null,
       featured: counts?.featured ?? null,
       fields: counts?.fields ?? null,
@@ -166,6 +171,8 @@ export function EventsDashboard({ loaded, search }: { loaded: EventsLoaded; sear
     middle = null
   } else if (loaded.section === "events") {
     middle = <EventsRow key="events" {...props} data={loaded} />
+  } else if (loaded.section === "festivals") {
+    middle = <FestivalsSection key="festivals" {...props} data={loaded} />
   } else if (loaded.section === "signups") {
     middle = <SignUpsSection key="signups" {...props} data={loaded} />
   } else if (loaded.section === "featured") {

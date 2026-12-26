@@ -14,6 +14,7 @@ import {
   LISTING_CONTENT_TYPE,
 } from "@/server/directory/schema"
 import { newestEventsForFeed } from "@/server/events/public"
+import { newestFestivalsForFeed } from "@/server/events/public-festivals"
 import { newestJobsForFeed } from "@/server/jobs/public"
 import { newestRealEstateForFeed } from "@/server/real-estate/public-lists"
 import { newestPostsForFeed } from "@/server/posts/public"
@@ -26,10 +27,11 @@ export const DIRECTORY_FEED_CACHE_CONTROL =
   "public, max-age=120, stale-while-revalidate=120"
 
 /**
- * A new listing, post, event, guide, open job or active property. `path` is
- * where it lives on the site. An event is placed by the day it was published,
- * not the day it happens, a job by the day it opened and a property by the day
- * it went up, so the feed stays "what is new on the site".
+ * A new listing, post, event, festival, guide, open job or active property.
+ * `path` is where it lives on the site. An event or a festival is placed by the
+ * day it was first published, not the day it happens, a job by the day it
+ * opened and a property by the day it went up, so the feed stays "what is new
+ * on the site".
  */
 export type DirectoryFeedEntry = {
   title: string
@@ -55,7 +57,7 @@ async function readDirectoryFeedUncached(
   siteId: string,
   database: CustomShellDb
 ): Promise<DirectoryFeedEntry[]> {
-  const [listings, posts, events, guides, jobs, properties] = await Promise.all([
+  const [listings, posts, events, festivals, guides, jobs, properties] = await Promise.all([
     database
       .select({
         id: directoryListings.id,
@@ -76,6 +78,7 @@ async function readDirectoryFeedUncached(
       .limit(DIRECTORY_FEED_LIMIT),
     newestPostsForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
     newestEventsForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
+    newestFestivalsForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
     newestGuidesForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
     newestJobsForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
     newestRealEstateForFeed(siteId, DIRECTORY_FEED_LIMIT, database),
@@ -92,7 +95,7 @@ async function readDirectoryFeedUncached(
     }
   }
 
-  // Twenty of each were read, so the newest twenty of the five together are
+  // Twenty of each were read, so the newest twenty of them together are
   // all here, whichever kind they turn out to be.
   return [
     ...listings.map((listing) => ({
@@ -119,6 +122,13 @@ async function readDirectoryFeedUncached(
       category: event.category,
       description:
         event.summary.trim() || firstSentence(postBodyText(event.body)),
+    })),
+    ...festivals.map((festival) => ({
+      title: festival.title,
+      path: `/festivals/${festival.slug}`,
+      publishedAt: festival.publishedAt,
+      category: "Festival",
+      description: [festival.dates, festival.summary.trim()].filter(Boolean).join(". "),
     })),
     ...guides.map((guide) => ({
       title: guide.title,
@@ -179,8 +189,8 @@ async function listingCategoryRows(
 }
 
 /**
- * The newest published listings, posts, events, guides and open jobs on one site,
- * held by the public-page cache.
+ * The newest published listings, posts, events, festivals, guides, open jobs
+ * and properties on one site, held by the public-page cache.
  */
 export function readDirectoryFeed(
   siteId: string,
@@ -239,7 +249,7 @@ export function renderDirectoryFeedXml(input: {
       .join("")
   })
 
-  const title = `${input.siteName}: New listings, posts, events, guides, jobs and properties`
+  const title = `${input.siteName}: New listings, posts, events, festivals, guides, jobs and properties`
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
@@ -247,7 +257,7 @@ export function renderDirectoryFeedXml(input: {
     `<title>${escapeXml(title)}</title>`,
     `<link>${escapeXml(homeUrl)}</link>`,
     `<atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />`,
-    `<description>${escapeXml(`Newest listings, posts, events, guides, jobs and properties from ${input.siteName}.`)}</description>`,
+    `<description>${escapeXml(`Newest listings, posts, events, festivals, guides, jobs and properties from ${input.siteName}.`)}</description>`,
     ...(input.entries[0]
       ? [
           `<lastBuildDate>${input.entries[0].publishedAt.toUTCString()}</lastBuildDate>`,

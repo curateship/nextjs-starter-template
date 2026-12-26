@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router"
 
+import { PartOfFestivalLink } from "@/components/events/public/part-of-festival"
 import { Card, CardContent } from "@/components/ui/card"
 import type { ListingEvents } from "@/lib/api/directory/public"
 import { eventRowText, formatEventShortDay } from "@/lib/events/event-time"
@@ -64,6 +65,7 @@ export function ListingEventsBox({
                 <p className="text-sm text-muted-foreground">
                   {eventRowText(event)}
                 </p>
+                <PartOfFestivalLink festival={event.partOf} />
               </div>
             </li>
           )

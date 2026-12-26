@@ -21,6 +21,7 @@ import { Route as DirectoryRouteImport } from './routes/directory'
 import { Route as EventsRouteImport } from './routes/events'
 import { Route as EventsDoticsRouteImport } from './routes/events[.]ics'
 import { Route as FeedDotxmlRouteImport } from './routes/feed[.]xml'
+import { Route as FestivalsRouteImport } from './routes/festivals'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as GuidesRouteImport } from './routes/guides'
 import { Route as JobsRouteImport } from './routes/jobs'
@@ -63,6 +64,7 @@ import { Route as DirectorySitemapsChunkRouteImport } from './routes/directory-s
 import { Route as DirectorySlugRouteImport } from './routes/directory_.$slug'
 import { Route as EventSitemapsChunkRouteImport } from './routes/event-sitemaps.$chunk'
 import { Route as EventsSlugRouteImport } from './routes/events_.$slug'
+import { Route as FestivalsSlugRouteImport } from './routes/festivals_.$slug'
 import { Route as GuidesSlugRouteImport } from './routes/guides_.$slug'
 import { Route as JobSitemapsChunkRouteImport } from './routes/job-sitemaps.$chunk'
 import { Route as JobsSlugRouteImport } from './routes/jobs_.$slug'
@@ -130,6 +132,8 @@ import { Route as DirectoryShareImageSlugRouteImport } from './routes/directory_
 import { Route as EmbedListingListingIdRouteImport } from './routes/embed/listing/$listingId'
 import { Route as EventsSlugCalendarDoticsRouteImport } from './routes/events_.$slug.calendar[.]ics'
 import { Route as EventsShareImageSlugRouteImport } from './routes/events_.share-image.$slug'
+import { Route as FestivalsSlugCalendarDoticsRouteImport } from './routes/festivals_.$slug.calendar[.]ics'
+import { Route as FestivalsShareImageSlugRouteImport } from './routes/festivals_.share-image.$slug'
 import { Route as GuidesShareImageSlugRouteImport } from './routes/guides_.share-image.$slug'
 import { Route as RealEstateSlugOpenHouseDoticsRouteImport } from './routes/real-estate_.$slug.open-house[.]ics'
 import { Route as RealEstateNeighbourhoodSlugRouteImport } from './routes/real-estate_.neighbourhood.$slug'
@@ -205,6 +209,11 @@ const EventsDoticsRoute = EventsDoticsRouteImport.update({
 const FeedDotxmlRoute = FeedDotxmlRouteImport.update({
   id: '/feed.xml',
   path: '/feed.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FestivalsRoute = FestivalsRouteImport.update({
+  id: '/festivals',
+  path: '/festivals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -419,6 +428,11 @@ const EventSitemapsChunkRoute = EventSitemapsChunkRouteImport.update({
 const EventsSlugRoute = EventsSlugRouteImport.update({
   id: '/events_/$slug',
   path: '/events/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FestivalsSlugRoute = FestivalsSlugRouteImport.update({
+  id: '/festivals_/$slug',
+  path: '/festivals/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuidesSlugRoute = GuidesSlugRouteImport.update({
@@ -790,6 +804,17 @@ const EventsShareImageSlugRoute = EventsShareImageSlugRouteImport.update({
   path: '/events/share-image/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FestivalsSlugCalendarDoticsRoute =
+  FestivalsSlugCalendarDoticsRouteImport.update({
+    id: '/calendar.ics',
+    path: '/calendar.ics',
+    getParentRoute: () => FestivalsSlugRoute,
+  } as any)
+const FestivalsShareImageSlugRoute = FestivalsShareImageSlugRouteImport.update({
+  id: '/festivals_/share-image/$slug',
+  path: '/festivals/share-image/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GuidesShareImageSlugRoute = GuidesShareImageSlugRouteImport.update({
   id: '/guides_/share-image/$slug',
   path: '/guides/share-image/$slug',
@@ -900,6 +925,7 @@ export interface FileRoutesByFullPath {
   '/events': typeof EventsRoute
   '/events.ics': typeof EventsDoticsRoute
   '/feed.xml': typeof FeedDotxmlRoute
+  '/festivals': typeof FestivalsRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/guides': typeof GuidesRoute
   '/jobs': typeof JobsRoute
@@ -942,6 +968,7 @@ export interface FileRoutesByFullPath {
   '/directory/$slug': typeof DirectorySlugRoute
   '/event-sitemaps/$chunk': typeof EventSitemapsChunkRoute
   '/events/$slug': typeof EventsSlugRouteWithChildren
+  '/festivals/$slug': typeof FestivalsSlugRouteWithChildren
   '/guides/$slug': typeof GuidesSlugRoute
   '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
   '/jobs/$slug': typeof JobsSlugRoute
@@ -1008,6 +1035,8 @@ export interface FileRoutesByFullPath {
   '/embed/listing/$listingId': typeof EmbedListingListingIdRoute
   '/events/$slug/calendar.ics': typeof EventsSlugCalendarDoticsRoute
   '/events/share-image/$slug': typeof EventsShareImageSlugRoute
+  '/festivals/$slug/calendar.ics': typeof FestivalsSlugCalendarDoticsRoute
+  '/festivals/share-image/$slug': typeof FestivalsShareImageSlugRoute
   '/guides/share-image/$slug': typeof GuidesShareImageSlugRoute
   '/real-estate/$slug/open-house.ics': typeof RealEstateSlugOpenHouseDoticsRoute
   '/real-estate/neighbourhood/$slug': typeof RealEstateNeighbourhoodSlugRoute
@@ -1039,6 +1068,7 @@ export interface FileRoutesByTo {
   '/events': typeof EventsRoute
   '/events.ics': typeof EventsDoticsRoute
   '/feed.xml': typeof FeedDotxmlRoute
+  '/festivals': typeof FestivalsRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/guides': typeof GuidesRoute
   '/jobs': typeof JobsRoute
@@ -1080,6 +1110,7 @@ export interface FileRoutesByTo {
   '/directory/$slug': typeof DirectorySlugRoute
   '/event-sitemaps/$chunk': typeof EventSitemapsChunkRoute
   '/events/$slug': typeof EventsSlugRouteWithChildren
+  '/festivals/$slug': typeof FestivalsSlugRouteWithChildren
   '/guides/$slug': typeof GuidesSlugRoute
   '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
   '/jobs/$slug': typeof JobsSlugRoute
@@ -1146,6 +1177,8 @@ export interface FileRoutesByTo {
   '/embed/listing/$listingId': typeof EmbedListingListingIdRoute
   '/events/$slug/calendar.ics': typeof EventsSlugCalendarDoticsRoute
   '/events/share-image/$slug': typeof EventsShareImageSlugRoute
+  '/festivals/$slug/calendar.ics': typeof FestivalsSlugCalendarDoticsRoute
+  '/festivals/share-image/$slug': typeof FestivalsShareImageSlugRoute
   '/guides/share-image/$slug': typeof GuidesShareImageSlugRoute
   '/real-estate/$slug/open-house.ics': typeof RealEstateSlugOpenHouseDoticsRoute
   '/real-estate/neighbourhood/$slug': typeof RealEstateNeighbourhoodSlugRoute
@@ -1179,6 +1212,7 @@ export interface FileRoutesById {
   '/events': typeof EventsRoute
   '/events.ics': typeof EventsDoticsRoute
   '/feed.xml': typeof FeedDotxmlRoute
+  '/festivals': typeof FestivalsRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/guides': typeof GuidesRoute
   '/jobs': typeof JobsRoute
@@ -1221,6 +1255,7 @@ export interface FileRoutesById {
   '/directory_/$slug': typeof DirectorySlugRoute
   '/event-sitemaps/$chunk': typeof EventSitemapsChunkRoute
   '/events_/$slug': typeof EventsSlugRouteWithChildren
+  '/festivals_/$slug': typeof FestivalsSlugRouteWithChildren
   '/guides_/$slug': typeof GuidesSlugRoute
   '/job-sitemaps/$chunk': typeof JobSitemapsChunkRoute
   '/jobs_/$slug': typeof JobsSlugRoute
@@ -1287,6 +1322,8 @@ export interface FileRoutesById {
   '/embed/listing/$listingId': typeof EmbedListingListingIdRoute
   '/events_/$slug/calendar.ics': typeof EventsSlugCalendarDoticsRoute
   '/events_/share-image/$slug': typeof EventsShareImageSlugRoute
+  '/festivals_/$slug/calendar.ics': typeof FestivalsSlugCalendarDoticsRoute
+  '/festivals_/share-image/$slug': typeof FestivalsShareImageSlugRoute
   '/guides_/share-image/$slug': typeof GuidesShareImageSlugRoute
   '/real-estate_/$slug/open-house.ics': typeof RealEstateSlugOpenHouseDoticsRoute
   '/real-estate_/neighbourhood/$slug': typeof RealEstateNeighbourhoodSlugRoute
@@ -1320,6 +1357,7 @@ export interface FileRouteTypes {
     | '/events'
     | '/events.ics'
     | '/feed.xml'
+    | '/festivals'
     | '/forgot-password'
     | '/guides'
     | '/jobs'
@@ -1362,6 +1400,7 @@ export interface FileRouteTypes {
     | '/directory/$slug'
     | '/event-sitemaps/$chunk'
     | '/events/$slug'
+    | '/festivals/$slug'
     | '/guides/$slug'
     | '/job-sitemaps/$chunk'
     | '/jobs/$slug'
@@ -1428,6 +1467,8 @@ export interface FileRouteTypes {
     | '/embed/listing/$listingId'
     | '/events/$slug/calendar.ics'
     | '/events/share-image/$slug'
+    | '/festivals/$slug/calendar.ics'
+    | '/festivals/share-image/$slug'
     | '/guides/share-image/$slug'
     | '/real-estate/$slug/open-house.ics'
     | '/real-estate/neighbourhood/$slug'
@@ -1459,6 +1500,7 @@ export interface FileRouteTypes {
     | '/events'
     | '/events.ics'
     | '/feed.xml'
+    | '/festivals'
     | '/forgot-password'
     | '/guides'
     | '/jobs'
@@ -1500,6 +1542,7 @@ export interface FileRouteTypes {
     | '/directory/$slug'
     | '/event-sitemaps/$chunk'
     | '/events/$slug'
+    | '/festivals/$slug'
     | '/guides/$slug'
     | '/job-sitemaps/$chunk'
     | '/jobs/$slug'
@@ -1566,6 +1609,8 @@ export interface FileRouteTypes {
     | '/embed/listing/$listingId'
     | '/events/$slug/calendar.ics'
     | '/events/share-image/$slug'
+    | '/festivals/$slug/calendar.ics'
+    | '/festivals/share-image/$slug'
     | '/guides/share-image/$slug'
     | '/real-estate/$slug/open-house.ics'
     | '/real-estate/neighbourhood/$slug'
@@ -1598,6 +1643,7 @@ export interface FileRouteTypes {
     | '/events'
     | '/events.ics'
     | '/feed.xml'
+    | '/festivals'
     | '/forgot-password'
     | '/guides'
     | '/jobs'
@@ -1640,6 +1686,7 @@ export interface FileRouteTypes {
     | '/directory_/$slug'
     | '/event-sitemaps/$chunk'
     | '/events_/$slug'
+    | '/festivals_/$slug'
     | '/guides_/$slug'
     | '/job-sitemaps/$chunk'
     | '/jobs_/$slug'
@@ -1706,6 +1753,8 @@ export interface FileRouteTypes {
     | '/embed/listing/$listingId'
     | '/events_/$slug/calendar.ics'
     | '/events_/share-image/$slug'
+    | '/festivals_/$slug/calendar.ics'
+    | '/festivals_/share-image/$slug'
     | '/guides_/share-image/$slug'
     | '/real-estate_/$slug/open-house.ics'
     | '/real-estate_/neighbourhood/$slug'
@@ -1739,6 +1788,7 @@ export interface RootRouteChildren {
   EventsRoute: typeof EventsRoute
   EventsDoticsRoute: typeof EventsDoticsRoute
   FeedDotxmlRoute: typeof FeedDotxmlRoute
+  FestivalsRoute: typeof FestivalsRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   GuidesRoute: typeof GuidesRoute
   JobsRoute: typeof JobsRoute
@@ -1772,6 +1822,7 @@ export interface RootRouteChildren {
   DirectorySlugRoute: typeof DirectorySlugRoute
   EventSitemapsChunkRoute: typeof EventSitemapsChunkRoute
   EventsSlugRoute: typeof EventsSlugRouteWithChildren
+  FestivalsSlugRoute: typeof FestivalsSlugRouteWithChildren
   GuidesSlugRoute: typeof GuidesSlugRoute
   JobSitemapsChunkRoute: typeof JobSitemapsChunkRoute
   JobsSlugRoute: typeof JobsSlugRoute
@@ -1796,6 +1847,7 @@ export interface RootRouteChildren {
   DirectoryShareImageSlugRoute: typeof DirectoryShareImageSlugRoute
   EmbedListingListingIdRoute: typeof EmbedListingListingIdRoute
   EventsShareImageSlugRoute: typeof EventsShareImageSlugRoute
+  FestivalsShareImageSlugRoute: typeof FestivalsShareImageSlugRoute
   GuidesShareImageSlugRoute: typeof GuidesShareImageSlugRoute
   RealEstateNeighbourhoodSlugRoute: typeof RealEstateNeighbourhoodSlugRoute
   RealEstateShareImageSlugRoute: typeof RealEstateShareImageSlugRoute
@@ -1893,6 +1945,13 @@ declare module '@tanstack/react-router' {
       path: '/feed.xml'
       fullPath: '/feed.xml'
       preLoaderRoute: typeof FeedDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/festivals': {
+      id: '/festivals'
+      path: '/festivals'
+      fullPath: '/festivals'
+      preLoaderRoute: typeof FestivalsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -2187,6 +2246,13 @@ declare module '@tanstack/react-router' {
       path: '/events/$slug'
       fullPath: '/events/$slug'
       preLoaderRoute: typeof EventsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/festivals_/$slug': {
+      id: '/festivals_/$slug'
+      path: '/festivals/$slug'
+      fullPath: '/festivals/$slug'
+      preLoaderRoute: typeof FestivalsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/guides_/$slug': {
@@ -2658,6 +2724,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsShareImageSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/festivals_/$slug/calendar.ics': {
+      id: '/festivals_/$slug/calendar.ics'
+      path: '/calendar.ics'
+      fullPath: '/festivals/$slug/calendar.ics'
+      preLoaderRoute: typeof FestivalsSlugCalendarDoticsRouteImport
+      parentRoute: typeof FestivalsSlugRoute
+    }
+    '/festivals_/share-image/$slug': {
+      id: '/festivals_/share-image/$slug'
+      path: '/festivals/share-image/$slug'
+      fullPath: '/festivals/share-image/$slug'
+      preLoaderRoute: typeof FestivalsShareImageSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/guides_/share-image/$slug': {
       id: '/guides_/share-image/$slug'
       path: '/guides/share-image/$slug'
@@ -2962,6 +3042,18 @@ const EventsSlugRouteWithChildren = EventsSlugRoute._addFileChildren(
   EventsSlugRouteChildren,
 )
 
+interface FestivalsSlugRouteChildren {
+  FestivalsSlugCalendarDoticsRoute: typeof FestivalsSlugCalendarDoticsRoute
+}
+
+const FestivalsSlugRouteChildren: FestivalsSlugRouteChildren = {
+  FestivalsSlugCalendarDoticsRoute: FestivalsSlugCalendarDoticsRoute,
+}
+
+const FestivalsSlugRouteWithChildren = FestivalsSlugRoute._addFileChildren(
+  FestivalsSlugRouteChildren,
+)
+
 interface RealEstateSlugRouteChildren {
   RealEstateSlugOpenHouseDoticsRoute: typeof RealEstateSlugOpenHouseDoticsRoute
 }
@@ -2987,6 +3079,7 @@ const rootRouteChildren: RootRouteChildren = {
   EventsRoute: EventsRoute,
   EventsDoticsRoute: EventsDoticsRoute,
   FeedDotxmlRoute: FeedDotxmlRoute,
+  FestivalsRoute: FestivalsRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   GuidesRoute: GuidesRoute,
   JobsRoute: JobsRoute,
@@ -3020,6 +3113,7 @@ const rootRouteChildren: RootRouteChildren = {
   DirectorySlugRoute: DirectorySlugRoute,
   EventSitemapsChunkRoute: EventSitemapsChunkRoute,
   EventsSlugRoute: EventsSlugRouteWithChildren,
+  FestivalsSlugRoute: FestivalsSlugRouteWithChildren,
   GuidesSlugRoute: GuidesSlugRoute,
   JobSitemapsChunkRoute: JobSitemapsChunkRoute,
   JobsSlugRoute: JobsSlugRoute,
@@ -3044,6 +3138,7 @@ const rootRouteChildren: RootRouteChildren = {
   DirectoryShareImageSlugRoute: DirectoryShareImageSlugRoute,
   EmbedListingListingIdRoute: EmbedListingListingIdRoute,
   EventsShareImageSlugRoute: EventsShareImageSlugRoute,
+  FestivalsShareImageSlugRoute: FestivalsShareImageSlugRoute,
   GuidesShareImageSlugRoute: GuidesShareImageSlugRoute,
   RealEstateNeighbourhoodSlugRoute: RealEstateNeighbourhoodSlugRoute,
   RealEstateShareImageSlugRoute: RealEstateShareImageSlugRoute,

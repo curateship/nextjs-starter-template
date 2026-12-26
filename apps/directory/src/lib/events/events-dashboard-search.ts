@@ -1,5 +1,6 @@
 import { DASHBOARD_ROWS_PER_PAGE_OPTIONS } from "@/lib/custom-shell"
 import { EVENT_SORT_COLUMNS, readEventViewRange, type EventSortColumn, type EventViewRange } from "@/lib/events/event-sort"
+import { FESTIVAL_SORT_COLUMNS, FESTIVAL_STATUSES, type FestivalSortColumn, type FestivalStatus } from "@/lib/events/festivals"
 import { readOpenSearch } from "@/lib/hooks/use-open-from-link"
 import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/list-search"
 
@@ -12,23 +13,42 @@ import { readDirection, readOneOf, readPage, readSearchText } from "@/lib/nav/li
  *
  * The rows (Tyler, 19 Nov 2026: "Overview widgets, Sign-ups, Featured
  * events", besides Events itself). Custom fields came last, the same day, for
- * the site's own event fields (task events/07: "Own row on Events"). Event
- * submissions stays a page of its own.
+ * the site's own event fields (task events/07: "Own row on Events"), and
+ * Festivals sits after Events since task events/38. Event submissions stays a
+ * page of its own.
  */
 
-export const EVENTS_SECTIONS = ["overview", "events", "signups", "featured", "fields"] as const
+export const EVENTS_SECTIONS = ["overview", "events", "festivals", "signups", "featured", "fields"] as const
 export type EventsSection = (typeof EVENTS_SECTIONS)[number]
 
 /** A row the Dashboards block can hide or move: every one but Overview. */
 export type EventsListSection = Exclude<EventsSection, "overview">
-export const EVENTS_LIST_SECTIONS: readonly EventsListSection[] = ["events", "signups", "featured", "fields"]
+export const EVENTS_LIST_SECTIONS: readonly EventsListSection[] = ["events", "festivals", "signups", "featured", "fields"]
 
 export const EVENTS_SECTION_LABELS: Record<EventsSection, string> = {
   overview: "Overview",
   events: "Events",
+  festivals: "Festivals",
   signups: "Sign-ups",
   featured: "Featured events",
   fields: "Custom fields",
+}
+
+/**
+ * A site's own order of the rows, with any row it does not name put after the
+ * row that comes before it here. An order dragged before Festivals existed
+ * would otherwise put it last, under Custom fields. A site that never dragged
+ * them has no order, and keeps none.
+ */
+export function withEveryRow(saved: readonly EventsListSection[]): EventsListSection[] {
+  const order = [...saved]
+  if (!order.length) return order
+  EVENTS_LIST_SECTIONS.forEach((section, index) => {
+    if (order.includes(section)) return
+    const before = EVENTS_LIST_SECTIONS[index - 1]
+    order.splice(before ? order.indexOf(before) + 1 : 0, 0, section)
+  })
+  return order
 }
 
 /** The Events row's header tabs, Upcoming first, the one it opens on. */
@@ -58,10 +78,13 @@ export type EventsSearch = {
   tab?: Exclude<EventTab, "upcoming">
   /** Events: one category, picked in the Categories block. */
   category?: string
-  sort?: EventSortColumn
+  /** The column of the row showing: Festivals has its own. */
+  sort?: EventSortColumn | FestivalSortColumn
   direction?: "asc" | "desc"
   /** Events: the range the Views column counts. */
   days?: EventViewRange
+  /** Festivals: published or draft ones alone. */
+  status?: FestivalStatus
   /** Sign-ups: coming (the default), waiting or everyone. */
   who?: Exclude<SignUpFilter, "coming">
   /** Featured events: running (the default) or every spot. */
@@ -84,8 +107,10 @@ export function readEventsDashboardSearch(search: Record<string, unknown>): Even
   const tab = readOneOf(search.tab, EVENT_TABS)
   if (tab && tab !== "upcoming") out.tab = tab
   if (typeof search.category === "string" && ID.test(search.category)) out.category = search.category
-  const sort = readOneOf(search.sort, EVENT_SORT_COLUMNS)
+  const sort = readOneOf(search.sort, section === "festivals" ? FESTIVAL_SORT_COLUMNS : EVENT_SORT_COLUMNS)
   if (sort) out.sort = sort
+  const status = section === "festivals" ? readOneOf(search.status, FESTIVAL_STATUSES) : undefined
+  if (status) out.status = status
   const direction = readDirection(search.direction)
   if (direction) out.direction = direction
   const days = readEventViewRange(search.days)

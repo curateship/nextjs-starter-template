@@ -1,0 +1,134 @@
+import { createServerFn } from "@tanstack/react-start"
+import { z } from "zod"
+
+import { eventHasEnded, timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
+import type { PublicFestivalCard } from "@/lib/events/festivals"
+import { findCurrentUser } from "@/server/auth/security"
+import { readPageVisibility } from "@/server/content/pages"
+import {
+  publicListingCardsByIds,
+  visitorSite,
+  type PublicListingCard,
+  type PublicSite,
+} from "@/server/directory/public"
+import { siteTimeZone } from "@/server/directory/settings"
+import { festivalsAccessFor } from "@/server/events/open-festivals"
+import type { FestivalScheduleEvent } from "@/server/events/public"
+import {
+  readPublicFestival,
+  readPublicFestivals,
+  type PublicFestival,
+} from "@/server/events/public-festivals"
+import { dealsClockFor, withDealTags } from "@/server/promotions/deal-tags"
+
+/**
+ * The public festival pages' two doors (task events/38). Neither carries a
+ * guard, because a public page that needs a session is not a public page; both
+ * are written down in `src/app/open-endpoints.ts` with the reason.
+ *
+ * Each checks the Festivals page's switch and the Events page's before reading
+ * anything, because anyone can call these directly. "Now" is the site's own
+ * clock, worked out on every request, after the cache.
+ */
+
+const someoneIsSignedIn = async () => Boolean(await findCurrentUser().catch(() => null))
+
+async function siteWithOpenFestivals() {
+  const site = await visitorSite()
+  if (!site) return null
+  const access = await festivalsAccessFor(site.id, someoneIsSignedIn)
+  return access ? { site, access } : null
+}
+
+const readFestivalsFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ site: PublicSite; festivals: PublicFestivalCard[] } | null> => {
+    const open = await siteWithOpenFestivals()
+    if (!open) return null
+    const now = wallClockAt(await siteTimeZone(open.site.id), new Date())
+    return readPublicFestivals(open.site, now)
+  }
+)
+
+/** Every published festival on the visited site, for the Festivals page. */
+export function loadPublicFestivals() {
+  return readFestivalsFn()
+}
+
+/** One event on the schedule, marked when it is already over. */
+export type FestivalEventRow = Omit<FestivalScheduleEvent, "listingId"> & { ended: boolean }
+
+export type PublicFestivalView = {
+  site: PublicSite
+  festival: PublicFestival
+  /** The whole schedule, soonest first, over or not. */
+  events: FestivalEventRow[]
+  /** "Eastern Time": the zone every time on the page is in. */
+  zone: string
+  /** "2026-07-04", the site's today. */
+  today: string
+  /** Its last event is over. */
+  ended: boolean
+  /** "Places taking part", A to Z. Empty while the Directory page is closed to this visitor. */
+  places: PublicListingCard[]
+  /**
+   * The calendar file, and whether a calendar app can subscribe to it. It can
+   * only while the page is open to everyone, because an app never signs in.
+   */
+  calendar: { url: string; canSubscribe: boolean }
+  shareImageVersion: string
+}
+
+const readFestivalFn = createServerFn({ method: "GET" })
+  .inputValidator(z.object({ slug: z.string().min(1).max(160) }))
+  .handler(async ({ data }): Promise<PublicFestivalView | null> => {
+    const open = await siteWithOpenFestivals()
+    if (!open) return null
+    const { site } = open
+    const at = new Date()
+    const today = wallClockAt(await siteTimeZone(site.id), at).slice(0, 10)
+    const page = await readPublicFestival(site, data.slug, today)
+    if (!page) return null
+
+    const { events, timeZone, ...rest } = page
+    const rows = events.map(({ listingId: _listingId, ...event }) => ({
+      ...event,
+      ended: eventHasEnded(event, timeZone, at),
+    }))
+    return {
+      ...rest,
+      events: rows,
+      zone: timeZoneLabel(timeZone),
+      today,
+      ended: rows.length > 0 && rows.every((event) => event.ended),
+      places: await placesTakingPart(site.id, events),
+      calendar: {
+        url: `${site.url}/festivals/${page.festival.slug}/calendar.ics`,
+        canSubscribe: open.access === "everyone",
+      },
+    }
+  })
+
+/**
+ * One card for each published listing that holds an event, with its Deal tag.
+ * Read after the page's cache, because who may open the Directory and Deals
+ * pages differs from one visitor to the next.
+ */
+async function placesTakingPart(
+  siteId: string,
+  events: { listingId: string | null }[]
+): Promise<PublicListingCard[]> {
+  const ids = events.flatMap((event) => event.listingId ?? [])
+  if (ids.length === 0) return []
+  const visibility = await readPageVisibility(siteId, "/directory")
+  if (visibility === "off") return []
+  if (visibility === "members" && !(await someoneIsSignedIn())) return []
+  const cards = await publicListingCardsByIds(siteId, ids)
+  if (cards.length === 0) return []
+  cards.sort((a, b) => a.title.localeCompare(b.title, "en"))
+  return withDealTags(siteId, cards, await dealsClockFor(siteId, someoneIsSignedIn))
+}
+
+/** One published festival by its address, or null if there is not one. */
+export function loadPublicFestival(slug: string) {
+  return readFestivalFn({ data: { slug } })
+}

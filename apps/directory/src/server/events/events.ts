@@ -76,6 +76,7 @@ import {
   saveKeepingOldAddress,
 } from "@/server/directory/old-addresses"
 import {
+  eventFestivals,
   siteEvents,
   EVENT_CONTENT_TYPE,
   type EventRow,
@@ -175,6 +176,8 @@ export type EventSummary = Omit<SiteEvent, "body"> & {
   tab: EventListTab
   /** Featured now, by the admin's switch or by an owner's paid spot. */
   featuredNow: boolean
+  /** The festival it is part of, or null. A repeating event's is its first date's. */
+  festival: string | null
   /** Views of this event's page over the range the screen asked for. */
   views: number
 }
@@ -625,6 +628,7 @@ export async function listEvents(
       .select({
         row: siteEvents,
         placeName: livePlaceName,
+        festival: eventFestivals.title,
         featuredNow: eventIsFeatured,
         views,
         nextStart,
@@ -632,6 +636,7 @@ export async function listEvents(
       })
       .from(siteEvents)
       .leftJoin(directoryListings, listingOfEvent)
+      .leftJoin(eventFestivals, eq(eventFestivals.id, siteEvents.festivalId))
       .leftJoin(
         viewTotals,
         eq(viewTotals.key, sql`${EVENT_PATH_PREFIX} || ${siteEvents.slug}`)
@@ -673,6 +678,7 @@ export async function listEvents(
   const viewsById = new Map(found.map((each) => [each.row.id, each.views]))
   const nextById = new Map(found.map((each) => [each.row.id, each.nextStart]))
   const tabById = new Map(found.map((each) => [each.row.id, each.tab]))
+  const festivalById = new Map(found.map((each) => [each.row.id, each.festival]))
   return {
     events: rows.map((row) => {
       const { body: _body, ...rest } = toEvent(row)
@@ -681,6 +687,7 @@ export async function listEvents(
         categories: names.get(row.id) ?? [],
         seriesDates: dateCounts.get(row.id) ?? { total: 0, upcoming: 0 },
         featuredNow: featuredNow.has(row.id),
+        festival: festivalById.get(row.id) ?? null,
         views: viewsById.get(row.id) ?? 0,
         nextStart: nextById.get(row.id) ?? `${row.startDate}T${toClock(row.startTime)}`,
         tab: tabById.get(row.id) ?? "upcoming",

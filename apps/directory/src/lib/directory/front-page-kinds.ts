@@ -33,7 +33,7 @@ import {
 import { cleanPublicGridColumns } from "@/lib/layout/grid-columns"
 import type { Deal } from "@/lib/real-estate/real-estate-fields"
 
-/** The seven keys, as they are stored on a row and read back by the app. */
+/** The eight keys, as they are stored on a row and read back by the app. */
 export const CMS_FRONT_PAGE_ROW_KEYS = [
   "listings",
   "categories",
@@ -42,6 +42,7 @@ export const CMS_FRONT_PAGE_ROW_KEYS = [
   "posts",
   "guides",
   "properties",
+  "festivals",
 ] as const
 
 export type CmsFrontPageRowKey = (typeof CMS_FRONT_PAGE_ROW_KEYS)[number]
@@ -54,6 +55,7 @@ export const CMS_FRONT_PAGE_ROW_LABELS: Record<CmsFrontPageRowKey, string> = {
   posts: "Latest posts",
   guides: "Latest guides",
   properties: "Properties",
+  festivals: "Festivals",
 }
 
 export const CMS_FRONT_PAGE_ROW_HINTS: Record<CmsFrontPageRowKey, string> = {
@@ -70,6 +72,8 @@ export const CMS_FRONT_PAGE_ROW_HINTS: Record<CmsFrontPageRowKey, string> = {
     "The newest published guides, as cards with their cover, intro and how many places each holds. Left off the page while there are none.",
   properties:
     "The newest properties for sale or for rent, as cards with their photo, price and rooms. Left off the page while there are none.",
+  festivals:
+    "The festivals on now, then the ones coming up, as cards with their cover, dates and how many events each holds. Left off the page while there are none.",
 }
 
 export function isCmsFrontPageRowKey(
@@ -112,7 +116,7 @@ export type DealsRowSettings = PickedRowSettings & {
   membersOnly: boolean
 }
 
-/** A row of guides: how many of the newest, and how many on a line. */
+/** A row of guides or of festivals: how many, and how many on a line. */
 export type GuidesRowSettings = {
   count: number
   /** Cards on one line at full width, 1 to 4. 0 is the grid's own. */
@@ -225,7 +229,7 @@ export function cleanCmsFrontPageRowSettings(
 ): CmsFrontPageRowSettings {
   if (key === "listings") return cleanListingsRowSettings(value)
   if (key === "categories") return cleanCategoriesRowSettings(value)
-  if (key === "guides") return cleanGuidesRowSettings(value)
+  if (key === "guides" || key === "festivals") return cleanGuidesRowSettings(value)
   if (key === "deals") return cleanDealsRowSettings(value)
   if (key === "properties") return cleanPropertiesRowSettings(value)
   return cleanPickedRowSettings(value)

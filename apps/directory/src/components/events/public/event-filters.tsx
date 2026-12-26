@@ -237,35 +237,73 @@ export function EventCategoryMenu({
   current: string | undefined
   onChange: (slug: string | undefined) => void
 }) {
-  const chosen = categories.find((row) => row.slug === current)
-  const choices = [
-    { slug: undefined, name: "All categories" },
-    ...categories.map((row) => ({ slug: row.slug as string | undefined, name: row.name })),
-  ]
+  return (
+    <EventFilterMenu
+      label="Category"
+      all="All categories"
+      choices={categories}
+      current={current}
+      onChange={onChange}
+    />
+  )
+}
+
+/**
+ * One filter as a dropdown of names: "All categories" and then one line for
+ * each. A festival's schedule uses it for its categories and its places, with
+ * a number on each.
+ */
+export function EventFilterMenu({
+  label,
+  all,
+  allCount,
+  choices,
+  current,
+  align = "start",
+  onChange,
+}: {
+  /** What it filters by, read out: "Category". */
+  label: string
+  /** The first choice, which filters by nothing: "All categories". */
+  all: string
+  allCount?: number
+  choices: { slug: string; name: string; count?: number }[]
+  /** The slug picked, if any. */
+  current: string | undefined
+  /** "end" where the filter sits at the right of its line, so the list stays inside the page. */
+  align?: "start" | "end"
+  onChange: (slug: string | undefined) => void
+}) {
   const [open, setOpen] = React.useState(false)
+  const chosen = choices.find((row) => row.slug === current)
+  const rows: { slug?: string; name: string; count?: number }[] = [
+    { name: all, count: allCount },
+    ...choices,
+  ]
   return (
     <FoldingMenu
-      label="Category"
+      label={label}
       fit
-      align="start"
+      align={align}
       open={open}
       onOpenChange={setOpen}
       trigger={
-        <LineMenuTrigger on={Boolean(chosen)} aria-label={`Category: ${chosen?.name ?? "All categories"}`}>
-          {chosen?.name ?? "All categories"}
+        <LineMenuTrigger on={Boolean(chosen)} aria-label={`${label}: ${chosen?.name ?? all}`}>
+          {chosen?.name ?? all}
         </LineMenuTrigger>
       }
     >
-      {choices.map((choice) => (
+      {rows.map((row) => (
         <MenuChoice
-          key={choice.slug ?? "all"}
-          chosen={choice.slug === chosen?.slug}
+          key={row.slug ?? "all"}
+          chosen={row.slug === chosen?.slug}
+          count={row.count}
           onClick={() => {
             setOpen(false)
-            onChange(choice.slug)
+            onChange(row.slug)
           }}
         >
-          {choice.name}
+          {row.name}
         </MenuChoice>
       ))}
     </FoldingMenu>

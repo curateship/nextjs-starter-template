@@ -186,6 +186,12 @@ const WEEKDAY_AND_DAY = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
 })
 
+const MONTH_AND_DAY = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+  day: "numeric",
+})
+
 const CLOCK = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   hour: "numeric",
@@ -205,6 +211,16 @@ export function formatEventClock(clock: string): string {
 /** "Sat, Sep 26", for a row in the Events page's list. */
 export function formatEventShortDay(date: string): string {
   return WEEKDAY_AND_DAY.format(asPrintable(date))
+}
+
+/** "Jul 3", for a festival's dates. */
+export function formatEventMonthDay(date: string): string {
+  return MONTH_AND_DAY.format(asPrintable(date))
+}
+
+/** "Saturday, September 27", for a day's heading that needs no year. */
+export function formatEventDayHeading(date: string): string {
+  return LONG_DAY_NO_YEAR.format(asPrintable(date))
 }
 
 /** Whether the event ends on a later day than it starts. */

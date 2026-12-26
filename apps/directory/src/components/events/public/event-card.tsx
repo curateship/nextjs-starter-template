@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router"
 import { CalendarPlusIcon, ClockIcon, MapPinIcon } from "lucide-react"
 
 import { FeaturedBadge } from "@/components/directory/public/featured-badge"
+import { PartOfFestivalLink } from "@/components/events/public/part-of-festival"
 import { CategoryPill } from "@/components/shared/card-chips"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -163,6 +164,7 @@ export function EventCard({ event }: { event: ListedEvent }) {
             <span className="min-w-0">{where}</span>
           </p>
         ) : null}
+        <PartOfFestivalLink festival={event.partOf} className="pt-1" />
       </CardContent>
       {/* `mt-auto` pins the footer to the bottom of a card that was stretched
           to match its row, so the RSVP buttons line up across the row. */}

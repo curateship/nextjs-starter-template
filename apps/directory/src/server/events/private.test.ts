@@ -11,7 +11,9 @@ import { setContentCategories } from "@/server/directory/content-categories"
 import type { VisitorSite } from "@/server/directory/public"
 import { resetPublicDirectoryCacheForTests } from "@/server/directory/public-cache"
 import { createEvent, updateEvent } from "@/server/events/events"
+import { addEventsToFestival, createFestival, updateFestival } from "@/server/events/festivals"
 import * as publicReads from "@/server/events/public"
+import * as festivalReads from "@/server/events/public-festivals"
 import { EVENT_CONTENT_TYPE, siteEvents } from "@/server/events/schema"
 import {
   createTestDatabase,
@@ -71,6 +73,16 @@ afterEach(async () => {
 })
 
 type PublicRead = keyof typeof publicReads
+
+/** One published festival holding the public event and the private one. */
+async function festivalOfBoth() {
+  const made = await createFestival(site.id, { title: "Market week" }, database)
+  // Agreed to, because a test that builds two takes them out of the first.
+  await addEventsToFestival(site.id, made.id, [listedId, unlisted.id], { agreed: true }, database)
+  await updateFestival(site.id, made.id, { status: "published" }, database)
+  resetPublicDirectoryCacheForTests()
+  return made
+}
 
 /**
  * Every function `public.ts` exports. A list returns the addresses it shows a
@@ -149,6 +161,25 @@ const everyPublicRead: Record<
     resetPublicDirectoryCacheForTests()
     const shown = await publicReads.readEventPins(site, siteNow, database)
     return shown.pins.map((pin) => pin.slug)
+  },
+  readEventsPageList: async () =>
+    (
+      await publicReads.readEventsPageList(site, 1, siteNow, database, { festivals: true })
+    ).lines.flatMap((line) => (line.kind === "event" ? [line.event.slug] : [])),
+  readFestivalEvents: async () => {
+    const festival = await festivalOfBoth()
+    return (await publicReads.readFestivalEvents(site.id, festival.id, database)).map(
+      (event) => event.slug
+    )
+  },
+  readFestivalCalendarEvents: async () => {
+    const festival = await festivalOfBoth()
+    return (await publicReads.readFestivalCalendarEvents(site.id, festival.id, database)).map(
+      (event) => event.slug
+    )
+  },
+  readFestivalDays: {
+    notAList: "Counts a festival's events on each day rather than naming them. Proven on its own below.",
   },
   readEventNeighbours: async () => {
     // Both events at one listing, read from a third that is not either.
@@ -239,6 +270,101 @@ describe("private events", () => {
   })
 })
 
+/**
+ * The same for `public-festivals.ts`: a festival is made of events, so every
+ * read of one could give a private event away as a row, a day or a number.
+ * Each says what a festival holding a public event on 3 October and a private
+ * one on 20 October tells a visitor, or why it has nothing to tell.
+ */
+const everyFestivalRead: Record<
+  keyof typeof festivalReads,
+  ((slug: string) => Promise<void>) | { saysNothingOfEvents: string }
+> = {
+  readPublicFestival: async (slug) => {
+    const page = await festivalReads.readPublicFestival(site, slug, siteNow.slice(0, 10), database)
+    expect(page?.events.map((event) => event.slug)).toEqual([listed])
+    expect(page?.festival.dates).toBe("Oct 3")
+  },
+  readPublicFestivals: async () => {
+    const { festivals } = await festivalReads.readPublicFestivals(site, siteNow, database)
+    expect(festivals).toMatchObject([{ dates: "Oct 3", events: 1, group: "coming" }])
+  },
+  readUpcomingFestivals: async () => {
+    const festivals = await festivalReads.readUpcomingFestivals(site, siteNow, 4, database)
+    expect(festivals).toMatchObject([{ dates: "Oct 3", events: 1 }])
+  },
+  festivalSearchResults: async () => {
+    const [found] = await festivalReads.festivalSearchResults(site.id, "market", 5, database, at)
+    expect(found?.snippet).toBe("Oct 3")
+  },
+  readFestivalSuggestions: async () => {
+    const [found] = await festivalReads.readFestivalSuggestions(site.id, "market", at, 5, database)
+    expect(found?.dates).toBe("Oct 3")
+  },
+  newestFestivalsForFeed: async () => {
+    const [found] = await festivalReads.newestFestivalsForFeed(site.id, 5, database, at)
+    expect(found?.dates).toBe("Oct 3")
+  },
+  festivalShareInputFor: async (slug) => {
+    const input = await festivalReads.festivalShareInputFor(site, slug, database, at)
+    expect(input?.kicker).toBe("Festival · Oct 3 · 1 event")
+  },
+  readFestivalCalendar: async (slug) => {
+    const calendar = await festivalReads.readFestivalCalendar(site.id, slug, database)
+    expect(calendar?.events.map((event) => event.slug)).toEqual([listed])
+  },
+  festivalSitemapEntries: async () => {
+    // Thirty days after 3 October it is gone, though the private one is later.
+    const on = (day: string) => festivalReads.festivalSitemapEntries(site.id, database, new Date(`${day}T16:00:00Z`))
+    expect(await on("2026-11-02")).toHaveLength(1)
+    expect(await on("2026-11-03")).toEqual([])
+  },
+  festivalPageExists: { saysNothingOfEvents: "Whether a festival's page opens at an address." },
+}
+
+describe("private events in a festival", () => {
+  it("names every function public-festivals.ts exports", () => {
+    const exported = Object.entries(festivalReads)
+      .filter(([, value]) => typeof value === "function")
+      .map(([name]) => name)
+      .sort()
+    expect(Object.keys(everyFestivalRead).sort()).toEqual(exported)
+  })
+
+  beforeEach(async () => {
+    // Later than the public one, so a leaked date would show.
+    await updateEvent(
+      site.id,
+      unlisted.id,
+      { when: { startDate: "2026-10-20", startTime: "18:00" } },
+      database
+    )
+  })
+
+  for (const [name, read] of Object.entries(everyFestivalRead)) {
+    if (typeof read !== "function") continue
+    it(`are neither a row, a day nor a number in ${name}`, async () => {
+      await read((await festivalOfBoth()).slug)
+    })
+  }
+
+  it("are not counted on the month's days", async () => {
+    await festivalOfBoth()
+    const days = await publicReads.readFestivalDays(site, "2026-10-01", "2026-10-31", siteNow, database)
+    expect(days.map((each) => each.days)).toEqual([[{ date: "2026-10-03", events: 1 }]])
+  })
+
+  it("leave a festival of nothing else out of every list", async () => {
+    const made = await festivalOfBoth()
+    await updateEvent(site.id, listedId, { visibility: "private" }, database)
+    resetPublicDirectoryCacheForTests()
+    expect((await festivalReads.readPublicFestivals(site, siteNow, database)).festivals).toEqual([])
+    expect(await festivalReads.festivalSearchResults(site.id, "market", 5, database, at)).toEqual([])
+    expect(await festivalReads.festivalSitemapEntries(site.id, database, at)).toEqual([])
+    expect((await festivalReads.readPublicFestival(site, made.slug, "2026-09-26", database))?.events).toEqual([])
+  })
+})
+
 describe("the events table", () => {
   /**
    * Only these files may read the table. A list written anywhere else would
@@ -251,6 +377,9 @@ describe("the events table", () => {
     "server/directory/reports.ts", // Admin: the reports queue names each event.
     "server/events/events-dashboard.ts", // Admin: the Events dashboard's rows, counts and Overview.
     "server/events/events.ts", // Admin → Events, which shows everything.
+    "server/events/festivals.ts", // Admin: what is in a festival, and what could be.
+    "server/events/listed-events.ts", // The one filter itself, which every public read goes through.
+    "server/events/open-festivals.ts", // A festival's dates and numbers, through the one filter, and which festival an event a visitor already sees is part of.
     "server/events/place.ts", // Column rules for a listing as the place.
     "server/events/public.ts", // Every public read, through the one filter.
     "server/events/repeats.ts", // Admin: a repeating event's dates.

@@ -49,13 +49,21 @@ import {
   readEventNeighbours,
   readEventPins,
   readEventsBetween,
+  readEventsPageList,
+  readFestivalDays,
   readPublicEvent,
-  readUpcomingEvents,
   type EventCategory,
   type EventNeighbour,
+  type FestivalDays,
   type PublicEventCard,
   type PublicEventPage,
+  type PublicFestivalLine,
 } from "@/server/events/public"
+import {
+  festivalsAccessFor,
+  withFestivalNames,
+  type PartOfFestival,
+} from "@/server/events/open-festivals"
 import { signUpBoxFor, type SignUpBox } from "@/server/events/sign-ups"
 
 /**
@@ -74,21 +82,22 @@ import { signUpBoxFor, type SignUpBox } from "@/server/events/sign-ups"
  * never asked.
  */
 
+const someoneIsSignedIn = async () =>
+  Boolean(await findCurrentUser().catch(() => null))
+
 async function siteWithOpenEvents(): Promise<{
   site: VisitorSite
   access: "everyone" | "members"
 } | null> {
   const site = await visitorSite()
   if (!site) return null
-  const access = await eventsAccessFor(site.id, async () =>
-    Boolean(await findCurrentUser().catch(() => null))
-  )
+  const access = await eventsAccessFor(site.id, someoneIsSignedIn)
   return access ? { site, access } : null
 }
 
 /**
- * The number of events behind each date chip, "Any time" included, and
- * behind the Past chip.
+ * The number of rows behind each date chip, "Any time" included, and behind
+ * the Past chip. A festival is one row, so it counts once.
  */
 export type EventDateCounts = { anyTime: number; past: number } & Record<
   EventDateFilter,
@@ -105,10 +114,17 @@ export type EventPin = {
   placeName: string
   /** "Sat, Sep 26 · 6:00 PM to 11:00 PM". */
   when: string
+  /** The festival it is part of, when this visitor can open it. */
+  partOf?: PartOfFestival
 }
 
 /** An event in a list, marked when it is already over. */
 export type ListedEvent = PublicEventCard & { ended: boolean }
+
+/** One row of the list: an event, or a festival standing for its events. */
+export type ListedLine =
+  | { kind: "event"; event: ListedEvent }
+  | { kind: "festival"; festival: PublicFestivalLine }
 
 type EventsPageCommon = {
   site: PublicSite
@@ -157,12 +173,13 @@ export type EventsPageData = EventsPageCommon &
          * no position on a map are left out while it is set.
          */
         nearby: EventNearSearch
-        events: ListedEvent[]
+        lines: ListedLine[]
+        /** Every row on every page, a festival counted once. */
         total: number
         page: number
         pageSize: number
         /**
-         * The number beside each date chip: how many events that chip would
+         * The number beside each date chip: how many rows that chip would
          * show with the rest of the filters left alone. Null on one day's
          * list, which has no date chips.
          */
@@ -171,8 +188,13 @@ export type EventsPageData = EventsPageCommon &
     | {
         view: "month"
         month: YearMonth
-        /** Every event on any day of the grid's weeks, soonest first. */
+        /**
+         * Every event on any day of the grid's weeks, soonest first, less the
+         * ones a festival stands for.
+         */
         events: PublicEventCard[]
+        /** The festivals on those days, soonest first. */
+        festivals: FestivalDays[]
       }
     | {
         view: "map"
@@ -215,11 +237,13 @@ const readEventsPageFn = createServerFn({ method: "GET" })
     if (!open) return null
     const { site } = open
 
-    const [timeZone, categories, suggestVisibility] = await Promise.all([
-      siteTimeZone(site.id),
-      readEventCategories(site.id),
-      readPageVisibility(site.id, "/add-event"),
-    ])
+    const [timeZone, categories, suggestVisibility, festivalsAccess] =
+      await Promise.all([
+        siteTimeZone(site.id),
+        readEventCategories(site.id),
+        readPageVisibility(site.id, "/add-event"),
+        festivalsAccessFor(site.id, someoneIsSignedIn),
+      ])
     const at = new Date()
     const now = wallClockAt(timeZone, at)
     // An address that names no category offered here shows every event.
@@ -234,8 +258,7 @@ const readEventsPageFn = createServerFn({ method: "GET" })
         open.access === "everyone" ? `${site.url}/events.ics` : null,
       canSuggest:
         suggestVisibility === "everyone" ||
-        (suggestVisibility === "members" &&
-          Boolean(await findCurrentUser().catch(() => null))),
+        (suggestVisibility === "members" && (await someoneIsSignedIn())),
       categories,
       category,
     }
@@ -248,31 +271,42 @@ const readEventsPageFn = createServerFn({ method: "GET" })
         return { ...event, ended, featured: Boolean(event.featured) && !ended }
       })
 
+    // With each event's festival on it, for a festival this visitor can open.
+    const named = <Card extends { id: string }>(cards: Card[]) =>
+      withFestivalNames(site.id, cards, someoneIsSignedIn)
+    // One festival is one line here and in the month, and only for a visitor
+    // who can open it. To anybody else its events are on their own.
+    const festivalsOpen = festivalsAccess !== null
+    const daysBetween = async (from: string, to: string) => {
+      const [events, festivals] = await Promise.all([
+        readEventsBetween(site, from, to, undefined, {
+          ...onlyCategory,
+          ...(festivalsOpen ? { foldFestivalsAt: now } : {}),
+        }),
+        festivalsOpen
+          ? readFestivalDays(site, from, to, now, undefined, onlyCategory)
+          : [],
+      ])
+      return { events: mark(events), festivals }
+    }
+
     if (data.view === "month") {
       const month = parseYearMonth(data.month) ?? parseYearMonth(common.today)!
       const cells = monthMatrix(month)
-      const events = mark(
-        await readEventsBetween(
-          site,
-          cells[0]!.date,
-          cells[cells.length - 1]!.date,
-          undefined,
-          onlyCategory
-        )
-      )
-      return { ...common, view: "month", month, events }
+      return {
+        ...common,
+        view: "month",
+        month,
+        ...(await daysBetween(cells[0]!.date, cells[cells.length - 1]!.date)),
+      }
     }
 
     if (isValidDateString(data.day)) {
-      const events = mark(
-        await readEventsBetween(
-          site,
-          data.day,
-          data.day,
-          undefined,
-          onlyCategory
-        )
-      )
+      const { events, festivals } = await daysBetween(data.day, data.day)
+      const lines: ListedLine[] = [
+        ...festivals.map(({ festival }) => ({ kind: "festival" as const, festival })),
+        ...(await named(events)).map((event) => ({ kind: "event" as const, event })),
+      ]
       return {
         ...common,
         view: "list",
@@ -280,10 +314,10 @@ const readEventsPageFn = createServerFn({ method: "GET" })
         place: null,
         dates: {},
         nearby: {},
-        events,
-        total: events.length,
+        lines,
+        total: lines.length,
         page: 1,
-        pageSize: Math.max(events.length, 1),
+        pageSize: Math.max(lines.length, 1),
         dateCounts: null,
         past: false,
       }
@@ -320,6 +354,8 @@ const readEventsPageFn = createServerFn({ method: "GET" })
           linked: directoryVisibility === "everyone",
         }
       : null
+    // One place's list keeps single events, and so does the map.
+    const festivals = festivalsOpen && !place && data.view !== "map"
     const readCounts = async () => {
       const counts = await readEventDateCounts(
         site,
@@ -328,7 +364,7 @@ const readEventsPageFn = createServerFn({ method: "GET" })
           (when) => eventDateWindow({ when }, common.today) ?? {}
         ),
         undefined,
-        narrowed
+        { ...narrowed, festivals }
       )
       return {
         anyTime: counts.anyTime,
@@ -357,7 +393,7 @@ const readEventsPageFn = createServerFn({ method: "GET" })
         place: placeFound,
         dates,
         nearby,
-        pins: found.pins.map((pin) => ({
+        pins: (await named(found.pins)).map((pin) => ({
           id: pin.id,
           title: pin.title,
           slug: pin.slug,
@@ -365,6 +401,7 @@ const readEventsPageFn = createServerFn({ method: "GET" })
           longitude: pin.longitude,
           placeName: pin.placeName,
           when: eventRowText(pin),
+          partOf: pin.partOf,
         })),
         total: found.total,
         unplaced: found.unplaced,
@@ -382,17 +419,25 @@ const readEventsPageFn = createServerFn({ method: "GET" })
     }
     const [listed, dateCounts] = await Promise.all([
       past
-        ? readUpcomingEvents(site, page, now, undefined, {
+        ? readEventsPageList(site, page, now, undefined, {
             past: true,
+            festivals,
             ...pastNarrowed,
           })
-        : readUpcomingEvents(site, page, now, undefined, {
-            featured: true,
+        : readEventsPageList(site, page, now, undefined, {
+            festivals,
             ...narrowed,
             ...eventDateWindow(dates, common.today),
           }),
       readCounts(),
     ])
+    const events = new Map(
+      (
+        await named(
+          mark(listed.lines.flatMap((line) => (line.kind === "event" ? [line.event] : [])))
+        )
+      ).map((event) => [event.id, event])
+    )
     return {
       ...common,
       view: "list",
@@ -401,7 +446,9 @@ const readEventsPageFn = createServerFn({ method: "GET" })
       place: placeFound,
       dates: past ? {} : dates,
       nearby: past ? {} : nearby,
-      events: mark(listed.events),
+      lines: listed.lines.map((line): ListedLine =>
+        line.kind === "event" ? { kind: "event", event: events.get(line.event.id)! } : line
+      ),
       total: listed.total,
       page,
       pageSize: listed.pageSize,
@@ -433,6 +480,8 @@ type PublicEventView = PublicEventPage & {
   otherDates: EventNeighbourRow[]
   /** "Also at": the place's next events, when the place is a listing. */
   atPlace: EventNeighbourRow[]
+  /** The festival it is part of, when this visitor can open it. */
+  partOf: PartOfFestival | null
 }
 
 /** One row of "Also on" or "Also at", its words written by the server. */
@@ -456,7 +505,7 @@ const readEventFn = createServerFn({ method: "GET" })
     if (!page) return null
     // Worked out on every request, after the cache, by the site's clock.
     const at = new Date()
-    const [mapKey, signUps, neighbours] = await Promise.all([
+    const [mapKey, signUps, neighbours, [named]] = await Promise.all([
       page.event.position ? directoryMapDisplayKey(open.site.id) : null,
       signUpBoxFor(open.site.id, page.event.id, page.timeZone, at),
       readEventNeighbours(
@@ -464,6 +513,7 @@ const readEventFn = createServerFn({ method: "GET" })
         page.event,
         wallClockAt(page.timeZone, at)
       ),
+      withFestivalNames(open.site.id, [{ id: page.event.id }], someoneIsSignedIn),
     ])
     const asRow = (row: EventNeighbour): EventNeighbourRow => ({
       id: row.id,
@@ -480,6 +530,7 @@ const readEventFn = createServerFn({ method: "GET" })
       signUps,
       otherDates: neighbours.dates.map(asRow),
       atPlace: neighbours.atPlace.map(asRow),
+      partOf: named?.partOf ?? null,
     }
   })
 
@@ -488,5 +539,6 @@ export function loadEvent(slug: string) {
   return readEventFn({ data: { slug } })
 }
 
-export type { EventCategory, PublicEventCard } from "@/server/events/public"
+export type { EventCategory, FestivalDays, PublicEventCard, PublicFestivalLine } from "@/server/events/public"
+export type { PartOfFestival } from "@/server/events/open-festivals"
 export type { SignUpBox } from "@/server/events/sign-ups"

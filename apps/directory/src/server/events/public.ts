@@ -7,7 +7,6 @@ import {
   gte,
   ilike,
   inArray,
-  isNull,
   lte,
   ne,
   not,
@@ -15,6 +14,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm"
+import { unionAll } from "drizzle-orm/pg-core"
 
 import {
   LISTING_PAGE_STATUSES,
@@ -32,14 +32,22 @@ import {
   formatDirectoryNearPoint,
   type DirectoryNearPoint,
 } from "@/lib/directory/public-search"
+import { daysCovered } from "@/lib/events/calendar-grid"
 import { EVENTS_PAGE_SIZE, MAX_EVENTS_ON_A_DAY } from "@/lib/events/events-page"
 import { eventShareImageKicker } from "@/lib/events/event-share-image"
 import { toClock, wallClockAt, type EventWhen } from "@/lib/events/event-time"
+import {
+  festivalDatesText,
+  festivalEventsText,
+  festivalMatchesText,
+  MAX_FESTIVAL_EVENTS,
+} from "@/lib/events/festivals"
 import {
   readScheduleStatus,
   type RescheduledFrom,
   type ScheduleStatus,
 } from "@/lib/events/schedule-status"
+import { slugFromTitle } from "@/lib/directory/slugs"
 import {
   searchSnippet,
   siteSearchPattern,
@@ -77,6 +85,18 @@ import {
   type NumberedSitemapSource,
 } from "@/server/directory/sitemap"
 import { toEvent } from "@/server/events/events"
+import {
+  lastDayOfEvent,
+  listedEventsOnSite,
+  notOverAt,
+  publishedEventsOnSite,
+} from "@/server/events/listed-events"
+import {
+  festivalNamesFor,
+  festivalsArePublic,
+  festivalSpans,
+  type PartOfFestival,
+} from "@/server/events/open-festivals"
 import {
   listingOfEvent,
   livePlaceAddress,
@@ -155,6 +175,11 @@ export type PublicEventCard = EventWhen & {
    * otherwise the first by name. Null when the event is in none.
    */
   category: PublicCategoryLink | null
+  /**
+   * The festival it is part of, when this visitor can open it. Added after the
+   * cache by `withFestivalNames`, never by a read in this file.
+   */
+  partOf?: PartOfFestival
 }
 
 const eventCardColumns = {
@@ -215,6 +240,37 @@ function withoutSeats(
   return rest
 }
 
+/** Every category of each of these events, the one it is shown under first. */
+async function categoriesOfEvents(
+  siteId: string,
+  ids: string[],
+  database: CustomShellDb
+): Promise<Map<string, PublicCategoryLink[]>> {
+  const rows = await database
+    .select({
+      contentId: categoryRelationships.contentId,
+      name: categories.name,
+      slug: categories.slug,
+    })
+    .from(categoryRelationships)
+    .innerJoin(categories, eq(categories.id, categoryRelationships.categoryId))
+    .where(
+      and(
+        eq(categoryRelationships.workspaceId, siteId),
+        eq(categoryRelationships.contentType, EVENT_CONTENT_TYPE),
+        inArray(categoryRelationships.contentId, ids)
+      )
+    )
+    // Primary first, so the first row for an event is the one it is shown
+    // under and the rest are its other categories.
+    .orderBy(desc(categoryRelationships.isPrimary), asc(categories.name))
+  const byEvent = new Map<string, PublicCategoryLink[]>()
+  for (const { contentId, ...category } of rows) {
+    byEvent.set(contentId, [...(byEvent.get(contentId) ?? []), category])
+  }
+  return byEvent
+}
+
 /**
  * The category name and the number going, added to a whole page of cards in
  * two queries rather than two per card. `signUpBoxFor` counts one event at a
@@ -231,28 +287,8 @@ async function withCategoriesAndGoing(
     .filter((card) => card.takesSignUps)
     .map((card) => card.id)
 
-  const [categoryRows, goingRows] = await Promise.all([
-    database
-      .select({
-        contentId: categoryRelationships.contentId,
-        name: categories.name,
-        slug: categories.slug,
-      })
-      .from(categoryRelationships)
-      .innerJoin(
-        categories,
-        eq(categories.id, categoryRelationships.categoryId)
-      )
-      .where(
-        and(
-          eq(categoryRelationships.workspaceId, siteId),
-          eq(categoryRelationships.contentType, EVENT_CONTENT_TYPE),
-          inArray(categoryRelationships.contentId, ids)
-        )
-      )
-      // Primary first, so the first row for an event is the one it is shown
-      // under and the rest are its other categories.
-      .orderBy(desc(categoryRelationships.isPrimary), asc(categories.name)),
+  const [filedUnder, goingRows] = await Promise.all([
+    categoriesOfEvents(siteId, ids, database),
     signUpIds.length === 0
       ? []
       : database
@@ -271,19 +307,13 @@ async function withCategoriesAndGoing(
           .groupBy(eventSignUps.eventId),
   ])
 
-  const category = new Map<string, PublicCategoryLink>()
-  for (const row of categoryRows) {
-    if (!category.has(row.contentId)) {
-      category.set(row.contentId, { name: row.name, slug: row.slug })
-    }
-  }
   const counts = new Map(goingRows.map((row) => [row.eventId, row]))
 
   return cards.map(({ seats, ...card }) => {
     const count = counts.get(card.id)
     return {
       ...card,
-      category: category.get(card.id) ?? null,
+      category: filedUnder.get(card.id)?.[0] ?? null,
       going: count?.going ?? 0,
       full:
         card.takesSignUps && seats !== null && (count?.held ?? 0) >= seats,
@@ -359,17 +389,6 @@ export type PublicEventPage = {
 }
 
 /**
- * Published, on this site. What a visitor with an event's link may open,
- * private events included. Only a read of one event by its address uses this.
- */
-function publishedEventsOnSite(siteId: string) {
-  return and(
-    eq(siteEvents.workspaceId, siteId),
-    eq(siteEvents.status, "published")
-  )
-}
-
-/**
  * Whether an event's page opens at this address, through the same filter the
  * page itself uses. Asked when an old address is followed, so a forward never
  * lands on a draft.
@@ -385,14 +404,6 @@ export async function eventPageExists(
     .where(and(publishedEventsOnSite(siteId), eq(siteEvents.slug, slug)))
     .limit(1)
   return Boolean(row)
-}
-
-/**
- * Published, on this site, and not private: what a visitor may find without
- * the link. Every list of events goes through this one filter.
- */
-function listedEventsOnSite(siteId: string) {
-  return and(publishedEventsOnSite(siteId), eq(siteEvents.visibility, "public"))
 }
 
 /**
@@ -556,9 +567,6 @@ export function readPublicEvent(
   )
 }
 
-/** An event's last day: its end day, or its start day when it has none. */
-const lastDayOfEvent = sql`coalesce(${siteEvents.endDate}, ${siteEvents.startDate})`
-
 /**
  * Whether this row goes to the top of the Events page's list: the event is
  * featured, and it is the next date of its repeating event that is not over,
@@ -601,24 +609,6 @@ function inCategory(
           eq(categoryRelationships.categoryId, categoryId)
         )
       )
-  )
-}
-
-/**
- * Not over yet by the site's clock: the last day is after today, or it is
- * today and the end time, if there is one, has not come. The same rule as
- * `eventHasEnded`, written for the database.
- */
-function notOverAt(nowDay: string, nowTime: string) {
-  return or(
-    sql`${lastDayOfEvent} > ${nowDay}::date`,
-    and(
-      sql`${lastDayOfEvent} = ${nowDay}::date`,
-      or(
-        isNull(siteEvents.endTime),
-        sql`${siteEvents.endTime} > ${nowTime}::time`
-      )
-    )
   )
 }
 
@@ -753,6 +743,267 @@ export function readUpcomingEvents(
       }
     }
   )
+}
+
+/** A festival as one row of the Events page's list (task events/38, Part 4). */
+export type PublicFestivalLine = {
+  id: string
+  title: string
+  slug: string
+  summary: string
+  /** The day its first event starts, which is the day it is listed under. */
+  startDate: string
+  /** "Jul 3 to 5", over all of its events, whatever the page is narrowed by. */
+  dates: string
+  /** "12 events", or "2 of 12 events" while the page is narrowed. */
+  count: string
+  /** Featured and not over, so it sits at the top with the featured events. */
+  featured: boolean
+  ended: boolean
+}
+
+/** One row of the Events page's list: an event, or a festival standing for its events. */
+export type EventsPageLine =
+  | { kind: "event"; event: PublicEventCard }
+  | { kind: "festival"; festival: PublicFestivalLine }
+
+type FestivalSpans = ReturnType<typeof festivalSpans>
+
+/** The typed words against a festival: its own name and the line under it. */
+function matchesFestivalText(query: string, spans: FestivalSpans) {
+  const pattern = siteSearchPattern(query)
+  return or(ilike(spans.title, pattern), ilike(spans.summary, pattern))!
+}
+
+/**
+ * Which rows of `events`, left-joined to `festivalSpans`, are rows of the
+ * Events page's list, and which only count towards their festival's.
+ *
+ * - **On its own:** an event in no open festival, and one holding a featured
+ *   spot at the top of the list. An owner pays for that place, so the
+ *   festival never hides it. It counts in the festival as well.
+ * - **For its festival:** every event of an open one. On Past only once the
+ *   whole festival is over, so it is never on both lists.
+ *
+ * Typed words are asked here rather than in `eventsNarrowedBy`, because the
+ * two differ: a festival's own name brings in all of its events, and brings a
+ * featured event's own row in only when that event matches too.
+ */
+function foldedInto(
+  spans: FestivalSpans,
+  only: { query: string | null; past: boolean; nowDay: string; nowTime: string }
+) {
+  const eventText = only.query ? matchesEventText(only.query) : undefined
+  return {
+    alone: and(
+      only.past
+        ? sql`${spans.id} is null`
+        : sql`(${spans.id} is null or ${pinnedToTop(only.nowDay, only.nowTime)})`,
+      eventText
+    )!,
+    inFestival: and(
+      sql`${spans.id} is not null`,
+      only.past ? sql`${spans.toCome} = 0` : undefined,
+      only.query ? or(eventText, matchesFestivalText(only.query, spans)) : undefined
+    )!,
+  }
+}
+
+/**
+ * One page of the Events page's own list. The same events and the same filters
+ * as `readUpcomingEvents`, which every other page reads, with two things only
+ * this page has: featured events go first, and while `festivals` is on, the
+ * events of a festival are one row.
+ *
+ * `festivals` is on only when this visitor can open the Festivals page and the
+ * list is not one place's own. It is part of what the answer is remembered
+ * under, because a member and a signed-out visitor can differ on it.
+ *
+ * The database folds the rows, so a page is twelve rows and the total is the
+ * number of rows, never of events.
+ */
+export async function readEventsPageList(
+  site: VisitorSite,
+  page: number,
+  now: string,
+  database: CustomShellDb = db,
+  only: {
+    festivals: boolean
+    placeId?: string
+    categoryId?: string
+    from?: string
+    to?: string
+    near?: DirectoryNearPoint
+    radius?: number
+    q?: string
+    past?: boolean
+  }
+): Promise<{ lines: EventsPageLine[]; total: number; pageSize: number }> {
+  const { festivals, ...narrowed } = only
+  const past = only.past ?? false
+  if (!festivals) {
+    const listed = await readUpcomingEvents(site, page, now, database, {
+      ...narrowed,
+      featured: !past,
+    })
+    return {
+      lines: listed.events.map((event) => ({ kind: "event", event })),
+      total: listed.total,
+      pageSize: listed.pageSize,
+    }
+  }
+
+  const [nowDay = "", nowTime = ""] = now.split("T")
+  const placeId = only.placeId ?? null
+  const categoryId = only.categoryId ?? null
+  const from = only.from ?? null
+  const to = only.to ?? null
+  const near = only.near && only.radius ? only.near : null
+  const radius = near ? only.radius! : null
+  const query = only.q?.trim() || null
+  return cachedPublicDirectoryRead(
+    site.id,
+    "events-page-list",
+    { page, now, placeId, categoryId, from, to, near: near ? formatDirectoryNearPoint(near) : null, radius, q: query, past },
+    async () => {
+      const distanceKm = near
+        ? distanceKmFrom(near, livePlaceLatitude, livePlaceLongitude).mapWith(Number)
+        : null
+      const spans = festivalSpans(site.id, nowDay, nowTime, database)
+      const { alone, inFestival } = foldedInto(spans, { query, past, nowDay, nowTime })
+      const where = and(
+        eventsNarrowedBy(
+          site.id,
+          nowDay,
+          nowTime,
+          { placeId, categoryId, distanceKm, radius, query: null, past },
+          database
+        ),
+        to ? lte(siteEvents.startDate, to) : undefined,
+        from ? gte(lastDayOfEvent, from) : undefined
+      )
+      const named = query ? matchesFestivalText(query, spans) : sql`true`
+      const lines = unionAll(
+        database
+          .select({
+            isFestival: sql<boolean>`false`.as("is_festival"),
+            id: sql<string>`${siteEvents.id}`.as("line_id"),
+            pinned: (past ? sql<boolean>`false` : pinnedToTop(nowDay, nowTime)).as("pinned"),
+            day: sql<string>`${siteEvents.startDate}`.as("line_day"),
+            time: sql<string>`${siteEvents.startTime}`.as("line_time"),
+            matched: sql<number>`1`.as("matched"),
+            named: sql<boolean>`false`.as("named"),
+          })
+          .from(siteEvents)
+          .leftJoin(directoryListings, listingOfEvent)
+          .leftJoin(spans, eq(spans.id, siteEvents.festivalId))
+          .where(and(where, alone)),
+        database
+          .select({
+            isFestival: sql<boolean>`true`.as("is_festival"),
+            id: sql<string>`${spans.id}`.as("line_id"),
+            pinned: (past ? sql<boolean>`false` : sql<boolean>`${spans.featured}`).as("pinned"),
+            day: sql<string>`${spans.firstDay}::date`.as("line_day"),
+            time: sql<string>`${spans.firstTime}::time`.as("line_time"),
+            matched: sql<number>`count(*)::int`.as("matched"),
+            named: sql<boolean>`bool_or(${named})`.as("named"),
+          })
+          .from(siteEvents)
+          .leftJoin(directoryListings, listingOfEvent)
+          .leftJoin(spans, eq(spans.id, siteEvents.festivalId))
+          .where(and(where, inFestival))
+          .groupBy(spans.id, spans.featured, spans.firstDay, spans.firstTime)
+      ).as("lines")
+
+      const [rows, [countRow]] = await Promise.all([
+        database
+          .select()
+          .from(lines)
+          .orderBy(
+            ...(past
+              ? [desc(lines.day), desc(lines.time), desc(lines.id)]
+              : [desc(lines.pinned), asc(lines.day), asc(lines.time), asc(lines.id)])
+          )
+          .limit(EVENTS_PAGE_SIZE)
+          .offset((page - 1) * EVENTS_PAGE_SIZE),
+        database.select({ total: sql<number>`count(*)::int` }).from(lines),
+      ])
+
+      const eventIds = rows.filter((row) => !row.isFestival).map((row) => row.id)
+      const festivalIds = rows.filter((row) => row.isFestival).map((row) => row.id)
+      const [cards, found] = await Promise.all([
+        eventIds.length
+          ? database
+              .select({
+                ...eventCardColumns,
+                ...(distanceKm ? { distanceKm } : {}),
+                ...(past ? {} : { featured: eventIsFeatured }),
+              })
+              .from(siteEvents)
+              .leftJoin(directoryListings, listingOfEvent)
+              .where(and(listedEventsOnSite(site.id), inArray(siteEvents.id, eventIds)))
+              .then((each) => withCategoriesAndGoing(site.id, each.map(toEventCard), database))
+          : [],
+        festivalIds.length
+          ? database.select().from(spans).where(inArray(spans.id, festivalIds))
+          : [],
+      ])
+      const cardById = new Map(cards.map((card) => [card.id, card]))
+      const festivalById = new Map(found.map((festival) => [festival.id, festival]))
+      const narrowedByMore = Boolean(placeId || categoryId || from || to || near)
+      return {
+        lines: rows.flatMap((row): EventsPageLine[] => {
+          if (!row.isFestival) {
+            const event = cardById.get(row.id)
+            return event ? [{ kind: "event", event }] : []
+          }
+          const festival = festivalById.get(row.id)
+          if (!festival) return []
+          return [
+            {
+              kind: "festival",
+              festival: festivalLine(
+                festival,
+                nowDay,
+                festivalMatchesText(row.matched, festival.events, narrowedByMore || (query !== null && !row.named))
+              ),
+            },
+          ]
+        }),
+        total: countRow?.total ?? 0,
+        pageSize: EVENTS_PAGE_SIZE,
+      }
+    }
+  )
+}
+
+/** A festival's row, from what its events say about it. */
+function festivalLine(
+  festival: {
+    id: string
+    title: string
+    slug: string
+    summary: string
+    featured: boolean
+    firstDay: string
+    lastDay: string
+    toCome: number
+  },
+  today: string,
+  countText: string
+): PublicFestivalLine {
+  const ended = festival.toCome === 0
+  return {
+    id: festival.id,
+    title: festival.title,
+    slug: festival.slug,
+    summary: festival.summary,
+    startDate: festival.firstDay,
+    dates: festivalDatesText({ startDate: festival.firstDay, endDate: festival.lastDay }, today),
+    count: countText,
+    featured: festival.featured && !ended,
+    ended,
+  }
 }
 
 /** One upcoming event as a pin on the Events page's map. */
@@ -1039,6 +1290,8 @@ export function readEventDateCounts(
     near?: DirectoryNearPoint
     radius?: number
     q?: string
+    /** Count a festival as its one row, the way `readEventsPageList` lists it. */
+    festivals?: boolean
   } = {}
 ): Promise<EventWindowCounts> {
   const [nowDay = "", nowTime = ""] = now.split("T")
@@ -1047,6 +1300,7 @@ export function readEventDateCounts(
   const near = only.near && only.radius ? only.near : null
   const radius = near ? only.radius! : null
   const query = only.q?.trim() || null
+  const festivals = only.festivals ?? false
   return cachedPublicDirectoryRead(
     site.id,
     "event-date-counts",
@@ -1058,6 +1312,7 @@ export function readEventDateCounts(
       near: near ? formatDirectoryNearPoint(near) : null,
       radius,
       q: query,
+      festivals,
     },
     async () => {
       const distanceKm = near
@@ -1065,54 +1320,64 @@ export function readEventDateCounts(
             Number
           )
         : null
-      const where = eventsNarrowedBy(
-        site.id,
-        nowDay,
-        nowTime,
-        { placeId, categoryId, distanceKm, radius, query },
-        database
-      )
-      const counted = Object.fromEntries(
-        windows.map((window, index) => [
-          `w${index}`,
-          sql<number>`count(*) filter (where ${and(
-            window.to ? lte(siteEvents.startDate, window.to) : sql`true`,
-            window.from ? gte(lastDayOfEvent, window.from) : sql`true`
-          )})::int`,
-        ])
-      )
-      const [[row], [pastRow]] = await Promise.all([
-        database
-          .select({ total: sql<number>`count(*)::int`, ...counted })
+      const spans = festivals ? festivalSpans(site.id, nowDay, nowTime, database) : null
+      const within = (window: EventDayWindow) =>
+        and(
+          window.to ? lte(siteEvents.startDate, window.to) : undefined,
+          window.from ? gte(lastDayOfEvent, window.from) : undefined
+        )
+      /** The rows the list would show inside these days: one per event, and one per festival. */
+      const rowsIn = (window: EventDayWindow, past: boolean) => {
+        const days = within(window) ?? sql`true`
+        if (!spans) return sql<number>`(count(*) filter (where ${days}))::int`
+        const { alone, inFestival } = foldedInto(spans, { query, past, nowDay, nowTime })
+        return sql<number>`(
+          count(*) filter (where ${and(alone, days)})
+          + count(distinct ${spans.id}) filter (where ${and(inFestival, days)})
+        )::int`
+      }
+      const counted = async (columns: Record<string, SQL<number>>, past: boolean) => {
+        const rows = database
+          .select(columns)
           .from(siteEvents)
           .leftJoin(directoryListings, listingOfEvent)
-          .where(where),
-        database
-          .select({ total: sql<number>`count(*)::int` })
-          .from(siteEvents)
-          .leftJoin(directoryListings, listingOfEvent)
-          .where(
-            eventsNarrowedBy(
-              site.id,
-              nowDay,
-              nowTime,
-              {
-                placeId,
-                categoryId,
-                distanceKm: null,
-                radius: null,
-                query,
-                past: true,
-              },
-              database
-            )
-          ),
+          .$dynamic()
+        const [row] = await (spans
+          ? rows.leftJoin(spans, eq(spans.id, siteEvents.festivalId))
+          : rows
+        ).where(
+          eventsNarrowedBy(
+            site.id,
+            nowDay,
+            nowTime,
+            {
+              placeId,
+              categoryId,
+              distanceKm: past ? null : distanceKm,
+              radius: past ? null : radius,
+              // While festivals are one row, the words are asked in `foldedInto`.
+              query: spans ? null : query,
+              past,
+            },
+            database
+          )
+        )
+        return (key: string) => Number(row?.[key] ?? 0)
+      }
+      const [toCome, over] = await Promise.all([
+        counted(
+          {
+            total: rowsIn({}, false),
+            ...Object.fromEntries(windows.map((window, index) => [`w${index}`, rowsIn(window, false)])),
+          },
+          false
+        ),
+        counted({ total: rowsIn({}, true) }, true),
       ])
-      const read = (key: string) => Number(row?.[key as "total"] ?? 0)
       return {
-        anyTime: read("total"),
-        windows: windows.map((_, index) => read(`w${index}`)),
-        past: pastRow?.total ?? 0,
+        anyTime: toCome("total"),
+        windows: windows.map((_, index) => toCome(`w${index}`)),
+        past: over("total"),
       }
     }
   )
@@ -1209,32 +1474,24 @@ export function readEventCategories(
 /** More upcoming events than a site plans, in a file a calendar app still reads. */
 const CALENDAR_FEED_LIMIT = 500
 
-type CalendarFeed = {
-  timeZone: string
-  events: (EventWhen & {
-    id: string
-    title: string
-    slug: string
-    summary: string
-    placeName: string
-    placeAddress: string
-    cancelled: boolean
-  })[]
+type CalendarEvent = EventWhen & {
+  id: string
+  title: string
+  slug: string
+  summary: string
+  placeName: string
+  placeAddress: string
+  cancelled: boolean
 }
 
-/**
- * The events for the site's calendar subscription: published and not over
- * yet by the site's clock, soonest first. Null unless the Events page is open
- * to everyone, because a calendar app asking for the feed is never signed in.
- */
-export async function readCalendarFeed(
-  siteId: string,
-  at: Date,
-  database: CustomShellDb = db
-): Promise<CalendarFeed | null> {
-  if (!(await eventsArePublic(siteId, database))) return null
-  const timeZone = await siteTimeZone(siteId, database)
-  const [nowDay = "", nowTime = ""] = wallClockAt(timeZone, at).split("T")
+type CalendarFeed = { timeZone: string; events: CalendarEvent[] }
+
+/** Events as a calendar file holds them, soonest first. */
+async function calendarEvents(
+  where: SQL | undefined,
+  limit: number,
+  database: CustomShellDb
+): Promise<CalendarEvent[]> {
   const rows = await database
     .select({
       id: siteEvents.id,
@@ -1251,18 +1508,194 @@ export async function readCalendarFeed(
     })
     .from(siteEvents)
     .leftJoin(directoryListings, listingOfEvent)
-    .where(and(listedEventsOnSite(siteId), notOverAt(nowDay, nowTime)))
+    .where(where)
     .orderBy(...soonestFirst)
-    .limit(CALENDAR_FEED_LIMIT)
+    .limit(limit)
+  return rows.map(({ scheduleStatus, ...row }) => ({
+    ...row,
+    cancelled: scheduleStatus === "cancelled",
+    startTime: toClock(row.startTime),
+    endTime: row.endTime ? toClock(row.endTime) : null,
+  }))
+}
+
+/**
+ * Every event a visitor finds in one festival, over or not, for "Add all to
+ * calendar". Whether they may open the festival is the caller's to ask.
+ */
+export function readFestivalCalendarEvents(
+  siteId: string,
+  festivalId: string,
+  database: CustomShellDb = db
+): Promise<CalendarEvent[]> {
+  return calendarEvents(
+    and(listedEventsOnSite(siteId), eq(siteEvents.festivalId, festivalId)),
+    MAX_FESTIVAL_EVENTS,
+    database
+  )
+}
+
+/** An event on a festival's schedule. */
+export type FestivalScheduleEvent = PublicEventCard & {
+  /** Every category it is filed under, for the schedule's category filter. */
+  categories: PublicCategoryLink[]
+  /** Its place's address part, for the place filter. Empty with no place. */
+  placeSlug: string
+  /** The listing the place is, for "Places taking part". */
+  listingId: string | null
+}
+
+/**
+ * One festival's events as its schedule lists them, soonest first, past ones
+ * and all. Whether the visitor may open the festival is the caller's to ask.
+ */
+export async function readFestivalEvents(
+  siteId: string,
+  festivalId: string,
+  database: CustomShellDb = db
+): Promise<FestivalScheduleEvent[]> {
+  const rows = await database
+    .select({
+      ...eventCardColumns,
+      listingId: siteEvents.listingId,
+      listingSlug: directoryListings.slug,
+      listingStatus: directoryListings.status,
+    })
+    .from(siteEvents)
+    .leftJoin(directoryListings, listingOfEvent)
+    .where(and(listedEventsOnSite(siteId), eq(siteEvents.festivalId, festivalId)))
+    .orderBy(...soonestFirst)
+    .limit(MAX_FESTIVAL_EVENTS)
+  if (rows.length === 0) return []
+  const [cards, filedUnder] = await Promise.all([
+    withCategoriesAndGoing(
+      siteId,
+      rows.map(({ listingId: _id, listingSlug: _slug, listingStatus: _status, ...row }) => toEventCard(row)),
+      database
+    ),
+    categoriesOfEvents(siteId, rows.map((row) => row.id), database),
+  ])
+  return cards.map((card, index) => {
+    const row = rows[index]!
+    return {
+      ...card,
+      categories: filedUnder.get(card.id) ?? [],
+      // A listing nobody can open keeps its address to itself, so its events
+      // are told apart by its name, as a typed place's are.
+      placeSlug:
+        row.listingSlug && row.listingStatus === "published"
+          ? row.listingSlug
+          : slugFromTitle(card.placeName),
+      listingId: row.listingId,
+    }
+  })
+}
+
+/**
+ * The events for the site's calendar subscription: published and not over
+ * yet by the site's clock, soonest first. Null unless the Events page is open
+ * to everyone, because a calendar app asking for the feed is never signed in.
+ */
+export async function readCalendarFeed(
+  siteId: string,
+  at: Date,
+  database: CustomShellDb = db
+): Promise<CalendarFeed | null> {
+  if (!(await eventsArePublic(siteId, database))) return null
+  const timeZone = await siteTimeZone(siteId, database)
+  const [nowDay = "", nowTime = ""] = wallClockAt(timeZone, at).split("T")
   return {
     timeZone,
-    events: rows.map(({ scheduleStatus, ...row }) => ({
-      ...row,
-      cancelled: scheduleStatus === "cancelled",
-      startTime: toClock(row.startTime),
-      endTime: row.endTime ? toClock(row.endTime) : null,
-    })),
+    events: await calendarEvents(
+      and(listedEventsOnSite(siteId), notOverAt(nowDay, nowTime)),
+      CALENDAR_FEED_LIMIT,
+      database
+    ),
   }
+}
+
+/** Listed, and on any of these days: what the month and one day's list are made of. */
+function onDaysBetween(
+  siteId: string,
+  from: string,
+  to: string,
+  categoryId: string | null,
+  database: CustomShellDb
+) {
+  return and(
+    listedEventsOnSite(siteId),
+    lte(siteEvents.startDate, to),
+    gte(lastDayOfEvent, from),
+    categoryId ? inCategory(siteId, categoryId, database) : undefined
+  )
+}
+
+/** A festival in the Events page's month, with how many of its events are on each day. */
+export type FestivalDays = {
+  festival: PublicFestivalLine
+  days: { date: string; events: number }[]
+}
+
+/**
+ * The festivals with an event on any day between two days, soonest first, for
+ * the month and one day's list. Unlike the list, an event that is over still
+ * counts, because these views show past days.
+ *
+ * Added up here rather than in the database: neither view is paged, and an
+ * event over several days counts on each of them.
+ */
+export function readFestivalDays(
+  site: VisitorSite,
+  from: string,
+  to: string,
+  now: string,
+  database: CustomShellDb = db,
+  only: { categoryId?: string } = {}
+): Promise<FestivalDays[]> {
+  const [nowDay = "", nowTime = ""] = now.split("T")
+  const categoryId = only.categoryId ?? null
+  return cachedPublicDirectoryRead(
+    site.id,
+    "festival-days",
+    { from, to, now, categoryId },
+    async () => {
+      const spans = festivalSpans(site.id, nowDay, nowTime, database)
+      const rows = await database
+        .select({
+          festivalId: spans.id,
+          startDate: siteEvents.startDate,
+          endDate: siteEvents.endDate,
+        })
+        .from(siteEvents)
+        .innerJoin(spans, eq(spans.id, siteEvents.festivalId))
+        .where(onDaysBetween(site.id, from, to, categoryId, database))
+      if (rows.length === 0) return []
+      const counts = new Map<string, Map<string, number>>()
+      for (const row of rows) {
+        const days = counts.get(row.festivalId) ?? new Map<string, number>()
+        for (const day of daysCovered(row.startDate, row.endDate, from, to)) {
+          days.set(day, (days.get(day) ?? 0) + 1)
+        }
+        counts.set(row.festivalId, days)
+      }
+      const festivals = await database
+        .select()
+        .from(spans)
+        .where(inArray(spans.id, [...counts.keys()]))
+        .orderBy(asc(spans.firstDay), asc(spans.firstTime), asc(spans.id))
+      return festivals.map((festival) => ({
+        // One day's list says that day's own number; the month's chips say none.
+        festival: festivalLine(
+          festival,
+          nowDay,
+          festivalEventsText(counts.get(festival.id)?.get(from) ?? 0)
+        ),
+        days: [...(counts.get(festival.id) ?? [])]
+          .map(([date, events]) => ({ date, events }))
+          .sort((a, b) => a.date.localeCompare(b.date)),
+      }))
+    }
+  )
 }
 
 /**
@@ -1279,24 +1712,43 @@ export function readEventsBetween(
   from: string,
   to: string,
   database: CustomShellDb = db,
-  only: { categoryId?: string } = {}
+  only: {
+    categoryId?: string
+    /**
+     * The site's wall clock while a festival is one line in the month, which
+     * leaves its events out of this answer. `readFestivalDays` has the lines.
+     * One holding a featured spot now stays, as it does in the list.
+     */
+    foldFestivalsAt?: string
+  } = {}
 ): Promise<PublicEventCard[]> {
   const categoryId = only.categoryId ?? null
+  const foldAt = only.foldFestivalsAt ?? null
   return cachedPublicDirectoryRead(
     site.id,
     "events-between",
-    { from, to, categoryId },
+    { from, to, categoryId, foldAt },
     async () => {
-      const rows = await database
+      const [nowDay = "", nowTime = ""] = foldAt?.split("T") ?? []
+      const spans = foldAt ? festivalSpans(site.id, nowDay, nowTime, database) : null
+      const read = database
         .select({ ...eventCardColumns, featured: eventIsFeatured })
         .from(siteEvents)
         .leftJoin(directoryListings, listingOfEvent)
+        .$dynamic()
+      const rows = await (spans
+        ? read.leftJoin(spans, eq(spans.id, siteEvents.festivalId))
+        : read
+      )
         .where(
           and(
-            listedEventsOnSite(site.id),
-            lte(siteEvents.startDate, to),
-            gte(lastDayOfEvent, from),
-            categoryId ? inCategory(site.id, categoryId, database) : undefined
+            onDaysBetween(site.id, from, to, categoryId, database),
+            spans
+              ? or(
+                  sql`${spans.id} is null`,
+                  and(notOverAt(nowDay, nowTime), pinnedToTop(nowDay, nowTime))
+                )
+              : undefined
           )
         )
         .orderBy(...soonestFirst)
@@ -1333,6 +1785,7 @@ export async function eventSearchResults(
   const bodyText = sql<string>`jsonb_path_query_array(${siteEvents.body}, '$.**.text')::text`
   const rows = await database
     .select({
+      id: siteEvents.id,
       title: siteEvents.title,
       slug: siteEvents.slug,
       summary: siteEvents.summary,
@@ -1358,15 +1811,26 @@ export async function eventSearchResults(
     )
     .limit(limit)
 
-  return rows.map((row) => ({
-    type: "Event",
-    title: row.title,
-    snippet: searchSnippet(
+  // The whole-site search is read by nobody signed in, so a festival is named
+  // only while its page is open to everyone.
+  const festivals = (await festivalsArePublic(siteId, database))
+    ? await festivalNamesFor(siteId, rows.map((row) => row.id), database)
+    : new Map<string, PartOfFestival>()
+  return rows.map((row) => {
+    const festival = festivals.get(row.id)
+    const snippet = searchSnippet(
       row.summary.trim() || postBodyText(cleanPostBody(row.body)),
       query
-    ),
-    path: `/events/${row.slug}`,
-  }))
+    )
+    return {
+      type: "Event",
+      title: row.title,
+      snippet: festival
+        ? [`Part of ${festival.title}`, snippet].filter(Boolean).join(" · ")
+        : snippet,
+      path: `/events/${row.slug}`,
+    }
+  })
 }
 
 type EventSuggestion = { title: string; slug: string; startDate: string }

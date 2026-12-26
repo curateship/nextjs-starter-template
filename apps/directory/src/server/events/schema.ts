@@ -20,14 +20,60 @@ import { directoryListings } from "@/server/directory/schema"
 import { customShellUsers, customShellWorkspaces } from "@/server/schema"
 
 /**
+ * A festival: one page at /festivals/<address> that gathers many events (task
+ * events/38, `drizzle/0183_cms_event_festivals.sql`). It has no dates and no
+ * place of its own. Both come from the events whose `festivalId` names it.
+ */
+export const eventFestivals = pgTable(
+  "event_festivals",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    workspaceId: varchar("workspace_id", { length: 36 })
+      .notNull()
+      .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 200 }).notNull(),
+    /** The address part after /festivals/, unique per site. */
+    slug: varchar("slug", { length: 160 }).notNull(),
+    summary: varchar("summary", { length: 300 }).notNull().default(""),
+    /** The write-up. Plain text, where an empty line starts a new paragraph. */
+    body: text("body").notNull().default(""),
+    /** A media-library URL, or empty. */
+    coverImage: varchar("cover_image", { length: 600 }).notNull().default(""),
+    /** 'draft' or 'published'. A draft is in no list and has no page. */
+    status: varchar("status", { length: 20 }).notNull().default("draft"),
+    /** Switched on by an admin, free. It counts until the last event is over. */
+    featured: boolean("featured").notNull().default(false),
+    /** The first publish, which the feed orders by. Later ones keep it. */
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("ux_event_festivals_workspace_slug").on(
+      table.workspaceId,
+      table.slug
+    ),
+    check(
+      "event_festivals_status_check",
+      sql`${table.status} IN ('draft', 'published')`
+    ),
+    check(
+      "event_festivals_published_at_check",
+      sql`${table.status} <> 'published' OR ${table.publishedAt} IS NOT NULL`
+    ),
+  ]
+)
+
+/**
  * Each site's events. The matching SQL is `drizzle/0083_cms_events.sql`,
  * `drizzle/0084_cms_events_visibility.sql` for `visibility`,
  * `drizzle/0085_cms_event_repeats.sql` for the repeat columns,
  * `drizzle/0086_cms_event_listing.sql` for `listing_id`,
  * `drizzle/0087_cms_event_position.sql` for the map position,
  * `drizzle/0091_cms_event_source_link.sql` for `source_url`,
- * `drizzle/0093_cms_featured_events.sql` for `featured`, and
- * `drizzle/0094_cms_event_sign_ups.sql` for `takes_sign_ups` and `seats`.
+ * `drizzle/0093_cms_featured_events.sql` for `featured`,
+ * `drizzle/0094_cms_event_sign_ups.sql` for `takes_sign_ups` and `seats`, and
+ * `drizzle/0183_cms_event_festivals.sql` for `festival_id`.
  *
  * The start and end are a date plus the site's own clock time, never one
  * moment, so a daylight-saving change or a new site time zone never moves an
@@ -163,6 +209,15 @@ export const siteEvents = pgTable(
     notice: varchar("notice", { length: 20 }),
     /** Goes up by one on each real change; a sign-up behind it is emailed. */
     noticeNumber: integer("notice_number").notNull().default(0),
+    /**
+     * The festival it is part of, one at most, from 0183. Saved by
+     * `festivals.ts` alone, never by the event's own save, and never copied to
+     * a repeat's dates: on a main event it means that one date.
+     */
+    festivalId: varchar("festival_id", { length: 36 }).references(
+      () => eventFestivals.id,
+      { onDelete: "set null" }
+    ),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -175,6 +230,7 @@ export const siteEvents = pgTable(
     ),
     uniqueIndex("ux_events_series_date").on(table.seriesId, table.seriesDate),
     index("ix_events_listing").on(table.listingId),
+    index("ix_events_festival").on(table.festivalId),
     check(
       "events_series_date_check",
       sql`(${table.seriesId} IS NULL) = (${table.seriesDate} IS NULL)`

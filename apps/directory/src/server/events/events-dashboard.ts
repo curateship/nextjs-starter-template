@@ -24,6 +24,7 @@ import { db, type CustomShellDb } from "@/server/db"
 import { categories, categoryRelationships, directoryCustomSections, directoryFeaturedEntitlements } from "@/server/directory/schema"
 import { siteTimeZone } from "@/server/directory/settings"
 import { eventTabFilters, listEvents, nextStartOn, notOverOn, type EventListTab } from "@/server/events/events"
+import { countFestivals } from "@/server/events/festivals"
 import { directoryEventPages, EVENT_CONTENT_TYPE, eventSignUps, siteEvents } from "@/server/events/schema"
 import { pendingEventSubmissionCount } from "@/server/events/submissions"
 import { customShellUsers } from "@/server/schema"
@@ -147,19 +148,21 @@ export type EventsSectionCounts = Record<EventsListSection, number>
 
 /**
  * Each pill counts what its row opens on: Events every event, a repeat once;
- * Sign-ups everyone coming, the row's default filter; Featured events the
- * spots running now; Custom fields every event section.
+ * Festivals every festival; Sign-ups everyone coming, the row's default
+ * filter; Featured events the spots running now; Custom fields every event
+ * section.
  */
 export async function eventsSectionCounts(
   workspaceId: string,
   database: CustomShellDb = db,
   at: Date = now()
 ): Promise<EventsSectionCounts> {
-  const [events, signups, featured, fields] = await Promise.all([
+  const [events, festivals, signups, featured, fields] = await Promise.all([
     database
       .select({ total })
       .from(siteEvents)
       .where(and(eq(siteEvents.workspaceId, workspaceId), isNull(siteEvents.seriesId))),
+    countFestivals(workspaceId, database),
     database
       .select({ total })
       .from(eventSignUps)
@@ -172,6 +175,7 @@ export async function eventsSectionCounts(
   ])
   return {
     events: events[0]?.total ?? 0,
+    festivals,
     signups: signups[0]?.total ?? 0,
     featured: featured.total,
     fields: fields[0]?.total ?? 0,

@@ -14,9 +14,10 @@ import { sitePosts } from "@/server/posts/schema"
 /**
  * Old addresses keep working.
  *
- * When a listing, event, post, deal, guide, job, property or category changes
- * its address, the address it left is kept with the one it has now. A public
- * page asked for an address nobody has looks here, and only then, and forwards with a permanent redirect.
+ * When a listing, event, post, deal, guide, job, property, category or
+ * festival changes its address, the address it left is kept with the one it
+ * has now. A public page asked for an address nobody has looks here, and only
+ * then, and forwards with a permanent redirect.
  *
  * The admin never types a rule. The save that changes an address writes the
  * row, in the same transaction as the save, so a rename can never land without
@@ -43,6 +44,7 @@ export const OLD_ADDRESS_KINDS = [
   "job",
   "property",
   "category",
+  "festival",
 ] as const
 
 export type OldAddressKind = (typeof OLD_ADDRESS_KINDS)[number]
@@ -190,9 +192,9 @@ export async function currentAddressFor(
 /**
  * Whether a record of this kind has a public page at this address.
  *
- * Events, deals and jobs are asked through their own `public.ts`, the one file
- * allowed to decide what a visitor may see of them. Loaded when needed, so
- * this file and those modules never load each other.
+ * Events, festivals, deals and jobs are asked through their own public file,
+ * the one allowed to decide what a visitor may see of them. Loaded when needed,
+ * so this file and those modules never load each other.
  */
 async function pageExists(
   siteId: string,
@@ -203,6 +205,10 @@ async function pageExists(
   if (kind === "event") {
     const { eventPageExists } = await import("@/server/events/public")
     return eventPageExists(siteId, slug, database)
+  }
+  if (kind === "festival") {
+    const { festivalPageExists } = await import("@/server/events/public-festivals")
+    return festivalPageExists(siteId, slug, database)
   }
   if (kind === "promotion") {
     const { dealPageExists } = await import("@/server/promotions/public")

@@ -20,12 +20,13 @@ import {
 } from "@/components/directory/listings-dashboard/section-parts"
 import { EventDatesList, EventRepeatFields, SeriesDateNote } from "@/components/events/event-repeat-cards"
 import { EventMoveQuestion, type EventStart } from "@/components/events/event-move-question"
+import { useJoinFestival } from "@/components/events/events-dashboard/use-join-festival"
 import { EventScheduleRow } from "@/components/events/event-schedule-row"
 import { EventSignUpsFields } from "@/components/events/event-sign-ups-card"
 import { PostEditor } from "@/components/posts/post-editor"
 import { CharacterCount } from "@/components/shared/character-count"
 import { ImageUpload } from "@/components/shared/image-upload"
-import { PickDayRow, PickMenuRow, PickRow } from "@/components/shared/notes/pick-rows"
+import { PickDayRow, PickMenuRow, PickRow, RowButton } from "@/components/shared/notes/pick-rows"
 import { PanelCard } from "@/components/shared/panel-card"
 import { RecordPreviewLink } from "@/components/shared/record-preview-link"
 import { Button } from "@/components/ui/button"
@@ -43,6 +44,7 @@ import {
   type EventSignUp,
   type EventWaitingPerson,
 } from "@/lib/api/events/events"
+import { getFestivalErrorMessage, leaveFestival } from "@/lib/api/events/festivals"
 import type { ListingChoice } from "@/lib/api/posts/posts"
 import { categoryTreeOrder } from "@/lib/directory/category-tree"
 import { formCustomValues, type CustomValues } from "@/lib/directory/custom-fields"
@@ -54,12 +56,14 @@ import { readSeats } from "@/lib/events/sign-up-fields"
 import { cleanTicketsUrl, TICKETS_URL_MAX } from "@/lib/events/tickets-url"
 import { EVENT_TITLE_MAX, PLACE_ADDRESS_MAX, PLACE_NAME_MAX } from "@/lib/events/field-lengths"
 import { formatDate } from "@/lib/format/format-time"
+import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useLoad } from "@/lib/hooks/use-load"
 import type { PostBody } from "@/lib/posts/post-body"
 
 const SUMMARY_MAX = 300
 
 const STATUS_LABELS = { draft: "Draft", published: "Published" } as const
+const NO_FESTIVAL = "none"
 const VISIBILITY_LABELS = { public: "Public", private: "Private, link only" } as const
 
 /**
@@ -362,8 +366,45 @@ function EventForm({
           { duration: 15_000 }
         )
       }
+      if (saved.keptForFestivals.length) {
+        toast.warning(
+          `${listOfDays(saved.keptForFestivals)} ${saved.keptForFestivals.length === 1 ? "is in a festival, so it was" : "are in a festival, so they were"} kept. Open ${saved.keptForFestivals.length === 1 ? "it" : "them"} under Later dates to change or delete ${saved.keptForFestivals.length === 1 ? "it" : "them"}.`,
+          { duration: 15_000 }
+        )
+      }
     },
   })
+
+  // The festival has a door of its own, never the autosave above: a date saved
+  // through that one stops following its repeat (task events/38, Part 2).
+  const [festivalId, setFestivalId] = React.useState(data.festivals.festivalId)
+  const joining = useJoinFestival({
+    onJoined: (joined) => {
+      setFestivalId(joined)
+      onSaved()
+    },
+  })
+  const [runLeave] = useAsyncAction(getFestivalErrorMessage)
+  const pickFestival = (next: string) => {
+    if (next !== NO_FESTIVAL) return joining.join(next, [event.id])
+    void runLeave(async () => {
+      await leaveFestival(event.id)
+      setFestivalId(null)
+      onSaved()
+    })
+  }
+  const festivalTitles = new Map(data.festivals.choices.map((choice) => [choice.id, choice.title]))
+  const festivalTitle = festivalId ? festivalTitles.get(festivalId) : undefined
+  /** The festival line's look and choices, on the event and on a repeat's first date. */
+  const festivalPick = {
+    empty: !festivalTitle,
+    options: [
+      { value: NO_FESTIVAL, label: "None" },
+      ...data.festivals.choices.map((choice) => ({ value: choice.id, label: choice.title })),
+    ],
+    selected: festivalId ?? NO_FESTIVAL,
+    onPick: pickFestival,
+  }
 
   const address = useAddressPart({
     id: "event-slug",
@@ -450,7 +491,21 @@ function EventForm({
                         label: "Later dates",
                         content: (
                           <div className="p-3">
-                            <EventDatesList series={series} disabled={false} onOpenDate={onOpenEvent} />
+                            <EventDatesList
+                              series={series}
+                              disabled={false}
+                              onOpenDate={onOpenEvent}
+                              festivalOf={(id) => festivalTitles.get(data.festivals.dates[id] ?? "")}
+                              firstDate={
+                                festivalTitles.size ? (
+                                  <PickMenuRow
+                                    label={`${formatEventShortDay(startDate)}, ${formatEventClock(startTime)}`}
+                                    value={festivalTitle ?? "No festival"}
+                                    {...festivalPick}
+                                  />
+                                ) : null
+                              }
+                            />
                           </div>
                         ),
                       },
@@ -719,6 +774,20 @@ function EventForm({
                         )}
                       </PickRow>
                     </div>
+                    {!festivalTitles.size ? (
+                      <PickRow label="Festival" value="None" empty>
+                        <p className="text-sm text-muted-foreground">Make a festival in the Festivals row first.</p>
+                      </PickRow>
+                    ) : series.dates.length ? (
+                      <RowButton
+                        label="Festival"
+                        value="Set on each date"
+                        open={false}
+                        onClick={() => menu.onTabChange("later-dates")}
+                      />
+                    ) : (
+                      <PickMenuRow label="Festival" value={festivalTitle ?? "None"} {...festivalPick} />
+                    )}
                   </PickGroup>
 
                   <CustomFieldGroups sections={data.customSections} values={customValues} onChange={setCustomValues} />
@@ -828,6 +897,7 @@ function EventForm({
           </>
         }
       />
+      {joining.window}
       <EventMoveQuestion
         open={askingMove}
         title={title.trim() || "this event"}

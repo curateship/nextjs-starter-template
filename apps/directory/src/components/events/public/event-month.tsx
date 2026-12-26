@@ -9,7 +9,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import type { EventCategory, PublicEventCard } from "@/lib/api/events/public"
+import type {
+  EventCategory,
+  FestivalDays,
+  PublicEventCard,
+  PublicFestivalLine,
+} from "@/lib/api/events/public"
 import {
   addMonths,
   daysCovered,
@@ -32,6 +37,10 @@ import { SCHEDULE_STATUS_LABELS } from "@/lib/events/schedule-status"
  * event over several days shows on every one of them. A featured event that
  * is not over carries the featured badge's sparkle, named for a screen reader.
  *
+ * A festival is one line on each day that holds one of its events, above the
+ * day's single events (task events/38). It has no time, because its events
+ * start at different ones.
+ *
  * "Today" is the site's today, sent by the server, so the ring lands on the
  * same day for every visitor wherever they are. A category filter stays on
  * every link out of the grid: the months either side, Today and a day's list.
@@ -39,11 +48,13 @@ import { SCHEDULE_STATUS_LABELS } from "@/lib/events/schedule-status"
 export function EventMonth({
   month,
   events,
+  festivals,
   today,
   category,
 }: {
   month: YearMonth
   events: PublicEventCard[]
+  festivals: FestivalDays[]
   today: string
   /** The category the grid is narrowed to, or null for every event. */
   category: EventCategory | null
@@ -54,16 +65,21 @@ export function EventMonth({
   // events arrive soonest first, so one still running from an earlier day
   // sits above the ones that start on the day.
   const byDay = React.useMemo(() => {
-    const days = new Map<string, PublicEventCard[]>()
+    const days = new Map<string, DayLine[]>()
+    const add = (day: string, line: DayLine) =>
+      days.set(day, [...(days.get(day) ?? []), line])
     const from = cells[0]!.date
     const to = cells[cells.length - 1]!.date
+    for (const { festival, days: on } of festivals) {
+      for (const day of on) add(day.date, { kind: "festival", festival })
+    }
     for (const event of events) {
       for (const day of daysCovered(event.startDate, event.endDate, from, to)) {
-        days.set(day, [...(days.get(day) ?? []), event])
+        add(day, { kind: "event", event })
       }
     }
     return days
-  }, [cells, events])
+  }, [cells, events, festivals])
   const inMonth = cells.some(
     (cell) => cell.inCurrentMonth && byDay.has(cell.date)
   )
@@ -76,9 +92,9 @@ export function EventMonth({
         <WeekdayRow short={false} />
         <div className="grid grid-cols-7">
           {cells.map((cell) => {
-            const dayEvents = byDay.get(cell.date) ?? []
-            const shown = dayEvents.slice(0, EVENTS_PER_DAY_CELL)
-            const more = dayEvents.length - shown.length
+            const lines = byDay.get(cell.date) ?? []
+            const shown = lines.slice(0, EVENTS_PER_DAY_CELL)
+            const more = lines.length - shown.length
             return (
               <div
                 key={cell.date}
@@ -93,47 +109,18 @@ export function EventMonth({
                   today={cell.date === today}
                   inMonth={cell.inCurrentMonth}
                 />
-                {shown.map((event) => (
-                  <Tooltip key={event.id}>
-                    <TooltipTrigger asChild>
-                      <Link
-                        to="/events/$slug"
-                        params={{ slug: event.slug }}
-                        className={cn(
-                          "block truncate rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-medium transition-colors hover:bg-primary/20",
-                          focusRing
-                        )}
-                      >
-                        {event.featured ? (
-                          <>
-                            <SparklesIcon
-                              aria-hidden="true"
-                              className="mr-1 inline size-3 align-[-2px]"
-                            />
-                            <span className="sr-only">Featured: </span>
-                          </>
-                        ) : null}
-                        {/* Cancelled or postponed stays in the month, named first
-                            (task events/27). */}
-                        {event.scheduleStatus !== "scheduled" ? (
-                          <span className="mr-1 font-semibold">
-                            {SCHEDULE_STATUS_LABELS[event.scheduleStatus]}:
-                          </span>
-                        ) : null}
-                        {/* The start time goes on the first day only. */}
-                        {event.startDate === cell.date ? (
-                          <span className="mr-1 text-muted-foreground">
-                            {formatEventClock(event.startTime)}
-                          </span>
-                        ) : null}
-                        {event.title}
-                      </Link>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      {event.featured ? `Featured: ${event.title}` : event.title}
-                    </TooltipContent>
-                  </Tooltip>
-                ))}
+                {shown.map((line) =>
+                  line.kind === "event" ? (
+                    <EventChip
+                      key={line.event.id}
+                      event={line.event}
+                      // The start time goes on the first day only.
+                      firstDay={line.event.startDate === cell.date}
+                    />
+                  ) : (
+                    <FestivalChip key={line.festival.id} festival={line.festival} />
+                  )
+                )}
                 {more > 0 ? (
                   <Link
                     to="/events"
@@ -156,7 +143,7 @@ export function EventMonth({
         <WeekdayRow short />
         <div className="grid grid-cols-7">
           {cells.map((cell) => {
-            const count = byDay.get(cell.date)?.length ?? 0
+            const lines = byDay.get(cell.date) ?? []
             const content = (
               <>
                 <DayNumber
@@ -169,19 +156,19 @@ export function EventMonth({
                   aria-hidden="true"
                   className={cn(
                     "size-1.5 rounded-full",
-                    count ? "bg-primary" : "bg-transparent"
+                    lines.length ? "bg-primary" : "bg-transparent"
                   )}
                 />
               </>
             )
             const cellClass =
               "flex h-12 flex-col items-center justify-center gap-0.5"
-            return count ? (
+            return lines.length ? (
               <Link
                 key={cell.date}
                 to="/events"
                 search={{ day: cell.date, category: categorySlug }}
-                aria-label={`${formatEventShortDay(cell.date)}: ${count} ${count === 1 ? "event" : "events"}`}
+                aria-label={`${formatEventShortDay(cell.date)}: ${dayWords(lines)}`}
                 className={cn(cellClass, "rounded-md", focusRing)}
               >
                 {content}
@@ -203,6 +190,88 @@ export function EventMonth({
         </p>
       )}
     </div>
+  )
+}
+
+/** What one day holds: a festival with an event on it, or an event of its own. */
+type DayLine =
+  | { kind: "event"; event: PublicEventCard }
+  | { kind: "festival"; festival: PublicFestivalLine }
+
+/** "Taste of Toronto and 2 events", for a phone's day, which shows only a dot. */
+function dayWords(lines: DayLine[]): string {
+  const names = lines.flatMap((line) => (line.kind === "festival" ? [line.festival.title] : []))
+  const events = lines.length - names.length
+  if (events) names.push(events === 1 ? "1 event" : `${events} events`)
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!
+}
+
+function EventChip({ event, firstDay }: { event: PublicEventCard; firstDay: boolean }) {
+  return (
+    <DayChip title={event.title} featured={Boolean(event.featured)}>
+      <Link to="/events/$slug" params={{ slug: event.slug }} className={chipClass}>
+        {event.featured ? <FeaturedMark /> : null}
+        {/* Cancelled or postponed stays in the month, named first (task events/27). */}
+        {event.scheduleStatus !== "scheduled" ? (
+          <span className="mr-1 font-semibold">
+            {SCHEDULE_STATUS_LABELS[event.scheduleStatus]}:
+          </span>
+        ) : null}
+        {firstDay ? (
+          <span className="mr-1 text-muted-foreground">
+            {formatEventClock(event.startTime)}
+          </span>
+        ) : null}
+        {event.title}
+      </Link>
+    </DayChip>
+  )
+}
+
+function FestivalChip({ festival }: { festival: PublicFestivalLine }) {
+  return (
+    <DayChip title={festival.title} featured={festival.featured}>
+      <Link
+        to="/festivals/$slug"
+        params={{ slug: festival.slug }}
+        className={cn(chipClass, "font-semibold")}
+      >
+        {festival.featured ? <FeaturedMark /> : null}
+        {festival.title}
+      </Link>
+    </DayChip>
+  )
+}
+
+const chipClass = cn(
+  "block truncate rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-medium transition-colors hover:bg-primary/20",
+  focusRing
+)
+
+/** The whole name on hover, because a day's column cuts most of them short. */
+function DayChip({
+  title,
+  featured,
+  children,
+}: {
+  title: string
+  featured: boolean
+  children: React.ReactElement
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{featured ? `Featured: ${title}` : title}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+function FeaturedMark() {
+  return (
+    <>
+      <SparklesIcon aria-hidden="true" className="mr-1 inline size-3 align-[-2px]" />
+      <span className="sr-only">Featured: </span>
+    </>
   )
 }
 

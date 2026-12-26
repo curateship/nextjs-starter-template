@@ -7,6 +7,7 @@ import {
   inArray,
   isNotNull,
   not,
+  or,
   sql,
 } from "drizzle-orm"
 
@@ -301,22 +302,28 @@ function futureDatesFollowing(mainId: string, today: string) {
  * Deletes the future dates that still follow the main event, so the rule can
  * make them again. The past, and dates saved by themselves, stay. So does a
  * date somebody has signed up for, because deleting it would delete their
- * place; its days come back, soonest first, so the admin can be told.
+ * place, and one the admin put in a festival, because the date made in its
+ * place would not be in it. Their days come back, soonest first, so the admin
+ * can be told.
  */
 async function clearFutureDates(
   main: EventRow,
   today: string,
   database: CustomShellDb
-): Promise<string[]> {
+): Promise<{ forSignUps: string[]; forFestivals: string[] }> {
   const kept = await database.transaction(async (tx) => {
-    const withSignUps = await tx
-      .select({ startDate: siteEvents.startDate })
+    const keep = or(holdsSignUps(tx), isNotNull(siteEvents.festivalId))!
+    const staying = await tx
+      .select({
+        startDate: siteEvents.startDate,
+        signedUp: sql<boolean>`${holdsSignUps(tx)}`,
+      })
       .from(siteEvents)
-      .where(and(futureDatesFollowing(main.id, today), holdsSignUps(tx)))
+      .where(and(futureDatesFollowing(main.id, today), keep))
       .orderBy(asc(siteEvents.seriesDate))
     const cleared = await tx
       .delete(siteEvents)
-      .where(and(futureDatesFollowing(main.id, today), not(holdsSignUps(tx))))
+      .where(and(futureDatesFollowing(main.id, today), not(keep)))
       .returning({ id: siteEvents.id, slug: siteEvents.slug })
     await forgetAddressesOf(
       tx,
@@ -334,7 +341,11 @@ async function clearFutureDates(
       .update(siteEvents)
       .set({ repeatMadeUntil: null })
       .where(eq(siteEvents.id, main.id))
-    return withSignUps.map((row) => row.startDate)
+    // A date kept for both reasons is said once, for the people on its list.
+    return {
+      forSignUps: staying.filter((row) => row.signedUp).map((row) => row.startDate),
+      forFestivals: staying.filter((row) => !row.signedUp).map((row) => row.startDate),
+    }
   })
   clearPublicDirectoryCache(main.workspaceId)
   return kept
@@ -391,8 +402,9 @@ export type EventSave = Parameters<typeof updateEvent>[2] & {
  * transaction so a refused repeat leaves nothing half saved.
  *
  * `keptDates` names the future dates that were saved by themselves and were
- * kept when the rule or the start day changed, and `keptForSignUps` the ones
- * kept because somebody signed up for them, so the admin can be told.
+ * kept when the rule or the start day changed, `keptForSignUps` the ones kept
+ * because somebody signed up for them, and `keptForFestivals` the ones kept
+ * because they are in a festival, so the admin can be told.
  */
 export async function saveEventAndDates(
   workspaceId: string,
@@ -404,6 +416,7 @@ export async function saveEventAndDates(
   event: SiteEvent
   keptDates: string[]
   keptForSignUps: string[]
+  keptForFestivals: string[]
 }> {
   const { categoryIds, repeat: rawRepeat, tellMovedTo, ...fields } = input
   const position = await positionForSave(workspaceId, id, fields, database)
@@ -471,6 +484,7 @@ export async function saveEventAndDates(
         event: { ...event, repeat: newRule },
         keptDates: [],
         keptForSignUps: [],
+        keptForFestivals: [],
       }
     }
 
@@ -483,15 +497,20 @@ export async function saveEventAndDates(
     }
     const today = await siteToday(workspaceId, tx, at)
     let keptDates: string[] = []
-    let keptForSignUps: string[] = []
+    let keptFor: { forSignUps: string[]; forFestivals: string[] } = { forSignUps: [], forFestivals: [] }
     if (ruleChanged || before.startDate !== event.startDate) {
-      keptForSignUps = await clearFutureDates(before, today, tx)
+      keptFor = await clearFutureDates(before, today, tx)
       keptDates = await datesSavedAlone(id, today, tx)
     } else {
       await copyMainToDates(await readRow(workspaceId, id, tx), today, tx)
     }
     await topUpSeries(await readRow(workspaceId, id, tx), today, tx)
-    return { event: { ...event, repeat: newRule }, keptDates, keptForSignUps }
+    return {
+      event: { ...event, repeat: newRule },
+      keptDates,
+      keptForSignUps: keptFor.forSignUps,
+      keptForFestivals: keptFor.forFestivals,
+    }
   })
 }
 

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router"
 
 import { PinMap } from "@/components/directory/public/pin-map"
+import { PartOfFestivalLink } from "@/components/events/public/part-of-festival"
 import { Card, CardContent } from "@/components/ui/card"
 import type { EventPin } from "@/lib/api/events/public"
 import { focusRing } from "@/lib/layout/focus-ring"
@@ -81,6 +82,7 @@ export function EventMap({
               {pin.placeName ? (
                 <p className="text-sm text-muted-foreground">{pin.placeName}</p>
               ) : null}
+              <PartOfFestivalLink festival={pin.partOf} />
             </CardContent>
           </Card>
         )}

@@ -240,16 +240,19 @@ export const DIRECTORY_SUGGESTION_DELAY_MS = 200
 export const DIRECTORY_SUGGESTION_LISTING_LIMIT = 5
 export const DIRECTORY_SUGGESTION_CATEGORY_LIMIT = 3
 export const DIRECTORY_SUGGESTION_EVENT_LIMIT = 3
+export const DIRECTORY_SUGGESTION_FESTIVAL_LIMIT = 3
 export const DIRECTORY_SUGGESTION_JOB_LIMIT = 3
 export const DIRECTORY_SUGGESTION_PROPERTY_LIMIT = 3
 
-/** One row under the search box: a listing, a category page, an event, an open job or an active property. */
+/** One row under the search box: a listing, a category page, an event, a festival, an open job or an active property. */
 export type DirectorySuggestion = {
-  kind: "listing" | "category" | "event" | "job" | "property"
+  kind: "listing" | "category" | "event" | "festival" | "job" | "property"
   title: string
   slug: string
   /** An event's first day, "2026-09-26", shown beside its title. */
   startDate?: string
+  /** A festival's days, "Jul 3 to 5", shown beside its title. */
+  dates?: string
 }
 
 export type DirectorySuggestions = {
@@ -257,6 +260,8 @@ export type DirectorySuggestions = {
   categories: Array<{ title: string; slug: string }>
   /** Events not over yet, soonest first. */
   events: Array<{ title: string; slug: string; startDate: string }>
+  /** Festivals not over yet, soonest first. */
+  festivals: Array<{ title: string; slug: string; dates: string }>
   /** Open jobs, each named with its place. */
   jobs: Array<{ title: string; slug: string }>
   /** Active properties, each named with its price. Left out by an older answer. */
@@ -264,11 +269,12 @@ export type DirectorySuggestions = {
 }
 
 /**
- * Categories first, then listings, then events, then jobs, then properties.
+ * Categories first, then listings, then events, then festivals, then jobs,
+ * then properties.
  *
  * A category is a whole page of results and a listing is one shop, so somebody
  * typing "pizz" is more often after "Pizza" than after any single pizzeria.
- * Events and jobs come last because the box sits above the listings, which are
+ * Events, festivals and jobs come last because the box sits above the listings, which are
  * what it searches when Enter is pressed.
  */
 export function directorySuggestionRows(
@@ -278,6 +284,7 @@ export function directorySuggestionRows(
     ...answer.categories.map((row) => ({ kind: "category" as const, ...row })),
     ...answer.listings.map((row) => ({ kind: "listing" as const, ...row })),
     ...answer.events.map((row) => ({ kind: "event" as const, ...row })),
+    ...answer.festivals.map((row) => ({ kind: "festival" as const, ...row })),
     ...answer.jobs.map((row) => ({ kind: "job" as const, ...row })),
     ...(answer.properties ?? []).map((row) => ({ kind: "property" as const, ...row })),
   ]

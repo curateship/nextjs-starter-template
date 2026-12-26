@@ -100,8 +100,11 @@ every app built on the shell is in the repo's `docs/shell/` instead.
   how a post's own page is laid out with its contents list, the "More to read"
   cards under a post, featured posts, the Views column on Admin → Posts, and
   where posts appear once published.
+- `festivals.md` — one page for many events: making a festival, the three ways
+  an event joins one, the Festivals page, its one line on the Events page, the
+  calendar file, and Tyler's rules for all of it.
 - `events-dashboard.md` — Admin → Events as one three-panel dashboard: its
-  Overview, Events, Sign-ups, Featured events and Custom fields rows, the
+  Overview, Events, Festivals, Sign-ups, Featured events and Custom fields rows, the
   left page and its blocks, and the event record that saves itself.
 - `events.md` — each site's events: writing them, the Events page's list and
   month and its category, date and distance filters, featured events, the site's time zone and why times are stored as a day and a clock

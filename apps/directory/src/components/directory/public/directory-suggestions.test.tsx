@@ -56,6 +56,7 @@ beforeEach(async () => {
     categories: [{ title: "Pizza", slug: "pizza" }],
     listings: [{ title: "Luigi's Pizza", slug: "luigis" }],
     events: [],
+    festivals: [],
     jobs: [],
   })
   host = document.createElement("div")
@@ -178,6 +179,7 @@ describe("directory search suggestions", () => {
       events: [
         { title: "Night market", slug: "night-market", startDate: "2026-09-26" },
       ],
+      festivals: [],
       jobs: [],
     })
     await type("night")
@@ -226,11 +228,29 @@ describe("directory search suggestions", () => {
     expect(options()).toHaveLength(2)
   })
 
+  it("offers a festival with its days, and the row opens the festival", async () => {
+    vi.mocked(loadDirectorySuggestions).mockResolvedValue({
+      categories: [],
+      listings: [],
+      events: [{ title: "Lights on the water", slug: "lights-on-the-water", startDate: "2026-09-26" }],
+      festivals: [{ title: "Harbour Lights", slug: "harbour-lights", dates: "Sep 25 to 28" }],
+      jobs: [],
+    })
+    await type("lights")
+    await settle()
+    expect(options().map((item) => item.textContent)).toEqual([
+      "Lights on the waterSat, Sep 26",
+      "Harbour LightsFestival, Sep 25 to 28",
+    ])
+    expect(options()[1]?.getAttribute("href")).toBe("/festivals/harbour-lights")
+  })
+
   it("leaves a plain search box when the lookup is refused or fails", async () => {
     vi.mocked(loadDirectorySuggestions).mockResolvedValue({
       categories: [],
       listings: [],
       events: [],
+      festivals: [],
       jobs: [],
     })
     await type("pizza")

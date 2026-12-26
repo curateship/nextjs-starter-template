@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import {
   DIRECTORY_SORTS,
+  DIRECTORY_SUGGESTION_FESTIVAL_LIMIT,
   DIRECTORY_SUGGESTION_JOB_LIMIT,
   DIRECTORY_SUGGESTION_PROPERTY_LIMIT,
   type DirectorySort,
@@ -51,9 +52,8 @@ import { timeZoneLabel, wallClockAt } from "@/lib/events/event-time"
 import { siteTimeZone } from "@/server/directory/settings"
 import { listedDealsAt, type ListedDeal } from "@/server/promotions/deal-view"
 import { isFollowing } from "@/server/promotions/follows"
+import { dealsClockFor, withDealTags } from "@/server/promotions/deal-tags"
 import {
-  dealHeadlinesFor,
-  dealsAccessFor,
   listingHasDealOn,
   readListingDeals,
   readNewestDeals,
@@ -64,6 +64,8 @@ import {
   readUpcomingEvents,
   type PublicEventCard,
 } from "@/server/events/public"
+import { withFestivalNames } from "@/server/events/open-festivals"
+import { readFestivalSuggestions } from "@/server/events/public-festivals"
 import { readJobSuggestions } from "@/server/jobs/public"
 import { realEstateAccessFor, type PublicRealEstateCard } from "@/server/real-estate/public"
 import { newestRealEstateCards, readRealEstateSuggestions } from "@/server/real-estate/public-lists"
@@ -277,6 +279,7 @@ const readDirectorySuggestionsFn = createServerFn({ method: "GET" })
       listings: [],
       categories: [],
       events: [],
+      festivals: [],
       jobs: [],
     }
 
@@ -292,18 +295,19 @@ const readDirectorySuggestionsFn = createServerFn({ method: "GET" })
       return nothing
     }
 
-    const [directory, events, jobs, properties] = await Promise.all([
+    const [directory, events, festivals, jobs, properties] = await Promise.all([
       readDirectorySuggestions(site.id, data.query),
       readEventSuggestions(site.id, data.query, new Date()),
+      readFestivalSuggestions(site.id, data.query, new Date(), DIRECTORY_SUGGESTION_FESTIVAL_LIMIT),
       readJobSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_JOB_LIMIT),
       readRealEstateSuggestions(site.id, data.query, DIRECTORY_SUGGESTION_PROPERTY_LIMIT),
     ])
-    return { ...directory, events, jobs, properties }
+    return { ...directory, events, festivals, jobs, properties }
   })
 
 /**
- * The few listings, categories, events and jobs the search box offers as somebody
- * types.
+ * The few listings, categories, events, festivals, jobs and properties the
+ * search box offers as somebody types.
  */
 export function loadDirectorySuggestions(query: string) {
   return readDirectorySuggestionsFn({ data: { query } })
@@ -361,45 +365,6 @@ const geocodeDirectoryPlaceFn = createServerFn({ method: "POST" })
 /** The typed fallback when a visitor does not share browser location. */
 export function findDirectoryPlace(query: string) {
   return geocodeDirectoryPlaceFn({ data: { query } })
-}
-
-/**
- * The site's wall clock when this visitor may see the Deals page, or null when
- * they may not, so nothing about deals is read for somebody the page is
- * closed to.
- */
-async function dealsClockFor(
-  siteId: string,
-  isSignedIn: () => Promise<boolean>
-): Promise<string | null> {
-  const access = await dealsAccessFor(siteId, isSignedIn)
-  if (!access) return null
-  return wallClockAt(await siteTimeZone(siteId), new Date())
-}
-
-/**
- * The cards with their Deal tags, read after the page's cache in one query
- * for the whole page, never one per card. Unchanged when `now` is null, which
- * is how a visitor the Deals page is closed to sees no tags at all.
- *
- * Generic over the card, because a map pin is a card with two numbers on it
- * and it needs the same tag to draw its deal marker.
- */
-async function withDealTags<Card extends PublicListingCard>(
-  siteId: string,
-  listings: Card[],
-  now: string | null
-): Promise<Card[]> {
-  if (!now || listings.length === 0) return listings
-  const headlines = await dealHeadlinesFor(
-    siteId,
-    listings.map((listing) => listing.id),
-    now
-  )
-  return listings.map((listing) => {
-    const dealHeadline = headlines.get(listing.id)
-    return dealHeadline ? { ...listing, dealHeadline } : listing
-  })
 }
 
 /** Where the Follow button on a listing's page starts. */
@@ -517,7 +482,11 @@ const readDirectoryListingFn = createServerFn({ method: "GET" })
         follow,
         propertiesHere,
         whatsOn: {
-          events: upcoming.events.slice(0, EVENTS_ON_A_LISTING),
+          events: await withFestivalNames(
+            site.id,
+            upcoming.events.slice(0, EVENTS_ON_A_LISTING),
+            async () => Boolean(viewer)
+          ),
           total: upcoming.total,
           zone: timeZoneLabel(timeZone),
         },
@@ -608,7 +577,11 @@ const readDirectoryCategoryFn = createServerFn({ method: "GET" })
       return {
         ...page,
         upcomingEvents: {
-          events: upcoming.events.slice(0, EVENTS_ON_A_CATEGORY),
+          events: await withFestivalNames(
+            site.id,
+            upcoming.events.slice(0, EVENTS_ON_A_CATEGORY),
+            someoneIsSignedIn
+          ),
           total: upcoming.total,
           zone: timeZoneLabel(timeZone),
         },

@@ -49,6 +49,7 @@ import {
   type EventWhenInput,
   type SiteEvent,
 } from "@/server/events/events"
+import { festivalsForEvent, type EventFestivals } from "@/server/events/festivals"
 import {
   changeEventsAndDates,
   saveEventAndDates,
@@ -167,6 +168,8 @@ export type EventForEdit = {
   customValues: CustomValues
   /** The site's own, which says whether a start has passed. */
   timeZone: string
+  /** The site's festivals, and the one this event and each of its dates is in. */
+  festivals: EventFestivals
 }
 
 const loadEventForEditFn = createServerFn({ method: "GET" })
@@ -190,6 +193,7 @@ const loadEventForEditFn = createServerFn({ method: "GET" })
       customSections,
       rawCustomValues,
       timeZone,
+      festivals,
     ] = await Promise.all([
       listingChoicesForBody(site, event.body),
       seriesForEdit(site, event),
@@ -202,6 +206,7 @@ const loadEventForEditFn = createServerFn({ method: "GET" })
       listCustomSections(site, undefined, "event"),
       eventCustomValues(site, event.id),
       siteTimeZone(site),
+      festivalsForEvent(site, event.id),
     ])
     return {
       event,
@@ -216,6 +221,7 @@ const loadEventForEditFn = createServerFn({ method: "GET" })
       customSections,
       customValues: cleanCustomValues(customSections, rawCustomValues),
       timeZone,
+      festivals,
     }
   })
 
@@ -296,12 +302,13 @@ const updateEventFn = createServerFn({ method: "POST" })
 /**
  * The saved event, and the days of any future dates of a repeating event that
  * were kept when its repeat or start day changed: ones saved by themselves,
- * and ones somebody signed up for.
+ * ones somebody signed up for, and ones in a festival.
  */
 export type SavedEvent = {
   event: SiteEvent
   keptDates: string[]
   keptForSignUps: string[]
+  keptForFestivals: string[]
 }
 
 export function saveEvent(input: {

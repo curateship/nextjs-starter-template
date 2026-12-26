@@ -17,6 +17,7 @@ import { eventShareImageUrl } from "@/lib/events/event-share-image"
 import { guideShareImageUrl } from "@/lib/directory/guides"
 import { realEstateShareImageUrl } from "@/lib/real-estate/real-estate-share-image"
 import { eventMomentText, type EventWhen } from "@/lib/events/event-time"
+import { festivalShareImageUrl } from "@/lib/events/festivals"
 import { currencyOfCountry } from "@/lib/jobs/job-country"
 import type { ApplyBy, JobHours, PayPer } from "@/lib/jobs/job-fields"
 
@@ -109,6 +110,22 @@ export function guidePageShareImage(input: {
   }
 }
 
+/** A festival's cover first, otherwise its versioned drawn card. */
+export function festivalPageShareImage(input: {
+  coverImage: string
+  siteUrl: string
+  slug: string
+  version: string
+}): DirectoryHeadImage {
+  if (input.coverImage) return input.coverImage
+  return {
+    url: festivalShareImageUrl(input.siteUrl, input.slug, input.version),
+    type: LISTING_SHARE_IMAGE_TYPE,
+    width: LISTING_SHARE_IMAGE_WIDTH,
+    height: LISTING_SHARE_IMAGE_HEIGHT,
+  }
+}
+
 /** An event's cover photo first, otherwise its versioned drawn card. */
 export function eventPageShareImage(input: {
   coverImage: string
@@ -153,7 +170,7 @@ export function directoryHead(
       {
         rel: "alternate",
         type: "application/rss+xml",
-        title: "New listings, posts, events, guides, jobs and properties",
+        title: "New listings, posts, events, festivals, guides, jobs and properties",
         href: "/feed.xml",
       },
     ],
@@ -326,21 +343,57 @@ export function guideJsonLd(input: {
   image: string
   listings: { title: string; slug: string }[]
 }): JsonLdNode {
+  return collectionJsonLd({
+    ...input,
+    path: `/guides/${input.slug}`,
+    description: input.intro,
+    items: input.listings.map((listing) => ({ name: listing.title, path: `/directory/${listing.slug}` })),
+  })
+}
+
+/** The same for a festival, whose list is its events, soonest first. */
+export function festivalJsonLd(input: {
+  siteName: string
+  siteUrl: string
+  title: string
+  slug: string
+  summary: string
+  image: string
+  events: { title: string; slug: string }[]
+}): JsonLdNode {
+  return collectionJsonLd({
+    ...input,
+    path: `/festivals/${input.slug}`,
+    description: input.summary,
+    items: input.events.map((event) => ({ name: event.title, path: `/events/${event.slug}` })),
+  })
+}
+
+/** A page that is a list of other pages, in the order it shows them. */
+function collectionJsonLd(input: {
+  siteName: string
+  siteUrl: string
+  title: string
+  path: string
+  description: string
+  image: string
+  items: { name: string; path: string }[]
+}): JsonLdNode {
   const page: JsonLdNode = {
     "@type": "CollectionPage",
     name: input.title,
-    url: siteUrlFor(input.siteUrl, `/guides/${input.slug}`),
+    url: siteUrlFor(input.siteUrl, input.path),
   }
-  if (input.intro) page.description = input.intro
+  if (input.description) page.description = input.description
   if (input.image) page.image = input.image
-  if (input.listings.length) {
+  if (input.items.length) {
     page.mainEntity = {
       "@type": "ItemList",
-      itemListElement: input.listings.map((listing, index) => ({
+      itemListElement: input.items.map((item, index) => ({
         "@type": "ListItem",
         position: index + 1,
-        name: listing.title,
-        url: siteUrlFor(input.siteUrl, `/directory/${listing.slug}`),
+        name: item.name,
+        url: siteUrlFor(input.siteUrl, item.path),
       })),
     }
   }

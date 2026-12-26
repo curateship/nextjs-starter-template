@@ -1,6 +1,8 @@
 import { eventCalendarFile } from "@/lib/events/calendar-file"
 import { db, type CustomShellDb } from "@/server/db"
 import type { VisitorSite } from "@/server/directory/public"
+import { festivalsAccessFor } from "@/server/events/open-festivals"
+import { readFestivalCalendar } from "@/server/events/public-festivals"
 import {
   eventsAccessFor,
   readCalendarFeed,
@@ -8,8 +10,9 @@ import {
 } from "@/server/events/public"
 
 /**
- * The two calendar files a visitor's calendar app reads: one event's file at
- * /events/<address>/calendar.ics, and the whole site's subscription at
+ * The three calendar files a visitor's calendar app reads: one event's file at
+ * /events/<address>/calendar.ics, one festival's at
+ * /festivals/<address>/calendar.ics, and the whole site's subscription at
  * /events.ics. The file itself is written by `src/lib/events/calendar-file.ts`.
  */
 
@@ -91,6 +94,50 @@ export async function siteCalendarFeedResponse(input: {
   return new Response(file, {
     headers: {
       "Cache-Control": "public, max-age=300",
+      "Content-Type": CALENDAR_CONTENT_TYPE,
+    },
+  })
+}
+
+/**
+ * Every event of one festival, over or not, in one file. The same address is
+ * what a calendar app subscribes to while the page is open to everyone, so it
+ * is written as a feed and a changed time comes along at the app's next check.
+ * A signed-in member of a members-only site still gets the file, and no shared
+ * cache may keep that one.
+ */
+export async function festivalCalendarFileResponse(input: {
+  site: VisitorSite | null
+  slug: string
+  isSignedIn: () => Promise<boolean>
+  now?: Date
+  database?: CustomShellDb
+}): Promise<Response> {
+  const database = input.database ?? db
+  const { site } = input
+  if (!site) return notFound()
+  const access = await festivalsAccessFor(site.id, input.isSignedIn, database)
+  if (!access) return notFound()
+  const festival = await readFestivalCalendar(site.id, input.slug, database)
+  if (!festival) return notFound()
+
+  const file = eventCalendarFile(
+    festival.events.map((event) => ({
+      ...event,
+      url: `${site.url}/events/${event.slug}`,
+    })),
+    {
+      siteName: site.name,
+      timeZone: festival.timeZone,
+      now: input.now ?? new Date(),
+      feed: true,
+      calendarName: festival.title,
+    }
+  )
+  return new Response(file, {
+    headers: {
+      "Cache-Control": access === "everyone" ? "public, max-age=300" : "private, no-cache",
+      "Content-Disposition": `attachment; filename="${festival.slug}.ics"`,
       "Content-Type": CALENDAR_CONTENT_TYPE,
     },
   })

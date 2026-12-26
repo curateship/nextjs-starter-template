@@ -1,3 +1,4 @@
+import { PickGroup } from "@/components/shared/notes/pick-rows"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -262,10 +263,16 @@ export function EventDatesList({
   series,
   disabled,
   onOpenDate,
+  festivalOf = () => undefined,
+  firstDate = null,
 }: {
   series: EventSeries
   disabled: boolean
   onOpenDate: (id: string) => void
+  /** The title of the festival a date is in, by the date's id. */
+  festivalOf?: (id: string) => string | undefined
+  /** The first date's festival line. It is this event, so there is no date of its own to open. */
+  firstDate?: React.ReactNode
 }) {
   const { coming, past } = splitDates(series)
   const list = (dates: EventSeries["dates"], muted: boolean) => (
@@ -286,6 +293,7 @@ export function EventDatesList({
             </span>
             {date.status === "draft" ? <Badge variant="outline">Draft</Badge> : null}
             {date.editedAlone ? <Badge variant="secondary">Changed on its own</Badge> : null}
+            {festivalOf(date.id) ? <Badge variant="outline">{festivalOf(date.id)}</Badge> : null}
           </button>
         </li>
       ))}
@@ -296,6 +304,18 @@ export function EventDatesList({
       <p className="text-sm text-muted-foreground">
         This event is the first date. Open a later one to change it on its own.
       </p>
+      {firstDate ? (
+        <PickGroup
+          title="First date"
+          after={
+            <p className="px-0.5 text-xs text-muted-foreground">
+              Each date joins a festival by itself. Open a later one to pick its festival.
+            </p>
+          }
+        >
+          {firstDate}
+        </PickGroup>
+      ) : null}
       {coming.length ? list(coming, false) : <p className="text-sm">No later date is still to come.</p>}
       {past.length ? (
         <section className="grid gap-2" aria-labelledby="event-past-dates">

@@ -167,6 +167,8 @@ export type DirectoryFrontPageEvent = EventWhen & {
   /** Cancelled or postponed, labelled in place of RSVP (task events/27). */
   scheduleStatus: ScheduleStatus
   category: { name: string; slug: string } | null
+  /** The festival it is part of, when this visitor can open it. */
+  partOf?: { title: string; slug: string }
 }
 
 /**

@@ -280,6 +280,7 @@ function EventsRoute() {
         <EventMonth
           month={data.month}
           events={data.events}
+          festivals={data.festivals}
           today={data.today}
           category={data.category}
         />
@@ -299,7 +300,7 @@ function EventsRoute() {
           </div>
           <EventList
             byMonths={false}
-            events={data.events}
+            lines={data.lines}
             emptyMessage={
               categoryName
                 ? `Nothing in ${categoryName} is on that day.`
@@ -336,7 +337,7 @@ function EventsRoute() {
             </div>
           ) : null}
           <EventList
-            events={data.events}
+            lines={data.lines}
             emptyMessage={
               // Past the last page is not the same as nothing coming up.
               data.total

@@ -63,6 +63,10 @@ export const appOpenEndpoints: Record<string, string> = {
     "The Events page is a public page, so its list and month of published events have to be readable without an account. It answers for the visited site only, and returns nothing while the site has the Events page switched off or kept for members and the reader is signed out.",
   "events/public.ts:readEventFn":
     "An event's own page is public. It answers with a published event on the visited site only, so a draft is missing rather than hidden, and it follows the Events page's on/off switch before reading anything.",
+  "events/public-festivals.ts:readFestivalsFn":
+    "The Festivals page is a public page, so its list of published festivals has to be readable without an account. It answers for the visited site only, counts and dates a festival from the events a visitor could find anyway, and returns nothing while the Festivals page or the Events page is switched off, or kept for members and the reader is signed out.",
+  "events/public-festivals.ts:readFestivalFn":
+    "A festival's own page is public. It answers with a published festival on the visited site only, so a draft is missing rather than hidden, and leaves out its draft and private events altogether. It follows the Festivals page's switch and the Events page's before reading anything, and the listings beside the schedule are the published cards the browse page already shows, sent only while the Directory page is open to the reader.",
   "promotions/public.ts:readDealsPageFn":
     "The Deals page is a public page, so its list of published deals has to be readable without an account. It answers for the visited site only, leaves out drafts and deals at draft listings, and returns nothing while the site has the Deals page switched off or kept for members and the reader is signed out.",
   "promotions/public.ts:readDealFn":

@@ -19,6 +19,7 @@ import type {
   CategoriesRowData,
   DealsRowData,
   EventsRowData,
+  FestivalsRowData,
   GuidesRowData,
   PropertiesRowData,
   ListingsRowData,
@@ -40,7 +41,9 @@ import {
   directoryMapDisplayKey,
   siteTimeZone,
 } from "@/server/directory/settings"
+import { festivalsAccessFor, withFestivalNames } from "@/server/events/open-festivals"
 import { eventsAccessFor, readUpcomingEvents } from "@/server/events/public"
+import { readUpcomingFestivals } from "@/server/events/public-festivals"
 import { findCurrentUser } from "@/server/auth/security"
 import { frontPageRowPosts, postsAccessFor } from "@/server/posts/cards"
 import { siteNeighbourhoods } from "@/server/real-estate/neighbourhoods"
@@ -383,7 +386,12 @@ export async function readEventsRow(
     database,
     row.categoryId ? { categoryId: row.categoryId } : {}
   )
-  const events = upcoming.events.slice(0, row.count)
+  const events = await withFestivalNames(
+    workspaceId,
+    upcoming.events.slice(0, row.count),
+    isSignedIn,
+    database
+  )
   if (events.length === 0) return null
 
   const slug = await categorySlug(workspaceId, row.categoryId, database)
@@ -531,4 +539,29 @@ export async function readGuidesRow(
   if (guides.length === 0) return null
 
   return { action: { label: "Browse guides", href: "/guides" }, guides }
+}
+
+/** A row of festivals, the ones on now first and then the soonest (task events/38). */
+export async function readFestivalsRow(
+  workspaceId: string,
+  settings: Record<string, unknown>,
+  database: CustomShellDb = db,
+  /** The moment to read "not over yet" against. The tests fix it. */
+  at: Date = new Date()
+): Promise<FestivalsRowData | null> {
+  const row = cleanGuidesRowSettings(settings)
+  // Every card leads to a festival's page, so a visitor who may not open the
+  // Festivals page is shown no row rather than a set of closed doors.
+  if (!(await festivalsAccessFor(workspaceId, isSignedIn, database))) return null
+  const site = await siteById(workspaceId, database)
+  if (!site) return null
+  const festivals = await readUpcomingFestivals(
+    site,
+    wallClockAt(await siteTimeZone(workspaceId, database), at),
+    row.count,
+    database
+  )
+  if (festivals.length === 0) return null
+
+  return { action: { label: "Browse festivals", href: "/festivals" }, festivals }
 }

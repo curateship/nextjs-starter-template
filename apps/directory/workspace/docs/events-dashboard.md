@@ -30,8 +30,8 @@ widgets, Sign-ups, Featured events", besides Events itself):
 - **Events:** every event, a repeating one once, behind Upcoming, Past and
   Draft tabs in the header, each with its count. Upcoming is published and
   not over; a repeating event stays there while any date is still to come.
-  Search, Select (Set a category, Publish, Unpublish, Feature, Stop
-  featuring, Delete), Filter (the Views range, and a category picked on the
+  Search, Select (Set a category, Add to a festival, Publish, Unpublish,
+  Feature, Stop featuring, Delete), Filter (the Views range, and a category picked on the
   left) and New event. Each row has Duplicate, the cog and the bin, and a
   right-click menu of Mass select, Duplicate and Delete. Its pill counts every
   event.
@@ -40,6 +40,14 @@ widgets, Sign-ups, Featured events", besides Events itself):
   first night, and sorting by Date uses that next date. A past event keeps
   its own start. The rule is `nextStartOn` in `src/server/events/events.ts`,
   and the Featured events row dates its rows the same way.
+- **Festivals:** one page for many events (task events/38; Tyler, 26 Dec 2026).
+  It sits after Events. Search, Select (Delete), Filter (Status) and New
+  festival. Each row shows the title, its address, the dates, how many events
+  and the status, with Duplicate, the cog and the bin. The latest dates come
+  first, and any column sorts. The festival opens on the right with its fields as
+  lines and its events under them. `festivals.md` has the rest. A site that
+  dragged its rows into an order before Festivals existed gets it after
+  Events, not last.
 - **Sign-ups:** everyone signed up across the site's events, newest first,
   with the event each is for. Filter shows who is coming (the default and the
   pill's count), who is waiting for a seat, or everyone. A row opens the
@@ -68,7 +76,7 @@ widgets, Sign-ups, Featured events", besides Events itself):
 - **Custom fields:** the site's own event fields, the sections of them in
   the order they sit on an event's page. It is the Listings dashboard's
   Custom fields row with the events' own list (task events/07; Tyler, 19 Nov
-  2026: "Own row on Events"). It comes last so the four rows above keep
+  2026: "Own row on Events"). It comes last so the rows above keep
   Tyler's order. Its pill counts every event section. `events.md` says what
   the fields do.
 - **Event submissions stays where it was,** at `/admin/event-submissions`.
@@ -113,7 +121,9 @@ the button above the text. `events.md` says what each field does.
   - **When and where:** Start day and End day open the month straight away.
     Start time, End time, Place (the place, its street address, or a listing
     picked as the place) and Repeat open a box. On one date of a repeat, the
-    Repeat row says whose date it is and has Open main event. A new day or
+    Repeat row says whose date it is and has Open main event. Festival, after
+    Repeat, picks the festival the event is part of, or None. On an event with
+    later dates it reads "Set on each date" and opens the Later dates tab. A new day or
     start time asks first when people are on the event's list; `events.md` has
     "Moving an event people signed up for".
   - **The site's own event fields:** one list per section, named after it,
@@ -130,7 +140,12 @@ the button above the text. `events.md` says what each field does.
   answer to the event's question stops at 500 letters with a counter.
 - **Later dates tab:** only on a main event that repeats. The dates still to
   come are first, soonest at the top. Past ones follow under "Past", newest
-  first. Pressing a date opens it on the right.
+  first. Pressing a date opens it on the right. On a site with festivals the
+  first date is above them with its own festival to pick, and a later date in a
+  festival shows its name.
+- **A deleted record leaves the list at once and the first row opens.** It
+  works the way the Listings dashboard does it, for events and for festivals
+  (`listings-dashboard.md`, "The right panel").
 - **No Save button and no window.** A seat count or tickets link the server
   would refuse holds the save and says why in the footer. Clicking those red
   words opens the ⋮ on the right tab with the cursor in the box to fix.

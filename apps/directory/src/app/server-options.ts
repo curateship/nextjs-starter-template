@@ -8,6 +8,7 @@ import {
   readCategoriesRow,
   readDealsRow,
   readEventsRow,
+  readFestivalsRow,
   readGuidesRow,
   readPropertiesRow,
   readListingsRow,
@@ -25,6 +26,7 @@ import { awardsTick } from "@/server/directory/award-mail"
 import { copyDirectoryWorkspace } from "@/server/directory/workspace-copy"
 import { executeDraftEventsStep } from "@/server/events/ai-drafts"
 import { eventSearchResults, eventSitemapFiles } from "@/server/events/public"
+import { festivalSearchResults, festivalSitemapEntries } from "@/server/events/public-festivals"
 import { runRepeatTopUps } from "@/server/events/repeats"
 import { runEventNoticePass } from "@/server/events/schedule"
 import { runWaitingListPass } from "@/server/events/waiting-list"
@@ -96,6 +98,8 @@ export const appServerOptions: AppServerOptions = {
         readGuidesRow(workspaceId, settings),
       properties: ({ settings, workspaceId }) =>
         readPropertiesRow(workspaceId, settings),
+      festivals: ({ settings, workspaceId }) =>
+        readFestivalsRow(workspaceId, settings),
     },
   },
   automations: {
@@ -112,14 +116,15 @@ export const appServerOptions: AppServerOptions = {
     onCopy: copyDirectoryWorkspace,
   },
   sitemap: {
-    // Category pages, guides and neighbourhoods with a property, of which no
-    // site has thousands. Listings, events, posts, open jobs and active
+    // Category pages, guides, festivals and neighbourhoods with a property, of
+    // which no site has thousands. Listings, events, posts, open jobs and active
     // properties are in the numbered files below.
     extraEntries: async (workspaceId) =>
       (
         await Promise.all([
           directorySitemapEntries(workspaceId),
           guideSitemapEntries(workspaceId),
+          festivalSitemapEntries(workspaceId),
           realEstateNeighbourhoodSitemapEntries(workspaceId),
         ])
       ).flat(),
@@ -139,6 +144,7 @@ export const appServerOptions: AppServerOptions = {
       directorySearchResults,
       postSearchResults,
       eventSearchResults,
+      festivalSearchResults,
       guideSearchResults,
       jobSearchResults,
       realEstateSearchResults,

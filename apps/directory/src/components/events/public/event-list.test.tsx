@@ -20,7 +20,7 @@ vi.mock("@tanstack/react-router", () => ({
 }))
 
 import { EventList } from "@/components/events/public/event-list"
-import type { ListedEvent } from "@/lib/api/events/public"
+import type { ListedEvent, ListedLine, PublicFestivalLine } from "@/lib/api/events/public"
 
 const trivia: ListedEvent = {
   id: "event-1",
@@ -41,8 +41,26 @@ const trivia: ListedEvent = {
   ended: false,
 }
 
-function event(fields: Partial<ListedEvent>): ListedEvent {
-  return { ...trivia, ...fields }
+function event(fields: Partial<ListedEvent> = {}): ListedLine {
+  return { kind: "event", event: { ...trivia, ...fields } }
+}
+
+function festival(fields: Partial<PublicFestivalLine> = {}): ListedLine {
+  return {
+    kind: "festival",
+    festival: {
+      id: "festival-1",
+      title: "Harbour Lights Festival",
+      slug: "harbour-lights-festival",
+      summary: "Three nights on the water",
+      startDate: "2026-11-27",
+      dates: "Nov 27 to 29",
+      count: "12 events",
+      featured: false,
+      ended: false,
+      ...fields,
+    },
+  }
 }
 
 /** The headings, in order, with the markup's tags taken out. */
@@ -55,8 +73,8 @@ describe("the Events page's list", () => {
     const markup = renderToStaticMarkup(
       <EventList
         emptyMessage="Nothing"
-        events={[
-          trivia,
+        lines={[
+          event(),
           event({ id: "2", startDate: "2026-12-01" }),
           event({ id: "3", startDate: "2026-12-03" }),
         ]}
@@ -76,7 +94,7 @@ describe("the Events page's list", () => {
     const markup = renderToStaticMarkup(
       <EventList
         emptyMessage="Nothing"
-        events={[
+        lines={[
           event({ id: "f", startDate: "2026-12-20", featured: true }),
           event({ id: "1", featured: false }),
           event({ id: "2", startDate: "2026-12-01", featured: false }),
@@ -89,7 +107,7 @@ describe("the Events page's list", () => {
 
   it("labels a cancelled event and offers no RSVP", () => {
     const markup = renderToStaticMarkup(
-      <EventList emptyMessage="Nothing" events={[event({ scheduleStatus: "cancelled" })]} />
+      <EventList emptyMessage="Nothing" lines={[event({ scheduleStatus: "cancelled" })]} />
     )
 
     expect(markup).toContain("Cancelled")
@@ -98,18 +116,46 @@ describe("the Events page's list", () => {
 
   it("says Full in place of RSVP, and the empty line with no events", () => {
     expect(
-      renderToStaticMarkup(<EventList emptyMessage="Nothing" events={[event({ full: true })]} />)
+      renderToStaticMarkup(<EventList emptyMessage="Nothing" lines={[event({ full: true })]} />)
     ).toContain(">Full<")
-    expect(renderToStaticMarkup(<EventList emptyMessage="Nothing is on." events={[]} />)).toContain(
+    expect(renderToStaticMarkup(<EventList emptyMessage="Nothing is on." lines={[]} />)).toContain(
       "Nothing is on."
     )
+  })
+})
+
+describe("a festival's row", () => {
+  it("is dated by its first event, says its dates and number, and opens the festival", () => {
+    const markup = renderToStaticMarkup(
+      <EventList emptyMessage="Nothing" lines={[event(), festival(), event({ id: "3", startDate: "2026-12-03" })]} />
+    )
+
+    expect(headings(markup)).toEqual(["November 2026", "December 2026"])
+    expect(markup).toContain('href="/festivals/harbour-lights-festival"')
+    expect(markup.replace(/<[^>]*>/g, "").replace(/\s/gu, " ")).toContain("Nov 27 to 29 · 12 events")
+    expect(markup).toContain(">FRI<")
+    expect(markup).toContain(">27<")
+  })
+
+  it("has no RSVP of its own", () => {
+    expect(renderToStaticMarkup(<EventList emptyMessage="Nothing" lines={[festival()]} />)).not.toContain("RSVP")
+  })
+
+  it("sits under Featured with the featured events", () => {
+    const markup = renderToStaticMarkup(
+      <EventList
+        emptyMessage="Nothing"
+        lines={[festival({ startDate: "2027-01-08", featured: true }), event({ featured: false })]}
+      />
+    )
+    expect(headings(markup)).toEqual(["Featured", "November 2026"])
   })
 })
 
 describe("one day's list", () => {
   it("has no month heading, because the day's own heading names it", () => {
     const markup = renderToStaticMarkup(
-      <EventList byMonths={false} emptyMessage="Nothing" events={[trivia]} />
+      <EventList byMonths={false} emptyMessage="Nothing" lines={[event()]} />
     )
 
     expect(headings(markup)).toEqual([])

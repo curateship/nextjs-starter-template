@@ -110,6 +110,10 @@ published event has its own page at `/events/<address>`.
 - **The cancel window says nothing about refunds yet.** Tyler: "Nothing
   yet", 19 Nov 2026. Task 35 adds a line once paid tickets exist.
 
+- **A festival is one line on the Events page.** Tyler, 26 Dec 2026. It has a
+  page of its own that lists its events. `festivals.md` has his answers and
+  every rule.
+
 ## What an event is
 
 - **The table:** `events`, from `drizzle/0083_cms_events.sql`. An event has a
@@ -131,7 +135,8 @@ published event has its own page at `/events/<address>`.
   site's own event fields" below. `drizzle/0159_cms_event_schedule_status.sql`
   adds `schedule_status`, `rescheduled_from_date`, `rescheduled_from_time`,
   `notice` and `notice_number`, and `told_notice` on a sign-up, for
-  "Cancelled or postponed" below.
+  "Cancelled or postponed" below. `drizzle/0183_cms_event_festivals.sql` adds
+  `festival_id`, for the festival an event is part of (`festivals.md`).
 - **The body:** the same writing box as a post, listing cards included. The
   rules for it live in `src/lib/posts/post-body.ts`. Empty, it says "Write
   about the event…" where a post's says "Write the post…".
@@ -213,6 +218,7 @@ Thursdays. An event on a fixed pattern is a repeating event instead.
   published. Delete it from the list if it is not wanted.
 - **A copy never repeats.** Copying a repeating event copies the event and not
   its repeat or its dates.
+- **A copy is in no festival**, even when the original is.
 - **Where it lives:** `duplicateEvent` in `src/server/events/events.ts`.
 
 ## Repeating events
@@ -770,8 +776,11 @@ address, so a shared link opens the same view.
 - **Private events** are in none of these views.
 - **The list:** events that are not over yet, soonest first, 12 to a page, as
   rows under a heading for each month (see "The Events page's list" below). An event that ended an hour ago is gone. One still running,
-  or with no end time on today, stays until it is over. A festival stays until
-  its last day ends.
+  or with no end time on today, stays until it is over. An event over several
+  days stays until its last day ends.
+- **A festival is one line** in the list, in the month and in one day's list,
+  and its events are not listed beside it. One place's list and the map keep
+  the single events. `festivals.md` has the rules.
 - **Previous and Next** under the list move a page without reloading the
   site. They are the same buttons as the Directory, a category and Posts, in
   `src/components/directory/public/directory-pagination.tsx`. Each is still a
@@ -789,11 +798,13 @@ address, so a shared link opens the same view.
   Each day shows up to three events and "+2 more". Events that are over still
   show, because a month is a record of what happened.
 - **One day:** `?day=2026-10-03`, reached from "+2 more" or a day on a phone.
-  It shows every event on that day, soonest first, festivals that started on
-  an earlier day included. Ones that are over are
+  It shows every event on that day, soonest first, one that started on an
+  earlier day included. Ones that are over are
   marked "Ended", so a past day is never an empty page. It is not paged.
 - **On a phone** the month is a small grid of day numbers with a dot on days
-  that have events. Tapping a day with a dot opens that day.
+  that have events. Tapping a day with a dot opens that day. A screen reader
+  hears what the day holds, "Fri, Dec 25: Harbour Lights Festival and 2
+  events".
 - **Whose today:** "today" and "now" are the site's own clock, read in its time
   zone by the server on every visit and handed to the page. The visitor's clock
   is never asked, so a visitor in Vancouver sees the same today as one in
@@ -1004,7 +1015,8 @@ looking for last month's food festival presses Past and types "food".
   dropdown and drops both. Typing in the bar keeps Past; picking a distance goes
   back to Upcoming.
 - **The numbers:** Upcoming's is the same as "Any time". Past's counts with
-  the typed words, the category and the place.
+  the typed words, the category and the place. A festival counts as one line in
+  both, and is on Past only once its last event is over.
 - **Its empty card names what was asked,** like "Nothing matching "jazz" in
   Live music at The Rex has happened yet.", and reads "Nothing has happened
   here yet." when nothing was asked. It has the same "Clear all" button.
@@ -1026,6 +1038,8 @@ then Map.
 - **The address:** `/events?view=map`. The map keeps the list's filters: the
   typed words, the category, the dates, the place and the distance.
   Switching between List and Map keeps them; the month drops them, as before.
+- **A festival has no pin.** Each of its events has its own, and the card names
+  the festival.
 - **Up to 200 pins**, soonest first. More than that says "Showing 200 of 340
   events on the map. Pick a category or a date to narrow it down."
 - **Events with no place on the map** are not drawn, and the line under the
@@ -1073,6 +1087,8 @@ The Events page draws its events as rows rather than cards, as Tyler drew it on
 - **One day's list has no month headings,** because the day's own heading
   over it already names the day.
 - **No photo.** The drawing has none, and the event's page still shows it.
+- **A festival's row** has its dates and its number under the title, "Dec 25 to
+  28 · 9 events", then its summary. It has no RSVP and opens the festival.
 
 ## The event card
 
@@ -1104,6 +1120,9 @@ moved to the rows above.
   signed up, because "0 going" argues against itself. It is read for a whole
   page of cards in one query, not one query per card, and it can be up to two
   minutes behind, which is the public cache's window.
+- **An event in a festival** has "Part of Harbour Lights Festival" under its
+  title. Those words open the festival and the rest of the card opens the
+  event.
 - **A card with no photo** keeps its date block and its category in the row
   above the title, rather than losing both.
 - **"What's on here" on a listing page is not this card.** It stays a short
@@ -1170,9 +1189,11 @@ quiz for those two weeks.
 
 ## An event over several days
 
-A festival from Fri 30 Oct to Sun 1 Nov is entered once and has one page. It
-is not different hours on each day. A festival with different hours each day
-is three events, or a repeating event.
+One event from Fri 30 Oct to Sun 1 Nov is entered once and has one page. It
+is not different hours on each day. Something with different hours or things on
+each day is several events gathered in a festival (`festivals.md`), or a
+repeating event. "Festival" in the rest of this section means one event that
+lasts several days, as it did before festivals had pages.
 
 - **The event page:** the day line names both days, "Friday, October 30 to
   Sunday, November 1, 2026", with the year said once when both days share it.
@@ -1234,9 +1255,11 @@ drawn share card, the same rule posts follow.
   last day by the site's calendar. An event on 27 Aug is still there on 26 Sep
   and gone on 27 Sep. Each date of a repeating event is its own page and its
   own address. `sitemap-files.md` covers the files.
+- **Its festival,** when it is part of one: the festival's page and calendar
+  file (`festivals.md`).
 - **The feed at `/feed.xml`:** mixed in with listings, posts and guides by the
   day it was published, 20 entries in all. The feed is called "New listings,
-  posts, events and guides".
+  posts, events, festivals, guides, jobs and properties".
 - **How fast the switch reaches them:** search, the suggestions and the
   sitemap follow a Pages switch change at once. The feed and the share card
   can take up to two minutes, because the public page cache holds them that
@@ -1306,6 +1329,8 @@ Calendar or Outlook". The builders live in `src/lib/events/calendar-file.ts`.
 - **How fast a new event arrives:** Apple Calendar and Outlook are asked to
   check every 6 hours. Google checks on its own timetable, usually within a
   day, and ignores the request.
+- **A festival's page** has "Add all to calendar" for its whole schedule
+  (`festivals.md`).
 - **Google's subscribe choice needs a real address.** Google fetches the file
   from its own servers, so it cannot reach a site running on this computer.
 

@@ -7,6 +7,7 @@ import {
   ShapesIcon,
   StoreIcon,
   TagIcon,
+  TentIcon,
 } from "lucide-react"
 
 import {
@@ -87,6 +88,7 @@ const ROW_PANELS = {
   posts: "PostsRowPanel",
   guides: "GuidesRowPanel",
   properties: "PropertiesRowPanel",
+  festivals: "FestivalsRowPanel",
 } as const
 
 /** The picture on each kind's card in the shell's Add row window. */
@@ -98,6 +100,7 @@ const ROW_ICONS = {
   posts: NewspaperIcon,
   guides: BookOpenIcon,
   properties: HouseIcon,
+  festivals: TentIcon,
 } as const
 
 const ROW_CONTENT = {
@@ -108,6 +111,7 @@ const ROW_CONTENT = {
   posts: "PostsRowContent",
   guides: "GuidesRowContent",
   properties: "PropertiesRowContent",
+  festivals: "FestivalsRowContent",
 } as const
 
 /**
@@ -131,9 +135,9 @@ export const appOptions: AppOptions = {
   pages: {
     catchAll: directoryFrontPage,
     /**
-     * The seven kinds of row this app adds to the shell's front page builder:
+     * The eight kinds of row this app adds to the shell's front page builder:
      * its listings, its category cards, its events, its deals, its posts, its
-     * guides and its properties.
+     * guides, its properties and its festivals.
      *
      * Each one is a label, a line saying what it shows, the panel that edits
      * its own fields and the component that draws it. What fills one is the

@@ -1253,10 +1253,11 @@ export const directoryOwnerMessages = pgTable(
 )
 
 /**
- * An address a listing, event, post, deal, guide or job used to have, and the one it has
- * now. Written by `server/directory/old-addresses.ts` whenever a record's
- * address changes; read by the four public pages only after the address they
- * were asked for found nothing. Migration 0129.
+ * An address a listing, event, post, deal, guide, job, property, category or
+ * festival used to have, and the one it has now. Written by
+ * `server/directory/old-addresses.ts` whenever a record's address changes; read
+ * by the public pages only after the address they were asked for found nothing.
+ * Migration 0129.
  */
 export const oldAddresses = pgTable(
   "old_addresses",
@@ -1265,7 +1266,7 @@ export const oldAddresses = pgTable(
     workspaceId: varchar("workspace_id", { length: 36 })
       .notNull()
       .references(() => customShellWorkspaces.id, { onDelete: "cascade" }),
-    /** 'listing', 'event', 'post', 'promotion', 'guide', 'job' or 'property'. */
+    /** 'listing', 'event', 'post', 'promotion', 'guide', 'job', 'property', 'category' or 'festival'. */
     kind: varchar("kind", { length: 20 }).notNull(),
     oldSlug: varchar("old_slug", { length: 160 }).notNull(),
     /** The record's address today, so every old address is one hop away. */
@@ -1285,7 +1286,7 @@ export const oldAddresses = pgTable(
     ),
     check(
       "old_addresses_kind_check",
-      sql`${table.kind} IN ('listing', 'event', 'post', 'promotion', 'guide', 'job', 'property', 'category')`
+      sql`${table.kind} IN ('listing', 'event', 'post', 'promotion', 'guide', 'job', 'property', 'category', 'festival')`
     ),
     check(
       "old_addresses_not_itself_check",

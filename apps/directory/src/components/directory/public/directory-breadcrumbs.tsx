@@ -28,8 +28,8 @@ const BREADCRUMB_BOTTOM_SPACE = 24
 /**
  * Where a page sits: site home → Directory → its category → itself, or site
  * home → Posts → the post, site home → Events → the event, site home →
- * Deals → the deal, site home → Jobs → the job, or site home → Awards → the
- * vote.
+ * Festivals → the festival, site home → Deals → the deal, site home → Jobs →
+ * the job, or site home → Awards → the vote.
  *
  * The last step is the page you are on, so it is plain text with
  * `aria-current` rather than a link back to where you already are.
@@ -40,6 +40,7 @@ export type Crumb = {
   home?: boolean
   posts?: boolean
   events?: boolean
+  festivals?: boolean
   deals?: boolean
   guides?: boolean
   awards?: boolean
@@ -134,6 +135,13 @@ function CrumbLink({ crumb }: { crumb: Crumb }) {
   if (crumb.events) {
     return (
       <Link to="/events" search={{}} className={className}>
+        {crumb.label}
+      </Link>
+    )
+  }
+  if (crumb.festivals) {
+    return (
+      <Link to="/festivals" className={className}>
         {crumb.label}
       </Link>
     )

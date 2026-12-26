@@ -11,6 +11,7 @@ import {
   EVENTS_LIST_SECTIONS,
   EVENTS_SECTION_LABELS,
   EVENTS_SECTIONS,
+  withEveryRow,
   type EventsListSection,
   type EventsSection,
 } from "@/lib/events/events-dashboard-search"
@@ -21,10 +22,9 @@ import { orderSections } from "@/lib/layout/styling-values"
  * The Events dashboard's own "/" blocks on its left page (task events/37,
  * Part 1), drawn the way the Listings dashboard's are:
  *
- * - **Dashboards**, fixed: Overview, Events, Sign-ups, Featured events and
- *   Custom fields,
- *   the one showing picked, each with its count. Its ⋮ shows and hides every
- *   row but Overview and drags them into order.
+ * - **Dashboards**, fixed: Overview, Events, Festivals, Sign-ups, Featured
+ *   events and Custom fields, the one showing picked, each with its count.
+ *   Its ⋮ shows and hides every row but Overview and drags them into order.
  * - **Coming up**: the site's next five events, a repeat's dates each on its
  *   own, soonest first, each opening its record. It stands where the
  *   Listings dashboard has Needs you.
@@ -65,7 +65,7 @@ function NotHere() {
 export function EventsSectionsBlock() {
   const blocks = React.useContext(Context)
   const hidden: readonly EventsSection[] = blocks?.hiddenSections ?? []
-  const ordered = orderSections(EVENTS_SECTIONS, blocks?.sectionOrder)
+  const ordered = orderSections(EVENTS_SECTIONS, withEveryRow(blocks?.sectionOrder ?? []))
   const change = blocks?.onSectionsChange
   useBlockMenu(
     change

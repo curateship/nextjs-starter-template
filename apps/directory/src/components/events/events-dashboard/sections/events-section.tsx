@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CalendarIcon, CopyIcon, SparklesIcon, TagIcon, Trash2Icon } from "lucide-react"
+import { CalendarIcon, CopyIcon, SparklesIcon, TagIcon, TentIcon, Trash2Icon } from "lucide-react"
 
 import { FilterRow } from "@/components/admin-dashboard/list-parts"
 import { CrmListHeader, CrmRowMenu } from "@/components/crm/crm-row"
@@ -9,19 +9,26 @@ import { ListPager, NoMatches, useOpenFirstRow } from "@/components/directory/li
 import { EventRecord } from "@/components/events/events-dashboard/event-record"
 import type { EventsLoaded, EventsSectionProps } from "@/components/events/events-dashboard/load-section"
 import { NewEventDropdown } from "@/components/events/events-dashboard/new-event-dropdown"
+import { RowThumbnail } from "@/components/events/events-dashboard/row-thumbnail"
+import { useJoinFestival } from "@/components/events/events-dashboard/use-join-festival"
 import { useBulkChangeAsk } from "@/components/shared/bulk-change-menu"
 import { DashboardTabs } from "@/components/shared/dashboard-tabs"
 import { FilterPopover } from "@/components/shared/filter-popover"
 import { SelectedMenu, SelectedMenuRow, SelectedMenuSeparator } from "@/components/shared/mass-select"
 import { PanelReopenButton } from "@/components/shared/three-panels"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ErrorRow } from "@/components/ui/error-row"
+import { LoadingRow } from "@/components/ui/loading-row"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableCell } from "@/components/ui/table"
 import { changeEvents, copyEvent, getEventErrorMessage, loadEventDeleteImpact, removeEvents, type EventSummary } from "@/lib/api/events/events"
+import { getFestivalErrorMessage, loadFestivalChoices } from "@/lib/api/events/festivals"
 import { EVENT_TAB_LABELS, EVENT_TABS, type EventTab } from "@/lib/events/events-dashboard-search"
 import { describeRepeat } from "@/lib/events/event-repeat"
 import {
   DEFAULT_EVENT_SORT,
+  EVENT_SORT_COLUMNS,
   EVENT_VIEW_RANGES,
   EVENT_VIEW_RANGE_LABELS,
   eventSortDirection,
@@ -33,9 +40,10 @@ import { formatDate } from "@/lib/format/format-time"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { useBulkChange } from "@/lib/hooks/use-bulk-change"
 import { useClearSelectionOnListChange } from "@/lib/hooks/use-clear-selection"
+import { useLoad } from "@/lib/hooks/use-load"
 import { useSelection } from "@/lib/hooks/use-selection"
 import { useLastValue } from "@/lib/hooks/use-last-value"
-import { useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
+import { readOneOf, useListSearchNavigate, useListSort, useOpenRecord } from "@/lib/nav/list-search"
 import { SCHEDULE_STATUS_LABELS } from "@/lib/events/schedule-status"
 
 type Data = Extract<EventsLoaded, { section: "events" }>
@@ -47,10 +55,10 @@ type Data = Extract<EventsLoaded, { section: "events" }>
  * has Published, Draft and Closed). It was the Events page, a table whose
  * rows opened a window.
  *
- * - **Header:** the tabs, the "N selected" menu (Set a category, Publish,
- *   Unpublish, Feature, Stop featuring, Delete), the search box, Select,
- *   Filter (the range the Views column counts, and a category picked in the
- *   Categories block), and New event.
+ * - **Header:** the tabs, the "N selected" menu (Set a category, Add to a
+ *   festival, Publish, Unpublish, Feature, Stop featuring, Delete), the
+ *   search box, Select, Filter (the range the Views column counts, and a
+ *   category picked in the Categories block), and New event.
  * - **Rows:** Duplicate, the cog and the bin; a right-click menu of Mass
  *   select, Duplicate and Delete.
  * - **Right:** the open event, which saves itself (`event-record.tsx`).
@@ -62,7 +70,7 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
   const q = search.q ?? ""
   const tab: EventTab = search.tab ?? "upcoming"
   const viewDays = search.days ?? "all"
-  const sort = search.sort ?? DEFAULT_EVENT_SORT
+  const sort = readOneOf(search.sort, EVENT_SORT_COLUMNS) ?? DEFAULT_EVENT_SORT
   const direction = search.direction ?? eventSortDirection(sort)
   const toggleSort = useListSort<EventSortColumn>({ sort, direction }, eventSortDirection)
   const categoryName = search.category ? data.categories.find((category) => category.id === search.category)?.name : undefined
@@ -113,6 +121,16 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
       // save sends all of them, so a bulk change to it is read again instead.
       if (openId && ticked.includes(openId)) setRecordRead((count) => count + 1)
       return went
+    },
+  })
+
+  const festivals = useJoinFestival({
+    fromSelect: true,
+    onJoined: async (_festivalId, leftOut) => {
+      await onChanged()
+      // A repeating event that was left out stays ticked, as any refused row does.
+      selection.setSelected(new Set(leftOut))
+      if (openId && ticked.includes(openId)) setRecordRead((count) => count + 1)
     },
   })
 
@@ -172,14 +190,30 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
           massSelect && ticked.length ? (
             <SelectedMenu
               count={ticked.length}
-              busy={busy || bulk.busy}
+              busy={busy || bulk.busy || festivals.busy}
               onClear={selection.clear}
-              pages={{}}
+              pages={{
+                festival: {
+                  title: "Add to a festival",
+                  content: (menu) => (
+                    <FestivalRows
+                      onPick={(festivalId) => {
+                        menu.close()
+                        festivals.join(festivalId, ticked)
+                      }}
+                    />
+                  ),
+                },
+              }}
               main={(menu) => (
                 <>
                   <SelectedMenuRow onClick={ask(change.ask.category)(menu)}>
                     <TagIcon className="size-4" />
                     Set a category
+                  </SelectedMenuRow>
+                  <SelectedMenuRow page="festival" onClick={() => menu.step("festival")}>
+                    <TentIcon className="size-4" />
+                    Add to a festival
                   </SelectedMenuRow>
                   <SelectedMenuRow onClick={ask(() => change.ask.status("published"))(menu)}>Publish</SelectedMenuRow>
                   <SelectedMenuRow onClick={ask(() => change.ask.status("draft"))(menu)}>Unpublish</SelectedMenuRow>
@@ -295,7 +329,7 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
             onDelete={() => askToDelete([event.id], event.title)}
             onRightClick={(x, y) => setRightClick({ id: event.id, x, y })}
           >
-            <MainCell lead={<EventThumbnail url={event.coverImage} />} name={event.title} line={rowLine(event)} />
+            <MainCell lead={<RowThumbnail url={event.coverImage} icon={CalendarIcon} />} name={event.title} line={rowLine(event)} />
             <TableCell column="mutedMeta" className="hidden md:hidden @lg:table-cell">
               {formatWallClock(event.nextStart)}
             </TableCell>
@@ -363,6 +397,7 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
     windows: (
       <>
         {change.windows}
+        {festivals.window}
         <ConfirmDialog
           open={confirm !== null}
           onOpenChange={(open) => {
@@ -377,9 +412,11 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
             void run(async () => {
               if (!confirm) return
               const { done, kept } = await removeEvents(confirm.ids)
+              // The list is read again first: moving to another record at the
+              // same moment would call that reading off and leave the row there.
+              await onChanged()
               // The open event gone, the first row opens in its place.
               if (openId && done.includes(openId)) setOpen(undefined)
-              await onChanged()
               selection.setSelected(new Set(kept))
               if (done.length === 0) {
                 throw new Error("No events were deleted. They may already be gone, and the list has been read again.")
@@ -393,6 +430,25 @@ export function EventsSection({ data, search, frame, onChanged }: EventsSectionP
   })
 }
 
+/** The site's festivals to pick from, read when the menu steps into them. */
+function FestivalRows({ onPick }: { onPick: (festivalId: string) => void }) {
+  const read = useLoad(loadFestivalChoices, getFestivalErrorMessage)
+  if (read.error) return <ErrorRow message={read.error} onRetry={read.retry} />
+  if (!read.data) return <LoadingRow label="Reading the festivals…" />
+  if (!read.data.length) {
+    return <p className="px-1.5 py-1 text-sm text-muted-foreground">Make a festival in the Festivals row first.</p>
+  }
+  return (
+    <ScrollArea viewportClassName="max-h-64">
+      {read.data.map((festival) => (
+        <SelectedMenuRow key={festival.id} onClick={() => onPick(festival.id)}>
+          <span className="min-w-0 truncate">{festival.title}</span>
+        </SelectedMenuRow>
+      ))}
+    </ScrollArea>
+  )
+}
+
 /** The line under a title: a repeat says so, otherwise its place or its categories. */
 function rowLine(event: EventSummary): string {
   const { total, upcoming } = event.seriesDates
@@ -402,28 +458,11 @@ function rowLine(event: EventSummary): string {
   if (event.visibility === "private") parts.push("Private")
   if (event.featuredNow) parts.push("Featured")
   if (!parts.length) parts.push(event.placeName || (event.categories.length ? event.categories.join(", ") : `/events/${event.slug}`))
+  // A repeating event's festival is its first date's alone, so its row does not claim it.
+  if (event.festival && !event.repeat && !total) parts.push(event.festival)
   // Cancelled or postponed goes first, so it is never cut off (task events/27).
   if (event.scheduleStatus !== "scheduled") parts.unshift(SCHEDULE_STATUS_LABELS[event.scheduleStatus])
   return parts.join(" · ")
-}
-
-/** The cover before the title, 28px, the same as a listing's thumbnail on the Listings row. */
-function EventThumbnail({ url }: { url: string }) {
-  const [broken, setBroken] = React.useState(false)
-  return url && !broken ? (
-    <img
-      src={url}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      onError={() => setBroken(true)}
-      className="size-7 shrink-0 rounded-md bg-muted object-cover"
-    />
-  ) : (
-    <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-      <CalendarIcon className="size-3.5" />
-    </span>
-  )
 }
 
 type People = Awaited<ReturnType<typeof loadEventDeleteImpact>>
