@@ -200,9 +200,8 @@ where the rest is filled in.
    widgets count the sample properties on Eat Drink Toronto.
 2. Click Properties, then each tab.
 3. Click Quay Lofts under Active, then its Units line.
-4. Click Waiting, then Brick semi on Shaw Street, to see a change. Garden
-   suite on Shaw has a Posted by line; the sample change has none, because no
-   poster sent it.
+4. Click Waiting, then Brick semi on Shaw Street, to see a change. It and
+   Garden suite on Shaw both have a Posted by line.
 
 `real-estate-dashboard.test.tsx` beside the code clicks through the windows,
 notes and numbers above.

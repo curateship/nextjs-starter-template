@@ -22,6 +22,10 @@ an award's ballot. They behave alike.
   the 16px gap between two boxes (`FieldProblem` in
   `src/components/directory/public/field-problem.tsx`). When it pushed the
   boxes down, a press that began on the next box landed somewhere else.
+- **That gap holds one line, so keep a reason to about 44 letters.** A longer
+  one takes a second line on a phone and covers the next box's name. The last
+  box in a small card needs 4px more under it (`pb-1`), or the card's edge
+  cuts its reason off.
 - **Every capped box says how much is left**, and stops at the same length
   the server allows, so a long paste is cut at the box rather than refused
   after Send. The claim window's caps: email 255, name 200, role 120, phone

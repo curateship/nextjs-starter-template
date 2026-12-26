@@ -212,7 +212,8 @@ export function ApplyToRent({
                   <CardHeader>
                     <CardTitle>You</CardTitle>
                   </CardHeader>
-                  <CardContent className="grid gap-4">
+                  {/* The last box's reason is 16px tall and the card ends 12px under it. */}
+                  <CardContent className="grid gap-4 pb-1">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="relative grid gap-2">
                         <FieldLabel htmlFor="rent-name">Name</FieldLabel>

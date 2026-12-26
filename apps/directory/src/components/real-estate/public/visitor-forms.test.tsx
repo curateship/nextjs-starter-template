@@ -189,6 +189,14 @@ describe("Apply to rent", () => {
     expect(document.body.textContent).toContain("0/2000")
   })
 
+  it("keeps every reason short enough for the one line it has on a phone", async () => {
+    await open()
+    await click("Send application")
+    const reasons = [...document.querySelectorAll('[role="dialog"] [id$="-problem"]')].map((each) => each.textContent ?? "")
+    expect(reasons).toHaveLength(7)
+    expect(reasons.filter((each) => each.length > 44)).toEqual([])
+  })
+
   it("takes several files at once, keeps the good ones and names the rest", async () => {
     await open()
     await pick([file("letter.pdf", "application/pdf"), file("notes.txt", "text/plain"), file("pay.png", "image/png")])

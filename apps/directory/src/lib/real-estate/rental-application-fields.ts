@@ -75,7 +75,11 @@ function readPeople(typed: string): number | null {
   return people >= 1 && people <= RENTAL_PEOPLE_MOST ? people : null
 }
 
-/** Everything wrong with an application, by box in the order the form shows them, so it can mark each one. */
+/**
+ * Everything wrong with an application, by box in the order the form shows
+ * them, so it can mark each one. The form draws each reason in the one line
+ * between two boxes, so a longer one runs over the next box on a phone.
+ */
 export function rentalApplicationProblems(input: RentalApplicationInput): RentalApplicationProblems {
   const problems: RentalApplicationProblems = {}
   if (!cleanApplicantLine(input.name, ENQUIRY_NAME_MAX)) problems.name = "Add your name."
@@ -88,10 +92,10 @@ export function rentalApplicationProblems(input: RentalApplicationInput): Rental
     problems.moveIn = "Pick the day you want to move in."
   }
   if (!cleanApplicantText(input.rentedBefore, RENTAL_TEXT_MAX)) {
-    problems.rentedBefore = "Say where you have rented before, or that this is your first rental."
+    problems.rentedBefore = "Say where, or that this is your first."
   }
   if (!cleanApplicantText(input.references, RENTAL_TEXT_MAX)) {
-    problems.references = "Name somebody they can ask about you, or say you have nobody yet."
+    problems.references = "Name somebody, or say you have nobody."
   }
   return problems
 }
