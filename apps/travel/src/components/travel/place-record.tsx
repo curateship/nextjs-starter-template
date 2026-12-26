@@ -68,7 +68,7 @@ export function PlaceRecord({
   /** The bin, or Put back and Delete for good: the list's own. */
   actions: RowMenuItem[]
   busy: boolean
-  onSavedChange: (place: SavedPlace) => void
+  onSavedChange: (placeId: string, change: Partial<SavedPlace>) => void
   /** A saved place's name, written in the header. Throws once the error is said, which keeps the box open. */
   onRename: (place: SavedPlace, title: string) => Promise<void>
   /** A trip card's stars or Would go again, as saved. */

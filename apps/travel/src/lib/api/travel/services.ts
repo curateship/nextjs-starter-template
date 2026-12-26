@@ -70,7 +70,7 @@ const fillPlacePhotoFn = createServerFn({ method: "POST" })
     return fillPickedPlacePhoto(context.user.id, data)
   })
 
-const fillNewPlacePhotoFn = createServerFn({ method: "POST" })
+const fillSavedPhotoFn = createServerFn({ method: "POST" })
   .middleware([userPost])
   .inputValidator(z.object({ savedPlaceId: id, photoName: z.string().trim().min(1).max(400) }))
   .handler(async ({ data, context }) => {
@@ -118,9 +118,9 @@ export function loadPlaceDetails(placeId: string, sessionToken: string) {
 export function fillPlacePhoto(activityId: string, photoName: string) {
   return fillPlacePhotoFn({ data: { activityId, photoName } })
 }
-/** The same for a saved place just made by New place (Travel polish 7, part 24). */
-export function fillNewPlacePhoto(savedPlaceId: string, photoName: string) {
-  return fillNewPlacePhotoFn({ data: { savedPlaceId, photoName } })
+/** The same for a saved place, answering with the picture's address, or null when it added none (Travel polish 7, part 24). */
+export function fillSavedPhoto(savedPlaceId: string, photoName: string) {
+  return fillSavedPhotoFn({ data: { savedPlaceId, photoName } })
 }
 export function findRouteMinutes(
   from: { lat: number; lng: number },

@@ -9,7 +9,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { Textarea } from "@/components/ui/textarea"
 import { makeSavedPlaceFromLink } from "@/lib/api/travel/maps-link"
 import { makeSavedPlace } from "@/lib/api/travel/saved-places"
-import { fillNewPlacePhoto, type PlaceDetails } from "@/lib/api/travel/services"
+import { fillSavedPhoto, type PlaceDetails } from "@/lib/api/travel/services"
 import type { ActivityType } from "@/lib/api/travel/types"
 import { useAsyncAction } from "@/lib/hooks/use-async-action"
 import { alreadySavedName, getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
@@ -159,8 +159,8 @@ export function NewPlace({
       return
     }
     if (!found.length && details?.photoName) {
-      void fillNewPlacePhoto(result.id, details.photoName)
-        .then((filled) => (filled.photo ? onAdded() : undefined))
+      void fillSavedPhoto(result.id, details.photoName)
+        .then((filled) => (filled.photoUrl ? onAdded() : undefined))
         .catch(() => undefined)
     }
     setLinks("")

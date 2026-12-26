@@ -444,6 +444,9 @@ Tyler, 4 Nov 2026: "Only fill if empty".
   the saved place or the activity is made ([The Trips
   dashboard](trips-dashboard.md), [Paste a booking](booking-emails.md)).
 - **Only when empty:** a card that already has a picture, uploaded or from
+- **A saved place does the same** when its place is changed while editing it
+  (Tyler, 26 Dec 2026: "fix both"). When a second place is picked before the
+  first one's photo has come, the first photo is dropped.
   Unsplash, keeps it. A picture set while the photo downloads wins too.
 - **Drafted plans:** each place Google finds for Draft a plan or Fill this day
   gets its photo the same way.
@@ -451,7 +454,7 @@ Tyler, 4 Nov 2026: "Only fill if empty".
   server can't be made to fetch anything else, and only Google's photo host
   is ever downloaded from. At most 120 a person per 10 minutes.
 - **Without a Google key,** nothing changes.
-- **The code:** `fillPickedPlacePhoto` in `src/server/travel/place-photo.ts`,
+- **The code:** `fillPickedPlacePhoto` and `fillSavedPlacePhoto` in `src/server/travel/place-photo.ts`,
   which also holds the photo code Maps links use.
 
 ## A place already on the trip
@@ -572,7 +575,8 @@ it; on the Trips dashboard it opens in the right panel.
   the old name, and an emptied one goes back to the saved name.
 - **Its place** is the search New place has. A place picked from Google brings
   its website and phone, and replaces the old place whole, stars and price
-  included. A place typed by hand gets no pin. Emptying the box clears the
+  included. Its Google photo becomes the picture only when there is none. A
+  place typed by hand gets no pin. Emptying the box clears the
   address and the pin, so it moves under "Not on the map" on the Places map.
 - **A place already in Saved places is refused,** by the check that keeps one
   from being added twice: "Fuunji is already in Saved places." The box goes back

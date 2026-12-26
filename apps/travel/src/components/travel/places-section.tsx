@@ -751,9 +751,9 @@ export function PlacesSection({
           trips={trips}
           busy={busy}
           actions={actionsFor(openRow)}
-          onSavedChange={(next: SavedPlace) =>
-            void keep(next.id, tab === "been" && !next.been, () =>
-              saved.setData((current) => current?.map((place) => (place.id === next.id ? next : place)) ?? current)
+          onSavedChange={(id: string, change: Partial<SavedPlace>) =>
+            void keep(id, tab === "been" && change.been === false, () =>
+              saved.setData((current) => current?.map((place) => (place.id === id ? { ...place, ...change } : place)) ?? current)
             )
           }
           onRename={rename}

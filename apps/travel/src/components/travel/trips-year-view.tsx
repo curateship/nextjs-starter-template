@@ -23,9 +23,9 @@ const ROW_PX = 36
  * bar across its days, with its small cover, name and dates. Clicking a bar
  * opens the trip, and the arrows step a year at a time. It opens on the year
  * of the next trip, and pressing the year between the arrows goes back there. Trips with no dates can't be placed, so a line says how
- * many there are. A thin line marks today in this year. On a narrow screen the months scroll sideways,
- * opening with this month in view in this year, and at January in any other
- * (Travel polish 7, part 13).
+ * many there are. A thin line marks today in this year. A trip late in the year has its words start before its bar,
+ * so its name shows. On a narrow screen the months scroll sideways, opening with this month in view in this year, and
+ * at January in any other (Travel polish 7, part 13).
  */
 export function TripsYearView({ trips, onOpen }: { trips: readonly TripListRow[]; onOpen: (trip: TripListRow) => void }) {
   const [openedOn] = React.useState(() => startingYear(trips))
@@ -95,23 +95,28 @@ export function TripsYearView({ trips, onOpen }: { trips: readonly TripListRow[]
               <div aria-hidden data-today="" className="absolute inset-y-0 w-px bg-primary" style={{ left: `${todayAt * 100}%` }} />
             )}
             <ul aria-label={`Trips in ${year}`}>
-              {bars.map(({ trip, left, width, row }) => (
+              {bars.map(({ trip, left, width, room, row }) => (
                 <li
                   key={trip.id}
-                  className="group/bar absolute flex h-7 min-w-0 items-center"
-                  style={{ left: `${left * 100}%`, top: row * ROW_PX + 8, right: 0 }}
+                  // As wide as the year, and trips share a row, so only the button takes the pointer.
+                  className="group/bar pointer-events-none absolute inset-x-0 flex h-7 items-center"
+                  style={{ top: row * ROW_PX + 8 }}
                 >
-                  {/* The bar is the trip's own days, measured against the rest of the year; its words carry on past a short one. */}
+                  {/* The bar is the trip's own days; its words carry on past a short one. */}
                   <span
                     aria-hidden
-                    className="absolute inset-y-0 left-0 rounded-md bg-primary/15 group-hover/bar:bg-primary/25"
-                    style={{ width: `max(${(width / (1 - left)) * 100}%, 6px)` }}
+                    className="absolute inset-y-0 rounded-md bg-primary/15 group-hover/bar:bg-primary/25"
+                    style={{ left: `${left * 100}%`, width: `max(${width * 100}%, 6px)` }}
                   />
+                  {/* Holds the words to the bar's start, and gives way when they'd run past the year's end. */}
+                  <span aria-hidden className="min-w-0" style={{ flex: `0 1 ${left * 100}%` }} />
                   <button
                     type="button"
                     data-trip-id={trip.id}
                     onClick={() => onOpen(trip)}
-                    className="relative flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-md pr-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    // Never narrower than the bar, so the whole of a long one opens the trip.
+                    style={{ minWidth: `${width * 100}%`, maxWidth: `${room * 100}%` }}
+                    className="pointer-events-auto relative flex h-7 shrink-0 items-center gap-1.5 rounded-md pr-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <CoverImage
                       url={trip.coverUrl}

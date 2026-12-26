@@ -275,7 +275,7 @@ export function SavedPlacesDialog({
                   <SavedPlaceEditor
                     place={editing}
                     types={types}
-                    onChange={(next) => setPlaces((was) => (was ?? []).map((item) => (item.id === next.id ? next : item)))}
+                    onChange={(id, change) => setPlaces((was) => (was ?? []).map((item) => (item.id === id ? { ...item, ...change } : item)))}
                     onBack={() => setEditingId(null)}
                   />
                 ) : typesFailed ? (

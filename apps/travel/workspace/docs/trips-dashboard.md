@@ -141,6 +141,11 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
 - **The tabs** are Upcoming, Past, Archived and Bin, each with its count,
   kept in the address as `?show=past`, `?show=archived` or `?show=bin`.
   Where the middle is too narrow for tabs beside the search and buttons, as on
+  - Each bar has its trip's cover, name and dates, starting where the bar does.
+    A trip too late in the year for them to fit after its start has them start
+    earlier and end at the year's edge, so its name shows (Tyler, 26 Dec 2026:
+    "fix both"). A name too long for its room is cut short.
+  - Trips share a row only when neither their days nor their words overlap.
   a phone, they are one dropdown naming the tab showing.
   - Upcoming is every trip that hasn't ended, trips with no dates included.
   - Upcoming folds into This month (on now or starting this month), Next
