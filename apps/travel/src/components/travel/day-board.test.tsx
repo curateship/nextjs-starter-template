@@ -49,7 +49,7 @@ afterEach(() => {
   scrollIntoView.mockReset()
 })
 
-function draw(startDate: string | null, jump: BoardLayout["jump"] = null, days = 5) {
+function draw(startDate: string | null, jump: BoardLayout["jump"] = null, days = 5, folded: string[] = []) {
   const page = {
     trip: { id: "trip-1", name: "Kyoto", days, startDate, timeZone: null, currency: "USD", dayInfo: [], travelMode: "walk" },
     activities: [],
@@ -67,7 +67,7 @@ function draw(startDate: string | null, jump: BoardLayout["jump"] = null, days =
     openTripNote: () => {},
     noteRequest: null,
   }
-  const layout = { folded: new Set<string>(), toggleFold: () => {}, ideasHidden: false, jump } as unknown as BoardLayout
+  const layout = { folded: new Set(folded), toggleFold: () => {}, ideasHidden: false, jump } as unknown as BoardLayout
   act(() =>
     root.render(
       <TooltipProvider>
@@ -108,6 +108,17 @@ describe("going to a day moves the board and never the page", () => {
     expect(scrolled).toEqual([{ element: board(), options: { left: 828, top: 0, behavior: "smooth" } }])
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
+})
+
+// Tyler, 27 Dec 2026: "if its today. replace the date with "Today" in green chip".
+it.each([["open", []], ["folded", ["day-2", "day-3"]]])("today's heading has a green Today chip in place of its date, %s", (_, folded) => {
+  const start = addDays(todayIn(null), -2)
+  draw(start, null, 5, folded)
+  const heading = (day: number) => host.querySelector(`[data-day-column="day-${day}"] h3`)!
+  expect(heading(3).textContent).toBe("Day 3Today")
+  expect(heading(3).querySelector('[data-slot="badge"]')!.className).toContain("bg-green-600/15")
+  expect(heading(2).textContent).toMatch(/^Day 2\s?· \w+ \d+ \w+$/)
+  expect(heading(2).querySelector('[data-slot="badge"]')).toBeNull()
 })
 
 // Tyler, 19 Dec 2026: "Double clicking on empty area in middle panel jumps the panel to the start of the board".

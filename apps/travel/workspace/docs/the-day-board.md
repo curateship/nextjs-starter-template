@@ -15,8 +15,11 @@ second line when they don't fit.
   its cards have no start time.
 - **A day's heading** reads "Day 3 · Tue 19 Jan", the date only on a trip
   with a start date (Tyler, 3 Nov 2026: "Move the date here so it'll look
-  like Day 3 - Tue 19 Jan"). The date always shows whole: when today's line
-  is too long, "Today" drops under it. The count of activities and the city line are
+  like Day 3 - Tue 19 Jan"). The date always shows whole. Today's heading has a
+  green Today chip in place of its date, folded or not: "Day 7 [Today]" (Tyler,
+  27 Dec 2026: "if its today. replace the date with "Today" in green chip").
+  Today's date still shows in the lists of days, such as Jump to a day. The
+  count of activities and the city line are
   gone ("Remove this text"). The day's description is under it, written in
   place: click it, type, then Enter or click away; Escape puts it back. The
   box closes once the save is in, so a refused save leaves it open with the
@@ -340,7 +343,7 @@ second line when they don't fit.
   the same as the single tick. The cards change on the board and
   nothing pops up.
 - **Today.** While a dated trip is on, the board opens on today's column,
-  unless it opens with an activity open (next), and marks it Today. Today is worked out in the trip's time zone, from Trip
+  unless it opens with an activity open (next), and marks it with the Today chip. Today is worked out in the trip's time zone, from Trip
   settings, or the reader's own when none is set. A board left open overnight
   marks the new day the next time it is looked at, and doesn't move
   ([Trips and the trip page](trips-and-the-trip-page.md)). Going to a day, on opening

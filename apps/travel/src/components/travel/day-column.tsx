@@ -18,11 +18,13 @@ import { dayLabel } from "@/components/travel/new-activity"
 import { RemoveDaysDialog, type LostCards } from "@/components/travel/remove-days-dialog"
 import { useTrip } from "@/components/travel/trip-context"
 import { useTripAction } from "@/components/travel/use-trip-action"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { addTripDay, removeTripDay } from "@/lib/api/travel/days"
 import { saveDayInfo } from "@/lib/api/travel/trips"
 import { showErrorToast } from "@/lib/toast/error-toast"
+import { TYPE_COLOR_CHIP } from "@/lib/travel/activity-types"
 import { FULL_DAY_MINUTES, formatMinutes } from "@/lib/travel/board"
 import { formatDayDate, todaysDay } from "@/lib/travel/dates"
 import { getTravelErrorMessage, TRAVEL_ERRORS } from "@/lib/travel/errors"
@@ -52,6 +54,7 @@ const TODAY_RAISED = "-translate-y-1 bg-card shadow-lg dark:bg-muted dark:shadow
 /**
  * One column of the board. A day's heading reads "Day 2 · Tue 4 Mar · Kyoto"
  * (task part 7), the date only on a dated trip, with the day's note under it.
+ * Today's has a green Today chip in place of its date.
  * The description is written in place. The heading drags the whole
  * day to another place (task part 10), and its menu adds a day after, moves
  * the day, swaps it with another (Travel features 8, parts 6 and 7), copies
@@ -149,9 +152,14 @@ export function DayColumn({
           </TooltipTrigger>
           <TooltipContent>Unfold {label}</TooltipContent>
         </Tooltip>
-        <h3 id={headingId} className="text-sm font-medium whitespace-nowrap [writing-mode:vertical-rl]">
+        <h3 id={headingId} className="flex items-center text-sm font-medium whitespace-nowrap [writing-mode:vertical-rl]">
           {label}
-          {date ? <span className="font-normal text-muted-foreground"> · {formatDayDate(date)}</span> : null}
+          {isToday ? (
+            // On its side with the words, so its height and width swap over; its padding turns by itself.
+            <TodayChip className="mt-1.5 h-fit w-5" />
+          ) : date ? (
+            <span className="font-normal whitespace-pre text-muted-foreground"> · {formatDayDate(date)}</span>
+          ) : null}
         </h3>
       </section>
     )
@@ -311,6 +319,11 @@ function DayFullness({ label, minutes, done }: { label: string; minutes: number;
   )
 }
 
+/** In place of today's date (Tyler, 27 Dec 2026: "if its today. replace the date with "Today" in green chip"). */
+function TodayChip({ className }: { className?: string }) {
+  return <Badge variant="secondary" className={cn(TYPE_COLOR_CHIP.green, className)}>Today</Badge>
+}
+
 /**
  * "Day 2 · Thu 3 Dec", then the day's description, written in place (task "Misc": "Remove clicking the
  * title dropdown instead add inline discription there"); each saves when it's
@@ -345,10 +358,12 @@ function DayHeading({
           (Tyler, 3 Nov 2026: "Move the date here so it'll look like Day 3 - Tue 19 Jan", "Remove this text"). */}
       <h3 id={headingId} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm font-medium">
         <span className="whitespace-nowrap">Day {day}</span>
-        {/* A size under the day's name (Tyler, 3 Nov 2026: "Reduce the date font size a bit"). The date always
-            shows whole: on a long line "Today" drops under it (Travel polish 3, part 11). */}
-        {date ? <span className="text-xs font-normal whitespace-nowrap text-muted-foreground">· {formatDayDate(date)}</span> : null}
-        {isToday ? <span className="text-xs font-medium whitespace-nowrap">· Today</span> : null}
+        {/* A size under the day's name (Tyler, 3 Nov 2026: "Reduce the date font size a bit"), and always whole. */}
+        {isToday ? (
+          <TodayChip />
+        ) : date ? (
+          <span className="text-xs font-normal whitespace-nowrap text-muted-foreground">· {formatDayDate(date)}</span>
+        ) : null}
       </h3>
       {readOnly ? (
         info.note ? <p className="line-clamp-2 text-xs break-words text-muted-foreground">{info.note}</p> : null
