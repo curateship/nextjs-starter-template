@@ -52,7 +52,7 @@ export const appOptions: AppOptions = {
       id: "coach",
       label: "Coach",
       landing: "/programs",
-      features: ["aiUsage", "feedback", "changelog", "security", "emailChange"],
+      features: ["aiUsage", "feedback", "security", "emailChange"],
       menu: [fitnessNavSection()],
     },
   ],

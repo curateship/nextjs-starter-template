@@ -105,14 +105,16 @@ class PageHeights {
   private frameId = 0
   /** The panel's height at the last pass. */
   private room = -1
+  private readonly page: Element
+  private readonly viewport: HTMLElement
+  private readonly content: Element
   private readonly sizes: ResizeObserver
   private readonly changes: MutationObserver
 
-  constructor(
-    private readonly page: Element,
-    private readonly viewport: HTMLElement,
-    private readonly content: Element
-  ) {
+  constructor(page: Element, viewport: HTMLElement, content: Element) {
+    this.page = page
+    this.viewport = viewport
+    this.content = content
     this.sizes = new ResizeObserver(() => this.schedule())
     this.sizes.observe(viewport)
     this.sizes.observe(content)
