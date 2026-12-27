@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { QuickNewTask } from "@/components/project/quick-new-task"
 import { TaskRightClickMenu } from "@/components/project/task-right-click"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import type { NewTaskProject } from "@/lib/api/project/tasks"
+import type { NewTaskProject, TaskCard } from "@/lib/api/project/tasks"
 import { storedTaskNotes } from "@/lib/project/notes"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -61,6 +61,9 @@ afterEach(() => {
   made.calls = []
 })
 
+/** Done, so the menu has nothing to do today (misc-6.test.tsx covers "Do today"). */
+const doneTask = { id: "t1", title: "Logo", status: "done", dueDate: null, dueAt: null, assignee: null } as unknown as TaskCard
+
 const menuItems = () => [...document.querySelectorAll("[role=menuitem]")].map((item) => item.textContent)
 
 describe("right-clicking a task", () => {
@@ -70,6 +73,8 @@ describe("right-clicking a task", () => {
     mount(
       <TaskRightClickMenu
         at={{ x: 40, y: 60 }}
+        task={doneTask}
+        today="2026-10-22"
         onClose={() => undefined}
         canDelete
         onDuplicate={onDuplicate}
@@ -88,6 +93,8 @@ describe("right-clicking a task", () => {
     mount(
       <TaskRightClickMenu
         at={{ x: 40, y: 60 }}
+        task={doneTask}
+        today="2026-10-22"
         onClose={() => undefined}
         canDelete={false}
         onDuplicate={() => undefined}
@@ -101,6 +108,8 @@ describe("right-clicking a task", () => {
     mount(
       <TaskRightClickMenu
         at={{ x: 40, y: 60 }}
+        task={doneTask}
+        today="2026-10-22"
         onClose={() => undefined}
         canDelete
         onDuplicate={() => undefined}

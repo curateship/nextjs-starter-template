@@ -1,11 +1,13 @@
 import * as React from "react"
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, HourglassIcon } from "lucide-react"
 
+import { TaskNameField, useIsRenaming } from "@/components/project/task-rename"
 import { Button } from "@/components/ui/button"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { TaskCard } from "@/lib/api/project/tasks"
 import { plural } from "@/lib/format/plural"
+import { SHOWS_RECORD } from "@/lib/layout/right-panel-opens"
 import { todayKey } from "@/lib/project/dates"
 import { addDays, dayLabel, dayRangeLabel, daysBetween, weekdayOf } from "@/lib/project/days"
 import { TASK_STATUS_LABEL, type TaskStatus } from "@/lib/project/rules"
@@ -63,6 +65,7 @@ export function TaskTimeline({
   tasks,
   groups,
   groupsOf,
+  openTaskId,
   readOnly,
   onOpenTask,
   onDates,
@@ -72,6 +75,8 @@ export function TaskTimeline({
   groups?: TimelineGroup[]
   /** Which groups a task is under. */
   groupsOf: (task: TaskCard) => string[]
+  /** The task open on the right. */
+  openTaskId?: string
   readOnly: boolean
   onOpenTask: (taskId: string) => void
   /** Saves the dates that changed. */
@@ -239,13 +244,7 @@ export function TaskTimeline({
                           {waiting ? (
                             <HourglassIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Waiting on another task" />
                           ) : null}
-                          <button
-                            type="button"
-                            className="min-w-0 truncate text-left hover:underline focus-visible:underline focus-visible:outline-none"
-                            onClick={() => onOpenTask(task.id)}
-                          >
-                            {task.title}
-                          </button>
+                          <TimelineName task={task} open={task.id === openTaskId} onOpen={() => onOpenTask(task.id)} />
                         </span>
                         {inView ? (
                           <Tooltip>
@@ -253,6 +252,8 @@ export function TaskTimeline({
                               <button
                                 type="button"
                                 aria-label={`${task.title}: ${TASK_STATUS_LABEL[task.status]}, ${dates}. Open the task`}
+                                aria-current={task.id === openTaskId ? "true" : undefined}
+                                {...SHOWS_RECORD}
                                 className={cn(
                                   "absolute flex h-7 items-center gap-1 overflow-hidden rounded-md px-1.5 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                                   STATUS_BAR[task.status],
@@ -329,5 +330,21 @@ export function TaskTimeline({
         </ScrollArea>
       )}
     </div>
+  )
+}
+
+/** A task's name down the left, which opens it, or the field while it is typed over. */
+function TimelineName({ task, open, onOpen }: { task: TaskCard; open: boolean; onOpen: () => void }) {
+  if (useIsRenaming(task.id)) return <TaskNameField task={task} />
+  return (
+    <button
+      type="button"
+      aria-current={open ? "true" : undefined}
+      {...SHOWS_RECORD}
+      className="min-w-0 truncate text-left hover:underline focus-visible:underline focus-visible:outline-none"
+      onClick={onOpen}
+    >
+      {task.title}
+    </button>
   )
 }

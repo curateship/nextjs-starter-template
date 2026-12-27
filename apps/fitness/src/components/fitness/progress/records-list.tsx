@@ -9,6 +9,7 @@ import { formatDay } from "@/lib/fitness/dates"
 import { formatWeight, type WeightUnit } from "@/lib/fitness/weights"
 import type { useSelection } from "@/lib/hooks/use-selection"
 import { useTableSort } from "@/lib/hooks/use-table-sort"
+import { SHOWS_RECORD } from "@/lib/layout/right-panel-opens"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -146,7 +147,9 @@ export function RecordsList({
               <tr
                 key={record.exerciseId}
                 className="group/row cursor-pointer"
+                aria-current={picked ? "true" : undefined}
                 onClick={() => onShow(record.exerciseId)}
+                {...SHOWS_RECORD}
               >
                 {selection ? (
                   <td className={cell}>
@@ -167,12 +170,12 @@ export function RecordsList({
                 <td className={cn(cell, "w-full max-w-0")}>
                   <button
                     type="button"
-                    aria-current={picked ? "true" : undefined}
                     className="block max-w-full truncate text-left font-medium hover:underline focus-visible:underline focus-visible:outline-none"
                     onClick={(event) => {
                       event.stopPropagation()
                       onShow(record.exerciseId)
                     }}
+                    {...SHOWS_RECORD}
                   >
                     {record.name}
                   </button>

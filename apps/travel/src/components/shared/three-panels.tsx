@@ -28,6 +28,7 @@ import {
   usePanelToggle,
 } from "@/lib/layout/panel-collapse"
 import { sidePanelWidthsKey, useRememberedPanelLayout } from "@/lib/layout/panel-layout"
+import { useRightPanelOpens } from "@/lib/layout/right-panel-opens"
 import {
   DEFAULT_LEFT_PANEL_WIDTH,
   DEFAULT_RIGHT_PANEL_WIDTH,
@@ -98,6 +99,19 @@ export const ShowLeftPanelProvider = ShowLeftPanel.Provider
 
 export function useShowLeftPanel() {
   return React.useContext(ShowLeftPanel)
+}
+
+/**
+ * What opens the right panel while a wide screen has it shut, and null
+ * otherwise. For a list whose open row goes to a page of its own on a click:
+ * while the panel is shut that click shows it instead, and the next one goes
+ * in. The frame opens it for a row; a line on a map, which the frame can't
+ * hear, calls this. Only something drawn inside the frame can read it, so in
+ * the component that draws the frame it is always null.
+ */
+export function useShutRightPanel(): (() => void) | null {
+  const toggles = React.useContext(SideToggles)
+  return toggles?.rightCollapsed ? toggles.right : null
 }
 
 /**
@@ -271,7 +285,8 @@ export function ThreePanels({
   /**
    * The same for the right panel: each new value switches to its pill, and
    * going back to nothing returns to the middle one, as closing the open
-   * record does.
+   * record does. On a wide screen each new value opens the right panel when
+   * it is shut, and so does a click on the open row (`useRightPanelOpens`).
    */
   showRightFor?: string
   /**
@@ -294,9 +309,10 @@ export function ThreePanels({
   // A record the dashboard opened by itself on arrival. Nobody pressed it, so
   // a narrow screen stays on the list rather than jumping to it.
   const [quietRight, setQuietRight] = React.useState<string>()
+  const openedQuietly = Boolean(showRightFor) && showRightFor === quietRight
   if (showRightFor !== rightFor) {
     setRightFor(showRightFor)
-    if (showRightFor && showRightFor === quietRight) setQuietRight(undefined)
+    if (openedQuietly) setQuietRight(undefined)
     else if (showRightFor && right) setNarrowView("right")
     else if (narrowView === "right") setNarrowView("middle")
   }
@@ -348,6 +364,16 @@ export function ThreePanels({
     }),
     [toggleLeft, toggleRight, leftState.collapsed, rightState.collapsed, hasRight]
   )
+  // A record clicked always shows: a shut right panel opens for it.
+  const onMiddleClick = useRightPanelOpens({
+    panelRef: rightRef,
+    fold,
+    wide,
+    showNarrow: hasRight ? () => setNarrowView("right") : undefined,
+    recordId: showRightFor,
+    quiet: openedQuietly,
+    ready: place.ready,
+  })
 
   const showLeft = React.useCallback(() => {
     if (!wide) {
@@ -377,6 +403,7 @@ export function ThreePanels({
               key={side}
               className={narrowView === side ? "flex min-w-0 flex-1 flex-col" : "hidden"}
               inert={narrowView !== side}
+              onClickCapture={side === "middle" ? onMiddleClick : undefined}
             >
               {side === "middle" ? middle.content : side === "left" ? left.content : right?.content}
             </Box>
@@ -426,7 +453,7 @@ export function ThreePanels({
         <ResizablePanel id="middle" defaultSize={`${middleWidth}%`} minSize="28%">
           {React.createElement(
             middle.bare ? BareMiddle : WorkspacePanel,
-            { className: "relative flex flex-col" },
+            { className: "relative flex flex-col", onClickCapture: onMiddleClick },
             middle.content,
             leftState.collapsed && !reopenInHeader ? (
               <PanelReopenTab key="reopen-left" side="left" label={left.showLabel} onClick={toggleLeft} />

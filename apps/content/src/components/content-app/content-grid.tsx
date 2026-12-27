@@ -2,7 +2,7 @@ import * as React from "react"
 import { FolderIcon } from "lucide-react"
 
 import { CARD_NAME, SHAPED_CARD } from "@/components/content-app/content-layout"
-import { StatusHeading } from "@/components/video-assets/status-heading"
+import { GroupCount, StatusHeading } from "@/components/video-assets/status-heading"
 import { CARD_COLUMNS, shapeRatio } from "@/lib/content-app/card-shape"
 import { focusRing } from "@/lib/layout/focus-ring"
 import { cn } from "@/lib/utils"
@@ -17,18 +17,19 @@ import { CONTENT_STATUS_LABELS, type ContentStatus } from "@/lib/video/project-v
 
 /**
  * One group of cards, under its status in small capitals after its dot, or
- * under its Video project's `name` after a folder, as the name is written.
- * With neither, no heading.
+ * under its Video project's `name` after a folder, as the name is written,
+ * each with its `count` in a grey pill. With neither, no heading.
  */
-export function CardGroup({ status, name, children }: { status?: ContentStatus; name?: string; children: React.ReactNode }) {
+export function CardGroup({ status, name, count, children }: { status?: ContentStatus; name?: string; count: number; children: React.ReactNode }) {
   return (
     <section aria-label={status ? CONTENT_STATUS_LABELS[status] : name} className="grid grid-cols-[minmax(0,1fr)] gap-3">
       {status ? (
-        <StatusHeading group={status} />
+        <StatusHeading group={status} count={count} />
       ) : name ? (
         <h3 className="flex items-center gap-2 px-1.5 text-sm font-semibold text-muted-foreground">
           <FolderIcon aria-hidden className="size-4 shrink-0" />
           {name}
+          <GroupCount count={count} />
         </h3>
       ) : null}
       <div className="grid items-start gap-x-3 gap-y-4" style={{ gridTemplateColumns: CARD_COLUMNS }}>

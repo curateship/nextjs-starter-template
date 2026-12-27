@@ -273,6 +273,7 @@ export function AppModule({
       middle={middle}
       right={right}
       rightOpen={Boolean(comment)}
+      rightId={openComment}
       onCloseRight={() => onSearch({ comment: undefined })}
       rightLabel={comment ? "Show the comment and your answer" : `Show the ${NETWORK_NAMES[network]} accounts`}
     >

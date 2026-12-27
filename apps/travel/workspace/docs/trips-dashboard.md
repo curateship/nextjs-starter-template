@@ -297,6 +297,10 @@ The widgets are listed in `src/lib/travel/trips-widgets.ts` and drawn in
   - On a phone, or any window under 1280px, one panel shows at a time. A trip
     picked by itself hasn't been seen there yet, so its first press shows the
     panel and the next opens the page.
+  - With the right panel shut, pressing the picked trip opens the panel, and
+    the next press opens the page (Tyler, 27 Dec 2026: "if the right panel is
+    collapsed and I click on the middle table item then the right panel should
+    open up and not stay hidden"). Enter still goes straight to the page.
   - With Mass select on, a press only ticks. In the Bin a second press does
     nothing, since the trip has no page.
 - **The table has no actions column.** A row's right-click menu has Mass

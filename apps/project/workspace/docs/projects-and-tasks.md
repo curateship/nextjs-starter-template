@@ -550,7 +550,7 @@ show out of the left panel and into that header.
   the headings picked in Filter's Group row, or none (see
   [Groups and the project's order](groups.md#group)). Its tick boxes and drag
   handles stay hidden until Mass select is picked, from the Select button
-  right after the search box or first in a task row's right-click menu,
+  right after the search box or in a task row's right-click menu,
   which also ticks that row (Tyler, 16 Nov 2026: "move the mass select and
   search outside"; from 6 to 16 Nov it sat in a ⋮ after New task). Select
   shows on the List only, and leaving the List turns it off. While it is on
@@ -630,15 +630,36 @@ show out of the left panel and into that header.
 - **Right-click a task** on the List, Board, Calendar or Timeline (Tyler,
   22 Oct 2026). A dropdown opens at the mouse with the card's two items:
   Duplicate and Delete, and Delete shows to the same people as on the card.
+  A task that is overdue or has no date gets **Do today** first (Tyler, 27 Dec
+  2026: "Add a "Do today" for overdue and no dates tasks"), which makes it due
+  today, the same save as picking Today in its Due cell. A "Due by" time goes,
+  and a team holiday or a person away today is said once it has saved. A task
+  already due today doesn't get it, even past its "Due by" time, and neither
+  does a Done or Archived one. A task whose start day is after today is
+  refused with the reason (`canDoToday` in `src/lib/project/dates.ts`).
   Right-click empty space on those tabs and New task opens at the mouse
   instead (see Making tasks quickly). The browser's own menu still shows in
   a text box, on a link, over words picked to copy, inside a dropdown that is
   already open, and on an archived project. The tabs mark what is under the
   mouse with `data-task-id` and `data-new-*` attributes, read by
   `src/lib/project/right-click.ts`.
+- **Double-click a task to rename it** on the List, Board, Calendar or
+  Timeline (Tyler, 27 Dec 2026: "Double clicking on a task let me rename
+  it"). Its name turns into a field with the whole name picked. Enter or a
+  click elsewhere saves, Escape puts the old name back, and an empty name is
+  refused, as in the open task. A name the server refuses comes back in the
+  field as typed.
+  - The first click still opens the task on the right. If that opens a shut
+    right panel, the list moves under the mouse, so the task first clicked is
+    the one renamed.
+  - A double-click on a row's own buttons, tick box or cells renames nothing,
+    and an archived project's tasks keep their names
+    (`src/components/project/task-rename.tsx`).
 - **Right: the open task.** Clicking a task opens it here (see Opening a
   task below). With none open, the panel says "Click a task to see its notes
-  and chat here."
+  and chat here." With the panel shut, clicking a task opens the panel too,
+  the one already open included (Tyler, 27 Dec 2026). The rule is the shell's
+  (`docs/shell/three-column-dashboards.md`).
 - **Panels.** Drag the gaps to resize. Double-click blank space in a side panel,
   drag it shut, or press the button at its header's outer edge to collapse
   it; the button at that end of the middle's header opens it again (the

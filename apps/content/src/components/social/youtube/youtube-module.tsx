@@ -296,6 +296,7 @@ export function YoutubeModule({
       middle={middle}
       right={right}
       rightOpen={Boolean(comment)}
+      rightId={openComment}
       onCloseRight={() => onSearch({ comment: undefined })}
       rightLabel={comment ? "Show the comment and your answer" : "Show the YouTube accounts"}
     >

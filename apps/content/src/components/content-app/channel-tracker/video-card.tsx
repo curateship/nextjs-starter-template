@@ -78,6 +78,7 @@ export function VideoCard({
       <button
         type="button"
         aria-pressed={open}
+        aria-current={open ? "true" : undefined}
         onClick={onOpen}
         // Its clicks reach the card's edges, the gap under the picture included.
         className={cn("grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-md text-left after:absolute after:inset-0", focusRing)}

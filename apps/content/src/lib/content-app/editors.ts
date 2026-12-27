@@ -141,7 +141,7 @@ export type EditorItemRow = {
   name: string
   /** Its picture, drawn as its card on a project's Content draws it. */
   picture: DraftPicture
-  /** A line under its name: "1:24 · 9:16", "6 slides · 4:5", "Wide · For Morning routine". */
+  /** A line under its name: "1:24 · 9:16", "6 slides · 4:5", "Wide", or "Wide · For Morning routine" when its name does not say the video. */
   line: string
   editedAt: string
 }

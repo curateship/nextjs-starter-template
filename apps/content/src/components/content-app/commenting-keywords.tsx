@@ -206,7 +206,7 @@ export function CommentingKeywordsList({
   )
 
   return (
-    <ProjectColumns left={left} middle={middle} right={right} reopenInHeader rightOpen={Boolean(openId)} onCloseRight={() => onOpen(null)} rightLabel="Show the keyword">
+    <ProjectColumns left={left} middle={middle} right={right} reopenInHeader rightOpen={Boolean(openId)} rightId={openId} onCloseRight={() => onOpen(null)} rightLabel="Show the keyword">
       {children}
     </ProjectColumns>
   )

@@ -379,6 +379,15 @@ Trade's recipe editor, the front page editor, and Trade's exchange desk.
     and double click goes to the editor", then "Content's lists only" and, of
     the cog, "Remove it"). Never turn Content's lists back; never carry this
     to another app unless he asks. `apps/content/workspace/docs/one-click-two-clicks.md`.
+- **A record clicked in the middle opens a shut right panel.** Tyler, 27 Dec
+  2026: "if the right panel is collapsed and I click on the middle table item
+  then the right panel should open up and not stay hidden. This is a problem
+  for shell and all apps. Change all apps to this new rule". It holds for
+  another record and for the one already open. The panel stays shut on a
+  reload, for a first row that opens by itself, for a row's other buttons and
+  while a click ticks rows. `ThreePanels` does this; a list of an app's own
+  marks its open row with `aria-current="true"`
+  (`docs/shell/three-column-dashboards.md`).
 - **A middle list whose rows can change together has mass select** (Tyler,
   19 Oct 2026: "the mass select function as well"). It replaces the Tables
   rule's always-shown tick box column on these screens.

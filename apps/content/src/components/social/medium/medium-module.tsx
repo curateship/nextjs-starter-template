@@ -644,6 +644,7 @@ export function MediumModule({
         middle={middle}
         right={guest ? <p className="p-4 text-sm text-muted-foreground">Nothing to show here.</p> : right}
         rightOpen={Boolean(open)}
+        rightId={open}
         onCloseRight={() => openRecord(null)}
         rightLabel="Show the right column"
       >

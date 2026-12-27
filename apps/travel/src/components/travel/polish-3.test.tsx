@@ -28,6 +28,7 @@ import { TripProvider, type TripContextValue } from "@/components/travel/trip-co
 import { TripsTableSection } from "@/components/travel/trips-table-section"
 import { TripsYearView } from "@/components/travel/trips-year-view"
 import type { BoardLayout } from "@/components/travel/use-board-layout"
+import { SideTogglesProvider } from "@/components/shared/three-panels"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { saveActivityPhotos } from "@/lib/api/travel/activity-photos"
 import { removeTripDay } from "@/lib/api/travel/days"
@@ -701,6 +702,10 @@ describe("the Trips table (parts 16, 17, 18 and 21)", () => {
   const tokyo = tripRow("Tokyo")
   const seoul = tripRow("Seoul", { startDate: "2099-01-25", tags: ["family"] })
   let shownRight: string | undefined
+  let rightShut = false
+  afterEach(() => {
+    rightShut = false
+  })
   const table = (trips: TripListRow[], search: TripsSearch = {}) =>
     inAddress(search, (now) => (
       <TripsTableSection
@@ -708,7 +713,12 @@ describe("the Trips table (parts 16, 17, 18 and 21)", () => {
         search={now}
         frame={(panels) => {
           shownRight = panels.showRightFor
-          return panels.middle
+          // The frame says a side is shut to what it draws, never to the section around it.
+          return (
+            <SideTogglesProvider value={{ left: () => {}, right: () => {}, leftCollapsed: false, rightCollapsed: rightShut }}>
+              {panels.middle}
+            </SideTogglesProvider>
+          )
         }}
       />
     ))
@@ -738,6 +748,23 @@ describe("the Trips table (parts 16, 17, 18 and 21)", () => {
     expect(pages()).toEqual(["Tokyo", "Tokyo"])
     press(row("Seoul"), "Enter")
     expect(pages()).toHaveLength(2)
+  })
+
+  it("shows a shut right panel first, then opens the page, and Enter goes straight in (Tyler, 27 Dec 2026)", async () => {
+    rightShut = true
+    table([tokyo])
+    await settle()
+    act(() => row("Tokyo").click())
+    expect(pages()).toEqual([])
+    press(row("Tokyo"), "Enter")
+    expect(pages()).toEqual(["Tokyo"])
+    // The frame has opened the panel for that press by the next one.
+    act(() => root.render(null))
+    rightShut = false
+    table([tokyo])
+    await settle()
+    act(() => row("Tokyo").click())
+    expect(pages()).toEqual(["Tokyo", "Tokyo"])
   })
 
   it("shows the panel first where one panel shows at a time", async () => {

@@ -61,7 +61,8 @@ copy's version, and an upload's.
   "Exported Dec 9, 2026, not posted" or "Posted to YouTube"
   ([draft-panel.md](draft-panel.md)).
 - **A project's Content:** the grid groups the cards by status, each group under
-  its name and a dot, Draft amber, Exported green, Uploaded purple, Posted
+  its name, how many it shows and a dot, Draft amber, Exported green,
+  Uploaded purple, Posted
   grey, Archived blue (Tyler, 20 Dec 2026: "revamp the grid";
   [content-app.md](content-app.md), "The grid"). The Editors block's video
   and carousel grids are grouped the same way. The List look says the status

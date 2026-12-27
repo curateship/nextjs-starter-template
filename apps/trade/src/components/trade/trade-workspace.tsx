@@ -798,10 +798,13 @@ export function TradeWorkspace({
     [toggleBlocks, toggleDetails, blocksCollapsed, detailsState.collapsed]
   )
   // A row opened under 1280px brings its record up in the Right panel, as
-  // opening a record does on every three-panel dashboard.
+  // opening a record does on every three-panel dashboard. On a wide screen it
+  // opens a shut Right panel, the open row clicked again included
+  // (`useRightPanelOpens` in the shell's frame).
   const showDetails = React.useCallback(() => {
     if (!desktop) setNarrowPanel("right")
-  }, [desktop])
+    else if (detailsPanelRef.current?.isCollapsed()) fold(() => detailsPanelRef.current?.expand())
+  }, [desktop, fold])
 
   // The finished trade drawn on the chart, picked in the Journal. It lives up
   // here because two panels share it: the table below decides which one, and

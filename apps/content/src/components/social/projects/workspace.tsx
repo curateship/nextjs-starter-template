@@ -573,6 +573,7 @@ function ProjectArchive({
         )
       }
       rightOpen={Boolean(draftId) || (Boolean(openId) && openId !== quietId)}
+      rightId={draftId ?? (openId === quietId ? undefined : openId)}
       onCloseRight={() => {
         setQuietId(openId ?? null)
         // A picked draft lets go as its panel is left on a phone, so pressing it again shows it again.

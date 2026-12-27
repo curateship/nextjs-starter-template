@@ -141,6 +141,7 @@ export function ExportsPanel() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <EditorPanelHeader
+        className="@container/exports-head"
         icon={<UploadIcon className="size-4" />}
         title="Exports"
         action={
@@ -148,8 +149,15 @@ export function ExportsPanel() {
           // every video's old exports, not only this one's, as it did there. A guest deletes nothing.
           guest ? null : (
             <Hint label="Clear out old exports from all your videos">
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Clear out old exports from all your videos" onClick={() => setClearingOut(true)}>
+              {/* Filled (Tyler, 27 Dec 2026: "This should be a primary button"), its icon alone while the panel is narrow. */}
+              <Button
+                type="button"
+                className="w-8 px-0 @[17rem]/exports-head:w-auto @[17rem]/exports-head:px-3"
+                aria-label="Clear out old exports from all your videos"
+                onClick={() => setClearingOut(true)}
+              >
                 <CalendarClockIcon />
+                <span className="hidden @[17rem]/exports-head:inline">Clear out old</span>
               </Button>
             </Hint>
           )

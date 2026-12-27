@@ -1,5 +1,7 @@
 import * as React from "react"
 
+import { useShutRightPanel } from "@/components/shared/three-panels"
+
 /**
  * Content's lists whose rows have a dashboard of their own: one click shows
  * the row on the right, a double click goes in (Tyler, 28 Nov 2026: "Make it
@@ -25,6 +27,12 @@ import * as React from "react"
  * and its second press never reaches the row: the row would pick itself on
  * the page just opened, and a project's page read the project's own id as
  * an Archive item ("That archive item is not there any more").
+ *
+ * With the right panel shut, a single press on the open row shows it instead
+ * (Tyler, 27 Dec 2026: "the right panel should open up and not stay hidden"),
+ * which the frame does, and the next press goes in. A double click still goes
+ * in, to the row its first press landed on: the panel opening narrows the
+ * list, and another row can be under the second.
  *
  * A list that appears between the two presses never saw the first, so it
  * takes neither the second press nor the double click. Going into a project
@@ -52,8 +60,9 @@ export function enteredRowId(target: EventTarget | null): string | null {
 
 export function EnterOnDoubleClick({ onEnter, children }: { onEnter: (id: string) => void; children: React.ReactNode }) {
   const wentIn = React.useRef(false)
-  // Whether this list heard the first press of the click under way.
-  const sawFirst = React.useRef(false)
+  // The row the first press of the click under way landed on; null for a press this list never heard.
+  const first = React.useRef<{ id: string | null } | null>(null)
+  const rightShut = useShutRightPanel() !== null
   return (
     <div
       className="contents"
@@ -66,25 +75,63 @@ export function EnterOnDoubleClick({ onEnter, children }: { onEnter: (id: string
         // press already went in, the row never hears the second: it would pick the row again on
         // the page just opened, putting its id in that page's address.
         if (event.detail > 1) {
-          if (wentIn.current || !sawFirst.current) event.stopPropagation()
+          const id = first.current?.id
+          if (wentIn.current || !first.current || (id && id !== enteredRowId(event.target))) event.stopPropagation()
           return
         }
-        sawFirst.current = true
-        wentIn.current = false
         const id = enteredRowId(event.target)
+        first.current = { id }
+        wentIn.current = false
+        if (rightShut) return
         const row = event.target instanceof Element ? event.target.closest("tr") : null
         if (!id || row?.getAttribute("aria-current") !== "true" || row.querySelector("[role=checkbox]")) return
         event.stopPropagation()
         wentIn.current = true
         onEnter(id)
       }}
-      onDoubleClick={(event) => {
-        if (wentIn.current || !sawFirst.current) return
-        const id = enteredRowId(event.target)
-        if (id) onEnter(id)
+      onDoubleClick={() => {
+        if (!wentIn.current && first.current?.id) onEnter(first.current.id)
       }}
     >
       {children}
     </div>
+  )
+}
+
+const CardDoubleClick = React.createContext<(enter: () => void) => void>(() => {})
+
+/** For a card in `EnterCardsOnDoubleClick`: its first click says here what a double click goes into. */
+export function useCardDoubleClick() {
+  return React.useContext(CardDoubleClick)
+}
+
+/**
+ * The same for a grid of cards, the box around them: a double click goes into
+ * the card its first click landed on. When that click opens a shut right panel
+ * the cards slide, and the second can land on another one, which never hears
+ * it.
+ */
+export function EnterCardsOnDoubleClick({ className, children }: { className?: string; children: React.ReactNode }) {
+  const enter = React.useRef<(() => void) | null>(null)
+  const remember = React.useCallback((next: () => void) => {
+    enter.current = next
+  }, [])
+  return (
+    <CardDoubleClick.Provider value={remember}>
+      <div
+        className={className}
+        onClickCapture={(event) => {
+          if (event.detail <= 1) enter.current = null
+          else if (enter.current) event.stopPropagation()
+        }}
+        onDoubleClick={() => {
+          const goIn = enter.current
+          enter.current = null
+          goIn?.()
+        }}
+      >
+        {children}
+      </div>
+    </CardDoubleClick.Provider>
   )
 }

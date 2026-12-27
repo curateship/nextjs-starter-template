@@ -314,7 +314,9 @@ on any task for the site admin, asking first); on
 empty space it opens New task at the mouse, with its project picker,
 starting on what was clicked: the Board column's status, the Calendar day, or
 what the List heading's "+" starts with. A text box, a link or picked words
-keep the browser's own menu.
+keep the browser's own menu. An overdue task, or one with no date, has Do
+today first, and a double-click on any task renames it; both work as on the
+project page ([Projects and tasks](projects-and-tasks.md)).
 
 **On the Board**, each column has a "+" that starts a New task in that status,
 with the project picker, and each card a "..." with Duplicate and Delete, as
@@ -481,7 +483,7 @@ again (a menu pass marked `:admin-my-dashboard`). His answers are in
   a cog and a bin in Actions. Ticked rows gather in the "1 selected" button in
   the header, left of the search box. Mass select, the Select button after the
   search box, is pressed while it is on, and leaving the List turns it off. A task's
-  right-click menu has it too, first, above Duplicate and Delete (Tyler, 6
+  right-click menu has it too, above Duplicate and Delete (Tyler, 6
   Nov 2026: "Add mass select here on right click on tasks"); turned on from
   there, that task starts ticked. Its columns are Task, **Project**, Status,
   Priority, Due and Actions. Tyler first asked for Team and Project as their

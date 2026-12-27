@@ -852,6 +852,7 @@ function MediaPanel() {
         icon={<FilmIcon className="size-4" />}
         title="Media"
         meta={counts?.all ? counts.all.toLocaleString() : null}
+        metaPill="beside"
         action={
           // Closer to the word in a narrow panel, where the header's usual gap pushed "Media" out.
           <div className="flex items-center @max-[18.5rem]/media-head:-ml-2.5 @max-[13rem]/media-head:[&_button]:size-7">

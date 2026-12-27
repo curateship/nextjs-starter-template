@@ -13,6 +13,7 @@ import { TaskBoard } from "@/components/project/task-board"
 import { TaskCalendar } from "@/components/project/task-calendar"
 import { TaskFilterPopover, type FilterProject } from "@/components/project/task-filter-popover"
 import { TaskList, type ProjectColumn } from "@/components/project/task-list"
+import { TaskRenameArea } from "@/components/project/task-rename"
 import { PointAnchor, TaskRightClickMenu } from "@/components/project/task-right-click"
 import { TaskSearchBox, TaskSelectButton } from "@/components/project/task-header-controls"
 import { TASK_HEADER_BUTTONS, TASK_HEADER_EARLY, TASK_HEADER_NEW } from "@/lib/project/task-header-look"
@@ -653,7 +654,8 @@ export function MyTasksPanel({
       ) : null}
       {/* Right-click (Tyler, 23 Oct 2026, as on the project page): a task's
           Duplicate and Delete, or New task at the mouse on empty space. */}
-      <div
+      <TaskRenameArea
+        readOnly={false}
         className="flex min-h-0 flex-1 flex-col"
         onPointerDown={(event) => {
           if (event.button === 2) rightPress.current = pickedWordsUnder(event.target)
@@ -690,6 +692,7 @@ export function MyTasksPanel({
         ) : view === "calendar" ? (
           <TaskCalendar
             tasks={shown}
+            openTaskId={openTaskId}
             readOnly={busy}
             onOpenTask={onOpenTask}
             onDueDate={(task, dueDate) => void changeDates(task, { dueDate })}
@@ -728,6 +731,7 @@ export function MyTasksPanel({
             tasks={shown}
             groups={projects.length > 1 ? projects : undefined}
             groupsOf={(task) => [task.projectId]}
+            openTaskId={openTaskId}
             readOnly={busy}
             onOpenTask={onOpenTask}
             onDates={(task, dates) => void changeDates(task, dates)}
@@ -779,10 +783,12 @@ export function MyTasksPanel({
             emptyText={filtered ? noMatch : "Nothing assigned to you right now."}
           />
         )}
-      </div>
+      </TaskRenameArea>
       {taskMenu ? (
         <TaskRightClickMenu
           at={taskMenu}
+          task={taskMenu.task}
+          today={myDay}
           onClose={() => setTaskMenu(null)}
           canDelete={source.canDelete(taskMenu.task)}
           onDuplicate={() => void duplicate(taskMenu.task)}

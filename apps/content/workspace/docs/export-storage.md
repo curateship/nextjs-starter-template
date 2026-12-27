@@ -1,7 +1,7 @@
 # Export storage
 
 Clear out old lets you delete every export older than a date you pick. It is
-the calendar icon in the header of a video's Exports panel in the editor,
+the filled button in the header of a video's Exports panel in the editor,
 since Content dropped the Exports page on 1 Dec 2026 (polish batch 14), and
 it still clears every video's old exports, not only the open one's. It
 used to show a line such as "47 finished exports take 5.94 GB of storage."
@@ -44,8 +44,11 @@ on both pages, and each page only ever counts, lists or deletes its own kind.
 
 ## Clearing out
 
-- **Where it is:** the calendar icon in the header of a video's Exports
-  panel. Its tooltip says "Clear out old exports from all your videos", because
+- **Where it is:** the button in the header of a video's Exports panel,
+  filled since 27 Dec 2026 (Tyler: "This should be a primary button"). It says
+  "Clear out old", or shows its calendar icon alone while the panel is under
+  272 pixels wide. Its tooltip says "Clear out old exports from all your
+  videos", because
   it sits in one video's panel but clears them all.
 - **What it picks:** finished exports whose Made date is before the date you
   choose: a month, 3 months, 6 months or a year ago. Six months is where it

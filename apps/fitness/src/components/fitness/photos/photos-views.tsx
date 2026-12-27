@@ -18,6 +18,7 @@ import { changePhotoSession, type PhotoSession, type PhotoSlot as Slot } from "@
 import { formatDay, todayIn } from "@/lib/fitness/dates"
 import { reportFitnessError } from "@/lib/fitness/report-error"
 import { formatWeight, formatWeightNumber, fromKg, type WeightUnit } from "@/lib/fitness/weights"
+import { SHOWS_RECORD } from "@/lib/layout/right-panel-opens"
 import { showErrorToast } from "@/lib/toast/error-toast"
 import { cn } from "@/lib/utils"
 
@@ -92,18 +93,20 @@ export function PhotosMiddle({ page, search, go }: ProgramViewProps) {
                     "cursor-pointer rounded-xl border bg-muted/40 transition-colors hover:border-foreground/30",
                     picked && "border-foreground hover:border-foreground"
                   )}
+                  aria-current={picked ? "true" : undefined}
                   onClick={() => go({ open: session.id })}
+                  {...SHOWS_RECORD}
                 >
                   <div className="flex items-baseline justify-between gap-2 px-4 pt-3 pb-3">
                     <h3 className="text-[15px] font-semibold">
                       <button
                         type="button"
-                        aria-current={picked ? "true" : undefined}
                         className="rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         onClick={(event) => {
                           event.stopPropagation()
                           go({ open: session.id })
                         }}
+                        {...SHOWS_RECORD}
                       >
                         {formatDay(session.day)}
                       </button>

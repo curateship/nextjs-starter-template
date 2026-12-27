@@ -589,7 +589,8 @@ export function AdminTile({
         type="button"
         aria-label={selection ? `Tick ${label}` : `Open ${label}`}
         aria-pressed={selection ? ticked : undefined}
-        aria-current={open ? "true" : undefined}
+        // Not while ticking: a click then ticks the tile rather than showing it.
+        aria-current={open && !selection ? "true" : undefined}
         disabled={Boolean(selection) && !tickable}
         onClick={() => (selection ? selection.toggle(id) : rows.open(id))}
         onContextMenu={(event) => {

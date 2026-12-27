@@ -307,6 +307,7 @@ function CalendarEntry({
       {...attributes}
       {...listeners}
       aria-pressed={picked}
+      aria-current={picked ? "true" : undefined}
       aria-label={`${entry.dayName}, ${formatDay(entry.day)}, ${status.label}${entry.lightWeek ? ", light week" : ""}`}
       onClick={() => onPick(entry.id)}
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}

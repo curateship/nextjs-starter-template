@@ -7,8 +7,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import type { ContentDraft } from "@/components/content-app/content-layout"
 import { DraftCard } from "@/components/content-app/draft-grid-card"
+import { EnterCardsOnDoubleClick } from "@/components/content-app/enter-on-double-click"
 import { ContentKindMenu } from "@/components/content-app/content-kind-menu"
 import { useDraftActions } from "@/components/content-app/draft-actions"
+import { SideTogglesProvider } from "@/components/shared/three-panels"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 const calls = vi.hoisted(() => ({
@@ -307,11 +309,19 @@ describe("a draft card's clicks", () => {
   const press = (detail: number) =>
     act(async () => document.querySelector("button[aria-pressed]")!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail })))
   const doubleClick = () => act(async () => document.querySelector("button[aria-pressed]")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })))
-  const mount = async (onPick: () => void, onEnter: () => void) => {
+  const mount = async (onPick: () => void, onEnter: () => void, rightCollapsed = false) => {
     host = document.createElement("div")
     document.body.append(host)
     root = createRoot(host)
-    await act(async () => root!.render(<OneCard onPick={onPick} onEnter={onEnter} />))
+    await act(async () =>
+      root!.render(
+        <SideTogglesProvider value={{ left: () => {}, right: () => {}, leftCollapsed: false, rightCollapsed }}>
+          <EnterCardsOnDoubleClick>
+            <OneCard onPick={onPick} onEnter={onEnter} />
+          </EnterCardsOnDoubleClick>
+        </SideTogglesProvider>
+      )
+    )
   }
 
   it("picks on the first click and opens the editor on a click once picked", async () => {
@@ -324,6 +334,44 @@ describe("a draft card's clicks", () => {
     await press(1)
     expect(onEnter).toHaveBeenCalledTimes(1)
     expect(onPick).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows the picked card first while the right panel is shut, and a double click still goes in (Tyler, 27 Dec 2026)", async () => {
+    const onEnter = vi.fn()
+    await mount(vi.fn(), onEnter, true)
+    await press(1)
+    await press(1)
+    expect(onEnter).not.toHaveBeenCalled()
+    await press(1)
+    await press(2)
+    await doubleClick()
+    expect(onEnter).toHaveBeenCalledTimes(1)
+  })
+
+  it("goes into the card first clicked when the panel slides another one under the mouse", async () => {
+    const entered: string[] = []
+    const picked: string[] = []
+    host = document.createElement("div")
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () =>
+      root!.render(
+        <SideTogglesProvider value={{ left: () => {}, right: () => {}, leftCollapsed: false, rightCollapsed: true }}>
+          <EnterCardsOnDoubleClick>
+            {["first", "second"].map((id) => (
+              <DraftCard key={id} draft={{ ...DRAFTS[0], id }} open={false} onOpen={() => picked.push(id)} onEnter={() => entered.push(id)} />
+            ))}
+          </EnterCardsOnDoubleClick>
+        </SideTogglesProvider>
+      )
+    )
+    const [first, second] = document.querySelectorAll("button[aria-pressed]")
+    const send = (target: Element, type: string, detail: number) => act(async () => target.dispatchEvent(new MouseEvent(type, { bubbles: true, detail })))
+    await send(first, "click", 1)
+    await send(second, "click", 2)
+    await send(second, "dblclick", 2)
+    expect(entered).toEqual(["first"])
+    expect(picked).toEqual(["first"])
   })
 
   it("opens once on a double click, picked or not", async () => {

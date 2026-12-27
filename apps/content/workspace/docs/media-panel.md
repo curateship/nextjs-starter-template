@@ -12,7 +12,9 @@ shows this video's files alone, in the same tiles
 ## The header
 
 The header holds everything: the film icon, "Media" with how many files the
-project has, the filter icon, Select, the list or grid icon and + (Tyler's
+project has in a grey pill, as the Videos list's heading has (Tyler, 27 Dec
+2026: "not consistence with the rest of the amount ui"), the filter icon,
+Select, the list or grid icon and + (Tyler's
 picture of 20 Dec 2026, "revamp the media header"). The filter was a grey
 dropdown that read "This video" until 24 Dec 2026 (Tyler: "Replace this
 dropdown with a filter icon instead").

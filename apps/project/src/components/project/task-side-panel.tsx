@@ -125,7 +125,9 @@ function SidePanel({
   // Read once, as the task opens: a menu shut later doesn't pull the keyboard here.
   const leave = React.useRef(leaveKeyboard)
   React.useEffect(() => {
-    if (!leave.current) frame.current?.focus({ preventScroll: true })
+    // A double-click opens the task and types over its name in the list, and the task may load second.
+    const renaming = document.activeElement?.hasAttribute("data-task-name-field")
+    if (!leave.current && !renaming) frame.current?.focus({ preventScroll: true })
   }, [])
 
   const cover = useRightCover()

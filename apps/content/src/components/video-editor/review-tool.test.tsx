@@ -143,6 +143,16 @@ describe("Trim clips", () => {
     expect(button("Keep 0:41 to 0:47")).toBeDefined()
   })
 
+  it("has a stretch's seconds on its picture, and its note under the list, outside what scrolls", async () => {
+    await mount()
+    const play = button("Play Marked, 0:41 to 0:47")!
+    expect(play.querySelector("[aria-hidden]")!.textContent).toBe("6s")
+    expect(play.textContent).toBe("6sMarked0:41–0:47")
+    const note = [...document.querySelectorAll("p")].find((one) => one.textContent?.startsWith("Spots worth a look"))!
+    expect(note.closest("[data-slot=scroll-area]")).toBeNull()
+    expect(document.querySelector("li")!.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it("shows one kind at a time, and goes back to All when that kind's last row goes", async () => {
     // A minute's scan with a still stretch from 0:20 to 0:28.
     const flat = (value: number) => Array.from({ length: 120 }, () => value)

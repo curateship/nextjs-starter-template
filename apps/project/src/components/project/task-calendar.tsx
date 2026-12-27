@@ -13,6 +13,7 @@ import {
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, FlagIcon } from "lucide-react"
 
 import { DayNumber, MonthGrid } from "@/components/project/month-grid"
+import { TaskNameField, useIsRenaming } from "@/components/project/task-rename"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -54,6 +55,7 @@ const STATUS_CHIP: Record<TaskStatus, string> = {
 export function TaskCalendar({
   tasks,
   milestones = [],
+  openTaskId,
   readOnly,
   onOpenTask,
   onDueDate,
@@ -61,6 +63,8 @@ export function TaskCalendar({
   tasks: TaskCard[]
   /** The project's milestones; My dashboard has none. */
   milestones?: Milestone[]
+  /** The task open on the right. */
+  openTaskId?: string
   readOnly: boolean
   onOpenTask: (taskId: string) => void
   /** Saves the new date, or null for none. */
@@ -161,12 +165,13 @@ export function TaskCalendar({
                 inMonth={inMonth}
                 tasks={inMonth ? (byDay.get(date) ?? []) : []}
                 milestones={inMonth ? (milestonesByDay.get(date) ?? []) : []}
+                openTaskId={openTaskId}
                 readOnly={readOnly}
                 onOpenTask={onOpenTask}
               />
             )}
           </MonthGrid>
-            <NoDateList tasks={undated} readOnly={readOnly} onOpenTask={onOpenTask} />
+            <NoDateList tasks={undated} openTaskId={openTaskId} readOnly={readOnly} onOpenTask={onOpenTask} />
           </div>
         </div>
       </ScrollArea>
@@ -183,6 +188,7 @@ function DayCell({
   inMonth,
   tasks,
   milestones,
+  openTaskId,
   readOnly,
   onOpenTask,
 }: {
@@ -191,6 +197,7 @@ function DayCell({
   inMonth: boolean
   tasks: TaskCard[]
   milestones: Milestone[]
+  openTaskId: string | undefined
   readOnly: boolean
   onOpenTask: (taskId: string) => void
 }) {
@@ -220,7 +227,7 @@ function DayCell({
         <ul className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
           {tasks.map((task) => (
             <li key={task.id} className="min-w-0">
-              <TaskChip task={task} readOnly={readOnly} onOpen={() => onOpenTask(task.id)} />
+              <TaskChip task={task} open={task.id === openTaskId} readOnly={readOnly} onOpen={() => onOpenTask(task.id)} />
             </li>
           ))}
         </ul>
@@ -231,10 +238,12 @@ function DayCell({
 
 function NoDateList({
   tasks,
+  openTaskId,
   readOnly,
   onOpenTask,
 }: {
   tasks: TaskCard[]
+  openTaskId: string | undefined
   readOnly: boolean
   onOpenTask: (taskId: string) => void
 }) {
@@ -258,7 +267,7 @@ function NoDateList({
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
           {tasks.map((task) => (
             <li key={task.id}>
-              <TaskChip task={task} readOnly={readOnly} onOpen={() => onOpenTask(task.id)} />
+              <TaskChip task={task} open={task.id === openTaskId} readOnly={readOnly} onOpen={() => onOpenTask(task.id)} />
             </li>
           ))}
         </ul>
@@ -272,10 +281,12 @@ function NoDateList({
 
 function TaskChip({
   task,
+  open,
   readOnly,
   onOpen,
 }: {
   task: TaskCard
+  open: boolean
   readOnly: boolean
   onOpen: () => void
 }) {
@@ -283,6 +294,14 @@ function TaskChip({
     id: task.id,
     disabled: readOnly,
   })
+  // In place of the chip, which is a button and can't hold a field.
+  if (useIsRenaming(task.id)) {
+    return (
+      <div data-task-id={task.id}>
+        <TaskNameField task={task} className="h-6 text-xs md:text-xs" />
+      </div>
+    )
+  }
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -296,6 +315,7 @@ function TaskChip({
           // dnd-kit names it a draggable; it is a button that opens the task.
           role="button"
           aria-roledescription={readOnly ? undefined : "draggable task"}
+          aria-current={open ? "true" : undefined}
           className={cn(
             "block w-full rounded focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
             isDragging && "opacity-40"

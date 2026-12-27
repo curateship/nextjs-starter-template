@@ -30,6 +30,18 @@ export function dueDayOf(task: { dueDate: string | null; dueAt?: string | null }
   return task.dueAt ? todayKey(new Date(task.dueAt)) : task.dueDate
 }
 
+/**
+ * Whether "Do today" has anything to change: an open task with no date, or
+ * one due before today (Tyler, 27 Dec 2026: "for overdue and no dates
+ * tasks"). A task due today whose "Due by" time has passed is late but
+ * already on today, so it is left out.
+ */
+export function canDoToday(task: { status: TaskStatus; dueDate: string | null; dueAt?: string | null }, today: string) {
+  if (!isOpenStatus(task.status)) return false
+  const day = dueDayOf(task)
+  return !day || day < today
+}
+
 /** "HH:MM" of a moment on the reader's own clock, for a time field. */
 export function localTimeOf(at: string) {
   const date = new Date(at)
